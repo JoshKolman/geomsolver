@@ -314,6 +314,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   tolerance or a few off the one through its edges' middles was refused.
 - An edge ending where another edge touches a surface has for its tolerance how far the touch stands off:
   a cube's sides cut by a torus touching its edges were built, and failed `Brep::check`.
+- A face of an ellipse swept along a line, or of a spline or an ellipse
+  turned about an axis, is moved along its normal however it is bounded:
+  thickened, grown, shrunk and shelled, where all but a whole elliptic
+  cylinder was refused.
+- An ellipsoid's face cut aslant is thickened to a sound solid: an edge
+  of its moved face stood off its corner by more than the face's radius.
 
 ## [0.42.2] - 2026-12-22
 
