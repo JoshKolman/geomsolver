@@ -11,6 +11,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A face gear hobbed by a tapered worm is cut where one point of a contact
   curve was lost between two instants tracked: a worm offset 29 mm was
   refused ("a contact curve's points lost between two stations").
+- A point on a B-spline sheet beside a corner it all but folds at is read
+  there: Newton's method came to it and never settled, and a foot elsewhere
+  on the sheet was given, one 10.7 mm off. A face gear hobbed by a worm of
+  25° flanks is cut, where it was refused.
 
 ## [0.43.0] - 2026-12-25
 
