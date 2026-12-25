@@ -8,9 +8,9 @@ rule came from.
 **Rounds and chamfers are words of `std.rounds`** (#183 steps 4–7). `repeat a in X` over a solid (a
 face path) runs over its faces (F4): set aside, and where the faces are not given the elaborator
 names them once the solids are built (`solid::faces::face_paths`, structural: each primitive's
-own faces under its route, `FacePath`) and elaborates again (`program::Again::Faces`,
-`flatten::expand_faces`, `Walk::face_links`); a `when` in the body keeps a copy — `when f in X
-and f != g` (F8; 0.91, #267: `Walk::faces_named`, `Walk::stands_for`, the `if` retired). A relation word's body may hold blocks, instances, sets and body statements (F5,
+own faces under its route, `FacePath`; a body a file gives, each of its B-rep's, #993) and elaborates again (`program::Again::Faces`,
+`flatten::expand_faces`, `Walk::face_links`); which of them is a set's to say,
+`{ f | f in X.faces; f != g }` ([0.316], #993; an `if` through 0.89, a `when` through 0.315). A relation word's body may hold blocks, instances, sets and body statements (F5,
 `parser/definitions.rs`); `A.body` in a body statement is the solid a face path is of. **The
 stratum** (F6): a body's terms that read its faces (`faces::readers_of`: a region over them, or a
 body standing on one, [0.198], [sets.md](sets.md)'s shell) are left out of the
@@ -48,8 +48,8 @@ round a corner only of three that each meet the other two ([language.md](languag
 whose faces are many — every operand's listed, eaten or not — makes copies for its edges and
 corners, not for the cube of its faces: #625's web cut by four turned spokes lists 28 faces and
 rounds 16 edges and no corner (`tests/meets.rs`).  **Nor walks a copy for every pair** (#994):
-a block over faces whose `when` asks `v meets y` copies only the faces meeting `y`
-([language.md](language.md), `Walk::adjacent`), so `round(r: …) X` walks a copy for each face, each
+a set of faces that asks `v meets y` asks only the faces meeting `y`
+([language.md](language.md), `Walk::apart_from`), so `round(r: …) X` walks a copy for each face, each
 pair that meets and each three — the body's edges and corners — and what it makes grows with
 them (`tests/blanket.rs`: a prism's round makes as much more for each side added, however many
 it has).  It says what it runs over as it starts (`progress::Work::expand`: `` expanded
@@ -83,8 +83,8 @@ body's other terms (a Boolean ate them: `Meets` gives such a face no point), the
 corner, or only along seams where one goes on tangent into the other (no edge, `BodyFaces::seam`:
 a ball rolled there or a flat cut takes nothing; `meets` reads them as meeting, so the copy is
 made and is empty), or `X` is one face, paired with nothing. The walk records, for each document
-statement whose blocks over one solid's faces had a `when` read a face, the blocks and every pair
-asked `meets` (`flatten::Unmade`, `Walk::unmade`; none where a `when` was refused, read faces of
+statement whose blocks over one solid's faces had a set of them asked, the blocks and every pair
+asked `meets` (`flatten::Unmade`, `Walk::unmade`; none where a set was refused, read faces of
 two solids or of an unread boundary, or the path was W116), and after the solve each pair of a
 face of `A` and another of `B` — the pairs whose edge the word takes; a corner's third face read
 against its own side, or a face against itself, selects none — is read edge by edge in the layer
@@ -95,9 +95,9 @@ face, nor at a statement `read_again` said E080 at. `tests/face_names.rs`
 (`a_round_that_selects_no_edge_says_why`, `a_round_that_selects_an_edge_says_nothing_of_it`) is
 the gate.
 **Which edges are the faces'** (#763, [0.204]): a word takes every edge where its faces meet, and
-a block over the faces picks among them — by name, or by how each face lies (`when f parallel l`,
+a block over the faces picks among them — by name, or by how each face lies (`{ f | f in hub.bar.faces; f parallel l }`,
 [language.md](language.md)) — so the words take no option saying which edges: `rounds/hub.sv`
-fills a bar's sides into a post (`f parallel std.z and g parallel std.z`) and leaves the arc where
+fills a bar's sides into a post (`sides round(r: r) wall`, each a set along `std.z`) and leaves the arc where
 the post rises from the bar's top sharp (`tests/faces_along.rs`, the closed form's volume to 1e-9).
 A set's `S.surface` is the set with each bound made an equality (`Written::equality`,
 `sets::surface_of`; a grown side's is the offset surface); a distance from a one-bound region's
@@ -160,11 +160,11 @@ name, and a reference to it reads the faces as one in pieces (`run`'s piece per 
 faces meet, and how each lies, is read in the layer asked in** (`faces::Layers`, `faces::Layered`):
 each layer's stratum read once (`ListedFaces::read_above`: a face of a use beneath the layer that
 its stratum has not is no face there, where one of the layer's own cannot be said of), and a
-`when` reads the layer of the use it stands in (`use_key` of its scope's prefix), never
+set reads the layer of the use it stands in (`use_key` of its scope's prefix), never
 beneath the layer above each use that made a face it asks of (`Layers::layer`); `FaceRead` and
 `Apart` carry the layer, so `program::at_solve` asks again where it was asked. Read off the top
 alone, `ab` and `bc` met where the corner's round read them and not once a round stood over its
-face: the corner's `when b meets a` came out false, the corner was unmade, the faces named again
+face: the corner's `b meets a` came out false, the corner was unmade, the faces named again
 without it, and the passes went round until `FACE_PASSES` left the second round naming nothing
 (W116). The faces are named again where a round has come to stand in another layer
 (`faces::Layers::same_uses`), and from nothing, with every pass, where they are read again at the pose
@@ -189,7 +189,7 @@ the body's names (`` `taken[1]` (where `rod.rim` and `rod.near` meet): … ``) �
 the corner in the author's terms, which a statement over many faces (`round(r) part`, the general
 note) does not name. Such a statement is refused whole where one of its edges is not built: a
 general note is every edge, and half of it is not the note; the faces said are what a block over
-the faces leaves out (`when`, "pick edges by the faces they lie between" in the primer).
+the faces leaves out ("pick edges by the faces they lie between" in the primer).
 `tests/mixed_vertices.rs` (`an_edge_the_general_note_cannot_build_is_said_by_its_faces`) is the
 gate. A look read from the field, and a measure, say it in the same words (`cad::said`, which
 `solid::field_only_reasons` calls too), and a refusal is placed at the round through them:
@@ -637,7 +637,10 @@ a smooth crease's ball rolls on against the faces its contacts go on into"): Ben
 cut off by a carrier's cylinder at 2–4° a millimetre short of its knuckle into the bow, the field
 reading the knuckle past the cut and the ramp's plane run on reading 0.1 off it.  So too a run a face
 cuts off at both its ends, going on across no seam (the kernel's `fillet::rolls_cut`): a wall meeting
-it at a few degrees, the run is the whole of its canal, carried on past each end.  **Asked for
+it at a few degrees, the run is the whole of its canal, carried on past each end.  And so one that
+ends nowhere and crosses no seam, whose ball runs off its face across one (the kernel's
+`fillet::rolls_over`): a boss's foot beside a plate's rounded edge, or touching its seam
+(`round_lowering::a_root_beside_a_tangent_seam_is_rolled_over_it`, to 1e-5 of the root).  **Asked for
 whole, a run whose own piece is refused is the kernel's rolled ball** where a face of it goes on
 tangent into another nearer the edge than the ball touches it (a roof's underside between its rim
 and the eaves' round: the ball goes on over the round, `brep::fillet::overrun`), or where a
@@ -776,7 +779,11 @@ meet at a vertex" above).
   (`carried_over`: its prism past the plane within all it is kept in), so the union is the regions'
   as before. Unioned, a run carried a hundred millimetres along the other lay inside the other's
   piece, its round all but on the other's, and where the other was cut the two caps lay in one
-  plane: the union left a tongue of a face 5 µm wide between the rounds.
+  plane: the union left a tongue of a face 5 µm wide between the rounds.  **A side shorter than its
+  two mitres has neither**: the planes halving its corners cross within its section, so its section
+  in each is cut by the other and is no longer the neighbour's; both its corners are unioned, and
+  the rounds either side of it meet past it (a block 5 wide rounded 3 all round its top, in a
+  ridge; `shallow_ends::a_side_shorter_than_its_two_mitres_is_rounded`).
 `tests/shallow_ends.rs` is the gate (the half disc's rim and the rim from a crossing, by Pappus;
 a plate's rim round a polygon two of whose sides turn 1.13° beside a reflex corner, and one whose
 side turns 7.6° back in, by the stack's mitre with each run square at a reflex corner; each to
@@ -1718,7 +1725,10 @@ line — the field reads it, the late Boolean's `Brep::check` (`topo::NOT_MANIFO
 `recipe::body` names it. Kernel rules it found: a traced meeting arriving tangent to a line or
 conic crosses it once (`query::tangential`), and a lowered region's chains touching only along a
 line stand side by side as two shells (`recipe::beside`, where their union fails and their common
-is empty). Elaboration of many face-reading regions is linear: `flatten::Walk::region_of` reads a
+is empty; the common is asked only where the union was refused after it read which operation it is,
+`boolean::unioned_or_apart`, since an arrangement refused is refused of both alike, #948:
+`kernel_error::a_union_refused_in_its_arrangement_is_not_asked_again_as_a_common` and, in the slow
+tier, `round_lowering::two_rounds_meeting_beside_a_touch_are_searched_for_once`). Elaboration of many face-reading regions is linear: `flatten::Walk::region_of` reads a
 plain declared name without building the alias table, and
 `region::in_general_position`/`folded` key a face-reading region on `reads_own` and the strata
 (`faces::cached`'s `Arc`s), never `reads` (which walks the body's every other round). Nor is a

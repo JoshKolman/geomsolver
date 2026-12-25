@@ -4,6 +4,7 @@
  * interval — and the bugs worth a test here are the ones where a handle outlives what it was made
  * for. */
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import * as C from '../core/constraints.js';
@@ -31,6 +32,7 @@ import type { Bitmap } from '../app/underlay.js';
 import { initCore } from '../core/wasm.js';
 import { canvasOf, fakeCanvas, pointer } from './canvas.js';
 import { click, clickSeen, clickWith, docView, seenAt } from './views.js';
+import { dumps } from './saved.js';
 import { paintCallouts } from '../app/paint.js';
 import { ScenarioReading, readScenarios, typed } from '../app/scenario-view.js';
 import type { ReadWorker, Reading, ScenarioFrame, ScenarioJob } from '../app/scenario-view.js';
@@ -427,7 +429,7 @@ test('dragging a callout moves it, and it stays moved', () => {
   // it is the document that remembers, so it survives a re-solve and a round trip
   view.solveNow();
   assert.ok(Math.abs(dimY(view, view.sketch) - after) < 1e-6, 'a solve moved the callout');
-  const reloaded = io.loads(io.dumps(view.sketch));
+  const reloaded = io.loads(dumps(view.sketch));
   const view2 = viewOn(reloaded);
   Object.assign(view2.cam, view.cam);       // the same camera, so the same screen positions
   assert.ok(Math.abs(dimY(view2, reloaded) - after) < 1e-6, 'the placement did not save');
@@ -568,23 +570,23 @@ test('copying nothing leaves the clipboard as it was', () => {
 test('pasting with an empty clipboard changes nothing', () => {
   const sk = oneLine();
   const view = viewOn(sk);
-  const before = io.dumps(sk);
+  const before = dumps(sk);
   assert.equal(view.pasteClipboard(), 0);
-  assert.equal(io.dumps(sk), before);
+  assert.equal(dumps(sk), before);
   view.undo();
-  assert.equal(io.dumps(sk), before, 'the no-op went onto the undo stack');
+  assert.equal(dumps(sk), before, 'the no-op went onto the undo stack');
 });
 
 test('a paste undoes in one step', () => {
   const sk = oneLine();
   const view = viewOn(sk);
-  const before = io.dumps(view.sketch);
+  const before = dumps(view.sketch);
   view.selected = [view.sketch.lines[0]];
   view.copySelected();
   view.pasteClipboard();
-  assert.notEqual(io.dumps(view.sketch), before);
+  assert.notEqual(dumps(view.sketch), before);
   view.undo();
-  assert.equal(io.dumps(view.sketch), before);
+  assert.equal(dumps(view.sketch), before);
 });
 
 test('cut takes the selection out and keeps it', () => {
@@ -595,6 +597,29 @@ test('cut takes the selection out and keeps it', () => {
   assert.equal(view.sketch.lines.length, 0, 'the line should be gone');
   assert.equal(view.pasteClipboard(), 3, 'and still on the clipboard');
   assert.equal(view.sketch.lines.length, 1);
+});
+
+test('a traced curve is pasted with the component it is traced by, into another unit too', () => {
+  const parab = 'component Parab(o: point, w: Length, u: Length) {\n'
+    + '  q := point(x: o.x + u, y: o.y + u^2 / w)\n}\n';
+  const view = viewOn(new Sketch());
+  const open = (src: string) => view.takeDocument(Document.read(src));
+  open(`unit in\nuse std\n${parab}in std.front {\n  a := point\n  fix((1in, 0in)) a\n}\n`
+    + 'k := trace(Parab(a, w: 1in).q over u in (0in, 2in))\n');
+  view.selected = [view.sketch.curves[0]];
+  assert.equal(view.copySelected(), 2, 'the curve and the point it is written over');
+  open('use std\nin std.front {\n  p := point hint((1, 1))\n}\n');
+  assert.equal(view.pasteClipboard(), 2);
+  assert.equal(view.selected.filter((e) => e.kind === 'curve').length, 1, 'and is selected');
+  assert.ok(view.source.includes(parab.trimEnd()), view.source);
+  const xs = view.sketch.curves[0].polyline().map(([x]) => x);
+  assert.ok(Math.abs(xs[xs.length - 1] - xs[0] - 50.8) < 1e-6, `${xs[0]}..${xs[xs.length - 1]}`);
+  assert.equal(view.pasteClipboard(), 2);
+  assert.equal(view.source.split('component').length, 2, 'one component for the two');
+  const [k0, k1] = view.sketch.curves.map((k) => k.polyline()[0][0]);
+  assert.ok(k1 > k0, 'the second lands clear of the first');
+  view.undo();
+  assert.equal(view.sketch.curves.length, 1, 'one step back is one paste');
 });
 
 test('the clipboard outlives the sketch it came from', () => {
@@ -663,7 +688,7 @@ test('a fit click that lands on a point holds the curve to it', () => {
 
 test('an abandoned fit leaves the sketch untouched', () => {
   const view = docView('use std\nuse std.solids\n');
-  const before = io.dumps(view.sketch);
+  const before = dumps(view.sketch);
   const cv = canvasOf(view);
   view.setTool('splinefit');
   for (const [x, y] of [[100, 100], [200, 60], [300, 160]] as [number, number][]) {
@@ -671,7 +696,7 @@ test('an abandoned fit leaves the sketch untouched', () => {
     cv.fire('pointerup', pointer(x, y));
   }
   view.cancelTool();
-  assert.equal(io.dumps(view.sketch), before, 'the tool left something behind');
+  assert.equal(dumps(view.sketch), before, 'the tool left something behind');
 });
 
 /* -- dimensioning something already dimensioned -------------------------------- */
@@ -761,13 +786,13 @@ test('where the number is put is which dimension it is', () => {
 test('a dimension being written is one edit, and Escape takes all of it back', () => {
   const { view, sk, alt } = pairToDimension();
   const cv = canvasOf(view);
-  const before = io.dumps(sk);
+  const before = dumps(sk);
   const first = alt.make('length');
   view.startDimension([first], true, alt);
   cv.fire('pointermove', pointer(...view.w2s(20, 60)));
   view.endDimension(false);
   assert.equal(sk.userConstraints().length, 0, 'the constraint should have come back out');
-  assert.equal(io.dumps(sk), before, 'and its placement with it');
+  assert.equal(dumps(sk), before, 'and its placement with it');
   assert.equal(view.liveDim, null);
 
   // accepted, it is one step back — the constraint, where it was put and what it says together
@@ -1002,7 +1027,7 @@ test('Save writes the document as written, and Open reads it back (#6)', () => {
 });
 
 test('a sketch saved as JSON is imported as the program it is written as (#6)', () => {
-  const json = io.dumps(pinnedApex());
+  const json = dumps(pinnedApex());
   const view = docView('use std\n');
   importedJson(view, json);
   assert.equal(view.sketch.userConstraints().length, 2);
@@ -1010,6 +1035,20 @@ test('a sketch saved as JSON is imported as the program it is written as (#6)', 
   const before = view.source;
   assert.throws(() => importedJson(view, 'a := point'));
   assert.equal(view.source, before, 'what is no sketch leaves the drawing');
+  // a drawing on a curve lost the curve when it was saved so, and the refusal says that
+  const gear = dumps(docView(examples.source('gear')).sketch);
+  assert.throws(() => importedJson(view, gear), /the JSON of a sketch holds none/);
+  assert.equal(view.source, before);
+});
+
+test('the app writes no JSON of a sketch (#6)', () => {
+  const src = new URL('../../src/', import.meta.url);
+  const files = ['app', 'core'].flatMap((d) =>
+    readdirSync(new URL(`${d}/`, src)).map((f) => `${d}/${f}`)).filter((f) => f.endsWith('.ts'));
+  assert.ok(files.length > 50);
+  const said = files.filter((f) =>
+    readFileSync(new URL(f, src), 'utf8').includes('gcs_sketch_to_json'));
+  assert.deepEqual(said, ['core/wasm.ts'], 'declared for the tests, and called by no module');
 });
 
 test('a drag writes its seeds back, once, and nothing else', () => {
@@ -1614,7 +1653,7 @@ test('the picture is not in the document: nothing it does is written, saved or u
   view.undo();
   assert.equal(view.source, source, 'undo stepped over a document edit that never happened');
   assert.ok(view.underlay, 'and undo took the photograph away');
-  assert.ok(!io.dumps(view.sketch).includes('photo.png'));
+  assert.ok(!dumps(view.sketch).includes('photo.png'));
 });
 
 test('fading is kept on the scale, from either end', () => {
@@ -1835,6 +1874,36 @@ test('held to a face, what is drawn is held to the plane lying on it, or one wri
   assert.equal(view.source, before);
   assert.equal(view.heldPlane, null);
   assert.equal(view.heldTo, null);
+});
+
+test('held to a turned face, what is drawn is held to a plane touching it where it was clicked', () => {
+  // a cylinder of radius 10 about the upright
+  const view = docView(`use std
+use std.solids
+in std.front {
+  o := point hint((0, 0))
+  e := point hint((10, 0))
+  g := point hint((10, 30))
+  h := point hint((0, 30))
+  base := line(o, e)
+  side := line(e, g)
+  top := line(g, h)
+  up := line(h, o)
+}
+fix((0, 0)) o
+fix((10, 0)) e
+fix((10, 30)) g
+fix((0, 30)) h
+drum := solid(std.solids.Revolution(face(base, side, top, up), about: up))
+`);
+  const index = view.doc.solids().find((s) => s.name === 'drum')!.index;
+  view.holdToFace({ name: 'drum', index, face: 'drum.side', at: [0, -10, 12] });
+  const name = view.heldTo!;
+  assert.ok(name, view.source);
+  assert.ok(view.source.includes(`${name} tangent(at: ${name}.origin) boundary(drum.side.side)`),
+            view.source);
+  assert.ok(view.source.includes('hint(origin: (0, -10, 12))'), view.source);
+  assert.ok(view.doc.ok, JSON.stringify(view.doc.diagnostics));
 });
 
 test('a point put on a face stands on it, selected, and is one step to undo', () => {

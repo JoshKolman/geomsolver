@@ -102,12 +102,13 @@ read after the solve where the solve left it (`MotionE::rotation`, `advance`, `F
 motion's pose; `at:` is a constant Angle, not a hint or sweep. Repeatable, nestable, Boolean
 operands; copy keeps source and motions, and the source stays an object of its own unless it
 is `construction` or something else is made of it ([app.md](app.md), #904 A10). `make
-solventc OCCT=1` enables native STEP via a C ABI over OCCT; the core supplies construction data, the CLI owns shapes and catches exceptions. The
+solventc OCCT=1` builds in the oracle, OCCT over a C ABI (`--kernel occt`, `--stl-backend occt`):
+static solids alone, the core supplying construction data, the CLI owning shapes and catching
+exceptions. The
 core's own STEP is parsed back by `step_check` and read by the kernel's reader (`step_read::read`,
-`brep::export::step`: a file the reader refuses is refused, in its words, #993 stage 2). A native
-written STEP is parsed back by `native::step_check`; `--verify-step full`
-(`SOLVENT_STEP_VERIFY=full`, slow tier) also reads it through the kernel. Native `--stl` defaults
-to OCCT (`--stl-backend mesh` legacy). STEP+STL build once, check both, then replace each. Native
+`brep::export::step`: a file the reader refuses is refused, in its words, #993 stage 2). A STEP
+OCCT writes is parsed back by `native::step_check`; `--verify-step full`
+(`SOLVENT_STEP_VERIFY=full`, slow tier) also reads it through OCCT. STEP+STL build once, check both, then replace each. Their
 units are mm; STL 0.01 mm deflection, 0.2 rad — settings, not an error bound. Every CAD face must
 be meshed; `mesh::stl_shells` checks every component, cavities included, unwelded. Where it refuses
 triangles with no area as written (`mesh::flat_triangles`), the core's export says where they are
@@ -130,7 +131,7 @@ old outputs; renames are atomic per file, not across files. Native-path tests mu
 mesh defects.
 
 **Planar generation (§6.15.1, #61):** `envelope(tool over t in (a, b), under: m, side:)` over a tool
-of the sheet (point/line/circle/arc/formula curve) and a planar motion (`spins`, a turn about a
+of the sheet (point/line/circle/arc/spline/formula curve) and a planar motion (`spins`, a turn about a
 point of a view, is `MotionDef::Turn`, a rotation square to its view in space) is a **curve**
 (`CurveBody::Envelope`, `program/generated.rs`, built with motions after the primitives, before
 constraints): `F = X_s × X_t = 0` in the tool parameter, `C`..`C''` exact by `taylor::Jet`s, `C'''`
@@ -141,6 +142,24 @@ series); the encoding is `Generated::new` and `view` only.  Kernels are generic 
 `kernels::{FORMULA,TRACE,ENVELOPE}` and ask a body for the orders they `need`. `tests/generation.rs`
 is the gate.
 
+**A spline tool, and a profile wider than a tape (#70):** `generate::Tool::Spline` reads a spline as
+its basis over the span its root stands on, exact to the third derivative, never as a tape, so it is
+not held to `tape::MAX_VARS`. A profile's gradient is `[f64; W]`, `W` the tape's sixteen or
+`generate::WIDE` (128), chosen once when the definition's kernel is built (`kernels::wide`): each
+Jacobian over an envelope has two instances, and every other curve's one. `tape::MAX_VARS` is a cost
+every operation of every tape pays, so a wide tool is never made to fit by raising it. Of a spline's
+columns only the four control points of its span, and what the motion reads, are differenced
+(`View::bears`). A spline that comes back to where it started whatever its points' places is closed
+(`generate::closes`, on its points' weights at the two ends) and its root runs on past the seam; past
+an open one's end there is no cut (`View::stands`). A corner in the knots is refused. A profile is
+built over the control points its spline had: a paste that loses one leaves the profile behind
+(`graft`), and `curve::insert_control` puts none in a spline a profile is cut by
+(`generation::a_profile_keeps_the_spline_it_was_built_over`). Gates:
+`generation::a_spline_cam_cuts_its_conjugate` (a closed cam of 36 spans, 78 coordinates, against the
+formula it follows), `…::a_straight_spline_cuts_as_its_line`,
+`…::a_contact_on_a_spline_cams_cut_solves_its_control_point`, `…::a_spline_that_cannot_cut_is_refused`.
+A traced curve is still no tool.
+
 **One engine for a prism's side (#70):** `side := surface(prism, edge: e)` names a prism's side
 too; its `envelope` under a motion keeping the prism's view is built with the drawing
 (`generated::extruded_envelopes`, after memberships, before relations) as `e`'s planar envelope
@@ -149,7 +168,8 @@ flank` from any view is `CKind::PointOnExtrusion` (`FamilyKernel::Extrusion`, co
 `kernels::EXTRUSION_FRAME` then the contact's; `Sketch::extrusion_frame`). The export builds a
 prism cutter's sheet the same way: `brep::sweep::extruded` (the kernel's `brep::swept::extruded`,
 #721 F2c, its cuts in closed form, `brep::swept::planar_cut`, held to `generate::cut_at`'s to
-rounding by `generation::the_kernels_planar_cut_is_the_generated_profiles`; edges as lines/arcs, convex corners as
+rounding by `generation::the_kernels_planar_cut_is_the_generated_profiles`; edges as lines/arcs, a smooth
+joint (a round's end) as a convex corner with no fan, `swept_dispatch::a_smooth_joint_of_a_profile_is_a_convex_corner_with_no_fan`; convex corners as
 points over their fans, `generate::cut_at`, Hermite spans, extruded; `Family::in_frame`), else
 traced (`sweep::traced` kept to compare). `tests/extruded_envelope.rs`, `rack_cut.rs`.
 
@@ -167,7 +187,10 @@ cuts in closed form as a circle does (`planar_cut::Cutting::Ellipse`: the root o
 finds from the ellipse's support point toward the instant centre, refused unless its outward
 normal faces that way on the side asked), so the round's trochoidal fillet is carried up the
 helix with the flanks, not traced and fitted (it was 1.7e-2 mm and 4° off its contacts). A
-corner where the section runs on smoothly, a round's end, is convex with an empty fan. Its
+corner where the section runs on smoothly, a round's end, is convex with an empty fan: its sides'
+rolls there differ by the solve's rounding, either way round, so a corner whose cut travels nothing
+(`STILL`) is no piece of the curve (#904 C9; halved to be fitted, it took every span allowed and
+the gear was refused), `swept_rack::a_rounded_racks_envelope_takes_no_span_at_its_rounds_ends`. Its
 heights are an arc's at its ends and where its height turns within its span.
 `generation::an_ellipse_cuts_as_its_circle_does`, `helical_rack::a_helical_rack_with_rounded_tips_is_screwed`
 and `…_cuts_its_space` (the space against the rounded transverse tooth's arithmetic). The sheet (`brep::sweep::extruded::screwed_sheet`) is the base section's
@@ -220,7 +243,7 @@ what it saw (`Seen`: where the path stops, the radius it turns on, how near it c
 point of the path and how many points it read; `solid::canal` says that as the rows always said it
 and reads the tool's recipe as a ball, lowers the motion and gates what the kernel builds. The recipe's `"canal"` node (`centre`, `radius`, the ball's
 `face` naming every face, and either the axis `origin`/`axis`, `angle`, `advance` or the face
-family's node as `tube`; native OCCT refuses it by name); gated by agreement with the sweep's
+family's node as `tube`); gated by agreement with the sweep's
 field (`Caches::canal`, which remembers the refusal too); `cad::contains_sweep`, `swept_cut` and
 `sweeps_among` read such a sweep as static material. Seams run off the path's plane (`build::SEAM`)
 and each half ball is a ball turned about an axis leaning off the path (`half_ball`, kept by
@@ -234,9 +257,8 @@ apart) are the gate. Field-path tests sweep a cylinder along its axis instead
 **A motion's sweep is a set** (#737 P4, [0.199], [sets.md](sets.md)): `solid({ p | some t in (a,
 b): p in tool at(under: m, seen_from: g) t })` ([0.205], lowered to `p inside(under: m,
 seen_from: g, over t in (a, b)) tool`) — what the solid `tool` occupies under `m` at some roll
-of the interval — is read by the parser as the motion sweep of the same points
-(`syntax/parser/statements.rs::swept_ahead`/`swept_set`, its body one statement saying a sweep,
-its parts read where they stand, no token rewritten)
+of the interval — is read by the flattener as the motion sweep of the same points
+(`flatten/said.rs::moved`, its body one statement saying a sweep, in place or under a name)
 and built as `SolidDef::Swept` with a stated roll; `over t` reads a declared parameter's interval.
 With no `over` at all, `solid({ p | some t: p in tool at(under: m) t })` is what the tool occupies
 at *any*
@@ -283,7 +305,14 @@ the rack cuts and the lantern state no roll; the drill's flute and the Wankel's 
 clearing its rod three and a half turns up; the pair at 10:48 admitted;
 in the slow tier each member built as its stated roll built it).
 
-**Generating sweeps and the native export** ([docs/generating-sweeps.md](../generating-sweeps.md)):
+**Generating sweeps and the export** ([docs/generating-sweeps.md](../generating-sweeps.md)):
+**swept cuts are the core's kernel's alone** (#699 F): `--kernel occt` or `--stl-backend occt`, in
+any build, refuses a body that has one at admission, naming it and the kernel that builds it,
+nothing read of the sweep and the file there left as it was
+(`cli::a_swept_cut_asked_of_occt_is_refused_by_name`). What OCCT's route was tested on, this kernel
+builds on the cut's own boundary, read independently, or refuses at the stage
+`tests/native_sweeps.rs` names; its recorded volumes stay as bars there and in
+`gear_crowns::the_regions_cut_the_recorded_tooth_spaces`.
 `solventc --step/--stl` builds swept cuts only for the bevel/hypoid generating class, the
 constant-twist class (screws, turns and slides) and the planar classes (below).
 `solid::admission::admit_body` checks rows T1–E4 (asked of each placement by the kernel,
@@ -317,20 +346,19 @@ it; a fold that is not one keeps E3's own words, which name the tool face whose 
 folds (a crown's flank that undercuts its member: which blade to change, #904 A2;
 `hypoid_machine::at_no_offset_the_pinions_two_flanks_tie`). `a_helical_racks_undercut_is_said_with_its_numbers`
 (14 teeth at 25° refused so, 17 admitted). Building a leaned rack's undercut, as the planar
-subtraction class builds a spur rack's, is left open: its tooth is no prism square to the plane. Built in
-`gcs-cli/src/cad/native/sweep_boundary.rs`: cutters sectioned (`backend/sections.cpp`), contact
+subtraction class builds a spur rack's, is left open: its tooth is no prism square to the plane. Built by
+`brep::sweep` ([brep.md](brep.md)): contact
 times from `SweepContacts::at_point_normal_over` (`PointContactError`), sheets traced and
 resampled by the core (`solid::contact_trace`, fed section samples and nothing else; rows stop
 outside the blank before a time leaps: `charted`, leaned across the stations where a leap pins
 them in it: `sheared`; fall by walk length, or by length in space where
-that fit misses or folds: `Rows`), indexed by the declared motion, blank split (fuzzy 1e-5 mm),
-cells judged by `MaterialEvaluator::probe`. The construction is in mm, a field in the document's
+that fit misses or folds: `Rows`), indexed by the declared motion. The construction is in mm, a field in the document's
 units: every field it asks is a `solid::Millimetres` (points, values, a probe's radius in mm; its
 constructors read the scale), never a bare `SpatialField`/`MaterialField` and a hand `x/scale`
 (`tests/millimetres.rs`).
-`UnifySameDomain` widens shared tolerances: unify a copy. `solid::agreement` probes 0.1 mm each
+`solid::agreement` probes 0.1 mm each
 side (a one-sided disagreement withdrawn only where the centroid reads on the boundary); nothing
-is written unless it agrees: outputs go through `cad::output::Staged`; native swept
+is written unless it agrees: outputs go through `cad::output::Staged`; a swept
 construction needs `admission::Admission` (only `admit_body` makes one). Contracts in
 `solid::contracts`; every refusal is one `solid::export::ExportRefusal` (`Stage`,
 `SOLVENT_STAGE_TRACE`), reported at the solid's statement. Refine features:
@@ -338,8 +366,7 @@ construction needs `admission::Admission` (only `admit_body` makes one). Contrac
 (`spiral_angle`, and `pressure_shift` stated through `fixtures::gear::recorded_machine`,
 `admission.rs::the_admission_grid`); recorded tests pin
 `fixtures::gear::bevel` / `hypoid6` (`rust/fixtures`, dev-only);
-`tests/native_surfaces/gear_cells.rs` holds the recorded tooth-space volumes;
-`tests/generating_harness.rs` (ignored) locates refusals by stage.
+`gcs-cli/tests/generating_harness.rs` (ignored) locates refusals by stage.
 The pair carries **backlash** (`Tooth`, `Space`: each flank cone grown a quarter of it), **tip
 relief** (`Topping`s and the crown's regions over their cones, cut by `Generated`, under `when`)
 and **end relief** (`Blank`'s `std.rounds.Chamfered`); `fixtures::gear::design` pins all to zero,
@@ -1586,9 +1613,7 @@ of one adjacent face's normal velocity, solved with the edge equations. A deeper
 witness can also take over inside a carrier. Solve both systems together on the
 shared section parameters, then continue with the new foot. The actual boundary
 uses the visible pieces. The wall coverage diagnostic (`strips::named`) reads the
-raw pieces so it also checks walls that are later hidden. At a wall's contact
-with its posed face, trace the regular level one tolerance inside on the reduced
-distance when that branch can be continued. The partner is named by what carries it
+raw pieces so it also checks walls that are later hidden. The partner is named by what carries it
 (`Partner`: a smooth group's wall, a sharp chain's fan, a face posed at an end, as
 `swept::smooth::Smooth` reads the tool), with the instants it holds each point at, so which of a
 group's walls is read from them, not found. A sheet's trivial meeting with its own carrier (a
@@ -1611,11 +1636,19 @@ group's face posed at an end, or that posed face against a witness on its group'
 is square to the face all along the rim, the landing is singular, and Newton slid along the rim
 (the tapered worm's wall cutting its own start pose landed 0.2 mm off): there the cut is followed
 on its own branch, its instant halved toward the end and each point pulled with the instant held,
-then carried to the end along the line through its last two points and pulled with the instant
-held at the end and the sheet parameter that moves most held at the guess (`landed_on_contact`,
-#1121). A point a sheet is read at whose instant lies within the tolerance past the roll's end is
-held at the end, not refused (`strips::on_sheet`: a cut ending at the start pose at an instant
-of -5e-26 was left dangling). A junction landing on that rim is the trivial branch's, not the cut's: the step that
+then carried to the end along the line through its last two points, pulled with the instant held
+at the end, and moved from there along the rim, by the secant, to where `F″`, the second rate of
+its distance from the face, is nought (`landed_on_contact`, `second_rate`, #1121). A point `δ` of
+the roll from its own instant stands `F″δ²/2 + F‴δ³/6` off the face posed at the end, so its cut
+meets the rim where `F″ = 0`: at the end of the wall's fold, its rail's own vertex. Landed by the
+line alone, the worm's stood up to 9e-5 of the rim off it, and fold and cut crossed at no vertex.
+The cut is traced on the meeting itself all the way: a level a tolerance inside it runs along the
+rim, or doubles back, and never reaches that vertex. At a landed end the cut is laid with the
+tangent of its own points (`laid`): the equations' rates are dependent there, and their null
+vector, read to rounding, is no way at all. A point a sheet is read at whose instant lies within
+the tolerance past the roll's end is held at the end, not refused (`strips::on_sheet`: a cut
+ending at the start pose at an instant of -5e-26 was left dangling). A junction landing on that
+rim is the trivial branch's, not the cut's: the step that
 passed the witness's end is taken again shorter, and only then is the cut landed on the rim. A
 burial whose nearest feature is a face inside the roll names that face and its nearest sharp edge:
 a point entering the tool past a sharp edge reads the face beside it as nearest, though what it
@@ -1647,11 +1680,42 @@ the wall at the instant `x` and the half circles on the ball posed at either end
 laid curves on it to the tolerance between their points.
 (`cuts::a_ball_slid_past_a_floor_cuts_it_round_a_stadium`)
 
+**What parts a face has an image on it, and what a cell reads near the boundary is counted last**
+(`strips::images`, `laid_in`, `arranged::Read`, #1121). A wall's rim at an end is imaged on its
+group's posed faces patch by patch, by its feet within the tolerance, each image ending at its
+patch's edge, on it to half what the image's fit is held to (`arranged::FIT`; let run on until it
+stood a tolerance off, no fit could hold it there, and the rim was left its chords, 2.9e-4 off): by
+the surface's implicit a flank parted into patches reads the whole helicoid, and a rim crossing onto
+the next patch was given no image there. A cut's point is given up as lying
+along a meeting given already only where that meeting has an image on both of the cut's faces. A
+point of a cell buried at another instant by less than the tolerance reads `Near`: the boundary
+where another point of its cell reads on it and none off it, and it never makes a cell read both
+ways — the sliver between a wall's fold and the cut beside it is buried ever less toward the corner
+they share. A cell reading `Near` at every point is buried: the wall past its fold is off by the
+sign of `F″`, however shallow, and its neighbours past the cuts, 2e-9 to 9e-8 deep, must be off
+with it. A buried point's witness on a sharp edge is its foot on the turn the edge runs over
+(`topo::nearest_on`): a circle's own reading, held to the edge a turn off, stood at its far end,
+another edge was read nearest, and the cut of two fans was never seeded. Two
+marks are one in a face's parameters by each parameter's own stretch, not the longer of the two
+(`one_in_parameters`). With these the strip road closes the tapered thread turned 0.3 rad, 72
+faces, 0.8 and 1 rad, 71 at a radian (and, run once, 0.5, 0.6, 1.2, 1.5 and 2 rad; 3.1 rad and the
+whole turn it refuses by name), its volume on the fitted road's as that is refined.
+(`swept_candidates::a_walls_rim_is_imaged_across_the_patches_it_crosses`,
+`swept_folds::thread::the_strip_road_closes_a_short_roll`,
+`the_strip_road_closes_where_a_cut_crosses_a_rim_beside_a_corner` and
+`the_strip_road_closes_a_radian`, slow tier)
+
 **A meeting's sampled image on a face is read as the pcurve fitted through it** (`arranged::sewn`,
 `Image::Fitted`, #1121): each image given as samples on a face is fitted once (`fitted`), and the
 face's lines are that curve's, a chord halved while its middle stands off the curve by more than
-`SAG` tolerances. If a pcurve misses its tolerance after the permitted halvings, retain
-the original samples. A BVH pairs the overlapping chords for crossing tests.
+`SAG` tolerances. Where the image crosses a line the surface's rates jump over (`creases`: a
+fan's or a wall's `u` where its chain passes from one edge to the next, `Chained`'s breaks) a sample
+is put on the line and the pcurve turns there, its rate on each side that side's (`creased`): a cut
+crossing a fan so was left its five samples, their chords 1.2e-2 off it, and a cell of the worm
+turned from 0.3 to 1.3 rad read both ways
+(`swept_folds::a_cut_crossing_a_fan_where_its_chain_turns_leaves_no_mixed_cell`, slow tier).
+If a pcurve misses its tolerance after the permitted halvings, retain the original samples.
+A BVH pairs the overlapping chords for crossing tests.
 At a transverse crossing of meetings AB and AC, solve A(u) = B(v) = C(w).
 Projection on each surface normal eliminates the two increments in that chart.
 Recover them from the common displacement, then check both curves and their
@@ -2022,6 +2086,16 @@ unchanged. Gates are `analytical::ellipsoid_from_radial_sections`,
 `swept_membership::band::thread_root_grazing_an_axial_end` and
 `swept_membership::band::tapered_thread_step_round_trip`.
 
+**No fold is proved, not read** (#1119 §2, `envelope::unfolded::folds`): where `F″` is above nought at
+every contact of a group, its sheet is an immersion all over the stretch of the roll. Both it and
+`n · v` are bounded over a box of the surface's `(u, v)` and the roll in Taylor models
+(`envelope::contact_fold`), the box halved until each part holds no contact or no fold. It answers
+no fold, a contact past one (its place and `F″` there), or the boxes it could not decide within its
+budget, never the last as the first: a plane sliding in itself, `F″` nought all along its contact, is
+undecided however many boxes it is given. A surface's whole patch is asked, not a trimmed face of it,
+and no edge's fan, whose `F″` is unbounded above; no road asks it yet. Gate
+`swept_envelope::a_sweep_is_proved_to_have_no_fold_or_shown_one`.
+
 **A wall's fold is solved as a curve and is a side of its wall** (#1121 §1, `swept::fold`). A
 contact wall's edge of regression is `{g = 0, F″ = 0}` over its `(u, s)`: at each point the contact
 `a` on the line `t(u)` polished under the motion's own twist at `s` (not its stations' quintic), and
@@ -2141,8 +2215,7 @@ groove's walls were left uncut by the sector's end and the build was judged wron
 refused by name, never returned wrong (#780 C2, open): one of a patch's pieces in a plate is read
 as having no inside, so no drawn example cuts a cone screwed from a blank yet; and a drafted prism
 under a screw, its round ends cones and its flat sides leaning planes ("a plane's pieces do not
-close"). The native path refuses it by name, as every
-closed sweep.
+close").
 
 **Which road a body takes (#699 D, decided):** where a class admits a sweep, its blank-scoped sheet
 builds it (the fast path, a rule of the body's plan the drawing brings); where every class
@@ -2280,6 +2353,23 @@ projected along the turn axis also excludes turns clear of the blank, even where
 of its tilted box reach the blank. Gates in `swept_closed` are
 `radial_ball_passes_leave_their_scallops` and `a_tilted_mill_turning_above_the_plate_clears_it`.
 
+**A leaning tool turned about a line its axis meets is its section turned (#931,
+`pieces::leans`)**: a five-axis tilt, or a leaning mill turned about an upright line. In the plane
+of the two lines, on the side the axis leans to, a point of the tool turned there keeps its distance
+from where they meet and its height along the line, so it stands no lower along the tool's axis and
+no farther from it: a tool that only widens up to its flat top (every end mill and drill) holds it
+still, until it passes the top. So within the top's distance of the meeting the sweep is the section
+in that plane turned between the tool's halves at the two ends, or, a whole turn, the part of the
+section on the leaning side turned alone (`pieces::beside`); and it joins a chain as an arc does.
+Taken only where every point of the blank stands within that distance (by its mesh and the mesh's
+sag), and, short of a whole turn, where the tool stands off the line with its two ends apart
+(`pieces::apart_through`): past the top its rim sweeps a band no section carries, and the turn keeps
+its refusal, `Curved`. Held to Pappus's volume for a flat mill, to a partial turn being its share of
+the whole and the mill itself, and to membership
+(`swept_closed::a_leaning_mill_turned_about_a_line_its_axis_meets_takes_its_section_turned`,
+`a_mill_tilted_through_a_block_agrees_with_its_sweep`,
+`a_leaning_mill_whose_top_turns_inside_the_blank_is_refused`).
+
 **A tool of revolution's path of pieces cut from a blank is cut piece by piece**
 (`swept::pieces`): the tool read as a convex solid of revolution (`patches::Revolved`, its cone's
 apex a point of its meridian), each piece reaching the blank's box swept alone — slid along its
@@ -2337,8 +2427,9 @@ a 180-gon in 1.4 s, not 15,
 Still met in the Boolean: a corner no run takes (a zigzag's turn back, its stepover shorter than
 the mitres), or between two runs at a slant (a raster's passes are off the blank between) — whose
 sweeps touch round the section at the corner, read there within the tolerance; a slide turning
-back along the last within a tenth of a degree is refused there. Refused: a turn about a line square to the axis (a five-axis tilt:
-the top rim's sphere, which no section carries; the closed class refuses it as `Curved`).
+back along the last within a tenth of a degree is refused there. Refused: a turn about a
+line the axis meets where the blank reaches past the mill's top (the top rim's sphere, which no
+section carries; the closed class refuses it as `Curved`).
 
 **A ball-end mill's run at a slant** (`swept::raster`, the pieces' road's sweep of slides at a slant
 one after another; brep-bench's `cnc/ball-end-surface-raster`, 944 moves whose one arrangement ran
@@ -2611,7 +2702,7 @@ ring's blank so that the ring's teeth are the gear's spaces — is swept materia
 Boolean (`export::compose`), in the export and the page's stepped build alike.  Only a sweep, or
 a chain of placements ending in one, is a swept cut a class reads.  A sweep cut directly from a
 body so composed is still refused by name (`no_swept_cut`): the body it is cut from is named
-apart.  The native path builds no such body and refuses it by name, `--kernel rust` asked.
+apart.
 Gates: `object_builder::a_body_cut_by_a_gear_whose_space_is_a_sweep_keeps_the_space`, the housing
 and the same sweep cut from the ring they overlap summing to the housing's annulus to 1e-9;
 `solid_sweeps_examples::the_ring_gear_keeps_the_gears_spaces_as_its_teeth`
@@ -2696,8 +2787,8 @@ Admitted, `Class::Closed` carries the tool and the screw, and the body is built 
 sweep at each placement from the blank on one arrangement (`cut_from`, the tool and its screw placed
 where the body cuts it, `Screw::moved`, the blank left where it stands), with no sheet, plan or
 sector: the export's and the page's stepped build alike, through one dispatch (`sweep::whole`;
-`object_builder::a_closed_sweep_builds_at_the_displays_samples`), and the native path refuses it by
-name. A body cutting sweeps of this class beside another's is built by the other's road first —
+`object_builder::a_closed_sweep_builds_at_the_displays_samples`).
+A body cutting sweeps of this class beside another's is built by the other's road first —
 the body less its closed sweeps, whole or by sector and pattern — and each closed sweep then cut
 from what that leaves on one arrangement (`sweep::whole`'s `mixed_cut`, `closed::cut_on`), on both
 roads (`closed_class::a_closed_sweep_is_cut_from_what_another_classs_sweep_leaves`, `punch.sv`'s
@@ -3007,7 +3098,7 @@ bound, `v(m)` the carried point's own velocity and `A` its acceleration bound wh
 `MOST_READS`). Gates: `swept_general::a_flanks_wall_is_read_only_past_its_fold_and_its_crossing_is_given`,
 `membership_settles_a_hair_outside_where_the_tool_passes_close_by`; brep-bench's
 `hypoid-gear-cut-by-its-pinion` is built (`the_hypoid_gears_tooth_space_is_cut_by_its_pinion`, slow:
-its volume and area cadrs's within 7e-10 and 2e-9), in 59 s on four cores (156 before the trim within
+its volume and area cadrs's within 7e-10 and 2e-9, no trim refused on the way), in 25 s on four cores (156 before the trim within
 the reach first, the judge's mesh and the pairs across the cores), within the bench's two minutes.
 **A plane face sliding in its own plane at an instant** (#1040, `general::slides`, `Tool::first`,
 `rate2`): any rigid motion may pass an instant where a plane face's normal lies along the twist's
@@ -5122,6 +5213,48 @@ a quarter millimetre outside the blank by its first rows, and by length in space
 curve is short in space crowds its rows and the fit's normal turns 90°. The gear's cut and both
 reliefs hold over 0.85 to 1.2.
 
+**A sheet is laid over every contact in the blank, or refused (#699):** the reach's grid
+(`STATIONS` by `REACH_SAMPLES` a piece) finds the band one sheet is laid over, but an envelope can
+pass a blank twice, and a second patch narrower than the grid's cells shows in none of its samples:
+the blank was then split by the first patch alone, and the piece the second would have parted went
+whole to one side, its volume wrong and nothing said. So the grid's cells near the blank with no
+contact in it are halved (`Cutter::held`, to `HALVINGS`), their corners' contacts followed past the
+roll, since a strip a contact's time crosses the whole roll in has none within it at a corner; and the
+fitted sheet must run through every contact found: its foot within twice the error the sheet was
+measured to have at its own withheld contacts, not the gross fit's bar, which can pass a small blank
+whole, and its normal within half a right angle (`sheet::first_off`). One it does not run through
+refuses the cut by name, at the contact ("an envelope passing the blank in two patches"). A patch
+narrower than a halved cell is still not seen, and a sheet over each patch is open.
+(`contact_trace::a_second_patch_of_contacts_is_refused_rather_than_left_out`: a post the rolled
+torus cuts through once is built to its closed form; run on up to where the envelope comes back, it
+is refused. `contact_trace::a_family_of_posts_is_cut_right_or_refused`: a fixed random family of such
+posts, each held to the closed form or refused, 60 of them, and 420 in the slow tier.)
+
+**The reach is read finer where it finds nothing, and its walk is the short way round (#699):** a
+blank small beside the cutter can stand between the grid's contacts, so where none is in it the grid is
+read again twice as fine each way, to `FINEST` times, before the cutter is said not to reach it; where
+the grid finds any, it is as it was. The walk is the complement of the longest stretch of the section's
+loop between one contact and the next round, by its length, whatever face either is on: the loop's
+start may lie among the contacts, and a ring's section is one face, whose first and last contacts then
+span all of it.
+(`contact_trace::a_post_between_the_grids_contacts_is_reached`,
+`contact_trace::a_band_across_the_sections_start_is_walked_the_short_way`.)
+
+**What the split of a blank by its sheets guarantees (#699 E).** The body a blank-scoped sheet leaves
+is right where each of these holds, and each is asked, its failure a refusal by name:
+
+| asked | by | a failure it stops |
+|---|---|---|
+| every contact the cutter's grid finds in the blank is on the sheet | `Cutter::held`, `sheet::first_off` | a patch no sheet parts: `contact_trace::a_second_patch_of_contacts_is_refused_rather_than_left_out` |
+| the sheet's edges stand clear of the blank | the reach's margins, widened | a sheet ending inside: `brep_export::a_sheet_ending_in_the_blank_is_carried_out_of_it`, `hypoid_machine::the_gears_sheet_is_traced_at_every_phase_of_its_stations` (slow) |
+| no sheet passes through a cell of its own split | `sector::split_by`, at `READS` places each way of a sheet's face | a sheet touching the blank between two passes, split along one: `contact_trace::a_sheet_touching_the_blank_between_two_passes_is_refused` |
+| each cell is a valid solid | `Brep::check` | a flank inverted onto another across a fan's turn, a split with no cell (#690): the sheet cut into faces, `vthread.sv` in `solid_sweeps_examples` |
+| every sample inside a cell reads one way in the material field | `sector::judge` | a sheet that did not separate it |
+| one removed cell a placement, alike, none a sliver | `solid::contracts::cells` | a meeting missed or traced twice (#695): `object_builder::a_sharp_rims_fan_builds_at_the_displays_samples`, the kernel's `brep::a_trace_keeps_a_sharp_turn_at_its_end` |
+
+The field is asked at a few points a cell, so it cannot find a small part of a cell that should have
+been parted from it: only the first row does, to the grid's halvings.
+
 **A traced sheet does not depend on where its cut stands (#904 A4):** a cutter of revolutions'
 reach (`Cutter::reach`) reads its `STATIONS` stations a step apart from the half-plane
 `Cutter::of_boundary` counts from, which a world axis picks, and then again from where its
@@ -5225,8 +5358,7 @@ through 400°, where the columns left are 77° of the 240° that pass the block'
 cut said to be laid over the stated roll and held to
 an independent half-space volume within 3e-5 relative and zero STL/field disagreement at
 0.01 mm. `solid_sweeps_examples::the_short_screw_carries_its_characteristic_over_the_stated_roll`
-holds `short_screw.sv` and its stepped build; the native path's temporal-contact chart
-still refuses a screw (`Uncharted::Motion`). A genuine crossing stays refused at S4
+holds `short_screw.sv` and its stepped build. A genuine crossing stays refused at S4
 (`swept_vertex::a_short_screw_whose_section_crosses_still_fails_s4`). A stretch of the
 characteristic whose two nodes are one point, a closed face's seam, is that point at every `s`
 between (`Characteristic::at`), not the rings between its last station and its first:
@@ -5266,7 +5398,7 @@ the bit; only its rows' ends must leave the blank. Fitted as any, it is cut into
 (`Fitted::named`'s `around`, `AROUND` faces round the turn, and a band each side of a convex
 corner's fan) by `brep::build::grid_sheet`, neighbours sharing edges and the last round closing on
 the first's edges: one closed face would carry a seam across the blank, which a split does not
-finish. The native path refuses it by name (`--kernel rust` builds it). The gate is
+finish. The gate is
 `turns_and_slides::a_whole_turn_grooves_the_whole_ring` (`turn.sv`'s torus round the whole ring,
 Pappus over its shadow; two turns read as the one from their start) and `solid_sweeps_examples::
 the_wheel_turned_once_leaves_its_shadow_all_round` (`solid_sweeps/whole_turn.sv`, a V wheel leaning
@@ -5294,7 +5426,7 @@ joint), and is what `admission::admit_body`, `accuracy::Meter::read`, `brep::exp
 the page's stepped `Build` read; the build is held to the drawing's own field of the driven
 sweep. A ball's tube
 under a drive is the canal's closed form so. M1's refusal of a drive seen from another motion says
-so (`NormalVelocity`). The native path refuses it by name (`--kernel rust` builds it).
+so (`NormalVelocity`).
 `tests/paced_sweeps.rs` (`Law::range` against closed forms, 1e-12; a slide risen, dwelt and
 returned, the lens; a ball rocked out and back, Pappus; a drive seen from a turn refused at M1),
 `solid_sweeps_examples::the_rocked_cutter_leaves_the_turns_groove` (`solid_sweeps/rocked.sv`, held
@@ -5397,9 +5529,8 @@ is `brep::sweep::helical`'s, cut into faces at each fan's ends. The gate is
 `solid_sweeps_examples::the_flat_end_cuts_a_floor` (`solid_sweeps/flat_end.sv`, a bar's flat end
 facing down toward the axis turned across `turn.sv`'s block: the end's line turned is the floor, the
 inner side's the wall, the rim's fan between; held to the bar's shadow read apart, each height's
-slice of its half-spaces bounding what the turn removes there, within 2e-5 at 0.001 mm, 9e-5 at
-0.01 by the fit's bias) and `prism_twists::a_bars_flat_end_screwed_cuts_a_floor` (the bar screwed
-8 mm a turn, held to arithmetic over `z − kθ`, which the screw keeps, within 2e-5 at 0.002 mm), each
+slice of its half-spaces bounding what the turn removes there, within 1e-6) and `prism_twists::a_bars_flat_end_screwed_cuts_a_floor` (the bar screwed
+8 mm a turn, held to arithmetic over `z − kθ`, which the screw keeps, within 1e-6), each
 STL agreeing with the field; with the refusals
 `solid_sweeps_examples::the_capped_thread_goes_round_its_bars_vertices` (S1, `VERTEX`, before G1),
 `a_cap_in_the_blank_under_a_slide_turns_round_its_vertices` (G1b) and
@@ -5419,9 +5550,9 @@ a screw along the extrusion, the silhouette is read by the whole-edge reading of
 round side's crease is still not walked (S1, `OVER_CREASE`). The gate is
 `solid_sweeps_examples::the_creased_bar_crosses_its_crease` (`solid_sweeps/creased.sv`, a bar
 leaning across the turn drafted 2° both ways, its inner side's halves joined round the crease;
-its shadow from its ten half-spaces within 2e-5 at 0.001 mm) and
+its shadow from its ten half-spaces within 1e-6) and
 `prism_twists::a_bar_drafted_both_ways_screwed_crosses_its_crease` (screwed 6 mm a turn, by `z − kθ`,
-within 2e-5 at 0.001 mm), each STL agreeing with the field, with the refusal
+within 2e-5), each STL agreeing with the field, with the refusal
 `prism_twists::a_corner_meeting_its_crease_goes_round_the_vertex` (S1 before G1) and
 `object_builder::a_creased_bar_turned_builds_at_the_displays_samples`.
 
@@ -5443,10 +5574,10 @@ axis, and its rim at a cap runs along the turn's velocity there) was refused at 
 since #684 V (below). `Characteristic::lined` names the lined sides walked. The gate is
 `solid_sweeps_examples::the_facing_side_cuts_a_cone` (`solid_sweeps/facing.sv`, a bar leaning
 out in a plane through the axis, its inner side facing it squarely, turned: the wall that side's
-ruling turned, a cone, in closed form within 1e-5) and
+ruling turned, a cone, in closed form within 1e-6) and
 `prism_twists::a_side_facing_the_axis_screwed_runs_along_its_ruling` (`flat_end.sv`'s bar at 45°
 with its section square, screwed 8 mm a turn, from the end's line round the rim onto the ruling;
-by `z − kθ` within 2e-5 at 0.002 mm), each STL agreeing with the field, both refused at S1 before;
+by `z − kθ` within 1e-6), each STL agreeing with the field, both refused at S1 before;
 with the refusal of `prism_twists::a_corner_holding_the_turns_axis_is_the_closed_classs` (S1, a
 branch; the closed class builds it), and
 `object_builder::a_ruling_in_contact_all_along_it_turned_builds_at_the_displays_samples`.
@@ -5481,7 +5612,7 @@ stretch's fit, a flat strip its plane to rounding), and `judged`'s fold check co
 across a knot standing that often. The gate is `solid_sweeps_examples::the_end_mill_cuts_a_slot`
 (`solid_sweeps/slot.sv`, an end mill slid across a block, the slot `4 × 3 × 20` exactly) and
 `tests/flat_faces.rs` (the mill along the block's edge, a step, exactly; a bull-nose mill, within
-1e-6 at 0.001 mm; the mill turned across `turn.sv`'s block, Pappus over the annulus, and turned a
+1e-6; the mill turned across `turn.sv`'s block, Pappus over the annulus, and turned a
 whole turn, each within 1e-5; a tapered mill turned, its walls cones, within 1e-5), with
 `prism_twists::a_side_square_to_the_turn_cuts_a_floor` (a bar lying along the turn, its underside
 the floor, within 1e-5, an S1 refusal before), each STL agreeing with the field; what this class refuses that the closed class builds,
@@ -5496,6 +5627,21 @@ asked before these rows, to the same closed forms; the bull-nose mill, its round
 walk gated; the creased fit's
 `brep::a_grid_creased_along_a_row_is_its_stretches_fits_joined_there` (through every point, each
 side its plane to 1e-12); and `object_builder::a_flat_face_kept_in_its_plane_builds_at_the_displays_samples`.
+
+**The fitted sheet's own bias, and the grid it is laid on (#880 R1):** a withheld contact's bar is
+micrometres, and a cubic through a circle's points an angle `h` apart stands `h⁴/720` of the radius
+inside it on average, so a sheet well within its bar still took a turned bar's volume 4e-6 to 1e-4
+off its closed form, the same at every export tolerance the first grid met. The grid's nodes are closed
+forms, so `helical_sheet` lays it by that error and not only by its bar: columns every five degrees of
+the screw's turn and 48 rows. And the fit is parted (`nurbs::interpolate_creased`) wherever the
+sheet is cut into faces: at its creases, and at the ends of the fans cut out of it, where the
+section passes from a face's curve onto a corner's and its curvature steps, so that a cubic laid across
+converges no faster than the step lets it and its rings carry into the rows beside (a fluted
+drill's wall read 2e-5 off at 24 rows). The turned bars, wheels and cutters stand within 1e-6 of
+their closed forms at the default 0.01 mm, the bars of their gates; a drafted bar screwed across its
+crease is still 4.4e-6 off. (A thread several turns long has its sheet's box centred all but on the axis, so
+where a blank's own seam stands opposite it, `sector::whole`, is any angle, and a finer grid's another: the
+wall's faces are parted elsewhere, its area and edges with the thread the same.)
 
 **A sharp edge along one point's path in a constant-twist sheet (#684 V):** where both faces'
 characteristics meet a convex corner at one point (a face's root at its end within 1e-7 of the
@@ -5520,9 +5666,9 @@ wheel slid across a block square to its axis, the groove `2² tan 30° × 20` ex
 wedge its profile cuts from the rod's circle in closed form, within 1e-6),
 `an_upright_v_wheel_turned_once_leaves_its_v_turned` (`whole_turn.sv` upright, Pappus, within
 1e-6), `prism_twists::a_bar_lying_across_the_turn_creases_at_its_corner` (its section turned in
-closed form, which `Bar::removed` matches to 1e-9, within 1e-5) and
-`a_side_facing_the_axis_turned_onto_its_rim_creases_there` (`Bar::removed`, within 2e-5 at 0.001
-mm; S1 before, #684 AF), each STL agreeing with the field; the refusal in
+closed form, which `Bar::removed` matches to 1e-9, within 1e-6) and
+`a_side_facing_the_axis_turned_onto_its_rim_creases_there` (`Bar::removed`, within
+1e-6; S1 before, #684 AF), each STL agreeing with the field; the refusal in
 `turns_and_slides::an_engraving_bit_slid_square_to_its_axis_grooves_its_shadow` (an engraving bit
 slid square, stood along the normal of the planes its slide keeps: the planar subtraction class
 asked first, the closed class building it); and `object_builder::a_sharp_edge_along_one_points_path_builds_at_the_displays_samples`.
@@ -5543,7 +5689,7 @@ the next node's step starts at its station (`turns`, one ring's two roots in a r
 (`creases`, `Characteristic::apexes`), built as V's is. S2's ring rule lets a ring's two roots
 stand either side of an apex the walk turns at between them; `stationary` reads no pair at one
 station. `APEX` is said where the walk meets an apex it does not turn at (short of a face's end, at
-an end another face meets, or whose ring has no two roots). The native path refuses a characteristic that turns at an apex by name (`--kernel rust`). The
+an end another face meets, or whose ring has no two roots). The
 gate is `swept_apex` (the walk in the kernel under a screw, a turn and a slide, cones of
 30° and 60° and an ogive, each meridian either way: every node in contact within 1e-9 of `|v|`,
 its normal outward, the apex once, the blank reached either side, the sheet creased there alone)
@@ -5607,17 +5753,16 @@ a flat stays refused (`swept_vertex::a_flat_at_a_concave_vertex_still_ends_the_w
 G1b remains open for concave vertices, round rims and creases, caps of tools no lone prism,
 flat lines ending at unread parting creases, and the generating class's corner in a cap band (T3). A plane
 no lone prism's cap whose contact reaches the blank remains T1 (G9).
-The native path refuses a characteristic that goes round a vertex by
-name (`--kernel rust`). The gate is `swept_vertex` (in the kernel, `flat_end`'s bar with its section
+The gate is `swept_vertex` (in the kernel, `flat_end`'s bar with its section
 turned 30°, 45°, 60° and −30° so its corner runs to its far end, and a bar drafted both ways whose
 corner runs to its crease, each turned and screwed: every node in contact within 1e-9 of `|v|`, its
 normal outward, the sheet creased at a vertex of the prism and nowhere else, the blank reached
 either side of one; a bar whose inner side bulges to an arc still refused, `VERTEX` turned and
 `OVER_CAP` screwed; and drawn, the bar turned ±30° and screwed to `Bar::lost` within 2e-5, its STL
 agreeing with the field, `a_bars_corner_running_to_its_end_screwed_cuts_as_the_bar`),
-`prism_twists::a_corner_meeting_its_crease_goes_round_the_vertex` (turned and screwed, within 2e-5)
+`prism_twists::a_corner_meeting_its_crease_goes_round_the_vertex` (turned and screwed, within 1e-6)
 and `solid_sweeps_examples::the_square_ended_bar_goes_round_its_vertex` (`square_end.sv`, within
-2e-5) and `the_capped_thread_goes_round_its_bars_vertices` (`capped_thread.sv`, within 2e-5 of
+1e-6) and `the_capped_thread_goes_round_its_bars_vertices` (`capped_thread.sv`, within 1e-6 of
 `closed_class::screwed_partway_away`), each STL agreeing with the field and the page's stepped
 build held to the export's. The fitted sheets come out a few millionths low, as every turned or
 screwed bar's do (F4).
@@ -5639,9 +5784,9 @@ S4's section is read as a closed polygon (`crossing_of`, its first and last segm
 `FIRST_ROWS`, forces its last row to its first, withholds no side contact on either, asks only the
 columns' ends clear of the blank, adds a cut at its middle row where the loop has no crease but
 the first, and cuts the sheet by `Fitted::named`'s `closed` into bands that close on each other
-(`brep::build::grid_sheet` with `closed: [true, _]`; N's ring is `[_, true]`). The native path
-refuses it by name. The gate is `closed_characteristics::a_bull_nosed_drum_punches_its_shadow_rounded`
-(within 2e-6 at 0.001 mm), its STL agreeing with the field; a plain drum — `solid_sweeps/punch.sv`'s
+(`brep::build::grid_sheet` with `closed: [true, _]`; N's ring is `[_, true]`).
+The gate is `closed_characteristics::a_bull_nosed_drum_punches_its_shadow_rounded`
+(within 2e-6), its STL agreeing with the field; a plain drum — `solid_sweeps/punch.sv`'s
 pushed edge first through a plate (`solid_sweeps_examples::the_drum_punches_its_shadow_through_a_plate`,
 `8 × 4 × 4` exactly) and one turned through a ring sector
 (`closed_characteristics::a_drum_turned_through_a_ring_sector_bores_a_tunnel`, Pappus within 1e-5) —
@@ -5670,8 +5815,7 @@ axis and R: a torus's inner wall); E1 refuses a tool not passing wholly through 
 (`Screw::passing` of every point within the roll). S3 and S4 are asked of the ring. Then the sweep
 within the blank is the blank within the cylinder, and `helical_sheet` writes it exactly
 (`Characteristic::cylinder`; `brep::build::tube`, four faces of one `Surface::Cylinder` from the
-first column's height to the last), no fit. The native path refuses it as any closed
-characteristic. The gate is `solid_sweeps_examples::the_drill_bores_its_radius_through_a_plate`
+first column's height to the last), no fit. The gate is `solid_sweeps_examples::the_drill_bores_its_radius_through_a_plate`
 (`solid_sweeps/drill.sv`, `π 2² 4` within 1e-12) and `tests/rings_all_round.rs` (a drill fed as it
 turns, a screw; a lemon whose greatest radius lies within its arc; each within 1e-9), each STL
 agreeing with the field; what it refuses that the closed class builds,
@@ -5697,9 +5841,9 @@ two roots stand either side of a ring in contact all round or on a trimmed branc
 rule passes trimmed roots; `Walker::under` asks each trimmed root in the blank to lie within the
 zone of a ring trimming it, its normal facing it and the line to the zone crossing nothing of the
 section. S3 is not read at a ring's ends. A ring of no radius is a pole (`POLE`) or an apex
-(`at_axis`), never `ALL_ROUND`. The native path refuses a characteristic with a ring by name. The
+(`at_axis`), never `ALL_ROUND`. The
 gate is `solid_sweeps_examples::the_spoke_swings_a_slot_ended_by_a_zone_of_a_sphere`
-(`solid_sweeps/spoke.sv`, `π/6 (57.25 − 1/12)` within 1e-5) and
+(`solid_sweeps/spoke.sv`, `π/6 (57.25 − 1/12)` within 1e-6) and
 `rings_all_round::a_torus_leaning_toward_the_turns_axis_grooves_its_shadow` (Pappus over the shadow,
 2e-5, over a sector and a whole turn), each STL agreeing with the field; the refusals of a domed
 pin (S1 `POLE`, which the contact's road builds within the blank's reach since #880 T1c,
@@ -5724,8 +5868,7 @@ line, arc or circle (T1). The cutter sections it at a station as the blend of it
 is a ruling at every station (by its own, a shrinking section moved where contacts leave the roll's
 window and ended the chart in the blank); the sheet is traced, never the planar envelope extruded
 (`Cutter::prism_profile` is undrafted only). A drafted tool the generating rows refuse under a
-motion keeping its plane is still the planar subtraction class's; the native path refuses a drafted
-prism by name (`--kernel rust` builds it). `tests/drafted_tools.rs` and
+motion keeping its plane is still the planar subtraction class's. `tests/drafted_tools.rs` and
 `solid_sweeps_examples.rs` (`helical.sv`, a rack tooth leaned 15° across the blank and drafted 2°,
 which no planar class reads) are the gate: the drafted rack's and the helical rack's spaces within
 2e-4 of arithmetic made apart (each section of the blank cut by the tooth's quadrilateral there,
@@ -5776,15 +5919,23 @@ closed path or a fitted one. So placements alike but for a tube on one side are 
 a sweep whose sheet the tube's bore opens into is asked its rows where the bore has been taken.
 Gate: `union_tools::a_balls_tube_beside_another_sweep_is_cut_with_it`,
 `a_balls_tube_on_one_side_parts_placements_alike_without_it` and
-`a_balls_fitted_tube_is_cut_beside_a_generating_sweep`. Not distributed: a union within an intersection or a cut
-(read from its B-rep whole, #721 F1b: the generating rows refuse its concave corner at T2, the
-constant twist crosses it where both faces' points meet it, creased there, #721 F1d,
-`union_tools::a_union_within_an_intersection_is_the_constant_twists`, and the closed class reads
-such a tool by its B-rep where it takes its faces; members falling to the closed
-class and another each built by its road, where the union is distributed,
-`union_tools::a_member_its_class_refuses_is_the_closed_classs`); a union of prisms under a motion
+`a_balls_fitted_tube_is_cut_beside_a_generating_sweep`. **A union within an intersection or a cut** (#699 A)
+distributes first: `(A ∪ B) ∩ C` is `(A ∩ C) ∪ (B ∩ C)` and `(A ∪ B) − C` is `(A − C) ∪ (B − C)`, each
+member minted as the body cut and bounded as the drawing cuts and bounds the union, under its name
+(`distributed::Tree::Within`; a union that bounds a body parts it alike, a member nothing is left of
+sweeps nothing). It is read whole by its B-rep first, and by its members only where the class it is
+asked whole refuses it and every member's sweep is admitted (`distributed::parts`, remembered in
+`Caches::parts`): a member alone shows the corners its fellows cover, so it may be refused where the
+whole is not, and where neither is admitted the refusal is the whole's, in the drawing's own names.
+Gate: `union_tools::a_union_within_an_intersection_or_a_cut_is_swept_by_its_members` (two rolled tori
+trimmed and bored by a drum, whose crease T2 refuses whole, against the long form and the field) and
+`a_member_a_bound_empties_is_left_out`; read whole,
+`union_tools::a_union_within_an_intersection_is_the_constant_twists`, the constant twist crossing
+the concave corner where both faces' points meet it, creased there (#721 F1d). Members falling to the
+closed class and another are each built by its road, where the union is distributed
+(`union_tools::a_member_its_class_refuses_is_the_closed_classs`). Not distributed: a union of prisms under a motion
 keeping their plane, which `planar_subtraction::asks` reads whole; and a union that is one solid
-under a constant twist, swept whole as its set (`distributed::whole`, #721 F1d). The native path refuses a distributed cut by name.
+under a constant twist, swept whole as its set (`distributed::whole`, #721 F1d).
 `tests/union_tools.rs` and `solid_sweeps_examples.rs` (`union.sv`) are the gate: the beads' groove
 against rows across the rod computed apart, placed and turned, against the long form, two balls'
 tubes by Pappus, two tori rolled in the generating class, and the refusals.
@@ -5935,9 +6086,8 @@ grazes the held one or its contact leaves it at its corner just before, stated a
 **Export tolerance ([plan](../native-hypoid-plan.md)):** `solventc --tolerance [LENGTH]` (default
 0.01 mm; bare number in document units); `solid::export::Tolerance` states every bar once. Sheets
 pass within half of it of withheld contacts (`contact_trace::Withheld::Sides`), normals within
-`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, ≤4 times, 480×400). Fit:
-`cad/native/sweep_boundary/fit.rs`, `surface_feet_near`. STL meshed until `mesh_sag` is within
-half (OCCT's deflection is no bound), float32 rounding counted with it (`mesh::stl_rounding`,
+`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, ≤4 times, 480×400). The STL's measured sag is
+within half, float32 rounding counted with it (`mesh::stl_rounding`,
 `brep::export::written_within`: far from the origin refused, #60); the mesh contract counts clusters
 (`TinyTriangles::clustered`); the field is probed at max(2 tol, 2 µm).
 `--measure FILE` checks an export (`solid::accuracy`) and exits 1 over tolerance.
@@ -5949,6 +6099,17 @@ grazing meeting nearer in space by the angle's sine — so a coarser tolerance w
 Without it the file states the gross 1e-4 mm and its curves are held to `step::Fit::Exact`, 1e-9
 mm: a document exported with no tolerance asked reads as exactly as the kernel builds
 it (brep.md, "A traced intersection is written as a cubic").
+**A file of a body with swept cuts is held to 10 µm where no tolerance is stated** (#699,
+`brep::export::held_to`): its sheets are fitted, and at the gross bars one could stand 0.25 mm off
+its surface with nothing said. `Tolerance::FABRICATION` is the number and `held_to` the one place it is
+chosen, for the terminal, the page and an assembly's parts alike (`exported`); a stated tolerance wins,
+finer or coarser. The STL is meshed within what its solid was held to (`Exact::held`). It is no
+licence for the STEP's fitted curves, which stay `Fit::Exact`. A static body's surfaces are exact: it
+is held to none, its files as they were. A build that writes no file, a claim's or a picture's, keeps
+the gross bars (`export::exact` given none).
+(`native_sweeps::a_file_of_a_swept_body_is_held_to_ten_micrometres_unasked`,
+`native_sweeps::the_pinion_written_unasked_is_within_ten_micrometres`: 16.9 µm off its crown's inner
+round at the gross bars, where it now measures within 10.)
 **An empty body is refused as one** (#617): a body built with no face is what the document drew,
 not a limit of the encoding, so `brep::export::exact` refuses it, whatever path built it, saying
 which solid is empty and which statement emptied it (`` `shared` is empty: `b common shared` leaves
@@ -5962,28 +6123,21 @@ volume 0 (#618).
 
 **One sector, sewn round ([plan](../native-speed-plan.md)):** a body whose swept cuts are turns
 of one placement about one axis (`solid::sector::indexing`), from a blank alike under the turn, is
-built as one sector (`cad/native/sweep_boundary/sector.rs`): its side runs midway across the gaps
+built as one sector (`brep::sweep::sector`): its side runs midway across the gaps
 between neighbours' contacts (`sector::Boundary`, sliced by spheres about the blank's centres or
 planes square to the axis — a spiral tooth space turns most of a pitch, so no flat half-plane
 clears it), is read back against gaps and field, and with its pitch turn splits the blank (remade
-about the axis, `solvent_cad_revolved`). Its material is turned and sewn (`solvent_cad_pattern`, no
+about the axis). Its material is turned and sewn (`brep::pattern`, no
 face intersected); a ring's pieces are moved into one period and split at the seam so rings close
-on an iso line. A failed premise builds whole and says why (`SOLVENT_SECTOR=off` forces it,
-`SOLVENT_SECTOR_DEBUG` narrates). Faces and volume are the whole construction's; bytes are not.
+on an iso line. A failed premise builds whole and says why. Faces and volume are the whole
+construction's; bytes are not.
 
-**Speed (phases 3–4):** the STL is the sector's mesh turned, seam points shared bit for bit
-(`solvent_cad_sector_stl`; `SOLVENT_SECTOR_STL=off`); pattern and STEP are measured as copies of
-one (`SOLVENT_SECTOR_CHECK=full`, `SOLVENT_STEP_CHECK` measure whole). Volumes, admission,
-sections, splits, cells, probes and agreement run on every core (`gcs_core::par`, serial on wasm,
-answers in order; `progress::side_by_side`/`beside`/`under`). A revolved cutter is sectioned once
-and turned. OCCT's parallel `BRepCheck_Analyzer` is unreliable: `valid_solid` checks faces in
-separate analyzers. **Phase 5:** admission proves placements alike from the solid graph when every
+**Speed:** admission proves placements alike from the solid graph when every
 blank operand is a full revolution about the indexing line or a ball on it
 (`admission::Equivalence::Revolved`, 1e-12 of the blank; else `Sampled`); such a blank is its
-meridian section turned once (`Session::built_meridian`, `solvent_cad_revolve_region`;
-`SOLVENT_BLANK=booleans`); field agreement probes one sector, reading cuts not proved positive
-(`agreement::Sector`, `MaterialField::without_cuts`; `SOLVENT_AGREEMENT=whole`); STEP text is
-formatted on every core, the kernel's to the byte (`SOLVENT_STEP_TEXT_CHECK`).
+meridian section turned once (`Recipe::meridian`); field agreement probes one sector, reading cuts
+not proved positive (`agreement::Sector`, `MaterialField::without_cuts`). Admission, sections,
+probes and agreement run on every core (`gcs_core::par`, serial on wasm, answers in order).
 
 **Speed of the Rust kernel's swept cuts:** every shortcut reads what the long way read. A placement
 is compared with the first by `SpatialField::below` (`value(p) < t`, a Boolean's second operand

@@ -1,6 +1,6 @@
 //! Tokenize and parse dimension expressions and unit notation.
 
-use super::{Ast, Cmp, Cond, Op, Parsed, FUNCTIONS, MAX_DEPTH, MAX_TEXT, MEASURES};
+use super::{Ast, Cmp, Cond, Op, Parsed, FUNCTIONS, MAX_DEPTH, MAX_TEXT, MEASURES, OF_FACES};
 use crate::units::{unit, Dim, Units};
 
 /// What a literal's number is a number *of*, so a power after it can be its unit's (#905).
@@ -206,6 +206,39 @@ pub fn literal_len(text: &str) -> Option<usize> {
     Some(text.char_indices().nth(i).map_or(text.len(), |(b, _)| b))
 }
 
+/// A name of an expression, by where it stands in the text, in bytes.
+pub struct NameAt {
+    pub lo: usize,
+    pub hi: usize,
+    /// The `(` after it, where it is called.
+    pub call: Option<usize>,
+}
+
+/// Every name in `text`, as the lexer reads one: never a number's unit.  A text that is no
+/// expression is read as far as its names go.
+pub fn names_in(text: &str) -> Vec<NameAt> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut bytes: Vec<usize> = text.char_indices().map(|(b, _)| b).collect();
+    bytes.push(text.len());
+    let (mut i, mut out) = (0, Vec::new());
+    while i < chars.len() {
+        if number_at(&chars, i) {
+            let from = i;
+            if number(&chars, &mut i, Units::default()).is_err() {
+                i = i.max(from + 1);
+            }
+        } else if let Some(end) = super::names::name_at(&chars, i, super::names::LEXER) {
+            let open = end + chars[end..].iter().take_while(|c| c.is_whitespace()).count();
+            let call = (chars.get(open) == Some(&'(')).then(|| bytes[open]);
+            out.push(NameAt { lo: bytes[i], hi: bytes[end], call });
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 fn tokenize(text: &str, units: Units) -> Result<Vec<(Tok, usize)>, String> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
@@ -286,6 +319,8 @@ struct Parser {
     toks: Vec<(Tok, usize)>,
     pos: usize,
     depth: usize,
+    /// Whether what a face is measured by is read (`OF_FACES`).
+    faces: bool,
 }
 
 impl Parser {
@@ -535,7 +570,8 @@ impl Parser {
                     return Ok(Ast::Var(name));
                 }
                 self.next();
-                if let Some(&(_, m, n)) = MEASURES.iter().find(|f| f.0 == name) {
+                let of_faces: &[_] = if self.faces { OF_FACES } else { &[] };
+                if let Some(&(_, m, n)) = MEASURES.iter().chain(of_faces).find(|f| f.0 == name) {
                     // a measurement's arguments are names of geometry, never numbers
                     let mut args = Vec::new();
                     loop {
@@ -557,6 +593,9 @@ impl Parser {
                 }
                 if name == "if" {
                     return self.choice();
+                }
+                if let Some(given) = name.strip_prefix(super::AS) {
+                    return self.given(given);
                 }
                 let mut args = Vec::new();
                 if *self.peek() != Tok::RParen {
@@ -598,6 +637,23 @@ impl Parser {
         }
     }
 
+    /// `#as.Length.flank.r(…)` past its `(` (#825, `Ast::As`): the number a function's formal is
+    /// given, of the type it was declared.
+    fn given(&mut self, given: &str) -> Result<Ast, String> {
+        let (ty, called) = given.split_once('.').unwrap_or((given, ""));
+        let (of, formal) = called.rsplit_once('.').unwrap_or(("", called));
+        let dim = match ty {
+            "Length" => Dim::LENGTH,
+            "Angle" => Dim::ANGLE,
+            _ => crate::units::Quantity::parse(ty).map_or(Dim::SCALAR, |q| q.dim()),
+        };
+        let a = self.expr()?;
+        match self.next() {
+            Tok::RParen => Ok(Ast::As(dim, format!("{formal}` of `{of}"), Box::new(a))),
+            _ => Err(format!("expected `)` at {}", self.here())),
+        }
+    }
+
     /// `if(c, a, b)` past its `(`: a condition, then the number where it holds and the number
     /// where it does not.  A comparison of names for what they stand for (`in`, `meets`) is a
     /// `when`'s, since what a name is is the elaborator's to say and no number's.
@@ -607,7 +663,7 @@ impl Parser {
         if c.names_geometry() {
             return Err(format!(
                 "`if` chooses by comparing numbers, at {at}: what a name stands for (`in`, \
-                 `meets`) is decided by a `when`"
+                 `meets`) is a set of faces' condition"
             ));
         }
         let expect = |p: &mut Parser, t: Tok| {
@@ -647,10 +703,11 @@ fn whole<T>(
     units: Units,
     rule: fn(&mut Parser) -> Result<T, String>,
 ) -> Result<T, String> {
-    if text.len() > MAX_TEXT {
-        return Err(format!("expression longer than {MAX_TEXT} characters"));
+    let most = if text.contains(super::AS) { super::MAX_WRITTEN } else { MAX_TEXT };
+    if text.len() > most {
+        return Err(format!("expression longer than {most} characters"));
     }
-    let mut p = Parser { toks: tokenize(text, units)?, pos: 0, depth: 0 };
+    let mut p = Parser { toks: tokenize(text, units)?, pos: 0, depth: 0, faces: false };
     let body = rule(&mut p)?;
     if *p.peek() != Tok::End {
         return Err(format!("unexpected `{}` at {}", tok_text(p.peek()), p.here()));
@@ -663,6 +720,12 @@ fn whole<T>(
 /// number's truth would be is a convention the language does not keep.
 pub fn parse_condition_in(text: &str, units: Units) -> Result<Cond, String> {
     whole(text, units, Parser::cond)
+}
+
+/// `parse_condition_in` of a set of faces' condition, which may measure a face by its area too
+/// (`OF_FACES`, #993).
+pub fn parse_face_condition_in(text: &str, units: Units) -> Result<Cond, String> {
+    whole(text, units, |p| { p.faces = true; p.cond() })
 }
 
 fn tok_text(t: &Tok) -> String {

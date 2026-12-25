@@ -46,8 +46,12 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   another at an offset, and a drag's `Part` is the same walk.  **The document's file is its source**
   (#6; `web/src/app/files.ts`): Save writes `view.source` as `sketch.sv` (a draft as typed, a
   project's file under its name), Open reads a `.sv`, and the JSON of a sketch — which holds no
-  comment, component or curve family — is only imported, never written by the app.  `io::dumps` is
-  still what the Rust tests and the benchmarks compare against.
+  comment, component or curve family — is only imported, never written by the app: one relating
+  something to a curve is refused saying the file never held it (`io::ref_from_json`).  **The JSON
+  writer is the tests'** (`io::dumps`, FFI `gcs_sketch_to_json`, `web/src/test/saved.ts`), and kept
+  for being independent of the printer: two sketches compared by their source both go through it, and
+  a field it dropped would be missed in neither.  No module of the page reaches it
+  (`the app writes no JSON of a sketch`).
   - **The walk's answer is a `Renumbering`**: each source entity to the one it became, each
     stated constraint to its copy, and what was made in the order it was made.  `rebuild` (a
     sketch of its own: the source's unit, presentation and root choices) and `graft_onto` (added
@@ -56,6 +60,25 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
     paste (`a_paste_into_an_empty_document_lands_in_its_unit`).  `Part` pairs the two sketches'
     points, entities and numbers from it — a constraint's own unknowns by the constraint table,
     whatever kinds it names (`a_part_pairs_a_contacts_place_on_a_traced_body`).
+  - **A traced curve is pasted as text** (`edit::copy`, `edit::paste`): a curve a component traces
+    is a statement calling that component, so a copy that has one carries, beside the figure, a
+    document of the definitions it is written over (`Clip::source`) — the component, and every
+    component, word, number, set and `use` its text reads, nothing else — and the paste is an edit
+    of the program, not a graft of the page's sketch: the definitions the document lacks, then
+    the figure as `reconcile` writes any new geometry.  A definition the document has **word for
+    word, over the same things**, is the one called; a name it uses for something else is left
+    alone and the newcomer takes another, wherever it is read.  The copy stands alone: what a
+    drawn instance left to the drawing is the number it stood at.  **The paste is held to the
+    figure**: every pasted curve is read against the one copied, scaled between the units, and
+    one that does not come out the same is refused.  Numbers handed to the call are converted;
+    a definition's text is read again in the unit it lands in, and where that changes the figure
+    each expression that comes to a plain number is given the unit it was read in, if the figure
+    stands with it so in a document of its own unit and every expression still comes to what it
+    was or to a length (`edit/paste.rs`, `stated`): a traced body's numbers are not checked for
+    dimension, so `angle(45)` and the 2 of `t / 2` are kept from being lengths there.  A curve no call says apart from its drawing (a free curve,
+    an envelope, a followed point) is left out of the copy and counted (`Clip::left`), and a cut
+    does not take it.  `tests/paste_curves.rs` is the gate, and `app.test.ts`'s `a traced curve is
+    pasted with the component it is traced by, into another unit too`.
   - **What a value refers to is the value's own to say**: each kind the walk copies whole has a
     `remapped` beside it (`FaceE`, `SolidDef`, `MotionDef`, `Held`, `CurveE`, `Constraint`, …),
     naming every field, `None` where something it cannot be without did not come along (`Held`
@@ -228,7 +251,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   **What a word takes is the core's** (`lexicon::lexicon`), read off the tables the elaborator
   settles statements by and never kept as a list beside them: an entity's slots are its kind's
   `fields()`; a built-in relation word's operands are every pair of kinds `infix_op`/`prefix_op`
-  settles it over — each pair with the selectors it is settled by only when given (`tangent`
+  settles it over — a set beside them where the flattener reads one, `p in S` and `l tangent S`,
+  which no table settles — each pair with the selectors it is settled by only when given (`tangent`
   between two lines needs `at:`) — and its parentheses the specs those settle to, read as
   `operator_text` prints them; a component's slots are its formals as typed; a relation word's are
   what its body hands each operand and parameter to (`b right_of(d) a` makes `a` and `b` points and
@@ -390,14 +414,15 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   standard plane the eye is most square to (`SketchView.facingPlane`, `toolPlane`), chosen afresh
   at each press, a document without `use std` gaining it on the first (`ensureToolPlane`, one
   undo step), and snaps only to points in a plane (`snapTarget`).  **Constrain to plane** (a
-  right-click on a plane or on a flat face of an object, `choose.ts::holding`) holds the drawing
-  to it — plane sketching, on any plane (`SketchView.heldTo`, by name; view state as the section
+  right-click on a plane or on a face of an object, flat or turned, `choose.ts::holding`) holds
+  the drawing to it — plane sketching, on any plane (`SketchView.heldTo`, by name; view state as the section
   is, let go by a load, by × on its strip (`plane-bar.ts`), by the menu's Stop constraining, and
   where an undo takes the plane away).  Every tool that draws (`draws`) draws in it, as
   `toolPlane`: its clicks read on the plane, what it mints in it, written in the plane's block
   (above).  A face is held by the plane already lying on it (`Document.facePlane`: a prism's cap
   on its profile's plane is that plane), else by one written touching it (`sketchOnFace`, one
-  undoable edit), so what is drawn follows the face (`app.test.ts`, "held to a plane, what is
+  undoable edit) — a turned face where the click met it — so what is drawn follows the face
+  (`app.test.ts`, "held to a plane, what is
   drawn is drawn in it …", "held to a face, …").  **Point here**, on a face in the same menu
   (#373), puts one point where the click met it and holds it to the face, flat or turned
   (`Document.pointOnFace`, `edit::point_on_face`: `p0 in boundary(part.ring.section.side)`), one
@@ -453,7 +478,20 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   draws what `scene3d` says stands in space — panes, axes, the axes and the curves traced in space (`IN_SPACE`: `axis`,
   `traced`; a spline over points in space is one, #363 S3) — and every object in its own
   coordinates, placed by the matrix the core gives (`core/mesh.ts::drawn`, `placement`; #412),
-  computing no coordinate.  **A curve traced in space is a figure**: stroked as the canvas strokes
+  computing no coordinate.  A set drawn from a point on it (part `set`, #106) is stroked as the core
+  gives it, in a view or in space, and one that is a surface (part `surface`) is filled, seen through and
+  lit from both sides.  **A set is picked where it is drawn, by the name the document has for it**
+  (`workspace::pick_set`, `SketchView.setAt`), though no entity owns it: its curve beneath every
+  figure and above the axes, its surface where the eye's ray meets it with no object in front, of what
+  a section keeps (`tests/set_picks.rs`).  `SketchView.hitAt` is the one statement of the order, for
+  the press, the hover and the right-click.  What is selected is `SketchView.selectedSets`, held
+  beside points and lines and never beside objects, since a statement joins them: a point and a set
+  picked fill `in` (`p in S`), a line and a set `tangent` (`l tangent S`).  The name is the one the
+  use reads (`SetUse::set`): `u.ball` in an instance, `boundary(k)` where that is what the point is on;
+  every piece of the set is lit.  A set written where it is used has no name (`SetUse::unnamed`):
+  picking it marks the statement using it, no word takes it, and an edit lets it go.  It is taken away
+  where it is written and never by Delete (`web/src/test/sets.test.ts`).
+  **A curve traced in space is a figure**: stroked as the canvas strokes
   one (`paint::strokeOf` — the style's ink, width and dash, the selection's and the hover's
   weight, colour by state, a traced curve as bad as the worst of what it is traced over,
   `diagnose::entity_states`), dimmed as one is (`alphaOf`), over the solids; picked where it is
@@ -672,14 +710,15 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   press on it keeps the focus where it was.  `CodeMenu` knows nothing of Solvent; it is handed
   its rows when it opens.  `web/src/test/occurrences.test.ts` gates `definitionOf`.
 - **The text and the drawing are one thing, read two ways** (`app/names.ts`): what is selected in
-  the workspace — an entity, a body, by a press, a band or the outline — is lit wherever the text
+  the workspace — an entity, a set, a body, by a press, a band or the outline — is lit wherever the text
   names it, in the occurrences' inks and a layer of its own (`selected`, which an edit lets go
   of); and the caret *put* on a name — a click, an arrow, F7, never typing (`Occurrences.onName`)
   — selects what it names, as a press there would (`onSelect`, `onChanged`), a hidden row shown
   first.  One join of two core answers, the outline's rows and the text's names: a row is the
   symbol its statement gives under the last part of its path (a module's datum, written nowhere
   here, the member its whole path reads, `std.front`), named where it is written as a part of
-  that path — `t0.mid` and the bare `mid` inside `Rung` are `t0`'s, `t1.mid` is not, and the
+  that path (a set a point is put on is a row beside the outline's: `Document.sets`,
+  `report::sets_json`) — `t0.mid` and the bare `mid` inside `Rung` are `t0`'s, `t1.mid` is not, and the
   `mid` `Rung` declares is every instance's.  An instance named selects every member it made; a
   name that makes nothing (a number, a formal, a module's datums whole) leaves the selection
   where it was.  Only while the box holds the document's own text (`names`): a draft's offsets
@@ -832,6 +871,19 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   `Scrub.live` back to zero; the triple rocker's timeline clamped at its limit; an edit at home
   followed only once idle or asked, and one at an instant stood back there; the V-twin scrubbed
   with nothing cut again in the box.
+- **The interference panel** (#539, #540; `app/interference-panel.ts`, `app/interference.ts`,
+  *Solution ▸ Check interference…*): every pair of the solids shown checked for shared material,
+  where the drawing stands — at the instant the timeline shows — or over a parameter it declares,
+  what `solventc --interference` reports.  Asked for and never run by itself: it builds every solid
+  exactly.  An `interference` job in its own instance of the mesh worker steps the core's check
+  (`InterferenceCheck`, `clear::Checking`, FFI `gcs_interference_*`), saying where it stands and
+  what it has found so far; Stop ends it at its next step and keeps that.  The rows are the core's
+  sentences (`report::checked_json`).  **A row clicked shows its finding**: the timeline at the
+  instant the pair is worst at, its solids selected, and a ball as wide as the material is deep
+  at the point it is deepest (`SketchView.mark`, drawn over the solids).  A check is of one text,
+  one pose, one instant and one set of solids shown (`InterferenceChecking.isOf`): once any has
+  changed its findings are dimmed as an earlier drawing's and a row shows nothing.
+  `web/src/test/interference.test.ts`.
 - **The model outline** (#435; `overview::outline`, FFI `gcs_elab_outline_json`,
   `Document.outline`, `core/outline.ts`; the pane `app/outline.ts`, its verbs `app/hidden.ts`):
   every instance the document makes and its members, as a tree — an *outline*, not a feature

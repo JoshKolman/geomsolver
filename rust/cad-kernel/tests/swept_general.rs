@@ -1528,15 +1528,20 @@ fn membership_settles_a_hair_outside_where_the_tool_passes_close_by() {
 /// and its face's wall given their crossings, carried on to the corners they are born at — trimmed
 /// within the blank's reach about the gear's axis, and cut from the blank: held to the volume and
 /// area cadrs builds, within 7e-10 and 2e-9 (11792.246457828824 and 5510.2842692069335), at a
-/// hundred-millionth.
+/// hundred-millionth. The trim within the reach is the only one (#1041): refused, the cut fell back
+/// to the sweep whole and then to the closed solid, three arrangements for one.
 #[test]
-#[cfg_attr(not(feature = "slow"),ignore = "slow tier, 70 s: the hypoid's tooth space cut from its blank")]
+#[cfg_attr(not(feature = "slow"),ignore = "slow tier, 40 s: the hypoid's tooth space cut from its blank")]
 fn the_hypoid_gears_tooth_space_is_cut_by_its_pinion() {
     let (tooth,path) = hypoid_tooth();
     let blank = hypoid_blank();
     let tol = tolerance_of(&blank);
     let roll = [-70f64.to_radians(),70f64.to_radians()];
-    let cut = cad_kernel::graph::cut_from(&blank,&tooth,&path,roll,0.01,tol).unwrap_or_else(|u| panic!("{u:?}"));
+    // (a refused trim is written where this names, and the road goes on to the whole's)
+    let refused = std::env::temp_dir().join(format!("hypoid-trims-refused-{}",std::process::id()));
+    let cut = cad_kernel::Context::from_vars(|k| (k == "SOLVENT_SWEEP_DUMP").then(|| refused.clone().into()))
+        .run(|| cad_kernel::graph::cut_from(&blank,&tooth,&path,roll,0.01,tol)).unwrap_or_else(|u| panic!("{u:?}"));
+    assert!(!refused.exists(),"a trim refused on the way to the cut, written to {}",refused.display());
     cut.check(tol).unwrap();
     let v = cad_kernel::props::volume(&cut);
     let a: f64 = cut.faces().iter().map(|f| cad_kernel::props::area(&cut,f)).sum();
@@ -1608,7 +1613,7 @@ fn a_face_sliding_in_its_own_plane_is_found_at_its_instant() {
 fn a_dumped_trim_replayed() {
     let dir = std::env::var("SOLVENT_REPLAY").expect("SOLVENT_REPLAY names a dumped trim's directory");
     let t = cad_kernel::swept::dump::load_trim(std::path::Path::new(&dir)).unwrap();
-    match t.replay() {
+    match cad_kernel::Context::from_vars(|k| std::env::var_os(k)).run(|| t.replay()) {
         Ok((b,report)) => println!("built: {} faces, volume {}; {report:?}",b.faces().len(),cad_kernel::props::volume(&b)),
         Err(why) => println!("refused: {why:?}"),
     }
@@ -1735,9 +1740,10 @@ fn cubes_on_benchys_cubic() {
 
 /// The four-armed star of #585 (arms 8 wide out to 30, 10 thick), the blank it cuts and its motion:
 /// turning about `z`, seen from the blank turning at −4/6 of it about an axis 0.1 rad off `z` 50 away.
-fn tilted_star() -> (cad_kernel::topo::Brep,cad_kernel::topo::Brep,Trajectory) {
-    let mut p: Vec<[f64;3]> = Vec::new();
-    for (s,c) in [(0.,1.),(1.,0.),(0.,-1.),(-1.,0.)] {
+fn tilted_star(arms: usize) -> (cad_kernel::topo::Brep,cad_kernel::topo::Brep,Trajectory) {
+    // (all four arms, or the one towards the blank alone)
+    let mut p: Vec<[f64;3]> = if arms == 1 { vec![[4.,-4.,-10.],[4.,4.,-10.],[-30.,4.,-10.],[-30.,-4.,-10.]] } else { Vec::new() };
+    for (s,c) in [(0.,1.),(1.,0.),(0.,-1.),(-1.,0.)].into_iter().filter(|_| arms == 4) {
         p.extend([[4.,-4.],[30.,-4.],[30.,4.]].map(|[x,y]: [f64;2]| [x*c-y*s,x*s+y*c,-10.]));
     }
     let profile = cad_kernel::build::Profile {origin:p[0],normal:[0.,0.,1.],loops:vec![crate::brep::poly(&p)],names:vec![]};
@@ -1755,20 +1761,35 @@ fn tilted_star() -> (cad_kernel::topo::Brep,cad_kernel::topo::Brep,Trajectory) {
 /// **A tilted star's cut over a sixth of a turn is built** (#1039, #585): an edge's fan and the wall of
 /// a face of it cross from the corner the face's fold passes the edge at, 7.8° into the roll, where the
 /// traced branch was three overlapping pieces, none reaching the corner, and the trim refused ("the
-/// boundary is open along a rail edge"). Held to membership: at 24³ places through the blank's box, a
-/// point in the blank stands in what is left just where no pose of the tool holds it, those a pose
-/// comes within 5e-3 of apart, no pose read standing nearer a point than that.
+/// boundary is open along a rail edge"). Held to membership (`star_held`).
 #[test]
-fn a_tilted_stars_part_roll_is_cut_where_its_fold_passes_an_edge() {
+fn a_tilted_stars_part_roll_is_cut_where_its_fold_passes_an_edge() { star_held(60.); }
+
+/// **A tilted star's cut over its whole period closes on itself** (#585): over 540° the blank turns
+/// once back and the star stands where it began, seen from it, so the sweep has no ends. Held to
+/// membership (`star_held`), and to a volume counted apart from the kernel, 17432.7 ± 0.9: points
+/// against poses 0.16°, 0.04° and 0.01° apart, carried to a step of nought.
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, minutes")]
+fn a_tilted_stars_whole_period_is_cut_and_closes_on_itself() {
+    let v = star_held(540.);
+    assert!((v-17432.8094).abs() < 1e-6*v,"{v}");
+}
+
+/// The volume left of the tilted star's blank cut over `[0, turn]` degrees, held to membership: at
+/// 24³ places through the blank's box, a point in the blank stands in what is left just where no pose
+/// of the tool holds it, those a pose comes within 5e-3 of apart, no pose read standing nearer a point
+/// than that.
+fn star_held(turn: f64) -> f64 {
     use cad_kernel::swept::member::Solid;
-    let (star,blank,path) = tilted_star();
-    let roll = [0.,60f64.to_radians()];
+    let (star,blank,path) = tilted_star(4);
+    let roll = [0.,turn.to_radians()];
     let tol = tolerance_of(&blank);
     let cut = cad_kernel::sweeps::cut_from(&blank,&star,&path,roll,0.01,tol).unwrap();
     cut.check(tol).unwrap();
     // (the star as its plane distances: within an arm's box, its nearest side, in every pose)
-    const POSES: usize = 40_000;
-    let poses: Vec<_> = (0..=POSES).map(|k| path.pose(roll[0]+(roll[1]-roll[0])*k as f64/POSES as f64).unwrap()).collect();
+    let count = (turn/60.*40_000.) as usize;
+    let poses: Vec<_> = (0..=count).map(|k| path.pose(roll[0]+(roll[1]-roll[0])*k as f64/count as f64).unwrap()).collect();
     let depth = |p: [f64;3]| poses.iter().map(|q| {
         let d = cad_kernel::util::space::sub(p,q.p);
         let y: [f64;3] = std::array::from_fn(|k| (0..3).map(|i| q.r[i][k]*d[i]).sum());
@@ -1788,6 +1809,7 @@ fn a_tilted_stars_part_roll_is_cut_where_its_fold_passes_an_edge() {
         assert_eq!(left.signed_distance(p) > 0.,d > 0.,"{p:?}, {d:e} within the nearest pose");
     }
     assert!(read > 500 && removed > 100,"{read} places read, {removed} of them cut away");
+    cad_kernel::props::volume(&cut)
 }
 
 /// **The crossing born at a corner is told only where the corner's rates tell it** (#1039): `F‴` is
@@ -1842,6 +1864,22 @@ fn a_corner_whose_rates_do_not_tell_its_crossing_is_refused_by_name() {
         }
     }
     assert!(said.iter().all(|s| s.contains("is not told by its rates there")),"{said:#?}");
+}
+
+/// **One arm of the tilted star is cut, its edges beside a corner merged and measured as they are read**
+/// (#587, `Editor::measure_merged`): the fan's rail, the wall's end rim and their crossing leave the
+/// corner tangent to one another and are one edge as far as they stand together, 1.6100163e-7 apart at
+/// its end; the face's pcurve there, ending at the vertex's foot, stood 3.4e-13 farther off, past the
+/// edge's tolerance, and the solid was refused. Counted at four million points against
+/// poses 0.01° apart, apart from the kernel: 28477.45 ± 1.18.
+#[test]
+fn one_arm_of_a_tilted_star_is_cut_its_merged_edges_measured() {
+    let (arm,blank,path) = tilted_star(1);
+    let tol = tolerance_of(&blank);
+    let cut = cad_kernel::sweeps::cut_from(&blank,&arm,&path,[-20f64.to_radians(),20f64.to_radians()],0.01,tol).unwrap();
+    cut.check(tol).unwrap();
+    let v = cad_kernel::props::volume(&cut);
+    assert!((v-28476.687562).abs() < 1e-7*v,"{v}");
 }
 
 /// **A branch carried along a meeting two walls barely cross at stands on it** (`carried`): a plane

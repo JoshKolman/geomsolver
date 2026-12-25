@@ -71,6 +71,7 @@ impl<'a> Walk<'a> {
                 StmtKind::Group(g) => &g.name.text == name,
                 StmtKind::Instance(i) => &i.name.text == name,
                 StmtKind::Set(s) => &s.name.text == name,
+                StmtKind::Faces(s) => &s.name.text == name,
                 StmtKind::Relation(o) => j < k && o.name.as_ref().is_some_and(|n| &n.text == name),
                 _ => false,
             }) || vals.contains_key(name);
@@ -103,11 +104,25 @@ impl<'a> Walk<'a> {
             for (k, v) in self.imported_params(None) {
                 vals.or_insert(k, v);
             }
+            for (k, v) in self.called_numbers(None, |_| None) {
+                vals.or_insert(k, v);
+            }
         }
         // every `param` of the body, whatever line it stands on — a body is a set (P2)
         self.params(body, vals, scope);
         // and every instance's numbers, by its name (`ball.r`), over the body's own
         self.instance_numbers(body, vals, scope);
+        // and the file's own a function called in it reads where a nearer name hides them
+        if depth == 0 {
+            for (k, v) in self.called_numbers(None, |x| vals.get(x).cloned()) {
+                vals.or_insert(k, v);
+            }
+            for (name, of, x) in self.prog.written.aliases(None) {
+                if of.is_none() && vals.failed(x) {
+                    vals.fail(name.to_string());
+                }
+            }
+        }
         // Remember ambient numbers so accidental capture gets an explicit diagnostic.
         // and with them the numbers in force are complete for every statement of the body:
         // the enclosing ones the caller passed and the body's own — so that is the table each
@@ -183,6 +198,9 @@ impl<'a> Walk<'a> {
                     self.walk_reading_at(d, st, scope, vals, path, depth, &prefix)
                 }
                 StmtKind::Decl(d) => {
+                    // a set that says a face family is that family (#744)
+                    let family = self.family_said(d, scope);
+                    let d = family.as_ref().unwrap_or(d);
                     // a face family's station is drawn, hidden, before the solid it makes
                     if let Some(crate::syntax::Sweep::Family(f)) = &d.sweep {
                         if self.walk_family(f, st, scope, vals, path, depth).is_break() {
@@ -211,6 +229,10 @@ impl<'a> Walk<'a> {
                     self.names.insert(abs.clone());
                     self.set_made(abs, &set.lit, scope, depth, Made { st, path, outer: scope });
                 }
+                // a set of faces: nothing drawn, made once its solid's faces are named (#993)
+                StmtKind::Faces(set) => {
+                    self.faces_met(set, format!("{prefix}{}", set.name.text), scope, path);
+                }
                 // an energy: each integrand with the scope's numbers written in (#121)
                 StmtKind::Minimize(m) => self.walk_minimize(m, st, scope, vals, path),
                 // a bound on measurements: the scope's numbers written in, what it measures
@@ -224,8 +246,7 @@ impl<'a> Walk<'a> {
                                                m.rhs.text()));
                     }
                     for text in m2.lhs.numbers_mut().into_iter().chain(m2.rhs.numbers_mut()) {
-                        let held = &self.held.names;
-                        *text = super::values::substitute_in(text, vals, self.units, held);
+                        *text = super::values::substitute_in(text, vals, self.units, self.known());
                     }
                     self.emit(StmtKind::Measured(m2), st, scope, path);
                 }
@@ -234,8 +255,7 @@ impl<'a> Walk<'a> {
                 StmtKind::Scenario(sc) => {
                     let mut sc2 = sc.clone();
                     for text in sc2.numbers_mut() {
-                        let held = &self.held.names;
-                        *text = super::values::substitute_in(text, vals, self.units, held);
+                        *text = super::values::substitute_in(text, vals, self.units, self.known());
                     }
                     self.emit(StmtKind::Scenario(sc2), st, scope, path);
                 }
@@ -245,8 +265,7 @@ impl<'a> Walk<'a> {
                 StmtKind::Beam(b) => {
                     let mut b2 = b.clone();
                     for text in b2.numbers_mut() {
-                        let held = &self.held.names;
-                        *text = super::values::substitute_in(text, vals, self.units, held);
+                        *text = super::values::substitute_in(text, vals, self.units, self.known());
                     }
                     let abs = format!("{prefix}{}", b.name.text);
                     self.names.insert(abs.clone());
@@ -485,13 +504,12 @@ impl<'a> Walk<'a> {
         }
         if let Some(c) = d2.curve.as_mut() {
             // a point traced over a declared parameter with no interval of its own runs over the
-            // parameter's (#391 S4); a component sees none
+            // parameter's (#391 S4), the one its body declares
             if c.domain.0.is_empty() {
                 let swept = &c.swept.text;
-                let Some(p) = self.parameters.get(swept).filter(|_| scope.prefix().is_empty())
-                else {
-                    self.err(Code::E103, c.swept.span, format!("`{swept}` is no parameter the \
-                        document declares: a curve says the interval its formal runs over, `in (a, \
+                let Some(p) = self.parameter(swept, scope).cloned() else {
+                    self.err(Code::E103, c.swept.span, format!("`{swept}` is no parameter \
+                        declared here: a curve says the interval its formal runs over, `in (a, \
                         b)`, or runs over a declared `param {swept}: … over (a, b)`"));
                     return;
                 };
@@ -533,7 +551,7 @@ impl<'a> Walk<'a> {
                 return;
             }
             // the declared parameter's interval (#398 B), which `walk_family` read
-            if let Some(r) = self.parameters.get(&f.swept.text) {
+            if let Some(r) = self.parameter(&f.swept.text, scope) {
                 f.domain = (crate::syntax::num(r.from), crate::syntax::num(r.to));
             }
             let instances: Vec<String> = if legs.is_empty() {
@@ -627,14 +645,15 @@ impl<'a> Walk<'a> {
     /// `in (a, b)`, names a `param t: Angle over (a, b)` of the document, and its ends are that
     /// declaration's — the roll is an angle, so a parameter of another type is refused (a sweep's
     /// by the elaborator, since a face of the drawing swept over one is a face family, #398 B), as
-    /// is a name the document declares no parameter by (a component's body sees none).
+    /// is a name no parameter is declared by where it stands (`parameter`).  What is read of the
+    /// parameter after is by its absolute name, written in.
     fn declared_interval(&mut self, d: &mut Decl, scope: &Scope) {
         let (over, from, to, swept) = match (&mut d.sweep, &mut d.angular_span) {
             (Some(crate::syntax::Sweep::Swept { over, from, to, .. }), _) => {
-                (&*over, from, to, true)
+                (over, from, to, true)
             }
             (_, Some(crate::syntax::AngularSpan { over: Some(over), from, to, .. })) => {
-                (&*over, from, to, false)
+                (over, from, to, false)
             }
             _ => return,
         };
@@ -644,7 +663,7 @@ impl<'a> Walk<'a> {
         let name = over.name.clone();
         let refused = format!("a reading over the roll states its interval, `over {0} in (a, \
                                b)`, or runs over a `param {0}: Angle over (a, b)`", name.text);
-        let Some((dim, ends)) = self.declared_ends(&name, scope, &refused) else { return };
+        let Some((dim, ends, abs)) = self.declared_ends(&name, scope, &refused) else { return };
         // a face of the drawing may be swept over a parameter of any kind (#398 B), a face
         // family: the elaborator, which knows what the tool is, refuses a solid swept so
         if dim != crate::units::Dim::ANGLE && !swept {
@@ -654,25 +673,24 @@ impl<'a> Walk<'a> {
             return;
         }
         (*from, *to) = ends;
+        over.name.text = abs;
     }
 
-    /// **A declared parameter's interval as written** (#391 S2): its kind and its two ends as a
-    /// dimension's text at `name`, for a reading or a claim that leaves them out — or refused
-    /// (E103, saying `otherwise`) where the document declares no such parameter, or `scope` is a
-    /// component's body, which sees none.
+    /// **A declared parameter's interval as written** (#391 S2): its kind, its two ends as a
+    /// dimension's text at `name`, for a reading or a claim that leaves them out, and its absolute
+    /// name — or refused (E103, saying `otherwise`) where no such parameter is declared in the
+    /// body `scope` is (`parameter`).
     fn declared_ends(&mut self, name: &Name, scope: &Scope, otherwise: &str)
-        -> Option<(crate::units::Dim, (crate::syntax::Arg, crate::syntax::Arg))> {
-        let declared = (scope.module.is_none() && scope.prefix().is_empty())
-            .then(|| self.parameters.get(&name.text)).flatten();
-        let Some(running) = declared else {
-            let m = format!("`{}` names no parameter the document declares: {otherwise}",
+        -> Option<(crate::units::Dim, (crate::syntax::Arg, crate::syntax::Arg), String)> {
+        let Some(running) = self.parameter(&name.text, scope) else {
+            let m = format!("`{}` names no parameter declared here: {otherwise}",
                             name.text);
             self.err(Code::E103, name.span, m);
             return None;
         };
         let end = |v: f64| crate::syntax::Arg::Dim {
             text: running.dim.number_text(v, self.units), span: name.span };
-        Some((running.dim, (end(running.from), end(running.to))))
+        Some((running.dim, (end(running.from), end(running.to)), running.name.clone()))
     }
 
     /// **A face family's station** (#243 L1): the instance written in place, drawn under a key
@@ -765,19 +783,55 @@ impl<'a> Walk<'a> {
         }
         let held = format!("{}{}.{swept}", scope.prefix(), inst.name.text);
         self.held.names.insert(held, (formal.ty.dim(), 0.5 * (a + b)));
+        let call = FamilyCall { instance: inst.clone(), swept, dim: formal.ty.dim(), ends: (a, b),
+                                st: st.clone(), scope: scope.clone(), vals: vals.clone(),
+                                path: path.to_vec(), depth };
+        self.held.calls.insert(format!("{}{}", scope.prefix(), inst.name.text), call);
         self.walk_instance(&inst, st, scope, vals, path, depth)
     }
 
+    /// **One more station of a face family**, drawn under the name `name` beside the one it holds
+    /// (#243): the call as written with its running formal given the number `at`, or where that is
+    /// `None` left free — the drawing's own unknown, begun at the middle of the interval.  An
+    /// ordinary instance, so its rows are the component's; its absolute name, or the first thing
+    /// refused in it, since what a family solves station by station — a law not linear in its
+    /// number, a rate along it — a drawing's one solve does not read.
+    pub(super) fn station(&mut self, call: &FamilyCall, name: &str, at: Option<f64>)
+        -> Result<String, String> {
+        use crate::syntax::{InstArg, InstVal};
+        let FamilyCall { st, scope, vals, path, .. } = call;
+        let mut inst = call.instance.clone();
+        inst.name.text = name.to_string();
+        let span = inst.name.span;
+        let text = |v: f64| call.dim.number_text(v, self.units);
+        let value = match at {
+            Some(v) => InstVal::Expr(text(v)),
+            None => InstVal::Hint(text(0.5 * (call.ends.0 + call.ends.1)), span),
+        };
+        let label = Some(Name { text: call.swept.clone(), span });
+        inst.args.push(InstArg { label, value, span });
+        let (said, made) = (self.diagnostics.len(), self.out.len());
+        let _ = self.walk_instance(&inst, st, scope, vals, path, call.depth);
+        match self.diagnostics.iter().skip(said).position(|d| d.severity() == crate::program::Severity::Error) {
+            Some(k) => {
+                let m = self.diagnostics[said + k].message.clone();
+                self.diagnostics.truncate(said);
+                drop(self.out.take_from(made));
+                Err(m)
+            }
+            None => Ok(format!("{}{name}", scope.prefix())),
+        }
+    }
+
     /// **The parameter a face family runs over** (#398 B): `over s` names a `param s: … over (a,
-    /// b)` the document declares — a component's body sees none, so a family stands where its
-    /// parameter is declared.  Said and `None` where it names none.
+    /// b)` declared in the body the family stands in (`parameter`).  Said and `None` where it
+    /// names none.
     pub(super) fn family_parameter(&mut self, f: &crate::syntax::FamilySpec, scope: &Scope)
         -> Option<crate::model::Running> {
         let name = &f.swept;
-        let declared = (scope.module.is_none() && scope.prefix().is_empty())
-            .then(|| self.parameters.get(&name.text).cloned()).flatten();
+        let declared = self.parameter(&name.text, scope).cloned();
         if declared.is_none() {
-            let m = format!("`{0}` names no parameter the document declares: a face family runs \
+            let m = format!("`{0}` names no parameter declared here: a face family runs \
                              over one, `param {0}: Scalar over (a, b)`, and stands where it is \
                              declared", name.text);
             self.err(Code::E103, name.span, m);
@@ -1031,7 +1085,7 @@ impl<'a> Walk<'a> {
             },
             anonymous: scope.stamps.anonymous || inst.name.text.starts_with('#'),
         };
-        if self.same_instance(comp, &key, scope, &sub_vals, &sides, &stamps) {
+        if self.same_instance(comp, &key, &sub_vals, &sides, &stamps) {
             return ControlFlow::Continue(());
         }
         // it stands in the frame its call stands in (#524): every `in` around the call, and
@@ -1046,6 +1100,7 @@ impl<'a> Walk<'a> {
         let sc = Scope {
             owner: key.clone(),
             access: scope.access.clone(),
+            found: false,
             typed: scope.typed.clone(),
             prefixes: vec![key],
             closed: true,
@@ -1164,84 +1219,38 @@ impl<'a> Walk<'a> {
         // it declares is named as if written beside it, and the numbers it defines
         // are its own
         if b.kind == BlockKind::When {
-            let names = Asked::new(self, scope);
-            let truth = super::values::decided(&b.count, vals, scope, self.units, &names);
-            let decided = truth.as_ref().map(super::Truth::value).map_err(Clone::clone);
-            // faces read apart where the drawing is seeded that alone left the block out, to be
-            // read again where it is solved (#625)
-            let apart = names.apart.take();
-            // and what it read of faces, as first asked (#763), before any asking again: a block
-            // that read one along a direction kept with its condition as a truth over them all,
-            // to be decided again so too
-            let reads = names.reads.take();
-            // what it read of faces, for what the statement selects to be read (#962)
-            let faced = names.faced.get().then(|| {
-                let pairs: Vec<(String, [String; 2], usize)> = reads.iter().filter_map(|r| match r {
-                    super::FaceRead::Meets { solid, faces, layer, .. } => {
-                        Some((solid.clone(), faces.clone(), *layer))
-                    }
-                    _ => None,
-                }).collect();
-                (pairs, reads.iter().any(|r| matches!(r, super::FaceRead::Fixed(_))))
-            });
-            let along = match truth {
-                Ok(truth) if reads.iter().any(|r| matches!(r, super::FaceRead::Along(_))) => {
-                    Some(super::WhenRead { at: self.faces.at, truth, reads })
+            if let Some(m) = self.asks_faces(b, scope) {
+                return self.once(Code::E100, b.head, m);
+            }
+        }
+        if b.kind == BlockKind::When && self.sym.is_none()
+            && crate::expr::parse_condition_in(&b.count, self.units)
+                .is_ok_and(|c| !c.measures().is_empty() && !c.names_geometry())
+        {
+            // one that measures the solved drawing (#1056) is what the elaborator read of it:
+            // none yet, not made
+            match self.measured_count(b, vals, scope) {
+                Ok(0) => {}
+                Ok(_) => {
+                    let mut sub = Vals::over(scope.vals.clone());
+                    self.body(&b.body, scope, &mut sub, path, depth + 1);
                 }
-                _ => None,
-            };
-            let alone = matches!(decided, Ok(false)) && !apart.is_empty() && {
-                names.every.set(true);
-                matches!(super::values::condition(&b.count, vals, scope, self.units, &names),
-                    Ok(true))
-            };
-            let wanted = names.wanted.take();
-            let unread = names.unread.get();
-            let unbuilt = names.unbuilt.take();
-            let across = names.across.take();
+                Err((code, m)) => self.once(code, b.head, m),
+            }
+            return;
+        }
+        if b.kind == BlockKind::When {
+            let names = Asked::new(self, scope, None);
+            let truth = super::values::decided_all(&[&b.count], vals, scope, self.units, &names);
             drop(names);
-            if let Some((pairs, fixed)) = faced {
-                let s = self.faces.selecting.entry(self.faces.at).or_default();
-                s.asked = true;
-                s.made += usize::from(matches!(decided, Ok(true)));
-                s.unsure |= decided.is_err() || fixed;
-                s.pairs.extend(pairs);
-            }
-            if alone {
-                let at = self.faces.at;
-                self.faces.apart.extend(apart.into_iter()
-                    .map(|(solid, faces, layer)| super::Apart { solid, faces, layer, at }));
-            }
-            self.faces.along.extend(along);
-            self.faces.wanted.extend(wanted);
-            if unread {
-                self.faces.unread.insert(b.head);
-            }
-            // a solid not built where the drawing stands: read again where it solves, and its
-            // statement not built if it is not built there either (#994)
-            let at = self.faces.at;
-            for (solid, why) in unbuilt {
-                self.faces.unread.insert(at);
-                let u = super::Unbuilt { at, solid, why };
-                if !self.faces.unbuilt.contains(&u) {
-                    self.faces.unbuilt.push(u);
-                }
-            }
-            match decided {
-                Ok(true) => {
+            match truth {
+                Ok(held) if held.iter().all(super::Truth::value) => {
                     // a frame of its own over the numbers around it, which it shares (#405)
                     let mut sub = Vals::over(scope.vals.clone());
                     self.body(&b.body, scope, &mut sub, path, depth + 1);
                 }
-                Ok(false) => {}
-                // faces of two solids asked whether they meet: said by the elaborator, which
-                // knows the bodies, at the document's statement (#961)
-                Err(_) if let Some(across) = across => {
-                    if !self.faces.across.iter().any(|a| a.at == across.at) {
-                        self.faces.across.push(across);
-                    }
-                }
-                Err((code, message)) => self.once(code, b.head, message),
+                Ok(_) => {}
+                Err((code, m)) => self.once(code, b.head, m),
             }
             return;
         }
@@ -1278,6 +1287,16 @@ impl<'a> Walk<'a> {
         }
         let n = match &list {
             Some((_, items)) => items.len(),
+            // a count that measures the solved drawing (#1056) is what the elaborator read of it:
+            // none yet, no copy
+            None if self.sym.is_none()
+                && crate::expr::measurement_in(&b.count, self.units).is_some() =>
+            {
+                match self.measured_count(b, vals, scope) {
+                    Ok(n) => n,
+                    Err((code, m)) => return self.once(code, b.span, m),
+                }
+            }
             // a count is a whole number: a computed one (`360deg / 15deg`) may carry
             // the arithmetic's last bit, but 2.5 is not rounded to anything (#115)
             None => match value_of(&b.count, vals, self.units) {
@@ -1322,7 +1341,30 @@ impl<'a> Walk<'a> {
         };
         let edges: Vec<(&Name, &[super::Link])> =
             links.iter().map(|(v, l)| (*v, l.as_slice())).collect();
-        self.copies(b, st, scope, path, depth, n, &edges, items, &[]);
+        self.copies(b, st, scope, path, depth, n, &edges, items);
+    }
+
+    /// **How many copies a block whose head measures the solved drawing makes** (#1056), a `when`
+    /// one or none: what the
+    /// elaborator read (`Named::counts`), or none until it has, the block recorded for it to read
+    /// (`Counted`).
+    fn measured_count(&mut self, b: &Block, vals: &Vals, scope: &Scope) -> super::Count {
+        let key = format!("{}@{}", scope.prefix(), b.span.lo);
+        let made = self.counts.get(&key).cloned().transpose()?;
+        let when = b.kind == BlockKind::When;
+        let (head, env) = super::values::measured_head(&b.count, when, vals, scope, self.units)?;
+        if !self.counted.iter().any(|c| c.key == key) {
+            self.counted.push(super::Counted {
+                key,
+                text: b.count.clone(),
+                span: if when { b.head } else { b.span },
+                prefixes: scope.prefixes.iter().rev().cloned().collect(),
+                head,
+                env,
+                made,
+            });
+        }
+        Ok(made.unwrap_or(0))
     }
 
     /// Whether the body declares what each copy calls its edge or its item, which would hide it:
@@ -1371,23 +1413,21 @@ impl<'a> Walk<'a> {
         }
         let Some(mut r2) = self.settle_relation(rel, vals, scope) else { return };
         // a contact over an interval (#645): the incidence, and — no set's body, where it would
-        // make a region of what bounds where on the ruling — where on the line, a bound
-        if let Some(within) = self.within(&mut r2) {
-            if scope.twin().is_none() {
-                let mut fraction = r2.clone();
-                if let Some(w) = fraction.form.written_mut() {
-                    let (key, lo, hi) = within;
-                    let marker = Name { text: crate::syntax::WITHIN.into(), span: key.span };
-                    w.args = vec![crate::syntax::OpArg::Dim(lo.0, lo.1),
-                                  crate::syntax::OpArg::Bound { cmp: crate::syntax::Cmp::In,
-                                                                span: key.span, hi: Some(hi),
-                                                                grow: None },
-                                  crate::syntax::OpArg::Named(marker,
-                                                              crate::syntax::Arg::Word(key.text))];
-                }
-                self.emit(StmtKind::Relation(fraction), st, scope, path);
+        // make a region of what bounds where on the ruling — where along it, a bound, stated after
+        // the contact whose place a curve's reads (#109)
+        let within = self.within(&mut r2).filter(|_| scope.twin().is_none());
+        let bounded = within.map(|(key, cmp, lo, hi)| {
+            let mut bounded = r2.clone();
+            if let Some(w) = bounded.form.written_mut() {
+                let marker = Name { text: crate::syntax::WITHIN.into(), span: key.span };
+                w.args = vec![crate::syntax::OpArg::Dim(lo.0, lo.1),
+                              crate::syntax::OpArg::Bound { cmp, span: key.span, hi,
+                                                            grow: None },
+                              crate::syntax::OpArg::Named(marker,
+                                                          crate::syntax::Arg::Word(key.text))];
             }
-        }
+            bounded
+        });
         if let Some(twin) = scope.twin() {
             // a claim, a gauge and a bound state no row, so they have no
             // derivative
@@ -1403,22 +1443,27 @@ impl<'a> Walk<'a> {
             r2.along = Some(twin.clone());
         }
         self.emit(StmtKind::Relation(r2), st, scope, path);
+        if let Some(bounded) = bounded {
+            self.emit(StmtKind::Relation(bounded), st, scope, path);
+        }
     }
 
     /// A contact over an interval's interval taken out of the relation (#645), leaving its
     /// incidence: the slot, its low end and its high end — `None` where it states none, or
     /// (said) one over a slot other than a contact's `t`.
     fn within(&mut self, r2: &mut crate::syntax::Relation)
-        -> Option<(crate::syntax::Name, (String, Span), (String, Span))> {
+        -> Option<(crate::syntax::Name, crate::syntax::Cmp, (String, Span),
+                   Option<(String, Span)>)> {
         let w = r2.form.written_mut()?;
         let k = w.args.iter().position(|a| matches!(a, crate::syntax::OpArg::Within { .. }))?;
-        let crate::syntax::OpArg::Within { key, lo, hi } = w.args.remove(k) else { return None };
+        let crate::syntax::OpArg::Within { key, cmp, lo, hi } = w.args.remove(k) else { return None };
         if key.text != "t" || w.word.text != "coincident" {
-            let m = format!("an interval is of a contact's place, `p coincident(t in (0, 1))                 line(m, n)`: `{}` is no contact's `t`", key.text);
+            let m = format!("an interval is of a contact's place, `p coincident(t in (0, 1)) \
+                             line(m, n)`: `{}` is no contact's `t`", key.text);
             self.err(Code::E040, key.span, m);
             return None;
         }
-        Some((key, lo, hi))
+        Some((key, cmp, lo, hi))
     }
 
     /// An energy: each integrand with the scope's numbers written in (#121).
@@ -1457,6 +1502,10 @@ impl<'a> Walk<'a> {
         depth: usize,
     ) {
         let mut c2 = c.clone();
+        // over a stretch of a declared parameter, the one the body it stands in declares
+        if let Some(p) = self.parameter(&crate::syntax::ref_text(&c.formal), scope) {
+            c2.formal = Ref::dotted(&p.name, c.formal.span);
+        }
         // over a declared parameter's whole interval (#633): its ends written in, as a reading
         // over it has them (`declared_interval`)
         if c.declared {
@@ -1464,7 +1513,7 @@ impl<'a> Walk<'a> {
             let refused = format!("a swept claim states its interval, `claim over {0} in (a, b) \
                                    {{ … }}`, or runs over a `param {0}: Angle over (a, b)`",
                                   name.text);
-            let Some((_, ends)) = self.declared_ends(&name, scope, &refused) else { return };
+            let Some((_, ends, _)) = self.declared_ends(&name, scope, &refused) else { return };
             (c2.from, c2.to) = ends;
         }
         for a in [&mut c2.from, &mut c2.to] { self.settle_arg(a, vals, scope); }
@@ -1550,7 +1599,7 @@ impl<'a> Walk<'a> {
                         }
                     }
                     crate::syntax::OpArg::Within { lo, hi, .. } => {
-                        for (text, span) in [lo, hi] {
+                        for (text, span) in std::iter::once(lo).chain(hi) {
                             self.settle_dim(text, *span, vals, scope)
                         }
                     }
@@ -1692,7 +1741,7 @@ impl<'a> Walk<'a> {
             let t = self.subst_sym(t, vals, scope);
             match self.sym {
                 Some(_) => t,
-                None => super::values::substitute_in(&t, vals, self.units, &self.held.names),
+                None => super::values::substitute_in(&t, vals, self.units, self.known()),
             }
         };
         let mut faults = Vec::new();
@@ -1770,7 +1819,7 @@ impl<'a> Walk<'a> {
             // the numbers in force written in, so what the build reads is geometry and nothing
             // of this scope's
             Err(_) if reads_geometry(&t, self.units) => {
-                *keep = Some(super::values::substitute_in(&t, vals, self.units, &self.held.names));
+                *keep = Some(super::values::substitute_in(&t, vals, self.units, self.known()));
                 Ok(None)
             }
             Err(e) => Err(format!("`{t}`: {e}")),
@@ -1795,7 +1844,6 @@ impl<'a> Walk<'a> {
         n: usize,
         edges: &[(&Name, &[Link])],
         items: Option<(&Name, &[super::lists::Item])>,
-        skip: &[u32],
     ) {
         // a block's index and its edge or item binder are names of each copy, and one over a name
         // the enclosing scope already has would read two ways in one body (E002): said once per
@@ -1846,10 +1894,6 @@ impl<'a> Walk<'a> {
         };
         let mut ranges: Vec<(usize, usize)> = Vec::new();
         for k in 0..n {
-            // a copy its block's `when` is known to leave out (`adjacent`, #994) is not made
-            if skip.binary_search(&(k as u32)).is_ok() {
-                continue;
-            }
             // each copy a frame of its own — its binder, then what its body defines — over the
             // numbers around the block, shared by every copy and never copied (#405)
             let mut sub = Vals::over(scope.vals.clone());
@@ -1887,7 +1931,7 @@ impl<'a> Walk<'a> {
                                                   to.clone(), hidden);
                             self.emit(StmtKind::Decl(line), st, sc, path);
                         }
-                        let root = Scope::absolute(sc.access.clone());
+                        let root = Scope::absolute();
                         self.aliases.push((key, Ref::dotted(run, var.span), root));
                     }
                 }
@@ -1895,6 +1939,7 @@ impl<'a> Walk<'a> {
             let sc = Scope {
                 owner: scope.owner.clone(),
                 access: scope.access.clone(),
+                found: scope.found,
                 typed: scope.typed.clone(),
                 prefixes: std::iter::once(format!("{block_prefix}{k}."))
                     .chain(scope.prefixes.iter().cloned())
@@ -1973,6 +2018,11 @@ impl<'a> Walk<'a> {
     /// — would find nothing there.  The multiplicity that a fresh id used to hide is exactly what
     /// `commit_seeds` needs to see: an id reached more than once has no single pose to record.
     pub(super) fn emit(&mut self, kind: StmtKind, st: &Stmt, scope: &Scope, path: &[PathStep]) {
+        if let StmtKind::Decl(d) = &kind {
+            if d.kind == crate::model::EntKind::Solid {
+                self.faces.solids.insert(d.name.key().text.clone());
+            }
+        }
         let stmt = Stmt { id: st.id, kind, span: st.span, chained: st.chained };
         self.out.push((stmt, path.to_vec(), scope.clone()));
     }
@@ -2159,6 +2209,28 @@ impl Walk<'_> {
         self.set_named(d, 0, sc)
     }
 
+    /// **A solid of a set that says a face family** (#744), read as that family (`said::family`):
+    /// its station keyed by its count (`#f0`) and not by where it is written, since what it builds
+    /// reads its running number's name (`solid::reads`), and a write-back above it moves the
+    /// offset and not the drawing.  `None` where the solid's set says none.
+    fn family_said(&mut self, d: &Decl, sc: &Scope) -> Option<Decl> {
+        let (_, abs, _) = self.region_set(d, sc)?;
+        let site = self.sets.made.get(&abs).filter(|s| s.scope().prefix() == sc.prefix())?;
+        let (mut spec, interval) = super::said::family(site.lit())?;
+        if interval {
+            let m = format!("a face family runs over a declared parameter (#398): `param {0}: \
+                Scalar over (a, b)` and `solid({{ p | some {0}: p in Station(…).f at {0} }})`, \
+                with no interval of its own", spec.swept.text);
+            self.once(Code::E103, spec.swept.span, m);
+        }
+        spec.instance.name.text = format!("#f{}", self.held.families);
+        self.held.families += 1;
+        let mut made = d.clone();
+        made.children.iter_mut().for_each(Vec::clear);
+        made.sweep = Some(crate::syntax::Sweep::Family(Box::new(spec)));
+        Some(made)
+    }
+
     /// **The sweep a set written by hand says** (#744), where the solid naming it stands in the
     /// scope the set was written in: its names read as what they name there — a face, a line, an
     /// axis, a solid, by what declared them, or of a kind not known yet — and its numbers as
@@ -2252,8 +2324,8 @@ impl Walk<'_> {
 impl Walk<'_> {
     /// The solid a face is listed by, its name from that solid and its path, by what the face
     /// stands for (`disc.opening.rim`): the faces the elaborator gave the walk, looked up by name
-    /// (`FaceState::index`), so a `when` costs the same over a body of any size.
-    fn face<'s>(&'s self, abs: &'s str)
+    /// (`FaceState::index`), so a set costs the same over a body of any size.
+    pub(super) fn face<'s>(&'s self, abs: &'s str)
         -> Option<(&'s str, &'s str, &'s crate::solid::faces::FacePath, &'s super::Listed)> {
         // a solid's name is a prefix of its faces': each prefix ending at a dot, the shortest
         // first, as the solids are ordered
@@ -2266,60 +2338,10 @@ impl Walk<'_> {
         })
     }
 
-    /// **Only the faces that meet** (#994): a block over a solid's faces whose body is one `when`
-    /// that asks, among the conditions it joins by `and`, `v meets y` — `v` what each copy calls
-    /// its face, `y` a face of the same solid read before the block (`std.rounds`' `b` against
-    /// `a`, a corner's `c` against `a`) — makes nothing of a face `meets` reads apart from `y`,
-    /// whatever else it asks.  So it copies only the faces meeting `y`, each under its own index
-    /// as every copy is, read off the solid's `Meets` (O(log n) a face): a body's edges and
-    /// corners are copied, not every pair and three of its faces.  Its first face is copied
-    /// whatever it meets, so a condition that cannot be decided is said as it was.  The rest it
-    /// leaves are `y` by its name from the solid and each face read apart from it, by its place
-    /// in `listed` (ascending) with the layer it was read in: the copies not made, kept as the
-    /// pairs it read apart (`Pruned`, `Walk::prune`), read again where the drawing solves as
-    /// every pair `meets` reads apart is.  `None` where the block is not so, `y` is not read so
-    /// (no face, of another solid — refused where it is asked — or of a boundary that cannot
-    /// say), or every face meets it: every face is copied.
-    pub(super) fn adjacent(&self, p: &Pending, solid: &str, listed: &[String])
-        -> Option<(String, Vec<(u32, u32)>)> {
-        let StmtKind::Block(b) = &p.st.kind else { return None };
-        let over = b.over.as_ref()?;
-        let [only] = &b.body[..] else { return None };
-        let StmtKind::Block(when) = &only.kind else { return None };
-        if when.kind != BlockKind::When || b.joint.is_some() || listed.len() < 2 {
-            return None;
-        }
-        let var = over.var.text.as_str();
-        let cond = crate::expr::parse_condition_in(&when.count, self.units).ok()?;
-        let other = met_by(&cond, var)?;
-        let sc = self.pending_scope(p);
-        let names = Asked::new(self, &sc);
-        let y = super::values::Names::stands(&names, other)?;
-        drop(names);
-        let (of, ry, py, given) = self.face(&y)?;
-        if of != solid {
-            return None;
-        }
-        let layered = given.read.as_ref().ok()?;
-        // the use a copy stands in is read off its prefix up to the block's own key (`use_key`),
-        // so every copy reads its pair in the layer the first does
-        let at = format!("{}0.", super::keys::block(sc.prefix(), p.st.id.0));
-        let index = self.faces.index.get(solid)?;
-        let mut apart = Vec::new();
-        for (k, rz) in listed.iter().enumerate().skip(1) {
-            let pz = &given.paths[*index.get(rz)?];
-            let layer = given.layers.layer(&at, &[py, pz]);
-            if !layered.meets(layer).meets(ry, rz) {
-                apart.push((k as u32, layer as u32));
-            }
-        }
-        (!apart.is_empty()).then(|| (ry.to_string(), apart))
-    }
-
-    /// **The pairs a block over a solid's faces read apart and made no copy of, kept** (#994):
-    /// `face` and `apart` as `adjacent` gives them, of the block at `at` over `listed` — one
-    /// `Pruned`, its list of faces the one every block listing them alike shares, and none where
-    /// the same is kept already.
+    /// **The faces a set left out unasked, being apart from the one it asks `meets` of, kept**
+    /// (#994): `face` and `apart` as `apart_from` gives them, of the set met under `at` over
+    /// `listed` — one `Pruned`, its list of faces the one every set listing them alike shares, and
+    /// none where the same is kept already.
     pub(super) fn prune(&mut self, at: Span, solid: &str, face: String, listed: &[String],
         apart: Vec<(u32, u32)>) {
         self.faces.selecting.entry(at).or_default().asked = true;
@@ -2363,7 +2385,7 @@ impl Walk<'_> {
         let head = format!("`{text}` over {faces} of `{of}`");
         let meets = self.faces.given.get(solid).and_then(|g| {
             let read = g.read.as_ref().ok()?;
-            let at = format!("{}0.", super::keys::block(self.pending_scope(p).prefix(), p.st.id.0));
+            let at = Self::copy_prefix(&self.pending_scope(p), p.st.id.0);
             Some(read.meets(g.layers.layer(&at, &[])))
         });
         // each face's neighbours among those listed, by place, where the boundary says of all
@@ -2397,7 +2419,7 @@ impl Walk<'_> {
             k => format!("{k} {many}"),
         };
         // each pair reached both ways, each three in its six orders, as `std.rounds`' words reach
-        // them: the copies whose `when` will hold
+        // them: the copies whose set will hold
         (format!("{head}, of which {} and {} meet each other",
                  count(pairs, "pair meets", "pairs meet"), count(threes, "three", "threes")),
          Some(2 * pairs + 6 * threes))
@@ -2406,7 +2428,7 @@ impl Walk<'_> {
 
 /// The face `y` a condition asks `var meets y` (or `y meets var`) of, among the conditions it
 /// joins by `and` — the first such, as the walk reads them — where `y` is not `var` itself.
-fn met_by<'c>(c: &'c crate::expr::Cond, var: &str) -> Option<&'c str> {
+pub(super) fn met_by<'c>(c: &'c crate::expr::Cond, var: &str) -> Option<&'c str> {
     use crate::expr::Cond;
     match c {
         Cond::And(a, b) => met_by(a, var).or_else(|| met_by(b, var)),
@@ -2416,33 +2438,46 @@ fn met_by<'c>(c: &'c crate::expr::Cond, var: &str) -> Option<&'c str> {
     }
 }
 
-/// What a `when` asks of names that are not numbers (#267), answered by the walk as it stands
+/// A name standing for a face while a set of faces asks its conditions of it (`Walk::make_set`),
+/// as a block's copy calls its face by an alias.
+#[derive(Clone, Copy)]
+pub(super) struct Bound<'b> {
+    pub name: &'b str,
+    /// The face, by its absolute name.
+    pub face: &'b str,
+}
+
+/// What a `when` or a set of faces asks of names that are not numbers (#267), answered by the walk as it stands
 /// where the block is met: the aliases made so far — a face a copy runs over among them — read
 /// only for the names a condition asks of (`resolve::Lazy`).
-struct Asked<'w, 'a> {
+pub(super) struct Asked<'w, 'a> {
     walk: &'w Walk<'a>,
     scope: &'w Scope,
+    /// The face a set asks its conditions of, and the scope its name is read in: the root's.
+    bound: Option<(Bound<'w>, Scope)>,
     alias: super::resolve::Lazy<'w, 'a>,
     /// Every pair of faces `meets` read apart (#625): the solid, and each face by its name from it.
-    apart: std::cell::RefCell<Vec<(String, [String; 2], usize)>>,
+    pub(super) apart: std::cell::RefCell<Vec<(String, [String; 2], usize)>>,
     /// Whether every two faces are read as meeting: the condition asked again, to tell whether
     /// the pairs read apart are what left the block out.
-    every: std::cell::Cell<bool>,
-    /// Every read of faces (#763), `meets` and `parallel` alike, in the order asked.
-    reads: std::cell::RefCell<Vec<super::FaceRead>>,
-    /// Every direction asked of that the walk was not given.
-    wanted: std::cell::RefCell<Vec<String>>,
-    /// Whether a `when` held a face against a direction of a solid whose boundary was not built
+    pub(super) every: std::cell::Cell<bool>,
+    /// Every read of faces (#763), `meets`, `parallel` and a point `in` one alike, in the order asked.
+    pub(super) reads: std::cell::RefCell<Vec<super::FaceRead>>,
+    /// Every direction, and every point, asked of that the walk was not given.
+    pub(super) wanted: std::cell::RefCell<Vec<String>>,
+    /// Whether a set held a face against a direction of a solid whose boundary was not built
     /// where the drawing stood (#948): its E103 deferred, read again where it solves.
-    unread: std::cell::Cell<bool>,
+    pub(super) unread: std::cell::Cell<bool>,
     /// Each solid `meets` was asked of whose boundary is not built where the drawing stands, and
     /// why (#994): read again where it solves, and its statement not built if it is not there.
-    unbuilt: std::cell::RefCell<Vec<(String, String)>>,
+    pub(super) unbuilt: std::cell::RefCell<Vec<(String, String)>>,
     /// Whether the condition read a face at all — compared one with another, or asked whether
     /// two meet or how one lies (#962).
-    faced: std::cell::Cell<bool>,
+    pub(super) faced: std::cell::Cell<bool>,
     /// The first two faces of two solids `meets` was asked of (#961), refused.
-    across: std::cell::RefCell<Option<super::Across>>,
+    pub(super) across: std::cell::RefCell<Option<super::Across>>,
+    /// The first set of faces asked for that is not made (#993).
+    pub(super) unmade: std::cell::RefCell<Option<String>>,
 }
 
 /// The most aliases a walk may have made for `Asked` to hold each answer to the walk's whole table
@@ -2451,10 +2486,11 @@ struct Asked<'w, 'a> {
 const CHECKED: usize = 512;
 
 impl<'w, 'a> Asked<'w, 'a> {
-    fn new(walk: &'w Walk<'a>, scope: &'w Scope) -> Self {
+    pub(super) fn new(walk: &'w Walk<'a>, scope: &'w Scope, bound: Option<Bound<'w>>) -> Self {
         Asked {
             walk,
             scope,
+            bound: bound.map(|b| (b, Scope::absolute())),
             alias: super::resolve::Lazy::new(walk),
             apart: Default::default(),
             every: Default::default(),
@@ -2464,6 +2500,7 @@ impl<'w, 'a> Asked<'w, 'a> {
             unbuilt: Default::default(),
             faced: Default::default(),
             across: Default::default(),
+            unmade: Default::default(),
         }
     }
 
@@ -2474,13 +2511,34 @@ impl<'w, 'a> Asked<'w, 'a> {
         self.walk.face(abs)
     }
 
+    /// Why solid `solid`'s faces are not read, its boundary not built where the drawing stands: one
+    /// the seeds do not build may be built where the drawing solves, so it is read again there and
+    /// said only if it is not built there either (#948).
+    fn unnamed(&self, solid: &str) -> String {
+        if !crate::solid::EVALUATES {
+            return crate::solid::UNEVALUATED.into();
+        }
+        self.unread.set(true);
+        format!("`{}`'s faces are not read where they are named: its boundary is not built where \
+                 the drawing stands, seeded or solved (a body cut by a sweep is its field's)",
+                crate::program::public_path(solid))
+    }
+
     /// `ask` of `name`, through the aliases read lazily.
     fn ask<T: PartialEq + std::fmt::Debug>(&self, name: &str,
-        ask: impl Fn(&Ref, &dyn super::resolve::Aliases) -> T) -> T {
-        let r = Ref::dotted(name, Span::default());
-        let found = ask(&r, &self.alias);
+        ask: impl Fn(&Ref, &Scope, &dyn super::resolve::Aliases) -> T) -> T {
+        // a set's own name for the face it asks of is that face, whatever else is called so
+        let own = self.bound.as_ref().and_then(|(b, sc)| match name.strip_prefix(b.name)? {
+            rest if rest.is_empty() || rest.starts_with('.') => Some((format!("{}{rest}", b.face), sc)),
+            _ => None,
+        });
+        let (r, sc) = match &own {
+            Some((face, sc)) => (Ref::dotted(face, Span::default()), *sc),
+            None => (Ref::dotted(name, Span::default()), self.scope),
+        };
+        let found = ask(&r, sc, &self.alias);
         if cfg!(debug_assertions) && self.walk.aliases.len() <= CHECKED {
-            assert_eq!(found, ask(&r, &self.walk.alias_table()), "`{name}`");
+            assert_eq!(found, ask(&r, sc, &self.walk.alias_table()), "`{name}`");
         }
         found
     }
@@ -2488,7 +2546,7 @@ impl<'w, 'a> Asked<'w, 'a> {
 
 impl super::values::Names for Asked<'_, '_> {
     fn stands(&self, name: &str) -> Option<String> {
-        let stands = self.ask(name, |r, alias| self.walk.stands_for(r, self.scope, alias));
+        let stands = self.ask(name, |r, sc, alias| self.walk.stands_for(r, sc, alias));
         // a face compared with another (`b != a`) is a face read (#962)
         if !self.faced.get() && stands.as_deref().is_some_and(|s| self.face(s).is_some()) {
             self.faced.set(true);
@@ -2497,11 +2555,20 @@ impl super::values::Names for Asked<'_, '_> {
     }
 
     fn faces(&self, name: &str) -> Option<Vec<String>> {
-        self.ask(name, |r, alias| self.walk.faces_named(r, self.scope, alias))
+        self.ask(name, |r, sc, alias| self.walk.faces_named(r, sc, alias))
     }
 
     fn among(&self, me: &str, name: &str) -> Option<bool> {
-        self.ask(name, |r, alias| self.walk.among(me, r, self.scope, alias))
+        self.ask(name, |r, sc, alias| {
+            let among = self.walk.among(me, r, sc, alias);
+            if among.is_none() {
+                let set = self.walk.look(alias).find(r, sc).map(|(abs, _)| abs)
+                    .filter(|abs| self.walk.is_face_set(abs));
+                let mut unmade = self.unmade.borrow_mut();
+                *unmade = unmade.take().or(set);
+            }
+            among
+        })
     }
 
     /// Faces of one solid by its `Meets`, read where the drawing is seeded; of one whose boundary
@@ -2562,7 +2629,7 @@ impl super::values::Names for Asked<'_, '_> {
         -> Option<Result<bool, String>> {
         let (solid, rest, path, listed) = self.face(face)?;
         self.faced.set(true);
-        let Some(&d) = self.walk.faces.directions.get(line) else {
+        let Some(&super::Drawn::Direction(d)) = self.walk.faces.directions.get(line) else {
             self.wanted.borrow_mut().push(line.to_string());
             return Some(Err(format!(
                 "`{}` is no direction drawn: hold a face against an axis (`std.z`), a line or a \
@@ -2571,20 +2638,7 @@ impl super::values::Names for Asked<'_, '_> {
         };
         let layered = match &listed.read {
             Ok(layered) => layered,
-            Err(_) if !crate::solid::EVALUATES => {
-                return Some(Err(crate::solid::UNEVALUATED.into()));
-            }
-            // a boundary the seeds do not build may be built where the drawing solves: read
-            // again there, and said only if it is not built there either (#948)
-            Err(_) => {
-                self.unread.set(true);
-                return Some(Err(format!(
-                    "`{}`'s faces are not read where they are named: its boundary is not built \
-                     where the drawing stands, seeded or solved (a body cut by a sweep is its \
-                     field's)",
-                    crate::program::public_path(solid)
-                )));
-            }
+            Err(_) => return Some(Err(self.unnamed(solid))),
         };
         let layer = listed.layers.layer(self.scope.prefix(), &[path]);
         let held = layered.lays(layer).holds(rest, along, d)?;
@@ -2595,6 +2649,72 @@ impl super::values::Names for Asked<'_, '_> {
             }));
         }
         Some(held)
+    }
+
+    /// A point drawn, as it stands where the faces are named, by its solid's faces there; each
+    /// answer kept.
+    fn through(&self, point: &str, face: &str) -> Option<Result<bool, String>> {
+        let (solid, rest, path, listed) = self.face(face)?;
+        if self.face(point).is_some() {
+            return None;
+        }
+        self.faced.set(true);
+        let Some(&super::Drawn::Point(p)) = self.walk.faces.directions.get(point) else {
+            self.wanted.borrow_mut().push(point.to_string());
+            return Some(Err(format!("`{}` is no point drawn", crate::program::public_path(point))));
+        };
+        let layered = match &listed.read {
+            Ok(layered) => layered,
+            Err(_) => return Some(Err(self.unnamed(solid))),
+        };
+        let layer = listed.layers.layer(self.scope.prefix(), &[path]);
+        let held = layered.faces(layer).through(rest, p)?;
+        if let Ok(held) = held {
+            self.reads.borrow_mut().push(super::FaceRead::Through(super::ThroughRead {
+                solid: solid.to_string(), face: rest.to_string(), layer,
+                point: point.to_string(), held,
+            }));
+        }
+        Some(held)
+    }
+
+    /// Each face measured in the layer its solid is read in there, as a direction and a point are
+    /// asked of one; the comparison kept with its answer.
+    fn measured(&self, cond: &crate::expr::Cond, of: &[(String, String)])
+        -> Option<Result<bool, (Code, String)>> {
+        let mut faces = Vec::new();
+        for (name, stands) in of {
+            let (solid, rest, path, listed) = self.face(stands)?;
+            self.faced.set(true);
+            if listed.read.is_err() {
+                return Some(Err((Code::E103, self.unnamed(solid))));
+            }
+            faces.push(super::FaceAt {
+                name: name.clone(), solid: solid.to_string(), face: rest.to_string(),
+                layer: listed.layers.layer(self.scope.prefix(), &[path]),
+            });
+        }
+        let held = super::MeasuredRead::decide(cond, &|m, name| {
+            let at = faces.iter().find(|f| f.name == name).ok_or("no face")?;
+            let layered = self.walk.faces.given.get(&at.solid).and_then(|g| g.read.as_ref().ok());
+            layered.and_then(|l| l.faces(at.layer).measures(&at.face, m)).ok_or("no face")?
+                .map_err(|why| format!("`{}` is of the face `{name}`, and {why}",
+                                       m.text(&[name.to_string()])))
+        });
+        Some(held.map_err(|e| (Code::E103, e.message)).inspect(|&held| {
+            self.reads.borrow_mut().push(super::FaceRead::Measured(super::MeasuredRead {
+                cond: cond.clone(), faces, held,
+            }));
+        }))
+    }
+
+    fn past(&self, name: &str) -> Option<String> {
+        let past = self.ask(name, |r, sc, alias| self.walk.past_a_face(r, sc, alias))?;
+        // a set's own name for its face is what it is said by
+        Some(match &self.bound {
+            Some((b, _)) if past == b.face => b.name.to_string(),
+            _ => past,
+        })
     }
 
     fn running(&self, name: &str) -> bool {

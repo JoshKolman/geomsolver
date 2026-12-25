@@ -22,8 +22,12 @@ solve's own tolerance (`solid::same_reads`, `NEAR`), so an object's last build, 
 drawing, is filed under its new key where a solve settling the drawing again moved nothing it
 reads, and asked of no worker.  `app/object-builds.ts` hands the jobs, swept first, to a pool of
 `min(hardwareConcurrency − 1, 4)` workers (`app/build-work.ts` in `app/mesh-worker.ts`, a core each,
-keeping its document between jobs and reading again only for a structural edit or other modules),
-each stepping `brep::export::Builder` to the end; the build crosses as one buffer
+keeping its document between jobs and reading again only for a structural edit or other modules;
+the number is measured in [build-performance.md](../build-performance.md)), each stepping `brep::export::Builder` to the end.  **The jobs are dealt ahead**, each to the worker
+with the fewest in hand, up to `AHEAD` of them: a worker goes from one job to the next without the
+page, whose thread a solve, a drawing or a timeline's march holds for seconds, and one left idle is
+given the last job of the longest hand (`object-builds.test.ts`, "a worker has its next jobs in
+hand, …", "a worker that dies loses the job it was at, …").  The build crosses as one buffer
 (`Display::bytes`) and is supplied (`Sketch::supply_object`, `from_exact_surface`).  **An object a
 host builds is never validated by the sketch that awaits it** (`Sketch::awaits_supply`): the host
 validated it and says a refusal in its own words, and validating a sweep finds its roll
@@ -67,6 +71,25 @@ plate's face, facing down), the followed leaf's own — else the seam is a corne
 a hand-off going the other, and the crease ran twice over the round and ended microns from its
 start (`crease::trace`, #780 R1;
 `composed_rounds::a_chamfer_spilled_onto_a_rounded_plate_has_one_closed_crease_over_the_seam`).
+A tool sweeping has two kinds of contact no one face's carrier gives (#1401; a box turned about an
+axis square to its ends has both). A piece the motion carries along itself (the box's end) reads
+the same at every roll time: its contact time is where the whole tool touches the point, never what
+a search over a level function ends at (`swept::level`; `swept::follow` stays where nothing is
+lower). A surface an *edge* of the tool generates (the ring's outer wall) is the operand of the two
+pieces that meet there, one falling and one rising through the contact (`OperandId::and`,
+`MaterialField::generator`), its gradient their mix that is level in the roll, and it runs on past
+the roll's end as a carrier runs on past its piece, reading there as the piece that holds the pose
+alone (`swept::edge`). A sweep's point is on a crease only where both its surfaces shape the boundary
+(`trace::shapes`): the last pose's side reads zero across the whole of the end it stands on. A
+hand-off is taken where the crease is seen to run on along it, before a corner is looked for, and
+what carries it on is asked for off both faces too, so a rim closes over the roll's end. Every edge
+is then traced whole at any roll, twelve short of a turn and four rims past it
+(`swept_slides::a_box_that_slides_along_its_own_ends_has_its_edges_whole`), and drawn, its volume the
+exact one's (`swept_slides::a_box_turned_is_drawn_at_the_rolls_that_were_refused`; every roll in the
+slow tier). Where such an edge touches, the least over the roll is a corner and not a parabola's, and
+is read to the accuracy asked all the same (`swept::minimum_between`;
+`swept_slides::the_field_where_an_edge_touches_is_read_to_its_accuracy`,
+`roots::brent_is_not_stopped_on_the_side_of_a_corner` in the kernel's suite).
 Crease reads only `crease::CreaseSource`.
 Rays seed beside the centre, never on it. `MaterialField::reading`: value, gradient, `OperandId`,
 crease flag. Terms compile once (`material/plan.rs`); support, bounds, enclosure are `Fold`s. Every
@@ -126,6 +149,15 @@ of its terms as before. Remembered in `Caches::built` against `solid::reads`. Co
 operand reads a sheet of nothing where the round's cut lies on the face it rounds, which a spilled
 chamfer's flat crosses, ending one feature curve on another (`tests/composed_rounds.rs`).
 
+**A loft is one such leaf** (#243; `document.rs`'s `boundary_field`): a face family, like a body a
+file gives, has no terms, so its material is the signed distance from the shell it is built as, and
+a region, a grown solid or a motion's sweep over it reads that. Every wall of it must be a plane,
+cylinder, cone, sphere or torus: a loft between straight-sided sections, a pyramid, an elbow. One
+with a fitted wall is refused by that surface's kind, never read off a faceting
+(`tests/face_family.rs`: `a_lofts_material_is_the_distance_from_its_walls`,
+`a_loft_carried_by_a_turn_sweeps_what_its_prism_does`,
+`a_twisted_lofts_material_is_refused_by_its_walls`).
+
 **A volume, for analysis** (#510 P6): `refine::volume` and `Progressive::with_cells` fill the
 surface's inside after it is done (`Stage::Filling`); the rules are
 [analysis.md](analysis.md)'s. The surface stage is unchanged by them, except that a filling
@@ -140,6 +172,29 @@ bracket reads next at its near end, as far as the boundary is known not to be: o
 boundary two or three readings a crossing where the bracket alone took a dozen, an orthocentre's
 nearest wall often another than the one its dual edge crosses. Any other domain is read as
 before (`a_distances_readings_clear_a_crossings_bracket`).
+
+**A stretch of roll is dropped only where the tool cannot reach the point over it** (#585;
+`field/chord.rs`, `RollSearch`). Over a stretch the point's path stays within an eighth of its
+acceleration (`Family::inverse_point_acceleration_bound`) by the width squared of the chord between
+its ends, and `SpatialField::along` says what the tool's field is nowhere below over a segment, so
+beside a contact the tool slides along a stretch settles by its width squared, where by the speed
+alone it settles by its width. Each basin is still searched first, for a reading to prune by; what
+is open after that is split until it is proven, or a pass is found that no basin's search did: to
+a hundred-thousandth of the tool's diagonal (`PROVEN`), a contact held by the tool sliding along
+itself being flat over its whole length and costing the root of the depth asked. It
+was left at the basins, a sixty-fourth of the roll each and one search a run of them: a corner
+crossing the point between two readings was missed, and the field read material, by up to 0.6 mm,
+where the star of #585 had cut, at 8 points in 10,000 of its wheel.
+- **Proven**: a tool whose every leaf reads a segment as such (`SpatialField::chorded`) — a prism
+  or a turning of lines and arcs, any loop, a draft of a loop of half-planes and disks, and their
+  Booleans — under a motion of constant twists (a turn, a slide, a screw), alone or one seen from
+  another.
+- **Not proven**: a conic's arc, a drafted loop read by its sections, a region's or a built body's
+  faces, and a paced motion (a cam's) or a path, whose acceleration no bound reads. Only the
+  speed bounds these, and proving them by it cost `cam_plate.sv` three times its mesh; they are
+  left at the basins' searches, and a brief second pass within a run of basins may still be missed.
+`swept_dips.rs`: the points found by hand, a count that shares no code with the field, and every
+range against the readings it is of.
 
 **Meshing speed (2026-09-25):** sweeps read from adaptive distance fields (`solid/field/adf.rs`,
 `SweptField::cached`, `Source::Cached`): an octree per sweep and `Resolution`, exact corners,
@@ -179,7 +234,14 @@ is a mesher's (`Source::Cached`; `SpatialField::cached`, through `MaterialField:
 `below`): one octree per field and `Resolution`, kept with the field so clones share it, its root
 sixteen of the coarsest wide, each corner the field's exact value held within two roots of zero
 (a gate's `1e30` interpolates to nothing, and a corner past its cell's reach settles the cell
-either way); a reading names no operand, as a sweep's cached one does.  So the searches a
+either way); a reading names no operand, as a sweep's cached one does.  A corner searches only for
+what can decide it (`SpatialField::within`: the value between two numbers, and on its side of them
+past either): a Boolean's second operand is asked no further than the first leaves open, a region's
+terms no further than the first past it, those in closed form first — so a round cut from a body is
+searched for only where it may be nearer than the body's own boundary, not over the whole of it (a
+plate's hole-mouth round the kernel refuses is pictured in about 42 s natively, where it took two and
+a half minutes; `region_signs::a_mesher_searches_for_a_cut_only_near_it`,
+`region_signs::a_field_read_between_two_numbers_is_its_value_there`).  So the searches a
 surface costs follow the octree the facets need — cells a facet wide over a smooth stretch, the
 finest, twice the facet distance, only along a crease — not the refinement's every value, sign
 and difference gradient: a picture of a post whose rim round the kernel refuses took about a

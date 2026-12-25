@@ -117,6 +117,16 @@ impl<'a> P<'a> {
     /// A relation's operand `k`: a reference, or `rate(x over s)` — `x` read as its rate along
     /// the formal `s` (#339 D2), recorded in `rates`.
     fn operand(&mut self, k: usize, rates: &mut Vec<crate::syntax::RateOf>) -> Option<Ref> {
+        // a set of faces written in place (#993), `round(r: 1mm) { a | a in part.faces; … }`: its
+        // own statement, hoisted with the sets an argument writes (`statements::in_place_args`)
+        if words::faces_at(&self.t, self.i).is_some() {
+            let lo = self.here().lo as usize;
+            let close = words::matching(&self.t, self.i)?;
+            self.in_place.push(self.i);
+            self.i = close + 1;
+            let root = Name { text: format!("#s{lo}"), span: Span::new(lo, self.prev_hi()) };
+            return Some(Ref { span: root.span, root, path: Vec::new() });
+        }
         if !self.rate_ahead() {
             return self.refr();
         }
@@ -211,6 +221,7 @@ impl<'a> P<'a> {
             class_span,
             word: None,
             along: None,
+            used: None,
             space: false,
             initially: false,
             within: Vec::new(),
@@ -233,8 +244,13 @@ impl<'a> P<'a> {
     /// Whether the parentheses opening here read a motion or a running number — `inside(under:
     /// m, over t in (a, b))` (#737), the one thing a side's parentheses may hold.
     fn over_ahead(&self) -> bool {
-        self.t.get(self.i).map(|t| &t.0) == Some(&Tok::P('('))
-            && (self.i + 1..self.t.len()).take_while(|&k| self.t[k].0 != Tok::P(')'))
+        self.over_ahead_at(self.i)
+    }
+
+    /// `over_ahead` at token `i`.
+    pub(super) fn over_ahead_at(&self, i: usize) -> bool {
+        self.t.get(i).map(|t| &t.0) == Some(&Tok::P('('))
+            && (i + 1..self.t.len()).take_while(|&k| self.t[k].0 != Tok::P(')'))
                 .any(|k| matches!(&self.t[k].0, Tok::Ident(w)
                     if matches!(w.as_str(), "over" | "under" | "seen_from")))
     }
@@ -326,7 +342,14 @@ impl<'a> P<'a> {
                     let key = Name { text: n, span: self.here() };
                     self.i += 2;
                     let [lo, hi] = self.pair()?;
-                    out.push(OpArg::Within { key, lo, hi });
+                    out.push(OpArg::Within { key, cmp: Cmp::In, lo, hi: Some(hi) });
+                }
+                // or on one side of a place, `t >= 0` (#109)
+                (Some(Tok::Ident(n)), Some(Tok::P('>' | '<'))) if word == "coincident" => {
+                    let key = Name { text: n, span: self.here() };
+                    self.i += 1;
+                    let cmp = self.closed_cmp()?;
+                    out.push(OpArg::Within { key, cmp, lo: self.raw_number()?, hi: None });
                 }
                 // `coincident(at: τ)` is retired (#391 S2): the instant is the operand's
                 (Some(Tok::Ident(n)), Some(Tok::P(':'))) if word == "coincident" && n == "at" => {
@@ -361,6 +384,11 @@ impl<'a> P<'a> {
                     // `coincident(about: a)` the one its edge is turned about (#373)
                     let axis = matches!(word, "angle" | "perpendicular" | "moment" | "coincident")
                         && name.text == "about";
+                    let twice = |a: &OpArg| matches!(a, OpArg::Named(n, _) if n.text == name.text);
+                    if motion && out.iter().any(twice) {
+                        self.fail_at(name.span, &format!("`{}` is given twice", name.text));
+                        return None;
+                    }
                     let v = if self.path_ahead() || along || point || motion || axis {
                         Arg::Ref(self.refr()?)
                     } else {

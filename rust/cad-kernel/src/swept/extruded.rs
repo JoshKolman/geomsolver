@@ -43,6 +43,9 @@ const STATIONS: usize = 9;
 /// How far a leaned prism's section may turn at a corner (radians) and still run on smoothly
 /// there, as it does at a round's ends: a corner with no fan, convex either way.
 const SMOOTH: f64 = 1e-6;
+/// How far a corner's cut may travel over its fan (of its size, mm) and be no fan: past what the
+/// rolls its sides leave it at are read to, and far within what a fit is held to.
+const STILL: f64 = 1e-10;
 
 /// One piece of the profile's loop as it cuts: an edge, a line or an arc, with the rolls its cut
 /// lies on it (`run`), or the corner after it, a point.
@@ -332,8 +335,9 @@ fn helix_fit(helix: &Helix,[lo,hi]: [f64;2],reach: f64,bar: f64) -> Result<(crat
         let mut fit = crate::nurbs::interpolate(&t.iter().map(|&s| exact(s)).collect::<Vec<_>>(),&t,3)
             .ok_or_else(|| KernelError::failed("the helix could not be interpolated"))?;
         let reads = HELIX_READS*n;
-        let error = (0..=reads).map(|k| {
-            let s = k as f64/reads as f64;
+        // (between its even places, in step with no number of turns, `nurbs::BESIDE`)
+        let error = (0..reads).map(|k| {
+            let s = (k as f64+crate::nurbs::BESIDE[0])/reads as f64;
             let (p,q) = (fit.point(s),exact(s));
             reach*(p[0]-q[0]).dhypot(p[1]-q[1])+(p[2]-q[2]).abs()
         }).fold(0.,f64::max);
@@ -477,6 +481,13 @@ fn laid(name: &str,walks: &[Vec<Seg>],convex: &[Vec<bool>],extent: [f64;2],frame
     let (mut error,mut turned,mut spans) = (0_f64,0_f64,0);
     for &(i,[a,b]) in &stretches {
         if !((b-a).abs() > 1e-12*(1.+a.abs())) { continue }
+        // a corner the profile runs on through smoothly, a round's end, has no fan: its sides' cuts
+        // reach it at one roll, each read to its own rounding, and what is between them is that
+        // rounding, either way round (#904 C9). What the cut travels says so, whatever the roll
+        if matches!(pieces[i].kind,Kind::Corner {..}) {
+            let (p,q) = (read(i,a)?.c,read(i,b)?.c);
+            if (p[0]-q[0]).dhypot(p[1]-q[1]) <= STILL*(1.+p[0].dhypot(p[1])) { continue }
+        }
         let nodes: Vec<Node> = (0..=FIRST_SPANS).map(|j| read(i,a+(b-a)*j as f64/FIRST_SPANS as f64)).collect::<Result<_,_>>()?;
         let mut open: Vec<Span> = nodes.windows(2).rev().map(|w| Span {a:w[0],b:w[1],middle:None}).collect();
         let mut kept: Vec<Span> = Vec::new();

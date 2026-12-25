@@ -136,6 +136,19 @@ an edge and an edge onto an edge within `ON_CURVE` tolerances, a point onto a me
 `on_meeting`, a flat root onto a crossing within `FLAT`, a sliver into its edge — applied once, in
 that order.
 
+## An edge another curve was merged into is measured against its faces' own pcurves
+
+**Gate:** `swept_general::one_arm_of_a_tilted_star_is_cut_its_merged_edges_measured`.
+
+An edge stands off the faces of a curve merged into it by as far as that curve stood from it, past
+the tolerance where the two part by more (`merged`). That is read curve against curve, and `check`
+reads the edge against the pcurve, which ends at the vertex's foot. So once the faces are laid each
+such edge is measured on them (`Editor::measure_merged`, by `standing`, as every tolerance is). **A
+measure is taken only past the tolerance, and up to the merged curve's gap (the tolerance, where the
+gap is less) and one tolerance more, the vertex's**: a pcurve farther off is wrong, and `check`
+refuses it. (Beside a corner of a tilted star's sweep the gap read
+1.6100163e-7 and the pcurve 3.4e-13 more, past what `check` allows for rounding.)
+
 ## Two faces' surfaces within ON_CURVE tolerances of each other over what both faces' boxes hold are one surface
 
 **Gate:** `brep_coincident::a_pad_leaning_a_hair_off_a_plate_is_united_with_it`,
@@ -869,6 +882,15 @@ widened. Before, benchy's well floor's ring — a section arc's gap to the fitte
 left the feet. The gate's bodies (a block rounded against a boss's lip, a block split by a creased
 wall) check at no tolerance of their own once measured; their readings agree to the bit without the
 allowance too, and benchy's disagreement is not reproduced there.
+
+**A vertex's gap to its curve's end is read so too** (`Brep::vertex_off`; gate
+`measured_gaps::a_vertex_off_its_curve_as_measured_is_so_wherever_the_solid_is_moved`): a solid
+moved has its coordinates rounded again, and the gap read there differs by that. Two rounds of
+benchy's band are tangent to each other where they meet on its side, so where their crossing ends is
+known only across the tangency, 1.03e-5 from the vertex, which the edge's tolerance says; moved to be
+exported, the gap read 9e-16 more than it was measured and the export was refused (slow tier,
+`benchy::the_band_with_two_of_its_rims_rounded_is_exported`). A solid moved back from so far that the
+rounding out there passes the allowance where it lands is not covered.
 
 ## A sliver its tolerances cannot orient turns no way
 

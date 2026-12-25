@@ -1478,7 +1478,8 @@ version refuses undercut and requires the design to avoid it. Supporting it mean
 extension. An undeclared crossing stays refused.
 
 A spur rack's undercut is built all the same: its tooth is a prism square to the plane its roll
-keeps, and the planar subtraction class cuts the swept region whole, trochoid and all (#644). A
+keeps, and the planar subtraction class cuts the swept region whole, trochoid and all (#644;
+`rack_cut::a_pinion_a_full_depth_rack_undercuts_is_cut_with_its_fillets`, ten teeth, #70). A
 helical rack's tooth leans across that plane, so only the generating rows read it, and E3 refuses
 the fold. Where the fold is a rack's straight flank reaching past the line of action's end, E3
 says so by name (#822): which flank, the base circle `R cos αₜ` it undercuts below, how far the
@@ -1514,7 +1515,7 @@ traced-sheet mesh arrangement passed its recorded volume and closed-shell gates 
 - **Field agreement is the gate.** Probe points 0.1 mm inside and outside every face or
   triangle against `MaterialEvaluator` (`a_hypoid_pinion_space_agrees_with_its_field`), with
   zero disagreement allowed.
-- Recorded tooth-space volumes (`native_surfaces/gear_cells.rs`) and encoded shell/STEP
+- Recorded tooth-space volumes (`gear_crowns.rs`, `native_sweeps.rs`) and encoded shell/STEP
   round-trip checks remain necessary but are not sufficient.
 - The admission predicates are **sampled** in the first version and must say so.
   Certifying them over whole regions uses the interval machinery
@@ -1536,8 +1537,9 @@ These tracks were closed and deleted on 2026-09-25; git history keeps them.
 
 ## Open decisions
 
-1. **Backend.** The native OCCT split-and-classify path (`cad/native/sweep_boundary.rs`)
-   already exports the common-apex bevel pair from source alone. It agrees with the field on
+1. **Backend.** Decided: the core's own kernel (`brep::sweep`), native and wasm; the OCCT path
+   described next was retired with #699 F, and git history keeps it. The native OCCT
+   split-and-classify path already exported the common-apex bevel pair from source alone. It agrees with the field on
    both sides of every sheet node and reproduces the recorded volumes. It is native-only and
    took 6–11 minutes per member (12–20 s since docs/native-speed-plan.md). The one-core WASM target needs a kernel-free path
    eventually. The plan builds on the OCCT path first and keeps the admission predicates
