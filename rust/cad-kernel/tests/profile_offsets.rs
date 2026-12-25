@@ -3,13 +3,13 @@
 //! parallel swept or turned the same way — thickened, and their solids grown and shrunk, whole and
 //! cut aslant, held to Steiner's and Pappus's integrals taken here from the profile alone; refused
 //! where the face folds and where its meridian comes to the axis with no normal there.
-use cad_kernel::build::{ellipsoid,kept,prism,revolve,Profile,ProfileEdge};
+use cad_kernel::build::{kept,prism,revolve,Profile,ProfileEdge};
 use cad_kernel::geom::{Curve,Frame,V};
 use cad_kernel::nurbs::BSpline;
 use cad_kernel::offset::{grown,sheet_of,shelled,shrunk,thickened,Join,Side};
 use cad_kernel::props::volume;
 use cad_kernel::topo::Brep;
-use cad_kernel::util::space::{add,cross,dot,norm,scale,sub,unit};
+use cad_kernel::util::space::{add,dot,norm,scale,sub,unit};
 use std::f64::consts::{PI,TAU};
 use std::sync::Arc;
 
@@ -284,32 +284,4 @@ fn a_turned_spline_is_hollowed_open_at_either_end() {
     let foot = shelled(&b,&[open(0.)],t,Side::In,Join::Round).unwrap();
     let rim = gauss(0.,m.moved(0.,-t)[1],|z| (4.-(t*t-z*z).sqrt()).powi(2));
     holds("open at its foot",&foot,PI*(within(0.)-cavity(0.,at(10.-t))-rim));
-}
-
-/// **An ellipsoid's face cut aslant is thickened onto its own offset, its cut's edge ending where
-/// its corner is** (#1030): the cut's highest point stood at the end of the net's domain, its foot
-/// was read a conic farther on, and the solid came back with that edge six units off its corner.
-/// Its volume `∫∫∫ (S_u + h N_u) × (S_v + h N_v) · N`, from the ellipsoid's own partials.
-#[test]
-fn an_ellipsoid_cut_aslant_is_thickened() {
-    let ax = [5.,4.,6.];
-    let b = aslant(&ellipsoid([0.,0.,3.],[0.,0.,1.],[1.,0.,0.],ax).unwrap());
-    let side = (0..b.faces().len()).find(|&f| b.faces()[f].surface.kind() != "plane").unwrap();
-    let sheet = sheet_of(&b,&[side]).unwrap();
-    let det = |u: f64,v: f64,h: f64| {
-        let ([su,cu],[sv,cv]) = ([u.sin(),u.cos()],[v.sin(),v.cos()]);
-        let (p,pu,pv) = ([cv*cu,cv*su,sv],[-cv*su,cv*cu,0.],[-sv*cu,-sv*su,cv]);
-        let by = |x: V,a: V| [x[0]*a[0],x[1]*a[1],x[2]*a[2]];
-        let g = by(p,ax.map(|a| 1./a));
-        let (l,n) = (norm(g),unit(g));
-        let turned = |x: V| { let k = by(x,ax.map(|a| 1./a)); scale(sub(k,scale(n,dot(n,k))),1./l) };
-        dot(cross(add(by(pu,ax),scale(turned(pu),h)),add(by(pv,ax),scale(turned(pv),h))),n)
-    };
-    for [a,z] in [[0.,0.5],[-0.5,0.]] {
-        let want = turn(|u| {
-            let end = root(-0.5*PI,0.5*PI,|v| 3.+6.*v.sin()-H-5.*v.cos()*u.cos()*TILT.tan());
-            gauss(-0.5*PI,end,|v| gauss(a,z,|h| det(u,v,h)))
-        });
-        holds(&format!("{a}, {z}"),&thickened(&sheet,[a,z],Join::Round).unwrap(),want);
-    }
 }

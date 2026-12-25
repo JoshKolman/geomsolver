@@ -532,11 +532,20 @@ the wall's moved face at a tangent, a double root whose boxes were more than any
 run is one meeting: a crossing where the curve stands on opposite sides of the surface either side
 of it, a touch where it does not (`query::settled`).
 
-**A foot on a rational sheet is its own before its continuation's** (`geom::offset_foot`): the end
-spans carried on are whole conics that come round again, and an ellipsoid cut aslant, its cut's
-highest point at the end of its net, was thickened to a solid whose edge stood six units off its
-corner (`profile_offsets::an_ellipsoid_cut_aslant_is_thickened`). A carried corner and edge step
-from the sheet read where the offset is laid, on the continuation (`parallel::ground`).
+## A moved corner and edge step from the sheet where its offset is laid
+
+**Gate:** `brep_offset::an_ellipsoid_cut_aslant_is_thickened`.
+
+**A moved corner and edge step from the sheet where its offset is laid** (#1030, `parallel::ground`):
+an offset `S + d N` is read past the sheet's domain on its continuation, so the step from the sheet
+to it, `P(u, v) − B(u, v)`, reads the sheet there too, never held at its edge. An ellipsoid cut
+aslant has its cut's highest point at the end of its net, its foot a conic farther on, and the edge
+moved from it stood six units off its corner in a solid returned as good.
+
+**A sweep returned with no Boolean after it is held to `Brep::check`** (`offset::sound`): a Boolean
+checks what it returns, so whatever `grown`, `shrunk`, `hollow`, `shelled` and a sheet of several
+pieces build is checked already; a `normal_sweep`, and a sheet thickened as one piece, are checked
+as they are returned, and refused where they fail.
 
 ## A face's sweep along its normal is exact, and a face it cannot carry is refused, never approximated
 

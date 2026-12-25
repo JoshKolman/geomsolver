@@ -532,19 +532,6 @@ fn offset_foot(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> Uv {
         let uv = on(net_inverse(n,p));
         if beyond(uv) { on(net_search(n,p,false)) } else { uv }
     });
-    // **a foot on the sheet itself before one on its continuation**: a rational sheet's end spans
-    // carried on are whole conics, which come round again to the points the sheet holds, their
-    // normals turned over past a pole (an ellipsoid cut aslant, its cut's highest point at the end
-    // of its net: read a conic farther on, its moved edge stood six units off its vertex)
-    let [[u0,u1],[v0,v1]] = n.domain();
-    let inside = |uv: Uv| uv[0] >= u0 && uv[0] <= u1 && uv[1] >= v0 && uv[1] <= v1;
-    let uv = if inside(uv) || n.weights.is_none() { uv } else {
-        // (the search's own foot, at the sheet's edge where that stands as near: refined, it may
-        // step a rounding past)
-        let own = net_search(n,p,false);
-        let as_near = off(own).0 <= off(uv).0+1e-9*(1.+norm(p));
-        if as_near && (d == 0. || stands(own)) { own } else { uv }
-    };
     // (a start for the next search, and no answer to one of the sheet's own: the foot of no point)
     put(Kind::Net,key,uv,[f64::NAN;3]);
     uv
