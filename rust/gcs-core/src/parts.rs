@@ -163,21 +163,29 @@ fn standing_over(e: &Elaborated) -> BTreeSet<u32> {
 /// two points of a circle another, with nothing of the arc's in the source to drop: so what the
 /// statements say is joined first, and one of them is implied only by others written.  Two points
 /// `rows` makes one are one.
-fn implied(e: &Elaborated, rows: &BTreeSet<u32>) -> (BTreeSet<u32>, BTreeSet<u32>) {
+fn implied(e: &Elaborated, rows: &[&Constraint]) -> (BTreeSet<u32>, BTreeSet<u32>) {
     let sk = &e.sketch;
-    let acting = || sk.constraints.iter().filter(|c| rows.contains(&c.id));
-    let mut points = UnionFind::new(sk.points.len());
-    for c in acting().filter(|c| c.kind == CKind::Coincident) {
-        points.union(c.args[0].ent().i(), c.args[1].ent().i());
+    // the points the rows make one, by their place among those named so
+    let one: Vec<(usize, usize)> = rows.iter().filter(|c| c.kind == CKind::Coincident)
+        .map(|c| (c.args[0].ent().i(), c.args[1].ent().i())).collect();
+    let named: BTreeSet<usize> = one.iter().flat_map(|&(a, b)| [a, b]).collect();
+    let named: Vec<usize> = named.into_iter().collect();
+    let mut same = UnionFind::new(named.len());
+    let place = |p: usize| named.binary_search(&p);
+    for (a, b) in one {
+        if let (Ok(a), Ok(b)) = (place(a), place(b)) {
+            same.union(a, b);
+        }
     }
+    let mut point = |p: usize| place(p).map_or(p, |k| named[same.find(k)]);
     // what each row joins: a radius, by its number, or a point about a centre
     type Joins = [Result<usize, (usize, usize)>; 2];
-    let mut said: Vec<(bool, u32, Joins)> = acting().filter_map(|c| {
+    let mut said: Vec<(bool, u32, Joins)> = rows.iter().filter_map(|c| {
         let radius = |k: usize| Ok(sk.round_radius(c.args[k].ent()));
         let joins = match c.kind {
             CKind::PointOnCircle => {
-                let centre = points.find(sk.round_center(c.args[1].ent()));
-                [Err((centre, points.find(c.args[0].ent().i()))), radius(1)]
+                let centre = point(sk.round_center(c.args[1].ent()));
+                [Err((centre, point(c.args[0].ent().i()))), radius(1)]
             }
             CKind::EqualRadius => [radius(0), radius(1)],
             _ => return None,
@@ -260,6 +268,7 @@ fn check_parts(e: &Elaborated) -> Vec<Diag> {
         rows_of.entry(id).or_default().push(k);
     }
     let mut out: Vec<Diag> = Vec::new();
+    let by_id: BTreeMap<u32, &Constraint> = sk.constraints.iter().map(|c| (c.id, c)).collect();
     // each fault once a definition: E108 at its name, E109 at a statement or, sited nowhere, by
     // its text
     let mut free_said: BTreeSet<usize> = BTreeSet::new();
@@ -293,7 +302,8 @@ fn check_parts(e: &Elaborated) -> Vec<Diag> {
         let mut spare: Vec<usize> = Vec::new();
         // what the rest imply finds nothing and takes nothing: one the language built is no fault
         // of the definition's, and one it states is itself the row too many
-        let (stated, built) = implied(e, &r.rows);
+        let rows: Vec<&Constraint> = r.rows.iter().filter_map(|id| by_id.get(id).copied()).collect();
+        let (stated, built) = implied(e, &rows);
         let again: Vec<usize> = stated.iter().flat_map(|id| rows_of.get(id).into_iter().flatten())
             .copied().filter(|k| !spent.contains(k)).collect();
         spent.extend(&again);
