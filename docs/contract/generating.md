@@ -6205,7 +6205,7 @@ size, it is a circle's edge in an upright slab, and in a drafted one, where at e
 an arc about one centre through one turn with its radius straight in the height, the cone's side as
 a rational surface; where the other slab has the shared stretch otherwise, both are fitted. A
 fitted circle wobbles about the true one, and one running along the blank's own rim crossed it all
-round, 69 faces for six, or was refused (`planar_subtraction::a_foot_that_sweeps_along_the_rim_leaves_one_rim`). Admission reads its stations within the box grown by each of
+round, 69 faces for six, or was refused (`planar_subtraction::a_foot_that_sweeps_along_the_rim_keeps_it`). Admission reads its stations within the box grown by each of
 `GROWN` in turn until they are alike (#612): the box's sides lie outside the blank, so a change of
 shape only where they cut the region is the box's — the measured handle's hub ring, narrowing
 with the draft, crosses them 48 mm about the wheel's centre. A change in every box is the blank's
