@@ -10,6 +10,8 @@ use cad_kernel::trajectory::{Piece,Pose,Screw,Trajectory};
 use cad_kernel::util::space::{norm,sub};
 use std::f64::consts::{FRAC_PI_2,PI,TAU};
 
+use crate::common::rounds::{composite,gauss_legendre};
+
 /// The stock, 100 by 80 by 20, its top at nought.
 fn stock() -> Brep {
     let q: [V;4] = [[0.,0.,-20.],[100.,0.,-20.],[100.,80.,-20.],[0.,80.,-20.]];
@@ -147,5 +149,90 @@ fn an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over() {
         left.check(tol).unwrap();
         let v = volume(&left);
         assert!((v-want).abs() <= 1e-9*want,"{deg}° move by move: {v} against {want}");
+    }
+}
+
+/// The mill of radius 3 whose rim is a round of `c` (nought a flat end's, 3 a ball's), its tip at `tip`.
+fn cornered(tip: V,c: f64) -> Brep {
+    let at = |x: f64,z: f64| [tip[0]+x,tip[1],tip[2]+z];
+    let line = |a,b| ProfileEdge::Line {a,b};
+    let mut edges = vec![];
+    if c < 3. { edges.push(line(at(0.,0.),at(3.-c,0.))) }
+    if c > 0. { edges.push(ProfileEdge::Arc {frame:Frame::new(at(3.-c,c),[0.,-1.,0.],[1.,0.,0.]),r:c,span:Some([-FRAC_PI_2,0.])}) }
+    edges.extend([line(at(3.,c),at(3.,30.)),line(at(3.,30.),at(0.,30.)),line(at(0.,30.),at(0.,0.))]);
+    revolve(&Profile {origin:tip,normal:[0.,1.,0.],loops:vec![edges],names:vec![]},tip,[0.,0.,1.],TAU).unwrap()
+}
+
+/// What that mill takes plunged 4 deep, down a slope `k` over 20 and up again, from its path alone: the
+/// depth at each point of the plan is the most, over where the mill has stood, of how deep its tip was
+/// less how high its end stands there, integrated over the slot's outline.
+fn ramped(c: f64,k: f64) -> f64 {
+    let end = |q: f64| { let e = q-(3.-c); if e > 0. { c-(c*c-e*e).max(0.).sqrt() } else { 0. } };
+    let depth = |x: f64,y: f64| -> f64 {
+        // (along either leg the mill's end is convex over the plan: one greatest depth, by thirds)
+        let leg = |x: f64| {
+            let reach = (9.-y*y).max(0.).sqrt();
+            let (mut a,mut b) = ((x-reach).max(0.),(x+reach).min(20.));
+            if a > b { return 0. }
+            let at = |u: f64| 4.+k*u-end((x-u).hypot(y).min(3.));
+            for _ in 0..80 { let (m,n) = (a+(b-a)/3.,b-(b-a)/3.); if at(m) < at(n) { a = m } else { b = n } }
+            at(a).max(at(b))
+        };
+        leg(x).max(leg(40.-x))
+    };
+    let rule = gauss_legendre(12);
+    let split = (1.-c/3.).asin();
+    let mut sum = 0.;
+    // (across by the sine of an angle, split where the flat of the end meets its round; along by the
+    // same at the two round ends, the middle split where the legs meet and a radius either side)
+    for (f0,f1) in [(0.,split),(split,FRAC_PI_2)] {
+        sum += composite(&rule,f0,f1,8,&|f: f64| {
+            let (y,w) = (3.*f.sin(),3.*f.cos());
+            let cap = |s: f64| w*s.cos()*depth(-w*s.sin(),y);
+            let kink = if y < 3.-c && w > 0. { (((3.-c)*(3.-c)-y*y).sqrt()/w).min(1.).asin() } else { 0. };
+            let mut line = 2.*(composite(&rule,0.,kink,6,&cap)+composite(&rule,kink,FRAC_PI_2,6,&cap));
+            for (a,b) in [(0.,17.),(17.,20.),(20.,23.),(23.,40.)] { line += composite(&rule,a,b,6,&|x| depth(x,y)) }
+            2.*w*line
+        });
+    }
+    sum
+}
+
+/// The mill of rim `c` run down and up a ramp of `deg`, its moves one after another: whether it was cut,
+/// and then to the volume its path takes, sound; else refused, and not by a panic.
+fn ramp_cut_right(c: f64,deg: f64) -> bool {
+    let blank = stock();
+    let tol = tolerance(blank.size());
+    let k = deg.to_radians().tan();
+    let tips = [[20.,20.,5.],[20.,20.,-4.],[40.,20.,-4.-20.*k],[60.,20.,-4.]];
+    let mut left = blank;
+    for w in tips.windows(2) {
+        let d = sub(w[1],w[0]);
+        let l = norm(d);
+        let path = Trajectory::Placed {twist:Screw {origin:[0.;3],axis:d.map(|x| x/l),ratio:0.,advance:TAU},
+            at:Pose {r:[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]],p:[0.;3]}};
+        match cut_from(&left,&cornered(w[0],c),&path,[0.,l],0.03,tol) { Ok(b) => left = b,Err(_) => return false }
+    }
+    left.check(tol).unwrap_or_else(|e| panic!("corner {c}, {deg}°: {e}"));
+    let (v,want) = (160000.-volume(&left),ramped(c,k));
+    assert!((v-want).abs() <= 1e-4,"corner {c}, {deg}°: {v} cut away against {want}");
+    true
+}
+
+/// **A bull-nose mill's shallow ramp is measured right** (#931): its side is extruded along the contact
+/// of the mill's round with the slope, a curve that turns all but a corner where it leaves the flat of the
+/// end, and `volume` gathered the face along it by a rule that stepped over the turn: 0.02 off at 2°, 1.3
+/// at 0.5° and 26 at 0.1°, of 1,100, the solid itself right.
+#[test]
+fn a_bull_nose_mills_shallow_ramp_is_measured_right() { for deg in [5.,2.,0.5] { assert!(ramp_cut_right(1.,deg),"{deg}°") } }
+
+/// **A ramp of any slope is cut right or refused by name** (#931), by a flat end mill, a bull-nose of
+/// corner radius 1 and a ball: at 0.001° the bull-nose's panicked, a vertex laid at 1e17 where the
+/// plunge's side touches the ramp's wall. The ball's are cut at every slope.
+#[test]
+#[cfg_attr(not(feature = "slow"),ignore = "slow tier, about 25 min: ramps down to 0.0003 degrees by three mills")]
+fn a_ramp_of_any_slope_is_cut_right_or_refused_by_name() {
+    for deg in [0.2,0.1,0.03,0.01,0.003,0.001,0.0003] {
+        for c in [0.,1.,3.] { assert!(ramp_cut_right(c,deg) || c < 3.,"a ball's ramp of {deg}° refused") }
     }
 }

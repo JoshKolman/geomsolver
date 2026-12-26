@@ -896,6 +896,18 @@ settled.
 a net's own in the span holding the foot, any other surface's differences taken on one side of a
 break within their step.
 
+## An extruded face whose section a set rule may step over is gathered along its rulings
+
+**Gate:** `raster_moves::a_bull_nose_mills_shallow_ramp_is_measured_right`.
+
+**A face extruded from a curve whose integrand no set rule reads whole is gathered along its rulings**
+(`props::read_whole`), where the integrand is one number: the section is then read round the boundary
+alone, which is settled. A line's or a circle's section is read whole; an ellipse's and a polynomial
+spline's too, but for its area; no other. The parameter spanning less was gathered along whatever the section,
+by forty nodes. A slid torus's contact, the side of a bull-nose mill's ramp, turns all but a corner where the
+slope is shallow, and the nodes stepped over it: the solid right, its volume 1.3 mm³ off at 0.5° and 26 at
+0.1°, of some 1,100 cut away.
+
 ## A polynomial net's G away from the flux's table is read along its iso curve, the same values to rounding
 
 **Gate:** `step_corpus::nothing_is_read_wrong`.

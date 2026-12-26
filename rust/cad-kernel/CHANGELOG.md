@@ -131,6 +131,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A plane touching a cylinder sheared far along its axis, as the side of a
   bull-nose mill's plunge touches the wall of its ramp down 0.001°, touches it
   in one line; the Boolean panicked, a vertex laid at 1e17.
+- `props::volume` and `props::area` of a face extruded from a curve that turns
+  sharply are right: the side of a bull-nose mill's shallow ramp was read by a
+  rule that stepped over its turn, the volume cut away 1.3 mm³ off in 1,100 at
+  0.5° and 26 at 0.1°, the solid itself right.
 - A tool carried a hair off a wall is proven clear of it along its whole path
   at once, however long and near the wall is.
 - A body whose edges a file left off their faces is cut across them: the

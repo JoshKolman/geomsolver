@@ -1410,6 +1410,18 @@ fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>]
     out
 }
 
+/// Whether a set Gauss rule between an extruded section's breaks reads `what` along it to rounding: the
+/// flux, or a field's, along a line, a circle, an ellipse or a polynomial spline, whose integrand is a
+/// polynomial or a trigonometric one of low degree, and a line's or a circle's area, its speed one number.
+fn read_whole(c: &Curve,what: What) -> bool {
+    match c {
+        Curve::Line {..} | Curve::Circle(..) => true,
+        Curve::Ellipse(..) => !what.absolute(),
+        Curve::BSpline(b) => !what.absolute() && !b.is_rational(),
+        _ => false,
+    }
+}
+
 /// `terms`, of what `what` integrates.
 fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
     {
@@ -1515,7 +1527,11 @@ fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
                 Some(if s.breaks(1,[lo[1],hi[1]]).len() < s.breaks(0,[lo[0],hi[0]]).len() { 1 } else { 0 }),
             _ => None,
         };
-        let along = match collapsed { Some(k) if !ruled => k,_ => if ruled || prefix.is_some() { 0 } else if let Some(k) = fewer { k }
+        // (an extrusion whose section a set rule may step over — a slid torus's contact, all but a corner
+        // where the slide is all but level — gathered along its rulings, in closed form: the section is
+        // read round the boundary alone, settled)
+        let stepped = match s { Surface::Extrusion(_,c) => !read_whole(c,what),_ => false };
+        let along = match collapsed { Some(k) if !ruled => k,_ => if ruled || prefix.is_some() { 0 } else if stepped { 1 } else if let Some(k) = fewer { k }
             else if !(hi[1]-lo[1] < hi[0]-lo[0]) { 0 } else { 1 } };
         let base = if prefix.is_some() || !lo[along].is_finite() { 0. } else { from[along] };
         let periodic = [pu,pv][along].is_some();

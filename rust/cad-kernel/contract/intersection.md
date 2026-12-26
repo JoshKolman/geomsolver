@@ -643,7 +643,8 @@ hole next to it (a turned rim's chamfer from 32 out,
 `meeting::a_cylinder_cut_a_hair_off_its_axis_is_the_leaning_segments_volume`,
 `meeting::a_plane_touching_a_cylinder_a_hair_off_its_axis_touches_it_in_one_line`,
 `meeting::a_slabs_rim_is_cut_to_its_round_though_its_side_leans_a_hair`,
-`crossed_cylinders::a_plane_touching_an_oblique_cylinder_touches_it_in_one_line`.
+`crossed_cylinders::a_plane_touching_an_oblique_cylinder_touches_it_in_one_line`,
+`raster_moves::a_ramp_of_any_slope_is_cut_right_or_refused_by_name` (slow tier).
 
 **A plane parallel to a cylinder's axis, or leaning so little that a point of their ellipse is read
 to no nearer than the tolerance, its parameter's rounding times its length, meets it in two lines**
