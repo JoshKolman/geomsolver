@@ -1072,20 +1072,28 @@ pub fn traced_sheet(name: &str,scale: f64,cutter: &Cutter,chart: Chart,inside: I
     tolerance: Option<Tolerance>,face_name: &dyn Fn(u32) -> String,say: &Say) -> Result<Fitted,Refused> {
     let mut tracer = Tracer {chart,scale,inside,unit:1.,debug:false};
     let reach = cutter.reach(&tracer).at(Stage::Reach)?;
-    let mut fitted = sheet_over(name,cutter,&mut tracer,&reach,1.,near,tolerance,face_name,say)?;
+    let fitted = sheet_over(name,cutter,&mut tracer,&reach,1.,near,tolerance,face_name,say)?;
     let held = cutter.held(&tracer,near,&reach).at(Stage::Reach)?;
     let contacts: Vec<(V,V)> = held.iter().map(|c| (c.position,c.normal)).collect();
     let off = |fitted: &Fitted,unit: f64| super::sheet::first_off(fitted,&contacts,unit,tolerance).map(|k| held[k]);
-    let Some(c) = off(&fitted,tracer.unit) else { return Ok(fitted) };
+    let dips = |fitted: &Fitted| -> Result<bool,Refused> {
+        Ok(!super::sheet::edge_in_blank(&fitted.face,fitted.sheet.rows.max(fitted.sheet.columns),inside).at(Stage::Reach)?.is_empty())
+    };
+    let first = off(&fitted,tracer.unit);
+    let mut dipping = dips(&fitted)?;
+    if first.is_none() && !dipping { return Ok(fitted) }
     // a sheet whose own edge dips into the blank between two nodes of its grid stops short of the
-    // contacts past it: laid wider, it holds them where they are the same patch's
+    // contacts past it, and parts nothing there, whether or not the cutter's grid finds one of them:
+    // laid wider, it holds them where they are the same patch's
     for wider in WIDER {
-        if super::sheet::edge_in_blank(&fitted.face,fitted.sheet.rows.max(fitted.sheet.columns),inside).at(Stage::Reach)?.is_empty() { break }
+        if !dipping { break }
         (say.stage)(&format!("`{name}`: its contacts run on past the sheet's edge in the blank; laid {wider} times as far out of it"));
         let Ok(laid) = sheet_over(name,cutter,&mut tracer,&reach,wider,near,tolerance,face_name,say) else { break };
-        if off(&laid,tracer.unit).is_none() { return Ok(laid) }
-        fitted = laid;
+        dipping = dips(&laid)?;
+        if off(&laid,tracer.unit).is_none() && (!dipping || first.is_some()) { return Ok(laid) }
     }
+    // (none laid clear of the blank: the first, which holds every contact found)
+    let Some(c) = first else { return Ok(fitted) };
     Err(Refused::at(Stage::Reach,format!("`{name}`: its contacts reach the blank at {:?} (time {:.1} degrees), apart from \
         the sheet laid over the others: an envelope passing the blank in two patches needs a sheet over each, and what one \
         alone leaves is not the body",c.position.map(|x| (x*1e4).round()/1e4),c.time.to_degrees())))

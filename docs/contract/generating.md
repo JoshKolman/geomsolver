@@ -5331,10 +5331,14 @@ one instant such a patch is as wide as any. The fitted sheet must run through ev
 its foot within four times the error the sheet was measured to have at its own withheld contacts
 (the contacts found are far the denser, and read up to 2.8 of it on a sheet they are all on), never
 past the tolerance the file is held to, and not the gross fit's bar, which can pass a small blank
-whole; and its normal within half a right angle (`sheet::first_off`). Where one is off it and the
+whole; and its normal within half a right angle (`sheet::first_off`). Where the
 sheet's own edge dips into the blank between two nodes of its grid, the sheet is laid wider
 (`trace::WIDER`) and asked again: its contacts run on past that edge
-(`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in). Otherwise
+(`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in), whether or
+not one found is there, for a sheet ending in the blank is a slit in it and parts nothing
+(`hypoid_machine::a_gear_whose_sheets_edge_dips_into_its_blank_is_built`, slow: 8 µm in over 0.04 mm,
+between the contacts found). Where none laid wider is clear of the blank, the first is kept if it
+holds every contact found; otherwise
 one it does not run through refuses the cut by name, at the contact ("an envelope passing the blank
 in two patches"). A patch that passes between every edge of the cells so halved is not seen, and a
 sheet over each patch is open.

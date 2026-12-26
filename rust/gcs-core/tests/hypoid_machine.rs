@@ -379,3 +379,20 @@ fn a_pinion_of_twelve_teeth_is_written_unasked() {
     exact.solid.check(1e-5).unwrap();
     export::stl(&e.sketch,body,&exact,None,&say).unwrap();
 }
+
+/// **A sheet whose edge dips into the blank is laid wider, though no contact is found past it** (#904
+/// A1): the gear of the 16/32 pair at a 1.5 mm module, its fitted sheet's edge 8 µm into the blank
+/// over 0.04 mm between two nodes of its grid. Left there it parted nothing: the cut was a slit in
+/// one cell, whose two sides the relief's sheet then found coinciding along an edge.
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, about 50 s: the balance solved and the gear built")]
+fn a_gear_whose_sheets_edge_dips_into_its_blank_is_built() {
+    let e = fixtures::gear::read(&fixtures::gear::configure(&fixtures::gear::source(),
+        &[("pinion_teeth",16.),("gear_teeth",32.),("mean_module",1.5),("offset",12.)]));
+    use gcs_core::brep::{export,sweep::Say};
+    let say = Say {stage:&|_| {},mark:&|_| {}};
+    let body = fixtures::solid(&e,"pair.gear.body");
+    let exact = export::exported(&e.sketch,body,None,None,&say).unwrap();
+    exact.solid.check(1e-5).unwrap();
+    export::stl(&e.sketch,body,&exact,None,&say).unwrap();
+}
