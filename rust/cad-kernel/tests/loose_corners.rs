@@ -1,76 +1,84 @@
-//! **Where a file's loose edges come together** (#993, contract/booleans.md): a face's side passing a
-//! vertex on its other side within its own gap, and a side ending short of the point its face narrows
-//! to, each refused wherever the tool crossed the face (CADGenBench 207 and 242); and a loose edge
-//! beside such a point measured short of what `check` reads.
-use super::side_by_side::{body,bowed,cuts,V};
-use cad_kernel::geom::{Curve,Frame,Surface};
-use cad_kernel::topo::EdgeCurve;
+//! **Two corners of one body are two** (#976, contract/booleans.md), however loosely a file left the edges
+//! ending at them. Made one, as two solids' corners on one plane are, a rib came back on two corners for
+//! four, passing `Brep::check`, or cuts that had been made were refused.
+use super::side_by_side::{body,bowed,V};
+use cad_kernel::block;
+use cad_kernel::boolean::{boolean,Op};
+use cad_kernel::geom::{tolerance,Curve,Frame,Surface};
+use cad_kernel::nurbs::interpolate;
+use cad_kernel::props::volume;
+use cad_kernel::topo::Brep;
+use cad_kernel::util::union_find::{joined_apart,UnionFind};
 use std::sync::Arc;
 
-#[test]
-fn a_loose_side_passing_a_vertex_of_the_faces_other_side_is_walked_round_it() {
-    // a block whose edge along `y = 0, z = 1` is a sliver of a face, its straight side in two at a
-    // vertex near one end, the front's two faces meeting there a little off it, its other side loose
-    let loops: [(&str,&[(usize,usize)]);8] = [("foot",&[(3,0),(2,0),(1,0),(9,0),(0,0)]),("top",&[(4,1),(5,0),(6,0),(7,0)]),
-        ("front",&[(0,0),(9,0),(8,0),(4,0)]),("front, on",&[(9,0),(1,0),(5,0),(8,0)]),("right",&[(1,0),(2,0),(6,0),(5,0)]),
-        ("back",&[(2,0),(3,0),(7,0),(6,0)]),("left",&[(3,0),(0,0),(4,0),(7,0)]),("sliver",&[(4,0),(8,0),(5,1)])];
-    let r = 0.5f64.sqrt();
-    let tilted = Surface::Plane(Frame {o:[0.,0.,1.],x:[1.,0.,0.],y:[0.,r,r],z:[0.,-r,r]});
-    for off in [1e-2,3e-3] {
-        let points = [[0.,0.,0.],[10.,0.,0.],[10.,10.,0.],[0.,10.,0.],[0.,0.,1.],[10.,0.,1.],[10.,10.,1.],[0.,10.,1.],[0.1,0.,1.+0.05*off],[0.1,0.,0.]];
-        let side = bowed(points[4],points[5],[0.,0.1*off,off]);
-        let b = body(&points,&loops,&[((4,5,1),side)],&[("sliver",tilted.clone())]);
-        cuts(&format!("{off} off"),&b,&[([5.,-1.,-1.],[11.,11.,2.]),([-1.,4.,-1.],[11.,11.,2.])]);
-    }
-}
-
-/// A leaf's sheet, from its tip, a row collapsed to the origin, to its end 2 across, bowed up across
-/// itself, and that end's edge.
-fn leaf() -> (Surface,Curve) {
-    let net: Vec<V> = (0..6).flat_map(|i| (0..6).map(move |j| {
-        let (x,t) = (2.*i as f64,j as f64/5.);
-        [x,0.2*x*(t-0.5),0.1*x*t*(1.-t)]
-    })).collect();
-    let net = cad_kernel::nurbs::interpolate_net(&net,6,6,cad_kernel::nurbs::Parametrization::Even).unwrap();
-    let leaf = Surface::BSpline(Frame::about([0.;3],[0.,0.,1.]),Arc::new(net));
-    let ts: Vec<f64> = (0..=8).map(|k| k as f64/8.).collect();
-    let across: Vec<V> = ts.iter().map(|&v| leaf.point([1.,v])).collect();
-    let arch = Curve::BSpline(Arc::new(cad_kernel::nurbs::interpolate(&across,&ts,3).unwrap()));
-    (leaf,arch)
+/// A block with a low round rib up its side y = 0, `across` between its feet, and the edges beside it at
+/// either end left twice that off the plane of that side.
+fn ribbed(across: f64) -> Brep {
+    let ring = [[-1.,0.],[-0.5*across,0.],[0.5*across,0.],[1.,0.],[1.,1.],[-1.,1.]];
+    let n = ring.len();
+    let points: Vec<V> = [0.,1.].iter().flat_map(|&z| ring.map(|p| [p[0],p[1],z])).collect();
+    let sides: Vec<(String,Vec<(usize,usize)>)> = (0..n).map(|i| {
+        let j = (i+1)%n;
+        (format!("side {i}"),vec![(i,0),(j,0),(j+n,0),(i+n,0)])
+    }).collect();
+    let (foot,head): (Vec<_>,Vec<_>) = ((0..n).rev().map(|i| (i,0)).collect(),(0..n).map(|i| (i+n,0)).collect());
+    let mut loops: Vec<(&str,&[(usize,usize)])> = sides.iter().map(|f| (f.0.as_str(),&f.1[..])).collect();
+    loops.extend([("foot",&foot[..]),("head",&head[..])]);
+    let (r,half) = (across,0.5f64.asin());
+    let y = r*half.cos();
+    let rim = |z: f64| {
+        let ts = [0.,0.25,0.5,0.75,1.];
+        let pts = ts.map(|t| { let a = half*(2.*t-1.); [r*a.sin(),y-r*a.cos(),z] });
+        Curve::BSpline(Arc::new(interpolate(&pts,&ts,3).unwrap()))
+    };
+    let loose = |a: usize| ((a,a+1,0),bowed(points[a],points[a+1],[0.,0.,2.*across]));
+    body(&points,&loops,&[((1,2,0),rim(0.)),((n+1,n+2,0),rim(1.)),loose(0),loose(n)],
+        &[("side 1",Surface::Cylinder(Frame::about([0.,y,0.],[0.,0.,1.]),r))])
 }
 
 #[test]
-fn a_side_ending_short_of_its_faces_point_is_joined_to_its_own_end_of_it() {
-    // a leaf from its tip to its end 2 across, bowed up across itself, over a flat foot: one side ends
-    // at the tip, the other `short` of it, and the tip's edge between them is walked before the second
-    let points = [[0.;3],[10.,-1.,0.],[10.,1.,0.]];
-    let (leaf,arch) = leaf();
-    let loops: [(&str,&[(usize,usize)]);3] = [("leaf",&[(1,1),(2,0),(0,0)]),("foot",&[(0,0),(2,0),(1,0)]),("end",&[(1,0),(2,1)])];
-    let end = Surface::Plane(Frame::about([10.,0.,0.],[1.,0.,0.]));
-    for short in [1e-2,1e-3] {
-        let sides = [((0,1,0),bowed([short,-0.1*short,0.],points[1],[0.;3])),((1,2,1),arch.clone())];
-        let b = body(&points,&loops,&sides,&[("leaf",leaf.clone()),("end",end.clone())]);
-        let pole = b.edges().iter().filter(|e| matches!(e.curve,EdgeCurve::Degenerate)).count();
-        assert_eq!(pole,1,"{short} short");
-        cuts(&format!("{short} short"),&b,&[([5.,-3.,-1.],[12.,3.,3.]),([-1.,-3.,-1.],[1.,3.,3.]),([4.,-3.,-1.],[6.,0.,3.])]);
+fn a_low_rib_keeps_its_two_corners() {
+    for across in [0.1,1e-2,1e-3] {
+        let b = ribbed(across);
+        let tol = tolerance(b.size());
+        b.check(tol).unwrap_or_else(|e| panic!("{across}: {e}"));
+        // tools flush with the block's ends: along its side, taking the rib from it; and to half its height
+        for (lo,hi,corners) in [([-3.,0.,0.],[3.,3.,1.],[4,12]),([-3.,-3.,0.],[3.,0.5,0.5],[16,12])] {
+            let tool = block(lo,hi).unwrap();
+            let parts = [Op::Cut,Op::Common].map(|op| boolean(&b,&tool,op,tol).unwrap_or_else(|e| panic!("{across}, {op:?}: {e}")));
+            for p in &parts { p.check(tol).unwrap_or_else(|e| panic!("{across}: {e}")); }
+            assert_eq!([parts[0].vertices().len(),parts[1].vertices().len()],corners,"{across}");
+            let held = volume(&parts[0])+volume(&parts[1]);
+            assert!((held-volume(&b)).abs() < 10.*tol,"{across}: {held} of {}",volume(&b));
+        }
     }
 }
 
+/// The groups `near`, taken after `joined`, leaves `n` things in, each named by its first.
+fn groups(near: &[(f64,usize,usize)],whose: &[(usize,char)],n: usize,mut joined: Vec<(u32,u32)>) -> Vec<usize> {
+    joined_apart(near.to_vec(),whose.iter().copied(),n,&mut joined);
+    let mut all = UnionFind::new(n);
+    for (v,w) in joined { let (a,b) = (all.find(v as usize),all.find(w as usize)); all.union(a.min(b),a.max(b)); }
+    (0..n).map(|v| all.find(v)).collect()
+}
+
 #[test]
-fn a_loose_edge_says_the_gap_check_reads() {
-    // the leaf's tip a few micrometres off the point its sheet narrows to, its sides loose too: the gap
-    // was measured before the pole's closing seated the sides' ends anew, and from other seeds than
-    // `check` seeks its feet from, and read 7e-12 past it
-    let (leaf,arch) = leaf();
-    let end = Surface::Plane(Frame::about([10.,0.,0.],[1.,0.,0.]));
-    let loops: [(&str,&[(usize,usize)]);3] = [("leaf",&[(0,0),(1,1),(2,0)]),("foot",&[(0,0),(2,0),(1,0)]),("end",&[(1,0),(2,1)])];
-    let tips = [[0.00171,-0.00202,0.00361],[0.00368,-0.00112,0.00459],[0.00429,0.00214,0.00491],
-        [-0.00096,-0.00086,0.00102],[-0.00187,-0.00079,0.00096]];
-    for tip in tips {
-        let points = [tip,[10.,-1.,0.],[10.,1.,0.]];
-        let up = [0.,0.,3e-3];
-        let sides = [((0,1,0),bowed(tip,points[1],up)),((0,2,0),bowed(tip,points[2],up)),((1,2,1),arch.clone())];
-        let b = body(&points,&loops,&sides,&[("leaf",leaf.clone()),("end",end.clone())]);
-        cuts(&format!("its tip at {tip:?}"),&b,&[([5.,-3.,-1.],[12.,3.,3.]),([-1.,-3.,-1.],[1.,3.,3.])]);
-    }
+fn two_ribs_end_to_end_keep_both_their_feet() {
+    // the lower bar's rib stands on feet 0 and 1 and the upper's on 2 and 3, left a little inside them: all
+    // four within reach of each other, and only a bar's own two not to be paired
+    let at = [-0.5f64,0.5,-0.4,0.4];
+    let whose = [(0,'a'),(1,'a'),(2,'b'),(3,'b')];
+    let near: Vec<_> = [(0,2),(0,3),(1,2),(1,3)].map(|(v,w)| ((at[v]-at[w]).abs(),v,w)).into();
+    assert_eq!(groups(&near,&whose,4,vec![]),[0,1,0,1]);
+    // given in any order, and through a crossing between the feet, which is neither's
+    let mut back = near.clone();
+    back.reverse();
+    assert_eq!(groups(&back,&whose,4,vec![]),[0,1,0,1]);
+    let through = [(0.45,0,4),(0.55,4,1)];
+    assert_eq!(groups(&through,&whose,5,vec![]),[0,1,2,3,0]);
+    // beside pairs made one before
+    assert_eq!(groups(&[(0.1,2,1)],&whose,4,vec![(0,2)]),[0,1,0,3]);
+    // and where no group would hold two of one bar's, those of every pair
+    let apart = [(0.1,0,2),(0.1,2,4),(0.1,1,3)];
+    assert_eq!(groups(&apart,&whose,5,vec![]),[0,1,0,1,0]);
 }
