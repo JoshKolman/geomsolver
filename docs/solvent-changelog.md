@@ -10,14 +10,6 @@ Such a point now moves with the ones it is held to: a contact kept on a surface 
 it, square to the sliding there. With it the line of contact of two gears on skew shafts is marched
 in phase as a stated rate, as it was on parallel and on meeting ones: `rates/skew_contact.sv`, a
 worm and a wheel with flat flanks, and `spiral_bevel/formate_contact.sv`, the pinion of `formate.sv`
-from its contact alone. A document that solved says what it said.
-
-**[0.376] A marched body's drawn points may tie its moved ones** (#1637). A body traced over two
-formals was refused, E103, where the relations held one of its points by more than would place it.
-Such a point now moves with the ones it is held to: a contact kept on a surface by a normal drawn at
-it, square to the sliding there. With it the line of contact of two gears on skew shafts is marched
-in phase as a stated rate, as it was on parallel and on meeting ones: `rates/skew_contact.sv`, a
-worm and a wheel with flat flanks, and `spiral_bevel/formate_contact.sv`, the pinion of `formate.sv`
 from its contact alone. And a marched surface is refused where it folds also when a step of the
 march comes down past the fold, which went unnoticed: the surface beyond, the other way round, was
 taken for its own. Any other document that solved says what it said.
