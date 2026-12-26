@@ -1468,6 +1468,39 @@ does not hold; nothing drives it yet\n",
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// **A refused document says what its numbers fail of its claims**: a component's own `claim t > 0mm`
+/// is said, refuted, beside the refusal of the solid that thickness gives; one that holds is not.
+#[test]
+fn a_refused_document_says_its_refuted_claims() {
+    let dir = std::env::temp_dir().join(format!("solventc-refused-{}",std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = dir.join("plate.sv");
+    std::fs::write(&source,"\
+unit mm
+use std
+use std.solids
+use std.shapes
+component Plate(t: Length, w: Length) {
+  claim t > 0mm
+  claim w > 0mm
+  in std.top {
+    o := point
+    fix((0, 0)) o
+    plan := std.shapes.CenteredRectangle(o, w: w, h: w)
+  }
+  body := solid(std.solids.Prism(face(plan.loop), from: 0mm, to: t))
+}
+plate := Plate(t: 0mm, w: 20mm)
+").unwrap();
+    let out = run(&[source.to_str().unwrap()]);
+    assert_eq!(out.status.code(),Some(1));
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("error[E"));
+    assert!(said.contains("claim t > 0mm — refuted: plate.t = 0 mm\n"),"{said}");
+    assert!(!said.contains("claim w > 0mm"),"{said}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// **A document's values are read** (#596): `--where` on a value says it in its unit, a claim
 /// over values is judged before the solve and said with what it reads — a refuted one a report,
 /// so the document still exits 0 — and `--json` gives both, as `values` and `valueClaims`.

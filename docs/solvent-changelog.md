@@ -4,6 +4,14 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.379] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
+theorems of `n := 0`: a claim's strict comparison was read as its closed one, `>=` and `<=`. Two
+sides within 1e-9 of each other are one number, as before, and `<`, `>` and `!=` do not hold of
+them, of values or of measurements: `claim n > 0` is refuted there, and `not (teeth < 12)` holds of
+12. So `std.keys`' own claim, `d > s.over and d <= s.upto`, which held of a shaft on a row's lower
+limit, refuses it: the row below is that shaft's. No spelling changes; a claim whose sides are equal
+may change its verdict.
+
 **[0.373] A line handed over is itself, whatever it is called.** A line or an axis the drawing names
 `right`, `left`, `up`, `down`, `u`, `v` or `n`, given to a component, a set or a relation word that
 measures along it (`along: l`, `level(l)`, l its formal), was read there as the direction word: a
