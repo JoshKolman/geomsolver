@@ -14,6 +14,7 @@ mod common;
 
 mod across_axis;
 mod affine;
+mod affine_feet;
 mod analytical;
 mod any_cores;
 mod apex_touches;
