@@ -3,15 +3,19 @@
 //!
 //! A swept field's exact value is a search over the roll, tens of tool evaluations; a mesher asks
 //! for hundreds of thousands of values, most of them within a cell or two of ones already asked.
-//! The octree is refined only where the surface may pass: a cell whose corners all read farther
-//! than its diagonal from zero, with one sign, holds no boundary (the field is one-Lipschitz), and
-//! is read as it is. Any other is split while it is wider than `Resolution::coarsest`, and then
-//! while the exact value at its centre, or at the centre of one of its faces, is off the
-//! interpolated one by more than the tolerance, down to cells `finest` across (Frisken's adaptive distance fields): a smooth stretch of surface
-//! is read from cells as wide as its curvature allows, a crease from the finest. What comes back
-//! is a reading, never an interval claim: the test samples the interpolation's error, it does not
-//! bound it.  The centre alone let through a cell a round's edge crosses with as much read too high
-//! as too low, its neighbour split: the reading jumped between the two, 0.17 off (#961).
+//! The octree is refined only where the surface may pass: a point is as near a corner of its cell as
+//! half the cell's diagonal, and the field is one-Lipschitz, so a cell whose corners all read
+//! farther than that from zero, with one sign, holds no boundary and is read as it is; and one
+//! whose centre reads so too, where they are all past the 0.56 of its side a point is within of
+//! the nearest of the nine. Any other is split while it is wider than `Resolution::coarsest`, and
+//! then while the exact value at its centre, or at the centre of a face the surface may cross, is
+//! off the interpolated one by more than the tolerance, down to cells `finest` across (Frisken's
+//! adaptive distance fields): a smooth stretch of surface is read from cells as wide as its
+//! curvature allows, a crease from the finest. What comes back is a reading, never an interval
+//! claim: the test samples the interpolation's error, it does not bound it.  The centre alone let
+//! through a cell a round's edge crosses with as much read too high as too low, its neighbour split:
+//! the reading jumped between the two, 0.17 off (#961).  A face no boundary crosses is not asked: a
+//! jump there moves no surface, and asked of every face the test took meshing a fifth longer (#1731).
 #[allow(unused_imports)]
 use crate::fmath::Det;
 use super::memo::{Map,Mix};
@@ -88,24 +92,31 @@ impl Adf {
                             (cell[2]+((k >> 2) & 1) as i64)*span];
                         *slot = *self.corners.entry(key).or_insert_with(|| exact(key.map(|c| c as f64*unit)));
                     }
-                    // no boundary can cross a cell whose corners all read beyond its diagonal, one way
-                    let reach = size*3f64.sqrt();
-                    let clear = v.iter().all(|&x| x > reach) || v.iter().all(|&x| x < -reach);
-                    // the centre and each face's, corners of the cells it would split into, against
-                    // the mean of the corners round them, which is what the interpolation reads there
-                    let leaf = clear || level == self.levels || (level >= self.coarse && {
-                        let half = span/2;
-                        let key = cell.map(|c| c*span+half);
-                        let mut near = |key: [i64;3],mean: f64| {
-                            let x = *self.corners.entry(key).or_insert_with(|| exact(key.map(|c| c as f64*unit)));
-                            (x-mean).abs() <= self.tolerance
-                        };
-                        near(key,v.iter().sum::<f64>()/8.) && (0..3).all(|axis| (0..2).all(|side| {
-                            let mut face = key;
-                            face[axis] += if side == 0 { -half } else { half };
-                            near(face,(0..8).filter(|k| (k >> axis) & 1 == side).map(|k| v[k]).sum::<f64>()/4.)
-                        }))
-                    });
+                    // whether no boundary crosses what has every point within `reach` of one of the
+                    // points `v` was read at: they all read farther than that, one way
+                    let clear = |v: &[f64],reach: f64| v.iter().all(|&x| x > reach) || v.iter().all(|&x| x < -reach);
+                    let half = span/2;
+                    let middle = cell.map(|c| c*span+half);
+                    let mut at = |key: [i64;3]| *self.corners.entry(key).or_insert_with(|| exact(key.map(|c| c as f64*unit)));
+                    // a cell is within half its diagonal of its corners, and within `among` of them
+                    // and its centre, a corner of each cell it would split into
+                    let among = size*0.3125f64.sqrt();
+                    let leaf = level == self.levels || clear(&v,size*0.75f64.sqrt()) || {
+                        let centre = at(middle);
+                        let one_way = |v: &[f64]| clear(v,among) && (v[0] > 0.) == (centre > 0.) && centre.abs() > among;
+                        one_way(&v) || (level >= self.coarse
+                            // the centre against the mean of the corners, which is what the
+                            // interpolation reads there, and each face's against its own corners',
+                            // where the boundary may cross that face
+                            && (centre-v.iter().sum::<f64>()/8.).abs() <= self.tolerance
+                            && (0..3).all(|axis| (0..2).all(|side| {
+                                let round = [0,1,2,3].map(|k| v[(k >> axis) << (axis+1) | side << axis | k & ((1 << axis)-1)]);
+                                if clear(&round,size*0.5f64.sqrt()) || one_way(&round) { return true }
+                                let mut face = middle;
+                                face[axis] += if side == 0 { -half } else { half };
+                                (at(face)-round.iter().sum::<f64>()/4.).abs() <= self.tolerance
+                            })))
+                    };
                     let c = Cell {v,leaf};
                     self.cells.insert((level,cell),c);
                     c
