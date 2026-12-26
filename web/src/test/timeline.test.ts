@@ -237,10 +237,13 @@ test('a timeline has a row for what the drawing reads, not for what only a solid
   const rocker = opened(TRIPLE_ROCKER);
   t.after(() => rocker.doc.dispose());
   assert.deepEqual(rocker.played().map((p) => p.name), ['t']);
-  // read and not followed: its row stays, and says why
-  const stride = opened(files['generation/level_stride.sv']);
-  t.after(() => stride.doc.dispose());
-  assert.deepEqual(stride.played().map((p) => p.name), ['t']);
-  const m = stride.marchOf('t');
+  // read and not followed (the rocker's length let go, so the coupler swings freely): its row
+  // stays, and says why
+  const free = FOUR_BAR.replace('  length(k) rocker\n', '').replace('coupler := trace(m over t)', '');
+  assert.equal(FOUR_BAR.length - free.length, 45, 'both lines are there to take');
+  const loose = opened(free);
+  t.after(() => loose.doc.dispose());
+  assert.deepEqual(loose.played().map((p) => p.name), ['t']);
+  const m = loose.marchOf('t');
   assert.ok(m && !m.followed && /not held/.test(m.text), m?.text);
 });
