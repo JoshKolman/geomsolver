@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- An edge where an offset spline sheet meets another surface stays on both
+  where it crosses a knot of the sheet: it was left up to a thousand
+  tolerances off (1.1e-5 mm at a tolerance of 1e-8), and said nothing of it.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

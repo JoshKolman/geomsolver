@@ -1820,8 +1820,11 @@ impl Net {
     }
     /// **The knots inside the domain across which the sheet's curvature may jump**, along `u` (`k` 0)
     /// or `v` (1): `curvature_seams` of its knots that way.
-    pub(crate) fn curvature_seams(&self,k: usize) -> Vec<f64> {
-        if k == 0 { curvature_seams(&self.uknots,self.du) } else { curvature_seams(&self.vknots,self.dv) }
+    pub(crate) fn curvature_seams(&self,k: usize) -> Vec<f64> { self.jumps(k,2) }
+    /// The knots inside the domain across which the sheet's `order`th derivative may jump, along
+    /// `u` (`k` 0) or `v` (1).
+    pub(crate) fn jumps(&self,k: usize,order: usize) -> Vec<f64> {
+        if k == 0 { jumps(&self.uknots,self.du,order) } else { jumps(&self.vknots,self.dv,order) }
     }
     /// **The knots inside the domain at which the sheet is no more than continuous**, along `u`
     /// (`k` 0) or `v` (1): each one `degree` times or more, where the sheet's derivative across them
@@ -1877,15 +1880,20 @@ impl Net {
     }
 }
 
-/// The distinct knots strictly inside a clamped domain of multiplicity at least the degree less
-/// one: where a spline has less than two continuous derivatives. None below degree two.
-pub(crate) fn curvature_seams(knots: &[f64],d: usize) -> Vec<f64> {
+/// The distinct knots strictly inside a clamped domain across which a spline's curvature may jump:
+/// of multiplicity at least the degree less one, where it has less than two continuous derivatives
+/// (`jumps`). None below degree two.
+pub(crate) fn curvature_seams(knots: &[f64],d: usize) -> Vec<f64> { jumps(knots,d,2) }
+
+/// The distinct knots strictly inside a clamped domain of degree `d` across which the `order`th
+/// derivative may jump: of multiplicity more than the degree less `order`. None below degree two.
+pub(crate) fn jumps(knots: &[f64],d: usize,order: usize) -> Vec<f64> {
     if d < 2 { return Vec::new() }
     let (lo,hi) = (knots[d],knots[knots.len()-1-d]);
     let mut out: Vec<f64> = Vec::new();
     for &k in &knots[d+1..knots.len()-1-d] {
         if k <= lo || k >= hi || out.last() == Some(&k) { continue }
-        if knots.iter().filter(|&&x| x == k).count()+1 >= d { out.push(k); }
+        if knots.iter().filter(|&&x| x == k).count()+order > d { out.push(k); }
     }
     out
 }
