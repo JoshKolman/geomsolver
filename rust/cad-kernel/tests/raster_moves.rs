@@ -27,7 +27,10 @@ fn mill(tip: V) -> Brep {
 }
 
 /// `blank` cut by the mill run through `tips`, its moves one path.
-fn run(blank: &Brep,tips: &[V],tol: f64) -> Brep {
+fn run(blank: &Brep,tips: &[V],tol: f64) -> Brep { path_cut(blank,&mill(tips[0]),tips,tol) }
+
+/// `blank` cut by `tool`, standing at the first of `tips`, run through them all, its moves one path.
+fn path_cut(blank: &Brep,tool: &Brep,tips: &[V],tol: f64) -> Brep {
     let (mut pose,mut roll,mut pieces) = (Pose {r:[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]],p:[0.;3]},0.,vec![]);
     for w in tips.windows(2) {
         let d = sub(w[1],w[0]);
@@ -37,7 +40,7 @@ fn run(blank: &Brep,tips: &[V],tol: f64) -> Brep {
         (roll,pose) = (roll+l,pose.then(twist.pose(l)));
     }
     let path = Trajectory::pieces(pieces,1e-9,100.).unwrap();
-    cut_from(blank,&mill(tips[0]),&path,[0.,roll],0.03,tol).unwrap_or_else(|e| panic!("{tips:?}: {e:?}"))
+    cut_from(blank,tool,&path,[0.,roll],0.03,tol).unwrap_or_else(|e| panic!("{tips:?}: {e:?}"))
 }
 
 /// **Two passes of two slides each, move by move, are the part the one path leaves.** The path is
@@ -110,5 +113,39 @@ fn a_slide_crossing_the_last_ones_wall_beside_its_corner_is_cut() {
         left.check(tol).unwrap();
         let (v,want) = (volume(&left),volume(&whole));
         assert!((v-want).abs() <= 1e-9*want,"{from}, {y}: {v} move by move, {want} at once");
+    }
+}
+
+/// **A flat end mill plunged and fed down a ramp, and up the next, cuts what it passes over**
+/// (#931): the ramp's end wall is the oblique cylinder the mill's rim makes, and it meets the plunge's
+/// round one in the rim and an ellipse. Searched for, that ellipse was never found at a ramp of 1°
+/// (refused, "asked 4000000 cells without settling", and as one path no answer in ten minutes) and
+/// took half a minute at 5°. Held to the closed form: the mill of radius `r`, `d` deep, down a slope
+/// `k` over `l` and up again, takes `d (4 r l + π r²) + k (2 r l² + π r² l)`.
+#[test]
+fn an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over() {
+    let (r,d,l) = (3.,4.,20.);
+    let flat = |tip: V| {
+        let at = |x: f64,z: f64| [tip[0]+x,tip[1],tip[2]+z];
+        let q = [at(0.,0.),at(r,0.),at(r,30.),at(0.,30.)];
+        let edges = (0..4).map(|k| ProfileEdge::Line {a:q[k],b:q[(k+1)%4]}).collect();
+        revolve(&Profile {origin:tip,normal:[0.,1.,0.],loops:vec![edges],names:vec![]},tip,[0.,0.,1.],TAU).unwrap()
+    };
+    let blank = stock();
+    let tol = tolerance(blank.size());
+    for (deg,apart) in [(5_f64,true),(1.,true),(0.1,false)] {
+        let k = deg.to_radians().tan();
+        let tips = [[20.,20.,5.],[20.,20.,-d],[20.+l,20.,-d-k*l],[20.+2.*l,20.,-d],[20.+2.*l,20.,5.]];
+        let want = 160000.-d*(4.*r*l+PI*r*r)-k*(2.*r*l*l+PI*r*r*l);
+        let whole = path_cut(&blank,&flat(tips[0]),&tips,tol);
+        whole.check(tol).unwrap();
+        let v = volume(&whole);
+        assert!((v-want).abs() <= 1e-9*want,"{deg}° at once: {v} against {want}");
+        if !apart { continue }
+        let mut left = blank.clone();
+        for w in tips.windows(2) { left = path_cut(&left,&flat(w[0]),w,tol); }
+        left.check(tol).unwrap();
+        let v = volume(&left);
+        assert!((v-want).abs() <= 1e-9*want,"{deg}° move by move: {v} against {want}");
     }
 }

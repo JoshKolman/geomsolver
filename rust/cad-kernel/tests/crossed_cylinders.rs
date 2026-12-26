@@ -13,7 +13,9 @@
 //! after `t = c + h sin φ` (`common::rounds::rods_shared`, smooth at both ends).
 use cad_kernel::boolean::{boolean,combined,Op};
 use cad_kernel::build::{prism,Profile,ProfileEdge};
-use cad_kernel::geom::{Frame,V};
+use cad_kernel::affine::Affine;
+use cad_kernel::geom::{Frame,Surface,V};
+use cad_kernel::ssi::{intersect,Ssi};
 use cad_kernel::props::volume;
 use cad_kernel::topo::Brep;
 use std::f64::consts::PI;
@@ -216,5 +218,54 @@ fn a_groove_in_a_pockets_floor_through_its_ends_axes() {
             let v = volume(&out);
             assert!((v-want).abs() <= 1e-10*want,"{what}, {order}: {v} against {want}");
         }
+    }
+}
+
+/// The cylinder of radius `r` about the upright line through `c`, sheared by `k` a unit of height:
+/// round where `k` is nought, and level sections everywhere circles of `r`.
+fn leant(c: V,r: f64,k: [f64;2]) -> Surface {
+    let round = Surface::Cylinder(Frame::new(c,[0.,0.,1.],[1.,0.,0.]),r);
+    let [x,y] = k;
+    // (the shear holds `c`'s own height)
+    let map = Affine::new([[1.,0.,x],[0.,1.,y],[0.,0.,1.]],[-x*c[2],-y*c[2],0.]).unwrap();
+    round.mapped(&map).0
+}
+
+/// **Two cylinders between the same two planes meet in two plane sections, whatever their own
+/// sections** (#931): a round one and an oblique one sharing its circle, two oblique ones, and two
+/// whose circles stand apart along the planes alone, down a slope of 0.1°. Every point of either
+/// curve is on both, the shared circle is one of the two, and past the tolerance the pair is not
+/// answered so.
+#[test]
+fn cylinders_between_the_same_two_planes_meet_in_two_sections() {
+    let slope = |deg: f64| 1./deg.to_radians().tan();
+    for (k,j) in [([0.,0.],[1.,0.]),([0.,0.],[slope(5.),0.]),([0.,0.],[slope(1.),0.]),([0.,0.],[0.6*slope(0.1),0.8*slope(0.1)]),
+        ([slope(1.),0.],[-slope(1.),0.]),([slope(0.1),0.],[-slope(0.1),0.]),
+        ([2.,0.],[0.5,0.]),([2.,1.],[-4.,-2.])] {
+        for apart in [0.,0.5] {
+            let d = [j[0]-k[0],j[1]-k[1]];
+            let along = d[0].hypot(d[1]);
+            // (slid along the planes, the circles they share stand at another height)
+            let (a,b) = (leant([1.,2.,-4.],3.,k),leant([1.+apart*d[0]/along,2.+apart*d[1]/along,-4.],3.,j));
+            for (a,b) in [(&a,&b),(&b,&a)] {
+                let what = format!("{k:?} against {j:?}, {apart} apart");
+                let Ssi::Curves(met) = intersect(a,b,1e-8) else { panic!("{what}: not in closed form") };
+                assert_eq!(met.len(),2,"{what}");
+                for c in &met {
+                    for i in 0..64 {
+                        let p = c.point(std::f64::consts::TAU*i as f64/64.);
+                        let off = a.implicit(p).abs().max(b.implicit(p).abs());
+                        assert!(off <= 1e-9,"{what}: {p:?} is {off:e} off");
+                    }
+                }
+                let height = -4.-apart/along;
+                assert!(met.iter().any(|c| (0..8).all(|i| (c.point(i as f64)[2]-height).abs() <= 1e-9)),"{what}: no shared circle");
+            }
+        }
+    }
+    // a wider one, and one moved across the planes
+    let a = leant([0.;3],3.,[0.,0.]);
+    for b in [leant([0.;3],3.+1e-6,[20.,0.]),leant([0.,1e-6,0.],3.,[20.,0.])] {
+        assert!(matches!(intersect(&a,&b,1e-8),Ssi::Traced));
     }
 }

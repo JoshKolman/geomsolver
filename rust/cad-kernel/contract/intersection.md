@@ -1776,6 +1776,20 @@ axes, the meeting moves by `e / sin θ` along the two, so `e` is held to the tol
 sine. A ball-end mill's half cylinders, a move and the next `3.8e-3` apart in their slopes, were
 refused there as nearly touching.
 
+## Two cylinders between the same two planes meet in two plane sections
+
+**Gate:** `crossed_cylinders::cylinders_between_the_same_two_planes_meet_in_two_sections`,
+`raster_moves::an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over`.
+
+**Two cylinders of any section, elliptic ones among them, that stand between the same two parallel
+planes meet in two plane sections** (`ssi::between_two_planes`, #931). With `n` square to both axes,
+each is `(n · w / h)² + l(w)² = 1`, `l` linear and nought along its own axis; where the first terms
+are one, the meeting is `l₁ = ±l₂`. An upright mill plunged and fed down a ramp leaves such a pair,
+the round wall and the oblique one its rim makes, meeting in the rim and an ellipse; traced, the
+ellipse was not found at a ramp of 1° and the cut was refused. The half widths and the axes may part
+by the tolerance times `h` over the widest half axis, and times the lean's sine under `SHALLOW`; past
+it the pair is traced.
+
 ## Whether crossed cylinders' discriminant D keeps above nothing is proved from its enclosures, not sampled
 
 **Gate:** `crossed_cylinders::rods_crossing_square_at_radii_nearly_equal`,

@@ -123,6 +123,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   lay between the two: at most a sliver as wide as the file left the looser
   edge off its faces, along the edge (0.002 of 2 mm³ at 0.01 mm off, 0.044 at
   0.2 mm). They are two now.
+- A flat end mill plunged and then fed down a ramp cuts what it passes over:
+  at 1° the cut was refused after a long search, or not answered at all, and
+  at 5° it took half a minute. The round wall of the plunge and the oblique
+  one of the ramp meet in two plane sections, now given in closed form, as
+  any two cylinders between the same two parallel planes are.
 
 ## [0.44.0] - 2026-12-26
 

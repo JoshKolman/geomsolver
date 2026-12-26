@@ -3418,7 +3418,10 @@ fn pulled_back(a: &Surface,b: &Surface,tol: Tol,meet: bool) -> Option<Ssi> {
     let back = other.mapped(&m.back).0;
     if matches!(back,Surface::Affine(_)) {
         let one = matches!(other,Surface::Affine(n) if matches!((m.quadric,n.quadric),(Some(p),Some(q)) if p.same(&q,tol.length())));
-        return Some(if one { Ssi::Same } else { Ssi::Traced })
+        if one { return Some(Ssi::Same) }
+        let bypassed = crate::util::bypass::current() & Recognised::CrossedCylinders.bit() != 0;
+        let met = if meet && !bypassed { between_two_planes(a,b,tol) } else { None };
+        return Some(met.map_or(Ssi::Traced,Ssi::Curves))
     }
     let tol = tol.length()/m.stretch[1];
     if !meet { return Some(if same(&m.of,&back,tol) { Ssi::Same } else { Ssi::Traced }) }
@@ -3426,6 +3429,74 @@ fn pulled_back(a: &Surface,b: &Surface,tol: Tol,meet: bool) -> Option<Ssi> {
         Ssi::Curves(cs) => Ssi::Curves(cs.iter().map(|c| c.mapped(&m.map).0).collect()),
         met => met,
     })
+}
+
+/// The linear form `w · a(v)` as one of `v`, `a`'s own part of the map: its transpose's image of `w`.
+fn form_through(a: &crate::affine::Affine,w: V) -> V {
+    [0,1,2].map(|j| dot([a.m[0][j],a.m[1][j],a.m[2][j]],w))
+}
+
+/// A cylinder, round or an affine image of a round one: a point of its axis, the axis's direction
+/// (unit), and the two linear forms `a` and `b` its points are `(a · w)² + (b · w)² = 1` by, `w` from
+/// the axis; and its widest half axis. `None` where the surface is no cylinder.
+fn cylinder_forms(s: &Surface) -> Option<(V,V,[V;2],f64)> {
+    match s {
+        Surface::Cylinder(c,r) => Some((c.o,unit(c.z),[scale(c.x,1./r),scale(c.y,1./r)],r.abs())),
+        Surface::Affine(m) => {
+            let (Surface::Cylinder(c,r),Some(crate::affine::Quadric::Cylinder(_,e))) = (&m.of,m.quadric) else { return None };
+            let form = |w: V| scale(form_through(&m.back,w),1./r);
+            Some((m.map.point(c.o),unit(m.map.vector(c.z)),[form(c.x),form(c.y)],e[0].max(e[1])))
+        }
+        _ => None,
+    }
+}
+
+/// **Two cylinders standing between the same two parallel planes meet in two plane sections**
+/// (#931), whatever their sections: `n` square to both axes, each is `(n · w / h)² + l(w)² = 1`
+/// with `l` linear and nought along its own axis, and where the first terms are one the meeting is
+/// `l₁ = ±l₂`, two planes. Two round cylinders of one radius whose axes cross are such a pair
+/// (`crossed_cylinders`), and so is a round wall and the oblique one its rim makes, carried along a
+/// line: an upright mill plunged and then fed down a ramp, or down one and up the next. Their rim is
+/// one of the two sections and an ellipse the other.
+///
+/// Off by `e`, in half width or between the axes, a section of the one stands off the other by no
+/// more than `e` times its widest half axis over `h`; held to the tolerance, and on a lean under
+/// `SHALLOW` to it times the lean, as round ones are. `None` where the two are not two cylinders
+/// leaning apart, or not between one pair of planes: traced.
+fn between_two_planes(s: &Surface,t: &Surface,tol: Tol) -> Option<Vec<Curve>> {
+    let ((o,z,a,wide),(p,y,b,broad)) = (cylinder_forms(s)?,cylinder_forms(t)?);
+    let lean = cross(z,y);
+    let sine = norm(lean);
+    if !(sine > part::PARALLEL) { return None }
+    // each's forms turned to the one along `n` (nought along the other's axis too), its length the
+    // half width's inverse, and the one that parts the two
+    let turned = |[f,g]: [V;2],along: V| {
+        let (c,d) = (dot(f,along),dot(g,along));
+        let e = c.dhypot(d);
+        (1./norm(sub(scale(f,d/e),scale(g,c/e))),add(scale(f,c/e),scale(g,d/e)))
+    };
+    let ((h,l),(k,q)) = (turned(a,y),turned(b,z));
+    let off = (h-k).abs()+(dot(sub(p,o),lean)/sine).abs();
+    let within = if sine >= SHALLOW { tol.length() } else { tol.length()*sine };
+    if !(off*wide.max(broad) <= within*h.min(k)) { return None }
+    // each a plane's section of one of them: of the round one, where one is
+    let on = if matches!(t,Surface::Cylinder(..)) { t } else { s };
+    let sections = |n: V,at: f64| match on {
+        Surface::Cylinder(c,r) => plane_cylinder(n,at,c,*r,tol),
+        Surface::Affine(m) => {
+            let Surface::Cylinder(c,r) = &m.of else { return vec![] };
+            let back = form_through(&m.map,n);
+            let len = norm(back);
+            plane_cylinder(scale(back,1./len),(at-dot(n,m.map.t))/len,c,*r,Tol::new(tol.length()/m.stretch[1]))
+                .iter().map(|c| c.mapped(&m.map).0).collect()
+        }
+        _ => vec![],
+    };
+    Some([1.,-1.].into_iter().flat_map(|sign| {
+        let n = sub(l,scale(q,sign));
+        let len = norm(n);
+        sections(scale(n,1./len),(dot(l,o)-sign*dot(q,p))/len)
+    }).collect())
 }
 
 /// An axis both surfaces may turn about: a surface of revolution's own (a sphere lends the other's),
