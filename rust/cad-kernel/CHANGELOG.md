@@ -31,6 +31,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A face with a corner on a spline sheet's row collapsed to a point is measured
   across that row, collapsed whole or nearly: its area read up to 1.8% off, the
   feet of its edges leaping along the row.
+- A thread is cut by a plane through its axis however many turns it has: of
+  sixteen or more, started on the plane, it was refused, one of its edges read
+  at even places that all stood on the plane and taken to lie in it. Whether an
+  edge lies on a surface is read at places its own degree says are enough.
 
 ## [0.44.0] - 2026-12-26
 
