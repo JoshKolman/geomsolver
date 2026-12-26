@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A thread is cut by a plane through its axis however many turns it has: of
+  sixteen or more, started on the plane, it was refused, one of its edges read
+  at even places that all stood on the plane and taken to lie in it. Whether an
+  edge lies on a surface is read at places its own degree says are enough.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
@@ -132,10 +136,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   to its own end of it.
 - A loose edge says a gap `Brep::check` never reads past: measured from other
   seeds, it was refused by 7e-12 of 5.4e-3 on a body a Boolean built right.
-- A thread is cut by a plane through its axis however many turns it has: of
-  sixteen or more, started on the plane, it was refused, one of its edges read
-  at even places that all stood on the plane and taken to lie in it. Whether an
-  edge lies on a surface is read at places its own degree says are enough.
 
 ## [0.44.0] - 2026-12-26
 
