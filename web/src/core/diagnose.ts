@@ -76,6 +76,9 @@ export interface DiagnoseOptions {
   /** undefined: run the numeric cross-check only below `numericMax`.  true/false: force it. */
   numeric?: boolean;
   conflicts?: boolean | null;
+  /** Whether the search for a conflict stops at what an edit may wait for, and the summary says so
+   *  where it did (a page's, which searches on its own thread).  A report searches on. */
+  brief?: boolean;
   witness?: boolean;
   tol?: number;
   numericMax?: number;
@@ -197,6 +200,7 @@ export function diagnose(sketch: Sketch, opts: DiagnoseOptions = {}): Diagnosis 
   const payload = {
     numeric: opts.numeric ?? null,
     conflicts: opts.conflicts ?? null,
+    brief: opts.brief ?? false,
     witness: opts.witness ?? false,
     tol: opts.tol ?? 1e-6,
     numericMax: opts.numericMax ?? NUMERIC_MAX,

@@ -367,6 +367,23 @@ fn a_conflict_among_many_rows_is_its_own_rows() {
     }
 }
 
+/// **A page's search stops at what an edit may wait for** (`DiagnoseOptions::brief`), and says so,
+/// blaming nothing; a small drawing's is over before then, and is the report's.
+#[test]
+fn a_brief_search_says_where_it_stopped() {
+    for (links, cut) in [(20, false), (400, true)] {
+        let (mut sk, _) = chain(links, links as f64 * 7.5);
+        let at = |i: usize| EntRef::point(i);
+        sk.add(Constraint::distance(at(links), at(links - 2), 25.0));
+        let settled = solve(&mut sk, SolveOpts::default()).settled();
+        let opts = DiagnoseOptions { settled, brief: true, ..DiagnoseOptions::default() };
+        let d = diagnose(&mut sk, opts);
+        assert_eq!(d.search_cut, cut, "{links}: {}", summary(&d));
+        assert_eq!(d.conflicts.as_ref().map(Vec::len), Some(if cut { 0 } else { 3 }), "{links}");
+        assert_eq!(summary(&d).contains("stopped early"), cut, "{}", summary(&d));
+    }
+}
+
 /// **A trial that runs out of steps still closing proves nothing**: a chain that does reach, given
 /// only a few steps at a time, names no conflict; one that cannot reach names every link.  (Of two,
 /// neither may be taken, the step still being cut to size.)
@@ -423,12 +440,31 @@ fn a_trial_that_comes_to_no_number_ends() {
     assert_eq!((d.status, d.conflicts), (State::Unsolved, Some(vec![])));
 }
 
+/// **Of a drawing with many conflicts one is named**, though it solves with none of them alone
+/// taken away: ten triangles that cannot close, each apart from the rest.
+#[test]
+fn of_many_conflicts_one_is_named() {
+    let mut sk = Sketch::new();
+    let mut sides = Vec::new();
+    for k in 0..10 {
+        let at = |x: f64, y: f64| (x + 50.0 * k as f64, y);
+        let ps: Vec<usize> = [at(0.0, 0.0), at(30.0, 0.0), at(10.0, 9.0)].iter()
+            .map(|p| sk.point(p.0, p.1, false, "t")).collect();
+        sides.push([(0, 1, 30.0), (1, 2, 10.0), (2, 0, 10.0)].map(|(a, b, d)| {
+            sk.add(Constraint::distance(EntRef::point(ps[a]), EntRef::point(ps[b]), d))
+        }));
+    }
+    let mut set = minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60);
+    set.sort_unstable();
+    assert!(sides.iter().any(|s| s[..] == set[..]), "{set:?}");
+}
+
 /// A frame that closes in another shape than its seeds' is not contradictory: `k33` with one bar
 /// made half as long again, or half as long, meets every length, from starts near that shape.
 #[test]
 fn a_frame_that_closes_in_another_shape_is_no_conflict() {
     let src = include_str!("../../examples/k33.sv");
-    for (was, now) in [("37.735925", "56.6039"), ("46.690470", "23.3452")] {
+    for (was, now) in [("37.735925", "56.6039"), ("46.690470", "23.3452"), ("66.483081", "83.1039")] {
         assert_eq!(src.matches(was).count(), 1, "{was}");
         let mut sk = crate::common::build(&src.replace(was, now)).sketch.clone();
         let settled = solve(&mut sk, SolveOpts::default()).settled();
