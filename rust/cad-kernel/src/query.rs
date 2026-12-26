@@ -1573,7 +1573,8 @@ fn general(curve: &Curve,[t0,t1]: [f64;2],surface: &Surface,tol: Tol) -> Result<
         let scale = if turned { 1.+distance(curve.point(a),f.o).max(distance(curve.point(b),f.o)) } else { 1. };
         let width = tol.bracket()*scale/reach.max(part::NOUGHT);
         let found = crate::util::isolate::solve::<2>(&sys,[[0.,1.];2],width,&|x| sys.near(x,tol)).map_err(refuse)?;
-        // (a run's ends are the tolerance's edge, no touches: `settled` reads the run as one meeting,
+        // (proved over the whole stretch, which every box and every run read is within;
+        // a run's ends are the tolerance's edge, no touches: `settled` reads the run as one meeting,
         // a crossing where the surface's side changes across it, as `past_flat_stretches`'s)
         let runs = sys.runs.borrow();
         let touches = |r: &crate::util::isolate::Point<2>| r.touch && !runs.iter().flatten().any(|&e| e == r.at[0]);
@@ -2237,7 +2238,8 @@ impl crate::util::isolate::System<2> for Profiled<'_> {
         let (k,range) = if self.turned { (0,[t,free(uv[0]),self.range[1]]) } else { (1,[t,self.range[1],free(uv[1])]) };
         let mut at = [x[0],x[1],x[1]];
         at[k+1] = 0.5;
-        Meeting {curve:self.curve,surface:self.surface,range,tol:self.tol,edge:LineEdge::new(self.curve),wall:None}.along_run(at)
+        Meeting {curve:self.curve,surface:self.surface,range,tol:self.tol,edge:LineEdge::new(self.curve),wall:None,
+            proved:true.into(),read:true.into()}.along_run(at)
             .inspect(|&r| self.runs.borrow_mut().push(r))
     }
 }
