@@ -49,7 +49,7 @@ pub const RUN_OFF: i32 = 9;
 
 /// A `SolveResult::status` of its own: every row holds, and a relation is held to a trace at a
 /// place its motion does not come to (`unreached`).
-pub const UNREACHED: i32 = 11;
+pub const UNREACHED: i32 = 12;
 
 /// How many times a document solve that ends on a negative radius is solved on from there with its
 /// sign turned (`System::positive`).
