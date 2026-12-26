@@ -2041,10 +2041,13 @@ pub enum Arg {
         span: Span,
     },
     /// A named constraint slot. Pins (`t == 0.4`) constrain the solution; values
-    /// inside `hint(…)` only seed it. Selectors such as `end: start` use `Named`.
+    /// inside `hint(…)` only seed it. Selectors such as `end: start` use `Named`.  `dim` is what
+    /// the text worked out to, held against what the slot takes where that is known
+    /// (`constraints::place_dim`); a bare number, and one the program made, is scalar.
     Seed {
         value: f64,
         pinned: bool,
+        dim: crate::units::Dim,
     },
     /// The same, written over the parameters in scope — `u = u0` inside a component.  Worked out
     /// during expansion and a plain `Seed` from then on.
@@ -2205,10 +2208,17 @@ pub struct Branch {
     pub value: i32,
 }
 
+impl Arg {
+    /// A seed or a pin that is a number and no more: bare, or worked out by the program itself.
+    pub fn seed(value: f64, pinned: bool) -> Arg {
+        Arg::Seed { value, pinned, dim: crate::units::Dim::SCALAR }
+    }
+}
+
 /// Preserve a seed as a literal or expression, with its span and pin status.
 fn seed_arg(value: Option<f64>, text: String, span: Span, pinned: bool) -> Arg {
     match value {
-        Some(value) => Arg::Seed { value, pinned },
+        Some(value) => Arg::seed(value, pinned),
         None => Arg::SeedExpr { text, pinned, span },
     }
 }

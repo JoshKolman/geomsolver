@@ -416,10 +416,15 @@ impl Written {
         self.given_once(kind)?;
         // and a number nothing of the kind reads (#109)
         if let Some((_, at)) = self.dim().filter(|_| {
-            self.word.text == "coincident" && kind.dimension_slot().is_none() && kind.roll_slot().is_none()
+            kind.dimension_slot().is_none() && kind.roll_slot().is_none()
         }) {
-            return Err((at, "`coincident` states no number: a contact's place is its `t`, \
-                `p coincident(t == 0.5) l`, or bounded, `p coincident(t in (0, 1)) l`".to_string()));
+            let word = &self.word.text;
+            let instead = match word.as_str() {
+                "coincident" => ": a contact's place is its `t`, `p coincident(t == 0.5) l`, or \
+                    bounded, `p coincident(t in (0, 1)) l`",
+                _ => "",
+            };
+            return Err((at, format!("`{word}` states no number{instead}")));
         }
         let mut out: Vec<Option<Arg>> = vec![None; spec.len()];
         let mut ents: Vec<Ref> = self.ops.clone();

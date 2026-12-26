@@ -1012,14 +1012,19 @@ impl<'v> Lowering<'v> {
                 // pinned, and read as a dimension over `u` is, a column a tape computes (`w`),
                 // standing in a scratch Param the constraint's columns name
                 (k, given) if k.is_param() => {
+                    let want = crate::constraints::place_dim(&self.sk, r.kind, i, &cargs);
                     let place = match given {
-                        Some(Arg::Seed { value, pinned: true }) => self.constant(*value),
+                        Some(Arg::Seed { value, pinned: true, dim }) => {
+                            want.map_or(Ok(()), |want| dim.require(want, name))
+                                .map_err(|m| (st.span, m))?;
+                            self.constant(*value)
+                        }
                         Some(Arg::SeedExpr { text, pinned: true, span }) => {
-                            self.tape(text, None, name, *span)?
+                            self.tape(text, want, name, *span)?
                         }
                         Some(Arg::Tie { name, m, c, span, .. })
                 if (*m, *c) == (1.0, 0.0) && self.vars.contains(name) => {
-                            self.tape(name, None, name, *span)?
+                            self.tape(name, want, name, *span)?
                         }
                         _ => {
                             return Err((st.span, format!("`{name}` must be pinned in a trace \

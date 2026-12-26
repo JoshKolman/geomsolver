@@ -4,12 +4,25 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.380] A plain number is asked for, and a unit refused** (#61). What [0.377] did for a coordinate,
+for the other numbers that were read with their unit dropped, each now E103:
+
+- a contact's place, pinned or seeded: along a line, an arc or a spline `t` is a plain number, so
+  `p coincident(t == 5mm) l` is refused; along a curve it is what the curve runs over, an angle for
+  one traced over an angle, and under a motion an angle;
+- a count, `repeat 3mm` and `ring 3deg about o`, and an index, `p[1mm]`;
+- an angle for a direction's component, `fix(dir == (1deg, 0, 0)) ax`. A length there is still read.
+
+And a number a word does not read was dropped, `l equal(2) m` being `l equal m` and `l parallel(5mm)
+m` being `l parallel m`. It is E040, "`equal` states no number", as `coincident` already said. A
+ratio of two lengths is a dimension over a number they share. A bare number is read as before.
+
 **[0.377] A number given to a coordinate is checked** (#61). A dimension's number was held to what its
 slot is, `a distance(15deg) b` being E103, and a coordinate's was not: `fix(y == 15deg) p`, `fix(x ==
 5mm * 2mm) p`, `hint((15deg, 0))` and `hint(r: 15deg)` were read as so many millimetres. Each is now
 E103, "`y` is Length, and this is Angle". So are the numbers of a place, `hint(at: P, x: …, y: …)`
-lengths, `by:` between two points a plain number, `turn:` and `bearing:` angles. A bare number is read as before, and a
-direction's components are as long as they like, `fix(dir == (0, 0, 2)) ax`.
+lengths, `by:` between two points a plain number, `turn:` and `bearing:` angles. A bare number is
+read as before, and a direction's components are as long as they like, `fix(dir == (0, 0, 2)) ax`.
 
 A seed that reads an axis's direction (`ax.z * 30mm`) reads a plain number, no longer a length. A
 document that put an angle or an area in a coordinate says what it means: `fix(x == phi / 1deg * 1mm)`.
