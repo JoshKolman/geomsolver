@@ -1645,7 +1645,7 @@ fn arrange_phases<'a>(solids: &[&'a Brep],known: Option<&Known>,given: &[Given],
     // seamed at its own angle; a meeting traced along an edge already there) then share their
     // vertices, and step 4 takes them for one. Each edge boxed by its curve's enclosure, on every core.
     let one = arr.one_planes(&meetings);
-    let (inside,mut at_ends) = vertices_inside(&arr.edges,&arr.cuts,&arr.pool,&gone,&one,arr.pad,tol);
+    let (inside,mut at_ends) = vertices_inside(&arr.edges,&arr.cuts,&arr.pool,&gone,&one,&arr.own_corners(),arr.pad,tol);
     for (we,found) in inside.into_iter().enumerate() { arr.cuts[we].extend(found); }
     // (and two corners on one plane of two operands and the same two other surfaces, one corner)
     one.corners(&arr.edges,&arr.cuts,&arr.pool,&gone,tol,&mut at_ends);
@@ -5028,9 +5028,11 @@ fn measured_off(edges: &[WEdge],cuts: Option<&[Vec<(f64,u32)>]>,pool: &Pool) -> 
 /// point two operands' faces on one surface place apart by more than the pool's reach and less
 /// than the edge's (the corner of a lip's pad on a plate's top, minted on the pad's plane and on
 /// the plate's `1.4e-7` higher). **A vertex on both an edge's surfaces, one a plane two operands share
-/// (`one`), reaches the edge from as far again** (#976).
+/// (`one`), reaches the edge from as far again** (#976). **An operand's own corner reaches its own edge
+/// (`own_corner`) from `ON_CURVE` tolerances alone** (#993), however loosely either was measured: the
+/// operand has it off that edge.
 fn vertices_inside(edges: &[WEdge],cuts: &[Vec<(f64,u32)>],pool: &Pool,gone: &BTreeSet<u32>,one: &OnePlanes,
-    pad: f64,tol: Tol) -> (Vec<Vec<(f64,u32)>>,Vec<(u32,u32)>) {
+    own_corner: &(dyn Fn(usize,u32) -> bool+Sync),pad: f64,tol: Tol) -> (Vec<Vec<(f64,u32)>>,Vec<(u32,u32)>) {
     // how far each vertex reaches: what it, or an edge ending at it, was measured off its faces (#976:
     // a pocket's corner ends an edge measured 1.23e-6 off, and stands 1.42e-6 off the line a groove's
     // wall lays along that edge. Read at `ON_CURVE` tolerances alone, 1.2e-6, the line passed the
@@ -5057,7 +5059,8 @@ fn vertices_inside(edges: &[WEdge],cuts: &[Vec<(f64,u32)>],pool: &Pool,gone: &BT
             let p = pool.pts[v as usize];
             if (0..3).any(|k| p[k] < lo[k]-pad || p[k] > hi[k]+pad) { continue }
             let farther = if farther > 0. && one.common(&one.on[we],&of[v as usize],2) { farther } else { 0. };
-            match super::tolerant::onto_edge(c,e.t,p,own[v as usize]+farther,tol) {
+            let reach = if own_corner(we,v) { 0. } else { own[v as usize]+farther };
+            match super::tolerant::onto_edge(c,e.t,p,reach,tol) {
                 Some(super::tolerant::Onto::Stretch(t)) => cut.push((t,v)),
                 Some(super::tolerant::Onto::End(k)) => ends.push((v,e.v[k])),
                 None => {}
@@ -5140,6 +5143,20 @@ fn collapsed(out: &mut [WEdge],pool: &mut Pool,at_ends: &[(u32,u32)],tol: Tol) -
 }
 
 impl Arrangement<'_> {
+    /// Whether a pooled vertex ends an edge of the operand a working edge is of: never, a meeting's.
+    fn own_corners(&self) -> impl Fn(usize,u32) -> bool {
+        let mut of = vec![None;self.edges.len()];
+        let mut corners: BTreeSet<(u32,Side)> = BTreeSet::new();
+        for s in self.solids.all() {
+            let first = self.first_edge[s];
+            for we in first..first+self.solids[s].edges().len() {
+                of[we] = Some(s);
+                corners.extend(self.edges[we].v.map(|v| (v,s)));
+            }
+        }
+        move |we,v| of[we].is_some_and(|s| corners.contains(&(v,s)))
+    }
+
     /// The operands' faces each of `n` pieces bounds, a meeting's none.
     fn bounded(&self,pieces_of: &[Vec<(u32,[f64;2])>],n: usize) -> Vec<Vec<(Side,usize)>> {
         let mut of = vec![Vec::new();n];

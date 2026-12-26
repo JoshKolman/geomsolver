@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A Boolean no longer splits a body's edge at a corner of the same body that
+  stands clear of it, where a file left that corner loose by more than the
+  gap. The body was left touching itself along a line, and refused at export
+  after any Boolean, with a tool that touched nothing too.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
