@@ -88,6 +88,11 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   kind has no slot for one, and a second for one that has, is E040 (`Written::assemble`), never
   dropped.  The gate is
   `a_plain_number_is_asked_for_and_a_unit_refused`.
+  **A document's unit names its bare numbers and nothing more** (#61 §3): with each length carrying
+  its unit, the library's documents say and solve to the same under `unit mm` and `unit in`
+  (`tests/unit_law.rs`).  A drawing with a freedom left may rest elsewhere, since a step weighs a
+  length against a direction; one of parts in other files is not held to it, a module's bare numbers
+  being read in the unit of the document using it.
   **A traced body's numbers are checked alike.**  They are tapes, which carry no dimension, and
   their names have no value yet, so each is asked what it is before it is compiled:
   `expr::dimension`, `eval`'s rules over dimensions alone, its names as the component declares
