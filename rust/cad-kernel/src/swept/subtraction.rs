@@ -345,6 +345,70 @@ pub struct Slab { pub heights: [f64;2],pub reach: [f64;2],pub stations: Vec<(f64
 #[derive(Clone,Debug)]
 pub struct Found { pub plane: Plane,pub slabs: Vec<Slab> }
 
+impl Found {
+    /// The cutters (`scale` millimetres a unit): each slab's regions carried along the normal through
+    /// its reach, a drafted slab's lofted through its stations, every stretch fitted within `fit`.
+    /// **A stretch bounding two slabs at the height they meet at is one curve in both their cutters**:
+    /// fitted through the same points by as many spans, the more either asks for. Two fits of it, each
+    /// within `fit`, stand off each other by more than the tolerance, and the second cutter would find
+    /// the rim the first left a hair in and a hair out of its own by turns.
+    pub fn cutters(&self,scale: f64,fit: f64,name: &str) -> Result<Vec<Brep>,KernelError> {
+        use super::region::{lofted,profiles_by,unasked,Spans};
+        let slabs = &self.slabs;
+        let build = |slab: &Slab,spans: &mut Spans| match slab.stations.as_slice() {
+            [(_,region)] => profiles_by(region,scale,fit,name,spans)?.iter()
+                .map(|p| crate::build::prism(p,slab.reach[0]*scale,slab.reach[1]*scale)).collect::<Result<Vec<_>,_>>(),
+            stations => lofted(stations,scale,fit,name,spans),
+        };
+        let mut spans: Vec<Spans> = slabs.iter().map(|s| s.stations.first().map_or(Vec::new(),|(_,r)| unasked(r))).collect();
+        let mut built = slabs.iter().zip(&mut spans).map(|(s,n)| build(s,n)).collect::<Result<Vec<_>,_>>()?;
+        // what each two slabs meeting at a height share there; a slab whose stretch the other fits by
+        // more spans is built again by as many, until every two agree (a count only rises)
+        let shared: Vec<Vec<[(usize,usize);2]>> = slabs.windows(2).map(|w| shared(&w[0],&w[1])).collect();
+        loop {
+            let mut again = vec![false;slabs.len()];
+            for (i,pieces) in shared.iter().enumerate() {
+                for &[(l,k),(m,j)] in pieces {
+                    let (a,b) = (spans[i][l][k],spans[i+1][m][j]);
+                    if a < b { spans[i][l][k] = b; again[i] = true }
+                    if b < a { spans[i+1][m][j] = a; again[i+1] = true }
+                }
+            }
+            if !again.contains(&true) { return Ok(built.into_iter().flatten().collect()) }
+            for i in (0..slabs.len()).filter(|&i| again[i]) { built[i] = build(&slabs[i],&mut spans[i])?; }
+        }
+    }
+}
+
+/// The stretches bounding both of two slabs at the height the lower ends and the upper begins at,
+/// each a piece of a loop of each slab's first station: those standing at the same points at the
+/// same fractions of them.
+fn shared(low: &Slab,high: &Slab) -> Vec<[(usize,usize);2]> {
+    use super::region::Piece;
+    let (Some((_,base)),Some((_,top))) = (low.stations.first(),low.stations.last()) else { return Vec::new() };
+    let Some((_,bottom)) = high.stations.first() else { return Vec::new() };
+    let (ends,begins) = (low.heights[1],high.heights[0]);
+    if (ends-begins).abs() > SAME*(1.+ends.abs()) { return Vec::new() }
+    let Some(matched) = top.matching(base) else { return Vec::new() };
+    let read = |r: &SweptRegion,l: usize,k: usize| -> Option<[P;5]> {
+        if !matches!(r.loops[l].pieces[k],Piece::Run {..}) { return None }
+        let at = [0.,0.25,0.5,0.75,1.].map(|f| r.point(l,k,f));
+        at.iter().all(Option::is_some).then(|| at.map(|p| p.expect("read")))
+    };
+    let over: Vec<((usize,usize),[P;5])> = (0..bottom.loops.len()).flat_map(|m| (0..bottom.loops[m].pieces.len()).map(move |j| (m,j)))
+        .filter_map(|(m,j)| read(bottom,m,j).map(|p| ((m,j),p))).collect();
+    let same = |a: P,b: P| (0..2).all(|i| (a[i]-b[i]).abs() <= SAME*(1.+a[i].abs()));
+    let mut out = Vec::new();
+    for (l,&(m,r)) in matched.iter().enumerate() {
+        let n = base.loops[l].pieces.len();
+        for k in 0..n {
+            let Some(p) = read(top,m,(k+r)%n) else { continue };
+            if let Some((at,_)) = over.iter().find(|(_,q)| p.iter().zip(q).all(|(&a,&b)| same(a,b))) { out.push([(l,k),*at]); }
+        }
+    }
+    out
+}
+
 /// What a found sweep was read from: the candidates and the kept stretches its regions read, and
 /// the roll's steps.
 #[derive(Clone,Copy,Debug)]
