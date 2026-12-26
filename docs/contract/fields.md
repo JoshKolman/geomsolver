@@ -216,14 +216,14 @@ where the star of #585 had cut, at 8 points in 10,000 of its wheel.
   a path, whose acceleration no bound reads. Only the speed bounds these, and proving them by it
   cost `cam_plate.sv` three times its mesh; they are left at the basins' searches, and a brief
   second pass within a run of basins may still be missed.
+  A tool that is itself a sweep is read by its ends too, so the outer roll of a sweep of a sweep is
+  not proven; the inner one is, wherever its own tool is.
 - **What reads it**: the field's meshes (`--stl-backend mesh` and `refine`, a picture of a part not
   built), the accuracy meter, and a lowering's gate, which can only refuse by it. Admission reads
   the uncut blank, with no roll to miss, but for a ball's tube put on it, read as the ball's sweep: a
   pass missed there would hide the tube from a sweep admitted beside it. None was provoked: over
   half a million points from 0.1 to 1e-4 of the radius inside the skin of tubes on helices of up to
   200 turns and splines of up to 200 legs, neighbouring passes nearly touching, all read material.
-  A tool that is itself a sweep is read by its ends too, so the outer roll of a sweep of a sweep is
-  not proven; the inner one is, wherever its own tool is.
 `swept_dips.rs`: the points found by hand, a count that shares no code with the field, and every
 range against the readings it is of.
 
