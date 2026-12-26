@@ -1419,6 +1419,6 @@ fn finish(mut cx: Elab<'_>, flat: &Flat<'_>) -> Elaborated {
         value_claims: flat.expansion.value_claims.clone(),
         measured_claims,
         face_claims: flat.expansion.face_claims.clone(),
-        program: p.clone(), taken: false,
+        program: p.clone(), taken: false, held: Vec::new(),
     }
 }
