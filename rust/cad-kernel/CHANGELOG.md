@@ -257,6 +257,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   radius 3), a path crossing its own way in, a loop run on past where it
   began. They were refused as `Wrong`, or left to a slower road that ran out
   of its budget, though the same moves cut one at a time.
+- It is built over more of its rolls: where a wall's fold crosses its rail
+  the two and the cut that leaves there have one corner, where each was
+  solved by itself and they stood up to 1e-5 apart. 2.5 and 3.5 radians, and
+  2 to 6, were refused.
 
 ## [0.44.0] - 2026-12-26
 
