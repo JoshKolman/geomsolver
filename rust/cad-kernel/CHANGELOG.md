@@ -178,6 +178,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   close is refused by name, and so is a result that crosses itself, leaves
   a face no area, meets something of the solid on the way, or is the round
   again.
+- A section carried along lines and arcs that meet tangent, a bent pipe, is
+  built on the plane, cylinder or torus each link is: it was one fitted sheet
+  over all of them, so a pipe of five links wrote a STEP file of 26,163
+  points, now 35, and no ball rolled at its ends. A wall one plane over the
+  whole path is one face; a link along a spline is the only one still fitted.
 
 ## [0.44.0] - 2026-12-26
 
