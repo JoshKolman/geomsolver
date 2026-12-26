@@ -138,6 +138,20 @@ impl Meeting {
     }
 }
 
+/// Whether all that lies between two meetings' points on the faces both have an image on stands
+/// within `reach` of them: the face's points on the straight way from the one's parameters to the
+/// other's. (Beside its fold a wall hardly moves with its parameters: its fold and its cut by the
+/// face posed at the roll's start, 2e-9 apart, stood 2.5e-5 of the roll apart there, and the lens
+/// between them read as a cell both on the tool and buried by it, #1121.)
+fn between(a: &Meeting,ta: f64,b: &Meeting,tb: f64,candidates: &[Brep],reach: f64) -> bool {
+    a.uses.iter().all(|ua| {
+        let (Some(x),Some(y)) = (a.uv_on(ua.face,ta,candidates),b.uv_on(ua.face,tb,candidates)) else { return true };
+        let surface = &candidates[ua.face.0].faces()[ua.face.1].surface;
+        let p = a.curve.point(ta);
+        ALONG_SIDE.iter().all(|&f| distance(surface.point([x[0]+(y[0]-x[0])*f,x[1]+(y[1]-x[1])*f]),p) <= reach)
+    })
+}
+
 /// **Whether two points of face `face` are one in its parameters**: `a` and `b` apart by no more
 /// than `reach` in either parameter, each counted at the surface's own stretch along it there and at
 /// no less than `LEAST_STRETCH` of the longer of the two (a period apart counted as none). Its own,
@@ -850,8 +864,11 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
     // 3. the vertices: marks joined by a crossing, and marks on one curve within reach of each other
     let mut sets = Sets((0..marks.len()).collect());
     let mut by_features: BTreeMap<Vec<Face2>,Vec<(usize,usize)>> = BTreeMap::new();
+    let mut crossed: Vec<Vec<usize>> = vec![Vec::new();marks.len()];
     for (a,b) in joins {
         sets.join(a,b);
+        crossed[a].push(b);
+        crossed[b].push(a);
         let key = incidences(marks[a],marks[b],meetings);
         if key.len() < 3 { continue }
         let seen = by_features.entry(key).or_default();
@@ -870,7 +887,18 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
         for w in list.windows(2) {
             let (x,y) = (marks[w[0]],marks[w[1]]);
             let m = &meetings[x.m];
-            if distance(x.p,y.p) <= snap && agree(m,x.t,m,y.t,candidates,snap) { sets.join(w[0],w[1]) }
+            if distance(x.p,y.p) > snap { continue }
+            // (or, not one in parameters, where every curve crossing at the one passes through the
+            // other, within the tolerance: it crosses at either. Where a wall's rail runs into the
+            // face posed at the roll's end beside its fold, the wall's cut by that face and the
+            // fan's crossed it 4e-6 apart, which the fan's parameters counted 1e-5, and the cell
+            // between the two cuts was open there, #1121)
+            let through = |i: usize,at: Mark| !crossed[i].is_empty() && crossed[i].iter().all(|&j| {
+                let mo = &meetings[marks[j].m];
+                let (t,d) = foot(&mo.curve,mo.span,marks[j].t,at.p);
+                d <= tol && agree(mo,t,m,at.t,candidates,snap)
+            });
+            if agree(m,x.t,m,y.t,candidates,snap) || through(w[0],y) || through(w[1],x) { sets.join(w[0],w[1]) }
         }
         // (a closed curve's ends, one point)
         if let (Some(&a),Some(&b)) = (list.first(),list.last()) { if distance(marks[a].p,marks[b].p) <= snap { sets.join(a,b) } }
@@ -945,16 +973,18 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
         let ends = |pi: usize| { let [a,b] = pieces[pi].v; [a.min(b),a.max(b)] };
         let mut sides: BTreeMap<[usize;2],Vec<usize>> = BTreeMap::new();
         for pi in (0..pieces.len()).filter(|&pi| of_side(pi)) { sides.entry(ends(pi)).or_default().push(pi) }
-        let along_side = |pi: usize| sides.get(&ends(pi)).is_some_and(|l| l.iter().any(|&si| {
+        // (whether one piece runs within the tolerance along another of the same two ends)
+        let beside = |pi: usize,si: usize| {
             let (p,s) = (pieces[pi],pieces[si]);
             let (mp,ms) = (&meetings[p.m],&meetings[s.m]);
             ALONG_SIDE.iter().all(|&h| {
                 let t = p.t[0]+(p.t[1]-p.t[0])*h;
                 let g = if p.v[0] == s.v[0] { h } else { 1.-h };
                 let (r,d) = foot(&ms.curve,s.t,s.t[0]+(s.t[1]-s.t[0])*g,mp.curve.point(t));
-                d <= snap && agree(mp,t,ms,r,candidates,snap)
+                d <= snap && agree(mp,t,ms,r,candidates,snap) || d <= tol && between(mp,t,ms,r,candidates,tol)
             })
-        }));
+        };
+        let along_side = |pi: usize| sides.get(&ends(pi)).is_some_and(|l| l.iter().any(|&si| beside(pi,si)));
         for (pi,p) in pieces.iter().enumerate() {
             let mt = &meetings[p.m];
             let holding: Vec<usize> = present[pi].iter().filter(|x| x.1 == fi).map(|x| x.0).collect();
@@ -985,6 +1015,39 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
             *list = keyed.into_iter().map(|x| x.1).collect();
         }
         let twin = |h: usize| h^1;
+        // **two cuts running as one between the same two vertices hold a sliver between them**
+        // (#1121): where a wall leaves the face posed at the roll's end its cut of a third face and
+        // that face's are tangent, and between the rim and the end of the one run on past it, 6e-5,
+        // they lay within the tolerance of each other. Ordered by their own ways at each end they
+        // came one way round at the first and the other at the second, and the cells to either side
+        // of them were walked as one. They leave the second in the order they leave the first, and
+        // what is between them is a cell, read as the shell closes
+        let mut twos: BTreeMap<[usize;2],Vec<usize>> = BTreeMap::new();
+        for h in (0..halves.len()).step_by(2) {
+            let pi = halves[h].piece;
+            if pieces[pi].v[0] != pieces[pi].v[1] && !of_side(pi) { twos.entry(ends(pi)).or_default().push(h) }
+        }
+        let mut slivers: Vec<[usize;2]> = Vec::new();
+        for (v,list) in &twos {
+            for (k,&a) in list.iter().enumerate() {
+                for &b in &list[k+1..] {
+                    if !beside(halves[a].piece,halves[b].piece) { continue }
+                    let leaving = |h: usize,v: usize| if halves[h].from == v { h } else { twin(h) };
+                    let at = |out: &BTreeMap<usize,Vec<usize>>,h: usize| out[&halves[h].from].iter().position(|&x| x == h).unwrap();
+                    // (whether `h` is next after `g` round the vertex both leave)
+                    let after = |out: &BTreeMap<usize,Vec<usize>>,g: usize,h: usize| (at(out,g)+1)%out[&halves[g].from].len() == at(out,h);
+                    let (a0,b0,a1,b1) = (leaving(a,v[0]),leaving(b,v[0]),leaving(a,v[1]),leaving(b,v[1]));
+                    let (ab0,ba0,ab1,ba1) = (after(&out,a0,b0),after(&out,b0,a0),after(&out,a1,b1),after(&out,b1,a1));
+                    if !(ab0 || ba0) || !(ab1 || ba1) { continue }
+                    // (between them on the left of the one leaving first)
+                    if !(ab0 && ba1 || ba0 && ab1) {
+                        let (i,j) = (at(&out,a1),at(&out,b1));
+                        out.get_mut(&v[1]).unwrap().swap(i,j);
+                    }
+                    slivers.push([a,b]);
+                }
+            }
+        }
         // each half's next: at its end, the half leaving there just clockwise of its twin
         let next = |h: usize| -> usize {
             let list = &out[&halves[h].to];
@@ -1012,6 +1075,9 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
                 .flat_map(|h| halves[h].pts[..halves[h].pts.len()-1].iter().copied()).collect()
         };
         let rings_c: Vec<Vec<Uv>> = cycles.iter().map(|c| ring(c)).collect();
+        // (a sliver between two cuts running as one: walked along the one and back along the other)
+        let sliver: Vec<bool> = cycles.iter().map(|c| matches!(c[..],[g,h] if slivers.iter().any(|&[a,b]|
+            [a,b] == [g&!1,h&!1] || [b,a] == [g&!1,h&!1]))).collect();
         let areas: Vec<f64> = rings_c.iter().map(|r| area(r)).collect();
         // (the connected parts of the face's graph, by vertex)
         let mut parts = Sets((0..halves.len()).collect());
@@ -1024,10 +1090,10 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
         // (a cycle enclosing nothing, a piece hanging into a cell walked both ways, is no cell)
         let least = 1e-12*domains[fi]*domains[fi];
         for c in 0..cycles.len() {
-            if areas[c] > least { cell_of_cycle[c] = Some(cells.len()); cells.push((vec![c],None)) }
+            if areas[c] > least || sliver[c] { cell_of_cycle[c] = Some(cells.len()); cells.push((vec![c],None)) }
         }
         for c in 0..cycles.len() {
-            if areas[c] > least { continue }
+            if areas[c] > least || sliver[c] { continue }
             let h = cycles[c][0];
             let pts = &halves[h].pts;
             let probe = if pts.len() > 2 { pts[pts.len()/2] } else { [0.5*(pts[0][0]+pts[1][0]),0.5*(pts[0][1]+pts[1][1])] };
@@ -1061,6 +1127,7 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
         let mut parted: Vec<(Uv,Uv)> = Vec::new();
         let mut either: Vec<(usize,Option<bool>)> = Vec::new();
         for (ci,cell) in cells.iter_mut().enumerate() {
+            if cell.0.iter().any(|&c| sliver[c]) { continue }
             let polys: Vec<Vec<Uv>> = cell.0.iter().map(|&c| rings_c[c].clone()).collect();
             let points = inner_points(&polys);
             let mut said: Option<(V,Option<bool>)> = None;
@@ -1109,6 +1176,10 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
             }
         }
         let cell_of: Vec<Option<usize>> = (0..halves.len()).map(|h| cell_of_cycle[cycle_of[h]]).collect();
+        for c in (0..cycles.len()).filter(|&c| sliver[c]) {
+            let beyond = cycles[c].iter().find_map(|&h| cells[cell_of[twin(h)]?].1);
+            if let (Some(ci),Some(_)) = (cell_of_cycle[c],beyond) { either.push((ci,beyond)) }
+        }
         Ok(Arranged {halves,cell_of,cells,uses,out,parted,either})
     });
     let mut arranged: Vec<Arranged> = arranged.into_iter().collect::<Result<_,_>>()?;
@@ -1192,13 +1263,15 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
         if b.len() != 2 {
             let witnesses = present[pi].iter().map(|&(u,fi)| {
                 let a = &arranged[fi];
-                let h = a.halves.iter().position(|x| x.piece == pi && x.forward).unwrap();
-                let side = |i: usize| match a.cell_of[i] {
-                    None => "outside",
-                    Some(c) => if a.cells[c].1.is_some() { "kept" } else { "buried" },
+                // (one given to the face's own side has no half on it)
+                let h = a.halves.iter().position(|x| x.piece == pi && x.forward);
+                let side = |over: bool| match h.map(|h| a.cell_of[h^usize::from(over)]) {
+                    None => "its side's",
+                    Some(None) => "outside",
+                    Some(Some(c)) => if a.cells[c].1.is_some() { "kept" } else { "buried" },
                 };
                 let m = &meetings[p.m];
-                format!("{:?} at {:?} left {} right {}",faces[fi],m.uv(u,0.5*(p.t[0]+p.t[1]),candidates),side(h),side(h^1))
+                format!("{:?} at {:?} left {} right {}",faces[fi],m.uv(u,0.5*(p.t[0]+p.t[1]),candidates),side(false),side(true))
             }).collect::<Vec<_>>().join(", ");
             wrong.push(refused(format!("arranged: a piece of {} over {:?} bounds {} kept face{} ({}): the boundary {} there. Witnesses {witnesses}",meetings[p.m].name,p.t,b.len(),
                 if b.len() == 1 { "" } else { "s" },named(b),if b.len() == 1 { "is open" } else { "pinches" }),at));
