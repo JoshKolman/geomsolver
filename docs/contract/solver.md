@@ -132,7 +132,17 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   error is `ε p`, each correction one solve with the factorisation in hand) while ε holds it back
   more than `REFINE_TOL` of `‖g‖`; a step ε barely touches is left to the bit, nothing is added
   along the null space, so the least change stands, and a drag (`SolveOpts::document` false) is
-  never refined.
+  never refined.  A λ far under ε is past that: it does not show in `‖g‖` beside the rounding of
+  the rest, and `ε / λ` corrections would be needed.  So **a solve that creeps has its step
+  finished** (#1751; `TrustRegion::crept`, `newton::finish`): once a whole step has done what its
+  model said and left more than `CREEP` of the error, the next is taken on by conjugate gradients
+  on `J p ≈ −r`, the factorisation in hand their preconditioner, measured on the residual.
+  `meshing_problem.sv`, λ about ε/800, was taken 4% of the way a step and stopped at the iteration
+  limit, `UNSOLVED` with every row reading as holding
+  (`meshing_problem::the_drawing_opens_solved`).  A solve that does not creep is left alone, on
+  purpose: a seed's near-singular column can put ε over every other column's scale, and ε is then
+  the damping that keeps the first step in its linear reach
+  (`meshing_problem::a_damped_first_step_is_not_finished`, `sheet/hook.sv`).
 - **A dense column is factored last** (#440, `sparse::order`).  `Ata` orders JᵀJ by reverse
   Cuthill–McKee, which on a column touching most of the others (one unknown every instance
   reads: a free margin, a pitch) puts all it touches in one level and interleaves every instance

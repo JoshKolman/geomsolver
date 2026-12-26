@@ -2029,6 +2029,11 @@ impl System {
         self.ata.as_mut().unwrap()
     }
 
+    /// JᵀJ as `ata_mut` last left it factored, where it has.
+    pub(crate) fn ata(&self) -> Option<&Ata> {
+        self.ata.as_ref()
+    }
+
     pub(crate) fn csr_values(&self) -> &[f64] {
         &self.csr_data
     }
