@@ -125,15 +125,17 @@ ball's pipe is read off its spine instead, exactly.
 * **A stretch that begins on a break is held to its side of it** (`Blend::stretches`): rounded outward
   past a knot it encloses both sides' rates however short it is.
 
-**Beside a patch the foot is read by what is proved of the patch there** (`nearest::Whole::beside`), each
-of 256 cells of `u` by itself, when a point is first read beside it, at distances from a hundred-thousandth
-of the patch's size to a hundred-millionth. Every place of the patch within `2r` of the cell lies with it in
-one box of parameters over which the squared distance is a bowl from every point within `r`, or in another
-such box, kept with the cell and read by its own descent; so a foot nearer than `r` is the nearest, or the
-least of those is. What closes neither way — a stretch about a fold, a crease — is left out, and a foot
-there is searched for over the whole patch
-(`blend_feet::a_point_between_two_near_arms_is_read_on_the_nearer`). No distance seen to be safe stands in
-for the proof.
+**What a search encloses is kept with the patch** (`nearest::Tiles`, `blend::Sections`, `Arcs`, `Stretch`),
+since none of it is of the point sought from: a part halved for one point serves every point beside it, and
+a section's edges enclosed over a stretch of `u` serve every place the carry takes them. Kept or enclosed
+again the numbers are the same, so a foot never depends on what was asked before, and there is a bound on
+how much one patch keeps. The section and its carry are halved together, whichever runs the wider in space
+(`Blend::near`): a short section carried far nearly along itself is a strip its coarse boxes all slant
+across, and ten thousand points beside one each enclosed a hundred and thirty of them afresh.
+
+* Beside a fold, and between two sheets a hair apart, the search goes on until every part is told from the
+  nearest, as anywhere (`blend_feet::a_point_between_two_near_arms_is_read_on_the_nearer`); no distance
+  seen to be safe stands in for that.
 
 **A foot carried on from a hint is the hint's, not the nearest** (`Surface::inverse_near`): a point within a
 millionth of the patch's size of it is an edge's point on the face, and where the patch passes through itself

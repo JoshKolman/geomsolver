@@ -1553,7 +1553,7 @@ impl Enclosed<2> for Blend {
     fn enclose(&self,[u,v]: [[f64;2];2]) -> Patch<2> {
         let over = |t: [f64;2]| (Iv::point(t[0])+iv(u)*(Iv::point(t[1])-Iv::point(t[0]))).bounds();
         let (Some(ta),Some(tb)) = (over(self.ta),over(self.tb)) else { return Patch::ANY };
-        self.enclosed_over([ta,tb],v)
+        self.enclosed_by([self.a.enclose([ta]),self.b.enclose([tb])],v)
     }
 }
 
@@ -1563,12 +1563,10 @@ impl Enclosed<2> for Blend {
 pub(crate) struct Cell(pub(crate) usize,pub(crate) [f64;2],pub(crate) I3);
 
 impl Blend {
-    /// Its point and rates with its edges over the stretches `over` of their own parameters, and `v`
-    /// over `v`.
-    fn enclosed_over(&self,over: [[f64;2];2],v: [f64;2]) -> Patch<2> {
+    /// Its point and rates between its edges as they are enclosed, `v` over `v`.
+    fn enclosed_by(&self,[a,b]: [Patch<1>;2],v: [f64;2]) -> Patch<2> {
         let vv = iv(v);
         let [da,db] = [self.ta,self.tb].map(|t| Iv::point(t[1])-Iv::point(t[0]));
-        let (a,b) = (self.a.enclose([over[0]]),self.b.enclose([over[1]]));
         let one = Iv::point(1.);
         // the point between the sections' **read from a point between them** (#1002): `(1 − v) A +
         // v B` over a stretch of `v` is as wide as `A` and `B` stand far from where they are read
@@ -1588,7 +1586,7 @@ impl Blend {
     /// between them too: a break of an edge is read back through `u` to a rounding, and a stretch
     /// that begins on one, rounded outward past it, encloses the rates on both its sides however
     /// short it is. What is left out is a last bit of the parameter, inside what a point is read to.
-    fn stretches(&self,u: [f64;2]) -> [[f64;2];2] {
+    pub(crate) fn stretches(&self,u: [f64;2]) -> [[f64;2];2] {
         let edge = |c: &Curve,t: [f64;2]| {
             let [a,b] = u.map(|u| t[0]+u*(t[1]-t[0]));
             let (lo,hi) = (a.min(b),a.max(b));
@@ -1601,7 +1599,7 @@ impl Blend {
         [edge(&self.a,self.ta),edge(&self.b,self.tb)]
     }
     /// Its point and rates over a box between two of its breaks (`stretches`).
-    pub(crate) fn enclosed_between(&self,[u,v]: [[f64;2];2]) -> Patch<2> { self.enclosed_over(self.stretches(u),v) }
+    pub(crate) fn enclosed_between(&self,[u,v]: [[f64;2];2]) -> Patch<2> { self.enclosed_by(self.edges_over(u),v) }
     /// **Its sections boxed, uncarried**: over each of `CELLS` parts of each of the stretches of `u`
     /// `between` its breaks, a box both sections lie in, and so every point between them.
     pub(crate) fn cells(&self,between: &[[f64;2]]) -> Vec<Cell> {
@@ -1623,12 +1621,8 @@ impl Blend {
     /// and `2 ω × carry_v(P_v) + ω × (ω × (S − c))` (`P_vv` nought, the advance even).
     pub(crate) fn second_over(&self,[u,v]: [[f64;2];2]) -> Option<[I3;3]> {
         let (vv,one) = (iv(v),Iv::point(1.));
-        let edge = |c: &Curve,t: [f64;2],over: [f64;2]| -> Option<(Patch<1>,I3,Iv)> {
-            let e = c.enclose([over]);
-            Some((e,curve_second(c,over,&e)?,Iv::point(t[1])-Iv::point(t[0])))
-        };
-        let [ta,tb] = self.stretches(u);
-        let ((a,aa,da),(b,bb,db)) = (edge(&self.a,self.ta,ta)?,edge(&self.b,self.tb,tb)?);
+        let ([a,b],[aa,bb]) = (self.edges_over(u),self.edges_bent(u)?);
+        let [da,db] = [self.ta,self.tb].map(|t| Iv::point(t[1])-Iv::point(t[0]));
         let puu = add3(scale3(aa,da*da*(one-vv)),scale3(bb,db*db*vv));
         let pu = add3(scale3(a.d[0],da*(one-vv)),scale3(b.d[0],db*vv));
         let puv = sub3(scale3(b.d[0],db),scale3(a.d[0],da));
@@ -1858,6 +1852,10 @@ impl<'a> Carried<'a> {
         let turn = match *carry { Carry::Line {..} => (Iv::point(0.),Iv::point(1.)),Carry::Screw {angle,..} => (v*Iv::point(angle)).sin_cos() };
         Carried {carry,v,turn}
     }
+    /// Its turn's sine and cosine.
+    pub(crate) fn turn(&self) -> (Iv,Iv) { self.turn }
+    /// The carry read at `v`, its turn's sine and cosine read before.
+    pub(crate) fn turned(carry: &'a Carry,v: Iv,turn: (Iv,Iv)) -> Carried<'a> { Carried {carry,v,turn} }
     /// `p` carried to `v`.
     pub(crate) fn at(&self,p: I3) -> I3 {
         match *self.carry {
