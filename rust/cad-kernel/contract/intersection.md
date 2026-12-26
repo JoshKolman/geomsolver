@@ -137,8 +137,7 @@ from it, one branch gave up its end to that seed, and the cells either side were
 either surface's curvature jumps** (`ssi::fitted`, `Surface::curvature_seams`): a net's knots, or a
 swept curve's, of multiplicity its degree less one or more. The meeting turns its curvature at once
 there, which no cubic of two continuous derivatives follows but by halving without end; the pieces
-join at the crossing's own point, a knot of the degree's multiplicity. Of the two, the fit with fewer
-gaps off the surfaces is the curve. A well's transom of splines and lines met by its side wall was
+join at the crossing's own point, a knot of the degree's multiplicity. A well's transom of splines and lines met by its side wall was
 left 7.7e-6 off the transom over two fifths of its length, at a tolerance of 5.6e-8.
 
 **A sheet's offset, and the pipe about a curve, have a seam at a knot of multiplicity one less**
@@ -146,6 +145,19 @@ left 7.7e-6 off the transom over two fifths of its length, at a tolerance of 5.6
 sheet's offset turns its curvature at once at every simple knot. The Benchy's well, its hull's offset
 cut by its deck, was left 9.3e-7 off at such a knot, over ten of its body's tolerances, and the
 edge said nothing of it. An affine image's seams are its preimage's.
+
+## A trace no cubic is fitted to is given as itself, never as its nearest miss
+
+**Gate:** `brep::a_trace_no_cubic_follows_is_given_as_itself`,
+`brep::a_meeting_ending_at_a_touch_off_its_surface_says_how_far`.
+
+**A fit is offered only where it stands on both surfaces between its points** (`ssi::fitted`, #880),
+to the trace's own four tolerances; where neither one cubic nor the pieces between the curvature seams
+do, the trace is the curve, on both to rounding wherever it is read. The nearest of the fits was given
+in its place and nothing told its caller: a foot's was 5.4e-6 off, two walls' 2.1e-3, and one looped
+17 mm away from its trace, each of an edge that said it stood on its faces. **Beside a point of the
+trace that itself stands off a surface** — a touch it was carried to, a few tolerances off (#711) — a
+fit is held to no less than that: it passes through the point, and none is nearer there.
 
 ## A near-contact the unseen search cannot resolve off either face is clear, not refused
 
