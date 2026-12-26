@@ -375,12 +375,11 @@ interface Elbow {
 component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Length,
                  punch: Length, die: Length, of: Stock, side: Angle = 0deg, bent: Int = 1) {
   low := if(on.down == 1, of.t, 0mm)            // how far the inside face is behind the drawn one
-  // the bend cut across: u the way it leaves the fold, v off its inside face, drawn as if it began
-  // at the fold, which is `on.long / 2` further on than it does
+  // the bend cut across where it begins: u the way it leaves the fold, v off its inside face
   across := plane(u: on.out, v: hint(dir: on.axle, turn: 90deg, about: on.out))
   construction off := line(on.upright.origin, on.axle.p1)
   across.v parallel(sense: same) off
-  on.fold.p1 level(on.out) across.origin
+  on.fold.p1 distance(-on.long / 2, along: on.out) across.origin
   in across {
     s := point hint((0, low))
     across.origin level(across.u) s
@@ -476,8 +475,8 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     p in std.solids.Through(face(h1, h2, j, -> close))
   })
   when bent == 1 {
-    here := rib at(along: on.out) -on.long / 2
-    gone := hole at(along: on.out) -on.long / 2
+    here := solid(rib)
+    gone := solid(hole)
     construction whole := solid(blank)
     here union whole
     whole.here round(r: die) whole
