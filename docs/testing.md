@@ -199,6 +199,8 @@ A law held over the library's documents does the same: `spelling::`'s three read
 that are not heavy in the fast tier (`guarantees::sampled`), a few seconds each, and every one in the
 slow tier.  `guarantees::a_drag_let_go_is_kept_or_said_not_to_be` drags six points of each of them
 there, and every point in the slow tier.
+`dragged_parts::a_line_taken_out_leaves_a_drawing_that_drags` takes three lines in turn out of each
+of them there, and up to twenty-four of every document in the slow tier.
 
 **A gate the contract names stays in the fast tier.**  A rule in `docs/contract/` held by a test
 it names is held on every push; demoting that test would leave the rule unheld until the next

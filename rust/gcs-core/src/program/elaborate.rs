@@ -164,11 +164,12 @@ pub(super) fn elaborate_in(
             cx.sk.plane_names.insert(f.i() as u32, said.clone());
         }
     }
-    // a development's laid rails, curves over what the geometry built (#645)
-    super::developed::developments(&mut cx, &expansion.developed, &flat.body);
     super::developed::panels(&mut cx, &expansion.panels);
     station_reads(&mut cx, &flat);
     let (drawn, kept_off) = memberships(&mut cx, &flat, &deferred)?;
+    // a development's laid rails, curves over what the geometry built, once the plane it is laid
+    // in is known (#645)
+    super::developed::developments(&mut cx, &expansion.developed, &flat.body);
     // and each band's term at its probe (#645)
     super::developed::sheets(&mut cx, &expansion.sheets);
     // and each closed shell's inside at its probe (#953)
@@ -1299,9 +1300,12 @@ fn expressions(cx: &mut Elab<'_>, flat: &Flat<'_>, on_followed: &[usize]) {
 
     // a curve written over a number its drawn instance left unknown reads that unknown as a
     // column, and only the expression graph allocates one — when a dimension of the drawing
-    // reads it.  One nothing reads would leave the curve a column short
+    // reads it.  One nothing reads would leave the curve a column short: it is said, and held where
+    // it was seeded, for the page solves and draws a drawing that says something wrong
+    let mut unread: BTreeSet<String> = BTreeSet::new();
     for (i, cv) in sk.curves.iter().enumerate() {
         for n in cv.unknowns.iter().filter(|n| sk.free_number(n).is_none()) {
+            unread.insert(n.clone());
             let site = map.site_of(EntRef::new(EntKind::Curve, i));
             diags.push(Diag::new(
                 Code::E103,
@@ -1313,6 +1317,12 @@ fn expressions(cx: &mut Elab<'_>, flat: &Flat<'_>, on_followed: &[usize]) {
                 ),
             ));
         }
+    }
+    unread.retain(|n| !sk.free_vars.contains_key(n));
+    for n in unread {
+        let seed = sk.declared.get(&n).and_then(|d| d.seed).unwrap_or(0.0);
+        let p = expr::bind_free(sk, &n, seed);
+        sk.params[p as usize].fixed = true;
     }
 }
 

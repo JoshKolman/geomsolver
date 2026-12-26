@@ -29,6 +29,8 @@ pub struct Renumbering {
     ents: [Option<Vec<Option<u32>>>; KINDS],
     /// Source constraint id → destination id.
     constraints: BTreeMap<u32, u32>,
+    /// Source tangency's derivative (`Sketch::duals`) → destination's.
+    duals: Vec<Option<usize>>,
     /// (source, destination) for every entity the walk made, in the order it made them: a plane
     /// it stood the source's on (`graft_onto`), and that plane's origin, are mapped but not made.
     made: Vec<(EntRef, EntRef)>,
@@ -37,7 +39,7 @@ pub struct Renumbering {
 impl Renumbering {
     fn new() -> Renumbering {
         Renumbering { ents: std::array::from_fn(|_| None), constraints: BTreeMap::new(),
-                      made: Vec::new() }
+                      duals: Vec::new(), made: Vec::new() }
     }
 
     /// The walk has reached `kind`, of which the source has `n`: nothing of it has come yet.
@@ -228,6 +230,15 @@ pub fn graft_onto(dst: &mut Sketch, src: &Sketch, offset: (f64, f64)) -> Renumbe
     Walk::new(dst, src, &|_| true, &[], Landing::Onto { offset }).run()
 }
 
+/// Whether `e` comes along with a walk that has made every kind but the curves traced in space,
+/// which come where all they are written over does.
+fn comes(sk: &Sketch, keep: &dyn Fn(EntRef) -> bool, r: &Renumbering, e: EntRef) -> bool {
+    match e.kind {
+        EntKind::Traced => keep(e) && sk.children(e).into_iter().all(|c| comes(sk, keep, r, c)),
+        _ => r.ent(e).is_some(),
+    }
+}
+
 /// The walk: one pass per kind, in the order each kind's references need — a kind is made after
 /// every kind it may name — and then everything that names entities: roles, duals, the
 /// constraints, rates, held numbers, twins, root choices, turns, mirrors and pictures.
@@ -237,6 +248,10 @@ struct Walk<'a> {
     keep: &'a dyn Fn(EntRef) -> bool,
     drop: &'a [u32],
     landing: Landing,
+    /// Whether what is kept is closed under what it is made of and what is stated of it
+    /// (`Part::around_all`): a piece of the same drawing, where what a followed curve was lowered
+    /// to still says what it said.
+    whole: bool,
     r: Renumbering,
     /// Each source plane that is one of the destination's (`graft_onto`).
     reuse: Vec<Option<usize>>,
@@ -246,7 +261,7 @@ impl<'a> Walk<'a> {
     fn new(dst: &'a mut Sketch, src: &'a Sketch, keep: &'a dyn Fn(EntRef) -> bool,
            drop: &'a [u32], landing: Landing) -> Walk<'a> {
         let reuse = vec![None; src.frames.len()];
-        Walk { dst, src, keep, drop, landing, r: Renumbering::new(), reuse }
+        Walk { dst, src, keep, drop, landing, whole: false, r: Renumbering::new(), reuse }
     }
 
     fn run(mut self) -> Renumbering {
@@ -269,6 +284,7 @@ impl<'a> Walk<'a> {
         // traced bodies before the solids: a face family's section may be one's edge (a sheet's row
         // at the number it runs over)
         self.traced();
+        self.developments();
         self.solids();
         self.surfaces();
         self.envelopes();
@@ -288,6 +304,7 @@ impl<'a> Walk<'a> {
         self.choices();
         self.turns_and_mirrors();
         self.pictures();
+        self.r.duals = duals;
         // every owner's rows, from the fields the walk copied: those no constructor derived as it
         // copied (a round's, a development's) and any a later field changed
         self.dst.derive_all();
@@ -310,6 +327,12 @@ impl<'a> Walk<'a> {
         // lacks
         for (name, m) in &src.materials {
             dst.materials.entry(name.clone()).or_insert_with(|| m.clone());
+        }
+        // what each unknown was declared as, which a row's text over it is worked out by
+        // (`p distance(v + 0mm) q`): without it the text comes to nothing and its row keeps the
+        // last number, holding what the drawing leaves free
+        if self.whole {
+            dst.declared = src.declared.clone();
         }
         // a face family's running numbers, before any contact pinned to one is added (#243 L1)
         for (name, h) in &src.held {
@@ -629,9 +652,18 @@ impl<'a> Walk<'a> {
             // a trim is minted after the curve it trims, so that curve's place is already known
             let Some(moved) = cv.remapped(&|e| r.ent(e)) else { continue };
             let def = &src.curve_defs[cv.def as usize];
+            // a rail laid flat is read off its panel: it goes where the panel's rails and its home
+            // do, which are named again once every kind they may be is made (`developments`)
+            if let crate::model::CurveBody::Developed(dev) = &def.body {
+                if !dev.stands_on().all(|e| comes(src, self.keep, r, e)) {
+                    continue;
+                }
+            }
             // a followed point's lowering is the whole drawing's (#398 A): it travels unlowered,
-            // as drawn, until the document it lands in is elaborated again
-            let lowered = matches!(def.body, crate::model::CurveBody::Followed(Some(_)));
+            // as drawn, until the document it lands in is elaborated again — but in a drag's part,
+            // which holds every row it was lowered from and is solved as it is
+            let kept = self.whole && moved.pose.len() == cv.pose.len();
+            let lowered = matches!(def.body, crate::model::CurveBody::Followed(Some(_))) && !kept;
             let def = match lowered {
                 true => crate::model::CurveDef {
                     name: format!("followed:{}", def.param),
@@ -646,7 +678,7 @@ impl<'a> Walk<'a> {
             // a spline that came with fewer control points than it had is not the tool this profile was
             // built over (#70): the profile's columns are its, so it stays behind
             // and one cut by a followed point holds what that was lowered to, which stays behind
-            if src.curve_through_followed(i) && !src.curve_followed(i) {
+            if src.curve_through_followed(i) && !src.curve_followed(i) && !self.whole {
                 continue;
             }
             if matches!(def.body, crate::model::CurveBody::Envelope(_)) {
@@ -655,7 +687,10 @@ impl<'a> Walk<'a> {
                     continue;
                 }
             }
-            let at = match dst.curve_defs.iter().position(|d| d.name == def.name) {
+            // a laid rail's names its own panel, so it is no other curve's, whatever its name
+            let shared = !matches!(def.body, crate::model::CurveBody::Developed(_));
+            let named = dst.curve_defs.iter().position(|d| shared && d.name == def.name);
+            let at = match named {
                 Some(k) => k,
                 None => {
                     dst.curve_defs.push(def);
@@ -738,6 +773,20 @@ impl<'a> Walk<'a> {
         let src = self.src;
         self.carry(EntKind::Envelope, &src.envelopes, |sk| &mut sk.envelopes,
                    crate::model::EnvelopeE::remapped);
+    }
+
+    /// Each laid rail's panel and home, by where they went (`curves` kept it where they did): last
+    /// of the kinds a rail may be, a curve traced in space.
+    fn developments(&mut self) {
+        let (src, dst, r) = (self.src, &mut *self.dst, &self.r);
+        for (i, cv) in src.curves.iter().enumerate() {
+            let crate::model::CurveBody::Developed(dev) = &src.curve_defs[cv.def as usize].body
+                else { continue };
+            let Some(ni) = r.ent(EntRef::new(EntKind::Curve, i)) else { continue };
+            let Some(dev) = dev.remapped(&|e| r.ent(e)) else { continue };
+            let at = dst.curves[ni.i()].def as usize;
+            dst.curve_defs[at].body = crate::model::CurveBody::Developed(dev);
+        }
     }
 
     /// A traced body may be traced over one before it, so the table fills as it goes.
@@ -1041,6 +1090,73 @@ pub struct Part {
     r: Renumbering,
 }
 
+/// Whether `e` is worked out from other geometry as the drawing stands, by a definition or a
+/// motion rather than by the numbers of the points it is drawn between.
+fn worked_out(e: EntRef) -> bool {
+    matches!(e.kind, EntKind::Curve | EntKind::Traced | EntKind::Motion | EntKind::Surface
+        | EntKind::Envelope | EntKind::Meshing | EntKind::Solid | EntKind::Face)
+}
+
+/// **What each thing of a drawing is made of**, as a part must count it: its children, and what a
+/// curve reads besides them — the panel and the home a laid rail is laid from (#645), and the
+/// entities a curve's pose is read off, which for a followed point are all the drawing moves with
+/// it (#398 A).
+struct Made {
+    /// The entity whose number each unknown of a body followed in space is.
+    owner: BTreeMap<u32, EntRef>,
+}
+
+impl Made {
+    fn of(sk: &Sketch) -> Made {
+        let mut owner = BTreeMap::new();
+        if sk.traced.iter().any(|t| !t.pose.is_empty()) {
+            for e in sk.primitives() {
+                for p in sk.own_params(e) {
+                    owner.insert(p, e);
+                }
+            }
+            for l in &sk.lifts {
+                owner.extend(l.x.iter().map(|&p| (p, EntRef::point(l.point as usize))));
+            }
+        }
+        Made { owner }
+    }
+
+    fn over(&self, sk: &Sketch, e: EntRef) -> Vec<EntRef> {
+        let mut out = sk.children(e);
+        match e.kind {
+            EntKind::Curve => {
+                let cv = &sk.curves[e.i()];
+                if let crate::model::CurveBody::Developed(d) = &sk.curve_defs[cv.def as usize].body {
+                    out.extend(d.stands_on());
+                }
+                out.extend(cv.pose.iter().map(|&(e, _)| e));
+            }
+            EntKind::Traced => {
+                out.extend(sk.traced[e.i()].pose.iter().filter_map(|p| self.owner.get(p).copied()));
+            }
+            _ => {}
+        }
+        out
+    }
+
+    /// Whether `all` holds of everything `e` is worked out from.
+    fn every_leaf(&self, sk: &Sketch, e: EntRef, all: &dyn Fn(EntRef) -> bool) -> bool {
+        let (mut queue, mut seen) = (vec![e], BTreeSet::from([e]));
+        while let Some(e) = queue.pop() {
+            for c in self.over(sk, e) {
+                if !worked_out(c) && !(all(c) && sk.children(c).into_iter().all(all)) {
+                    return false;
+                }
+                if worked_out(c) && seen.insert(c) {
+                    queue.push(c);
+                }
+            }
+        }
+        true
+    }
+}
+
 impl Part {
     /// The part around `seed`.  A fixed entity is a wall: it comes along (a constraint naming
     /// it must keep all of its entities) but nothing is reached through it.
@@ -1062,6 +1178,7 @@ impl Part {
                 parents[c.i()].push(e);
             }
         }
+        let made = Made::of(sk);
         // Which constraints name an entity, and — because two dimensions written in terms of the
         // same free variable share an unknown, and two contacts pinned to one name own one, which
         // is as real a tie as a shared point — which of them read each unknown the document names.
@@ -1072,6 +1189,10 @@ impl Part {
             c.free.map(|f| f.param).into_iter()
                 .chain(places.filter(|p| unknowns.contains(p)))
                 .collect()
+        };
+        // what a statement names, the curve a bound is held all along among it (§9.6)
+        let names = |c: &Constraint| -> Vec<EntRef> {
+            c.entities().into_iter().chain(c.ranged.iter().flat_map(|r| [r.point, r.on])).collect()
         };
         let mut named: BTreeMap<EntRef, Vec<usize>> = BTreeMap::new();
         let mut by_free: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
@@ -1093,7 +1214,7 @@ impl Part {
             if !c.states_rows() && !(least && c.bound.is_some() && !c.claim) {
                 continue;
             }
-            for e in c.entities() {
+            for e in names(c) {
                 named.entry(e).or_default().push(ci);
             }
             for f in reads(c) {
@@ -1113,9 +1234,23 @@ impl Part {
             turned.entry(m.copy).or_default().push(m.rep);
             turned.entry(m.rep).or_default().push(m.copy);
         }
+        // what a statement holds to through something worked out from other geometry — a rail laid
+        // flat, a curve traced from the drawing as it moves, an envelope — moves with that
+        // geometry: each such thing by what it is made of, all the way down
+        let mut stood_on: BTreeMap<EntRef, Vec<EntRef>> = BTreeMap::new();
+        let mut down: Vec<EntRef> = named.keys().copied().filter(|&e| worked_out(e)).collect();
+        let mut seen: BTreeSet<EntRef> = down.iter().copied().collect();
+        while let Some(e) = down.pop() {
+            for c in made.over(sk, e) {
+                stood_on.entry(c).or_default().push(e);
+                if worked_out(c) && seen.insert(c) {
+                    down.push(c);
+                }
+            }
+        }
         let idle = sk.idle_places();
         // a plane is a wall when it cannot move: its axes held as well as where it stands
-        let wall = |e: EntRef| match e.kind {
+        let own_wall = |e: EntRef| match e.kind {
             EntKind::Frame => sk.plane_fixed(e.i()),
             // a plane's origin is held at its own (0, 0) and stands wherever the plane does: what
             // is tied to it moves with a plane that moves
@@ -1125,6 +1260,9 @@ impl Part {
             _ => sk.entity_params(e).iter()
                 .all(|p| sk.params[*p as usize].fixed || idle.contains(p)),
         };
+        // and what is worked out from other geometry is one when all of that is
+        let wall = |e: EntRef| own_wall(e)
+            && (!worked_out(e) || made.every_leaf(sk, e, &own_wall));
         let mut keep: BTreeSet<EntRef> = BTreeSet::new();
         let mut followed: BTreeSet<u32> = BTreeSet::new();
         let mut queue = seeds.to_vec();
@@ -1134,7 +1272,7 @@ impl Part {
         let mut open = |f: u32, next: &mut Vec<EntRef>| {
             if followed.insert(f) {
                 for &cj in by_free.get(&f).map(|v| v.as_slice()).unwrap_or(&[]) {
-                    next.extend(sk.constraints[cj].entities());
+                    next.extend(names(&sk.constraints[cj]));
                 }
                 next.extend(curves_by_free.get(&f).map(|v| v.as_slice()).unwrap_or(&[]));
             }
@@ -1153,12 +1291,12 @@ impl Part {
             if wall(e) {
                 // a held entity is followed no further, but it is rebuilt over what it is made of
                 // — a held spline over its control points (#134) — and those are held with it, so
-                // they stop here in turn, each with its plane.  A plane's own are kept below.  A
-                // body traced in space owns no parameter and is read over what its component was
-                // given, so a station standing on one keeps that too (#363 S1).
-                let made_of = !sk.entity_params(e).is_empty() || e.kind == EntKind::Traced;
+                // they stop here in turn, each with its plane.  A plane's own are kept below.
+                // What is worked out from other geometry may own no parameter and is read over all
+                // that, so a station standing on one keeps it too (#363 S1).
+                let made_of = !sk.entity_params(e).is_empty() || worked_out(e);
                 if e.kind != EntKind::Frame && made_of {
-                    for c in sk.children(e) {
+                    for c in made.over(sk, e) {
                         if keep.insert(c) {
                             queue.push(c);
                         }
@@ -1166,7 +1304,8 @@ impl Part {
                 }
                 continue;
             }
-            let mut next = sk.children(e);
+            let mut next = made.over(sk, e);
+            next.extend(stood_on.get(&e).into_iter().flatten().copied());
             if e.kind == EntKind::Point {
                 next.extend(parents[e.i()].iter().copied());
             }
@@ -1177,7 +1316,7 @@ impl Part {
                 }
             }
             for &ci in named.get(&e).map(|v| v.as_slice()).unwrap_or(&[]) {
-                next.extend(sk.constraints[ci].entities());
+                next.extend(names(&sk.constraints[ci]));
                 for f in reads(&sk.constraints[ci]) {
                     open(f, &mut next);
                 }
@@ -1194,7 +1333,10 @@ impl Part {
                 keep.extend(sk.children(EntRef::frame(i)));
             }
         }
-        let (sketch, r) = rebuild(sk, &|e| keep.contains(&e), &[]);
+        let mut sketch = Sketch::new();
+        let kept = |e: EntRef| keep.contains(&e);
+        let walk = Walk { whole: true, ..Walk::new(&mut sketch, sk, &kept, &[], Landing::Fresh) };
+        let r = walk.run();
         let mut to_doc = vec![0; sketch.points.len()];
         for doc in 0..sk.points.len() {
             if let Some(p) = r.point(doc) {
@@ -1241,14 +1383,64 @@ impl Part {
                 }
             }
         }
-        // the named unknowns came along by name: the rebuild allocated the part's own for each,
-        // seeded off the number its reader carried, so the two are already in step
+        // an unknown a curve reads is a column of its rows, whether a row names it or no
+        let read: BTreeSet<String> =
+            sketch.curves.iter().flat_map(|c| c.unknowns.iter().cloned()).collect();
+        for name in read {
+            if let Some(&doc) = sk.free_vars.get(&name) {
+                let mine = crate::expr::bind_free(&mut sketch, &name, 0.0);
+                sketch.params[mine as usize].fixed = sk.params[doc as usize].fixed;
+            }
+        }
+        // the named unknowns came along by name, each the part's own: it stands where the
+        // document's does, not where it was declared to start
         for (name, &doc) in &sk.free_vars {
             if let Some(&mine) = sketch.free_vars.get(name) {
+                sketch.params[mine as usize].value = sk.params[doc as usize].value;
                 params.push((mine as usize, doc as usize));
             }
         }
-        Part { sketch, to_doc, params, r }
+        crate::expr::sync_free(&mut sketch);
+        // and how a tangency's contact moves (§6.21), which its derivative rows solve for: column
+        // by column of what it is read against, standing where the document has it
+        let here: BTreeMap<usize, usize> = params.iter().map(|&(part, doc)| (doc, part)).collect();
+        for (d, to) in sk.duals.iter().zip(&r.duals) {
+            let Some(to) = to.map(|t| &sketch.duals[t].tangent) else { continue };
+            for (&p, &doc) in &d.tangent {
+                let mine = here.get(&(p as usize)).and_then(|&p| to.get(&(p as u32)));
+                if let Some(&mine) = mine {
+                    sketch.params[mine as usize].value = sk.params[doc as usize].value;
+                    params.push((mine as usize, doc as usize));
+                }
+            }
+        }
+        let mut part = Part { sketch, to_doc, params, r };
+        part.lower_traced(sk);
+        part
+    }
+
+    /// Each point followed in space with the body the drawing's moving part was lowered to for it
+    /// (#398 F), which a rebuild leaves behind: a part holds all that part of the drawing.
+    fn lower_traced(&mut self, sk: &Sketch) {
+        if sk.traced.iter().all(|t| t.pose.is_empty()) {
+            return;
+        }
+        let here: BTreeMap<u32, u32> =
+            self.params.iter().map(|&(part, doc)| (doc as u32, part as u32)).collect();
+        for (i, t) in sk.traced.iter().enumerate().filter(|(_, t)| !t.pose.is_empty()) {
+            let Some(to) = self.r.ent(EntRef::new(EntKind::Traced, i)) else { continue };
+            let pose: Option<Vec<u32>> = t.pose.iter().map(|p| here.get(p).copied()).collect();
+            if let Some(pose) = pose {
+                let to = &mut self.sketch.traced[to.i()];
+                (to.body, to.pose) = (t.body.clone(), pose);
+            }
+        }
+    }
+
+    /// Every number of the part that is one of the document's, with which: all those the part
+    /// may move, or a frame would leave the document's where it was.
+    pub fn numbers(&self) -> &[(usize, usize)] {
+        &self.params
     }
 
     /// A document entity as the part's, if it came along.

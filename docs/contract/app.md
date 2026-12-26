@@ -100,10 +100,11 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   - A rebuild that removes nothing keeps every entity where it was, every stated constraint
     and every picture, in every document of the corpus
     (`a_rebuild_that_removes_nothing_keeps_everything`).  What a removal takes with it reaches
-    the removed entity through `Sketch::children`, or through one of the three things the walk
-    reads that `children` does not list — a face's plane, a curve's trim, a region term's set
-    probe (`what_a_removal_takes_is_what_depends_on_it`); `copy` and `Part` walk `children`
-    alone, so closing one of those is a change to `children`.
+    the removed entity through `Sketch::children`, or through one of the four things the walk
+    reads that `children` does not list — a face's plane, a curve's trim, a laid rail's panel and
+    home, a region term's set probe (`what_a_removal_takes_is_what_depends_on_it`); `copy` walks
+    `children` alone, so closing one of those is a change to `children`, and a `Part` walks
+    `graft::Made`, which lists the third (solver.md).
   - **Copying the model never mints a row** (#831): the walk copies entities and their fields —
     every field of a `Chart`, an `ArcE` and a `CircleE` named with no `..`, so a new one stops the
     build until it is decided — and each number held as the source holds it (a point held in one

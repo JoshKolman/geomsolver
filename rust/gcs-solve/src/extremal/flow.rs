@@ -118,9 +118,10 @@ impl Lagrangian {
         }
     }
 
-    /// What `write` wrote, and the rest of the constants after it.
+    /// What `write` wrote, and the rest of the constants after it.  `None` of a curve whose energy
+    /// nothing states: it has no tape, and no shape to work out.
     pub fn read(k: &[f64]) -> Option<(Lagrangian, &[f64])> {
-        let count = *k.first()? as usize;
+        let count = *k.first().filter(|n| **n >= 1.0)? as usize;
         let mut at = 1 + count;
         let mut tapes = Vec::with_capacity(count);
         for &n in k.get(1..at)? {

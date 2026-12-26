@@ -60,10 +60,10 @@ fn a_rebuild_that_removes_nothing_keeps_everything() {
 }
 
 /// What the walk reads of `e` that `Sketch::children` does not list, beside what it does: a
-/// face's plane, a curve's trim, and the probe of a set a region's term measures from.  Each is
-/// something `e` cannot be rebuilt without, so the walk drops `e` when it goes, while deletion
-/// (`without`), copying (`copy`) and a drag's part (`Part::around_all`) walk `children` alone.
-/// They are listed here so a gap is said where it is; closing one is a change to `children`.
+/// face's plane, a curve's trim, a laid rail's panel and home, and the probe of a set a region's
+/// term measures from.  Each is something `e` cannot be rebuilt without, so the walk drops `e` when
+/// it goes, while deletion (`without`) and copying (`copy`) walk `children` alone.  They are listed
+/// here so a gap is said where it is; closing one is a change to `children`.
 fn read_beyond_children(sk: &Sketch, e: EntRef) -> Vec<EntRef> {
     fn probes(t: &Target, out: &mut Vec<EntRef>) {
         if let Target::Set { probe, terms } = t {
@@ -88,6 +88,10 @@ fn read_beyond_children(sk: &Sketch, e: EntRef) -> Vec<EntRef> {
                 out.extend([EntRef::new(EntKind::Curve, t.of as usize),
                             EntRef::point(t.from as usize), EntRef::point(t.to as usize)]);
             }
+            let def = &sk.curve_defs[sk.curves[e.i()].def as usize];
+            if let gcs_core::model::CurveBody::Developed(d) = &def.body {
+                out.extend(d.stands_on());
+            }
         }
         EntKind::Solid => {
             if let SolidDef::Region { terms, .. } = &sk.solids[e.i()].def {
@@ -108,7 +112,7 @@ fn read_beyond_children(sk: &Sketch, e: EntRef) -> Vec<EntRef> {
 fn what_a_removal_takes_is_what_depends_on_it() {
     let docs = ["solid_tooth.sv", "rounds/disc.sv", "rounds/blank.sv", "wankel/wankel.sv",
                 "paths/frenet.sv", "generation/spur_mesh.sv", "spiral_bevel/meshing_problem.sv",
-                "lofts/ribbon.sv", "conrod/rod.sv"];
+                "lofts/ribbon.sv", "conrod/rod.sv", "developable/offset_adapter.sv"];
     let wrong: Vec<String> = par::map(&docs, |name| {
         let sk = example(name).unwrap_or_else(|| panic!("{name} elaborates"));
         let all = entities(&sk);
