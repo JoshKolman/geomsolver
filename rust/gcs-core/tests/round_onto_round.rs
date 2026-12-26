@@ -321,6 +321,11 @@ fn a_round_onto_a_round_not_built_yet_is_refused_saying_why() {
     let why = refused(&framed(&round_boss(13.0, 5.5, 6.0), 2.0, "round(r: 2mm)"));
     assert!(why.contains("cuts across it: the run going on along `frame.floor` at its other end ends apart from its \
         section there: not built yet"), "{why}");
+    // the boss's axis past the fill's seam: the ball leaves the floor for the fill short of the
+    // floor's edge's end, which the fill, wider than the ball, lets it do
+    let why = refused(&framed(&round_boss(15.0, -20.0, 6.0), 3.0, "round(r: 2.7mm)"));
+    assert!(why.contains("hollow there to a radius of 3mm, it takes the ball over short of the edge's end, and a \
+        round handed on so is not built yet") && !why.contains("no ball"), "{why}");
 }
 
 /// **The convex twin**: a boss across an edge rounded convex (`taken`), whose face's offset away
