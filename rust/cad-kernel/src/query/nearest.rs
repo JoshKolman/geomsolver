@@ -219,6 +219,23 @@ const ROUNDED: f64 = 1e-14;
 /// Where each parameter ends.
 type Domain<const P: usize> = [Option<[f64;2]>;P];
 
+/// The place Newton's method comes to from `s` on the way to the point of `c` nearest `p`, held to
+/// `t`, or `s` where that is nearer. (Any place on the edge is a point of the boundary: the tiles
+/// prove how near it is to the nearest.)
+fn along(c: &Curve,t: [f64;2],p: V,s: f64) -> f64 {
+    let mut x = s;
+    for _ in 0..BOTTOM {
+        let (q,d,dd) = c.d2(x);
+        let r = sub(q,p);
+        let bend = dot(d,d)+dot(r,dd);
+        if !(bend > 0.) { break }
+        let next = (x-dot(r,d)/bend).clamp(t[0],t[1]);
+        if next == x { break }
+        x = next;
+    }
+    if distance(c.point(x),p) <= distance(c.point(s),p) { x } else { s }
+}
+
 /// A tile and its halves, read the first time they are asked for and kept (`KEPT`): they are the
 /// same whatever is read first.
 #[derive(Clone,Debug)]
@@ -591,7 +608,7 @@ impl Distances {
                     let (Run::Tiled(kept),EdgeCurve::Curve(c)) = (&self.edges[ei],&b.edges()[ei].curve) else { continue };
                     if t.runs(p,&None) { continue }
                     if walks(t.depth) {
-                        let s = super::curve_foot(c,b.edges()[ei].t,p,t.mid[0],self.at.tol.length()).map_or(t.mid[0],|f| f.0);
+                        let s = along(c,b.edges()[ei].t,p,t.mid[0]);
                         let q = c.point(s);
                         nearer(&mut best,(distance(p,q),Feature::Edge {edge:ei,t:s},q));
                     }
