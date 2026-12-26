@@ -8,6 +8,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- An edge closing round a loop is rounded where the ball passes on and off a
+  round that closes on itself (a plate's rim beside the filled foot of a post
+  standing on it): it was refused as running into a sharp edge. A ball rolled
+  on a sheet that closes on itself reads it round itself, where it read it run
+  on along its tangents from the line it is joined along.
+
 ## [0.44.0] - 2026-12-26
 
 - A point's foot on a face family's wall is walked on with the wall's
