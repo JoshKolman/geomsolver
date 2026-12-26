@@ -114,6 +114,9 @@ pub struct Sweep<'a> { pub tool: Result<&'a Brep,&'a str>,pub path: &'a Trajecto
 /// corner, none where unknown), which the planar classes box it by.
 pub trait Blank: Sync {
     fn inside(&self,p: V) -> bool;
+    /// How far about `p` none of the blank's material stands: a distance proven, nought within it
+    /// or on it, and none where the blank does not say, whose paths are then read by steps.
+    fn clear(&self,_p: V) -> Option<f64> { None }
     fn extent(&self) -> Option<(V,V)>;
     fn boxed(&self) -> Option<(V,V)>;
 }
@@ -239,7 +242,9 @@ pub fn sweep(s: &Sweep,blank: &dyn Blank,ask: &Ask) -> Result<Admitted,Refused> 
 /// (`Unbuilt::Curved`), or whose sheet folds (`Unbuilt::Folded`), is admitted too where `first`,
 /// the refusal of the class asked first, is one the contact's road answers (`road_answers`): its
 /// build takes the road (`closed::closed`, #880 Q1b, T1), and where the road refuses it as well, the
-/// class's refusal is said there.
+/// class's refusal is said there. Along a path, a prism or an upright tool of revolution standing up
+/// from a plane the frame keeps is the build's by that plane (`planar_solid::admits`,
+/// `upright::admits`), asked before any contact is read.
 fn closed(s: &Sweep,b: &Brep,poses: usize,first: &Refused) -> Option<Admitted> {
     // a sweep is its path's, not its pace's (#684 L)
     let (path,roll) = s.path.unpaced(s.roll).ok()?;
@@ -249,6 +254,8 @@ fn closed(s: &Sweep,b: &Brep,poses: usize,first: &Refused) -> Option<Admitted> {
             Err(super::closed::Unbuilt::Curved {..} | super::closed::Unbuilt::Folded {..}) if road_answers(first.row) => Ok(true),
             read => read.map(|_| false),
         },
+        None if matches!(path,Trajectory::General(_)) && keeps_a_plane(first.row)
+            && (super::planar_solid::admits(b,&path,roll) || super::upright::admits(b,&path,roll)) => Ok(false),
         None => match super::closed::reads_general(b,&path,roll) {
             // The ruled builder reads planes and lines directly, uses
             // the moving twist without a generating chart, and includes
@@ -264,6 +271,12 @@ fn closed(s: &Sweep,b: &Brep,poses: usize,first: &Refused) -> Option<Admitted> {
     let first = road.then(|| Box::new(first.clone()));
     Some(Admitted::whole(Class::Closed(Box::new(Closed {tool:b.clone(),path,roll,first})),poses))
 }
+
+/// **Whether the roads of a motion keeping a plane answer a refusal by `row`** (#880 T6), under a
+/// frame along a path: a tool the generating class does not read (T1), a motion it has no chart of
+/// (M1), and an end of the roll in the blank (E1, Q3), which those roads bound by the tool posed
+/// there. A generating roll's refusals stand: one short of a period is told the period (Q3).
+fn keeps_a_plane(row: Row) -> bool { matches!(row,Row::Tool | Row::Motion | Row::Clearance | Row::Closes) }
 
 /// **Whether the contact's road answers a refusal by `row`** (#880 Q1b, T1c): a tool the walk does
 /// not read (T1, T2), a contact that is no regular curve on it — a pole, a branch, a ring in contact
@@ -299,10 +312,11 @@ fn rowed(s: &Sweep,b: &Brep,blank: &dyn Blank,ask: &Ask,twist: Option<Screw>) ->
     let sampling = &ask.sampling;
     let check = |pose: Motion| -> Result<(Admitted,Reads),Refused> {
         let inside = move |p: V| blank.inside(pose.point(p));
+        let clear = move |p: V| blank.clear(pose.point(p));
         match twist {
             Some(screw) => {
                 let extent = blank.extent().map(|(lo,hi)| screw.extent(lo,hi,pose.inverse()));
-                let (found,spacing,reads) = rows::check_screw(&sweep,&inside,extent,sampling,lone.as_ref()).map_err(refuse(pose))?;
+                let (found,spacing,reads) = rows::check_screw(&sweep,&inside,&clear,extent,sampling,lone.as_ref()).map_err(refuse(pose))?;
                 let [a,b] = found.reach;
                 Ok((Admitted {samples:found.samples,contacts:b-a+1,spacing,least_area_factor:found.least_factor,basis:[sampling.rows,360],
                     ..Admitted::whole(Class::ConstantTwist(Box::new(found)),0)},reads))
@@ -326,7 +340,8 @@ fn rowed(s: &Sweep,b: &Brep,blank: &dyn Blank,ask: &Ask,twist: Option<Screw>) ->
     }
     // otherwise whether each later placement reads the blank as the first did, every point of it,
     // side by side; one that does not is read against the others asked, or asked itself
-    let read_alike = |pose: Motion,reads: &Reads| reads.points.iter().zip(&reads.inside).all(|(q,&i)| blank.inside(pose.point(*q)) == i);
+    let read_alike = |pose: Motion,reads: &Reads| reads.points.iter().zip(&reads.inside).all(|(q,&i)| blank.inside(pose.point(*q)) == i)
+        && reads.clear.iter().all(|&(q,r)| blank.clear(pose.point(q)).is_some_and(|c| c >= r));
     let alike = crate::util::par::map(&poses[1..],|&pose| read_alike(pose,&reads));
     let mut asked: Vec<(usize,Reads)> = vec![(0,reads)];
     for (j,(&pose,alike)) in poses.iter().zip(std::iter::once(true).chain(alike)).enumerate().skip(1) {

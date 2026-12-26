@@ -134,6 +134,14 @@ pub(super) fn past(gone: EntRef) -> impl Fn(EntRef) -> Option<EntRef> {
 }
 
 impl Resolver {
+    /// The links of the named chain `r` names, in order, and whether it is closed, where it names
+    /// one and every link is an entity of the drawing.
+    pub(super) fn chain(&self, sk: &Sketch, r: &Ref) -> Option<(Vec<EntRef>, bool)> {
+        let c = self.chains.get(&crate::syntax::ref_text(r))?;
+        let links = c.links.iter().map(|l| self.entity(sk, l)).collect::<Option<_>>()?;
+        Some((links, c.closed))
+    }
+
     /// **Unbind a declaration that made nothing**, and what it was: every later entity of its
     /// kind sits one index below where phase 1 put it, so the resolver is shifted with them (a
     /// plane's origin among the points too), or a reference to a later one would read the one
@@ -299,7 +307,7 @@ pub(super) fn follow_building(
 }
 
 /// What entity `e` and the path past it name (`Resolver::operand`).
-fn operand_at(sk: &Sketch, e: EntRef, path: &[Seg]) -> Result<Operand, String> {
+pub(super) fn operand_at(sk: &Sketch, e: EntRef, path: &[Seg]) -> Result<Operand, String> {
     let (fields, member) = match path.split_last() {
         Some((Seg::Member(m), rest)) => (rest, Some(*m)),
         _ => (path, None),

@@ -366,6 +366,9 @@ export class SketchView {
    *  dimmed round what it made (`inside`).  Carried by path across an edit, let go by a load,
    *  Esc, or a click on nothing. */
   opened: string | null = null;
+  /** The frames that only place parts which the part opened stands in (#668), as rows name them
+   *  (`Row.stands`): drawn while it is open.  Kept by `hidden.applyHidden`. */
+  standing: ReadonlySet<string> = new Set();
   inside: { ents: Set<Primitive>; solids: Set<number> } | null = null;
   /** **The workspace sectioned** (`core/section.ts`, `Sectioning`).  View state, as the orbit
    *  is: never saved, solved or undone, set on every drawing the view is handed
@@ -1270,6 +1273,7 @@ export class SketchView {
   syncSeeds(): void {
     if (this.anim) return;      // a wobble is not where the drawing is; freezing it in would lie
     const e = this.doc.commitSeeds();
+    if (e.unkept) this.onStatus(e.unkept);
     if (e.kind === 'none') return;
     if (this.doc.retext(e.text)) return this.onProgram();
     // the core would rather be re-elaborated.  Re-read rather than drop it: dropping would leave

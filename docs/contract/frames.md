@@ -95,7 +95,9 @@ length is its degree (`Sweep::Placed::along`), a carried point's is written as t
 carry) and read back as the length wherever the row is said (`syntax::slide_length`).  A number of
 another dimension is E103 (`motions::slid`); `along:` beside `under:` or `seen_from:` is E001; and
 `x` is slid from where it is drawn, whatever it rides on, as `x in f` is.  A row read under a line,
-turned or slid, calls the motion by the line's name (`SourceMap::read_as`).  `tests/slid_along.rs`
+turned or slid, calls the motion by the line's name (`SourceMap::read_as`).  What a
+reading makes is its source's kind, a point of anything a point (`l.p1`, `std.origin`, a frame's own:
+`Walk::part_kind`; `slid_along::a_point_of_anything_is_slid`).  `tests/slid_along.rs`
 is the gate.
 
 `under:` names the frame of an operand that rides on none: naming one for a tool drawn riding is
@@ -236,7 +238,8 @@ the planet valued too, in twins of those, `(P in carrier) in planet` (`tests/epi
 (`std.stations.Along`, `std.stations.AlongFrenet`, each making the frame `f` it holds), is no turn
 about a line but `MotionDef::Guided`, its pose read off the path after the solve (`motion::guide::read`, the kernel's `trajectory::Along`) —
 the rotation-minimising frame for ratio 0, the path's own for ratio 1, from where the frame is
-drawn. What is drawn in it rides on it, and a face so drawn is swept as a declared parameter runs; a
+drawn. The path may be a named chain of lines and arcs, or a line given as a path (#880). What is
+drawn in it rides on it, and a face so drawn is swept as a declared parameter runs; a
 row reads no such motion.  The rules are [parameters.md](parameters.md)'s.
 
 **Not built in stage 4**: the app offers only planar frames as places to draw (a spatial chart is

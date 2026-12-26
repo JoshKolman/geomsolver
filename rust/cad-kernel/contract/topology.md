@@ -67,9 +67,28 @@ It is read once of a boundary an editor has finished and kept by its copies (`Br
 boundary being edited read as it stands
 (`sheet_reads::a_boundary_changed_after_its_box_was_read_is_boxed_again`).
 
+## An edge's nearest point is sought within its stretch
+
+**Gate:** `edge_feet::half_an_ellipse_is_read_inside_its_ends`,
+`edge_feet::a_spline_cut_short_is_read_inside_its_ends`,
+`edge_feet::a_groove_screwed_round_a_rod_is_read_along_its_edges`.
+
+**An edge's nearest point is sought within its stretch** (`topo::nearest_on`, behind
+`Located::nearest` and `nearest_feature`; #699). Where the whole curve's nearest point lies in the
+stretch it is the edge's. Where it lies past an end, the edge may still pass nearer than either end,
+and is searched for it (`nearest_within`): stretches read nearest first by the curve's enclosure, one
+drawing nearer all the way to an end read at the end, one nowhere nearer than the best dropped, any
+other halved, to a billionth of the distance or 256 halvings, whichever is first. A line and an arc
+need no search, and nor does a point whose nearest end is as near as the whole curve comes. A traced
+curve's chords over the stretch are read in place of its enclosure, which is a proof through both its
+surfaces and too dear to ask at every point. Held to the end alone, half an ellipse, 6 by
+3 and its ends those of its longer axis, was read at 6.0008 from a point it passes at 3.1.
+
 ## An edge's gap is measured as a reader measures it
 
-**Gate:** `swept_tube::the_crossed_members_combine`.
+**Gate:** `swept_tube::the_crossed_members_combine`,
+`measured_gaps::a_poles_edge_stands_off_its_vertex_as_measured`,
+`measured_gaps::a_poles_edge_laid_again_is_measured`.
 
 **An edge's gap is measured as a reader measures it** (`Brep::measure_tolerances`, read as
 `standing`: 64 places, the knots and the ends, and halfway between each two). The gate is
@@ -79,6 +98,13 @@ within a thousandth of its volume, and the three held to `|A ∪ B| + |A ∩ B| 
 B| = |A| − |A ∩ B|` to 1e-7 (they agree to 3e-9). At the kernel's own tolerance, a billionth of the
 size, five hundred times finer than the sheets are fitted, they are refused: the runner asks at the
 sweep's (brep-bench's `Tumble::tolerance`).
+
+A pole's edge is measured so too, its surface against its vertex: a file's sheet may collapse to its
+pole only within the file's tolerance, and `check` reads that gap. One
+`Brep::close_poles` lays or moves (a Boolean closing its pieces) is measured as it is laid, and keeps
+the larger of what it held. Read from a file, it is held to the
+uncertainty that file states (or `1e-7 (1 + size)`, what the reader takes for one place, where that is
+more or none is stated); a pole farther off is refused there (`step_read::sound`).
 
 ## A profile's loop that is one periodic spline is read round
 
@@ -578,6 +604,25 @@ within a rule, and a round's canal a few hundred sections long costs many times 
 stretch) and **closes every loop in the face's parameters** across the kernel's gaps (unclosed, the
 volume moved with the origin).
 
+## An edge starting outside a sheet's border is measured along the border until its foot moves
+
+**Gate:** `measured_past_the_border::the_pieces_of_a_face_cut_across_a_gap_at_its_border_add_up_to_it`.
+
+A file's edge may stand a hair outside the sheet it bounds, its foot there held at the border. An
+edge cut across that gap starts outside: its foot is still, then moves. `props::crossings` cuts the
+use where the foot leaves the border, so a face's pieces add up to it. Uncut, every node of the rule
+fell past the still stretch, two rules agreed on the wrong value, and the loop stayed open by the gap
+times the face's width: two parts of CADGenBench 211 read 2.26 mm³ over the whole.
+
+## A face with a corner on a sheet's collapsed row is measured across that row
+
+**Gate:** `measured_past_the_border::a_face_with_a_corner_on_a_sheets_collapsed_row_is_measured_across_it`.
+
+Beside a row a spline sheet collapses to a point, the feet of an edge standing off the sheet leap
+from one end of the row to the other. The integral is gathered along that row, so a leap weighs
+nothing, whether the row is collapsed whole or nearly: read the other way, three faces of
+CADGenBench 242 were 1.6 to 1.8% off.
+
 ## Phase 2: a one-sector body is turned into the whole by the pattern, never by a union
 
 **Gate:** `brep::a_disc_sliced_through_its_axis_patterned_is_the_disc`,
@@ -866,6 +911,37 @@ arrives, a hair in, so the region read is the one `sound` judges. A solid farthe
 than ten times its size is measured moved to its middle (`props::volume`). Gates:
 `step_read::the_value_a_use_arrives_at_a_pole_along_weighs_nothing`,
 `a_spindle_torus_reads_to_its_closed_form`.
+
+## A solid whose faces do not quite meet measures one volume
+
+**Gate:** `far_from_origin::a_solid_whose_faces_part_measures_one_volume`,
+`far_from_origin::a_corner_its_edges_stop_short_of_is_closed_to_its_vertex`.
+
+**The gaps in a boundary are closed before it is measured** (`props::strips`; #993). A face read off
+its loops ends at its edges' feet on its own surface, and its neighbour at theirs on its own; a
+file's solid has them its tolerance apart, and an open boundary has no volume: a benchmark's part
+read 4537, 4568 or 4558 mm³ as its flux was taken along x, y or z, and every such solid's reading ran
+with its distance from the origin. So wherever a loop's edges or vertices stand off by more than
+`props::LOOSE` (a hundred-thousandth of a millimetre), the ruled strip from each use's image out to
+its edge's own curve is measured with the face, and at each corner the triangles out to the vertex;
+an edge its faces meet to `LOOSE` is left by both. Both faces' strips end on the one curve, so what
+they complete is closed. The corner's triangles turn as the strips do, against the way the face's own
+loop goes from one image to the next: turned with it, a corner two edges stop short of was counted
+twice, not closed. A solid closed to `LOOSE` is read as it was. Most of the kernel's own are, not
+every one: the crossed reverse member's unaligned fit has one edge 1.56e-5 off its faces, and closing
+it moved the member's volume by 6.8e-8
+(`swept_tube::original_reverse_grid_remains_available`).
+
+**A face beside a gap is measured about its own middle** (`props::middle`): a field constant over a
+closed face flows through it as `½ ∮ X × dX` round its edges' curves says, with nothing read over the
+face, so only what is left once the field's value at the middle is taken off is. A spline's face
+misread at a folded corner then errs by its own size: read about the solid's, one part's volume moved
+4.4 mm³ in 4559 with a metre's travel.
+
+**What the gaps can hide is said beside the number** (`props::moments_within`, `face_hidden`): the
+volume of a tube along each edge as wide as its gap there, with a ball at each vertex, and, for a face
+beside a gap that is itself misread, how far its area by its normal (closed out to its edges) stands
+from `½ ∮ X × dX` round them, by the face's reach. It is nought where the faces meet to `LOOSE`.
 
 ## Each loop turns as its face's sense says, judged against its measured tolerances
 

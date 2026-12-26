@@ -33,7 +33,8 @@ pub use scenario::{Item, ItemKind, LoadText, RequirementText, Scenario};
 pub use symbols::{symbols, Occurrence, Symbol, SymbolKind, Symbols};
 pub use source::{line_col, Module, Name, Program, StmtId, SynErr, Use, MAX_STMTS, MAX_TEXT};
 pub use words::{equal_kind, is_name, is_word, reserved_word};
-pub use written::{Lowered, OpArg, RateOf, Written, ARG_RATES, WITHIN};
+pub use written::{Binds, Lowered, OpArg, RateOf, Written, ARG_RATES, WITHIN};
+pub(crate) use written::{bind, bound_key, bound_name, unbound};
 pub use crate::vocab::{camel, num, one_of, snake, BodyWord, Cmp, Span};
 
 use crate::constraints::{CKind, Fixity};
@@ -448,6 +449,15 @@ pub enum Fall {
     Close,
 }
 
+impl Chained {
+    /// Whether this is a worded joint that threads, `-> tangent`: two links meeting at a corner,
+    /// and what the word says of them there.
+    pub fn threads(self) -> bool {
+        matches!(self, Chained::Joint | Chained::Close
+            | Chained::Member { fall: Fall::Joint | Fall::Close, .. })
+    }
+}
+
 impl From<Fall> for Chained {
     fn from(f: Fall) -> Chained {
         match f {
@@ -565,9 +575,13 @@ pub struct Integral {
     pub span: Span,
 }
 
-/// `claim over NAME in (a, b) { … }`.
+/// `claim over NAME in (a, b) { … }`, or `over NAME in (a, b) { … }`, whose bounds the drawing's
+/// free numbers move to meet (#74).
 #[derive(Clone, Debug)]
 pub struct ClaimOver {
+    /// Whether `claim` was written: its body is judged.  `over t { … }` without it states limits,
+    /// each a relation carrying the stretch (`Relation::over`), and the block is walked away.
+    pub claimed: bool,
     pub formal: Ref,
     /// The frame the motion is seen from, `claim over m seen_from g in (a, b) { … }` (#383).
     pub seen_from: Option<Ref>,
@@ -580,6 +594,16 @@ pub struct ClaimOver {
     /// The claims over measurements in the body, by their places in
     /// `Expansion::measured_claims`: the flattener's, which takes them out of `body`.
     pub measured: Vec<u32>,
+    pub span: Span,
+}
+
+/// **The stretch a bound is a limit all along** (§9.6, #74): `over t { m distance(>= 3mm) g }`,
+/// over a declared parameter's own interval or the part of it written.
+#[derive(Clone, Debug)]
+pub struct Stretch {
+    pub formal: Ref,
+    pub from: Arg,
+    pub to: Arg,
     pub span: Span,
 }
 
@@ -1083,7 +1107,7 @@ pub struct Decl {
     /// dimension's.  It is drawn only as a curve: a component with one is traced, never
     /// instantiated on the sheet.  `None` for every placed declaration.
     pub computed: Option<[(String, Span); 2]>,
-    /// The classes it carries, in written order: `l := line(a, b) class centerline heavy`.
+    /// The classes it carries, in written order: `l := line(a, b) class ghost heavy`.
     /// Presentation, and nothing the core computes reads it (spec §14).
     pub class: Classes,
     /// Where `class …` sits in the source, so a toggle rewrites the words and not the statement
@@ -1155,6 +1179,10 @@ pub struct Decl {
     /// lines where they were written meeting — oriented, seeded and its branch stated by the
     /// elaborator from that corner (`program::rounds`).  `None` for every other declaration.
     pub round: Option<Box<Round>>,
+    /// The children a corner round gave points of their own, where the arc touches this side
+    /// (#576): the slot each was written in, now empty, and the corner this side's own text names
+    /// there — `None` where the other side names it.
+    pub rounded: Vec<(usize, Option<Ref>)>,
 }
 
 /// What a corner round rounds (`Decl::round`, #576): the line the walk arrives along, the one
@@ -1254,7 +1282,7 @@ impl Decl {
             bare: false,
             carried: None,
             material: None,
-            round: None,
+            round: None, rounded: Vec::new(),
         }
     }
 
@@ -1316,7 +1344,7 @@ impl Decl {
             bare: false,
             carried: None,
             material: None,
-            round: None,
+            round: None, rounded: Vec::new(),
         }
     }
 }
@@ -1903,6 +1931,9 @@ pub struct Relation {
     /// space, so the relation is the one in space wherever its operands are drawn
     /// (`program::reading::in_space`).
     pub space: bool,
+    /// Written in an `over t { … }` block (#74): its bound is a limit all along the stretch.  Set
+    /// by the flattener, which walks the block away.
+    pub over: Option<Box<Stretch>>,
     /// Written inside `initially { … }` (#339 D2, D3): a row of a body's home alone — a traced
     /// body's or a face family's.  Stamped by the parser, which hoists the block's relations.
     pub initially: bool,
@@ -1939,6 +1970,7 @@ impl Relation {
             along: None,
             used: None,
             space: false,
+            over: None,
             initially: false,
             within: Vec::new(),
             name: None,
