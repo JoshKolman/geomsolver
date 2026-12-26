@@ -326,6 +326,11 @@ fn a_round_onto_a_round_not_built_yet_is_refused_saying_why() {
     let why = refused(&framed(&round_boss(15.0, -20.0, 6.0), 3.0, "round(r: 2.7mm)"));
     assert!(why.contains("hollow there to a radius of 3mm, it takes the ball over short of the edge's end, and a \
         round handed on so is not built yet") && !why.contains("no ball"), "{why}");
+    // a canal that does not meet the floor's run in one section: the round said first, by its
+    // radius and where it is
+    let why = refused(&framed(&round_boss(14.0, -20.0, 6.0), 2.0, "round(r: 1.8mm)"));
+    assert!(why.starts_with("the round of radius 1.8 mm near (") && why.contains("not built yet: two pieces joined at a \
+        section share no face there"), "{why}");
 }
 
 /// **The convex twin**: a boss across an edge rounded convex (`taken`), whose face's offset away

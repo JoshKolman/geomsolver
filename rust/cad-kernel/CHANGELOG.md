@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A lowered round or chamfer whose rolled pieces do not join its others says
+  which it is, by its radius and where it stands, and that it is not built yet,
+  before "two pieces joined at a section share no face there".
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
