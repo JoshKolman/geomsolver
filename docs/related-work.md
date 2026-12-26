@@ -122,24 +122,22 @@ frame against 0.027 ms, in 72 frames). Neither way left the branch it began on, 
 frames a turn, whether or not the linkage states which way round its pins stand. In three frames a
 turn the copy stopped short of the pointer once.
 
-**A drag's frame against what it moves.** A drag that moves three points costs 0.007 ms a frame in a
-drawing of 37 points and in one of 5125. Pulling the loose end of a chain of 128 folded links
-straight on moves more of it the farther it goes, over forty frames:
+**A drag's frame against what it moves.** A drag that moves three points costs 0.007 to 0.008 ms a
+frame in a drawing of 37 points and in one of 5125. Pulling the loose end of a chain of 128 folded
+links straight on moves more of it the farther it goes, over forty frames:
 
 | Pulled | Points moved | Median frame | Worst frame |
 |---|---|---|---|
-| 5 mm | 3 | 0.005 ms | 0.3 ms |
-| 20 mm | 10 | 0.03 ms | 2.6 ms |
-| 40 mm | 20 | 0.2 ms | 11 ms |
-| 80 mm | 39 | 11 ms | 73 ms |
-| 120 mm | 62 | 18 ms | 230 ms |
-| 200 mm | 98 | 0.4 ms | 370 ms |
+| 5 mm | 3 | 0.006 ms | under 0.1 ms |
+| 20 mm | 10 | 0.03 ms | 0.1 ms |
+| 40 mm | 20 | 0.08 ms | 0.2 ms |
+| 80 mm | 39 | 0.3 ms | 2 ms |
+| 120 mm | 62 | 0.4 ms | 3 ms |
+| 200 mm | 98 | 0.3 ms | 3 ms |
 
 Nine more such chains in the drawing change none of these. So a frame costs the region it moves and
-not the drawing, **and the region is not cheap**: a frame that takes in another link costs far more
-than one that does not, and grows much faster than the region does. Past 48 bodies
-(`decompose::WAVE_MAX`) the plain drag takes over and costs under 0.6 ms a frame, with more of the
-chain moving, so the hand-over comes too late for a figure like this one.
+not the drawing. Past 48 bodies (`decompose::WAVE_MAX`) the plain drag takes over. The worst frame
+was 370 ms while a region too short to reach the pointer was solved for before it was grown (#1714).
 
 **What these do not show.** One linkage and two figures, on one machine. Nothing is said of a longer
 mechanism, of tangency or curvature to a trace (which a copy can only hold by a construction drawn
