@@ -8,6 +8,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A point's foot on a B-spline sheet is proved the nearest, to a billionth
+  of the sheet's size: on a sheet folded back over itself, or beside an edge
+  shut to a point, a foot on another part of it was given, up to a fifth of
+  the sheet's size too far off, and a point lying on its sheet up to a
+  thousandth.
+
 ## [0.44.0] - 2026-12-26
 
 - A point's foot on a face family's wall is walked on with the wall's
@@ -117,11 +123,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   should close a face's boundary with, is refused: half a ball was read as
   the whole ball so, a frustum as its whole cone and a torus as a solid of
   no volume.
-- A point's foot on a B-spline sheet is proved the nearest, to a billionth
-  of the sheet's size: on a sheet folded back over itself, or beside an edge
-  shut to a point, a foot on another part of it was given, up to a fifth of
-  the sheet's size too far off, and a point lying on its sheet up to a
-  thousandth.
 
 ## [0.43.0] - 2026-12-25
 
