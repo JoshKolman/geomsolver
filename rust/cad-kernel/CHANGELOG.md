@@ -8,6 +8,15 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- **0.44.0 and before could silently cut a wrong body, or mesh or write one, where an edge comes
+  round with an even step along it.** An edge of 16 or 32 waves, its every sixteenth on one line, was
+  read as that line: a tool in the open beside a wave came back as material and passed
+  `Brep::check`, or the Boolean was refused. A curve its feature defines (`CurveDefinition`) was
+  meshed as one chord from four whole waves on; a pcurve of 16 whole waves was written to STEP as a
+  straight line. Each is held to its curve's own spans, points and turns now, and so is every place a
+  Boolean asks whether an edge lies on a face or along a meeting all the way.
+- `CurveDefinition::turning` (0 by default): how far a curve turns as its parameter runs one unit on.
+  A definition that comes round on itself answers it, or is read at even steps alone.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

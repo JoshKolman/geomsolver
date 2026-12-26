@@ -419,19 +419,11 @@ fn loops_of(mut left: Vec<Coedge>,b: &Brep,s: &Surface) -> Result<Vec<Vec<Coedge
         loops.push(walk);
     }
     // the outer loop first: the one with the greatest area in the parameters
-    let area = |l: &Vec<Coedge>| -> f64 {
-        let mut sum = 0.;
-        for c in l {
-            let e = &b.edges()[c.edge.index()];
-            let mut ts: Vec<f64> = (0..=8).map(|i| e.t[0]+(e.t[1]-e.t[0])*i as f64/8.).collect();
-            if c.reversed { ts.reverse(); }
-            for w in ts.windows(2) {
-                let (p,q) = (c.pcurve.at(w[0],e,s,b.vertices()),c.pcurve.at(w[1],e,s,b.vertices()));
-                sum += p[0]*q[1]-p[1]*q[0];
-            }
-        }
-        (sum/2.).abs()
-    };
+    let area = |l: &Vec<Coedge>| crate::topo::green_area(l.len(),&|i| l[i].pcurve.straight(&b.edges()[l[i].edge.index()],s),&|i,j,n| {
+        let (c,e) = (&l[i],&b.edges()[l[i].edge.index()]);
+        let k = if c.reversed { n-j } else { j };
+        c.pcurve.at(e.t[0]+(e.t[1]-e.t[0])*k as f64/n as f64,e,s,b.vertices())
+    }).abs();
     loops.sort_by(|x,y| area(y).total_cmp(&area(x)));
     Ok(loops)
 }
