@@ -8,6 +8,15 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A tapered worm whose flank's contact touches its crest edge within the
+  ring cuts its face gear: the contact is carried whole past the instant it
+  parts there, and handed over to its two halves where they stand apart. The
+  spiroid of 33 teeth was refused ("a piece of the contact within the blank's
+  reach is not followed over its life"), and so was one with a contact
+  closed on itself within the ring.
+- A line read against a B-spline sheet two of whose knots stand a rounding
+  apart is read: `Located`'s rays ran for ever on one.
+
 ## [0.44.0] - 2026-12-26
 
 - A point's foot on a face family's wall is walked on with the wall's
@@ -117,14 +126,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   should close a face's boundary with, is refused: half a ball was read as
   the whole ball so, a frustum as its whole cone and a torus as a solid of
   no volume.
-- A tapered worm whose flank's contact touches its crest edge within the
-  ring cuts its face gear: the contact is carried whole past the instant it
-  parts there, and handed over to its two halves where they stand apart. The
-  spiroid of 33 teeth was refused ("a piece of the contact within the blank's
-  reach is not followed over its life"), and so was one with a contact
-  closed on itself within the ring.
-- A line read against a B-spline sheet two of whose knots stand a rounding
-  apart is read: `Located`'s rays ran for ever on one.
 
 ## [0.43.0] - 2026-12-25
 
