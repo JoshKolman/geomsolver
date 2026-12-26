@@ -289,6 +289,18 @@ export class Document {
     this.byName.clear();
   }
 
+  /** Every constraint as the text says it, by id: where its statement is and which of that
+   *  statement's rows it is.  What another reading of the same text calls the same constraint,
+   *  whose id there may be another. */
+  said(): Map<number, string> {
+    const rows = new Map<string, number>();
+    return new Map([...this.map.constraints].sort((a, b) => a.id - b.id).map((c) => {
+      const at = `${c.lo}:${c.hi}`, n = rows.get(at) ?? 0;
+      rows.set(at, n + 1);
+      return [c.id, `${at}:${n}`];
+    }));
+  }
+
   /** The entity a name in the source stands for, in *this* elaboration.  How a selection crosses
    *  from one document to the next: a proxy dies with its sketch, a name does not. */
   entity(name: string): Primitive | undefined {

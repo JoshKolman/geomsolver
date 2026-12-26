@@ -18,8 +18,12 @@
  * `interference.ts`): a solid built or a pair measured at a time (`InterferenceCheck`), saying
  * where it stands and what it has found so far.
  *
- * Another says what is warned of the solved drawing (a `warnings` job, `solved-warnings.ts`). */
+ * Another says what is warned of the solved drawing (a `warnings` job, `solved-warnings.ts`).
+ *
+ * Another looks for what conflicts in a drawing that does not solve (a `conflicts` job,
+ * `conflict-search.ts`), in one go: the page lets the worker go where the drawing moves on. */
 import type { ClaimJudge } from '../core/claims.js';
+import { diagnose } from '../core/diagnose.js';
 import { InterferenceCheck } from '../core/interference.js';
 import { objects } from '../core/mesh.js';
 import { install, receive } from '../core/modules.js';
@@ -28,6 +32,7 @@ import { Document, type ScenarioLevels } from '../core/program.js';
 import { initCore } from '../core/wasm.js';
 import type { WarningsFrame, WarningsJob } from './solved-warnings.js';
 import { BuildWork, type BuildAsk, type BuildReply } from './build-work.js';
+import type { ConflictFrame, ConflictJob } from './conflict-search.js';
 import { unpairedClaims, type ClaimFrame, type ClaimJob } from './claim-judging.js';
 import {
   askOf, unpairedSolids, type InterferenceFrame, type InterferenceJob,
@@ -38,8 +43,10 @@ import { buffers, drawnIndex, typed, type ScenarioFrame, type ScenarioJob } from
 const FRAME_MS = 120;
 
 const scope = globalThis as unknown as {
-  onmessage: ((ev: MessageEvent<BuildAsk | ClaimJob | ScenarioJob | InterferenceJob | WarningsJob>) => void) | null;
-  postMessage(message: BuildReply | ClaimFrame | ScenarioFrame | InterferenceFrame | WarningsFrame,
+  onmessage: ((ev: MessageEvent<BuildAsk | ClaimJob | ScenarioJob | InterferenceJob | WarningsJob
+                                 | ConflictJob>) => void) | null;
+  postMessage(message: BuildReply | ClaimFrame | ScenarioFrame | InterferenceFrame | WarningsFrame
+                | ConflictFrame,
               transfer?: Transferable[]): void;
 };
 const ready = initCore();
@@ -63,7 +70,7 @@ scope.onmessage = (ev) => {
   if (job.kind === 'build' && !receive(job.drawing, (refused) =>
     scope.postMessage({ id: job.id, key: job.job.key, refused }))) return;
   if ((job.kind === 'claims' || job.kind === 'scenario' || job.kind === 'interference'
-       || job.kind === 'warnings')
+       || job.kind === 'warnings' || job.kind === 'conflicts')
       && !receive(job, (error) => scope.postMessage({ id: job.id, error }))) return;
   if (job.kind === 'build' || job.kind === 'drop') {
     // a core that will not start refuses the build aloud rather than leaving the page waiting
@@ -80,6 +87,10 @@ scope.onmessage = (ev) => {
   }
   if (job.kind === 'warnings') {
     ready.then(() => warnings(job)).catch((e) => scope.postMessage({ id: job.id, error: String(e) }));
+    return;
+  }
+  if (job.kind === 'conflicts') {
+    ready.then(() => conflicts(job)).catch((e) => scope.postMessage({ id: job.id, error: String(e) }));
     return;
   }
   if (job.kind === 'interference') {
@@ -138,6 +149,26 @@ async function warnings(job: Extract<WarningsJob, { kind: 'warnings' }>): Promis
   try {
     doc.sketch.setX(job.x);
     scope.postMessage({ id: job.id, warnings: doc.solvedWarnings() });
+  } finally {
+    doc.dispose();
+  }
+}
+
+/** **Find what conflicts in a drawing that does not solve**, and name it as its text does. */
+async function conflicts(job: ConflictJob): Promise<void> {
+  await pause();                      // a burst of edits: only the last job is started
+  if (job.id !== latest) return;
+  install(job.modules);
+  const doc = Document.read(job.text);
+  try {
+    if (job.meshedAt) doc.sketch.meshAt(job.meshedAt);
+    doc.sketch.setX(job.x);
+    const d = diagnose(doc.sketch, { solidClaims: false, refusals: false, settled: job.settled });
+    const said = doc.said();
+    // a row no statement made (an axis's own) is nothing anyone can take away
+    const found = (d.conflicts ?? []).flatMap((c) => said.get(c.id) ?? []);
+    if (d.conflicts?.length && !found.length) throw new Error('none of the conflict is a statement\'s');
+    scope.postMessage({ id: job.id, found });
   } finally {
     doc.dispose();
   }
