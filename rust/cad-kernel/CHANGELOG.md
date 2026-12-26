@@ -158,6 +158,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   the face it meets between two of its points, and where a sliver of a wall
   is buried by less than the tolerance: 3.1 radians, and the radian from 0.3,
   were refused.
+- An edge on a plane two solids share crosses a face ending on that plane at
+  the face's rim, however far off the plane the edge was itself measured: a
+  groove's floor passed a pocket's upright edge by where that stood a
+  micrometre off the wall both were drawn on, and the cut was refused.
 
 ## [0.44.0] - 2026-12-26
 
