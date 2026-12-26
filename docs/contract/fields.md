@@ -181,12 +181,19 @@ chamfer's flat crosses, ending one feature curve on another (`tests/composed_rou
 
 **A loft is one such leaf** (#243; `document.rs`'s `boundary_field`): a face family, like a body a
 file gives, has no terms, so its material is the signed distance from the shell it is built as, and
-a region, a grown solid or a motion's sweep over it reads that. Every wall of it must be a plane,
-cylinder, cone, sphere or torus: a loft between straight-sided sections, a pyramid, an elbow. One
-with a fitted wall is refused by that surface's kind, never read off a faceting
+a region, a grown solid or a motion's sweep over it reads that. Where every wall is a plane,
+cylinder, cone, sphere or torus — a loft between straight-sided sections, a pyramid, an elbow — the
+feet are closed forms, as above; where one is a sheet, a twisted loft's, the distance is the kernel's
+`Distances`, proved to within the boundary's tolerances over the sheets' enclosures
+([intersection.md](../../rust/cad-kernel/contract/intersection.md)), never one foot a walk found and
+never read off a faceting. A wall no distance is proved from is refused by its surface's kind. A
+rounded operand whose terms the field composes (the paragraph before) keeps its terms unless its
+feet are closed forms
 (`tests/face_family.rs`: `a_lofts_material_is_the_distance_from_its_walls`,
 `a_loft_carried_by_a_turn_sweeps_what_its_prism_does`,
-`a_twisted_lofts_material_is_refused_by_its_walls`).
+`a_twisted_lofts_material_is_the_distance_from_its_walls`,
+`a_twisted_loft_carried_by_a_turn_sweeps_where_it_goes`,
+`every_loft_drawn_is_read_as_a_field`).
 
 **A volume, for analysis** (#510 P6): `refine::volume` and `Progressive::with_cells` fill the
 surface's inside after it is done (`Stage::Filling`); the rules are
@@ -235,7 +242,7 @@ where the star of #585 had cut, at 8 points in 10,000 of its wheel.
 `swept_dips.rs`: the points found by hand, a count that shares no code with the field, and every
 range against the readings it is of.
 
-**A sweep's tool may be a sweep** (#1548, [0.378]; `swept_twice.rs`): `MaterialField::tool` makes the
+**A sweep's tool may be a sweep** (#1548, [0.390]; `swept_twice.rs`): `MaterialField::tool` makes the
 tool of a `SweptField` a `SpatialField` in which each sweep is one leaf (`Node::Swept`), its own
 tool's leaves numbered as its, so a body with sweeps among its terms is a tool as well. `SWEEPS`
 deep (3) at most, since each level is a search of the one within at every reading; deeper is refused
@@ -296,7 +303,8 @@ patch agree to the bit only from the same start).  Measure with instructions ret
 **A static field that searches is read as a sweep is** (#961): a region whose terms are read by a
 nearest-point search rather than in closed form (`RegionField::searched`: a `Measure::Signed` —
 a distance from a body's faces or a set of them, a hull, a carried section; a round over a body's
-faces the kernel refused, read point by point) makes every static operand holding it
+faces the kernel refused, read point by point; `BuiltField::searched`: an exact boundary with a
+fitted wall, #243) makes every static operand holding it
 (`SpatialField`'s `searched`, from its leaves) read from an adaptive distance field when the query
 is a mesher's (`Source::Cached`; `SpatialField::cached`, through `MaterialField::sign` and
 `below`): one octree per field and `Resolution`, kept with the field so clones share it, its root

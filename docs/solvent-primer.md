@@ -4038,7 +4038,7 @@ exact export a swept solid may only be `cut`. Exact exports cover the generating
 `spiral_bevel/`), a wheel carried along a screw (`twist_drill/`), a pocketed prism under a planar
 motion (`wankel/`).
 
-**A sweep may be swept (0.378).** What the tool of one motion occupies is a solid, and may be the
+**A sweep may be swept (0.390).** What the tool of one motion occupies is a solid, and may be the
 tool of another: a pin along one way and that along the other is the pocket it clears, and a forearm
 turned about its elbow, and that about the shoulder, is all the space the arm reaches:
 
