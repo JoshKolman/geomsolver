@@ -473,8 +473,11 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   `PullPolish`, `TurnDrag`; a frame with no least there goes back), a diagnosis of a drawing no solve
   has just left reads them there or not at all (`least::read`), and no plan's step carries them
   (`PlanSolver`, `PlanDrag` go numeric).
-  **The second order is differences of the rows' own Jacobian** along the freedoms (`Local::read`).  It
-  is trusted only where it reads the same in either order (`AGREE`): else the statement that does not
+  **The second order is differences of the rows' own Jacobian** along the freedoms (`Local::read`),
+  taken over a step and over half of it and the step's own error taken out between the two; where
+  the two orders disagree it is read again over a tenth and a hundredth of the step, a length about
+  to vanish being shorter than the first (gate: `least::a_length_about_to_vanish_is_read_surely`).
+  It is trusted only where it reads the same in either order (`AGREE`): else the statement that does not
   is named and the least refused (`Verdict::Unread`), never answered loosely.  Gate that every kernel
   does: `jacobians::every_kernels_second_order_reads_the_same_either_way`.
   **A bound it runs into is held as the equation at its edge** (`pressed`), and let go where `L` falls
