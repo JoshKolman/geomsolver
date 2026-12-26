@@ -1,6 +1,5 @@
-//! **A face family's walls along a path that bends and comes back**: cut where a bend begins or ends,
-//! each piece the plane, the cylinder or the torus it is, and, where the last section is the first,
-//! closed with no caps between them.
+//! **A face family whose last section is its first**: a ring, closed with no caps between them; and a
+//! bend of a half turn or a whole one, the torus or the cylinder a lesser one is.
 use cad_kernel::family::{Run,Sheet,Stations,Wall,NODES};
 use cad_kernel::props::{area,volume};
 use cad_kernel::topo::Brep;
@@ -88,7 +87,7 @@ const U: [Way;3] = [Way::On(20.),Way::Left(25.,PI),Way::On(30.)];
 const TRACK: [Way;4] = [Way::On(20.),Way::Left(25.,PI),Way::On(20.),Way::Left(25.,PI)];
 
 #[test]
-fn a_wall_is_cut_where_its_bend_begins_and_where_it_ends() {
+fn a_half_turn_in_one_bend_is_a_torus() {
     let (st,places) = path(&U);
     let long = 50.+25.*PI;
     let b = cad_kernel::family(&[round(&st,&places,4.,0.)],0.,None).unwrap();

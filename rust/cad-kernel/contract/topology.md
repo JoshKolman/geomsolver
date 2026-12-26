@@ -652,9 +652,12 @@ along copy k + 1's near edge: the near edge is emitted in every copy, and copy k
 that edge, its pcurve the far use's own ends inverted onto the piece's surface (`Pcurve::Inverse`).
 Before, the pattern refused a side so crossed.
 
-## A face family is built in bands between its creases
+## A face family is built in bands, cut at its creases and where its motion changes
 
-**Gate:** in the solver's suite `loft_examples::the_bottle_is_its_frusta_and_its_rails_integral`,
+**Gate:** `family_chain::a_round_pipes_links_are_cylinders_and_tori`,
+`family_chain::a_box_pipes_flat_walls_stay_whole`,
+`family_chain::a_spline_link_among_lines_is_alone_on_its_sheets`,
+`family_chain::a_smooth_path_is_one_band`; in the solver's suite `loft_examples::the_bottle_is_its_frusta_and_its_rails_integral`,
 `laws::a_law_in_pieces_is_one_expression`.
 
 **Creases** (#243 L7, `creases`): a joint of the pieces at which some wall's `S_s` turns, read from
@@ -664,32 +667,29 @@ solid is built in **bands** between them (`Band`, `Stations::band`/`Sheet::band`
 of the band alone), each wall a face a band under its one name, each band's rims edges shared with
 the next, rails a band at a time; the caps and the vanished ends as before, and each band's walls
 lowered on their own (a ruled bottle's two cones).  A joint within `CREASE_GAP` of another or of an
-end is none: the pieces closing in on a law's kink (`max`) stay in their face. A family in bands is
-never carried rigidly.
+end is none: the pieces closing in on a law's kink (`max`) stay in their face.
 
-## A face family's wall is cut where it begins or ends a bend
-
-**Gate:** `family_bends::a_wall_is_cut_where_its_bend_begins_and_where_it_ends`; in the solver's
-suite `loft_examples::the_pipes_wall_is_a_cylinder_a_straight_and_a_torus_a_bend`.
-
-**Bends** (`build::family::bends`): a joint of the pieces a wall runs through tangent, and its
-curvature along its run jumps at — by more than `BEND` radians over the shorter of the two pieces —
-is where that wall is cut, the walls beside it running on unless theirs jumps too. So each piece is
-the surface it is (a pipe's wall a cylinder a straight and a torus an arc), under the wall's one
-name, and a square tube's top, which turns within its own plane, is one plane. A wall held whole
-was one net whose rate jumps inside a face, and OCCT's fixed rule, what a program opening the file
-asks for its volume, read a U-bend 2.5% off. The torus is known from the first section and the one
-nearest square to it, so a half turn in one arc is one too. (Held to OCCT's own pipes by gcs-cli's
-`loft_oracle`.)
+**Joints** (`joints`): a section carried along lines and arcs that meet tangent has no crease there,
+yet each link is a rigid motion of its own.  The pieces are gathered into runs, each the longest one
+motion carries (`carried`), and the family is cut where a run begins or ends too — unless the piece
+beside the run strays from its motion by less than `JOINT` times what passes for none, which is a
+path bending smoothly in short pieces and no joint.  Links of one motion (two lines on one line) are
+one run.  **Each band is carried rigidly or not on its own** (`carried`, geometry.md): a pipe's
+straights are cylinders and its bends tori, and a spline among them is the only link on its sheets.
+**A wall that is one plane, cylinder, cone or torus over every band is one face** (a square pipe's
+top), its rails still an edge a band; where such a wall does not stand on that surface after all,
+it is a face a band as any other.
 
 ## A face family that comes back to its first section has no caps
 
-**Gate:** `family_bends::a_family_that_comes_back_to_its_first_section_has_no_caps`,
-`family_bends::a_section_that_comes_back_turned_is_refused_by_name`.
+**Gate:** `family_rings::a_family_that_comes_back_to_its_first_section_has_no_caps`,
+`family_rings::a_section_that_comes_back_turned_is_refused_by_name`,
+`family_rings::a_half_turn_in_one_bend_is_a_torus`.
 
 Where the last section is the first, place for place (`comes_back`), the first cut is the last: no
-cap stands at either, and every wall is cut somewhere between, that no face meet itself across its
-own rim; one loop with no cut of its own is `ring`'s. Its caps built, they lay on each other, a cut
+cap stands at either, and there is a cut between, every wall a face a band, that no face meet itself
+across its own rim; one loop with no cut of its own is `ring`'s. A round's torus is known from the
+first section and the one nearest square to it, so a half turn or a whole one is one. Its caps built, they lay on each other, a cut
 of no thickness through the ring, which a STEP file held as a solid. A section that comes back
 turned round on itself, a square by a side or a circle by its seam, is refused by name. (Held to
 OCCT's own rings by gcs-cli's `loft_oracle`.)
