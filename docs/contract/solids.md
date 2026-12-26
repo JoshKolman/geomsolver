@@ -462,8 +462,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   of a solid's text before it is built reads it as one: a prism's sides for an envelope
   (`generated.rs`), a revolution's named side (`envelopes.rs`, `surface(S, e)`), a sketch's
   carriers on a face (`flatten/faces.rs`), the gestures' resizing (`edit::solids::reworded`, which
-  reads the call's family's set through `said` and rewrites the call as the `std.solids` word
-  saying the new sweep); and no probe is made, so the solve is the old spelling's to the bit,
+  reads the call's family's set, or one written by hand there, through `said` and rewrites it as
+  the `std.solids` word saying the new sweep); and no probe is made, so the solve is the old spelling's to the bit,
   whichever is written.  **A revolution carries its interval as written** (#747), `Sweep::Revolve
   { axis, from, to }`: which end is nothing, how far and which way are what the ends evaluate to,
   decided in `program/solids/build.rs`'s `revolve` by `model::turn_between` (the reading
@@ -492,8 +492,24 @@ placement carries inside the blank; CLI test readers zero the offset.
   family's that comes to none there — over an unknown — leaves the set to the elaborator, which
   applies its body in its own scope (`a_familys_numbers_are_read_where_the_family_is`,
   `a_set_made_elsewhere_keeps_what_it_was_given`, `a_family_under_arithmetic_is_sketched_on`).
-  `defined.rs` is what recognises any other set saying the same
-  (a turn under a frame's motion, `under: turn`, among them).  `tests/solids_as_sets.rs` is the
+  **Which facts make which sweep is one table** (#744, [0.381], `solid::says`): the reader of the
+  text and `defined.rs`, which reads the solved terms, each put what a set says of its point in a
+  `Says` — the section, the ordinates, the lean, the turn — and `Says::shape` decides.
+  **A set is read through what it is written over**: a set it says its point is in (`p in w`, `p in
+  std.solids.Prism(…)`, a set of its own body) by what that one says, in this one's words
+  (`Reader::gather`, `Gathered::over`), in the scope it was made in; a number it names itself (`lo
+  := -t`) by its text.  Two things a name does not say are read off the statements walked: **an
+  ordinate along a world axis** (`std.solids.Between`) where the section is drawn straight in one of
+  the world's planes square to it (`Walk::squared`, from the datums' own declarations), and **the
+  line a frame turns about** (`under: turn`) from what holds its joint, the interval at the joint's
+  ratio (`Walk::turning`), its statements walked before the solid wherever they are written
+  (`above::Over::joint`).  What only the solve knows — an ordinate from a point the drawing places
+  or along a line of it, a joint held any other way, a set made in another scope and written over
+  in this one — is left to `defined.rs`, which builds the same solid; a sketch on its faces is
+  E040, saying they are not known before the solve
+  (`a_prism_however_it_is_written_is_sketched_on`,
+  `a_revolution_however_it_is_written_is_read_as_one`,
+  `a_set_over_what_is_no_sweep_is_not_read_as_one`).  `tests/solids_as_sets.rs` is the
   gate (each word against its set by hand, a set by hand adding nothing to the solve and sketched
   on, a revolution by hand's named side, a draft read off its tree, a through prism bounded by
   what it cuts — two bodies at different heights, a copy through its own — the retired labels naming the set), and `tests/extrude.rs`'s
