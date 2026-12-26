@@ -701,7 +701,7 @@ fn analytic(sheet: &Sheet,tol: f64) -> Option<Surface> {
         Run::Round => {
             let all: Vec<(V,V,f64)> = nodes.iter().map(|n| circle(n,1e-9)).collect::<Option<_>>()?;
             let (c0,z0,r0) = all[0];
-            let (c1,z1,_) = all[all.len()-1];
+            let (c1,_,_) = all[all.len()-1];
             // (the plane nearest square to the first: a half turn's last is the first's own again)
             let (cq,zq,_) = all.iter().copied().min_by(|a,b| dot(a.1,z0).abs().total_cmp(&dot(b.1,z0).abs()))?;
             if norm(cross(z0,zq)) <= 1e-9 {
