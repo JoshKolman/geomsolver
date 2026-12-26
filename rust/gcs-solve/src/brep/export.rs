@@ -1315,7 +1315,7 @@ impl Build {
                 if sheets.len() == prepared.sweeps() { State::Plan(prepared,sheets) } else { State::Sheets(prepared,sheets) }
             }
             State::Plan(prepared,sheets) => { let plan = super::sweep::plan(sk,body,recipe,&prepared,&sheets,say); State::Cut(prepared,sheets,plan) }
-            State::Cut(prepared,sheets,plan) => State::Finish(super::sweep::cut(sk,body,recipe,&prepared,&sheets,plan,say)?),
+            State::Cut(prepared,sheets,plan) => State::Finish(super::sweep::cut(sk,body,recipe,&prepared,&sheets,plan,None,say)?),
             State::Finish(cut) => {
                 let mut built = super::sweep::finish(cut,say)?;
                 match &self.moved {

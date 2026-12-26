@@ -67,16 +67,35 @@ fn the_mesh_contract_refuses_a_cluster_not_a_count() {
 
 #[test]
 fn the_cell_contract_wants_one_congruent_removed_cell_per_placement() {
-    let cell = |volume: f64| CellVolume {volume,point:[0.;3]};
-    assert!(contracts::cells(&[cell(10.)],&[cell(1.),cell(1.)],&[2]).is_ok());
-    assert!(contracts::cells(&[cell(10.)],&[cell(1.)],&[2]).unwrap_err().contains("removed 1 cells for 2"));
-    assert!(contracts::cells(&[cell(10.)],&[cell(1.),cell(1.1)],&[2]).unwrap_err().contains("not congruent"));
-    assert!(contracts::cells(&[cell(1e-4)],&[cell(1.)],&[1]).unwrap_err().contains("floor"));
+    let cell = |volume: f64| CellVolume {volume,point:[0.;3],wedge:None};
+    assert!(contracts::cells(&[cell(10.)],&[cell(1.),cell(1.)],&[2],0.005).is_ok());
+    assert!(contracts::cells(&[cell(10.)],&[cell(1.)],&[2],0.005).unwrap_err().contains("removed 1 cells for 2"));
+    assert!(contracts::cells(&[cell(10.)],&[cell(1.),cell(1.1)],&[2],0.005).unwrap_err().contains("not congruent"));
+    assert!(contracts::cells(&[cell(1e-4)],&[cell(1.)],&[1],0.005).unwrap_err().contains("floor"));
     // Two sweeps at the same two indices (a crown and its relief): classes of one cell an index.
+    // the floor holds whatever the bar
+    assert!(contracts::cells(&[cell(10.)],&[cell(1e-4)],&[1],0.).unwrap_err().contains("floor"));
     let removed = [cell(1.),cell(0.2),cell(1.),cell(0.2),cell(0.5),cell(0.5)];
-    assert!(contracts::cells(&[cell(10.)],&removed,&[2,2]).is_ok());
-    assert!(contracts::cells(&[cell(10.)],&removed[..5],&[2,2]).unwrap_err().contains("1 of 0.5"));
-    assert!(contracts::cells(&[cell(10.)],&removed,&[2,3]).unwrap_err().contains("one count"));
+    assert!(contracts::cells(&[cell(10.)],&removed,&[2,2],0.005).is_ok());
+    assert!(contracts::cells(&[cell(10.)],&removed[..5],&[2,2],0.005).unwrap_err().contains("1 of 0.5"));
+    assert!(contracts::cells(&[cell(10.)],&removed,&[2,3],0.005).unwrap_err().contains("one count"));
+}
+
+/// **A small removed cell passes only where it is shown to be the drawing's own** (#904 A1): two
+/// different sweeps bound it and it is thicker than twice the fit's bar. As thin as two fits of one
+/// surface may stand apart it is a sliver of near-tangent sheets, and a kept one is refused whatever
+/// is known of it.
+#[test]
+fn a_small_cell_passes_only_as_a_wedge_two_sweeps_leave() {
+    let cell = |volume: f64,wedge: Option<f64>| CellVolume {volume,point:[0.;3],wedge};
+    let (kept,cut) = (cell(10.,None),cell(1.,None));
+    let read = |small: CellVolume,bar: f64| contracts::cells(&[kept],&[cut,small],&[1,1],bar);
+    assert!(read(cell(5.6e-4,Some(0.0132)),0.005).is_ok());
+    for (small,bar) in [(cell(5.6e-4,Some(0.0132)),0.01),(cell(5.6e-4,Some(0.01)),0.005),(cell(5.6e-4,Some(1e-4)),0.005),
+        (cell(5.6e-4,None),0.005),(cell(5.6e-4,Some(0.0132)),f64::INFINITY)] {
+        assert!(read(small,bar).unwrap_err().contains("floor"),"{small:?} at a bar of {bar}");
+    }
+    assert!(contracts::cells(&[kept,cell(5.6e-4,Some(1.))],&[cut],&[1],0.005).unwrap_err().contains("floor"));
 }
 
 /// **A piece left out whole is not written** (#699): a V groove's block with a pin standing on it that

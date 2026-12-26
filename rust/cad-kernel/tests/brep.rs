@@ -1620,6 +1620,27 @@ fn a_cell_thinner_than_its_first_mesh_is_sampled_on_a_finer_one() {
     }
 }
 
+/// **How thick a cell is where it is thickest** (#904 A1): a block's least side, a wedge's largest
+/// ball, and a thin wall's own 4 µm. Never more than it is, and within a twentieth of it.
+#[test]
+fn a_solids_thickness_is_its_largest_balls() {
+    use cad_kernel::query::thickest;
+    let near = |b: &cad_kernel::topo::Brep,sag: f64,t: f64| {
+        let read = thickest(b,sag).unwrap();
+        assert!(read <= t+1e-9 && read > 0.95*t,"{read} against {t}");
+    };
+    near(&block([0.,0.,0.],[10.,6.,4.]),1e-3,4.);
+    // a corner cut from a block by a plane: legs 0.1 and 0.02 across, 5 long, the ball its section's
+    // inscribed circle, of the legs less the hypotenuse
+    let (a,b,l) = (0.1_f64,0.02_f64,5.);
+    let corners = [[0.,0.,0.],[a,0.,0.],[0.,b,0.]];
+    let section = vec![line(corners[0],corners[1]),line(corners[1],corners[2]),line(corners[2],corners[0])];
+    let wedge = prism(&Profile {origin:[0.;3],normal:[0.,0.,1.],loops:vec![section],names:Vec::new()},0.,l).unwrap();
+    near(&wedge,1e-4,a+b-a.hypot(b));
+    let wall = cad_kernel::boolean::boolean(&rod([0.;3],5.004,[0.,10.]),&rod([0.;3],5.,[-1.,11.]),cad_kernel::boolean::Op::Cut,1e-9).unwrap();
+    near(&wall,1e-4,0.004);
+}
+
 #[test]
 fn a_grid_interpolated_passes_through_it_and_makes_a_sheet() {
     use cad_kernel::nurbs::{interpolate_net,Parametrization};

@@ -10,7 +10,7 @@ use super::sheet::{Fitted,surface_grid};
 use crate::brep::boolean::split;
 use crate::brep::geom::Rigid;
 use crate::brep::props::volume;
-use crate::brep::query::interior;
+use crate::brep::query::{interior,thickest};
 use crate::brep::topo::Brep;
 use crate::envelope::Motion;
 use crate::brep::Kind;
@@ -102,6 +102,24 @@ fn judge(volumes: &[f64],sampled: Vec<Vec<(V,f64)>>,field: &Millimetres<Material
     }
     Ok((kept,removed))
 }
+
+/// `cells` as the cell contract reads them. One under its floor whose faces two different sweeps
+/// cut says how thick it is: asked of no other, a sliver between two of one sweep's own placements
+/// among them.
+fn measured(split: &[Brep],cells: &[Cell],recipe: &StaticRecipe) -> Result<Vec<contracts::CellVolume>,String> {
+    cells.iter().map(|c| {
+        let wedge = if c.volume < contracts::LEAST_CELL {
+            let cuts: std::collections::BTreeSet<usize> = split[c.index].faces().iter()
+                .filter_map(|f| recipe.sweeps.iter().find(|s| s.key == f.name.solid)).map(|s| s.swept).collect();
+            (cuts.len() > 1).then(|| thickest(&split[c.index],WEDGE_SAG)).transpose()?
+        } else { None };
+        Ok(contracts::CellVolume {volume:c.volume,point:c.point,wedge})
+    }).collect()
+}
+
+/// The sag a small cell is meshed at for its thickness (mm): taken off what is read, so far under
+/// the bar of any fit asked for.
+const WEDGE_SAG: f64 = 1e-4;
 
 /// What a sector is cut from once its premises hold: the placements' turn, the two sides, a sheet
 /// of each sweep placed in the sector, and the body's material field.
@@ -195,7 +213,7 @@ pub fn premises(sk: &Sketch,body: usize,recipe: &StaticRecipe,blank: &Brep,field
 
 /// The sector its premises describe: the blank made about the axis, split by the two sides into the
 /// sector and it by the sheets, its cells judged by the material field and the one material cell kept.
-pub fn construct(recipe: &StaticRecipe,distinct: &[usize],premises: Premises,say: &Say) -> Result<Sector,String> {
+pub fn construct(recipe: &StaticRecipe,distinct: &[usize],premises: Premises,bar: f64,say: &Say) -> Result<Sector,String> {
     let Premises {frame,n,pitch,across,side,other,tools,keys,body_field} = premises;
     let clock = crate::clock::Instant::now();
     let turned = blank_from(&recipe.recipe,frame.origin,frame.axis,frame.radial(across))?;
@@ -219,8 +237,8 @@ pub fn construct(recipe: &StaticRecipe,distinct: &[usize],premises: Premises,say
     let sampled = crate::par::map(&cells,|c| interior(c,4)).into_iter().collect::<Result<Vec<_>,_>>()?;
     let (kept,removed) = judge(&volumes,sampled,&body_field)?;
     (say.stage)(&format!("classified {} material and {} removed cells ({:?})",kept.len(),removed.len(),clock.elapsed()));
-    let measured = |cells: &[Cell]| cells.iter().map(|c| contracts::CellVolume {volume:c.volume,point:c.point}).collect::<Vec<_>>();
-    contracts::cells(&measured(&kept),&measured(&removed),&vec![1;distinct.len()])?;
+    let measured = |of: &[Cell]| measured(&cells,of,recipe);
+    contracts::cells(&measured(&kept)?,&measured(&removed)?,&vec![1;distinct.len()],bar)?;
     (say.mark)(crate::solid::export::Stage::Classify);
     let [kept] = &kept[..] else { return Err(format!("{} cells of the sector are material: this kernel does not unite them",kept.len())) };
     let mut ed = cells.swap_remove(kept.index).edit();
@@ -233,7 +251,7 @@ pub fn construct(recipe: &StaticRecipe,distinct: &[usize],premises: Premises,say
 /// every sheet that reaches it, the cells judged by the material field and the material ones kept
 /// (`lumps`). `sheets` and `distinct` as for `premises`.
 #[allow(clippy::too_many_arguments)]
-pub fn whole(sk: &Sketch,body: usize,recipe: &StaticRecipe,blank: &Brep,distinct: &[usize],sheets: &[Fitted],scale_mm: f64,say: &Say)
+pub fn whole(sk: &Sketch,body: usize,recipe: &StaticRecipe,blank: &Brep,distinct: &[usize],sheets: &[Fitted],scale_mm: f64,bar: f64,say: &Say)
     -> Result<Brep,String> {
     let clock = crate::clock::Instant::now();
     let (lo,hi) = blank.bounds();
@@ -290,8 +308,8 @@ pub fn whole(sk: &Sketch,body: usize,recipe: &StaticRecipe,blank: &Brep,distinct
     let sampled = crate::par::map(&cells,|c| interior(c,4)).into_iter().collect::<Result<Vec<_>,_>>()?;
     let (kept,removed) = judge(&volumes,sampled,&body_field)?;
     (say.stage)(&format!("classified {} material and {} removed cells ({:?})",kept.len(),removed.len(),clock.elapsed()));
-    let measured = |cells: &[Cell]| cells.iter().map(|c| contracts::CellVolume {volume:c.volume,point:c.point}).collect::<Vec<_>>();
-    contracts::cells(&measured(&kept),&measured(&removed),&placements)?;
+    let measured = |of: &[Cell]| measured(&cells,of,recipe);
+    contracts::cells(&measured(&kept)?,&measured(&removed)?,&placements,bar)?;
     (say.mark)(crate::solid::export::Stage::Classify);
     let mut material: Vec<Option<Brep>> = cells.into_iter().map(Some).collect();
     lumps(kept.iter().filter_map(|c| material[c.index].take()).collect())

@@ -14,7 +14,7 @@ use super::plane2::{chord,Chord,Touch};
 use crate::util::isolate::GaveUp;
 use crate::util::interval::{Iv,Num};
 use crate::enclose::{Enclosed,I3,LineWindow,Patch};
-use crate::util::space::{add,distance,dot,norm,scale,sub};
+use crate::util::space::{add,cross,distance,dot,norm,scale,sub};
 
 /// A step at or past this is no step: the march has met a stationary point.
 const UNBOUNDED: f64 = 1e300;
@@ -3733,6 +3733,56 @@ pub fn interior(b: &Brep,capacity: usize) -> Result<Vec<(V,f64)>,KernelError> {
     }
     Ok(chosen)
 }
+
+/// How thick the solid `b` is where it is thickest: the diameter of the largest ball found in it,
+/// climbed to from the middles of the longest chords straight in from its boundary, over a mesh of
+/// sag `sag`, which is taken off, so a ball that thick is held. `interior`'s points, a few to a cell,
+/// understate it by several times on a wedge (#904 A1).
+pub fn thickest(b: &Brep,sag: f64) -> Result<f64,KernelError> {
+    let m = super::mesh::mesh(b,sag,0.05)?;
+    let tris: Vec<[V;3]> = m.tris.iter().map(|t| t.map(|i| m.pts[i as usize])).collect();
+    let near = |p: V| tris.iter().map(|t| triangle_distance2(p,t)).fold(f64::INFINITY,f64::min).sqrt();
+    let winding = |p: V| tris.iter().map(|t| {
+        let [a,b,c] = t.map(|q| sub(q,p));
+        let (la,lb,lc) = (norm(a),norm(b),norm(c));
+        2.*dot(a,cross(b,c)).datan2(la*lb*lc+dot(a,b)*lc+dot(b,c)*la+dot(c,a)*lb)
+    }).sum::<f64>()/(4.*std::f64::consts::PI);
+    // the chord straight in from each triangle's middle
+    let mut chords: Vec<(f64,V)> = crate::util::par::map(&tris,|t| {
+        let n = cross(sub(t[1],t[0]),sub(t[2],t[0]));
+        let l = norm(n);
+        if l == 0. { return (0.,t[0]) }
+        let (o,d) = (scale(add(add(t[0],t[1]),t[2]),1./3.),scale(n,-1./l));
+        let far = tris.iter().filter_map(|u| {
+            let (e,f) = (sub(u[1],u[0]),sub(u[2],u[0]));
+            let h = cross(d,f);
+            let det = dot(e,h);
+            if det == 0. { return None }
+            let s = sub(o,u[0]);
+            let (x,q) = (dot(s,h)/det,cross(s,e));
+            let (y,z) = (dot(d,q)/det,dot(f,q)/det);
+            (x >= 0. && y >= 0. && x+y <= 1. && z > sag).then_some(z)
+        }).fold(f64::INFINITY,f64::min);
+        if far.is_finite() { (far,add(o,scale(d,far/2.))) } else { (0.,o) }
+    });
+    chords.sort_by(|a,b| b.0.total_cmp(&a.0));
+    chords.truncate(SEEDS);
+    let mut rng = crate::util::rng::Rng::new(0x7b1c);
+    let seeds: Vec<(f64,V,u32)> = chords.into_iter().map(|(l,p)| (l,p,(rng.uniform(0.,1.)*1e9) as u32)).collect();
+    Ok(crate::util::par::map(&seeds,|&(l,p,seed)| {
+        let mut rng = crate::util::rng::Rng::new(seed);
+        let (mut p,mut r,mut step) = (p,if winding(p) > 0.5 { near(p) } else { 0. },l);
+        while step > sag/10. {
+            let q: V = std::array::from_fn(|k| p[k]+rng.uniform(-step,step));
+            let d = near(q);
+            if d > r && winding(q) > 0.5 { (p,r) = (q,d); } else { step *= 0.97; }
+        }
+        r-m.sag
+    }).into_iter().fold(0.,f64::max)*2.)
+}
+
+/// How many of the longest chords `thickest` climbs from.
+const SEEDS: usize = 32;
 
 /// The sags `interior` meshes a cell at in turn, as fractions of its box's diagonal: the first
 /// where any sample clears it is the one read.
