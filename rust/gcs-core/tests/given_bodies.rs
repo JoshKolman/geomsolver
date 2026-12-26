@@ -1296,3 +1296,51 @@ fn a_region_over_a_files_faces_is_refused_by_their_body() {
     let why = e.sketch.exact_solid(solid_named(&e, "v")).err().expect("no entry builds it").to_string();
     assert!(why.contains("(where 2 faces of `part.bracket` meet)") && !why.contains('#'), "{why}");
 }
+
+/// The 40 × 30 box under a bicubic sheet some 20 high, `x` and `y` linear in the sheet's parameters,
+/// as a file gives it.
+fn crowned() -> String {
+    use gcs_core::brep::{self, build::block, geom::tolerance, nurbs::Net, step};
+    let h = |i: usize, j: usize| 20. + [0., 1.5, -1., 0.5][i] + [0., -1., 1.5, 0.][j] + 0.2 * (i * j) as f64;
+    let poles = (0..4).map(|i| (0..4).map(|j| [-10. + 20. * i as f64, -10. + 50. / 3. * j as f64, h(i, j)]).collect()).collect();
+    let k = vec![0., 0., 0., 0., 1., 1., 1., 1.];
+    let b = block([0.; 3], [40., 30., 30.]).unwrap();
+    let sheet = brep::sheet(Net::of(3, 3, k.clone(), k, poles, None)).unwrap();
+    let crowned = brep::split(&b, &sheet, tolerance(b.size())).unwrap().into_iter()
+        .find(|c| c.bounds().0[2] < 1.).unwrap();
+    step::write(&crowned, "crowned", 1e-7, step::Fit::Exact).unwrap()
+}
+
+fn slid_along(way: &str, over: &str) -> String {
+    format!("unit mm\nuse std\nuse std.solids (cut)\nuse std.motion (slides)\nuse crowned\nlift := frame\n\
+        lift slides(360mm) {way}\n\
+        tall := solid({{ p | some t in (0deg, {over}): p in crowned at(under: lift) t }})\n")
+}
+
+/// **A file's body on fitted faces, slid along a line** (`solid::slid`, #993): no field reads it, and the
+/// kernel carries its own boundary. The slide adds its length over the body's shadow; the body is
+/// then any other, cut like one; and a slide whose silhouette crosses the sheet is refused at the
+/// statement, by whose face it is and where, and never by the key it is held by.
+#[test]
+fn a_given_body_on_fitted_faces_is_slid() {
+    let text = crowned();
+    let read = |src: &str| {
+        let (prog, mut diags) = linked_with(src, &|name| (name == "crowned").then(|| text.clone()));
+        let e = elaborate(&prog);
+        diags.extend(e.diags.iter().cloned());
+        assert!(diags.is_empty(), "{diags:?}\n{src}");
+        solving(e)
+    };
+    let was = volume(&read("unit mm\nuse crowned\npart := solid(crowned)\n"), "part");
+    let e = read(&slid_along("std.z", "2.5deg"));
+    assert!((volume(&e, "tall") - was - 2.5 * 1200.).abs() < 1e-6, "{}", volume(&e, "tall") - was);
+    let drilled = format!("{}part := solid(tall)\nin std.top {{\n  o := point\n  fix((12mm, 10mm)) o\n  \
+        c := circle(o) hint(r: 3mm)\n  radius(3mm) c\n  f := face(c)\n}}\n\
+        pin := solid(std.solids.Prism(f, from: -10mm, to: 10mm))\npin cut part\n", slid_along("std.z", "2.5deg"));
+    let e = read(&drilled);
+    assert!((volume(&e, "part") - was - 3000. + 90. * PI).abs() < 1e-6, "{}", volume(&e, "part") - was);
+    let e = read(&slid_along("std.x", "10deg"));
+    let why = gcs_core::solid::refusal(&e.sketch, solid_named(&e, "tall")).expect_err("the sheet turns over");
+    assert!(why.starts_with("`tall` slides `crowned`: a face of `crowned` looks along the slide")
+            && why.contains("silhouette") && why.contains(", at (") && !why.contains('#'), "{why}");
+}

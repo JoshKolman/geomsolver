@@ -8,6 +8,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A solid on fitted faces is swept along a line, where each of its faces looks
+  along the slide, against it or square to it all over: its boundary is taken
+  apart at its silhouette and closed by walls along the slide, with nothing
+  intersected. It was refused, or left to a road that did not build it. A face
+  the silhouette crosses, and a gap the slide would close, are refused by name.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

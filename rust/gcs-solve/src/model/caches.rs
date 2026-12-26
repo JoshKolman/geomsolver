@@ -280,6 +280,9 @@ pub struct Caches {
     /// D), against `solid::reads`: the sweep test, the recipe, the exact boundary and admission each
     /// ask it, and its gate reads the field.
     pub(crate) canal: Memo<Option<Result<Rc<crate::solid::canal::Canal>, crate::solid::canal::Why>>>,
+    /// Each sweep of a body no field reads built as its boundary slid, or refused (`solid::slid::built`,
+    /// #993), against `solid::reads`: the sweep test, the recipe and its refusal each ask it.
+    pub(crate) slid: Memo<Option<Result<std::sync::Arc<crate::brep::topo::Brep>, String>>>,
     /// Each swept tool built into the B-rep the kernel reads it by (`solid::cad::tool_brep`, #721
     /// F1c), by the tool, against what it reads: the canal, the planar subtraction class and
     /// admission each ask it.
@@ -434,6 +437,7 @@ impl Caches {
             grown: self.grown.shared(),
             shelled: self.shelled.shared(),
             canal: self.canal.shared(),
+            slid: self.slid.shared(),
             tool: self.tool.shared(),
             roll: self.roll.shared(),
             paced: self.paced.shared(),
@@ -477,6 +481,7 @@ impl Caches {
         self.grown.clear();
         self.shelled.clear();
         self.canal.clear();
+        self.slid.clear();
         self.tool.clear();
         self.roll.clear();
         self.paced.clear();

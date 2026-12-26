@@ -47,6 +47,7 @@ pub mod grown;
 pub mod joined;
 pub mod shelled;
 pub mod canal;
+pub mod slid;
 pub mod distributed;
 pub mod paced;
 pub mod without;
@@ -508,6 +509,10 @@ pub fn refusal(sk: &Sketch, si: usize) -> Result<(), String> {
     validate(sk, si)?;
     let s = &sk.solids[si];
     let SolidDef::Swept { source, .. } = s.def else { return Ok(()) };
+    // a body no field reads, slid: the kernel's own build, or its refusal (#993)
+    if let Some(slid) = slid::built(sk, si) {
+        return slid.map(|_| ()).map_err(|e| format!("`{}` slides `{}`: {e}", s.name, sk.solids[source as usize].name));
+    }
     MaterialField::read(sk, si, cad::AXIS_TOLERANCE).map(|_| ()).map_err(|e|
         format!("`{}` sweeps `{}`, whose material the field does not read: {e}", s.name, sk.solids[source as usize].name))
 }
@@ -538,14 +543,15 @@ pub(crate) fn has_sweep(sk: &Sketch, si: usize) -> bool {
     })
 }
 
-/// Whether a continuous motion sweep no ball's tube builds (`canal::is_canal`), or a region no
+/// Whether a continuous motion sweep no ball's tube builds (`canal::is_canal`) nor a tool's own
+/// boundary slid (`slid::is_slid`), or a region no
 /// exact construction builds (`region::Route::field_only`), is among `operands` (`validate_at`'s):
 /// their boundary is the field's.  A shell's cavity built exactly (`shelled::built`) stands for the
 /// solids it is made of; it is built only where nothing else decides, the dearest question here.
 /// The one test, asked by `has_sweep` and by an evaluation that has validated the operands already
 /// at its own unit.
 fn sweeps_among(sk: &Sketch, operands: &std::collections::BTreeSet<usize>) -> bool {
-    let field_only = |i: usize| matches!(sk.solids[i].def, SolidDef::Swept { .. }) && !canal::is_canal(sk, i)
+    let field_only = |i: usize| matches!(sk.solids[i].def, SolidDef::Swept { .. }) && !canal::is_canal(sk, i) && !slid::is_slid(sk, i)
         || matches!(sk.solids[i].def, SolidDef::Region { .. }) && region::route(sk, i).is_ok_and(|r| r.field_only());
     let (shells, under) = shells_among(sk, operands);
     operands.iter().filter(|i| !under.contains(i)).any(|&i| field_only(i))
@@ -576,7 +582,7 @@ pub(crate) fn field_only_reasons(sk: &Sketch, operands: &std::collections::BTree
         match &sk.solids[i].def {
             // read by its field where no exact build of it was made (`--png` makes one where the
             // kernel builds it, `brep::export::supply_exact_where`)
-            SolidDef::Swept { .. } if !canal::is_canal(sk, i) => Some(format!(
+            SolidDef::Swept { .. } if !canal::is_canal(sk, i) && !slid::is_slid(sk, i) => Some(format!(
                 "`{}` is a continuous motion sweep, read by its field: no exact build of it was made",
                 sk.solid_name(i)).into()),
             SolidDef::Region { .. } => {

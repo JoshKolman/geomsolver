@@ -34,6 +34,7 @@ pub mod fold_curve;
 mod bands;
 pub mod smooth;
 mod silhouette;
+mod lifted;
 pub mod fold;
 pub(crate) mod fit;
 pub(crate) mod other_patch;

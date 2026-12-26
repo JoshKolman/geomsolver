@@ -309,6 +309,29 @@ capsule, a spline in space, a roll's trochoid, an arc's torus, B1 and B2, each l
 apart) are the gate. Field-path tests sweep a cylinder along its axis instead
 (`solid_sweep.rs::slid`).
 
+**A body no field reads is slid by its own boundary** (#993, `solid::slid`; the kernel's
+`swept::lifted`): a sweep whose tool has a face on a surface with no nearest foot in closed form (a
+file's B-spline) and no construction to read instead is no material field (the field's own answer is
+asked: a drawn arch's prism has one, and its sweep stays the closed class's,
+`the_arched_bar_pushed_aslant_leaves_its_shadow`), and under a slide it is static material, as a ball's tube is:
+`cad::contains_sweep`, `swept_cut` and `sweeps_among` read it so, its recipe's node the finished solid
+(`Caches::slid`), what the kernel refuses said at the statement (`solid::refusal`) with the place, a
+file's face by its body. Any other motion of such a tool stays refused. The kernel asks the road where
+the closed class reads no candidate of a tool under a slide and a face of it is on no plane, cylinder,
+cone, ball or torus: each face is proved to **lead** (`n · D ≥ 0` all over), to **trail** or to run
+**along** the slide, by intervals over its parameters (`looks`), and one whose silhouette crosses it is
+refused by name; leading faces are carried, trailing ones stay, a face along the slide is drawn out
+along it, and a wall stands over each edge between a leading face and a trailing one. Nothing is
+intersected, so an edge a file left loose meets nothing new. That boundary is the sweep's exactly where
+no trailing face stands ahead of a leading one within the slide (its winding number about a point is
+the tool's and one more for each leading face passed): read on the tool's mesh, made finer until each
+gap is within the slide or not (`room`), and refused by name with the place where one is. Then judged,
+as every road is. A normal back from square by what carries the face back within the tolerance over the
+tool's size is square. `swept_lifted.rs` (the kernel's: volumes against the leading faces' vector area
+off the sheet's polynomials, straight and leaning, bored and bossed, a slot closed and not, edges tens
+of tolerances loose, a sheet that turns over) and `given_bodies::a_given_body_on_fitted_faces_is_slid`
+are the gate.
+
 **A motion's sweep is a set** (#737 P4, [0.199], [sets.md](sets.md)): `solid({ p | some t in (a,
 b): p in tool at(under: m, seen_from: g) t })` ([0.205], lowered to `p inside(under: m,
 seen_from: g, over t in (a, b)) tool`) — what the solid `tool` occupies under `m` at some roll

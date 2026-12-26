@@ -68,7 +68,8 @@ Currently: **Stage 5 done, and Stage 7a/7b — solids**, in **one** implementati
   `Uncharted` in the drawing's words, and `SweepContacts::chart` hands the tracer the lowered
   motion and the roll.  So is a ball's tube (`canal`), its rows typed (`canal::Row`,
   `Seen`), and the ball read from the tool's B-rep (`canal::ball`, #721 F1c); `solid::canal`
-  gates the tube against the sweep's field and says its refusals.  So are the planar classes' readings: a closed curve's inner
+  gates the tube against the sweep's field and says its refusals.  So is a tool on fitted faces slid
+  (`swept::lifted`, #993), which `solid::slid` asks for where no field reads the tool.  So are the planar classes' readings: a closed curve's inner
   envelope under a planar motion (`swept::planar`) and the region a planar tool sweeps
   (`swept::region`), each refusing by a typed row, and the tool a planar subtraction reads, its
   section at each height cut from its B-rep (`swept::subtraction`, #721 F1c); `envelope::planar`

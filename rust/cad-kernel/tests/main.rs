@@ -180,6 +180,7 @@ mod swept_rings;
 mod swept_sector;
 mod swept_shadow;
 mod swept_shell;
+mod swept_lifted;
 mod swept_slid;
 mod swept_speed;
 mod swept_through;

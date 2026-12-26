@@ -149,7 +149,7 @@ pub(crate) fn recipe_over(sk: &Sketch,root: usize,over: Over) -> Result<Recipe,S
 /// Whether solid `i` holds a continuous sweep among its operands that only the generating class
 /// or the field builds: a ball's sweep built as its tube (`canal`, #238) is static material.
 pub(crate) fn contains_sweep(sk: &Sketch,i: usize) -> bool {
-    matches!(sk.solids[i].def,SolidDef::Swept {..}) && !super::canal::is_canal(sk,i)
+    matches!(sk.solids[i].def,SolidDef::Swept {..}) && !super::canal::is_canal(sk,i) && !super::slid::is_slid(sk,i)
         || sk.solids[i].operands().into_iter().any(|o| contains_sweep(sk,o as usize))
 }
 
@@ -206,7 +206,7 @@ pub(crate) fn placed_swept(sk: &Sketch,i: usize) -> Result<Option<(usize,crate::
 pub(crate) fn swept_cut(sk: &Sketch,i: usize) -> Result<Option<SweptCut>,String> {
     let solid = &sk.solids[i];
     match &solid.def {
-        SolidDef::Swept {source,..} if !super::canal::is_canal(sk,i) => {
+        SolidDef::Swept {source,..} if !super::canal::is_canal(sk,i) && !super::slid::is_slid(sk,i) => {
             if contains_sweep(sk,*source as usize) {
                 return Err(format!("`{}`: nested continuous sweeps are not yet supported",solid.name));
             }
@@ -475,6 +475,8 @@ impl<'a> Walk<'a> {
         let node = match &solid.def {
             // a ball under one turn: the tube about its centre's path (#238)
             SolidDef::Swept {..} if let Some(c) = super::canal::built(sk,i) => c?.node(w),
+            // a body no field reads under a slide: its boundary carried (#993)
+            SolidDef::Swept {..} if let Some(Ok(b)) = super::slid::built(sk,i) => super::slid::node(b,w),
             // a sweep a body's graph cuts (#1068 G4); one no body cuts is no node yet
             SolidDef::Swept {..} if chained => sweep_node(sk,i,w)?,
             SolidDef::Swept {..} => return Err(format!(
