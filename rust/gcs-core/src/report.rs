@@ -188,7 +188,7 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("boundsViolated", ids(&d.bounds_violated)),
         ("boundsActive", ids(&d.bounds_active)),
         // the limits along a parameter (#74): each place one has least room at
-        ("limits", Json::Arr(d.limits.iter().map(limit_json).collect())),
+        ("limits", Json::Arr(d.limits.iter().map(|l| limit_json(sk, l)).collect())),
         // each bound read along a curve (#74): what it measures where it is nearest to breaking,
         // where that is, and how many places of the curve were read
         (
@@ -280,11 +280,18 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("summary", diag_summary(d).into()),
         // what each declared parameter drives (#391 S4); how far the drawing is followed along
         // it is a march, asked of `parameter_text` and not of every diagnosis
-        ("parameters", Json::Arr(d.parameters.iter().map(|p| object([
-            ("name", p.name.as_str().into()),
-            ("readers", ids(&p.readers)),
-            ("dof", p.dof.map(|n| n as i64).into()),
-        ])).collect())),
+        ("parameters", Json::Arr(d.parameters.iter().map(|p| {
+            let mut o = object([
+                ("name", p.name.as_str().into()),
+                ("readers", ids(&p.readers)),
+                ("dof", p.dof.map(|n| n as i64).into()),
+            ]);
+            // both read with every other parameter where it is held as this one runs (#1548)
+            if !p.readers.is_empty() {
+                set_held(&mut o, &crate::follow::held_beside(sk, &p.name));
+            }
+            o
+        }).collect())),
     ])
 }
 
@@ -362,15 +369,18 @@ pub fn orientation_text(
 }
 
 /// **How a drawing runs over its declared parameter `name`** (#391 S4), in a reader's words: how
-/// far it is followed (`follow::followed`) and, where the march stopped short, the singular
-/// instant it stopped at — or why it is not followed at all.
+/// far it is followed (`follow::followed`), what each other parameter the drawing reads was held at
+/// (`follow::held_beside`, #1548) and, where the march stopped short, the singular instant it
+/// stopped at — or why it is not followed at all.
 pub fn parameter_text(sk: &Sketch, name: &str) -> String {
     let followed = crate::follow::followed(sk, name);
     match followed.as_ref() {
         Err(why) => format!("{name}: not followed — {why}"),
         Ok(f) => {
             let at = |v: f64| crate::follow::reading(&f.over, v, sk.units);
-            let reach = format!("{name}: followed from {} to {}", at(f.over.from), at(f.reached()));
+            let held = crate::follow::held_text(&crate::follow::held_beside(sk, name));
+            let reach = format!("{name}: followed from {} to {}{held}", at(f.over.from),
+                                at(f.reached()));
             match &f.singular {
                 Some(s) => format!("{reach}, {}", s.text(&f.over, sk.units)),
                 None => reach,
@@ -977,7 +987,7 @@ pub fn measured_claim_text(units: crate::units::Units, c: &crate::program::Measu
     let (over, at) = c.swept.as_ref().map_or_else(Default::default, |s| {
         let at = value_text(units, &s.over, &s.at);
         let worst = if matches!(c.holds, Ok(true)) { ", its least room" } else { "" };
-        (format!("over {}: ", s.over),
+        (format!("over {}{}: ", s.over, crate::follow::held_text(&s.held)),
          (format!(" at {at}, read at {} places and refined", s.samples),
           format!(", read at {} places and refined{worst} at {at}", s.samples)))
     });
@@ -1053,6 +1063,7 @@ pub fn measured_claims_json(units: crate::units::Units, claims: &[crate::program
         if let Some(s) = &c.swept {
             o.set("at", values_json(units, [(&s.over, &s.at)]));
             o.set("samples", s.samples.into());
+            set_held(&mut o, &s.held);
         }
         o
     }).collect())
@@ -1113,6 +1124,19 @@ pub fn parameters_json(sk: &Sketch) -> Json {
     }).collect())
 }
 
+/// **What was held while another parameter ran** (`follow::held_beside`, #1548), as every report
+/// over a parameter carries it: `held`, each by `name`, with where it stood `at` and that as `text`,
+/// and `run` true of one a body runs over whole.  Not there where nothing was held.
+fn set_held(o: &mut Json, held: &[crate::follow::Held]) {
+    if held.is_empty() { return }
+    o.set("held", Json::Arr(held.iter().map(|h| object([
+        ("name", h.name.as_str().into()),
+        ("at", h.at.into()),
+        ("text", h.text.as_str().into()),
+        ("run", h.run.into()),
+    ])).collect()));
+}
+
 /// **How a drawing runs over its declared parameter `name`** (#398 L), for a timeline: followed
 /// (`follow::followed`, remembered), from where and how far it reached and, where the march
 /// stopped short, the singular instant and what it is — every reading in the core's words,
@@ -1137,7 +1161,7 @@ pub fn parameter_json(sk: &Sketch, name: &str) -> Json {
                 }.into()),
                 ("text", s.text(&f.over, sk.units).into()),
             ]));
-            object([
+            let mut o = object([
                 ("name", name.into()),
                 ("followed", true.into()),
                 ("from", f.over.from.into()),
@@ -1145,7 +1169,9 @@ pub fn parameter_json(sk: &Sketch, name: &str) -> Json {
                 ("reachedText", at(f.reached())),
                 ("singular", singular),
                 ("text", text.into()),
-            ])
+            ]);
+            set_held(&mut o, &crate::follow::held_beside(sk, name));
+            o
         }
     }
 }
@@ -2425,7 +2451,7 @@ pub fn solid_claim_text(v: &crate::diagnose::SolidVerdict) -> String {
             ""
         };
         text += &format!(
-            ", sampling {} poses ({} failed), {} in [{}{}, {}{}], {} valid",
+            ", sampling {} poses ({} failed), {} in [{}{}, {}{}]{}, {} valid",
             v.samples(),
             v.failures().count(),
             sw.name(),
@@ -2433,6 +2459,7 @@ pub fn solid_claim_text(v: &crate::diagnose::SolidVerdict) -> String {
             unit,
             crate::syntax::num(sw.to()),
             unit,
+            crate::follow::held_text(v.held()),
             v.valid_samples().count()
         );
         if let Some(p) = v.worst() {
@@ -2680,7 +2707,8 @@ pub fn interference_text(sk: &crate::model::Sketch, found: &crate::clear::Interf
 /// they do.  How deep they come to be, and at how many samples, is the report's to say.
 pub fn interference_first_text(sk: &crate::model::Sketch, over: &crate::model::Running,
                                w: &crate::clear::Worst, site: Site) -> String {
-    format!("interference over {}: {} {} at {} = {}, the first sample they do", over.name,
+    let held = crate::follow::held_text(&crate::follow::held_beside(sk, &over.name));
+    format!("interference over {}{held}: {} {} at {} = {}, the first sample they do", over.name,
         meeting_pair(sk, &w.meeting, site), meeting_depth(sk, &w.meeting), over.name,
         crate::follow::reading(over, w.at, sk.units))
 }
@@ -2727,8 +2755,9 @@ pub fn interference_over_text(sk: &crate::model::Sketch, found: &crate::clear::S
     -> Vec<String> {
     let over = &found.over;
     let value = |v: f64| crate::follow::reading(over, v, sk.units);
-    let mut lines = vec![format!("interference over {} in ({}, {}), sampled at {}: {}", over.name,
-        value(over.from), value(over.to), found.samples, interference_head(found.solids.len(),
+    let held = crate::follow::held_text(&crate::follow::held_beside(sk, &over.name));
+    let mut lines = vec![format!("interference over {} in ({}, {}){held}, sampled at {}: {}",
+        over.name, value(over.from), value(over.to), found.samples, interference_head(found.solids.len(),
             found.pairs(), found.near, found.overlapping.len(), found.undecided.len(),
             found.claimed, 0))];
     lines.extend(interference_over_rows(sk, found, site).into_iter().map(Row::text));
@@ -2843,7 +2872,7 @@ pub fn interference_over_json(sk: &crate::model::Sketch, found: &crate::clear::S
         }
         o
     };
-    object([
+    let mut o = object([
         ("over", found.over.name.as_str().into()),
         ("from", Json::Num(found.over.from)),
         ("to", Json::Num(found.over.to)),
@@ -2864,7 +2893,9 @@ pub fn interference_over_json(sk: &crate::model::Sketch, found: &crate::clear::S
             ("at", Json::Num(*t)),
             ("reason", why.as_str().into()),
         ])).collect())),
-    ])
+    ]);
+    set_held(&mut o, &crate::follow::held_beside(sk, &found.over.name));
+    o
 }
 
 fn nearest_json(n: &crate::clear::Nearest) -> Json {
@@ -3009,6 +3040,7 @@ pub fn solid_claim_json(v: &crate::diagnose::SolidVerdict) -> Json {
                 ("attempted", Json::Int(v.samples() as i64)),
             ]),
         );
+        set_held(&mut o, v.held());
     }
     if let Some(w) = v.worst() {
         o.set("worst", Json::Num(w));
@@ -3019,7 +3051,7 @@ pub fn solid_claim_json(v: &crate::diagnose::SolidVerdict) -> Json {
 /// A limit along a parameter (#74) as JSON: its constraint, what it runs over, whether it holds,
 /// and each place it has least room at — a length in the document's unit, an angle in radians, as
 /// a constraint's number is — whether it is touched there; or why it has no answer.
-fn limit_json(l: &crate::limits::Limited) -> Json {
+fn limit_json(sk: &Sketch, l: &crate::limits::Limited) -> Json {
     let mut o = object([
         ("id", Json::Int(l.id as i64)),
         ("over", Json::Str(l.over.name.clone())),
@@ -3036,6 +3068,7 @@ fn limit_json(l: &crate::limits::Limited) -> Json {
         ])).collect())),
         Err(why) => o.set("unanswered", Json::Str(why.clone())),
     }
+    set_held(&mut o, &crate::follow::held_beside(sk, &l.over.name));
     o
 }
 
@@ -3059,7 +3092,8 @@ pub fn limits_text(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> String) -> 
             Some(p) => format!("{} = {}", l.over.name, crate::follow::reading(p, t, sk.units)),
             None => format!("{} = {t}", l.over.name),
         };
-        let (what, over) = (said(l.id), &l.over.name);
+        let held = crate::follow::held_text(&crate::follow::held_beside(sk, &l.over.name));
+        let (what, over) = (said(l.id), format!("{}{held}", l.over.name));
         let line = match (&l.places, l.worst()) {
             (Err(why), _) => format!("limit has no answer over {over}: {what}: {why}"),
             (_, Some(w)) if !l.holds() => {

@@ -583,6 +583,11 @@ start: a freedom left beside a parameter is a free *function* of it (`each DOF l
 of t`), and nothing says how it moves, so it is not followed. A value reading a parameter is E103
 (a value is worked out once).
 
+**With more than one parameter, each is followed alone**, every other held at its start, and what is
+said over one says so: `t: followed from 90deg to 150deg with w held at -90deg`. A five-bar followed
+to the end of `t` and to the end of `w` may stand at no place where both have run, and nothing here
+reads whether it does. A claim, a limit and an interference check over `t` say the same.
+
 **Dimensions are checked.** Two base dimensions, length and angle. `*` and `/` derive, `+` and `-`
 demand agreement, and the result is checked against its slot: `a distance(45deg) b` is an error, and
 so are `fix(y == 45deg) p` and `hint((45deg, 0))`, a coordinate and a radius being lengths. A

@@ -766,6 +766,47 @@ pub fn placed(sk: &Sketch, name: &str) -> usize {
         crate::model::SolidDef::Placed { at, .. } if reads(sk, &at.text, name))).count()
 }
 
+/// **A parameter held still while another runs** (#1548): the drawing is followed along one declared
+/// parameter alone, so whatever is said of it over that one is said with each other one here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Held {
+    pub name: String,
+    /// Where it stands, in the units it is read in (degrees for an angle), and as it is read.
+    pub at: f64,
+    pub text: String,
+    /// Whether a body runs over the whole of it (a face family's station), and so is not read with
+    /// it held, whatever else of the drawing is.
+    pub run: bool,
+}
+
+/// **What the drawing is held at while `name` runs** (#1548): every other declared parameter the
+/// drawing reads, in order — at its interval's start, where a march and a stand along `name` send
+/// each (`stand`); or, where `name` is no declared parameter (a free variable's sweep, a frame's
+/// roll), which stands the drawing nowhere, where the drawing is shown.  None where it reads no
+/// other: nothing is left to say.
+pub fn held_beside(sk: &Sketch, name: &str) -> Vec<Held> {
+    let shown = sk.standing.as_ref().filter(|_| !sk.parameters.contains_key(name));
+    sk.parameters.values().filter(|p| p.name != name)
+        .filter(|p| !readers(sk, &p.name).is_empty() || placed(sk, &p.name) > 0)
+        .map(|p| {
+            let at = shown.filter(|s| s.name == p.name).map_or(p.from, |s| s.at);
+            let run = sk.solids.iter().any(|s| matches!(&s.def,
+                crate::model::SolidDef::Family { over, .. } if over.name == p.name));
+            Held { name: p.name.clone(), at, text: reading(p, at, sk.units), run }
+        }).collect()
+}
+
+/// `held_beside` in a reader's words, to follow the interval or the name of what runs: `` with w
+/// held at -90deg ``, and nothing where nothing is held.
+pub fn held_text(held: &[Held]) -> String {
+    if held.is_empty() { return String::new() }
+    let each: Vec<String> = held.iter().map(|h| {
+        let but = if h.run { " except in a body run over it" } else { "" };
+        format!("{} held at {}{but}", h.name, h.text)
+    }).collect();
+    format!(" with {}", each.join(" and "))
+}
+
 /// The slot of `c` whose text reads the declared parameter `name`, where one does.
 pub fn reading_slot(sk: &Sketch, c: &crate::constraints::Constraint, name: &str)
     -> Option<usize> {

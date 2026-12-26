@@ -38,6 +38,8 @@ pub struct Swept {
     pub at: Valued,
     /// How many places it was read at before closing in between them.
     pub samples: usize,
+    /// What each other parameter of the drawing was held at (#1548).
+    pub held: Vec<crate::follow::Held>,
 }
 
 /// A place a swept claim was read at, and what it read there: its verdict and the room each of its
@@ -86,7 +88,8 @@ pub fn judge_measured(sk: &Sketch, map: &SourceMap, c: &MeasuredClaim) -> Measur
                                      reads: Vec::new(), swept: None },
     };
     j.swept = Some(Swept { over: over.name().to_string(),
-                           at: Valued { value: at, dim: over.dimension() }, samples });
+                           at: Valued { value: at, dim: over.dimension() }, samples,
+                           held: crate::follow::held_beside(sk, over.name()) });
     j
 }
 
