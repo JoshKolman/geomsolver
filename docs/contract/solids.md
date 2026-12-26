@@ -1131,14 +1131,21 @@ placement carries inside the blank; CLI test readers zero the offset.
   **And whether the shape can
   exist at all** (#961, `Unbuilt::impossible`, `lowering::Refusal`): true only where the refusal
   shows it cannot — the kernel's `Kind::Impossible`, a ball wider than its wall
-  (`round_lowering::a_round_wider_than_its_wall_is_refused_by_the_wall`), or a corner tighter than a
-  round's ball (`tight_corners::the_corner_example_is_its_closed_form`) — and such a refusal is the
+  (`round_lowering::a_round_wider_than_its_wall_is_refused_by_the_wall`) or than a hollow it would
+  stand in (`round_onto_round::a_ball_wider_than_the_fill_is_refused_saying_both_radii`), a corner
+  tighter than a round's ball (`tight_corners::the_corner_example_is_its_closed_form`), or a circle
+  smaller than the ball that rolls round it (a rod's rim,
+  `tight_corners::a_round_pockets_floor_and_a_round_boss_rounded_to_their_radius`) — and such a refusal is the
   one said, whatever else of the solid is refused; anything else is a shape not finished
   (`refused_look::a_solid_whose_round_is_refused_is_drawn_in_bounded_time`).  A picture of a solid
-  whose round cannot exist is the part without it, every other step exact, said so
-  (`solid::without::refused`, `report::without_text`;
+  whose round is refused, either way, is the part without it, every other step exact, said so with
+  why (`solid::without::refused`, `report::without_text`: "a round or a chamfer that cannot exist"
+  only where that is shown;
   `refused_look::a_part_is_drawn_without_the_round_that_is_refused`,
-  `cli::a_picture_leaves_out_a_round_that_cannot_exist`); one not finished is still its field's.
+  `cli::a_picture_leaves_out_a_round_that_cannot_exist`,
+  `cli::a_picture_of_a_part_whose_round_is_refused_is_the_part_without_it`): the field of one may
+  take minutes or never close.  Where the rest does not build either it is its field's, as a glTF
+  or a faceted STL of it always is.
   `--where` says it too,
   before the measures (#996: a casting's measures waited minutes on a stand-in said nowhere), and
   where the stand-in could not be made says why rather than that the name measures nothing; and
