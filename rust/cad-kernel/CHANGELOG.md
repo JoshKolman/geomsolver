@@ -14,6 +14,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   where it goes in, and a cutter solid at its axis was left open along
   it. One face left alone was a panic, "index out of bounds"; a section
   that does not close is now refused by name.
+- A traced sheet whose envelope passes the blank in more than one patch
+  is given a sheet over each (`Fitted::patches`), laid by station and
+  instant, where the cut was refused: a ring rolled past a post cuts its
+  groove by one, and leaves the piece above it by another.
 
 ## [0.44.0] - 2026-12-26
 
