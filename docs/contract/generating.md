@@ -6212,7 +6212,10 @@ grazes the held one or its contact leaves it at its corner just before, stated a
 **Export tolerance ([plan](../native-hypoid-plan.md)):** `solventc --tolerance [LENGTH]` (default
 0.01 mm; bare number in document units); `solid::export::Tolerance` states every bar once. Sheets
 pass within half of it of withheld contacts (`contact_trace::Withheld::Sides`), normals within
-`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, ≤4 times, 480×400). The STL's measured sag is
+`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, 480×400 at most; past 4 times only while each
+round leaves at most half the contacts the last one missed: #904 A1, a 12/24 hypoid's pinion one
+contact in 3,494 and 0.13 µm from its bar after the fourth,
+`hypoid_machine::a_pinion_of_twelve_teeth_is_written_unasked`, slow). The STL's measured sag is
 within half, float32 rounding counted with it (`mesh::stl_rounding`,
 `brep::export::written_within`: far from the origin refused, #60); the mesh contract counts clusters
 (`TinyTriangles::clustered`); the field is probed at max(2 tol, 2 µm).
