@@ -136,6 +136,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   is given a sheet over each (`Fitted::patches`), laid by station and
   instant, where the cut was refused: a ring rolled past a post cuts its
   groove by one, and leaves the piece above it by another.
+- A plane touching a cylinder and leaning a hair off its axis touches it
+  along one line: their ellipse, some 1e11 long, was kept as a cut edge
+  beside the real one, and the cut refused.
+- A plane a hair off square to a cylinder's axis meets it in a circle, not
+  an ellipse of two equal half axes: such a rim's round is a torus again.
 
 ## [0.44.0] - 2026-12-26
 
