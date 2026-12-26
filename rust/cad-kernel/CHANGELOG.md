@@ -12,6 +12,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   turned about an axis, is moved along its normal, whole or cut aslant:
   thickened, grown, shrunk and shelled, where all but a whole elliptic
   cylinder was refused.
+- The side of a drafted ellipse, or of any smooth closed curve drafted, is
+  moved along its normal too, whole or cut aslant, and an extruded one's wall
+  is drafted (`draft::drafted`): both were refused. A plane leaning across
+  such a side cuts it in an exact curve.
+- A curve's wall moved past a bend too short for 512 samples to see is
+  refused, drafted or straight: it was built folded, and called valid.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

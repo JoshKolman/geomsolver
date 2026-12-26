@@ -2262,19 +2262,47 @@ refused there as a near touch. `brep::a_ball_cut_through_its_poles_is_its_part`,
 `meetings_through_a_balls_pole_split_it` and `a_cone_cut_through_its_apex_is_its_part` are the gate,
 each case to its closed forms to 1e-9 and meshed closed at the bench's sag.
 
-## A plane square to a draft's pull cuts it in its section, the curve's exact parallel
+## A plane cuts a draft in its section where it is square to the pull, and in a curve exact over its own parameter where it leans
 
-**Gate:** `drafted_rounds::a_plane_square_to_the_pull_cuts_a_draft_in_its_section`.
+**Gate:** `drafted_rounds::a_plane_square_to_the_pull_cuts_a_draft_in_its_section`,
+`drafted_rounds::a_plane_leaning_to_the_pull_cuts_a_draft_a_point_a_ruling`,
+`profile_offsets::a_drafted_ellipse_cut_aslant_is_shrunk`.
 
-**A plane square to a draft's pull cuts it in its section** (#1097; `parallel::Draft::cut`, in
+**A plane square to a draft's pull cuts it in its section** (#1097; `drafts::Draft::cut`, in
 `ssi::intersect`): a drafted curve's side (`blend::Blend` read as a draft,
 [geometry.md](geometry.md)) meets a plane square to its pull in the curve's parallel at that
-ordinate — `parallel::Parallel`, exact, one curve closing wherever the drafted curve does, an end's own
-section where the plane holds that end within the tolerance — and no trace: a pad's foot on the
-plate it stands on is that curve, and so is a ball's spine where it rolls between the two (the
-plate's offset is such a plane and the side's a draft). A plane leaning to the pull, and one
-passing the face by, are read as any blend's. Traced, the foot was a fitted curve with two ends at
-the seam, which a closed round has no period to run on.
+ordinate — `plane_parallel::PlaneParallel`, exact, one curve closing wherever the drafted curve does,
+an end's own section where the plane holds that end within the tolerance — and no trace: a pad's
+foot on the plate it stands on is that curve, and so is a ball's spine where it rolls between the two
+(the plate's offset is such a plane and the side's a draft). One passing the face by meets it
+nowhere. Traced, the foot was a fitted curve with two ends at the seam, which a closed round has no
+period to run on.
+
+**A plane leaning to the pull cuts each ruling once** (#1030; `drafts::Draft::slanted`): where every
+ruling of a side closing round its curve is held to cross the plane inside the face, the cut is one
+closed curve over the drafted curve's own parameter, the ruling's point on the plane in closed form
+(`drafts::Slant`), its rate and its enclosure read from the curve's; where every ruling is held to one
+side, there is none; and where a ruling may run along the plane, or the plane leaves the face across
+an end, the pair is traced as any blend's. A side cut aslant, moved along its normal, has its rim
+moved with it as the same kind of curve, the step in the draft's `(h, d)` being one at every ruling
+(`drafts::Moved::cut`): traced, the rim's moved copy was enclosed so loosely that no wall beside it
+settled at a corner.
+
+## What leans off one curve meets in the plane of its ordinate and its distance
+
+**Gate:** `drafted_rounds::two_drafts_of_one_curve_meet_in_its_parallel`,
+`profile_offsets::a_drafted_ellipse_is_grown`.
+
+**What leans off one curve meets in the plane of its ordinate and its distance** (#1030;
+`drafts::drafts_meeting`, `drafts::in_normal_plane`): a point near a plane curve stands at one foot
+`t`, an ordinate `h` along the pull and a distance `d` along the curve's normal, and there a draft of
+the curve, or a sweep of a parallel of it along the pull, is one straight line, the same at every `t`.
+Two of them meet where their lines cross, whole: the curve's parallel there, exact, or nowhere. A line
+or a circle lying in a plane square to the curve stays at one `t`, so it meets a draft as it meets that
+line: once, twice, or in a touch — the round about a drafted side's edge touching the side moved, a
+double root no search settled. Held only where a point has one foot: the curve closing on itself and
+bending one way all round (`drafts::bends_one_way`, enclosed), and nothing past the centre of its
+sharpest bend (Blaschke's rolling ball); any other pair is read by the general forms.
 
 ## Two blends made alike are one surface
 

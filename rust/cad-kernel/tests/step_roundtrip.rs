@@ -804,6 +804,7 @@ fn kernel_solids() -> Vec<(&'static str,Brep)> {
         ("torus's face cut aslant thickened",crate::brep_offset::torus_face_cut_aslant_thickened()),
         ("spline extrusion cut aslant thickened",crate::brep_offset::spline_extrusion_cut_aslant_thickened()),
         ("ellipse cut aslant thickened",crate::profile_offsets::ellipse_cut_aslant_thickened()),
+        ("drafted ellipse cut aslant thickened",crate::profile_offsets::drafted_ellipse_cut_aslant_thickened()),
         ("turned spline thickened",crate::profile_offsets::vase_side_thickened()),
         ("turned spline cut aslant thickened",crate::profile_offsets::vase_side_cut_aslant_thickened()),
         ("cone at its apex thickened inward",crate::brep_offset::apex_cone_thickened_inward().0),

@@ -1663,7 +1663,7 @@ impl Surface {
     /// else a sheet's offset read by its signed distance (`Surface::Offset`), its points and
     /// partials from the sheet's own and its second partials (an offset's offset by the sum) — a
     /// spline or an ellipse swept along a line read as the sheet it is (`swept_net`), and a
-    /// drafted curve's side as the draft it is (`parallel::Draft`: the blend of the curve's
+    /// drafted curve's side as the draft it is (`drafts::Draft`: the blend of the curve's
     /// parallels moved on, exactly). `None` where `offset` has none, where a draft's offset would
     /// fold, and for a kind whose second partials are not read (any other curve swept, a curve
     /// turned, any other blend, a family's wall, an image).
@@ -1673,7 +1673,7 @@ impl Surface {
             Surface::Offset(f,n,e) => Some(Offset::Surface(Surface::Offset(*f,n.clone(),e+d))),
             Surface::Extrusion(_,c) if c.defined::<PlaneParallel>().is_some() => self.normal_moved(d).map(Offset::Surface),
             Surface::Extrusion(f,_) => self.swept_net().map(|n| Offset::Surface(Surface::Offset(*f,Arc::new(n),d))),
-            // a definition's own (a draft's offset is a draft, `parallel::Draft`)
+            // a definition's own (a draft's offset is a draft, `drafts::Draft`)
             Surface::Defined(f,s) => s.parallel(f,d).map(Offset::Surface),
             s => s.offset(d,tol),
         }
@@ -1689,7 +1689,8 @@ impl Surface {
     /// origin falls past the moved apex (a face on it stays on the nappe its parameters reach);
     /// a sheet's offset (`Surface::Offset`); a spline or an ellipse swept along a line or turned
     /// about an axis its profile's parallel swept or turned the same way (`plane_parallel`), the
-    /// normal lying in the profile's plane. `None` where a radius reaches nothing, and for any
+    /// normal lying in the profile's plane; a drafted curve's side the draft it is, moved
+    /// (`drafts::Draft`). `None` where a radius reaches nothing, and for any
     /// other kind.
     pub fn normal_moved(&self,d: f64) -> Option<Surface> {
         if !self.has_normal_moved() { return None }
@@ -1709,14 +1710,16 @@ impl Surface {
     }
     /// Whether `normal_moved` reads the surface moved along its normal with its parameters kept:
     /// the analytic kinds but the affine image, a sheet and its offset, a spline or an ellipse swept
-    /// along a line or turned, and either's parallel.
+    /// along a line or turned, and either's parallel, and a drafted curve's side.
     pub(crate) fn has_normal_moved(&self) -> bool {
         match self {
             Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Sphere(..) | Surface::Torus(..)
                 | Surface::BSpline(..) | Surface::Offset(..) | Surface::Tube(..) => true,
             Surface::Extrusion(_,c) | Surface::Revolution(_,c) => matches!(**c,Curve::BSpline(_) | Curve::Ellipse(..))
                 || c.defined::<PlaneParallel>().is_some(),
-            Surface::Affine(..) | Surface::Defined(..) => false,
+            // (the one definition with an offset of its own, a draft, keeps its parameters)
+            Surface::Defined(_,d) => d.has_parallel(),
+            Surface::Affine(..) => false,
         }
     }
     /// The curve a spline or an ellipse swept along a line (`Extrusion`) is swept from, as a spline:

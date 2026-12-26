@@ -1142,13 +1142,13 @@ impl SurfaceDefinition for Blend {
         Ok((Surface::Defined(f.moved(m).rehanded(false).0,DefinedSurface::new(Blend::reflected(self,m)?)),false))
     }
     fn mapped(&self,a: &Affine) -> Option<DefinedSurface> { Blend::mapped(self,a).map(DefinedSurface::new) }
-    // a draft's offset is a draft (`parallel::Draft`): the blend of its sections moved on (its
+    // a draft's offset is a draft (`drafts::Draft`): the blend of its sections moved on (its
     // frame kept at its near section's ordinate, as `build::drafted` places it)
     fn parallel(&self,f: &Frame,d: f64) -> Option<Surface> {
-        let from = crate::parallel::Draft::of(self)?;
+        let from = crate::drafts::Draft::of(self)?;
         let to = from.offset(d)?;
         let o = add(f.o,scale(f.z,to.ends[0][0]-from.ends[0][0]));
         Some(Surface::Defined(Frame {o,..*f},DefinedSurface::new(to.blend()?)))
     }
-    fn has_parallel(&self) -> bool { crate::parallel::Draft::of(self).is_some() }
+    fn has_parallel(&self) -> bool { crate::drafts::Draft::of(self).is_some() }
 }

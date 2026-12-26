@@ -429,10 +429,7 @@ fn closed_smooth(p: &Profile) -> Option<BSpline> {
     let [ref l] = p.loops[..] else { return None };
     let [ref e] = l[..] else { return None };
     let round = match e {
-        ProfileEdge::Exact(Curve::Ellipse(g,a,b)) => {
-            let spline = super::nurbs::ellipse_arc(g,*a,*b,[0.,TAU]);
-            spline.looped().unwrap_or(spline)
-        }
+        ProfileEdge::Exact(c) => super::drafts::round(c)?,
         ProfileEdge::Spline(b) => b.looped()?,
         _ => return None,
     };
@@ -457,7 +454,7 @@ fn closed_smooth(p: &Profile) -> Option<BSpline> {
 /// a centre of the curve's curvature (an ellipse drafted in past `b²/a`), its parallel turning back
 /// on itself there.
 fn drafted_round(p: &Profile,round: BSpline,h0: f64,h1: f64,taper: f64) -> Result<Brep,KernelError> {
-    use super::parallel::{bends,Draft};
+    use super::drafts::{turned_back,Draft};
     let n = unit(p.normal);
     let plane = Frame::about(p.origin,n);
     let [t0,t1] = round.domain();
@@ -468,18 +465,16 @@ fn drafted_round(p: &Profile,round: BSpline,h0: f64,h1: f64,taper: f64) -> Resul
     let mid = 0.5*(t0+t1);
     let inward = cross(n,unit(curve.tangent(mid)));
     let into = dot(base.normal([mid,0.]).ok_or_else(|| KernelError::failed("a drafted curve with no normal"))?,inward).signum();
-    // the farthest section's move into the material (out of it where less than nothing), against
-    // the curve's bend the way it moves: moved past a centre of curvature, a section turns back
-    let worst = h0.abs().max(h1.abs())*taper;
-    let [least,most] = bends(&base,[t0,t1]).ok_or_else(|| KernelError::failed("a drafted curve's sheet has no curvature read"))?;
-    let bend = if worst*least > worst*most { least } else { most };
-    if worst*bend >= 1. {
-        return Err(KernelError::failed(format!("a draft moves the curve {} {} its material, past the centre of its sharpest bend ({}): its \
-            section turns back on itself",worst.abs(),if worst > 0. { "into" } else { "out of" },1./bend.abs())))
-    }
-    // the draft between two ordinates on one side of the parting plane (`parallel::Draft`): its
+    // the draft between two ordinates on one side of the parting plane (`drafts::Draft`): its
     // section at ordinate `h` the curve moved `|h| taper` into its material
     let moved = |h: f64| into*h.abs()*taper;
+    // the farthest section, moved past a centre of curvature, turns back on itself (and none
+    // nearer does where it does not)
+    let worst = h0.abs().max(h1.abs());
+    if let Some((_,r)) = turned_back(&base,[t0,t1],moved(worst)).map_err(|()| KernelError::failed("a drafted curve's sheet has no curvature read"))? {
+        return Err(KernelError::failed(format!("a draft moves the curve {} {} its material, past the centre of its sharpest bend (of radius {r} or \
+            less): its section turns back on itself",(worst*taper).abs(),if taper > 0. { "into" } else { "out of" })))
+    }
     let unread = || KernelError::failed("a drafted curve's sheet has no parallel");
     // one piece, between ordinates on one side of the parting plane
     let piece = |a: f64,b: f64| -> Result<Brep,KernelError> {

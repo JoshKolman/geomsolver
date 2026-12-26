@@ -3,13 +3,14 @@
 //! parallel swept or turned the same way — thickened, and their solids grown and shrunk, whole and
 //! cut aslant, held to Steiner's and Pappus's integrals taken here from the profile alone; refused
 //! where the face folds and where its meridian comes to the axis with no normal there.
-use cad_kernel::build::{kept,prism,revolve,Profile,ProfileEdge};
+use cad_kernel::build::{drafted,kept,prism,revolve,Profile,ProfileEdge};
+use cad_kernel::draft::Draft;
 use cad_kernel::geom::{Curve,Frame,V};
 use cad_kernel::nurbs::BSpline;
 use cad_kernel::offset::{grown,sheet_of,shelled,shrunk,thickened,Join,Side};
 use cad_kernel::props::volume;
 use cad_kernel::topo::Brep;
-use cad_kernel::util::space::{add,dot,norm,scale,sub,unit};
+use cad_kernel::util::space::{add,cross,dot,norm,scale,sub,unit};
 use std::f64::consts::{PI,TAU};
 use std::sync::Arc;
 
@@ -65,16 +66,17 @@ fn crease(d: f64,c: impl Fn(f64) -> V,n: impl Fn(f64) -> V,m: V) -> f64 {
     })
 }
 
-/// The area within the closed curve `c` seen along `z`, by Green's theorem.
-fn shadow(c: impl Fn(f64) -> V) -> f64 {
+/// `∮ p dq` round a closed curve's `[p, q]`, the rate of `q` by differences of the eighth order.
+fn green(c: impl Fn(f64) -> [f64;2]) -> f64 {
     turn(|u| {
         let h = TAU/N as f64;
-        let d = |i: usize| [4./5.,-1./5.,4./105.,-1./280.].iter().enumerate()
-            .map(|(k,w)| w*(c(u+(k+1) as f64*h)[i]-c(u-(k+1) as f64*h)[i])).sum::<f64>()/h;
-        let p = c(u);
-        0.5*(p[0]*d(1)-p[1]*d(0))
+        c(u)[0]*[4./5.,-1./5.,4./105.,-1./280.].iter().enumerate()
+            .map(|(k,w)| w*(c(u+(k+1) as f64*h)[1]-c(u-(k+1) as f64*h)[1])).sum::<f64>()/h
     })
 }
+
+/// The area within the closed curve `c` seen along `z`, by Green's theorem.
+fn shadow(c: impl Fn(f64) -> V) -> f64 { green(|u| { let p = c(u); [p[0],p[1]] }) }
 
 // ---------------------------------------------------------------------------------------------
 // An ellipse swept along a line
@@ -284,4 +286,176 @@ fn a_turned_spline_is_hollowed_open_at_either_end() {
     let foot = shelled(&b,&[open(0.)],t,Side::In,Join::Round).unwrap();
     let rim = gauss(0.,m.moved(0.,-t)[1],|z| (4.-(t*t-z*z).sqrt()).powi(2));
     holds("open at its foot",&foot,PI*(within(0.)-cavity(0.,at(10.-t))-rim));
+}
+
+// ---------------------------------------------------------------------------------------------
+// An ellipse drafted
+
+/// The ellipse at `z = 0`, `TALL` tall, each section at `z` its parallel moved `z tan LEAN` in.
+const LEAN: f64 = 0.1;
+const TALL: f64 = 10.;
+fn leaning() -> Brep {
+    let e = ProfileEdge::Exact(Curve::Ellipse(Frame::new([0.;3],[0.,0.,1.],[1.,0.,0.]),AX[0],AX[1]));
+    drafted(&Profile {names:vec![],origin:[0.;3],normal:[0.,0.,1.],loops:vec![vec![e]]},0.,TALL,LEAN).unwrap()
+}
+fn wall_of(b: &Brep) -> Brep {
+    let side = (0..b.faces().len()).find(|&f| b.faces()[f].surface.kind() == "blend").unwrap();
+    sheet_of(b,&[side]).unwrap()
+}
+/// The area within the ellipse's parallel `d` out, by Steiner's formula.
+fn section(d: f64) -> f64 { ELLIPSE_AREA+d*ellipse_perimeter()+PI*d*d }
+/// The ellipse's normal, its speed, and how fast its normal turns.
+fn normal(u: f64) -> [f64;2] { let n = unit([u.cos()/AX[0],u.sin()/AX[1],0.]); [n[0],n[1]] }
+fn speeds(u: f64) -> [f64;2] {
+    let s = (AX[0]*u.sin()).hypot(AX[1]*u.cos());
+    [s,AX[0]*AX[1]/(s*s)]
+}
+/// The point of the wall moved `h` along its normal that stands at the height `z`, over the ellipse's `u`.
+fn stood(u: f64,z: f64,h: f64) -> V {
+    let (n,d) = (normal(u),h/LEAN.cos()-z*LEAN.tan());
+    [AX[0]*u.cos()+d*n[0],AX[1]*u.sin()+d*n[1],z]
+}
+/// The height at which the wall moved `h` meets the plane `z = c + x tan TILT`.
+fn topped(u: f64,c: f64,h: f64) -> f64 {
+    let n = normal(u)[0];
+    (c+TILT.tan()*(AX[0]*u.cos()+h/LEAN.cos()*n))/(1.+TILT.tan()*LEAN.tan()*n)
+}
+/// What the wall, over the ellipse's `u` from the floor to `top(u)`, sweeps moved over `[a, b]`
+/// along its normal: its section stretches as `|C'| + θ' d`.
+fn swept([a,b]: [f64;2],top: impl Fn(f64) -> f64) -> f64 {
+    turn(|u| {
+        let ([s,turns],z) = (speeds(u),top(u));
+        let flat = s*z-turns*LEAN.tan()*z*z/2.;
+        (flat*(b-a)+turns*LEAN.cos()*z*(b*b-a*a)/2.)/LEAN.cos()
+    })
+}
+
+/// A drafted ellipse's wall cut aslant, thickened: a solid to write and read.
+pub(crate) fn drafted_ellipse_cut_aslant_thickened() -> Brep { thickened(&wall_of(&aslant(&leaning())),[-0.3,0.5],Join::Round).unwrap() }
+
+/// A drafted ellipse's wall, whole and cut aslant, thickened: every face of the wall is a draft of
+/// the one ellipse, exact. Past the bend of a section, `b²/a = 1.8` less the draft, refused.
+#[test]
+fn a_drafted_ellipse_is_thickened() {
+    for (what,b,top) in [("whole",leaning(),None),("aslant",aslant(&leaning()),Some(H))] {
+        let side = wall_of(&b);
+        for span in [[0.,0.5],[-0.5,0.],[-0.3,0.5]] {
+            let t = thickened(&side,span,Join::Round).unwrap();
+            assert!(t.faces().iter().all(|f| matches!(f.surface.kind(),"blend" | "plane")),"{what}: {:?}",t.faces().iter().map(|f| f.surface.kind()).collect::<Vec<_>>());
+            holds(&format!("{what} over {span:?}"),&t,swept(span,|u| top.map_or(TALL,|c| topped(u,c,0.))));
+        }
+        let why = thickened(&side,[-1.9,0.],Join::Round).unwrap_err().to_string();
+        assert!(why.contains("folds"),"{what}: {why}");
+    }
+}
+
+#[test]
+fn a_drafted_ellipse_is_shrunk() {
+    let d = 0.5;
+    let at = |z: f64| section(-z*LEAN.tan()-d/LEAN.cos());
+    holds("whole",&shrunk(&leaning(),d,Join::Round).unwrap(),gauss(d,TALL-d,at));
+}
+
+#[test]
+fn a_drafted_ellipse_cut_aslant_is_shrunk() {
+    // the flux of `(0, 0, z − d)`: out of the plane moved in, `∮ (c − d + x tan TILT / 2) x dy`
+    // round its rim, and out of the side, which rises as it leans in
+    let d = 0.5;
+    let c = H-d/TILT.cos();
+    let rim = |u: f64| stood(u,topped(u,c,-d),-d);
+    let side = turn(|u| {
+        let ([s,turns],z) = (speeds(u),topped(u,c,-d));
+        LEAN.tan()*gauss(d,z,|z| (z-d)*(s-turns*(z*LEAN.tan()+d/LEAN.cos())))
+    });
+    let lid = green(|u| { let p = rim(u); [p[0]*(c-d+TILT.tan()*p[0]/2.),p[1]] });
+    holds("aslant",&shrunk(&aslant(&leaning()),d,Join::Round).unwrap(),lid+side);
+}
+
+#[test]
+fn a_drafted_ellipse_is_grown() {
+    let d = 0.5;
+    let n = |u: f64| { let n = normal(u); [LEAN.cos()*n[0],LEAN.cos()*n[1],LEAN.sin()] };
+    let foot = d*section(0.)+crease(d,|u| stood(u,0.,0.),n,[0.,0.,-1.]);
+    holds("whole",&grown(&leaning(),d,Join::Round).unwrap(),gauss(0.,TALL,|z| section(-z*LEAN.tan()))
+        +swept([0.,d],|_| TALL)+foot+d*section(-TALL*LEAN.tan())+crease(d,|u| stood(u,TALL,0.),n,[0.,0.,1.]));
+    let b = aslant(&leaning());
+    let rim = |u: f64| stood(u,topped(u,H,0.),0.);
+    holds("aslant",&grown(&b,d,Join::Round).unwrap(),volume(&b)+swept([0.,d],|u| topped(u,H,0.))+foot
+        +d*shadow(rim)/TILT.cos()+crease(d,rim,n,[-TILT.sin(),0.,TILT.cos()]));
+}
+
+/// An extruded ellipse's wall drafted (`draft::drafted`) is the drafted ellipse: about its foot and
+/// about its middle, in and out, its ellipse exact or a spline, whole and cut aslant; and a hole's
+/// wall widens along the pull.
+#[test]
+fn an_extruded_ellipses_wall_is_drafted() {
+    let up = |at: f64,angle: f64| Draft {pull:[0.,0.,1.],neutral:[0.,0.,at],angle,parted:false};
+    let wall = |b: &Brep| (0..b.faces().len()).filter(|&f| b.faces()[f].surface.kind() == "extrusion").collect::<Vec<_>>();
+    let leant = |b: &Brep,d: &Draft| cad_kernel::draft::drafted(b,&wall(b),d,1e-6).unwrap_or_else(|e| panic!("{d:?}: {e}"));
+    let by = |at: f64,a: f64| move |z: f64| section(-(z-at)*a.tan());
+    for b in [elliptic(TALL),rational(TALL)] {
+        for (at,a) in [(0.,LEAN),(0.,-LEAN),(4.,LEAN),(TALL,LEAN)] {
+            let d = leant(&b,&up(at,a));
+            assert_eq!(d.faces().len(),3);
+            holds(&format!("about {at} by {a}"),&d,gauss(0.,TALL,by(at,a)));
+        }
+    }
+    let down = Draft {pull:[0.,0.,-1.],..up(0.,LEAN)};
+    holds("pulled down",&leant(&elliptic(TALL),&down),gauss(0.,TALL,by(0.,-LEAN)));
+    let halves = Draft {parted:true,..up(4.,LEAN)};
+    holds("parted",&leant(&elliptic(TALL),&halves),gauss(4.,TALL,by(4.,LEAN))+gauss(0.,4.,by(4.,-LEAN)));
+    let b = leant(&aslant(&elliptic(10.)),&up(0.,LEAN));
+    holds("aslant",&b,volume(&aslant(&leaning())));
+    let plate = crate::brep::block([-10.,-10.,0.],[10.,10.,6.]);
+    let holed = cad_kernel::boolean::combined(&plate,&elliptic(6.),cad_kernel::boolean::Op::Cut,1e-6).unwrap();
+    holds("a hole",&leant(&holed,&up(0.,LEAN)),2400.-gauss(0.,6.,by(0.,-LEAN)));
+    // past the ellipse's sharpest bend, of radius 1.8, its section would turn back
+    let b = elliptic(TALL);
+    let why = cad_kernel::draft::drafted(&b,&wall(&b),&up(0.,0.2),1e-6).unwrap_err().to_string();
+    assert!(why.contains("sharpest bend"),"{why}");
+}
+
+/// **A bend is found however short it is** (`drafts::turned_back`, a bound and no sampling): an
+/// ellipse 5 by 3 with one pole of a knot span a ten-thousandth of its turn long stood out by a
+/// thousandth of a hair, bending there at a radius under one. Drafted, thickened and leaned in
+/// past that it is refused, though no sample a five-hundredth of a turn from the next sees it.
+#[test]
+fn a_bend_between_any_two_samples_is_found() {
+    let mut e = crate::brep::ellipse_spline(AX[0],AX[1]);
+    let (at,w) = (0.1+1e-3/3.,1e-4);
+    for k in 0..4 { e = e.with_knot(at+w*k as f64); }
+    let i = e.knots.iter().position(|&k| (k-at).abs() < 1e-12).unwrap();
+    let mut poles = e.poles.clone();
+    let out = unit([poles[i][0]/25.,poles[i][1]/9.,0.]);
+    poles[i] = add(poles[i],scale(out,5e-6));
+    let e = Arc::new(e.with_poles(poles));
+    // what a grid as fine as five hundred places a turn reads of it: nowhere tighter than 1.8
+    let tightest = |n: usize| (0..n).map(|k| { let (_,d,dd) = e.d2(k as f64/n as f64); norm(d).powi(3)/norm(cross(d,dd)) }).fold(f64::INFINITY,f64::min);
+    assert!(tightest(512) > 1.7 && tightest(200_000) < 1.,"{} {}",tightest(512),tightest(200_000));
+    let p = Profile {names:vec![],origin:[0.;3],normal:[0.,0.,1.],loops:vec![vec![ProfileEdge::Spline(e)]]};
+    let why = drafted(&p,0.,12.,LEAN).unwrap_err().to_string();
+    assert!(why.contains("sharpest bend"),"{why}");
+    let b = prism(&p,0.,12.).unwrap();
+    let why = thickened(&sheet_of(&b,&[0]).unwrap(),[-1.2,0.],Join::Round).unwrap_err().to_string();
+    assert!(why.contains("folds"),"{why}");
+    let d = Draft {pull:[0.,0.,1.],neutral:[0.;3],angle:LEAN,parted:false};
+    let why = cad_kernel::draft::drafted(&b,&[0],&d,1e-6).unwrap_err().to_string();
+    assert!(why.contains("sharpest bend"),"{why}");
+}
+
+/// Part of an ellipse's wall, its sharpest point off any even division of it, folds there.
+#[test]
+fn part_of_an_ellipse_folds_at_its_sharpest_point() {
+    let e = Curve::Ellipse(Frame::new([0.;3],[0.,0.,1.],[1.,0.,0.]),AX[0],AX[1]);
+    let (a,z) = (-0.05,0.75);
+    let line = |p: V,q: V| ProfileEdge::Line {a:p,b:q};
+    let (p,q) = (e.point(a),e.point(z));
+    let arc = Curve::BSpline(Arc::new(cad_kernel::nurbs::ellipse_arc(&Frame::new([0.;3],[0.,0.,1.],[1.,0.,0.]),AX[0],AX[1],[a,z])));
+    let Curve::BSpline(arc) = arc else { unreachable!() };
+    let b = prism(&Profile {names:vec![],origin:[0.;3],normal:[0.,0.,1.],loops:vec![vec![ProfileEdge::Spline(arc),line(q,[0.;3]),line([0.;3],p)]]},0.,4.).unwrap();
+    let side = (0..b.faces().len()).find(|&f| b.faces()[f].surface.kind() == "extrusion").unwrap();
+    let side = sheet_of(&b,&[side]).unwrap();
+    // (its radius 1.8 at the long axis's end, and 1.80004 at the nearest of eight places a span)
+    let why = thickened(&side,[-1.80002,0.],Join::Round).unwrap_err().to_string();
+    assert!(why.contains("folds"),"{why}");
 }

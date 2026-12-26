@@ -407,7 +407,7 @@ fn polynomial(c: BSpline) -> BSpline {
 }
 
 /// A surface a canal's contact is given against (`canal_given`): one of closed form — a draft
-/// too, its offset a draft and the ball's contact on it exact (`parallel::Draft`) — whose meeting
+/// too, its offset a draft and the ball's contact on it exact (`drafts::Draft`) — whose meeting
 /// with the canal a Boolean would otherwise march along the tangency.
 fn analytic(s: &Surface) -> bool {
     matches!(s,Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Sphere(..) | Surface::Torus(..))

@@ -944,6 +944,10 @@ fn closed(curve: &Curve,[t0,t1]: [f64;2],surface: &Surface,tol: Tol) -> Certifie
         (&Curve::Line {p,d},Surface::Torus(f,big,r)) => line_torus(p,d,[t0,t1],f,big.abs(),r.abs(),surface,tol),
         (&Curve::Line {p,d},Surface::Revolution(f,c)) => line_revolution(p,d,f,c,surface,tol),
         (&Curve::Line {p,d},Surface::Extrusion(_,c)) if let Some(h) = c.defined::<crate::slid::Slid>() => line_slid(p,d,h,surface,tol),
+        // a line or a circle in a plane square to a drafted curve: flat against the draft's line
+        (Curve::Line {..} | Curve::Circle(..),Surface::Defined(_,s))
+            if let Some(found) = s.of::<crate::blend::Blend>().and_then(|b|
+                crate::drafts::in_normal_plane(curve,[t0,t1],b,tol.length())) => Ok(Meets::At(found)),
         // a level circle's sheet in closed form, measured faster than the general reading and held
         // to it (`swept_closed::every_surface_the_closed_class_emits_locates_points_exactly`), and a
         // line along a screw's axis against the sheet a circle screws into, along the helices the
