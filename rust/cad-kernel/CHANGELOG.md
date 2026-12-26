@@ -24,6 +24,15 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A tapered worm's thread swept over a whole turn is built on its exact
   sheets: where a wall touches the path of a vertex, the touch was cut into
   slivers no face filled, and the sweep was refused.
+- A corner two solids place a micrometre or two apart on the same three
+  walls is one corner where the walls cross steeply, whether or not one is a
+  plane both share, and two edges between joined corners that run no farther
+  apart than those were are one: a groove's round end drawn tangent to a
+  pocket's side was refused at some turns.
+- An edge on a plane two solids share crosses a face ending on that plane at
+  the face's rim, however far off the plane the edge was itself measured: a
+  groove's floor passed a pocket's upright edge by where that stood a
+  micrometre off the wall both were drawn on, and the cut was refused.
 - A corner of one solid on a plane it shares with the other is one corner
   with the other's there, and the edge between two such is one edge, however
   far within the plane's own reach they were measured apart: a groove's wall
