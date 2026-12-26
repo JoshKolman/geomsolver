@@ -20,6 +20,7 @@ mod analytical;
 mod any_cores;
 mod apex_touches;
 mod arrangement;
+mod bench_cases;
 mod blend_sides;
 mod bored_block_grown;
 mod brep;
