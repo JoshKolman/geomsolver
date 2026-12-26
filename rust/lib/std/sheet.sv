@@ -233,18 +233,19 @@ component Bend(blank: solid, fold: line, left: line, right: line, angle: Angle,
   when bent == 0 { body := solid(blank) }
 }
 
-// A bead pressed into flat sheet along `rib`, a line on its drawn face, from the centre of one rounded
-// end to the centre of the other: up, or `down: 1` the other way.  Its crest stands `depth` over the
-// face it is raised from.  The sheet keeps its own thickness: `punch` is the crest's radius inside and
-// `die` the foot's on the raised face, and each is `of.t` more on the sheet's other face; the two are
-// tangent, so `depth` is at most `punch + die + of.t`.  `body` is all of `blank` with it pressed in;
-// with `bent: 0`, `blank` as it is, the rib's line saying where.
+// A bead pressed into flat sheet along `rib`, a line on its drawn face, from the centre of one
+// rounded end to the centre of the other: up, or `down: 1` the other way.  Its crest stands
+// `depth` over the face it is raised from.  The sheet keeps its own thickness: `punch` is the
+// crest's radius inside and `die` the foot's on the raised face, and each is `of.t` more on the
+// sheet's other face; the two are tangent, so `depth` is at most `punch + die + of.t`.  `body` is
+// all of `blank` with it pressed in; with `bent: 0`, `blank` as it is, the rib's line saying
+// where.
 //
 //   bead := std.sheet.Bead(blank, rib, depth: 2mm, punch: 2mm, die: 2mm, of: steel)
 //
-// Closed form, with `C = punch + die + t`, `cos a = 1 - depth / C`, `w = C sin a` and a rib `L` long:
-// it adds `2 t L C (a - sin a) - pi w^2 t + 2 pi ((1 - cos a) ((punch + t)^3 - punch^3 - (die + t)^3
-// + die^3) / 3 + w a ((die + t)^2 - die^2) / 2)`.
+// Closed form, with `C = punch + die + t`, `cos a = 1 - depth / C`, `w = C sin a` and a rib `L`
+// long: it adds `2 t L C (a - sin a) - pi w^2 t + 2 pi ((1 - cos a) ((punch + t)^3 - punch^3 -
+// (die + t)^3 + die^3) / 3 + w a ((die + t)^2 - die^2) / 2)`.
 component Bead(blank: solid, rib: line, depth: Length, punch: Length, die: Length,
                of: Stock, down: Int = 0, bent: Int = 1) {
   in rib.p1.plane {
@@ -307,7 +308,7 @@ component Bead(blank: solid, rib: line, depth: Length, punch: Length, die: Lengt
   pole := axis hint(dir: (0, 0, 1))
   pole parallel(sense: same) up
   h coincident pole
-  // one side of it, and the end at `rib.p1`; the rest is the same turned half round the rib's middle
+  // one side of it, and the end at `rib.p1`; the rest is the same turned half round the middle
   pressed := face(crest, foot, edge, under_foot, under_crest, middle)
   flat := face(s0, f0, f1, s1, -> close)
   t0 := if(down == 1, 0deg, -180deg)
@@ -316,13 +317,15 @@ component Bead(blank: solid, rib: line, depth: Length, punch: Length, die: Lengt
     p not in std.sets.HalfSpace(rib.p1, rib, d: 0mm)
     p in std.sets.HalfSpace(rib.p2, rib, d: 0mm)
   })
-  construction one_end := solid(std.solids.Revolution(pressed, about: middle, from: t0, to: t0 + 180deg))
+  construction one_end := solid(
+    std.solids.Revolution(pressed, about: middle, from: t0, to: t0 + 180deg))
   construction taken := solid({ p |
     p in std.solids.Through(flat)
     p not in std.sets.HalfSpace(rib.p1, rib, d: 0mm)
     p in std.sets.HalfSpace(rib.p2, rib, d: 0mm)
   })
-  construction taken_end := solid(std.solids.Revolution(flat, about: middle, from: t0, to: t0 + 180deg))
+  construction taken_end := solid(
+    std.solids.Revolution(flat, about: middle, from: t0, to: t0 + 180deg))
   taken_end union taken
   construction other_side := one_side at(under: pole) 180deg
   construction other_end := one_end at(under: pole) 180deg
@@ -359,12 +362,13 @@ interface Elbow {
 }
 
 // A gusset pressed across the inside of the bend `on`, at the point `at` of its fold: a rib whose
-// sloping face stands `depth` from the sharp corner the two inside faces would meet in, square to it,
-// so it meets both flanges alike, whatever the bend's angle.  `width` is the sloping face's, corner to
-// corner, and each side leans out by `side` towards the corner.  The sheet keeps its own thickness:
-// behind each of the rib's faces is the punch's, `of.t` in.  `punch` rounds the punch's two long edges
-// and so `punch + of.t` the rib's, and `die` fills the rib's foot.  Its hole in the back is left with a
-// sharp rim.  `body` is all of `blank` with it pressed in; with `bent: 0`, `blank` as it is.
+// sloping face stands `depth` from the sharp corner the two inside faces would meet in, square to
+// it, so it meets both flanges alike, whatever the bend's angle.  `width` is the sloping face's,
+// corner to corner, and each side leans out by `side` towards the corner.  The sheet keeps its own
+// thickness: behind each of the rib's faces is the punch's, `of.t` in.  `punch` rounds the punch's
+// two long edges and so `punch + of.t` the rib's, and `die` fills the rib's foot.  Its hole in the
+// back is left with a sharp rim.  `body` is all of `blank` with it pressed in; with `bent: 0`,
+// `blank` as it is.
 //
 //   rib := std.sheet.Gusset(one.body, one, at: p, depth: 8mm, width: 8mm,
 //                           punch: 1mm, die: 1mm, of: steel)
