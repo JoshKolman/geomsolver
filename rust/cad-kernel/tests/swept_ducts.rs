@@ -2,10 +2,12 @@
 //! so where a sheet meets one is read by its foot's walk, rounding and all, and whose contact folds
 //! at a point that no sample need stand on.  Gated by a sum that shares no code with the kernel
 //! (`turned_duct`).
+use cad_kernel::blend::Blend;
 use cad_kernel::build::carried;
-use cad_kernel::geom::Carry;
+use cad_kernel::geom::{Carry, DefinedSurface, Surface};
 use cad_kernel::props::volume;
 use cad_kernel::swept::closed::closed;
+use cad_kernel::topo::{Brep, Pcurve};
 use cad_kernel::trajectory::{Screw, Trajectory};
 
 /// The kernel's bar and tolerance the sweeps here are built to.
@@ -104,13 +106,34 @@ fn turned_duct(twist: f64, turn: f64, from: f64, axle: f64) -> f64 {
     }).sum()
 }
 
+/// `duct` with each wall one line carried, as the solver draws it: `carried` turns the section it ends
+/// on back to where it began, and its wall runs from one line to another a rounding apart.
+fn of_one_line(duct: Brep) -> Brep {
+    let mut ed = duct.clone().edit();
+    for (i, f) in duct.faces().iter().enumerate() {
+        let mut f = f.clone();
+        let Surface::Defined(frame, d) = &f.surface else { continue };
+        let w = d.of::<Blend>().unwrap();
+        f.surface = Surface::Defined(*frame, DefinedSurface::new(Blend::of(w.a.clone(), w.ta, w.a.clone(), w.ta, w.carry, false)));
+        let s = f.surface.clone();
+        for c in f.loops.iter_mut().flatten() {
+            let e = &duct.edges()[c.edge.index()];
+            let [a, b] = e.t.map(|t| s.inverse(e.point(t, duct.vertices())));
+            c.pcurve = Pcurve::Inverse { a, b };
+        }
+        ed.set_face(cad_kernel::FaceId::new(i), f);
+    }
+    ed.finish()
+}
+
 /// The volume of the sweep of a 20 mm square duct along `y` from `from` to `from + 40`, turning
 /// `twist` degrees about its own middle as it runs, turned `turn` degrees about the line `x = axle`
-/// along `z`: built, and its boundary checked.
-fn built(twist: f64, turn: f64, from: f64, axle: f64) -> f64 {
+/// along `z`: built, its walls each `one_line` or not, and its boundary checked.
+fn built(twist: f64, turn: f64, from: f64, axle: f64, one_line: bool) -> f64 {
     let square = crate::swept_rings::polygon(&[[-10., from, -10.], [-10., from, 10.], [10., from, 10.], [10., from, -10.]]);
     let along = Carry::Screw { center: [0., from, 0.], axis: [0., 1., 0.], angle: twist.to_radians(), advance: 40. };
     let duct = carried(&square, along).unwrap();
+    let duct = if one_line { of_one_line(duct) } else { duct };
     assert!((volume(&duct) - 16000.).abs() < 1e-3, "the duct holds {}", volume(&duct));
     let about = Trajectory::Twist(Screw { origin: [axle, 0., 0.], axis: [0., 0., 1.], ratio: 1., advance: 0. });
     let b = closed(&duct, &about, [0., turn.to_radians()], BAR, TOL).unwrap_or_else(|e| panic!("{e:?}"));
@@ -128,17 +151,17 @@ fn the_sum_is_an_untwisted_ducts_closed_form() {
 }
 
 /// Its exact build against the sum.
-fn agrees(twist: f64, turn: f64, from: f64, axle: f64) {
-    let (built, sum) = (built(twist, turn, from, axle), turned_duct(twist, turn, from, axle));
+fn agrees(twist: f64, turn: f64, from: f64, axle: f64, one_line: bool) {
+    let (built, sum) = (built(twist, turn, from, axle, one_line), turned_duct(twist, turn, from, axle));
     assert!((built - sum).abs() < 1., "{built} against {sum}");
 }
 
 /// **A sheet's meeting with a twisted wall at the roll's end reaches the sheet's own edge**
 /// (`contacts::pose_meeting`): its last root, on the rim, was refused as a jump, `h` there being the
 /// rounding of the wall's foot; the meeting stopped 7e-5 mm short, in the middle of the wall, and
-/// nothing was cut along it.
+/// nothing was cut along it.  Held on walls of one line, where the foot's rounding falls so.
 #[test]
-fn a_twisted_duct_turned_off_its_end_is_built() { agrees(30., 40., -10., 60.) }
+fn a_twisted_duct_turned_off_its_end_is_built() { agrees(30., 40., -10., 60., true) }
 
 /// **Every fold of a contact is a cut** (`contacts::folded`): of the three folds this duct's contact
 /// has, two stood evenly between two samples, a step across them under the tolerance, and were not
@@ -147,8 +170,8 @@ fn a_twisted_duct_turned_off_its_end_is_built() { agrees(30., 40., -10., 60.) }
 /// leaves by the middle of the duct's edge began 3e-4 mm off it, where the rounding had it so — with
 /// the duct drawn square to the axes, and not when all of it was turned by a thousandth.
 #[test]
-fn a_duct_whose_contact_folds_between_two_samples_is_built() { agrees(90., 40., -10., 60.) }
+fn a_duct_whose_contact_folds_between_two_samples_is_built() { agrees(90., 40., -10., 60., false) }
 
 /// The same with the axle in the plane of the duct's end, as a duct is most often drawn.
 #[test]
-fn a_twisted_duct_turned_about_a_line_in_its_ends_plane_is_built() { agrees(30., 40., 0., 60.) }
+fn a_twisted_duct_turned_about_a_line_in_its_ends_plane_is_built() { agrees(30., 40., 0., 60., false) }
