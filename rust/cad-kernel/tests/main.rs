@@ -21,6 +21,7 @@ mod any_cores;
 mod apex_touches;
 mod arrangement;
 mod bench_cases;
+mod axis_sections;
 mod blend_sides;
 mod bored_block_grown;
 mod brep;

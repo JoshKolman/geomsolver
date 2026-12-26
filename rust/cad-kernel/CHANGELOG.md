@@ -241,6 +241,17 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   turned about an axis, is moved along its normal, whole or cut aslant:
   thickened, grown, shrunk and shelled, where all but a whole elliptic
   cylinder was refused.
+- A cutter of revolutions with a hole or a groove beside its axis is
+  sectioned whole by each half-plane (`Sectioned::of_boundary`): the
+  hole's wall was read where the half-plane comes out of it and not
+  where it goes in, and a cutter solid at its axis was left open along
+  it. One face left alone was a panic, "index out of bounds"; a section
+  that does not close is now refused by name.
+  `region::Chart` has a new field, `near`: the side of its line it reads.
+- A contact of a swept cutter that the cutter itself removes at another
+  instant is passed over, where it was taken for a patch of the envelope
+  needing a sheet: a ring with a hole bored through it, rolled past a
+  post, is cut.
 
 ## [0.44.0] - 2026-12-26
 

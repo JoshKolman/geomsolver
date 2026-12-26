@@ -733,7 +733,17 @@ the meridians joined end to end and closed along the line; else each half-plane 
 is asked: each face's meridian carried into it (a `Chart`), or a plane's line across it, split
 where another meets it, and the pieces whose middles lie on their faces of the B-rep kept and
 joined into loops, so a crown bounded by its neighbour (the spiral bevel's and the hypoid's
-cutters) is sectioned by its faces as its recipe's Boolean was.  `SweptCut::cutter` takes the
+cutters) is sectioned by its faces as its recipe's Boolean was.  A face about a line the half-plane
+passes, a hole's wall beside the axis, is met on both sides of that line, going in and coming out
+(`planar::Chart::near`), and a section is closed along the axis wherever the cutter is solid there:
+read coming out alone and left open, a cutter holed beside its axis was sectioned wrongly at half of
+all half-planes, and one face left alone was a panic (#699).  A wall grazed no deeper than the
+tolerance is met on neither side; a face's reach past an edge no circle about its line makes is read
+finely and carried on (`SPAN_PAST`), the face beside it parting it; and a section still open, by more
+than two tangent faces' hairline, is refused by name.  The walk opens at every stretch of the axis,
+and names each meeting of a face apart, over all its walks.  (The kernel's
+`axis_sections::a_cutter_holed_beside_its_axis_is_sectioned_whole`, eleven cutters by the solid's own
+membership at 420 half-planes.)  `SweptCut::cutter` takes the
 B-rep's prism, else its cutter of revolutions, and reads no recipe: `Cutter::read` and its recipe
 prism are retired, and `Sectioned::of` a recipe stays only as the oracle the B-rep's sections
 are held to.  The gate is
@@ -5397,7 +5407,15 @@ one instant such a patch is as wide as any. The fitted sheet must run through ev
 its foot within four times the error the sheet was measured to have at its own withheld contacts
 (the contacts found are far the denser, and read up to 2.8 of it on a sheet they are all on), never
 past the tolerance the file is held to, and not the gross fit's bar, which can pass a small blank
-whole; and its normal within half a right angle (`sheet::left_off`). Where one is off it and the
+whole; and its normal within half a right angle (`sheet::left_off`). Of those off it, one that is buried bounds nothing and is passed over (`Cutter::buried`):
+the cutter holds, at some other instant of the roll, all that the envelope may pass of the least cell
+the contact was found in, whole or an eighth at a time, so what the sweep removes holds that part of
+the patch and the material about it. A hole through a ring has thousands such on its wall, swept over
+by the rest of the ring; a part of a cell no instant holds keeps its contact
+(`contact_trace::contacts_of_a_hole_the_ring_sweeps_over_are_buried`). A band the cutter's hole stands beside is
+stepped out of the blank more finely where a step runs into the hole and cannot be traced
+(`BAND_STEPS`), and one a single station wide, which has no width to be laid wider by, by a step of
+its columns (`contact_trace::contacts_of_every_hole_the_ring_sweeps_over_are_buried`, slow). Where one is off it and the
 sheet's own edge dips into the blank between two nodes of its grid, the sheet is laid wider
 (`trace::WIDER`) and asked again: its contacts run on past that edge
 (`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in). Contacts it
