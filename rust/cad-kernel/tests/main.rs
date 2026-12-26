@@ -110,6 +110,7 @@ mod measured_gaps;
 mod measured_past_the_border;
 mod seam_overruns;
 mod seams_apart;
+mod seams_aslant;
 mod eave_overruns;
 mod post_foot;
 mod saddle_level;
