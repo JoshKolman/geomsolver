@@ -1191,6 +1191,9 @@ const CLOSING: f64 = 0.1;
 /// further conflict: one search of a drawing of a thousand rows, scores of a small one's.
 const WORK: usize = 10_000;
 
+/// How far off the pose the rest holds at a statement is put back, of the drawing's extent.
+const OFF: [f64; 8] = [0.01, 0.1, 0.1, 0.3, 0.3, 0.3, 0.3, 0.3];
+
 /// What a trial of the conflict search came to.
 enum Trial {
     /// The rows hold together, at this pose.
@@ -1224,7 +1227,8 @@ enum Trial {
 /// `sk`'s pose or from the last the search held: a trial at rest may be at rest in a bad place, and
 /// then blames what is innocent.  Where it does not solve there may be another conflict beside it,
 /// so that is searched for without the statement, and so on until the drawing solves; and there the
-/// statements are put back one by one, the first that does not go naming its conflict.  Where they
+/// statements are put back one by one, from that pose and others farther off it (`OFF`), the first
+/// that goes from none naming its conflict.  Where they
 /// all go, or nothing more is found, or `WORK` is done, no conflict is shown, and none is named.
 pub fn minimal_conflict_set(
     sk: &mut Sketch,
@@ -1261,24 +1265,37 @@ pub fn minimal_conflict_set(
         sk.set_x(&x0);
     };
     sk.constraints = saved;
-    // each put back where the rest holds, a little off it, since a trial may be at rest there by
-    // symmetry alone: the first that does not go names its conflict
+    // each put back where the rest holds, and off that by more each time, since a trial may be at
+    // rest there in a bad place: the first that never goes names its conflict
     let mut out: BTreeSet<u32> = found.iter().map(|(_, away)| *away).collect();
     let mut named = Vec::new();
     if let Some(mut x) = solved {
         for (set, away) in found {
-            sk.set_x(&x);
-            sk.perturb(0.01 * sk.extent(), 1);
             out.remove(&away);
             let rest: Vec<u32> = sk.hard_ids().into_iter().filter(|c| !out.contains(c)).collect();
-            match trial.solve(sk, &rest, &sk.get_x(), true) {
-                Trial::Holds(back) => x = back,
-                Trial::Refused => {
-                    named = set;
+            let (mut holds, mut refused) = (false, false);
+            for (seed, off) in (1..).zip(OFF) {
+                sk.set_x(&x);
+                sk.perturb(off * sk.extent(), seed);
+                let start = sk.get_x();
+                match trial.solve(sk, &rest, &start, true) {
+                    Trial::Holds(back) => {
+                        (x, holds) = (back, true);
+                        break;
+                    }
+                    Trial::Refused => refused = true,
+                    Trial::Undecided => {}
+                }
+                if trial.rows.get() > WORK {
                     break;
                 }
-                // nothing known of it: it stays away
-                Trial::Undecided => _ = out.insert(away),
+            }
+            if refused && !holds {
+                named = set;
+                break;
+            }
+            if !holds {
+                out.insert(away); // nothing known of it: it stays away
             }
         }
     }
@@ -1308,7 +1325,8 @@ impl Trying {
         let mut sys = System::new(sk);
         let opts =
             SolveOpts { method: self.method, max_iter: self.max_iter, ..SolveOpts::default() };
-        let mut left = f64::INFINITY;
+        // what the first attempt left, once it has been made
+        let mut left: Option<f64> = None;
         let trial = loop {
             sys.solve(sk, opts);
             let z = sys.z0(sk);
@@ -1316,13 +1334,14 @@ impl Trying {
                 break Trial::Holds(sk.get_x());
             }
             let r = crate::linalg::norm(&sys.residuals(&z));
-            if sys.stationary(&z) || left.is_finite() && r > (1.0 - CLOSING) * left {
+            if sys.stationary(&z) || left.is_some_and(|left| r > (1.0 - CLOSING) * left) {
                 break Trial::Refused;
             }
-            if !sure || left.is_finite() {
+            // where a residual is no number, more steps make none
+            if !sure || left.is_some() || !r.is_finite() {
                 break Trial::Undecided;
             }
-            left = r;
+            left = Some(r);
         };
         sk.constraints = saved;
         trial

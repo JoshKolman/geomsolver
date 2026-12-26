@@ -410,6 +410,34 @@ fn a_trial_at_rest_in_a_bad_place_is_no_conflict() {
     }
 }
 
+/// A trial whose residual is no number shows nothing, and ends: a strip shorter than its ends are
+/// far apart, whose turning the solve cannot read, is left unsolved with no statement blamed.
+#[test]
+fn a_trial_that_comes_to_no_number_ends() {
+    let src = "unit mm\nuse std\nin std.front {\n  a := fix((0mm, 0mm)) point\n  b := point hint((70, 0))\n  \
+         strip := curve(a, b)\n  length(50mm) strip\n}\n\
+         strip minimizes integral(kappa^2 over (p, t, kappa))\n";
+    let mut sk = crate::common::build(src).sketch.clone();
+    let settled = solve(&mut sk, SolveOpts::default()).settled();
+    let d = diagnose(&mut sk, DiagnoseOptions { settled, ..DiagnoseOptions::default() });
+    assert_eq!((d.status, d.conflicts), (State::Unsolved, Some(vec![])));
+}
+
+/// A frame that closes in another shape than its seeds' is not contradictory: `k33` with one bar
+/// made half as long again, or half as long, meets every length, from starts near that shape.
+#[test]
+fn a_frame_that_closes_in_another_shape_is_no_conflict() {
+    let src = include_str!("../../examples/k33.sv");
+    for (was, now) in [("37.735925", "56.6039"), ("46.690470", "23.3452")] {
+        assert_eq!(src.matches(was).count(), 1, "{was}");
+        let mut sk = crate::common::build(&src.replace(was, now)).sketch.clone();
+        let settled = solve(&mut sk, SolveOpts::default()).settled();
+        let d = diagnose(&mut sk, DiagnoseOptions { settled, ..DiagnoseOptions::default() });
+        assert!(!settled && d.status == State::Unsolved, "{now}: {:?}", d.status);
+        assert_eq!(d.conflicts, Some(vec![]), "{now}");
+    }
+}
+
 #[test]
 fn distance_rigidity_merges_coincident_points() {
     let sk = examples::polygon_chain(5, 50.0);
