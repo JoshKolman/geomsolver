@@ -132,6 +132,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   cut's lines end where the edge itself crosses, from as far as the edge was
   measured off, and the pieces of a face cut there are held to add up to it.
   A cut nearly along such an edge (a sine under 0.1) is refused by name.
+- A traced sheet whose envelope passes the blank in more than one patch
+  is given a sheet over each (`Fitted::patches`), laid by station and
+  instant, where the cut was refused: a ring rolled past a post cuts its
+  groove by one, and leaves the piece above it by another.
 
 ## [0.44.0] - 2026-12-26
 
