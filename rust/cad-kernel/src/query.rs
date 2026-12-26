@@ -3767,10 +3767,10 @@ pub fn thickest(b: &Brep,sag: f64) -> Result<f64,KernelError> {
     });
     chords.sort_by(|a,b| b.0.total_cmp(&a.0));
     chords.truncate(SEEDS);
-    let mut rng = crate::util::rng::Rng::new(0x7b1c);
-    let seeds: Vec<(f64,V,u32)> = chords.into_iter().map(|(l,p)| (l,p,(rng.uniform(0.,1.)*1e9) as u32)).collect();
-    Ok(crate::util::par::map(&seeds,|&(l,p,seed)| {
-        let mut rng = crate::util::rng::Rng::new(seed);
+    // (each climbs on draws of its own, so no thread's order is another's)
+    let seeds: Vec<(u32,(f64,V))> = (0..).zip(chords).collect();
+    Ok(crate::util::par::map(&seeds,|&(k,(l,p))| {
+        let mut rng = crate::util::rng::Rng::new(0x7b1c+k);
         let (mut p,mut r,mut step) = (p,if winding(p) > 0.5 { near(p) } else { 0. },l);
         while step > sag/10. {
             let q: V = std::array::from_fn(|k| p[k]+rng.uniform(-step,step));
