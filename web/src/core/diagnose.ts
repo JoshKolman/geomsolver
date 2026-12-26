@@ -57,6 +57,9 @@ export interface Diagnosis {
   /* each requirement out of reach of what drives it where the solve stopped, and why in the
    * core's words: the conflict set, where there is one (#510 P7) */
   outOfReach: { constraint: Constraint; text: string }[];
+  /* each figure the drawing holds where it cannot be drawn, and why in the core's words: a
+   * conflict of its own rows, with no statement to remove (#1723) */
+  undrawable: { figure: Primitive; text: string }[];
   warnings: string[];
   witness: WitnessReport | null;   /* Stage 4 analysis, on demand */
   dof: number;
@@ -117,6 +120,7 @@ interface RawDiagnosis {
   violated: number[];
   conflicts: number[] | null;
   outOfReach: [number, string][];
+  undrawable: [string, number, string][];
   warnings: string[];
   witness: Parameters<typeof reportFrom>[1] | null;
   dof: number;
@@ -175,6 +179,10 @@ function fromRaw(sk: Sketch, d: RawDiagnosis): Diagnosis {
     outOfReach: d.outOfReach.flatMap(([id, text]) => {
       const c = sk.constraintById(id);
       return c ? [{ constraint: c, text }] : [];
+    }),
+    undrawable: d.undrawable.flatMap(([k, i, text]) => {
+      const figure = ents.get(`${fromWire(k)}:${i}`);
+      return figure ? [{ figure, text }] : [];
     }),
     warnings: d.warnings,
     witness: d.witness ? reportFrom(sk, d.witness) : null,

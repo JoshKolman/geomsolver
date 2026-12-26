@@ -265,6 +265,11 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("redundantDistances", ids(&d.redundant_distances)),
         ("violated", ids(&d.violated)),
         ("conflicts", d.conflicts.as_ref().map(|c| ids(c)).unwrap_or(Json::Null)),
+        // each figure held where it cannot be drawn, and why (#1723): `[kind, index, words]`
+        ("undrawable", Json::Arr(d.undrawable.iter().map(|&e| {
+            Json::Arr(vec![e.kind.as_str().into(), Json::Int(e.idx as i64),
+                           crate::diagnose::undrawable_text(sk, e).into()])
+        }).collect())),
         // each requirement out of reach of what drives it, and why (#510 P7): `[id, words]`
         (
             "outOfReach",
