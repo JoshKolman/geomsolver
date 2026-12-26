@@ -193,7 +193,8 @@ pub(super) fn elaborate_in(
     super::curves::over_turned_arcs(&mut cx.sk, &cx.res, &flat.body, cx.doc,
                                     &flat.expansion.instances, &mut cx.diags);
     twins(&mut cx, &flat);
-    if entities::stated_on_curves(&mut cx.sk, &deferred, &held, false) {
+    let in_frames = entities::stated_in_frames(&mut cx.sk, &deferred, &held);
+    if entities::stated_on_curves(&mut cx.sk, &deferred, &held, false) || in_frames {
         settle_deferred(&mut cx.sk, &cx.res, &deferred, &held, &mut Vec::new());
         views::relift(&mut cx.sk);
     }

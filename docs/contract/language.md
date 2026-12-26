@@ -1131,6 +1131,14 @@ before ports 0.9 s to 0.4 s.
   is no one place and starts nothing there. Gates: `guarantees::a_station_faces_the_way_its_curve_runs_in_any_order`,
   `edit_datums::sketching_on_a_splines_loft_end_stays_where_it_is_clicked`,
   `seeds::a_point_stated_on_a_path_starts_there`, `seeds::a_station_on_an_arc_faces_out_from_its_centre`.
+- **A point nothing seeds, stated by both its coordinates, starts there** ([0.391], #1723: `p
+  coords(du: 20, dv: 5) P`, `on_u`, `on_v`, drawn in `P`; `entities::stated_in_frames`, from the
+  rows of `OrdinateForm::CoordU`/`CoordV`), the numbers known, before what is placed on a path is.
+  Scattered, it came to its place in the solve and carried with it what is drawn over it: the drill's
+  wheel, its round 2.8 mm, solved with the round's centre on the other side of its ends, 0.34 mm up
+  where it is hinted at 3.55, and was reported solved. One coordinate, a bound, or a number the
+  drawing finds starts nothing there. Gates: `seeds::a_point_stated_by_its_coordinates_starts_there`,
+  `twist_drill::the_wheels_round_keeps_its_centre_whatever_its_radius`.
 - **Every seed is written in one `hint(…)` clause, and nothing else is** (Solvent §4.3, §6.4): `p :=
   point hint((0, 0))`, `c := circle(center: o) hint(r: 25)`, `point_on_spline(p, s) hint(t:
   0.4)`.  Keys in any order, an omitted coordinate is 0 — an omitted *radius* is computed from the

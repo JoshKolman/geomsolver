@@ -4,6 +4,13 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.391] A point stated by its coordinates starts there** (#1723). A point nothing seeds, stated by
+both its coordinates in the plane it is drawn in (`p coords(du: 20, dv: 5) P`, `on_u`, `on_v`),
+starts at them. It started where it was made and was moved there by the solve, which could carry a
+hinted point drawn over it to another root: `twist_drill/wheel.sv` with its round at 2.8 mm solved
+with the round's centre on the wrong side of its ends. No spelling changes; a drawing with several
+solutions may come to another of them.
+
 **[0.376] A marched body's drawn points may tie its moved ones** (#1637). A body traced over two
 formals was refused, E103, where the relations held one of its points by more than would place it.
 Such a point now moves with the ones it is held to: a contact kept on a surface by a normal drawn at
