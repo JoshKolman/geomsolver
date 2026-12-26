@@ -165,10 +165,13 @@ async function conflicts(job: ConflictJob): Promise<void> {
     doc.sketch.setX(job.x);
     const d = diagnose(doc.sketch, { solidClaims: false, refusals: false, settled: job.settled });
     const said = doc.said();
-    // a row no statement made (an axis's own) is nothing anyone can take away
-    const found = (d.conflicts ?? []).flatMap((c) => said.get(c.id) ?? []);
-    if (d.conflicts?.length && !found.length) throw new Error('none of the conflict is a statement\'s');
-    scope.postMessage({ id: job.id, found });
+    // the conflict's statements, or the own rows of the figures that cannot be drawn
+    const figures = d.undrawable.map((u) => u.figure);
+    const own = figures.flatMap((f) => doc.sketch.constraints
+      .filter((c) => c.intrinsic && c.entities().includes(f)));
+    const found = [...d.conflicts ?? [], ...own].map((c) => said.get(c.id));
+    if (found.includes(undefined)) throw new Error('a row of the conflict is not in the text');
+    scope.postMessage({ id: job.id, found: found as string[] });
   } finally {
     doc.dispose();
   }

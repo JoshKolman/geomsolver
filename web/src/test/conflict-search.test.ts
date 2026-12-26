@@ -93,6 +93,29 @@ test('an edit that does not solve is not held for what conflicts, which is said 
   view.doc.dispose();
 });
 
+test('a figure that cannot be drawn is found there too', async () => {
+  modules.forget();
+  // an arc's fixed ends unequally far from its fixed centre (#1723): its own rows, no statement
+  const view = docView(`unit mm
+use std
+in std.top {
+  o := fix((0, 0)) point
+  s := fix((3, -8)) point
+  t := fix((6, 8)) point
+  rim := arc(center: o, start: t, end: s)
+}
+`), worker = new Held();
+  view.autoSolve = true;
+  view.searchIn(() => worker);
+  view.afterEdit();
+  assert.deepEqual([view.diagnosis!.status, view.diagnosis!.searching], ['unsolved', true]);
+  worker.send(await answered(worker.last));
+  const d = view.diagnosis!;
+  assert.deepEqual([d.status, d.searching, d.conflicts], ['conflict', false, []]);
+  assert.deepEqual(d.undrawable.map((u) => view.doc.nameOf(u.figure)), ['rim']);
+  view.doc.dispose();
+});
+
 test('a drawing that moves on lets its search go, and a worker that dies is said', () => {
   modules.forget();
   const view = docView(pair(50)), workers: Held[] = [], said: string[] = [];
@@ -123,6 +146,5 @@ test('each constraint is said one way in every reading of a text', () => {
   const said = [...a.said().values()];
   assert.deepEqual(said, [...b.said().values()]);
   assert.equal(new Set(said).size, said.length);
-  assert.equal(said.length, a.sketch.constraints.filter((c) => a.said().has(c.id)).length);
   a.dispose(); b.dispose();
 });

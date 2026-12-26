@@ -1066,3 +1066,124 @@ fn a_spline_in_space_is_as_free_as_its_control_points() {
                         fix((40, 10, 0)) d\n");
     assert_eq!(state(&held), Some(State::Well));
 }
+
+/// `src` elaborated, solved and diagnosed as `solventc` does.
+fn told(src: &str) -> (gcs_core::program::Elaborated, gcs_core::diagnose::Diagnosis) {
+    let mut e = gcs_core::program::elaborate(&crate::common::parsed::prog_of(src));
+    let settled = solve(&mut e.sketch, SolveOpts::default()).settled();
+    let d = diagnose(&mut e.sketch, DiagnoseOptions { settled, ..Default::default() });
+    (e, d)
+}
+
+/// **An arc held off any circle is the conflict** (#1723): its centre and ends fixed, its ends
+/// unequally far from it, what cannot hold is its own rows and no statement.  Told of the arc, with
+/// the two distances, and not that every constraint holds.
+#[test]
+fn an_arc_held_off_any_circle_is_the_conflict() {
+    let (e, d) = told("unit mm\nuse std\nin std.top {\n  o := fix((0, 0)) point\n  \
+                       s := fix((3, -8)) point\n  t := fix((6, 8)) point\n  \
+                       rim := arc(center: o, start: t, end: s)\n}\n");
+    let rim = e.map.ent_named("rim").unwrap();
+    assert_eq!((d.status, &d.undrawable), (State::Conflict, &vec![rim]));
+    assert!(d.conflicts.as_ref().is_some_and(|c| c.is_empty()), "{:?}", d.conflicts);
+    assert_eq!(d.entity_state.get(&rim), Some(&State::Conflict));
+    let said = gcs_core::diagnose::summary(&d);
+    assert!(said.contains("CONFLICT — a figure cannot be drawn") && !said.contains("holds where"),
+            "{said}");
+    assert_eq!(gcs_core::diagnose::undrawable_text(&e.sketch, rim),
+               "its ends are held 10mm and 8.544mm from its centre, and an arc's are at one distance");
+
+    // the same arc a circle passes through is drawn
+    let (_, d) = told("unit mm\nuse std\nin std.top {\n  o := fix((0, 0)) point\n  \
+                       s := fix((6, -8)) point\n  t := fix((6, 8)) point\n  \
+                       rim := arc(center: o, start: t, end: s)\n}\n");
+    assert!(d.undrawable.is_empty() && d.unshaped.is_empty(), "{}", gcs_core::diagnose::summary(&d));
+}
+
+/// **An unsolved figure is not said to hold** (#1723): the pedestal's two arcs share an end, and
+/// the seed is by the root the second cannot reach.  From the other they meet, so it is no
+/// conflict — and what fails where it stopped is the arcs' own rows, which the summary says.
+#[test]
+fn an_unsolved_figure_is_not_said_to_hold() {
+    let src = include_str!("../../examples/rounds/step.sv")
+        .replace("fix((-43, -55)) c10", "fix((-43, -69)) c10");
+    let (_, d) = told(&src);
+    assert_eq!(d.status, State::Unsolved, "{}", gcs_core::diagnose::summary(&d));
+    assert!(d.violated.is_empty() && !d.unshaped.is_empty() && d.undrawable.is_empty());
+    let said = gcs_core::diagnose::summary(&d);
+    assert!(said.contains("figure(s) one does not") && !said.contains("reads as holding"), "{said}");
+}
+
+/// **A motion that settles home is still a motion** (#1723): Bennett's linkage with a shorter bar
+/// moves, and stepped along its motion settles back most of the way; so does a stride whose two
+/// contacts have come to one dip, its rod then free.  A point where two
+/// lines touch a circle at it does not.
+#[test]
+fn a_motion_that_settles_home_is_still_a_motion() {
+    let bennett = gcs_core::examples::source("bennett").unwrap();
+    for (was, to) in [("60mm", "48mm"), ("40deg", "50deg")] {
+        assert!(bennett.contains(was));
+        let (_, d) = told(&bennett.replacen(was, to, 1));
+        assert_eq!((d.dof, d.shaky), (1, 0), "{was} -> {to}: {}", gcs_core::diagnose::summary(&d));
+    }
+    let stride = include_str!("../../examples/generation/stride.sv").replace("\nl := 7.8", "\nl := 11.7");
+    let (_, d) = told(&stride);
+    assert_eq!((d.dof, d.shaky), (1, 0), "{}", gcs_core::diagnose::summary(&d));
+    let (_, d) = told(gcs_core::examples::source("belt_tangency").unwrap());
+    assert_eq!((d.dof, d.shaky), (0, 2), "{}", gcs_core::diagnose::summary(&d));
+}
+
+/// **A drawing is solved on the root it is drawn on** (#1723): with a pinion of 30 the mate's
+/// contact has two roots where its curvature is read, and the solve carried one where a compile
+/// finds the other, so the report said "solved" beside an unsatisfied `curvature`, and a claim that
+/// holds was refuted.  Read again as a fresh system reads it, every row holds, and the claim does.
+#[test]
+fn a_drawing_solves_on_the_root_it_is_drawn_on() {
+    let mesh = include_str!("../../examples/generation/spur_mesh.sv");
+    for r in [20, 27, 30, 32] {
+        let (mut e, d) = told(&mesh.replace("\nr1 := 20 ", &format!("\nr1 := {r} ")));
+        assert!(d.violated.is_empty() && d.status != State::Unsolved, "{r}: {}",
+                gcs_core::diagnose::summary(&d));
+        assert_eq!((d.claims_violated.len(), d.claims_theorem.len()), (0, 1), "{r}");
+        let mut sys = gcs_core::system::System::new(&e.sketch);
+        let z = sys.z0(&e.sketch);
+        assert!(sys.max_relative_residual(&z) < 1e-6, "{r}");
+        let k = e.map.ent_named("k").unwrap();
+        let (x, _) = e.sketch.point_xy(k.i());
+        assert!((x - (r as f64 + 3.50933)).abs() < 1e-4, "{r}: {x}");
+        assert!(solve(&mut e.sketch, SolveOpts::default()).settled(), "{r}");
+    }
+}
+
+/// **What is truly blocked stays blocked** (#1723), with the step held: a point between two bars
+/// laid straight, whose own sideways motion is the held one and cannot be; and the same with a
+/// point swinging about it, a second about that, and one loose: the null space is cut any way
+/// between the one motion blocked and the real ones, so no column of it is either.  At every scale
+/// and turn the count is the same.
+#[test]
+fn a_motion_held_where_it_cannot_go_is_blocked() {
+    for (span, deg) in [(10.0, 0.0f64), (10.0, 45.0), (10.0, 62.0), (250.0, 30.0)] {
+        let (c, s) = (span * deg.to_radians().cos(), span * deg.to_radians().sin());
+        let bars = format!("unit mm\nuse std\nin std.front {{\n  a := fix((0, 0)) point\n  \
+                            b := fix(({}, {})) point\n  m := point hint(({c}, {s}))\n  \
+                            a distance({span}) m\n  b distance({span}) m\n", 2.0 * c, 2.0 * s);
+        let (_, d) = told(&format!("{bars}}}\n"));
+        assert_eq!((d.dof, d.shaky), (0, 1), "{span} {deg}: {}", gcs_core::diagnose::summary(&d));
+        for turn in [20.0f64, 90.0, 155.0] {
+            let off = |(x, y): (f64, f64), r: f64, deg: f64| {
+                (x + r * deg.to_radians().cos(), y + r * deg.to_radians().sin())
+            };
+            let q = off((c, s), 0.5 * span, turn);
+            let w = off(q, 0.4 * span, turn + 50.0);
+            let one = format!("  q := point hint(({}, {}))\n  m distance({}) q\n", q.0, q.1, 0.5 * span);
+            let two = format!("{one}  w := point hint(({}, {}))\n  q distance({}) w\n",
+                              w.0, w.1, 0.4 * span);
+            let loose = format!("{two}  f := point hint(({}, {}))\n", w.1, w.0);
+            for (dof, more) in [(1, &one), (2, &two), (4, &loose)] {
+                let (_, d) = told(&format!("{bars}{more}}}\n"));
+                assert_eq!((d.dof, d.shaky), (dof, 1), "{span} {deg} {turn}: {}",
+                           gcs_core::diagnose::summary(&d));
+            }
+        }
+    }
+}
