@@ -616,7 +616,12 @@ curve has its Jacobian in the profile's columns against central differences; and
   A row that read the curve would miss their derivative, so a relation of one is refused (E040).
   `Sketch::beside_refused` says after the solve what pair is none, at the curve (E080): a line with
   an arc past 180° (`λ < 0`, the line runs back on itself), arcs of two angles, or of 240° or more
-  (`c ≤ 0`), planes not parallel.  Gates: `unlike_edges::a_square_is_lofted_to_four_arcs` (the area
+  (`c ≤ 0`), planes not parallel, the reading's own among them.  **An inner control point is held on
+  its rail and not at the roll besides** (`sheet_read`): its plane is parallel to both edges', so
+  that is where the plane meets the rail, and the roll would be a third row for a point of two
+  unknowns.  Such a row makes the whole drawing over-determined, so it is solved as one and not a
+  block at a time, and an arc's free end was carried onto its other root
+  (`a_loft_does_not_move_the_arcs_it_is_drawn_from`).  Gates: `unlike_edges::a_square_is_lofted_to_four_arcs` (the area
   integrated apart, the walls of the STEP file on the square and on the circle),
   `an_arcs_weight_follows_its_solved_angle`, `a_half_turn_is_lofted`, `arcs_of_one_angle_are_lofted`,
   `what_no_sheet_between_unlike_edges_is_is_refused`, and `jacobians.rs`'s rows.

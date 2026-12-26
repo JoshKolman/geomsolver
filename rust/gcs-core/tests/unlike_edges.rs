@@ -182,6 +182,50 @@ fn a_half_turn_is_lofted() {
     near(volume(&determined(&drawn(0.0, &arcs(10.0, at), RULED))), square_to_arcs(10.0, at), "half a turn");
 }
 
+/// **One face mixes kinds**: the square to a slot of two lines and two half turns, either face
+/// first, the walls between two lines beside those between a line and an arc.
+#[test]
+fn a_square_is_lofted_to_a_slot_either_way() {
+    let slot = "  q := fix((4, 0)) point\n  b0 := fix((-4, -6)) point\n  b1 := fix((4, -6)) point\n  \
+        b2 := fix((4, 6)) point\n  b3 := fix((-4, 6)) point\n  c0 := line(b0, b1)\n  \
+        c1 := arc(q, b1, b2)\n  c2 := line(b2, b3)\n  p := fix((-4, 0)) point\n  c3 := arc(p, b3, b0)\n";
+    let turn = std::f64::consts::FRAC_PI_2;
+    let half = |from: f64, x: f64| arc(6.0, from, from + 2.0 * turn).map(|p| (p.0 + x, p.1));
+    let want = loft(30.0, &[
+        (line(SQUARE[0], SQUARE[1], turn), line((-4.0, -6.0), (4.0, -6.0), turn), turn),
+        (line(SQUARE[1], SQUARE[2], turn), half(-turn, 4.0), turn),
+        (line(SQUARE[2], SQUARE[3], turn), line((4.0, 6.0), (-4.0, 6.0), turn), turn),
+        (line(SQUARE[3], SQUARE[0], turn), half(turn, -4.0), turn),
+    ]);
+    let src = drawn(0.0, slot, RULED);
+    near(volume(&determined(&src)), want, "to the slot");
+    let back = src.replace("Ruled(square, round)", "Ruled(round, square)");
+    near(volume(&determined(&back)), want, "from the slot");
+}
+
+/// **The arcs' free ends stay where they are drawn, and no row is said past the points' two**: the
+/// slot's half turns held by their radii and an upright chord each, so a free end's other root is
+/// the arc's own start.  With each inner control point held at `s` besides on its rail, a row its
+/// plane implies, the whole was over-determined and solved as one, and the ends fell there.
+#[test]
+fn a_loft_does_not_move_the_arcs_it_is_drawn_from() {
+    let slot = "  q := fix((4, 0)) point\n  b0 := fix((-4, -6)) point\n  b1 := fix((4, -6)) point\n  \
+        b2 := point hint((5, 4))\n  b3 := point hint((-6, 5))\n  c0 := line(b0, b1)\n  \
+        c1 := arc(q, b1, b2)\n  c2 := line(b2, b3)\n  p := fix((-4, 0)) point\n  c3 := arc(p, b3, b0)\n  \
+        construction v1 := line(b1, b2)\n  vertical v1\n  construction v3 := line(b3, b0)\n  vertical v3\n";
+    let mut e = determined(&drawn(0.0, slot, RULED));
+    let at = |n: &str| e.sketch.point_xy(e.map.ent_named(n).unwrap().i());
+    let ((x2, y2), (x3, y3)) = (at("b2"), at("b3"));
+    assert!((x2 - 4.0).hypot(y2 - 6.0) < 1e-9 && (x3 + 4.0).hypot(y3 - 6.0) < 1e-9);
+    assert_eq!(diagnose(&mut e.sketch, DiagnoseOptions::default()).n_said_twice, 0);
+    // the same drawn in a component, its rows no more than its own unknowns take (E109)
+    let src = drawn(0.0, slot, "");
+    let (head, body) = src.split_at(src.find("end_plane := plane").unwrap());
+    let part = determined(&format!("{head}component Duct() {{\n{body}{RULED}}}\nleft := Duct()\n"));
+    let x = part.sketch.exact_solid(index(&part, "left.body")).unwrap_or_else(|m| panic!("{m}"));
+    near(gcs_core::brep::props::volume(&x.brep) / x.mm.powi(3), volume(&e), "in a component");
+}
+
 /// Two rounds of radii 6 and 10 in arcs of the same angles are a frustum of a cone.
 #[test]
 fn arcs_of_one_angle_are_lofted() {
@@ -199,7 +243,7 @@ fn arcs_of_one_angle_are_lofted() {
 }
 
 /// **What no such sheet is, is refused by name**: an arc past half a turn beside a line, faces
-/// that lean, a whole circle, and a relation of the section's edge.
+/// that lean, a whole circle, an edge in space, and a relation of the section's edge.
 #[test]
 fn what_no_sheet_between_unlike_edges_is_is_refused() {
     let why = said(&drawn(0.0, &arcs(10.0, [-90.0, 120.0, 140.0, 160.0]), RULED));
@@ -207,11 +251,20 @@ fn what_no_sheet_between_unlike_edges_is_is_refused() {
     let why = said(&drawn(20.0, &arcs(10.0, EVEN), RULED));
     assert!(why.contains("the two faces are not parallel") && why.contains("std.panels.Developable"),
             "{why}");
+    let why = said(&drawn(0.0, &arcs(10.0, EVEN), "l0 := line(a0, a1)\nskin := spline(l0, c0)\n\
+        st := plane\nfix(origin == (0, 15, 0)) st\nfix(dir == (1, 0, 0)) st.u\n\
+        fix(dir == (0, 0.6, 0.8)) st.v\nq := point in st\nq coincident skin.r0\n\
+        r := point in st\nr coincident skin.r3\nin st { side := skin at 0.5 }\n"));
+    assert!(why.contains("is read in a plane parallel to the two edges', and this one leans"), "{why}");
     let circle = drawn(0.0, "  c := circle(o)\n  radius(10) c\n", RULED)
         .replace("face(c0, c1, c2, c3)", "face(c)");
     refused(&circle, "E080", "draw the whole circle of `round` as 4 arcs", "use std.stations");
     let pair = "l0 := line(a0, a1)\nskin := spline(l0, c)\n";
     refused(&circle.replace(RULED, pair), "E103", "`c` is a whole circle, which has no corner", "c");
+    let space = "z := fix((0, 5, 40)) point\nz2 := fix((9, 0, 40)) point\nl := line(z, z2)\n\
+        skin := spline(l, c0)\nin std.front { c := skin at 0.5 }\n";
+    let space = drawn(0.0, &arcs(10.0, EVEN), space);
+    refused(&space, "E062", "one of these is drawn in space", "skin := spline(l, c0)");
     let author = author("", "    m := point\n    m coincident side0\n");
     refused(&author, "E040", "a curve of the sheet between an arc and another edge", "side0");
 }

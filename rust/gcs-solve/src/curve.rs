@@ -113,11 +113,17 @@ impl Sketch {
             let p = self.children(e).first().and_then(|p| self.plane_of(p.i()));
             p.map_or(crate::plane::Basis::page(), |p| self.basis(p)).normal()
         });
-        let across = crate::space::cross(normals[0], normals[1]);
-        (crate::space::norm(across) > PARALLEL).then(|| {
-            "the two faces are not parallel, and a sheet between a line and an arc, or two arcs, \
-             has no flat section there: `std.panels.Developable` with its two ends closed joins \
-             faces that lean".to_string()
+        let leans = |n: [f64; 3]| crate::space::norm(crate::space::cross(normals[0], n)) > PARALLEL;
+        if leans(normals[1]) {
+            return Some("the two faces are not parallel, and a sheet between a line and an arc, or \
+                two arcs, has no flat section there: `std.panels.Developable` with its two ends \
+                closed joins faces that lean".to_string());
+        }
+        // its own control points are where the plane it is drawn in meets the rails
+        let own = self.splines[i].ctrl.first().and_then(|&p| self.plane_of(p as usize))?;
+        leans(self.basis(own).normal()).then(|| {
+            "a sheet between a line and an arc, or two arcs, is read in a plane parallel to the \
+             two edges', and this one leans".to_string()
         })
     }
 }

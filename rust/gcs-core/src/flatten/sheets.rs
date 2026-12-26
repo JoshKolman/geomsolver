@@ -556,10 +556,16 @@ impl Walk<'_> {
             p.membership = r.d.membership.clone();
             p.annotations.roles.construction = true;
             self.walk_decl(&p, &r.st, &r.scope, &r.scope.vals, &r.path, &r.prefix);
-            let held = infix("coincident", [Ref::dotted(&name, at), rail], vec![OpArg::Slot {
+            // an inner control point between an arc and another edge is where the plane it is drawn
+            // in meets its rail: the plane is parallel to both edges' (`Sketch::beside_refused`), so
+            // that is at the roll, and saying the roll too would be a row past the point's two
+            let met = made.beside.is_some() && (1..made.poles - 1).contains(&j) && drawn_in.is_some();
+            let place = OpArg::Slot {
                 key: Name { text: "t".into(), span: at },
                 arg: Arg::SeedExpr { text: roll.clone(), pinned: true, span: roll_span },
-            }], at);
+            };
+            let held = infix("coincident", [Ref::dotted(&name, at), rail],
+                             (!met).then_some(place).into_iter().collect(), at);
             if let Some(h) = self.settle_relation(&held, &r.scope.vals, &r.scope) {
                 self.emit(StmtKind::Relation(h), &r.st, &r.scope, &r.path);
             }
