@@ -437,7 +437,10 @@ pub(crate) fn leaving_pole(surface: &Surface,p: V,d: V,near: Uv,along: usize) ->
 /// crescent between two arcs a hair apart — a turn's cap's rim, 308° of one use, and a leg's circle
 /// in two uses inside it — read so, turned the wrong way (#996). The quadrature is kept for every
 /// curve: a line's chord is already exact, and a circle's closed form in a plane's parameters
-/// would ask each pcurve which it is.
+/// would ask each pcurve which it is. **Read from the chain's own first point** (#711): summed from the
+/// parameters' origin, each term is as large as the chain stands far off, and a ring 1.7e-7 across five
+/// from it, 1e-13 of area, was turned by their rounding: a plane's disc and the hole round it changed
+/// places.
 pub(crate) fn green_area(count: usize,straight: &dyn Fn(usize) -> bool,sample: &dyn Fn(usize,usize,usize) -> Uv) -> f64 {
     let cross = |a: Uv,b: Uv| a[0]*b[1]-a[1]*b[0];
     let area = |uses: &[Vec<Uv>],stride: usize| -> f64 {
@@ -454,6 +457,8 @@ pub(crate) fn green_area(count: usize,straight: &dyn Fn(usize) -> bool,sample: &
         twice/2.
     };
     let mut n = 32;
+    let from = if count > 0 { sample(0,0,if straight(0) { 1 } else { n }) } else { [0.;2] };
+    let sample = |i: usize,j: usize,n: usize| { let p = sample(i,j,n); [p[0]-from[0],p[1]-from[1]] };
     // each use's samples, kept as `n` doubles: the new ones read between the old (`j / n` is
     // `2j / 2n` to the last bit, so the samples are those read afresh)
     let mut uses: Vec<Vec<Uv>> = (0..count).map(|i| {

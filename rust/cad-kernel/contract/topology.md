@@ -21,6 +21,11 @@ arc's segments by more than a thin strip holds: a crescent between a turn's cap'
 thousandth inside it, 308° long, read so turned the wrong way, a loop refused and a Boolean's cycle
 dropped as a hole.
 
+**It is summed from the loop's own first point** (#711), as an outline's is: from the parameters'
+origin each term is as large as the loop stands far off, and the ring a cone's tip leaves a plane
+in, 1.7e-7 across and five from it, was turned by their rounding, the disc and the hole round it
+changing places (`pokes::a_cones_tip_a_few_tolerances_through_a_face_is_cut`).
+
 ## A use ending within its vertex's or its edge's tolerance of a pole is at the pole
 
 **Gate:** `brep::a_plane_through_a_toruss_axis_meets_it_in_its_meridians`; in the solver's suite
