@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.375 — December 2026**
+**Specification, Draft 0.384 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -3043,7 +3043,7 @@ A drawn instance — a **part** — has **its own unknowns** and **inputs**:
 Its **rows** are those its body states, nested instances' included, and the rows that tie what it makes to the frame it stands in: a point's lift into its plane, a plane's axes through its origin, a twin's tie. A row that places what another instance made is that one's, whatever of this one's it reads: the lift of a point another draws in a plane this one made is the other's. A claim, a claim block's witness and a bound state no row. Two rules are held over the structure of those rows, the inputs held, in every drawn instance:
 
 - **Its own rows place what it makes.** A maximum matching of its rows on its own unknowns MUST cover every unknown. One left over is **E108** at the definition, naming what it moves. A parent's statement over an instance's outputs is a row of the parent, so it never completes the instance from outside. A freedom an instance leaves is a formal instead, which the parent binds or leaves unknown; a flow's home (§6.5) is said `initially` in its own body, from formals the parent binds.
-- **It states nothing about its operands alone.** A row reading none of its own unknowns or unbound formals, or one past what they take (the matching's over-determined rows), is **E109** at the row. Such a fact belongs where the operands are given, or in a relation word (§9.9).
+- **It states nothing about its operands alone.** A row reading none of its own unknowns or unbound formals, or one past what they take (the matching's over-determined rows), is **E109** at the row. Such a fact belongs where the operands are given, or in a relation word (§9.9). **[0.384]** A row a declaration builds that the others imply at every pose, as the last of a ring of arcs about one centre is, is counted neither here nor as placing anything.
 
 A root among several is chosen by a stated orientation (§9.6) or a bound, never by a seed alone; *non-normative:* the reference implementation's lint (**W207**, advice) names a definition whose rows it finds another pose for that its stated choices admit. Neither rule reads the numbers: an instance singular at its inputs is the diagnosis's to report, on the solved pose. Each fault is said once for its definition, against its first instance. *Non-normative:* an instance is what a solve through boundaries would treat as a child, and what evaluating a definition once per binding of its arguments rests on (`docs/parts-plan.md`); the reference implementation solves it flat.
 

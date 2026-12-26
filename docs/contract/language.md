@@ -713,6 +713,16 @@ judged over the compiled structure of those rows (`System::structure`,
   Gates: `parts::a_part_placed_by_two_axes_in_a_component_states_nothing_twice`,
   `sheets_over_curves::a_component_draws_a_sheets_curve_in_a_plane_of_its_own`.
 
+  **What an arc says of its ends is no row too many** ([0.384], #1688, `parts::implied`).  A point on a round
+  joins the point to its radius and equal radii are joined, so a row between two that the others
+  join is implied by them at every pose.  One the language built is no row of the matching, since
+  nothing in the source is its to drop: the last end of a ring of arcs about one centre, or an
+  arc's between two points held on a circle.  It is not one too many, and places nothing, so a
+  point only it could place is E108.  A statement that others written imply (`k2 equal k0` after
+  `k0 equal k1` and `k1 equal k2`) is itself the row E109 names.  A closing that holds only at the drawing's
+  pose, or over other rows, is counted as before.
+  Gate: `parts::a_circle_closed_out_of_arcs_is_drawn_inside_a_component`.
+
 Each fault is said once a definition and statement (`said`, keyed by the statement and not its
 text, which differs by instance), against the first instance it is found in.  **Innermost first**
 (#819): the rows an inner part's matching leaves unmatched are said there and are no rows of the
