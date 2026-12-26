@@ -606,6 +606,27 @@ curve has its Jacobian in the profile's columns against central differences; and
   on it are E103.  Gate: `sheets_over_curves::a_sheet_over_two_curves_is_ruled` (the curve at 0.3,
   and the loft over it is the loft over the lines written by hand),
   `sheets_over_curves::a_ruled_sheet_with_knots_is_refused`.
+- **A sheet between two edges, a line or an arc each, is written over the arc's weights** ([0.379],
+  #243, `flatten::sheets`).  An arc turning `2h` is the cubic of weights `1, c/3, c/3, 1`, `c = 1 + 2
+  cos h`, its inner control points `A + κ a⊥` and `B − κ b⊥`, `κ = 2 sin h / c` (`CKind::ArcPole`),
+  and the line beside it has its own at `λ` and `1 − λ`, `λ = cos h / c` (`CKind::LinePole`): both
+  edges exactly, on rails that are lines.  **The weights are read, never solved**: `SplineE::beside`
+  names the two edges and `Sketch::weigh_beside` writes `SplineE::weights` from the arc's angle at
+  every `set_x`, so a weight is no unknown and no row holds one; the topology key leaves them out.
+  A row that read the curve would miss their derivative, so a relation of one is refused (E040).
+  `Sketch::beside_refused` says after the solve what pair is none, at the curve (E080): a line with
+  an arc past 180° (`λ < 0`, the line runs back on itself), arcs of two angles, or of 240° or more
+  (`c ≤ 0`), planes not parallel.  Gates: `unlike_edges::a_square_is_lofted_to_four_arcs` (the area
+  integrated apart, the walls of the STEP file on the square and on the circle),
+  `an_arcs_weight_follows_its_solved_angle`, `a_half_turn_is_lofted`, `arcs_of_one_angle_are_lofted`,
+  `what_no_sheet_between_unlike_edges_is_is_refused`, and `jacobians.rs`'s rows.
+- **A point held on a sheet's straight rail is the curve's point there** ([0.379],
+  `flatten::sheets::held_on_rails`): `q coincident skin.r0`, no argument and no claim, `q` drawn in
+  the plane `skin at s` is read in, and the reading takes `q` and states no place of its own.  Two
+  points there would be one in two places where the plane leans: the plane meets each rail at its own
+  fraction, which is `q`'s, and not `s`.  It is any block's rule, `Ruled`'s body being one use.
+  Gates: `unlike_edges::a_point_held_on_a_rail_is_the_curves` (an author's own component),
+  `unlike_edges::faces_of_lines_are_lofted_as_they_were` (leaning, bit for bit).
 - A control polygon is edited three ways.  *Inserting* is `curve::insert_control` (Boehm's knot
   insertion: C(t) unchanged, every contact keeps parameter and place; `DEGREE - 1` neighbours
   move, keeping identity).  *Deleting* shortens the curve: `Sketch::min_children` is the general

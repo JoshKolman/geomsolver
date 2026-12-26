@@ -1425,9 +1425,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   `three_rails.sv` write the word itself.  `tests/correspondence.rs` is the gate: `two_faces.sv` at
   40/6 · 1856, a connector and a split triangle at their prismatoids, a pyramid to an oblique tip, a
   blade on two rails (1560; turning, 1650), a square on three rails at its area ratio's prismatoid,
-  a face walked, a face of a cycle's copies, and the refusals.  An arc edge lofted with a line edge
-  is not said: it wants a rational edge whose weight reads the arc's sweep and a word choosing by an
-  edge's kind.
+  a face walked, a face of a cycle's copies, and the refusals.  `Ruled`'s
+  wall between two edges is the sheet `spline(ea, eb)` ([0.379], curves.md), so an arc is lofted to a
+  line, or to an arc of its angle, between parallel faces (`unlike_edges`, `lofts/square_to_arcs.sv`).
+  `Ruled` chooses nothing by an edge's kind: the sheet does.
 - **A station that states a rate is integrated from its home** (§6.9 [0.116], #339 D3,
   `solid/rated.rs`).  `rate(x over s) perpendicular y` (or `parallel`) is no constraint: the
   elaborator keeps it in `Sketch::rates` (`model::RateRow`: whose rate — an axis's direction or a

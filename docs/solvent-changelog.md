@@ -4,6 +4,20 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.379] A sheet between a line and an arc, and a loft of a square to a circle** (#243). `skin :=
+spline(ea, eb)` takes a line or an arc for either item, where it was E103: both edges are written over
+the weights of the arc's own cubic, so `skin at s` is the arc at one end, the line at the other, and
+between them the curve whose control points run straight from one's to the other's.
+`std.stations.Ruled(square, round, s:)` is written over it, so a face of lines is lofted to a face of
+arcs, `round` being the circle drawn as four. The weights follow the arc's angle as the solve finds
+it. A line pairs with an arc of 180° at most and an arc with an arc of the same angle, under 240°;
+the two edges' planes are parallel. What is none of these is E080, saying which; a whole circle is
+refused with its cure, as many arcs as the other face has edges. A relation on the curve read of
+such a sheet is E040 for now. A loft between faces of lines is what it was, leaning or not.
+
+A point a block holds on a straight rail of a sheet, `q coincident skin.r0`, in the plane the sheet
+is read in, is the control point of the curve read there: one point, where a second was drawn.
+
 **[0.373] A line handed over is itself, whatever it is called.** A line or an axis the drawing names
 `right`, `left`, `up`, `down`, `u`, `v` or `n`, given to a component, a set or a relation word that
 measures along it (`along: l`, `level(l)`, l its formal), was read there as the direction word: a

@@ -1828,9 +1828,20 @@ impl<'a> Walk<'a> {
             let sc = self.pending_scope(&p);
             let what = |r: &Ref| self.stands_for(r, &sc, &alias)
                 .map_or_else(|| ref_text(r), |a| public_path(&a));
+            // the shorter walk's cure: a whole circle has no edge to name a point on
+            let (short, long) = if walks[k].0.len() < walks[0].0.len() { (k, 0) } else { (0, k) };
+            let round = walks[short].0.iter().any(|l| matches!(l, Link::Edge(r, sc)
+                if self.named_in_full(&alias, r, sc)
+                    .is_some_and(|n| self.edge_names.get(&n) == Some(&EntKind::Circle))));
+            let cure = if round {
+                format!("draw the whole circle of `{}` as {} arcs, one a link of the other",
+                        what(named[short].1), walks[long].0.len())
+            } else {
+                "name a point on an edge in the shorter walk to split it".to_string()
+            };
             let m = format!(
                 "`{}` walks {} links and `{}` {}: walks run in step have as many links each — \
-                 name a point on an edge in the shorter walk to split it",
+                 {cure}",
                 what(named[0].1),
                 walks[0].0.len(),
                 what(named[k].1),

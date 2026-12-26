@@ -122,11 +122,19 @@ fn solids_said(sk: &crate::model::Sketch, map: &SourceMap, p: &Program, warned: 
     // solid's key worked out once, not once for each region of a body rounded all over
     let _holding = sk.caches.held.open();
     let place = refused::Placing::new(p);
-    let mut diags = refused::solids(sk, map, &place);
+    let mut diags = Vec::new();
     let refuse = |e: EntRef, message: String| {
         let (span, stmt, message) = place.said(map.site_of(e), message);
         Diag::new(Code::E080, span, stmt, message)
     };
+    // a curve read of a sheet between two edges whose angles or planes let there be none (0.379),
+    // before the solids it leaves unbuilt
+    for i in 0..sk.splines.len() {
+        if let Some(message) = sk.beside_refused(i) {
+            diags.push(refuse(EntRef::spline(i), message));
+        }
+    }
+    diags.extend(refused::solids(sk, map, &place));
     // a prism's side is read in the drawing, where its envelope stands for it (`extruded_envelopes`)
     let prism = |i: usize| matches!(sk.solids[sk.surfaces[i].solid as usize].def, crate::model::SolidDef::Prism { .. });
     for i in (0..sk.surfaces.len()).filter(|&i| !prism(i)) {
