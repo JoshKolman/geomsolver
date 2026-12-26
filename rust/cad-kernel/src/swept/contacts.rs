@@ -1994,6 +1994,12 @@ fn folded(p: &Piece,surface: &Surface,o: V,z: V,twist: &Twist,tol: f64) -> Vec<P
             p.uv.insert(i+1,uv);
             shift += 1;
             cuts.push(i+1);
+        } else if cut == Cut::Fold {
+            // (a fold standing at the end of a piece is where the piece was cut already — a branch of a
+            // contact crossing itself ends at the crossing, a fold of it: put at the sample beside it, it
+            // cut a sliver off the branch. A closed piece has no end, and is opened there)
+            let k = t.round() as usize+shift;
+            if p.closed || k > 0 && k+1 < p.points.len() { cuts.push(k) }
         } else {
             cuts.push(((t.round() as usize)+shift).clamp(1,p.points.len()-2));
         }

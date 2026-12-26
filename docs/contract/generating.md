@@ -1399,7 +1399,8 @@ its cusp and the meeting that reaches the rim there meets its corner. Read off t
 standing evenly between two samples was not seen (the image slows to nothing there, and a step under
 the tolerance says no way), and one seen was cut at the sample beside it; the image's turn (`folds`)
 is read where the surface gives no second rate and along an edge's fan, short steps passed over
-(`swept_ducts::a_duct_whose_contact_folds_between_two_samples_is_built`).
+(`swept_ducts::a_duct_whose_contact_folds_between_two_samples_is_built`). A fold at a piece's end cuts nothing more off it: a contact crossing itself is in
+branches ending at the crossing, each of which folds there (`rings_all_round::what_a_turn_about_an_axis_the_tools_meets_is_built_by_the_contacts_road`).
 
 **Free-form faces (#880 Q1b S6).** A face's contact is read numerically on any surface, so S6 is
 what the faces' shapes leave to the road's later steps. **A piece ending on the face's boundary ends
