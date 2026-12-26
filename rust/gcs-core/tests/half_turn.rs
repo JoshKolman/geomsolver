@@ -280,6 +280,18 @@ fn a_toggle_beside_a_repeated_equation_is_no_surplus() {
     }
 }
 
+/// The same with rods that swing about the joint: the null space is cut any way between the motion
+/// blocked and theirs, so what is blocked is read across the motions left, and is no column of it.
+#[test]
+fn a_toggle_that_carries_a_swinging_rod_is_no_surplus() {
+    let more = "p := fix((0, 60)) point\nq := fix((10, 60)) point\nhorizontal line(p, q)\n\
+        w := point hint((60, 20))\nw distance(25) c\nv := point hint((60, 40))\nv distance(20) w\n";
+    for d in both_ways(&toggle(more)) {
+        assert_eq!((d.dof, d.shaky), (2, 1), "{}", gcs_core::diagnose::summary(&d));
+        assert_eq!((d.over.len(), d.implied.len()), (0, 1), "{}", gcs_core::diagnose::summary(&d));
+    }
+}
+
 /// **A surplus that takes part in the toggle is still one**: a rod's length stated twice, the
 /// linkage in line.  Either statement may go, and nothing else.
 #[test]

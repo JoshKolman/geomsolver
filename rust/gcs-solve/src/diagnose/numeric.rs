@@ -343,17 +343,28 @@ fn screened(
     let cap = m.dm.rank.saturating_sub(rank);
     let all = null.clone();
     let (null, blocked) = screen(sk, sys, (&m.adj, &m.row_c), z, null, cap);
-    // the screen keeps the columns it does not drop, in their order
-    let mut kept = 0;
-    let gone: Vec<usize> = (0..all.cols).filter(|&c| {
-        let stays = kept < null.cols && all.col(c) == null.col(kept);
-        kept += stays as usize;
-        !stays
-    }).collect();
     if blocked > 0 {
         warnings.push(shaky_warning(blocked));
     }
-    (rank + blocked, null, all.select_cols(&gone))
+    let gone = if blocked > 0 { beside(&all, &null) } else { Mat::zeros(sys.n_free, 0) };
+    (rank + blocked, null, gone)
+}
+
+/// The ways of `all` that run across every way of `kept`, a part of it: both orthonormal columns, and
+/// so are these.  The screen cuts what it keeps anew, so no column of `all` need be among them.
+fn beside(all: &Mat, kept: &Mat) -> Mat {
+    if kept.cols == 0 {
+        return all.clone();
+    }
+    let mut along = Mat::zeros(kept.cols, all.cols);
+    for c in 0..all.cols {
+        for (k, x) in kept.mul_t_vec(&all.col(c)).into_iter().enumerate() {
+            along.set(k, c, x);
+        }
+    }
+    let none = crate::linalg::rank_and_nullspace_with(&along, crate::linalg::Tol::Abs(0.5)).null();
+    let cols: Vec<Vec<f64>> = (0..none.cols).map(|c| all.mul_vec(&none.col(c))).collect();
+    Mat::from_vec(cols.len(), all.rows, cols.concat()).transpose()
 }
 
 /// **How the rows bend along the motions the screen blocked** (#1723): each row's second
