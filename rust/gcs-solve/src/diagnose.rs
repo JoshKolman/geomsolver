@@ -468,7 +468,7 @@ pub struct DiagnoseOptions {
     pub numeric: Option<bool>,
     /// `None`: compute the minimal conflict set only when some constraint is violated.
     pub conflicts: Option<bool>,
-    /// Whether the conflict search stops at what an edit may wait for (`BRIEF` rows solved), as a
+    /// Whether the conflict search stops at what an edit may wait for (`BRIEF`), as a
     /// page asks, which searches on the thread it is drawn by: stopped so it names none and says
     /// so (`Diagnosis::search_cut`), and a report searches on.
     pub brief: bool,
@@ -1089,8 +1089,8 @@ fn conflicts(
             cands.push(c);
         }
     }
-    let trial = Trying { tol: opts.tol, method: Method::DogLeg, max_iter: 60, rows: Cell::new(0),
-                         limit: if opts.brief { BRIEF } else { usize::MAX } };
+    let limit = if opts.brief { BRIEF } else { usize::MAX };
+    let trial = Trying::new(opts.tol, Method::DogLeg, 60, limit);
     let set = conflict_set(sk, Some(&cands), &trial);
     // the search showed no conflict, so the drawing is unsolved, and that is all that is known
     let stalled = set.is_empty() && !violated.is_empty();
@@ -1215,8 +1215,9 @@ const CLOSING: f64 = 0.1;
 /// further conflict: one search of a drawing of a thousand rows, scores of a small one's.
 const WORK: usize = 20_000;
 
-/// How many a page's search solves (`DiagnoseOptions::brief`), whatever trial it is in.
-const BRIEF: usize = 2_000;
+/// How many numbers the evaluations of a page's search read (`DiagnoseOptions::brief`), whatever
+/// trial it is in, a third of them at most to try a set apart.
+const BRIEF: usize = 300_000;
 
 /// How far off the pose the rest holds at a statement is put back, of the drawing's extent.
 const OFF: [f64; 8] = [0.01, 0.1, 0.1, 0.3, 0.3, 0.3, 0.3, 0.3];
@@ -1278,7 +1279,7 @@ pub fn minimal_conflict_set(
     method: Method,
     max_iter: i32,
 ) -> Vec<u32> {
-    let trial = Trying { tol, method, max_iter, rows: Cell::new(0), limit: usize::MAX };
+    let trial = Trying::new(tol, method, max_iter, usize::MAX);
     conflict_set(sk, candidates, &trial)
 }
 
@@ -1408,9 +1409,11 @@ fn apart_from(
     trial: &Trying,
 ) -> Trial {
     let (mut known, size) = (Trial::Undecided, sk.extent());
-    let enough = trial.rows.get() + doubt * ROWS_ALONE.min(trial.limit / 4);
+    let enough = trial.rows.get() + doubt * ROWS_ALONE;
+    let most = trial.read.get().saturating_add(trial.limit / 3);
     for (seed, x) in (0..ALONE[1]).zip(near.iter().cycle()) {
-        if seed >= ALONE[0] && trial.rows.get() >= enough {
+        let spent = trial.rows.get() >= enough || trial.read.get() >= most;
+        if seed >= ALONE[0] && spent || trial.cut() {
             break;
         }
         sk.set_x(x);
@@ -1434,35 +1437,42 @@ struct Trying {
     max_iter: i32,
     /// The rows solved so far, over every trial.
     rows: Cell<usize>,
-    /// How many it may solve: past them nothing is tried, and nothing is known.
+    /// And the numbers their evaluations read, what the trials cost (`System::reads`).
+    read: Cell<usize>,
+    /// How many of these it may: past them nothing is tried, and nothing is known.
     limit: usize,
 }
 
 impl Trying {
+    fn new(tol: f64, method: Method, max_iter: i32, limit: usize) -> Trying {
+        Trying { tol, method, max_iter, rows: Cell::new(0), read: Cell::new(0), limit }
+    }
+
     /// Whether a trial was left untried, or its answer too late to be of use.
     fn cut(&self) -> bool {
-        self.rows.get() > self.limit
+        self.read.get() > self.limit
     }
 
     /// The rows `ids` solved from `x_start`; one out of steps is solved on, where the trial is to be
     /// `sure`.
     fn solve(&self, sk: &mut Sketch, ids: &[u32], x_start: &[f64], sure: bool) -> Trial {
-        let saved = sk.constraints.clone();
-        self.rows.set(self.rows.get() + ids.len());
+        sk.set_x(x_start);
         if self.cut() {
-            sk.set_x(x_start);
             return Trial::Undecided;
         }
-        sk.set_x(x_start);
+        let saved = sk.constraints.clone();
         let keep: BTreeSet<u32> = ids.iter().copied().collect();
         sk.keep_rows(|c| keep.contains(&c.id));
         let mut sys = System::new(sk);
+        // a constraint of many rows is as many
+        self.rows.set(self.rows.get() + sys.n_res);
         let opts =
             SolveOpts { method: self.method, max_iter: self.max_iter, ..SolveOpts::default() };
         // what the attempt before left, once one has been made, and how many have been
         let (mut left, mut made): (Option<f64>, _) = (None, 0);
         let trial = loop {
-            sys.solve(sk, opts);
+            let took = sys.solve(sk, opts).nfev.max(1) as usize;
+            self.read.set(self.read.get() + took * sys.reads());
             let z = sys.z0(sk);
             if sys.max_relative_residual(&z) <= self.tol {
                 break Trial::Holds(sk.get_x());
@@ -1477,7 +1487,7 @@ impl Trying {
                 break Trial::Undecided;
             }
             left = Some(r);
-            self.rows.set(self.rows.get() + ids.len());
+            self.rows.set(self.rows.get() + sys.n_res);
         };
         sk.constraints = saved;
         trial
