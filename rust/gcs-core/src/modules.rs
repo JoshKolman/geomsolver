@@ -406,6 +406,9 @@ impl Given {
         match &self.body {
             Made::Read(b) => b,
             Made::Stood(b, by, made) => made.get_or_init(|| {
+                if !crate::solid::EVALUATES {
+                    return Err(crate::solid::UNEVALUATED.into());
+                }
                 Ok(Arc::new(Body::new(assembly::moved(b, by), self.digest)))
             }),
             Made::Union(of, made) => made.get_or_init(|| assembly::united(of, self.digest)),
