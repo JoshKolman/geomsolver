@@ -551,7 +551,7 @@ pub fn follow(sk: &Sketch, name: &str) -> Result<Followed, String> {
         .ok_or_else(|| format!("`{name}` is no parameter the drawing declares"))?.clone();
     let reading = readers(sk, name);
     let held = sk.held.get(name).map(|h| h.param)
-        .filter(|_| !reading.is_empty() || placed(sk, name) > 0)
+        .filter(|_| runs(sk, name))
         .ok_or_else(|| format!("nothing the drawing states reads `{name}`"))?;
     let mut sk = sk.clone();
     home(&mut sk);
@@ -689,6 +689,14 @@ pub fn readers(sk: &Sketch, name: &str) -> Vec<u32> {
         .any(|a| matches!(a, crate::constraints::Arg::Param(p) if Some(*p) == held));
     sk.constraints.iter().filter(|c| pinned(c) || reading_slot(sk, c, name).is_some())
         .map(|c| c.id).collect()
+}
+
+/// **Whether the drawing itself reads the declared parameter `name`**: a relation does (`readers`)
+/// or a placement's value (`placed`).  One nothing reads but a solid built over it (a loft's
+/// station, a sweep's) moves nothing as it runs, so a march has nothing to follow and a timeline
+/// nothing to play.  Read off the texts: no march is made to answer.
+pub fn runs(sk: &Sketch, name: &str) -> bool {
+    placed(sk, name) > 0 || !readers(sk, name).is_empty()
 }
 
 /// How many solids are placed at a value whose text reads the declared parameter `name` (#697):

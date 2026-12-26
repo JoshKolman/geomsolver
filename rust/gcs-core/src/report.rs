@@ -1023,7 +1023,8 @@ pub fn value_claims_json(units: crate::units::Units, claims: &[crate::flatten::V
 
 /// **The parameters a drawing declares** (#398 L), for a timeline: each by name, what it is and
 /// the interval it runs over, its ends in the units a person reads (degrees for an angle) and as
-/// read.  No march: that is `parameter_json`'s, asked of one parameter.
+/// read, and whether the drawing itself reads it (`follow::runs`), so that there is something to
+/// play.  No march: that is `parameter_json`'s, asked of one parameter.
 pub fn parameters_json(sk: &Sketch) -> Json {
     Json::Arr(sk.parameters.values().map(|p| {
         let at = |v: f64| Json::from(crate::follow::reading(p, v, sk.units));
@@ -1034,6 +1035,7 @@ pub fn parameters_json(sk: &Sketch) -> Json {
             ("to", p.to.into()),
             ("fromText", at(p.from)),
             ("toText", at(p.to)),
+            ("read", crate::follow::runs(sk, &p.name).into()),
         ])
     }).collect())
 }

@@ -228,3 +228,19 @@ test('a cam is scrubbed with its roller riding on the profile cut for it', (t) =
   view.syncSeeds();
   assert.equal(view.source, before, 'a scrub writes nothing back');
 });
+
+test('a timeline has a row for what the drawing reads, not for what only a solid runs over', (t) => {
+  const pipe = opened(files['lofts/pipe.sv']);
+  t.after(() => pipe.doc.dispose());
+  assert.deepEqual(pipe.parameters().map((p) => p.name), ['s'], 'declared');
+  assert.deepEqual(pipe.played(), [], 'and nothing to play');
+  const rocker = opened(TRIPLE_ROCKER);
+  t.after(() => rocker.doc.dispose());
+  assert.deepEqual(rocker.played().map((p) => p.name), ['t']);
+  // read and not followed: its row stays, and says why
+  const stride = opened(files['generation/level_stride.sv']);
+  t.after(() => stride.doc.dispose());
+  assert.deepEqual(stride.played().map((p) => p.name), ['t']);
+  const m = stride.marchOf('t');
+  assert.ok(m && !m.followed && /not held/.test(m.text), m?.text);
+});

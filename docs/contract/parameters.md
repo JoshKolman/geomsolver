@@ -690,7 +690,9 @@ where a rule came from.
     chord's corner is nearer than its middle from outside a bend): no solve, a ten-thousandth of
     a degree on a crank at `COARSEST`.  A point that does not move as `t` runs is refused.
   - **What a timeline is told** (`report::parameters_json`, `parameter_json`): each parameter's
-    name, dimension and ends, as numbers and as read; and a march's start and reach, its singular
+    name, dimension and ends, as numbers and as read, and whether the drawing itself reads it
+    (`follow::runs`: a relation or a placement's value does, not only a solid built over it), the
+    one question a march's own refusal asks; and a march's start and reach, its singular
     instant (`at`, `kind`, the core's `Singular::text`) and `parameter_text`, or why it is not
     followed.  The ABI is `gcs_parameters_json`,
     `gcs_parameter_json`, `gcs_parameter_stand`/`_home`/`_instant`/`_reading` and
