@@ -1057,7 +1057,8 @@ plane is taken at its least, found by Newton's method: a foot a hair across a kn
 neighbouring span's least where the sheet's rates lean, and by the plane there the span was halved
 some twenty times over (`a_foot_a_hair_across_a_knot_halves_its_neighbour_little`). Nothing is carried
 from one point to the next, so a proof turns on nothing asked before.
-Gates: also `a_point_on_a_sheet_is_read_there`, `a_canals_foot_on_its_collapsed_edge_is_found`,
+Gates: also `of_two_layers_a_hair_apart_the_points_own_is_read`,
+`a_point_on_a_sheet_is_read_there`, `a_canals_foot_on_its_collapsed_edge_is_found`,
 `a_foot_along_an_edge_is_not_the_corner`, `a_foot_is_proved_where_every_place_is_as_near`.
 
 ## A sheet's offset at a pole is the limit of its normal along the collapsed row
