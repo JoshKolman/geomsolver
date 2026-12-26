@@ -275,6 +275,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   blank is laid with its rows leaned clear of the leap, as one whose rows a
   leap stops in the blank is: the fit ran through the leap and was refused as
   folded.
+- An edge closing round a loop is rounded where the ball passes on and off a
+  round that closes on itself (a plate's rim beside the filled foot of a post
+  standing on it): it was refused as running into a sharp edge. A ball rolled
+  on a sheet that closes on itself reads it round itself, where it read it run
+  on along its tangents from the line it is joined along.
 
 ## [0.44.0] - 2026-12-26
 

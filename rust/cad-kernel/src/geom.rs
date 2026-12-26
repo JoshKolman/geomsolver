@@ -879,10 +879,12 @@ fn net_inverse(net: &std::sync::Arc<super::nurbs::Net>,p: V) -> Uv { net_search(
 /// **A B-spline sheet run on past each edge along its tangents** as far as its poles are wide
 /// (`Net::run_on`): the continuation it is cut by (`sheet_net`) and a ball rolls on past its patch
 /// over (`fillet::smooth`). `None` for a rational sheet or one not clamped.
-pub(crate) fn run_on_net(n: &super::nurbs::Net) -> Option<super::nurbs::Net> {
-    let reach = diagonal(hull(n.poles.iter().flatten().copied())).max(f64::MIN_POSITIVE);
-    let mut net = n.clone();
-    for k in 0..2 {
+pub(crate) fn run_on_net(n: &super::nurbs::Net) -> Option<super::nurbs::Net> { run_on_across(n.clone(),&[0,1]) }
+
+/// `run_on_net`, past the edges across the parameters `ways` alone.
+fn run_on_across(mut net: super::nurbs::Net,ways: &[usize]) -> Option<super::nurbs::Net> {
+    let reach = diagonal(hull(net.poles.iter().flatten().copied())).max(f64::MIN_POSITIVE);
+    for &k in ways {
         for high in [false,true] {
             // (the sheet's rate across the edge, at the edge's middle)
             let [[u0,u1],[v0,v1]] = net.domain();
@@ -902,9 +904,31 @@ pub(crate) fn run_on_side(n: &std::sync::Arc<super::nurbs::Net>,p: V) -> (f64,V)
     patch_side(p,net_inverse(n,p),n.domain(),&|[u,v]| n.d1(u,v))
 }
 
-/// `run_on_net` of `n`, kept in it (`util::kept`): one net for every ball rolled on the sheet.
+/// **A sheet closing round its first parameter, run on round itself** half a turn either way: the
+/// line it is joined to itself along is no edge of it, and run on along its tangents from there it
+/// would stand off itself, in the way of a ball rolled anywhere outside it (a foot fitted round a post
+/// on a sloping top, #948). `None` for a sheet that does not close so, its poles' first row its last
+/// and its rates across them one way, to a millionth.
+fn run_round(n: &super::nurbs::Net) -> Option<super::nurbs::Net> {
+    let size = diagonal(hull(n.poles.iter().flatten().copied()));
+    let (first,last) = (n.poles.first()?,n.poles.last()?);
+    if n.poles.len() < 4 || first.iter().zip(last).any(|(&p,&q)| crate::util::space::distance(p,q) > 1e-9*size) { return None }
+    let [[u0,u1],v] = n.domain();
+    for i in 0..=16 {
+        let at = v[0]+(v[1]-v[0])*i as f64/16.;
+        let (a,b) = (n.d1(u0,at).1,n.d1(u1,at).1);
+        if norm(cross(a,b)) > 1e-6*norm(a)*norm(b) || dot(a,b) <= 0. { return None }
+    }
+    let half = 0.5*(u0+u1);
+    n.segment([half,u1],v).joined_u(&n.segment([u0,u1],v),1e-9*size)?.joined_u(&n.segment([u0,half],v),1e-9*size)
+}
+
+/// `run_on_net` of `n`, or `run_round` where it closes on itself and run on past its other edges, kept
+/// in it (`util::kept`): one net for every ball rolled on the sheet.
 pub(crate) fn run_on_kept(n: &super::nurbs::Net) -> Option<std::sync::Arc<super::nurbs::Net>> {
-    n.kept().run_on.get(|| run_on_net(n).map(std::sync::Arc::new)).clone()
+    // (a rational one, run on along no tangents, round itself alone)
+    let round = || run_round(n).map(|n| run_on_across(n.clone(),&[1]).unwrap_or(n));
+    n.kept().run_on.get(|| round().or_else(|| run_on_net(n)).map(std::sync::Arc::new)).clone()
 }
 
 /// `net_inverse`, from the thread's last foot on the sheet and keeping this one (`warmed`), or
