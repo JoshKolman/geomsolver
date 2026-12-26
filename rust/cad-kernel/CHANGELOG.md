@@ -171,6 +171,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   is `Failed` still. **Breaking:** `Kind` and `KernelError` are
   `#[non_exhaustive]`: a match on a kind needs an arm for the rest, a pattern
   over an error's fields a `..`, and an error is made by `KernelError::new`.
+- `fillet::sheet_run` answers of a side in pieces of one surface too (a drum of
+  two flush lengths), not only of a sheet cut into faces: a caller that names
+  one piece is told the run built goes on along the others.
 
 ## [0.44.0] - 2026-12-26
 
