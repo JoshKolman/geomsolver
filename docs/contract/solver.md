@@ -36,7 +36,7 @@ changelog](../solvent-changelog.md)) says where a rule came from.
 - **A stated root choice is enforced; a recorded one is not** (§9.6, #157, [0.161]).
   `Sketch::branches` mixes what the document states with what the plan records (a non-sticky
   replay reads the seeds' turn and writes it back), so the elaborator writes each agreed
-  `ccw`/`cw` twice (`Gauges::choose_all`): into `branches`, which the plan replays, and into
+  `ccw` twice (`Gauges::choose_all`): into `branches`, which the plan replays, and into
   **`Sketch::orientations`**, the statements alone, canonical the same way, saved (JSON
   `"orientations"`, only where there is one) and grafted beside `branches`.  Only `orientations`
   is enforced, so no drawing whose cache disagrees with its seeds changes.  It is held as a bound

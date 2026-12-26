@@ -1555,9 +1555,9 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// **Which side a line touches a round on, at its own end** (#904 B6): `l tangent(at: p1,
-    /// side: left) c` is `l tangent(at: p1) c`, the one row, and `ccw(l.p1, l.p2, c.center)`
-    /// (`cw` for the right), the orientation it leaves open — so `side:` is taken out of the
+    /// **Which side a line touches a round on, at its own end** (#904 B6): `l tangent(at: p1, side:
+    /// left) c` is `l tangent(at: p1) c`, the one row, and `ccw(l.p1, l.p2, c.center)` (from `l.p2`
+    /// to `l.p1` for the right), the orientation it leaves open — so `side:` is taken out of the
     /// relation and stated so.  Beside no end of the line's own it is the row's, as it was.  A
     /// claim states no orientation, and is refused one.
     fn turned(&mut self, r2: &mut crate::syntax::Relation) -> Option<crate::syntax::Relation> {
@@ -1569,10 +1569,10 @@ impl<'a> Walk<'a> {
             _ => None,
         };
         w.args.iter().find_map(|a| word(a, "at")).filter(|e| e == "p1" || e == "p2")?;
-        let (k, sense) = w.args.iter().enumerate().find_map(|(k, a)| {
+        let (k, ends) = w.args.iter().enumerate().find_map(|(k, a)| {
             match word(a, "side")?.as_str() {
-                "left" => Some((k, "ccw")),
-                "right" => Some((k, "cw")),
+                "left" => Some((k, ["p1", "p2"])),
+                "right" => Some((k, ["p2", "p1"])),
                 _ => None,
             }
         })?;
@@ -1587,8 +1587,9 @@ impl<'a> Walk<'a> {
             r.path.push(Seg::Field(Name { text: f.to_string(), span: r.span }));
             OpArg::Ent(r)
         };
-        let points = vec![part(&w.ops[0], "p1"), part(&w.ops[0], "p2"), part(&w.ops[1], "center")];
-        let mut out = super::sets::relation((sense, key.span), crate::constraints::Fixity::Call,
+        let points = vec![part(&w.ops[0], ends[0]), part(&w.ops[0], ends[1]),
+                          part(&w.ops[1], "center")];
+        let mut out = super::sets::relation(("ccw", key.span), crate::constraints::Fixity::Call,
                                             Vec::new(), points, w.span);
         out.class = r2.class.clone();
         Some(out)

@@ -9,6 +9,12 @@ line, is the cubic between its two ends, along `u` at the first and `v` at the l
 of an end given neither: a chain of one link, which could not be written and was refused ("`l` is
 not one"). In a plane and in space alike. No spelling changes.
 
+**[0.386] `cw(a, b, c)` is written `ccw(b, a, c)`** (#76). The two said one thing: `c` to the right
+of the ray from `a` to `b` is to its left from `b` to `a`. `cw` is refused where it is written, with
+the line to write in the document's own points (`` `cw` is retired (#76): write `ccw(b, a, c)` ``), and
+nothing prints or offers it. What a document solves to is unchanged. `sense: cw`, of an arc, an angle
+or a quarter turn, stays: there it says which way, and has no other spelling.
+
 **[0.385] A face with a spline in it is carried by a map** (#1717). `sec := prof mapped(o -> a, x ->
 b) in n` was refused, E080, where a spline bounds `prof`. The image of a spline under an affine map
 is the spline of its control points' images, with the same knots and weights: so it is carried,
