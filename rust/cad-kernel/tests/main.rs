@@ -106,6 +106,7 @@ mod knot_seams;
 mod lip_overruns;
 mod loose_corners;
 mod loose_edges;
+mod loose_seams;
 mod loose_slivers;
 mod loose_walks;
 mod measured_gaps;

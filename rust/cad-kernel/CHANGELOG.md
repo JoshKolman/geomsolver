@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A body is cut through its own seam where a file left that off the faces either
+  side of it, a mirrored part in its plane of symmetry: the seam is the cut's
+  line there, and edges ending off a vertex on the cut meet it at the vertex.
+  They were refused.
 - A thread is cut by a plane through its axis however many turns it has: of
   sixteen or more, started on the plane, it was refused, one of its edges read
   at even places that all stood on the plane and taken to lie in it. Whether an

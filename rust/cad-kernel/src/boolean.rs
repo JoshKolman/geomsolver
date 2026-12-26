@@ -13,7 +13,7 @@ use super::ssi::Ssi;
 use super::meeting::Met;
 use super::complex::{Complex,Origin};
 use super::topo::{give_all,holding,leaving_pole,poleless,reverse_loop,same_surface,unwrap,Brep,Coedge,Edge,EdgeCurve,EdgeId,Editor,Face,FaceId,FaceSource,Given,Margin,Pcurve,VertexId};
-use crate::util::space::{distance,norm,scale};
+use crate::util::space::{distance,dot,norm,scale};
 use std::collections::{BTreeMap,BTreeSet};
 
 const TAU: f64 = std::f64::consts::TAU;
@@ -1085,6 +1085,24 @@ const MEASURED: f64 = 1e-4;
 /// How many gaps from a loose edge's vertex the ways round it are read: the gap turns one by no more
 /// than an eighth there.
 const CLEAR_OF: f64 = 8.;
+
+/// **A loose edge crossing a surface within its gap of its own vertex on that surface crosses it
+/// there** (#993): the root `(t, q)` of `e`'s curve `c` on `surface`, or the vertex, where the curve
+/// ends off it and the root stands off it by no more than that gap reaches at the angle they cross
+/// at. Each edge a file ends at one vertex ends off it by its own gap: a cut through the vertex met
+/// every one of them at a corner of its own.
+fn at_loose_vertex(e: &super::topo::Edge,vertices: &[super::topo::Vertex],c: &Curve,surface: &Surface,(t,q): (f64,V),tol: Tol) -> (f64,V) {
+    if e.tol() <= tol.length() { return (t,q) }
+    (0..2).find_map(|k| {
+        let p = vertices[e.v[k].index()].p;
+        let gap = distance(c.point(e.t[k]),p);
+        if gap <= tol.length() || surface.implicit(p).abs() > tol.on_curve() { return None }
+        let (g,d) = (surface.gradient(p),c.tangent(e.t[k]));
+        let sine = (dot(g,d)/(norm(g)*norm(d))).abs();
+        // (the end itself, and from it to the surface)
+        (sine >= LEANING && distance(q,p) <= gap+gap/sine).then_some((e.t[k],p))
+    }).unwrap_or((t,q))
+}
 
 /// How far from two faces' meeting, the sine of whose angle is `sine`, a crossing of an edge measured
 /// `own` off its own face may stand: off one face by that much is that over the sine along the other,
@@ -2398,6 +2416,7 @@ impl<'a> Arrangement<'a> {
                     let t = if touch { t } else { on_surface(c,e.t,self.located[other].read_surface(fi),t,tol).unwrap_or(t) };
                     let lies = |q: V| f.surface.implicit(q).abs() <= tol.on_curve();
                     let (t,q) = self.on_settled((c,&bounded[s][i],s),(&lies,&[fi],other),(t,c.point(t)));
+                    let (t,q) = at_loose_vertex(e,self.solids[s].vertices(),c,&f.surface,(t,q),tol);
                     // (**a touch is on the face where its foot on the surface is** (#711): the edge
                     // stands off the surface there, by up to the reach a touch is found within, and
                     // where the foot is on the face's boundary — a ball's own seam — the edge's point
@@ -2767,6 +2786,12 @@ impl<'a> Arrangement<'a> {
                 self.say.points_on(&c,&ts,&self.pool);
                 for (t,v) in spans {
                     if (t[1]-t[0])*c.speed() <= self.tol.length() || (v[0] == v[1] && !closed) { continue }
+                    // (asked before the span is read against the faces: off one of them by the gap
+                    // of the edge that ends it, it is outside where the edge stands in)
+                    if let Some((k,es)) = self.span_along_loose(&c,t,faces,surfaces) {
+                        for e in es { found.along_edges.push((self.working(faces.s[k],e),faces.s[1-k],faces.f[1-k])) }
+                        continue
+                    }
                     if !self.kept(&c,t,v,faces,crossings) { continue }
                     // **a span of a traced meeting lying along edges either face has already is
                     // those edges** (#735 A2, over a span and a chain of edges): a trace runs on past
@@ -2938,6 +2963,45 @@ impl<'a> Arrangement<'a> {
                 u >= e.t[0]-part::PARAM_SLACK && u <= e.t[1]+part::PARAM_SLACK && distance(ec.point(u),p) <= r
             });
             (!along.is_empty() && pts.iter().all(holds)).then_some((k,along))
+        })
+    }
+
+    /// **The edges a file left loose that span `t` of the meeting `c` is** (#993), as
+    /// `span_along_edges` answers: of either of the two faces, the span on the other's, each lying on
+    /// that one's surface and standing off its own, so off the span by no more than its gap puts it
+    /// there (`loose_reach`), one after another over the whole of it. Two side by side over any of it
+    /// are two edges , neither of them the span.
+    fn span_along_loose(&self,c: &Curve,t: [f64;2],faces: Two,surfaces: [&Surface;2]) -> Option<(usize,Vec<usize>)> {
+        let tol = self.tol;
+        let sine = |p: V| norm(crate::util::space::cross(surfaces[0].gradient(p),surfaces[1].gradient(p)));
+        let foot = |p: V| { let u = c.inverse(p); c.period().map_or(u,|q| around(u,t[0],q)) };
+        let same = |a: f64,b: f64| distance(c.point(a),c.point(b)) <= tol.clear();
+        let m = c.point(0.5*(t[0]+t[1]));
+        (0..2).find_map(|k| {
+            let sol = self.solids[faces.s[k]];
+            let round = || sol.faces()[faces.f[k]].loops.iter().flatten().map(|co| (co.edge.index(),&sol.edges()[co.edge.index()]));
+            if !round().any(|(_,e)| e.tol() > tol.length()) { return None }
+            if self.located[faces.s[1-k]].face_place(faces.f[1-k],m) == Place::Out { return None }
+            let degree = super::query::degree(surfaces[1-k]).unwrap_or(2);
+            // each such edge lying along the span, and what of the span it is
+            let mut along: Vec<(usize,[f64;2])> = Vec::new();
+            for (i,e) in round() {
+                let EdgeCurve::Curve(ec) = &e.curve else { continue };
+                if e.tol() <= tol.length() || along.iter().any(|a| a.0 == i) { continue }
+                let [a,b] = e.v.map(|v| foot(sol.vertices()[v.index()].p).clamp(t[0],t[1]));
+                if same(a,b) { continue }
+                if ec.places(e.t,degree).into_iter().all(|u| {
+                    let p = ec.point(u);
+                    if surfaces[1-k].implicit(p).abs() > tol.on_curve() { return false }
+                    let at = foot(p);
+                    at <= t[0] || at >= t[1] || distance(c.point(at),p) <= loose_reach(e.tol(),sine(p),tol)+tol.on_meeting(sine(p))
+                }) { along.push((i,[a.min(b),a.max(b)])) }
+            }
+            along.sort_by(|a,b| a.1[0].total_cmp(&b.1[0]));
+            // (each begins where the last ends, and the span with them)
+            let (first,last) = (along.first()?.1[0],along.last()?.1[1]);
+            (same(first,t[0]) && same(last,t[1]) && along.windows(2).all(|w| same(w[0].1[1],w[1].1[0])))
+                .then(|| (k,along.iter().map(|a| a.0).collect()))
         })
     }
 

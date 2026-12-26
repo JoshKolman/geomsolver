@@ -613,6 +613,30 @@ sought afresh: beside the point a sheet narrows to the two differ. The loose edg
 once its loops are closed along their poles, which seats their pcurves' ends anew. Either left out, a body
 built right was returned and failed `check` by 7e-12 of a gap of 5.4e-3.
 
+## A loose seam lying in the cut is the cut's line there
+
+**Gate:** `loose_seams::a_body_is_cut_through_a_loose_seam_in_the_plane_of_the_cut`,
+`loose_seams::two_loose_seams_side_by_side_are_not_both_the_cuts_line`,
+`loose_seams::a_cut_beside_a_loose_seam_is_right_or_refused`.
+
+A body mirrored in the plane it is cut by has its own edges there. Left off the faces either side, such an
+edge lies on the plane and its faces' lines with the plane do not lie on it, and laid beside it they are
+slivers no walk tells from it.
+
+- **A span of a meeting is the loose edges lying along it** (`span_along_loose`), whatever the meeting's
+  curve: each on the other operand's surface itself, within the tolerance, and off the span by no more
+  than its own gap puts it there (`loose_reach`), one after another over all the span. It is asked before
+  the span is read against the faces: off the edge by the gap, it is outside the face where the edge
+  stands in.
+- **An edge off that surface by more than the tolerance is no such edge**, however near: it crosses the
+  surface or stands clear of it, and what lies between is there. Nor are two edges side by side over any of
+  the span: a step's foot and head each bound their own face, and each is that face's line.
+- **A loose edge crossing a surface within its gap of its own vertex on that surface crosses it there**
+  (`at_loose_vertex`). Each edge a file ends at a vertex ends off it by its own gap, and a cut through the
+  vertex met every one of them at a corner of its own, up to 0.006 from it (CADGenBench 209).
+
+A seam that wavers across the plane by more than its gap is cut where it does, or refused by name.
+
 ## The pieces of a face cut at a loose edge add up to it
 
 **Gate:** `loose_edges::a_block_with_a_loose_edge_is_cut_across_it`, whose cuts all pass it.
