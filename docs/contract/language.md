@@ -1486,6 +1486,8 @@ before ports 0.9 s to 0.4 s.
   `repeat e in CHAIN { … }` (and `cycle e in`, refused on an open chain) makes a copy per link,
   `e` an alias to that link in each copy (`#<id>.<k>.e`); the count is the chain's, so the block
   is set aside where it stands and expanded once the chain resolves (`flatten::expand_pending`),
+  a curve of it that is itself set aside — a spline through a chain's corners, or over a point named
+  after it — made first (`Walk::curves_waiting`, #1717),
   through instances and group formals alike. `tests/chain_edges.rs` is the gate.
   **A block walks a face too** (#243 L8, [0.113]): `repeat e in f` over a face by name or a
   `face` formal runs its loop (`flatten::resolve::face_walk`) — a closed chain it is made of or

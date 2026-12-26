@@ -9,7 +9,8 @@
 //! * an **edge** keeps its name, `sec.ab`, between corners keyed under the image (`sec#q0`, the
 //!   image of the end the walk comes to it by, `p1` of a line and `start` of an arc unless the
 //!   edge is drawn against the walk, `backward`): a line a line, and under the similarity of two
-//!   pairs an arc an arc about its centre's image and a circle a circle (`CKind::MappedCircle`), its radius scaled;
+//!   pairs an arc an arc about its centre's image and a circle a circle (`CKind::MappedCircle`),
+//!   its radius scaled;
 //! * a **spline** is, under any map, the spline of its control points' images over the same knots
 //!   and weights, a map of the plane carrying what a curve weighs together: `at t` of the image is
 //!   the image of `at t`;
