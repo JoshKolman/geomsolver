@@ -45,6 +45,14 @@ came from.
   language holds to a direction unasked runs its way — `axes_along`'s intrinsic row and `std.motion`'s
   joint words are sensed `same`.  No number, so no dimension and no callout.
   `tests/axis_sense.rs` is the gate, the kernels' rows in `jacobians.rs`.
+- **Two lines `coincident` are on one endless line** ([0.311], #904).  `a coincident b` is
+  `LineOnLine` (`LineOnLine3` across views): both ends of `b` on `a`'s infinite extension, a
+  `PointOnLine`'s rows for each, so either may run either way, be any length and touch the other or
+  not; there is no `sense:`.  Lines that share an end point state the far end alone, a
+  `PointOnLine` (`program::relations::joined`), the shared one's row being identically zero.  It
+  reads `a` by its direction (`direction_lines`; `b`'s ends are held to `a`'s line whatever `b`'s
+  length), adds no number and no callout, and is
+  `commutative`.  `tests/collinear.rs` is the gate, the kernels' rows in `jacobians.rs`.
 - **A turn is read about an axis named** ([0.174], #558).  `angle(θ, about: a)` is
   `CKind::AngleAbout` (`l1, l2, about, theta, sense`) and `perpendicular(sense:, about: a)`
   `CKind::PerpendicularAbout` (`l1, l2, about, sense`), settled by `infix_op` where `about:` is
@@ -61,6 +69,12 @@ came from.
   `about`".  Neither kind is `commutative` (swapped, each is its mirror); `graft` and the file
   carry the axis as any entity slot, and `print` writes `about:` last.  `tests/angle_about.rs` is
   the gate, the kernels' rows in `jacobians.rs`.
+- **`side:` beside `at:` is an orientation** ([0.312], #904).  `l tangent(at: p1, side: left) c`
+  is flattened to two statements (`flatten/expand.rs`'s `turned`): the tangency at the end, its one
+  row, and `ccw(l.p1, l.p2, c.center)`, `cw` for `right`, under the statement's own span — so it is
+  a stated root like any `ccw`, in a component, a block or a traced body, and the row is not the
+  signed one, which at a point held on the round is a double root.  The model holds no slot for it.
+  A claim with both is E040 at `side`.  `tests/tangent_side.rs` is the gate.
 - **A selector says what it means, or it is refused** (Solvent §9.2). `CKind::words(slot)` is the
   vocabulary a `Str` slot takes (`at: start|end`, `at: p1|p2`) and `constraints::ALONG` the one
   table `along:` is read by (choice and message).  A key naming no slot, a word outside a slot's
@@ -124,7 +138,7 @@ came from.
   place a slot is spelled, read by both printers, as `hint_of` is for the clause around it.
   **The shape is the library's**: every user-facing kind has one or two entity slots, always first
   in spec order, with `Symmetric` the single three-slot exception.  Several kinds share a word —
-  **`coincident` is nineteen kinds, `distance` nine, `tangent` fifteen** (twins in space included; a set's uses besides) — and `horizontal`/`vertical` are
+  **`coincident` is twenty-one kinds, `distance` nine, `tangent` fifteen** (twins in space included; a set's uses besides) — and `horizontal`/`vertical` are
   two each with the *fixity* doing the work.  **Over an envelope in space** (#283, [0.90]) a point
   is `coincident`, and at a point held there a line or an axis `tangent` or `perpendicular`, a
   plane `tangent` and a circle or arc `curvature` — each a `Rate` of the contact, its word
@@ -295,8 +309,9 @@ came from.
   its two links share a boundary point, threaded left-to-right (`p1 → p2`; `start → end`, CCW),
   and its absence says they do not — `->` alone is the plain corner (`to` is retired into it),
   `-> tangent` a corner also tangent there, and a bare word states the relation and welds nothing.
-  A joint may state *several* relations (`-> equal angle(30deg)`), the marker on either side or
-  both; the run ends at the first word opening the next link, so fixity sorts them.  A doomed word
+  A joint may state *several* relations (`-> equal angle(30deg)`), its marker once and before them
+  — one after them is refused with what to write ([0.338], #76, `Parser::second_marker`,
+  `chain::a_joints_marker_stands_once_before_its_words`); the run ends at the first word opening the next link, so fixity sorts them.  A doomed word
   splices out where it stands (`Chained::Member`); for a whole joint doomed at once each member
   carries the joint's written word count and one-word doom (`of`, `fall`, `out_of`) and
   `edit::doomed_splices` composes the single splice for `remove` and `reconcile` alike, and
@@ -304,10 +319,30 @@ came from.
   A trailing placement attaches to the line's **one** relation and is refused on a line stating
   several; where none is written the parser records the spot (`place_span`, an empty span), so
   callout writeback splices where the parser said and re-derives nothing.
+  **`-> tangent` runs on** (0.273): the walk leaves one link in the direction it enters the next.
+  A tangency at a point holds at a cusp too, and the seeds chose between them: seven of the
+  shipped examples doubled back once their hints were taken out.  Which way each link is walked is
+  the chain's to know, so the joint says it, in a row with one root: the turn from one link's
+  direction onto the other's, nil where the walk runs on and half a turn at the cusp, its cut.
+  `CKind::RunsOn` is a line and an arc in one plane, `RunsOn3` the same out of the arc's plane,
+  and `TangentArcsAt` two arcs.  `RunsOn`'s is the turn times the radius, a length that closes with
+  the arc: a corner round may vanish at a loft's end, where an angle asked for its point closer
+  than a coordinate is rounded.  Not a stated orientation (`Sketch::orientations`): steering
+  carries one point at a time and a few in all, and `rect_fillets_under` with no hint starts six
+  joints doubled back.  The parser and `flatten::threads` write the at-form as before
+  (`TangentArcLine`, `TangentLineCircleAt`), and `program::relations::across_views` lowers it
+  where `Stmt::chained` says the statement is a joint (`Chained::threads`) — so an infix
+  `k tangent(at: end) l` leaves both roots, as does `j tangent(at: end) k` of two arcs, which a
+  joint makes `TangentArcsAt` (`relations::arcs_run_on`).  The kinds name the line's end, which says which link is walked first,
+  so a drawing written back as source writes the joint (`syntax::operator_text`), never the infix.
+  A line of no length holds the row, as it does `tangent_arc_line`'s (`direction_lines`): a
+  section's flat may vanish at a loft's end, and `solve::collapsed` refuses one in a drawing.  A
+  drag through the turn-back point stops there.  `tests/runs_on.rs`.
   At a threaded joint the shared point is named by exactly one side (or both, in agreement — or
   an arc with both ends written names it as its end, entered there, or as its start, left there:
   walked end to start, [0.129], `solids.md`), so a threaded `tangent` always desugars to the regular At-form (`TangentArcLine`/
-  `TangentLineCircleAt`, or `Parallel` between lines) — never the bare pair, rank-deficient at
+  `TangentLineCircleAt`, lowered to `RunsOn`; `TangentArcsAt` between arcs; `Parallel` between
+  lines) — never the bare pair, rank-deficient at
   every solution; `at:` is only supplied by a threaded joint, and an *unthreaded* `tangent` is the
   plain pair, correct exactly when the two are separate.  At a corner with a name-link the
   declared side names the shared point (`(t := line(p3, k.start)) -> tangent k`;
@@ -379,15 +414,39 @@ came from.
   E040.  A side the parser could not know the kind of (a reference) that names a curve declared
   before the round is E040 once, at the round, naming it (`program::names`, #948), and nothing
   of the round made or stated — its `re.p2` named nothing an arc has, said at 1:1, and each row
-  over an arc never built followed.  `Sketch::rounds` (`model::Round`) carries each, and `model::overruns` says after a solve,
+  over an arc never built followed.
+  **A corner nothing seeded turns the way its sides meet in the solved figure** ([0.333], #904
+  B14).  A round whose turn was read off a point still where `scatter` minted it — its corner, or
+  the far end of a side — is `SourceMap::loose`.  Once the document is elaborated,
+  `rounds::placed` solves the figure without its rounds (each side's end coincident with its
+  corner; no row over a round's arc, radius or touching points; of the rest only what the loose
+  corners reach)
+  and compares each loose round's turn there.  One turning otherwise has the document elaborated
+  again, once, those corners started where that solve put them (`elaborate`'s `corners`, a seed
+  and never held).  Where none does, or the figure does not settle, the seeds stand: a drawing
+  whose turns were right is the drawing it was, to the bit.  Rows that measure a round itself (a
+  span to its arc's middle, `star_handle.sv`) are not the figure's without it, so a corner only
+  they place keeps its hint.
+  `Sketch::rounds` (`model::Round`) carries each, and `model::overruns` says after a solve,
   in `Diagnosis::warnings`, a round past its line's end (with the radius that fits) and two
   overlapping on one line.  `render_flat` refuses it.  `tests/corner_rounds.rs` is the gate: the
   slot's pocket to `rounds/slot.sv`'s longhand to 1e-9 in volume, drafted and with its solid
   round, the inside fillet drawn from its end, the star handle at DOF 0 on one root.
   **A solve written back leaves the corner's name**: a side's end the round takes is seeded from the
-  corner and has no pose to record (`edit::seeds::rounded_ends`), so `line(a, b)` stays as written
-  and a side with one rounded end records the other beside the name
+  corner and has no pose to record, and `round_corner` keeps the name each side wrote where it
+  empties the slot (`Decl::rounded`), so `line(a, b)` stays as written — a ring's open joint too,
+  whose two sides name the one corner `next.tip` and `tip` — and a side with one rounded end
+  records the other beside the name
   (`corner_rounds::a_solve_written_back_keeps_the_corners_named`).
+- **Two arcs tangent at the corner they meet at** (#952, [0.337]): `a tangent(at: end) b`
+  states `TangentCirclesAt` at the corner, the relation `a tangent(at: p) b` states at any point both
+  hold (#962), and `a -> tangent b` the root of its two that runs on (`TangentArcsAt`, 0.273).  `constraints::tangency_at` names the end, `at: end` of the arc written first — an
+  arc's, never a circle's, which has none — and `program::relations::settle` reads that word as the
+  point it is (`a.end`), so a chain's joint, a corner between names (`flatten::threads`) and the
+  app's Tangent (`tangencyAt`) write one statement.  Said by no joint, the row holds the two centres and the corner on one
+  line and says nothing of which side: one arc inside the other and side by side are two regular
+  roots, full rank at each, and the seed picks.  `threads::two_arcs_are_tangent_at_their_corner`
+  is the gate.
 - **A round's side may be an arc** (#962, [0.224]): `A -> round(r: R) B` where either side, or
   both, is an arc the chain declares.  The construction is one for every pair: **the round is the
   circle of radius `R` tangent to both sides inside the corner**, its centre on each side's offset
@@ -487,7 +546,15 @@ constant. Of a spline or a curve it is `CurvePlace`, whose slot is the **contact
 as a rate's is (`Constraint::tangent_at`) but of the *last* contact holding the point there
 (`Sketch::places_holding`), so a point where a curve crosses itself has two places bounded apart. It is
 steered by moving that place and its point with it (`bounds::along`), never the point alone, which the
-reading does not see. Its ends are numbers in the curve's parameter, read as a pin is
+reading does not see. A curve traced in space ([0.325]) is a `CurvePlace` too, its slot the first of
+the contact's two, its point moved in its own axes (its chart's, its view's) and read in no plane
+(`reading::in_space`); a surface's place is two numbers, refused by name
+(`relations::traced_contact`). An envelope's and a meshing's are `CurvePlace`s of the contact's `t`
+([0.326]; `Constraint::reads_place`: the last of an envelope's place, the first of a meshing's), and a
+prism's generated side's the curve's own (`Constraint::placed_on`), held to no interval but the one
+stated. Steered, the whole place moves with its point: an envelope's to the nearest there at that
+roll (`held::at_roll`), a meshing's walked along its path of contact from where it stands
+(`constraints::place_at_roll`), since a seed taken afresh may be another contact. Its ends are numbers in the curve's parameter, read as a pin is
 (`place_number`). Printed `t in (a, b)`; lifted as the one statement, contact and bound
 (`lift::to_program`). A number in `coincident`'s parentheses no slot reads is E040
 (`Written::assemble`), never dropped. `tests/bounded_places.rs`.

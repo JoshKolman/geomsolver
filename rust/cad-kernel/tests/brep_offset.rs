@@ -557,6 +557,36 @@ fn a_foot_is_the_sheets_own_whatever_was_asked_before_it() {
     }
 }
 
+/// **A foot on a rational sheet's continuation is kept where the sheet elsewhere is as near**
+/// (`geom::offset_jet`): a wall `y = 3.75`, a slant and a quarter round of radius 2, whose last span
+/// carried on goes on round its circle and back down across the wall. The offset half a unit outside
+/// it, followed round as a march follows it, crosses the wall's own offset 60 degrees on: every foot
+/// stays on the round, there too, where the wall is nearer by a hair. (Given the wall's, the
+/// 3DBenchy hull's well foot rounded 1.3 was refused, its contact read 0.1 off its seam.)
+#[test]
+fn a_foot_on_a_sheets_continuation_is_kept_across_the_sheet() {
+    use cad_kernel::nurbs::Net;
+    let row = [([4.,3.75],1.),([6.5,3.75],1.),([9.,3.75],1.),([10.5,2.875],1.),([12.,2.],1.),([12.,4.],FRAC_1_SQRT_2),([10.,4.],1.)];
+    let poles = row.iter().map(|&([x,y],_)| vec![[x,y,0.],[x,y,3.]]).collect();
+    let weights = row.iter().map(|&(_,w)| vec![w,w]).collect();
+    let net = Arc::new(Net::of(2,1,vec![0.,0.,0.,1.,1.,2.,2.,3.,3.,3.],vec![0.,0.,1.,1.],poles,Some(weights)));
+    net.check().unwrap();
+    let (x,u,v) = net.d1(2.5,0.5);
+    let d = 0.5*dot(cross(u,v),sub(x,[10.,2.,1.5])).signum();
+    let moved = Surface::Offset(Frame::WORLD,net,d);
+    let mut crossed = 0;
+    for k in 0..=2000 {
+        let a = -0.2+1.5*k as f64/2000.;
+        let p = [10.-2.5*a.sin(),2.+2.5*a.cos(),1.5];
+        // how far within the wall's own offset it still is, the wall nearer than the round
+        let within = p[1]-3.25;
+        crossed += (within > 0. && within < 5e-3) as usize;
+        let uv = moved.inverse(p);
+        assert!(uv[0] > 2. && norm(sub(moved.point(uv),p)) < 1e-7,"{a} round, {within} within the wall's offset: {uv:?}");
+    }
+    assert!(crossed > 1,"{crossed} points by the crossing");
+}
+
 /// The cone of its apex at the origin opening to radius 3 at height 6 (its frame at the apex, its
 /// radius there nothing), cut by the plane `z = 2 + 0.3 x` and kept above it; its side lifted out
 /// and thickened by a half inward, onto the cone moved inward, whose radius at its origin is less
@@ -1090,6 +1120,43 @@ fn a_sheets_slab_ends_at_an_open_face_it_leans_in_over() {
         for sheet in [[true;4],[true,false,true,false],[true,false,false,false]] {
             let got = made(sheet);
             assert!((got/flat-1.).abs() < 1e-7,"{top} at its head, sheets {sheet:?}: {got} against {flat}");
+        }
+    }
+}
+
+/// **A solid is the same bits on one core as on many** (`Arrangement::meetings`): a frustum of four
+/// sheets for walls with each wall's slab — its sheet run on past its edges and swept from outside
+/// to one within, as `hollow` lays it — cut from it in turn, and the slabs united in turn. Every
+/// solid on the way, built here, on every core, and on a worker of `par::indices` (one thread there,
+/// `par::threads`, as on a machine of one core and in the page), has the same points to the bit.
+/// One thread traced the meetings as they were laid, each search from where the last one ended,
+/// and many traced them ahead from no start: points up to 1.6e-14 apart.
+#[test]
+fn a_solid_is_the_same_bits_on_one_core_as_on_many() {
+    use cad_kernel::geom::Surface;
+    for (top,by,op) in [(4.,[0.2,0.3],Op::Cut),(3.,[0.11,0.17],Op::Union),(5.,[0.2,0.3],Op::Union)] {
+        let b = frustum(top,[true;4]);
+        let slabs: Vec<Brep> = b.faces().iter().filter_map(|f| {
+            let Surface::BSpline(_,n) = &f.surface else { return None };
+            let n = [(0,false),(0,true),(1,false),(1,true)].iter().fold((**n).clone(),|n,&(k,high)| n.run_on(k,high,by[k]).unwrap());
+            Some(normal_sweep(&cad_kernel::build::sheet(n).unwrap(),0,if f.reversed { [-0.25,1.] } else { [-1.,0.25] }).unwrap())
+        }).collect();
+        assert_eq!(slabs.len(),4);
+        let made = || {
+            let (first,rest) = if op == Op::Cut { (&b,&slabs[..]) } else { (&slabs[0],&slabs[1..]) };
+            let mut out = vec![first.clone()];
+            for s in rest { out.push(combined(out.last().unwrap(),s,op,0.).unwrap()); }
+            out
+        };
+        let points = |b: &Brep| -> Vec<V> {
+            b.edges().iter().flat_map(|e| (0..=8).map(move |k| e.point(e.t[0]+(e.t[1]-e.t[0])*k as f64/8.,b.vertices()))).collect()
+        };
+        let bits = |p: &[V]| p.iter().flatten().map(|x| x.to_bits()).collect::<Vec<u64>>();
+        let (here,there) = (made(),cad_kernel::util::par::indices(2,|_| made()).remove(0));
+        for (k,(x,y)) in here.iter().zip(&there).enumerate() {
+            let (p,q) = (points(x),points(y));
+            let apart = p.iter().zip(&q).map(|(a,b)| cad_kernel::util::space::distance(*a,*b)).fold(0.,f64::max);
+            assert!(bits(&p) == bits(&q),"{top} at its head, slab {k}: {apart:e} apart, of {} faces and {}",x.faces().len(),y.faces().len());
         }
     }
 }

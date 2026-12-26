@@ -177,6 +177,7 @@ fn reference(sk: &Sketch, si: usize) -> Basis {
             terms.iter().flat_map(|t| t.shape.entities()).find_map(|e| drawn_on(sk, e))
                 .map(|b| moved(&b, by))
         }
+        SolidDef::Given(_, at) if !at.world() => sk.stand_pose(at).map(|b| moved(&b, by)),
         _ => None,
     })).unwrap_or_else(|| moved(&Basis::page(), placing(sk, si)))
 }
@@ -200,12 +201,13 @@ fn drawn_on(sk: &Sketch, e: EntRef) -> Option<Basis> {
 /// gear's member, cut by its crown's roll — is one shape moved, as a solid of faces is.
 fn placing(sk: &Sketch, si: usize) -> Motion {
     let (mut by, mut i) = (Motion::identity(), si);
-    while let Some(SolidDef::Placed { source, motion, at }) = sk.solids.get(i).map(|s| &s.def) {
-        match super::document::placement(sk, *motion, at.value) {
+    while let Some((source, put)) =
+        sk.solids.get(i).and_then(|s| super::document::copied(&s.def)) {
+        match put.pose(sk) {
             Ok(pose) => by = pose.then(by),
             Err(_) => break,
         }
-        i = *source as usize;
+        i = source as usize;
     }
     by
 }
@@ -313,6 +315,13 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                         v.push(UNREAD);
                     }
                 }
+            }
+            // a mirror image: what is reflected, read where it stands, and which way
+            SolidDef::Mirrored { source, axis } => {
+                v.extend([17., *source as f64, f64::from(*axis)]);
+                let pose = super::document::reflection(*axis);
+                poses.placed(pose, &mut v);
+                under = pose.then(by);
             }
             // a region: each term's numbers and where what it measures stands
             SolidDef::Region { terms, .. } => {
@@ -429,11 +438,20 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
             // document's unit — every other solid's numbers are the document's own, so a
             // drawing in other units reads other numbers, but the file's are millimetres
             // whatever the document's unit, and its display is in the document's
-            SolidDef::Given(g) => {
-                poses.world();
+            // — and where it stands (stage 5): in a frame, read as that plane, so one stood
+            // elsewhere is moved and not built again; as the file has it, in the world
+            SolidDef::Given(g, at) => {
                 v.push(16.0);
                 v.extend(halves(g.digest()));
                 v.push(sk.units.mm_per());
+                match sk.stand_pose(at) {
+                    _ if at.world() => poses.world(),
+                    Some(b) => poses.plane(&b, &mut v),
+                    None => {
+                        poses.world();
+                        v.push(UNREAD);
+                    }
+                }
             }
             SolidDef::Prism { face, from, to, draft } => {
                 v.push(0.0);
@@ -451,9 +469,16 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                 let (mut bodies, mut motions) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
                 super::document::each_use(sk, s as usize, |body, chain| {
                     v.extend([f64::from(body), chain.len() as f64]);
-                    v.extend(chain.iter().flat_map(|&(m, at)| [f64::from(m), at]));
+                    for &put in chain {
+                        match put {
+                            super::document::Put::By(m, at) => {
+                                v.extend([f64::from(m), at]);
+                                motions.insert(m);
+                            }
+                            super::document::Put::Across(axis) => v.extend([-1., f64::from(axis)]),
+                        }
+                    }
                     bodies.insert(body);
-                    motions.extend(chain.iter().map(|&(m, _)| m));
                 });
                 for m in motions { motion_reads(sk, m, &mut v, poses); }
                 match super::document::material_of(sk, &bodies.into_iter().collect::<Vec<_>>()) {
@@ -919,6 +944,7 @@ fn face_reads(sk: &Sketch, fi: u32, v: &mut Vec<f64>, poses: &mut Poses) {
                 v.extend(sk.curve_vars(e.i(), a));
                 v.extend([b, sk.curve_home(e.i())]);
                 v.extend(sk.curve_pose(e.i()).unwrap_or_default());
+                v.extend(sk.tool_anchor(e.i()).into_iter().flat_map(|a| std::iter::once(a.home).chain(a.tail)));
                 if let Some((p, q)) = ends {
                     for i in [p, q] { let (x, y) = sk.point_xy(i as usize); v.extend([x, y]); }
                 }

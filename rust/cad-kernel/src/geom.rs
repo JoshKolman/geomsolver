@@ -255,6 +255,9 @@ impl Rigid {
     }
     pub fn vector(&self,v: V) -> V { [dot(self.r[0],v),dot(self.r[1],v),dot(self.r[2],v)] }
     pub fn point(&self,p: V) -> V { add(self.vector(p),self.t) }
+    /// Whether it reflects: an improper motion, which turns a right-handed frame left-handed and
+    /// moves a B-rep by `Brep::reflected`.
+    pub fn reflects(&self) -> bool { dot(self.r[0],cross(self.r[1],self.r[2])) < 0. }
     /// The motion undone.
     pub fn inverse(&self) -> Rigid {
         let r: [[f64;3];3] = std::array::from_fn(|i| std::array::from_fn(|j| self.r[j][i]));
@@ -547,15 +550,20 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     // **a foot on the sheet itself before one on its continuation, and one by its edge before one
     // farther on**: a rational sheet's end spans carried on are whole conics, which come round again
     // to the points the sheet holds, their normals turned over past a pole, and a warm start past it
-    // settles there (an ellipsoid cut aslant, thickened: a corner moved to the wrong side)
+    // settles there (an ellipsoid cut aslant, thickened: a corner moved to the wrong side). **Only
+    // where the two are one point**: a round carried on past its end may cross the sheet elsewhere,
+    // whose foot there is as near and another place (3DBenchy's hull, its well's foot rounded 1.3)
     let past = |uv: Uv| (0..2).any(|k| { let [a,z] = n.domain()[k]; let edge = BESIDE*(z-a); uv[k] < a-edge || uv[k] > z+edge });
     let foot = if n.weights.is_none() || !past(foot.0) { foot } else {
         // (the search's foot settled as the rest are, unless that carries it off the sheet)
         let held = net_search(n,p,false);
         let settled = on(held);
         let held = (held,n.d2_continued(held[0],held[1]));
-        let least = off(&foot).0+1e-9*(1.+norm(p));
-        let as_near = |f: &(Uv,[V;6])| off(f).0 <= least && (d == 0. || stands(f));
+        let hair = 1e-9*(1.+norm(p));
+        let least = off(&foot).0+hair;
+        // (a thousand times the slack the gaps have: two feet settled on one point stand that near)
+        let one = |f: &(Uv,[V;6])| crate::util::space::distance(f.1[0],foot.1[0]) <= 1e3*hair;
+        let as_near = |f: &(Uv,[V;6])| off(f).0 <= least && one(f) && (d == 0. || stands(f));
         let own = |f: &(Uv,[V;6])| !past(f.0) && as_near(f);
         if own(&settled) { settled } else if own(&held) { held } else if as_near(&settled) { settled } else { foot }
     };
@@ -734,16 +742,33 @@ fn net_newton(n: &super::nurbs::Net,p: V,uv: Uv) -> Option<Uv> { net_foot(n,p,uv
 
 /// `net_newton`, with the sheet's jet there (`Net::d2`): each step's point is read with its rates,
 /// which the next step begins from, and the foot's are the caller's.
-fn net_foot(n: &super::nurbs::Net,p: V,mut uv: Uv) -> Option<(Uv,[V;6])> {
+fn net_foot(n: &super::nurbs::Net,p: V,uv: Uv) -> Option<(Uv,[V;6])> { net_foot_by(n,p,uv,&Stood::nowhere()) }
+
+/// **The nearest place a search for a foot stood without settling** (`net_foot_by`): its distance
+/// from the point, and its parameters. Where a sheet all but folds at its corner, `S_u` along `S_v`
+/// to a millionth, Newton's method comes to the foot and does not settle there: a rounding of the
+/// sheet moves its next step by `1e-10` in parameters, and the gap, itself near rounding, turns
+/// from square by more than a foot may, until the steps run out.
+struct Stood(std::cell::Cell<(f64,Uv)>);
+
+impl Stood {
+    fn nowhere() -> Self { Stood(std::cell::Cell::new((f64::INFINITY,[f64::NAN;2]))) }
+    fn at(&self,d: f64,uv: Uv) { if d < self.0.get().0 { self.0.set((d,uv)) } }
+}
+
+/// `net_foot`, the nearest place it stood kept in `stood` where its steps run out.
+fn net_foot_by(n: &super::nurbs::Net,p: V,mut uv: Uv,stood: &Stood) -> Option<(Uv,[V;6])> {
     let [[u0,u1],[v0,v1]] = n.domain();
     let size = 1.+(u1-u0).abs().max((v1-v0).abs());
     let on = 1e-12*(1.+dot(p,p).sqrt());
     uv = [uv[0].clamp(u0,u1),uv[1].clamp(v0,v1)];
     let mut jet = n.d2(uv[0],uv[1]);
+    let mut nearest = (f64::INFINITY,uv);
     for _ in 0..30 {
         let [x,xu,xv,xuu,xuv,xvv] = jet;
         let e = sub(x,p);
         let gap = dot(e,e).sqrt();
+        if gap < nearest.0 { nearest = (gap,uv) }
         let square = |d: V| dot(e,d).abs() <= 1e-6*gap*dot(d,d).sqrt();
         // (on a crease the rates read are one side's, square to the gap where they come to nothing:
         // no foot where the other side comes nearer, `crease_ways`)
@@ -793,6 +818,7 @@ fn net_foot(n: &super::nurbs::Net,p: V,mut uv: Uv) -> Option<(Uv,[V;6])> {
             if out && dot(e,d).abs() <= 1e-9*gap*dot(d,d).sqrt() { return Some((uv,jet)) }
         }
     }
+    stood.at(nearest.0,nearest.1);
     None
 }
 
@@ -891,8 +917,9 @@ fn net_search(net: &std::sync::Arc<super::nurbs::Net>,p: V,warmed: bool) -> Uv {
     // fitted sheet, 1.4 off a point on it), read again by the search below
     // (a rational sheet's Newton not stopped by its seam or its poles, `net_settle`: a turned net's
     // rows collapse to its poles, and its seam joins it to itself)
-    let newton = |uv: Uv| if n.weights.is_some() { net_settle(n,p,uv) }
-        else { net_foot(n,p,uv).map(|(uv,jet)| (crate::util::space::distance(jet[0],p),uv)) };
+    let stood = Stood::nowhere();
+    let newton = |uv: Uv| if n.weights.is_some() { net_settle(n,p,uv,&stood) }
+        else { net_foot_by(n,p,uv,&stood).map(|(uv,jet)| (crate::util::space::distance(jet[0],p),uv)) };
     let indexed = || -> Option<Uv> {
         // (a warm foot within `near` of the point is kept whatever the nearest box: no box is nearer
         // than nought — so the boxes are not searched for it, most asks of a march along the sheet)
@@ -978,11 +1005,17 @@ fn net_search(net: &std::sync::Arc<super::nurbs::Net>,p: V,warmed: bool) -> Uv {
         let on = ON_SHEET*size;
         let mut best: Option<(f64,Uv)> = None;
         for &(_,at) in nearest.iter().filter(|c| c.0.is_finite()) {
-            let Some((d,uv)) = net_settle(n,p,[super::nurbs::greville(&n.uknots,n.du,at.0),super::nurbs::greville(&n.vknots,n.dv,at.1)]) else { continue };
+            let Some((d,uv)) = net_settle(n,p,[super::nurbs::greville(&n.uknots,n.du,at.0),super::nurbs::greville(&n.vknots,n.dv,at.1)],&stood) else { continue };
             if best.is_none_or(|b| d < b.0) { best = Some((d,uv)); }
             if d <= on || inside(uv) { break }
         }
-        match best { Some((_,uv)) => uv,None => net_grid_inverse(n,p) }
+        let uv = match best { Some((_,uv)) => uv,None => net_grid_inverse(n,p) };
+        // (and none farther off than a place the search stood, `Stood`: a foot settled on inside
+        // the domain is a local one there, a point on a tapered worm's wall by its corner read
+        // 10.7 off it where the search had come within 7e-11 of it, #1104)
+        let (d,at) = stood.0.get();
+        let gap = crate::util::space::distance(n.point(uv[0],uv[1]),p);
+        if d < gap-1e-12*(1.+norm(p)) { at } else { uv }
     });
     // this sheet's foot first, the rest after it, the oldest dropped
     if warmed { crate::util::warm::put(crate::util::warm::Kind::Net,key,uv,p); }
@@ -997,9 +1030,9 @@ fn net_search(net: &std::sync::Arc<super::nurbs::Net>,p: V,warmed: bool) -> Uv {
 /// edge's foot of a point lying on the sheet just across the seam, or beside the pole: a ball's net
 /// read a point by its pole 2.2 off. (A strictly nearer foot only: a point on the seam keeps the
 /// side Newton's method found it on.)
-fn net_settle(n: &super::nurbs::Net,p: V,start: Uv) -> Option<(f64,Uv)> {
+fn net_settle(n: &super::nurbs::Net,p: V,start: Uv,stood: &Stood) -> Option<(f64,Uv)> {
     let gap = |uv: Uv| crate::util::space::distance(n.point(uv[0],uv[1]),p);
-    let (uv,[foot,..]) = net_foot(n,p,start)?;
+    let (uv,[foot,..]) = net_foot_by(n,p,start,stood)?;
     let d = crate::util::space::distance(foot,p);
     let scale = 1.+dot(p,p).sqrt();
     if d <= 1e-12*scale { return Some((d,uv)) }

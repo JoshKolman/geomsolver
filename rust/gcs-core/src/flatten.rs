@@ -26,7 +26,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 // Expansion state stays here; each private module owns one phase of the walk.
 mod values;
+mod above;
 mod queries;
+pub mod every;
+pub use every::FacesClaimed;
 mod emitted;
 mod expand;
 mod bindings;
@@ -56,11 +59,13 @@ mod given;
 pub(crate) mod said;
 
 pub(crate) use faces::REACH;
-pub use faces::{CurvePlace, FaceAxis, FacePlane, Toward as AxisToward};
+pub(crate) use faces::not_beside;
+pub use faces::{CurvePlace, CurveTouch, FaceAxis, FacePlane, RoundLean, RoundSide, StationBeside,
+                Toward as AxisToward};
 pub use bound::Bound;
 pub use reflected::Reflected;
 
-pub(crate) use words::{among, faults as word_faults, file_number_names};
+pub(crate) use words::{among, faults as word_faults, file_number_names, texts_mut as written_texts};
 pub(crate) use interfaces::check as interface_faults;
 pub(crate) use keys::{control_of, is_of_a_set, frame_datum, frame_datums, frame_instance, image, image_datum, instance_frame,
                       is_probe};
@@ -69,6 +74,7 @@ use crate::lowering::Lowered;
 pub(crate) use values::{bearing_read, substitute_with, value_aff, value_read};
 use values::{free, typed, value_of, reads_geometry};
 use resolve::Lookup;
+pub(crate) use resolve::names_no_face;
 use table::{Table, Vals};
 use crate::syntax::ref_text;
 
@@ -307,11 +313,13 @@ fn copy_members(vals: &Vals, from: &str, to: &str, sub: &mut BTreeMap<String, Af
     }
 }
 
-/// Whether a prefix ends in a block copy's segments, `…#<statement>.<copy>.`.
+/// Whether a prefix ends in a block copy's segments, `…#<statement>.<copy>.`, or in those of a
+/// word's application, `…#<statement>.u<n>.`: neither is an instance's.
 fn is_copy_prefix(p: &str) -> bool {
     let mut segs = p.trim_end_matches('.').rsplit('.');
     let copy = segs.next().unwrap_or("");
     let block = segs.next().unwrap_or("");
+    let copy = crate::vocab::application_of(copy).unwrap_or(copy);
     !copy.is_empty()
         && copy.bytes().all(|b| b.is_ascii_digit())
         && block.starts_with('#')
@@ -408,6 +416,8 @@ pub struct Expansion {
     /// Every claim over measurements of the solved drawing, to be judged after the solve (#940)
     /// — see `MeasuredClaim`.
     pub measured_claims: Vec<MeasuredClaim>,
+    /// Every claim over a set of faces, in the order walked (#993).
+    pub face_claims: Vec<FacesClaimed>,
     /// Every block whose count measures the solved drawing (#1056) — see `Counted`.
     pub counted: Vec<Counted>,
     /// Every `ring` expanded, its centre resolved — what the elaborator turns copies about.
@@ -422,6 +432,8 @@ pub struct Expansion {
     pub shells: Vec<developable::EnclosedInfo>,
     /// See `SourceMap::sets`.
     pub sets: BTreeMap<String, crate::syntax::StmtId>,
+    /// See `SourceMap::made_of`.
+    pub made_of: BTreeSet<String>,
     /// Every recognised development (#645): its laid rails made by the elaborator
     /// (`model::Developed`).
     pub developed: Vec<developable::DevelopedInfo>,
@@ -451,8 +463,8 @@ pub struct Expansion {
     /// Where a declaration reads through a name already said to name nothing — a formal its
     /// call gave nothing that is (#253): the elaborator, finding nothing there, says no more.
     pub quiet: BTreeSet<Span>,
-    /// **Each read of a given body refused where it would have to be placed** (E106, #993 stage
-    /// 2), by where it is read: the body's path — so where the same read is a body statement's
+    /// **Each read of a given body refused under a drawn plane, which is no frame** (E106,
+    /// #993), by where it is read: the body's path — so where the same read is a body statement's
     /// body, refused as extending it (E080), the elaborator says that one alone (`body_rule`).
     pub misplaced: BTreeMap<Span, String>,
     /// Every region solid's probe, by absolute key: the point its set is applied to (§6.21).
@@ -473,8 +485,13 @@ pub struct Expansion {
     pub face_planes: Vec<FacePlane>,
     /// The hidden axis each side used as a set is level along, for the elaborator to seed.
     pub face_axes: Vec<FaceAxis>,
+    /// Each station of a face family drawn beside it for a use of one of its sides (#243), for the
+    /// elaborator to judge the rates it states (`rated::rest_beside`).
+    pub stations_beside: Vec<StationBeside>,
     /// The hidden place each point put on a curved side is read at, for the elaborator to seed.
     pub curve_places: Vec<CurvePlace>,
+    /// Where a prism's round sides' hidden parts start out (#162), by the names they have here.
+    pub round_sides: Vec<RoundSide>,
     /// Every `path` formal bound (#251) and every member an interface asks to be an entity of a
     /// kind (§8.1 [0.84]), as given: for the elaborator to judge once it knows what each name is
     /// (E103).
@@ -486,6 +503,9 @@ pub struct Expansion {
     /// its traced body would: the name the text reads it by (`#f12.g.p2.y`), the declaration it
     /// resolved to and the fields past it — for the elaborator to hold as the geometry stands.
     pub reads: Vec<(String, String, Vec<String>)>,
+    /// Every joint's value a dimension reads (#398 D, `a.value`): the name the text reads it by,
+    /// and the frame it resolved to — for the elaborator to write in (`program::joint_values`).
+    pub joint_reads: BTreeMap<String, String>,
     /// Every pair of faces a set left apart (#625): faces it read as meeting nowhere where the
     /// drawing is seeded, which made the copy nothing — for the elaborator to read again where
     /// it is solved (`program::at_solve`).
@@ -499,9 +519,13 @@ pub struct Expansion {
     /// Every set of faces that read faces along a direction or square to it (#763), where the drawing
     /// is seeded — for the elaborator to decide again where it is solved (`program::at_solve`).
     pub along: Vec<SetRead>,
+    /// The faces each `every b in S` of a set ranged over (#993), what `FaceRead::Every` indexes.
+    pub every: Vec<every::List>,
     /// Every direction a set held a face against that it was not given (#763): for the
     /// elaborator to read off the drawing, and walk again (`Directions`).
     pub directions_wanted: BTreeSet<String>,
+    /// Each path into something drawn that a set's body puts its point in, or out of (`FacePast`).
+    pub set_paths: Vec<FacePast>,
     /// Every set of faces that held a face against a direction of a solid whose boundary was not built
     /// where the drawing is seeded (#948), by where its E103 is said: for the elaborator to read
     /// again where it solves (`program::at_solve`) — a seed off its arc's circle builds no face,
@@ -688,13 +712,15 @@ impl MeasuredRead {
 /// seeded: two faces of one solid meeting or not (the solid by its absolute name, the faces by
 /// theirs from it), a face along a direction, a point on a
 /// face, or an answer no pose changes — faces of two solids,
-/// or of a body whose boundary does not say, taken to meet.
+/// or of a body whose boundary does not say, taken to meet — or a condition asked of every face
+/// of a set (`every`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum FaceRead {
     Meets { solid: String, faces: [String; 2], layer: usize, held: bool },
     Along(AlongRead),
     Through(ThroughRead),
     Measured(MeasuredRead),
+    Every(every::EveryRead),
     Fixed(bool),
 }
 
@@ -705,6 +731,7 @@ impl FaceRead {
             FaceRead::Meets { held, .. } | FaceRead::Along(AlongRead { held, .. }) => *held,
             FaceRead::Through(ThroughRead { held, .. })
             | FaceRead::Measured(MeasuredRead { held, .. }) | FaceRead::Fixed(held) => *held,
+            FaceRead::Every(e) => e.broke.is_none(),
         }
     }
 }
@@ -871,6 +898,9 @@ struct Held {
     /// The leg whose link the relation being settled names, where it names it: a pin to `s`
     /// there is the leg's running number (`settle_relation`).
     on_leg: Option<(String, f64)>,
+    /// The running number of the station being drawn beside its family, where one is: the
+    /// drawing's own unknown, which the rates it states are along (`rate_over`).
+    beside: Option<String>,
     /// How many families have been read off their sets: the next one's station is keyed by it
     /// (`Walk::family_said`).
     families: u32,
@@ -996,12 +1026,15 @@ struct Walk<'a> {
     /// resolve references afterwards, so forward reference works — which spec P2 requires, since
     /// a body is a set and a set has no "before".
     names: BTreeSet<String>,
+    /// Those of them that are also direction words (`down`), of every body walked into: known
+    /// before its first statement is walked, which is asked of there (`names_here`).
+    directions: BTreeSet<String>,
     /// Those of them a solid's declaration makes: a reference past one may name one copy's faces
     /// (`flange.drill[1]`, `Lookup::face_of_copy`).
     solid_names: BTreeSet<String>,
     /// Each set whose body says a sweep, by absolute name (#737, `said`): the sweep, and what
-    /// it sweeps as the set's scope names it.
-    said: BTreeMap<String, said::Said>,
+    /// it sweeps as the scope of the call that made it names it, that scope beside it.
+    said: BTreeMap<String, (said::Said, Scope)>,
     /// A formal bound to an actual: one name for what another names.  Resolved transitively,
     /// after the walk.
     aliases: Vec<(String, Ref, Scope)>,
@@ -1076,6 +1109,8 @@ struct Walk<'a> {
     values: BTreeMap<String, Valued>,
     value_claims: Vec<ValueClaimed>,
     measured_claims: Vec<MeasuredClaim>,
+    /// See `Expansion::face_claims`.
+    face_claims: Vec<FacesClaimed>,
     /// See `Expansion::counted`, and each count the elaborator has read (`Named::counts`).
     counted: Vec<Counted>,
     counts: BTreeMap<String, Count>,
@@ -1106,6 +1141,8 @@ struct Walk<'a> {
     /// See `Expansion::reflected`, and each image point made by what it is the image of and the
     /// axis it is reflected along.
     reflected: Vec<Reflected>,
+    /// The prefix of each image an instance has by name (`reflected`), as `instances` has its own.
+    reflected_groups: BTreeSet<String>,
     reflected_points: BTreeMap<(String, u8), String>,
     /// See `Expansion::carried_planes`.
     carried_planes: BTreeMap<String, String>,
@@ -1155,6 +1192,8 @@ struct Checks {
     /// A station's text kept whole (`Walk::station_text`) carries the key each read is written
     /// in as, its copy's own (`#3.0.e.p1.x`), so the corners of a block's copies stay apart.
     dim_reads: Vec<(String, Span, Scope, Option<String>)>,
+    /// See `Expansion::joint_reads`.
+    joint_reads: BTreeMap<String, String>,
     /// The absolute names a number given in a face family's station already reads (#243 L8,
     /// `Walk::station_text`): its geometry's, set aside where the number is written, and the
     /// unknowns it is affine in.  A text they are written into is settled with them as they are.
@@ -1178,6 +1217,8 @@ struct Aside {
     blocks: Vec<Pending>,
     /// The sets of faces waiting for their solid's faces, or a set they read — see `queries`.
     queries: Vec<queries::Query>,
+    /// The claims over a set of faces, judged of what the sets are once each is made.
+    claims: Vec<queries::Claim>,
     /// The splines through a chain's corners, waiting for every chain — see `through::Fit`.
     fits: Vec<through::Fit>,
     /// The splines whose items may be curves, waiting for every curve — see `sheets::Sheet`.
@@ -1244,6 +1285,11 @@ struct SetState<'a> {
     shells: Vec<developable::EnclosedInfo>,
     /// See `SourceMap::sets`.
     by: BTreeMap<String, crate::syntax::StmtId>,
+    /// Those of `probes` a solid's set is read at: its own, and each a statement of that set reads
+    /// another at (a `some`'s binder, a complement's point).  A claim's or a measurement's is none.
+    of_solids: BTreeSet<String>,
+    /// See `SourceMap::made_of`.
+    made_of: BTreeSet<String>,
 }
 
 /// A document statement whose `a meets b` read a solid not built where the drawing stands
@@ -1365,6 +1411,8 @@ struct FaceState {
     selecting: BTreeMap<Span, Selecting>,
     /// See `Expansion::along`.
     along: Vec<SetRead>,
+    /// See `Expansion::every`: added to as a set of faces is asked its conditions.
+    every: std::cell::RefCell<Vec<every::List>>,
     /// The directions drawn, where the elaborator has said (`Directions`).
     directions: Directions,
     /// See `Expansion::directions_wanted`.
@@ -1381,8 +1429,12 @@ struct FaceState {
     /// See `Expansion::face_planes` and `face_axes`.
     planes: Vec<FacePlane>,
     axes: Vec<FaceAxis>,
+    /// See `Expansion::stations_beside`.
+    stations: Vec<StationBeside>,
     /// See `Expansion::curve_places`.
     places: Vec<CurvePlace>,
+    /// See `Expansion::round_sides`.
+    rounds: Vec<RoundSide>,
 }
 
 /// Expand a program's root component into a flat list of declarations, constraints, gauges and
@@ -1521,6 +1573,7 @@ impl<'a> Walk<'a> {
             } else { BTreeSet::new() }.into_iter().chain(given_names.iter().cloned()).collect(),
             solid_names: given_names,
             said: BTreeMap::new(),
+            directions: BTreeSet::new(),
             aliases: Vec::new(),
             listed: Vec::new(),
             alias_keys: Default::default(),
@@ -1553,6 +1606,7 @@ impl<'a> Walk<'a> {
             values: BTreeMap::new(),
             value_claims: Vec::new(),
             measured_claims: Vec::new(),
+            face_claims: Vec::new(),
             counted: Vec::new(),
             counts: BTreeMap::new(),
             claims_judged: BTreeSet::new(),
@@ -1573,6 +1627,8 @@ impl<'a> Walk<'a> {
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(),
+                of_solids: BTreeSet::new(),
+                made_of: BTreeSet::new(),
             },
             developing: Vec::new(),
             developed: Vec::new(),
@@ -1581,6 +1637,7 @@ impl<'a> Walk<'a> {
             twins: Vec::new(),
             carried_planes: BTreeMap::new(),
             reflected: Vec::new(),
+            reflected_groups: BTreeSet::new(),
             reflected_points: BTreeMap::new(),
             normals: BTreeSet::new(),
             charts: BTreeSet::new(),
@@ -1739,6 +1796,7 @@ impl<'a> Walk<'a> {
             aliases = resolved;
         }
         let unmade = self.unmade();
+        let set_paths = self.set_paths();
         let voided = std::mem::take(&mut self.checks.voided);
         (Expansion {
             private_names: self.private_names,
@@ -1752,6 +1810,7 @@ impl<'a> Walk<'a> {
             values: self.values,
             value_claims: self.value_claims,
             measured_claims: self.measured_claims,
+            face_claims: self.face_claims,
             counted: self.counted,
             rings: self.rings.infos,
             lowered,
@@ -1768,21 +1827,27 @@ impl<'a> Walk<'a> {
             sheets: self.sets.sheets,
             shells: self.sets.shells,
             sets: self.sets.by,
+            made_of: self.sets.made_of,
             developed: self.developed,
             panels: self.panels,
             face_repeats: self.faces.repeats,
             face_sets: self.faces.waiting,
             face_planes: self.faces.planes,
             face_axes: self.faces.axes,
+            stations_beside: self.faces.stations,
             curve_places: self.faces.places,
+            round_sides: self.faces.rounds,
             kinds: self.checks.kinds,
             held: self.held.names,
             reads: self.held.reads,
+            joint_reads: self.checks.joint_reads,
             apart: self.faces.apart.into_iter().collect(),
             pruned: self.faces.pruned,
             unmade,
             along: self.faces.along,
+            every: self.faces.every.into_inner(),
             directions_wanted: self.faces.wanted,
+            set_paths,
             unread: self.faces.unread,
             unbuilt: self.faces.unbuilt,
             across: self.faces.across,
@@ -1791,14 +1856,24 @@ impl<'a> Walk<'a> {
     }
 }
 
+/// A path read past `of` where a set's body names it: what the elaborator, which knows a solid's
+/// faces, checks names one of them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FacePast {
+    pub of: String,
+    pub path: Vec<String>,
+    pub at: Span,
+}
+
 // Object file schema.
+crate::record!(FacePast { of, path, at });
 crate::record!(AlongRead { solid, face, layer, along, line, held });
 crate::record!(Apart { solid, faces, layer, at });
 crate::record!(ThroughRead { solid, face, layer, point, held });
 crate::record!(MeasuredRead { cond, faces, held });
 crate::record!(FaceAt { name, solid, face, layer });
 crate::choice!(FaceRead { Meets { solid, faces, layer, held }, Along(a0), Through(a0), Measured(a0),
-    Fixed(a0) });
+    Every(a0), Fixed(a0) });
 crate::record!(MeasuredClaim { text, span, prefix, prefixes, cond, env, over });
 crate::record!(Pruned { solid, face, faces, apart, at });
 crate::choice!(Truth { Is(a0), Read(a0, a1), And(a0, a1), Or(a0, a1), Not(a0) });

@@ -176,18 +176,8 @@ pub(crate) fn stand_axes(sk: &mut Sketch) {
     }
 }
 
-/// W113 for two planes that lie on one another — turned alike up to a turn in themselves and
-/// standing in one place — where a relation reads points drawn in each: one plane in space, read
-/// twice, and the relation is read in space where the plane would do.  Permitted (a part's plane
-/// turned within the front is the common case, and two parts drawn on one plane relate nothing),
-/// and said once, at the later plane's declaration — where the document holds it (`Placing`,
-/// #904 A13): a plane a definition of a module declares at the instance that drew it, and a
-/// frame's own datum (`std.front` read in an instance's body) at its frame's, named as the
-/// document reads it (`crank.std.front`), never inside `std`.  A relation that places an
-/// instance (`Seats`) is none: a mate is read in space however its planes come out, and has no
-/// form in the plane to write instead (#1374).
-pub(crate) fn coplanar(sk: &Sketch, map: &SourceMap, place: &super::refused::Placing)
-    -> Vec<Diag> {
+/// The planes that lie on one another, two by two, with the relations reading points drawn in both.
+pub(crate) fn lying(sk: &Sketch) -> std::collections::BTreeMap<(usize, usize), Vec<&Constraint>> {
     use std::collections::BTreeMap;
     // the planes each relation reads drawn points of — a plane's own origin is where the plane
     // stands, not drawing in it
@@ -201,15 +191,32 @@ pub(crate) fn coplanar(sk: &Sketch, map: &SourceMap, place: &super::refused::Pla
             }
         }
     }
-    let mut out = Vec::new();
-    let mut said: BTreeSet<usize> = BTreeSet::new();
     let tol = ON_PLANE * sk.extent().max(1.0);
     pairs.retain(|&(i, j), _| sk.basis(i).coplanar(&sk.basis(j), tol));
+    pairs
+}
+
+/// W113 for two planes that lie on one another — turned alike up to a turn in themselves and
+/// standing in one place — where a relation reads points drawn in each: one plane in space, read
+/// twice, and the relation is read in space where the plane would do.  Permitted (a part's plane
+/// turned within the front is the common case, and two parts drawn on one plane relate nothing),
+/// and said once, at the later plane's declaration — where the document holds it (`Placing`,
+/// #904 A13): a plane a definition of a module declares at the instance that drew it, and a
+/// frame's own datum (`std.front` read in an instance's body) at its frame's, named as the
+/// document reads it (`crank.std.front`), never inside `std`.  A relation that places an
+/// instance (`Seats`) is none: a mate is read in space however its planes come out, and has no
+/// form in the plane to write instead (#1374).
+pub(crate) fn coplanar(sk: &Sketch, map: &SourceMap, place: &super::refused::Placing)
+    -> Vec<Diag> {
+    use std::collections::BTreeMap;
+    let pairs = lying(sk);
     if pairs.is_empty() {
-        return out;
+        return Vec::new();
     }
+    let mut out = Vec::new();
+    let mut said: BTreeSet<usize> = BTreeSet::new();
     let seats = Seats::read(sk, map);
-    let lying = pairs.into_iter()
+    let across = pairs.into_iter()
         .filter(|(_, by)| by.iter().any(|c| !seats.placed_by(c)))
         .map(|(pair, _)| pair);
     // each frame's own datum (#542), by the frame it is of and its name in `FrameDatums`
@@ -226,7 +233,7 @@ pub(crate) fn coplanar(sk: &Sketch, map: &SourceMap, place: &super::refused::Pla
         (None, Some(&(f, d))) => format!("{}.std.{d}", sk.plane_name(f)),
         (None, None) => sk.plane_name(p),
     };
-    for (i, j) in lying {
+    for (i, j) in across {
         if !said.insert(j) {
             continue;
         }
@@ -334,7 +341,10 @@ fn points(sk: &Sketch, e: EntRef, out: &mut Vec<usize>, depth: u32) {
 /// `std.origin` of the frame an instance stands in, held at its front's `(0, 0)` — is the frame's
 /// own and stands for it, so a mate on an instance's datums (`seats`) places its frame here, its
 /// place as well as its turn, and a part seated in a seated part once that part stands (#764).
-/// The drawing in a plane never places it: its seeds are what is to be read through it.  Nothing
+/// The drawing in a plane never places it: its seeds are what is to be read through it.  Where the
+/// drawing says where a plane stands (its origin on a point in space the solve finds), a statement
+/// between it and another unplaced waits until it is placed: solved here, each would go part of the
+/// way to the other's seed and lean to it, and the solve would carry the lean on (#1423).  Nothing
 /// else moves; the hidden points are put back where their points now stand.  What nothing
 /// places keeps its seed.
 ///
@@ -426,7 +436,7 @@ fn place_planes(sk: &mut Sketch) -> Vec<bool> {
     if placed.all() {
         return placed.turned(sk);
     }
-    let reads = statements(sk);
+    let (reads, drawn) = statements(sk);
     let mut taken: BTreeSet<u32> = BTreeSet::new();
     let along = sk.axes_along();
     for _ in 0..sk.frames.len() + sk.axes.len() + 1 {
@@ -435,7 +445,8 @@ fn place_planes(sk: &mut Sketch) -> Vec<bool> {
         for r in &reads {
             let unplaced = r.axes.iter().any(|&k| !placed.axes[k])
                 || r.planes.iter().any(|&p| !placed.planes[p]);
-            let ready = r.through.iter().all(|&p| placed.planes[p]);
+            let ready = r.through.iter().all(|&p| placed.planes[p])
+                && !drawn.waits(r, &placed);
             if unplaced && ready {
                 taken.insert(r.id);
             }
@@ -534,11 +545,43 @@ struct Reads {
     pts: Vec<usize>,
 }
 
+/// What each axis stands for: a plane's `u`, `v` and normal are its plane, any other is its own.
+fn stand_for(sk: &Sketch) -> Vec<EntRef> {
+    let mut of: Vec<EntRef> = (0..sk.axes.len()).map(|k| EntRef::new(EntKind::Axis, k)).collect();
+    for p in 0..sk.frames.len() {
+        let Some(c) = sk.frames[p].chart.as_ref() else { continue };
+        for k in [Some(c.u), Some(c.v), c.normal].into_iter().flatten() {
+            if of[k as usize].kind == EntKind::Axis {
+                of[k as usize] = EntRef::new(EntKind::Frame, p);
+            }
+        }
+    }
+    of
+}
+
+/// The planes and the axes the drawing places, and what each axis stands for.
+struct Drawn {
+    of: Vec<EntRef>,
+    by: BTreeSet<EntRef>,
+}
+
+impl Drawn {
+    /// Whether a statement is between two things not placed, one of which the drawing places.
+    fn waits(&self, r: &Reads, placed: &Placed) -> bool {
+        let unplaced = || r.axes.iter().filter(|&&k| !placed.axes[k]).map(|&k| self.of[k])
+            .chain(r.planes.iter().filter(|&&p| !placed.planes[p])
+                .map(|&p| EntRef::new(EntKind::Frame, p)));
+        let first = unplaced().next();
+        unplaced().any(|e| Some(e) != first) && unplaced().any(|e| self.by.contains(&e))
+    }
+}
+
 /// The statements that may place an axis or a plane, with what each reads (`Reads`): none of the
 /// intrinsic rows, a normal's, a point measured from a frame's own point in space, or one reading
-/// a point in space the drawing places.
-fn statements(sk: &Sketch) -> Vec<Reads> {
+/// a point in space the drawing places — and the planes and axes those last speak of.
+fn statements(sk: &Sketch) -> (Vec<Reads>, Drawn) {
     let mut reads: Vec<Reads> = Vec::new();
+    let mut drawn = Drawn { of: stand_for(sk), by: BTreeSet::new() };
     let normals: BTreeSet<usize> = sk.frames.iter().filter_map(|f| f.chart.as_ref()?.normal.map(|n| n as usize))
         .collect();
     for c in sk.constraints.iter().filter(|c| c.acts()) {
@@ -591,12 +634,17 @@ fn statements(sk: &Sketch) -> Vec<Reads> {
         for &pl in &planes {
             axes.extend([sk.frames[pl].u as usize, sk.frames[pl].v as usize]);
         }
+        if drawing {
+            let of = &drawn.of;
+            drawn.by.extend(axes.iter().map(|&k| of[k]));
+            drawn.by.extend(planes.iter().map(|&p| EntRef::new(EntKind::Frame, p)));
+        }
         if drawing || axes.is_empty() && planes.is_empty() {
             continue;
         }
         reads.push(Reads { id: c.id, axes, planes, through, pts });
     }
-    reads
+    (reads, drawn)
 }
 
 /// The frame point `p` is drawn in, a plane or a spatial chart, read as the frame it stands for:
@@ -660,7 +708,7 @@ fn solve_taken(sk: &mut Sketch, reads: &[Reads], taken: &BTreeSet<u32>, placed: 
                 _ => false,
             }
     });
-    crate::solve::solve(&mut part, crate::solve::SolveOpts::default());
+    let under = solve_apart(&mut part);
     for &q in &item {
         sk.params[q as usize].value = part.params[q as usize].value;
     }
@@ -668,8 +716,6 @@ fn solve_taken(sk: &mut Sketch, reads: &[Reads], taken: &BTreeSet<u32>, placed: 
     // placed: what the statements taken leave no freedom, which is all a round reads of the
     // diagnosis — the rest of it (a conflict searched, the constraints worth removing named) took
     // seconds a round of a document of hundreds of planes
-    let moves = crate::diagnose::movable(&mut part, crate::diagnose::NUMERIC_MAX);
-    let under: BTreeSet<u32> = moves.into_iter().collect();
     let fixed = |ps: &[u32]| ps.iter().all(|q| !under.contains(q));
     for k in 0..sk.axes.len() {
         if !placed.axes[k] && sk.axes[k].d.iter().all(|q| item.contains(q)) {
@@ -684,6 +730,48 @@ fn solve_taken(sk: &mut Sketch, reads: &[Reads], taken: &BTreeSet<u32>, placed: 
             placed.planes[p] = o_ok && placed.axes[pl.u as usize] && placed.axes[pl.v as usize];
         }
     }
+}
+
+/// **The rows of `part` solved, each independent part of them alone** (#61): what the free numbers
+/// tie together is one part, and nothing it comes to is another's.  Together they would share one
+/// search, which a part whose statements disagree at the seeds stalls for all of them, and one null
+/// space, whose basis mixes them, so a motion of one is read as held by another; and where either
+/// falls is the order of the rows.  The numbers left free to move, of every part.
+fn solve_apart(part: &mut Sketch) -> BTreeSet<u32> {
+    let mut under: BTreeSet<u32> =
+        (0..part.params.len() as u32).filter(|&q| !part.params[q as usize].fixed).collect();
+    let free: Vec<BTreeSet<u32>> = part.constraints.iter().map(|c| {
+        // (a row carried for the place it gives an axis is every part's, and solved in none)
+        if c.carried { return BTreeSet::new() }
+        crate::boundary::columns(part, c).into_iter().filter(|q| under.contains(q)).collect()
+    }).collect();
+    let mut parts: Vec<BTreeSet<u32>> = Vec::new();
+    for cols in free.iter().filter(|cols| !cols.is_empty()) {
+        let (tied, apart): (Vec<_>, Vec<_>) =
+            parts.into_iter().partition(|p| !p.is_disjoint(cols));
+        parts = apart;
+        parts.push(tied.into_iter().flatten().chain(cols.iter().copied()).collect());
+    }
+    let rows = std::mem::take(&mut part.constraints);
+    for q in &under {
+        part.params[*q as usize].fixed = true;
+    }
+    for own in &parts {
+        part.constraints = rows.iter().zip(&free)
+            .filter(|(c, cols)| c.carried || !cols.is_disjoint(own))
+            .map(|(c, _)| c.clone()).collect();
+        for &q in own {
+            part.params[q as usize].fixed = false;
+        }
+        crate::solve::solve(part, crate::solve::SolveOpts::default());
+        let moves: BTreeSet<u32> =
+            crate::diagnose::movable(part, crate::diagnose::NUMERIC_MAX).into_iter().collect();
+        for &q in own {
+            part.params[q as usize].fixed = true;
+        }
+        under.retain(|q| !own.contains(q) || moves.contains(q));
+    }
+    under
 }
 
 /// **Each plane whose normal a round solved against its axes' `u × v` turned over** (#629): a

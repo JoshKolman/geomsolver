@@ -52,6 +52,10 @@ pub struct Program {
     /// body at parse, so nothing but the header and the brace is the block's, and this is
     /// where `edit::remove` finds them when the plane goes.
     pub in_blocks: Vec<InBlock>,
+    /// Every `in` block, wherever it stands — a component's or a block's among them, and once
+    /// `modules::link` has run every module's: what frame a statement's text stands in, for one
+    /// that keeps no word of it (a solid, #993: `flatten::given`).
+    pub frames: Vec<InBlock>,
     /// Optional file-level `preview { … }`. Its statements join the root solve, but are
     /// omitted when the file is imported. The span includes the keyword and braces.
     pub preview: Option<Span>,
@@ -120,6 +124,7 @@ impl Program {
             text: String::new(),
             components: vec![Component::default()],
             in_blocks: Vec::new(),
+            frames: Vec::new(),
             preview: None,
             uses: Vec::new(),
             words: Vec::new(),
@@ -317,12 +322,17 @@ impl Program {
                 return Err(Some(format!("no module `{path}` is used here: write `use {path}`")));
             }
             let m = self.module_named(path);
-            return find(m, base).ok_or_else(|| Some(match crate::library::home(path, base) {
-                // `std.Sphere`, from before the library's names moved into its modules
-                Some(home) => format!("`{path}` defines no {noun} `{base}`: it is \
-                                       `{home}.{base}`, under `use {home}`"),
-                None => format!("`{path}` defines no {noun} `{base}`"),
-            }));
+            return find(m, base).ok_or_else(|| {
+                let none = format!("`{path}` defines no {noun} `{base}`");
+                Some(match (crate::library::retired(path, base), crate::library::home(path, base)) {
+                    (Some(now), _) => format!("`{path}.{base}` is retired: write {now}"),
+                    // `std.Sphere`, from before the library's names moved into its modules
+                    (None, Some(home)) => {
+                        format!("{none}: it is `{home}.{base}`, under `use {home}`")
+                    }
+                    (None, None) => none,
+                })
+            });
         }
         if let Some(i) = find(from, name) {
             return Ok(i);
