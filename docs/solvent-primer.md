@@ -682,7 +682,9 @@ named chain.
 
 - **The corner stays, as construction.** The point the two lines were written meeting at is the
   *virtual corner*: kept on both lines, dimensioned like any point. Each line now ends at a point
-  of its own, where the arc touches it: `A.p2` is `k.start`, `B.p1` is `k.end`.
+  of its own, where the arc touches it: `A.p2` is `k.start`, `B.p1` is `k.end`. So a `step(…)` before a
+  round says where the round starts, not where the corner is: a corner a drawing gives the place of
+  is a point, `line(p, corner) -> round(r: R) line(corner, q)`.
 - **The walk chooses the branch; no seed does.** The arc lies inside the corner, on the side the
   walk turns toward there — counter-clockwise at a corner it turns left at (convex, for a
   counter-clockwise outline), clockwise at one it turns right at (concave). Of the four circles
