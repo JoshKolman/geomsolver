@@ -642,7 +642,8 @@ hole next to it (a turned rim's chamfer from 32 out,
 **Gate:** `meeting::a_plane_a_hair_off_a_cylinders_axis_meets_it_in_two_lines`,
 `meeting::a_cylinder_cut_a_hair_off_its_axis_is_the_leaning_segments_volume`,
 `meeting::a_plane_touching_a_cylinder_a_hair_off_its_axis_touches_it_in_one_line`,
-`meeting::a_slabs_rim_is_cut_to_its_round_though_its_side_leans_a_hair`.
+`meeting::a_slabs_rim_is_cut_to_its_round_though_its_side_leans_a_hair`,
+`crossed_cylinders::a_plane_touching_an_oblique_cylinder_touches_it_in_one_line`.
 
 **A plane parallel to a cylinder's axis, or leaning so little that a point of their ellipse is read
 to no nearer than the tolerance, its parameter's rounding times its length, meets it in two lines**
@@ -660,6 +661,14 @@ does: where the ruling, with what the plane leans over the part, stands within t
 at (the next rule's) from end to end. Their ellipse was kept there, 1e11 long, a cut edge of both
 faces beside the one they share: moved by 1e-11 of its size, the 3DBenchy's roof was refused its rim's
 round.
+
+**Of a cylinder's image under an affine map, both are asked in space** (`Under`): how long the ellipse is
+by what the map makes of a ruling's length, whether the plane touches by what it makes of a distance off
+the plane. Asked of the preimages at the shrunk tolerance, a ramp down 0.001° met the side of the plunge
+beside it in an ellipse just short enough there, and 57,000 times as long in space (#931).
+
+**A closed meeting that no edge crosses and that begins past any part is refused by name**
+(`Arrangement::meetings`): its one vertex would be laid there. No test reaches it.
 
 ## A plane a hair off square to a cylinder's axis meets it in a circle
 

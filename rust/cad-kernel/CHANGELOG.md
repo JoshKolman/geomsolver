@@ -128,6 +128,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   at 5° it took half a minute. The round wall of the plunge and the oblique
   one of the ramp meet in two plane sections, now given in closed form, as
   any two cylinders between the same two parallel planes are.
+- A plane touching a cylinder sheared far along its axis, as the side of a
+  bull-nose mill's plunge touches the wall of its ramp down 0.001°, touches it
+  in one line; the Boolean panicked, a vertex laid at 1e17.
 - A tool carried a hair off a wall is proven clear of it along its whole path
   at once, however long and near the wall is.
 - A body whose edges a file left off their faces is cut across them: the
