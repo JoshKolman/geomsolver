@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.376 — December 2026**
+**Specification, Draft 0.377 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -166,6 +166,8 @@ What is checked is the dimension and never the kind: `Torque` and `Energy` name 
 - The dimension an expression comes to is checked against the **slot** it is written in.
 
 **A bare number is dimensionless, and a *context* may take one.** `a distance(80) b` is a length in the document's unit (§3.3.2) because the slot says so, and `sin(30)` reads 30 as degrees because the function does. A context may **not** speak for a second operand: `90 / N + ivp` is a plain number added to an angle, and an implementation MUST report it rather than choose. The asymmetry is the design — a slot and a function say what they want; two operands are not a context, and neither of them is authoritative.
+
+A number an entity owns is a slot like any other, whether a `fix` holds it, a `hint` seeds it or a place in one gives it: a coordinate and a radius are lengths, and `fix(y == 15deg) p` MUST be reported ([0.377]). A direction's components are the exception, being as long as they like.
 
 A **name** is worth a number, and where that number is *used* decides what it is: `w := 80` in a `Length` slot does not make `w` a length, since the same 80 may be a run, a rise or an angle. A unit on the literal (`w := 80mm`) says otherwise, and so does a component formal's declared type (§8) — which is what catches `x := w + phi`.
 
