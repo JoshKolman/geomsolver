@@ -762,7 +762,10 @@ curve has its Jacobian in the profile's columns against central differences; and
   anchored where its instance stood when the system was compiled, before anything was assembled, so
   a document solve that holds is judged again from where it stands and solved on until every row
   holds there; one still at it after `curve::MAX_REHOME` readings does not solve.
-  `followed_held::a_trace_is_held_to_on_the_assembly_drawn`. A carried
+  `followed_held::a_trace_is_held_to_on_the_assembly_drawn`. **So is every curve read on a branch**
+  (#1723, `CurveBody::carries_a_branch`): a planar envelope's root is carried through a solve and
+  sought afresh at a compile, so a drawing solved on one root was judged on the other, "solved" and
+  "unsatisfied" in one report (`diagnose::a_drawing_solves_on_the_root_it_is_drawn_on`). A carried
   branch is **kept**: each contact's pose is remembered and the next evaluation *resumes*,
   trusted only as far as `locus::continues` checks it against the tangent `∂C/∂(u, θ)`
   predicted; a failure falls back to the anchor and full march.  A pose is addressed by *where

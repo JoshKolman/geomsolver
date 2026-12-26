@@ -1072,3 +1072,25 @@ fn a_motion_that_settles_home_is_still_a_motion() {
     let (_, d) = told(gcs_core::examples::source("belt_tangency").unwrap());
     assert_eq!((d.dof, d.shaky), (0, 2), "{}", gcs_core::diagnose::summary(&d));
 }
+
+/// **A drawing is solved on the root it is drawn on** (#1723): with a pinion of 30 the mate's
+/// contact has two roots where its curvature is read, and the solve carried one where a compile
+/// finds the other, so the report said "solved" beside an unsatisfied `curvature`, and a claim that
+/// holds was refuted.  Read again as a fresh system reads it, every row holds, and the claim does.
+#[test]
+fn a_drawing_solves_on_the_root_it_is_drawn_on() {
+    let mesh = include_str!("../../examples/generation/spur_mesh.sv");
+    for r in [20, 27, 30, 32] {
+        let (mut e, d) = told(&mesh.replace("\nr1 := 20 ", &format!("\nr1 := {r} ")));
+        assert!(d.violated.is_empty() && d.status != State::Unsolved, "{r}: {}",
+                gcs_core::diagnose::summary(&d));
+        assert_eq!((d.claims_violated.len(), d.claims_theorem.len()), (0, 1), "{r}");
+        let mut sys = gcs_core::system::System::new(&e.sketch);
+        let z = sys.z0(&e.sketch);
+        assert!(sys.max_relative_residual(&z) < 1e-6, "{r}");
+        let k = e.map.ent_named("k").unwrap();
+        let (x, _) = e.sketch.point_xy(k.i());
+        assert!((x - (r as f64 + 3.50933)).abs() < 1e-4, "{r}: {x}");
+        assert!(solve(&mut e.sketch, SolveOpts::default()).settled(), "{r}");
+    }
+}
