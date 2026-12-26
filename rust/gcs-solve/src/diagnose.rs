@@ -1098,9 +1098,9 @@ fn bounds(sk: &Sketch) -> (Vec<u32>, Vec<u32>) {
 
 /// The conflict set, if there is one to name — what is out of `reach`, else the minimal conflict
 /// set the search proves among the suspects — the figures' own rows of a proven set that holds no
-/// statement, and whether the drawing is consistent and merely unsolved: as `reach` found, or
-/// where the search finds no conflict from a pose a scratch solve
-/// could not settle either.
+/// statement, whether the drawing is consistent and merely unsolved: as `reach` found, or where
+/// the search finds no conflict from a pose a scratch solve could not settle either — and whether
+/// the search was cut short (`Diagnosis::search_cut`).
 fn conflicts(
     sk: &mut Sketch,
     opts: &DiagnoseOptions,
