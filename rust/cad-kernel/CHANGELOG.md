@@ -162,6 +162,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   the face's rim, however far off the plane the edge was itself measured: a
   groove's floor passed a pocket's upright edge by where that stood a
   micrometre off the wall both were drawn on, and the cut was refused.
+- An edge whose ball touches past the end of a seam the edge crosses (a wall
+  and its corner's round, cut flat just short of the round of their rim) is
+  rounded, the ball rolled along the whole smooth edge on the faces it
+  touches: it was refused as larger than the wall can hold.
 
 ## [0.44.0] - 2026-12-26
 
