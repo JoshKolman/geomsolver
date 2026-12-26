@@ -345,20 +345,20 @@ pub fn least_text(
 }
 
 /// **An orientation the document states, as a statement** (§9.6, #157): the record `key` of
-/// `Sketch::orientations` written back as the call it is, `ccw(a, b, c)` or `cw(a, b, c)`, its
-/// points in the record's order and named by `name` where it names them.  `None` for a key that
-/// is no stated orientation of three points.
+/// `Sketch::orientations` written back as the call it is, `ccw(a, b, c)`, its points in the
+/// record's order, the first two swapped where it turns clockwise, and named by `name` where it
+/// names them.  `None` for a key that is no stated orientation of three points.
 pub fn orientation_text(
     sk: &Sketch,
     key: &str,
     name: &dyn Fn(EntRef) -> Option<String>,
 ) -> Option<String> {
-    let t = crate::solve::orientation_triangle(sk, key)?;
-    let word = if *sk.orientations.get(key)? >= 0 { "ccw" } else { "cw" };
+    let [a, b, c] = crate::solve::orientation_triangle(sk, key)?;
+    let t = if *sk.orientations.get(key)? >= 0 { [a, b, c] } else { [b, a, c] };
     let names: Vec<String> = t.iter()
         .map(|&p| name(EntRef::point(p)).unwrap_or_else(|| crate::model::entity_name(EntRef::point(p))))
         .collect();
-    Some(format!("{word}({})", names.join(", ")))
+    Some(format!("ccw({})", names.join(", ")))
 }
 
 /// **How a drawing runs over its declared parameter `name`** (#391 S4), in a reader's words: how

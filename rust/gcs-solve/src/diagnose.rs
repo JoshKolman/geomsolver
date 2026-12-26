@@ -156,7 +156,7 @@ pub struct Diagnosis {
     /// The limits along a parameter (§9.6, #74), each read all along it: the places it has least
     /// room at, those it only just holds at among them, or why it has no answer.
     pub limits: Vec<crate::limits::Limited>,
-    /// The orientations the document states (`ccw`, `cw`, §9.6, #157) that the solution breaks,
+    /// The orientations the document states (`ccw`, §9.6, #157) that the solution breaks,
     /// by their records' keys (`Sketch::orientations`): which a solve reports as a failure.
     pub orientations_violated: Vec<String>,
     /// The tangencies at a contact, `parallel`s, `perpendicular`s, incidences and symmetries with a

@@ -4,6 +4,12 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.386] `cw(a, b, c)` is written `ccw(b, a, c)`** (#76). The two said one thing: `c` to the right
+of the ray from `a` to `b` is to its left from `b` to `a`. `cw` is refused where it is written, with
+the line to write in the document's own points (`` `cw` is retired (#76): write `ccw(b, a, c)` ``), and
+nothing prints or offers it. What a document solves to is unchanged. `sense: cw`, of an arc, an angle
+or a quarter turn, stays: there it says which way, and has no other spelling.
+
 **[0.376] A marched body's drawn points may tie its moved ones** (#1637). A body traced over two
 formals was refused, E103, where the relations held one of its points by more than would place it.
 Such a point now moves with the ones it is held to: a contact kept on a surface by a normal drawn at

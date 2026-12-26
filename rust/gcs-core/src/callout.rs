@@ -184,7 +184,6 @@ macro_rules! undrawn {
             | CKind::MappedCircle
             | CKind::Fix
             | CKind::Ccw
-            | CKind::Cw
     };
 }
 
