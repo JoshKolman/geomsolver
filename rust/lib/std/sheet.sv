@@ -256,8 +256,8 @@ component Bend(blank: solid, fold: line, left: line, right: line, angle: Angle,
 component Bead(blank: solid, rib: line, depth: Length, punch: Length, die: Length,
                of: Stock, down: Int = 0, bent: Int = 1) {
   // rounds to press it with, and a crest no higher than they stand square one over the other
-  claim punch >= 0.01mm and die >= 0.01mm and down >= 0 and down <= 1
-  claim depth >= 0.01mm and depth <= punch + die + of.t
+  claim punch > 0mm and die > 0mm and down >= 0 and down <= 1
+  claim depth > 0mm and depth <= punch + die + of.t
   in rib.p1.plane {
     q := point hint(at: rib.p1, toward: rib.p2, by: 0.5)
     construction out := line(rib.p1, q)
@@ -384,13 +384,13 @@ interface Elbow {
 //                           punch: 1mm, die: 1mm, of: steel)
 component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Length,
                  punch: Length, die: Length, of: Stock, side: Angle = 0deg, bent: Int = 1) {
-  claim punch >= 0.01mm and die >= 0.01mm and side >= 0deg and side <= 60deg
+  claim punch > 0mm and die > 0mm and side >= 0deg and side <= 60deg
   // its foot goes round the bend, so it is the tighter of the two
   claim die <= 0.9 * on.r
   // the sloping face keeps a flat between the rib's two rounds, and meets each flange past the bend
-  claim width - 2 * (punch + of.t) * tan(45deg - side / 2) >= 0.01mm
-  least := on.r * tan(on.angle / 2) * sin(on.angle / 2) + 0.01mm
-  claim depth >= least
+  claim width > 2 * (punch + of.t) * tan(45deg - side / 2)
+  least := on.r * tan(on.angle / 2) * sin(on.angle / 2)
+  claim depth > least
   low := if(on.down == 1, of.t, 0mm)            // how far the inside face is behind the drawn one
   // the bend cut across where it begins: u the way it leaves the fold, v off its inside face
   across := plane(u: on.out, v: hint(dir: on.axle, turn: 90deg, about: on.out))
@@ -536,7 +536,7 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     p in std.solids.Through(face(o0, o1, o2, o3, -> close))
     p in std.solids.Through(stood)
   })
-  when bent == 1 and depth >= least {
+  when bent == 1 and depth > least {
     construction off_sheet := solid(stands)
     blank cut off_sheet
     claim volume(<= 0.001 * 1mm^3) off_sheet    // whole sheet, all the way round its foot
@@ -548,5 +548,5 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     body := solid(whole)
     gone cut body
   }
-  when bent == 0 or depth < least { body := solid(blank) }
+  when bent == 0 or depth <= least { body := solid(blank) }
 }
