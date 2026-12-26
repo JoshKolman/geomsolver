@@ -23,6 +23,7 @@ use crate::solve::SolveOpts;
 use crate::system::{Sizes, Stop, System};
 use crate::system::RANK_TOL;
 use crate::witness::{analyze_with, WitnessReport};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -1080,9 +1081,8 @@ fn conflicts(
         }
     }
     let set = minimal_conflict_set(sk, Some(&cands), opts.tol, Method::DogLeg, 60);
-    // the search found every constraint feasible from a pose that was never stationary:
-    // consistent, and merely unsolved
-    let stalled = set.is_empty() && reach.unsettled;
+    // the search showed no conflict, so the drawing is unsolved, and that is all that is known
+    let stalled = set.is_empty() && !violated.is_empty();
     // an intrinsic row may be *in* the set the search proves — the radius an arc's ends fix
     // is what a stray dimension on it contradicts — but it is nobody's statement and
     // nothing anyone can remove, so the culprits named are the document's own (#45.6)
@@ -1194,13 +1194,54 @@ fn driven(sk: &Sketch, sys: &mut System, row_c: &[u32], numeric: bool) -> Vec<Dr
     }).collect()
 }
 
+/// The part of its residual a trial out of steps loses over as many steps again, below which it has
+/// stopped closing.  What a conflict leaves falls by a few hundredths at most (a truss of 137 rows, 4%),
+/// rows that close by orders of magnitude.
+const CLOSING: f64 = 0.1;
+
+/// How many rows the conflict search solves, over all its trials, past which it looks for no
+/// further conflict: one search of a drawing of a thousand rows, scores of a small one's.
+const WORK: usize = 10_000;
+
+/// How far off the pose the rest holds at a statement is put back, of the drawing's extent.
+const OFF: [f64; 8] = [0.01, 0.1, 0.1, 0.3, 0.3, 0.3, 0.3, 0.3];
+
+/// What a trial of the conflict search came to.
+enum Trial {
+    /// The rows hold together, at this pose.
+    Holds(Vec<f64>),
+    /// They do not, where the solver could go no further.
+    Refused,
+    /// They do not where it stopped short, out of steps and still closing: nothing is known of them.
+    Undecided,
+}
+
 /// Minimal infeasible subset among `candidates` (default: all hard constraints); the rest stay in
 /// the system throughout.  "Remove one of these."
 ///
-/// Grow-then-shrink: add candidates one at a time, each solve warm-started from the previous
-/// feasible configuration, until one breaks feasibility (it is in the conflict); then delete the
-/// earlier ones one at a time, keeping a deletion whenever the rest is still infeasible.
-/// Warm-starting from feasible states is what makes the trials reliable.
+/// Grow-then-shrink: candidates are added, each solve warm-started from the previous feasible
+/// configuration, until one breaks feasibility (it is in the conflict); then the earlier ones are
+/// deleted, keeping a deletion whenever the rest is still infeasible.  Warm-starting from
+/// feasible states is what makes the trials reliable.
+///
+/// **A run of candidates at a time**: all of them, which a consistent drawing may settle at once;
+/// then twice as many each time while they go, and by halves where a run does not; deleted all at
+/// once, and by halves where that is feasible.  Only one alone is ever the culprit, or kept, so the
+/// set is as minimal as trying them one by one makes it, in some `k log n` solves of the drawing for
+/// a conflict of `k` among `n`, not `n`.  Of several conflicts it may name another.
+///
+/// **Only a trial the solver can take no further is evidence**, as of the drawing itself (`reach`):
+/// one at rest (`System::stationary`), or one out of steps that as many again bring less than
+/// `CLOSING` nearer.  One out of steps and still closing shows no conflict.  A candidate it stops
+/// so at is left out and the search goes on; one is deleted only on evidence.
+///
+/// **And a set is named only where taking a statement of it away lets the drawing solve**, from
+/// `sk`'s pose or from the last the search held: a trial at rest may be at rest in a bad place, and
+/// then blames what is innocent.  Where it does not solve there may be another conflict beside it,
+/// so that is searched for without the statement, and so on until the drawing solves; and there the
+/// statements are put back one by one, from that pose and others farther off it (`OFF`), the first
+/// that goes from none naming its conflict.  Where they
+/// all go, or nothing more is found, or `WORK` is done, no conflict is shown, and none is named.
 pub fn minimal_conflict_set(
     sk: &mut Sketch,
     candidates: Option<&[u32]>,
@@ -1208,6 +1249,124 @@ pub fn minimal_conflict_set(
     method: Method,
     max_iter: i32,
 ) -> Vec<u32> {
+    let x0 = sk.get_x();
+    let saved = sk.constraints.clone();
+    // a trial is judged by its rows alone, so it is not steered to the orientations stated
+    let turns = std::mem::take(&mut sk.orientations);
+    let trial = Trying { tol, method, max_iter, rows: Cell::new(0) };
+    // the conflicts found, each with the statement of it taken away, until the rest solves
+    let mut found: Vec<(Vec<u32>, u32)> = Vec::new();
+    let solved = loop {
+        let (set, held) = conflict_from(sk, candidates, &trial);
+        // the last of them that is a statement: an entity's own row is nobody's to take away
+        let own = |id: &u32| saved.iter().any(|c| c.id == *id && c.is_intrinsic());
+        let Some(away) = set.iter().rev().find(|c| !own(c)).or(set.last()).copied() else {
+            break None;
+        };
+        found.push((set, away));
+        sk.keep_rows(|c| c.id != away);
+        let rest = sk.hard_ids();
+        let from = |x: &Vec<f64>| match trial.solve(sk, &rest, x, true) {
+            Trial::Holds(x) => Some(x),
+            _ => None,
+        };
+        let solved = [&x0, &held].into_iter().find_map(from);
+        if solved.is_some() || trial.rows.get() > WORK {
+            break solved;
+        }
+        sk.set_x(&x0);
+    };
+    sk.constraints = saved;
+    // each put back where the rest holds, and off that by more each time, since a trial may be at
+    // rest there in a bad place: the first that never goes names its conflict
+    let mut out: BTreeSet<u32> = found.iter().map(|(_, away)| *away).collect();
+    let mut named = Vec::new();
+    if let Some(mut x) = solved {
+        for (set, away) in found {
+            out.remove(&away);
+            let rest: Vec<u32> = sk.hard_ids().into_iter().filter(|c| !out.contains(c)).collect();
+            let (mut holds, mut refused) = (false, false);
+            for (seed, off) in (1..).zip(OFF) {
+                sk.set_x(&x);
+                sk.perturb(off * sk.extent(), seed);
+                let start = sk.get_x();
+                match trial.solve(sk, &rest, &start, true) {
+                    Trial::Holds(back) => {
+                        (x, holds) = (back, true);
+                        break;
+                    }
+                    Trial::Refused => refused = true,
+                    Trial::Undecided => {}
+                }
+                if trial.rows.get() > WORK {
+                    break;
+                }
+            }
+            if refused && !holds {
+                named = set;
+                break;
+            }
+            if !holds {
+                out.insert(away); // nothing known of it: it stays away
+            }
+        }
+    }
+    sk.set_x(&x0);
+    sk.orientations = turns;
+    named
+}
+
+/// How the conflict search solves.
+struct Trying {
+    tol: f64,
+    method: Method,
+    max_iter: i32,
+    /// The rows solved so far, over every trial.
+    rows: Cell<usize>,
+}
+
+impl Trying {
+    /// The rows `ids` solved from `x_start`; one out of steps is solved on, where the trial is to be
+    /// `sure`.
+    fn solve(&self, sk: &mut Sketch, ids: &[u32], x_start: &[f64], sure: bool) -> Trial {
+        let saved = sk.constraints.clone();
+        self.rows.set(self.rows.get() + ids.len());
+        sk.set_x(x_start);
+        let keep: BTreeSet<u32> = ids.iter().copied().collect();
+        sk.keep_rows(|c| keep.contains(&c.id));
+        let mut sys = System::new(sk);
+        let opts =
+            SolveOpts { method: self.method, max_iter: self.max_iter, ..SolveOpts::default() };
+        // what the first attempt left, once it has been made
+        let mut left: Option<f64> = None;
+        let trial = loop {
+            sys.solve(sk, opts);
+            let z = sys.z0(sk);
+            if sys.max_relative_residual(&z) <= self.tol {
+                break Trial::Holds(sk.get_x());
+            }
+            let r = crate::linalg::norm(&sys.residuals(&z));
+            if sys.stationary(&z) || left.is_some_and(|left| r > (1.0 - CLOSING) * left) {
+                break Trial::Refused;
+            }
+            // where a residual is no number, more steps make none
+            if !sure || left.is_some() || !r.is_finite() {
+                break Trial::Undecided;
+            }
+            left = Some(r);
+        };
+        sk.constraints = saved;
+        trial
+    }
+}
+
+/// One conflict among `candidates`, empty where the search finds none, and the last pose it held.
+/// `sk`'s rows are left as they are, its pose is not.
+fn conflict_from(
+    sk: &mut Sketch,
+    candidates: Option<&[u32]>,
+    trial: &Trying,
+) -> (Vec<u32>, Vec<f64>) {
     let x0 = sk.get_x();
     let hard: Vec<u32> = sk.hard_ids();
     let hard_set: BTreeSet<u32> = hard.iter().copied().collect();
@@ -1217,72 +1376,64 @@ pub fn minimal_conflict_set(
     };
     let cand_set: BTreeSet<u32> = cands.iter().copied().collect();
     let others: Vec<u32> = hard.iter().copied().filter(|c| !cand_set.contains(c)).collect();
-    let saved = sk.constraints.clone();
-
-    let solve_with = |sk: &mut Sketch, ids: &[u32], x_start: &[f64]| -> (bool, Vec<f64>) {
-        sk.set_x(x_start);
-        let keep: BTreeSet<u32> = ids.iter().copied().collect();
-        sk.keep_rows(|c| keep.contains(&c.id));
-        // a `least` is in no conflict: it takes what the rows leave, and what it came to stands
-        sk.constraints.retain(|c| c.kind != crate::constraints::CKind::Least);
-        let mut sys = System::new(sk);
-        sys.solve(sk, SolveOpts { method, max_iter, ..SolveOpts::default() });
-        let z = sys.z0(sk);
-        let ok = sys.max_relative_residual(&z) <= tol;
-        let x = sk.get_x();
-        (ok, x)
-    };
-
-    let restore = |sk: &mut Sketch, saved: &Vec<crate::constraints::Constraint>| {
-        sk.constraints = saved.clone();
-    };
-
     // a state satisfying the non-candidates
-    let (ok, xb) = solve_with(sk, &others, &x0);
-    restore(sk, &saved);
-    if !ok && candidates.is_some() {
+    let mut x_feas = match trial.solve(sk, &others, &x0, false) {
+        Trial::Holds(x) => x,
         // the restriction does not hold: the conflict is not confined to the candidates, so every
         // trial below would fail on whatever happened to be added first.  Search the whole system.
-        sk.set_x(&x0);
-        return minimal_conflict_set(sk, None, tol, method, max_iter);
-    }
-    let x_base = if ok { xb } else { x0.clone() };
-    let mut accepted: Vec<u32> = Vec::new();
-    let mut x_feas = x_base;
-    let mut culprit: Option<u32> = None;
-    for &c in &cands {
-        let mut trial = others.clone();
-        trial.extend(accepted.iter().copied());
-        trial.push(c);
-        let (good, x) = solve_with(sk, &trial, &x_feas);
-        restore(sk, &saved);
-        if good {
-            accepted.push(c);
-            x_feas = x;
-        } else {
-            culprit = Some(c);
-            break;
+        _ if candidates.is_some() => {
+            sk.set_x(&x0);
+            return conflict_from(sk, None, trial);
         }
-    }
-    let Some(culprit) = culprit else {
-        sk.set_x(&x0);
-        return Vec::new();
+        _ => x0.clone(),
     };
-    let mut keep = accepted.clone();
-    for &c in &accepted {
-        let trial_keep: Vec<u32> = keep.iter().copied().filter(|&k| k != c).collect();
-        let mut trial = others.clone();
-        trial.extend(trial_keep.iter().copied());
-        trial.push(culprit);
-        let (good, _) = solve_with(sk, &trial, &x_feas);
-        restore(sk, &saved);
-        if !good {
-            keep = trial_keep;
+    let mut accepted: Vec<u32> = Vec::new();
+    let mut culprit: Option<u32> = None;
+    // the candidate next to be added, how many with it, and where a run that did not go ended;
+    // where they all go together there is no more to ask
+    let together = trial.solve(sk, &[&others[..], &cands].concat(), &x_feas, false);
+    let together = matches!(together, Trial::Holds(_));
+    let (mut at, mut size, mut end) = (if together { cands.len() } else { 0 }, 1, None);
+    while at < cands.len() {
+        let run = &cands[at..cands.len().min(at + size)];
+        match (trial.solve(sk, &[&others[..], &accepted, run].concat(), &x_feas, run.len() == 1), run) {
+            (Trial::Holds(x), _) => {
+                accepted.extend_from_slice(run);
+                x_feas = x;
+                at += run.len();
+                size *= 2;
+            }
+            (Trial::Refused, [one]) => {
+                culprit = Some(*one);
+                break;
+            }
+            // nothing known of it: left out
+            (Trial::Undecided, [_]) => (at, end) = (at + 1, None),
+            _ => end = Some(at + run.len()),
         }
+        end = end.filter(|&e| e > at);
+        size = end.map_or(size, |e| ((e - at) / 2).max(1));
     }
-    sk.set_x(&x0);
-    keep.push(culprit);
-    keep
+    let mut keep: Vec<u32> = Vec::new();
+    if let Some(culprit) = culprit {
+        // the runs still to be tried without, the next one last
+        let mut waiting: Vec<&[u32]> = vec![&accepted];
+        waiting.retain(|run| !run.is_empty());
+        while let Some(run) = waiting.pop() {
+            let rest: Vec<u32> = others.iter().chain(&keep)
+                .chain(waiting.iter().rev().copied().flatten()).chain([&culprit]).copied().collect();
+            match (trial.solve(sk, &rest, &x_feas, true), run) {
+                (Trial::Refused, _) => {}
+                (_, [one]) => keep.push(*one),
+                _ => {
+                    let (first, rest) = run.split_at(run.len() / 2);
+                    waiting.extend([rest, first]);
+                }
+            }
+        }
+        keep.push(culprit);
+    }
+    (keep, x_feas)
 }
 
 /// (2,3) pebble game on the point-distance graph: vertices are points with Coincident points

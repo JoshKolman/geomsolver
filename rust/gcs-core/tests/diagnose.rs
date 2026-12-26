@@ -332,6 +332,112 @@ fn minimal_conflict_set_on_an_infeasible_triangle() {
     assert!(conf.iter().all(|&c| sk.constraint(c).unwrap().kind == CKind::Distance));
 }
 
+/// A bar of `n` equal links pinned at one end, its other end held `reach` from there, the links
+/// jointed at one side of the straight line; and the ids of its rows.
+fn chain(n: usize, reach: f64) -> (Sketch, Vec<u32>) {
+    let mut sk = Sketch::new();
+    let ps: Vec<usize> = (0..=n)
+        .map(|i| sk.point(i as f64 * 10.0, if i % 2 == 1 { 3.0 } else { 0.0 }, i == 0, &format!("p{i}")))
+        .collect();
+    let rows = ps.windows(2).map(|w| (w[0], w[1], 10.0)).chain([(ps[0], ps[n], reach)]);
+    let rows: Vec<_> = rows.map(|(a, b, d)| Constraint::distance(EntRef::point(a), EntRef::point(b), d)).collect();
+    let ids = rows.into_iter().map(|c| sk.add(c)).collect();
+    (sk, ids)
+}
+
+/// A conflict among many rows that hold is found to be just its own: a triangle that cannot close
+/// at the far end of a chain, whichever place in the order the rows are given.
+#[test]
+fn a_conflict_among_many_rows_is_its_own_rows() {
+    for turn in [0, 7, 20] {
+        let (mut sk, mut ids) = chain(20, 150.0);
+        let at = |i: usize| EntRef::point(i);
+        let own = [
+            sk.add(Constraint::distance(at(20), at(18), 25.0)),
+            ids[18],
+            ids[19],
+        ];
+        ids.push(own[0]);
+        ids.rotate_left(turn);
+        let mut found = minimal_conflict_set(&mut sk, Some(&ids), 1e-6, Method::DogLeg, 60);
+        found.sort_unstable();
+        let mut own = own.to_vec();
+        own.sort_unstable();
+        assert_eq!(found, own, "turned by {turn}");
+    }
+}
+
+/// **A trial that runs out of steps still closing proves nothing**: a chain that does reach, given
+/// only a few steps at a time, names no conflict; one that cannot reach names every link.  (Of two,
+/// neither may be taken, the step still being cut to size.)
+#[test]
+fn a_trial_out_of_steps_is_no_conflict() {
+    let (mut sk, _) = chain(6, 45.0);
+    for steps in 3..=12 {
+        let set = minimal_conflict_set(&mut sk, None, 1e-9, Method::DogLeg, steps);
+        assert!(set.is_empty(), "{steps}: {set:?}");
+    }
+    let (mut sk, ids) = chain(6, 70.0);
+    assert_eq!(minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60).len(), ids.len());
+}
+
+/// **A trial at rest in a bad place proves nothing either**: a chain that does reach, seeded along
+/// a straight line, where every trial of it is at rest by symmetry, is not blamed; not beside a
+/// triangle that cannot close, which is.  Of two that cannot, one is named.
+#[test]
+fn a_trial_at_rest_in_a_bad_place_is_no_conflict() {
+    let straight = |reach: f64| {
+        let (mut sk, _) = chain(4, reach);
+        for i in 0..=4 {
+            let y = sk.points[i].y as usize;
+            sk.params[y].value = 0.0;
+        }
+        sk
+    };
+    let mut sk = straight(25.0);
+    assert_eq!(minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60), []);
+    for (reach, whose) in [(25.0, 1), (55.0, 2)] {
+        let mut sk = straight(reach);
+        let chain = sk.hard_ids();
+        let ps: Vec<usize> =
+            [(100.0, 0.0), (130.0, 0.0), (110.0, 9.0)].iter().map(|p| sk.point(p.0, p.1, false, "t")).collect();
+        let sides: Vec<u32> = [(0, 1, 30.0), (1, 2, 10.0), (2, 0, 10.0)].iter()
+            .map(|&(a, b, d)| sk.add(Constraint::distance(EntRef::point(ps[a]), EntRef::point(ps[b]), d)))
+            .collect();
+        let mut set = minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60);
+        set.sort_unstable();
+        assert!(set == sides || whose == 2 && set == chain, "{reach}: {set:?}");
+    }
+}
+
+/// A trial whose residual is no number shows nothing, and ends: a strip shorter than its ends are
+/// far apart, whose turning the solve cannot read, is left unsolved with no statement blamed.
+#[test]
+fn a_trial_that_comes_to_no_number_ends() {
+    let src = "unit mm\nuse std\nin std.front {\n  a := fix((0mm, 0mm)) point\n  b := point hint((70, 0))\n  \
+         strip := curve(a, b)\n  length(50mm) strip\n}\n\
+         strip minimizes integral(kappa^2 over (p, t, kappa))\n";
+    let mut sk = crate::common::build(src).sketch.clone();
+    let settled = solve(&mut sk, SolveOpts::default()).settled();
+    let d = diagnose(&mut sk, DiagnoseOptions { settled, ..DiagnoseOptions::default() });
+    assert_eq!((d.status, d.conflicts), (State::Unsolved, Some(vec![])));
+}
+
+/// A frame that closes in another shape than its seeds' is not contradictory: `k33` with one bar
+/// made half as long again, or half as long, meets every length, from starts near that shape.
+#[test]
+fn a_frame_that_closes_in_another_shape_is_no_conflict() {
+    let src = include_str!("../../examples/k33.sv");
+    for (was, now) in [("37.735925", "56.6039"), ("46.690470", "23.3452")] {
+        assert_eq!(src.matches(was).count(), 1, "{was}");
+        let mut sk = crate::common::build(&src.replace(was, now)).sketch.clone();
+        let settled = solve(&mut sk, SolveOpts::default()).settled();
+        let d = diagnose(&mut sk, DiagnoseOptions { settled, ..DiagnoseOptions::default() });
+        assert!(!settled && d.status == State::Unsolved, "{now}: {:?}", d.status);
+        assert_eq!(d.conflicts, Some(vec![]), "{now}");
+    }
+}
+
 #[test]
 fn distance_rigidity_merges_coincident_points() {
     let sk = examples::polygon_chain(5, 50.0);

@@ -210,7 +210,21 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   `System::stationary` tells apart two non-solutions: at a stationary point the residual is what
   the constraints cannot agree on (a conflict); elsewhere the solver merely stopped, the
   diagnosis solves a scratch copy, and a consistent drawing is `State::Unsolved` — no conflict
-  set, no culprits, the unsatisfied rows listed.  Before either, a failed drawing whose failing
+  set, no culprits, the unsatisfied rows listed.  **The conflict search asks the same of its own
+  trials** (`diagnose::minimal_conflict_set`): only one the solver can take no further, its
+  rows not holding, is evidence: at rest, or out of steps and brought less than a tenth nearer by
+  as many again (`CLOSING`).  One still closing shows nothing, so a consistent drawing whose
+  trials run out is `Unsolved` too (`a_trial_out_of_steps_is_no_conflict`).  It tries the
+  candidates all at once, then adds them in runs that double and drops them by halves, some
+  `k log n` solves for a conflict of `k` among `n`; only one alone is ever named
+  (`a_conflict_among_many_rows_is_its_own_rows`).  **A trial at rest may be at rest in a bad
+  place**, so a set is named only where the drawing solves with a statement of it taken away, and
+  no longer does with it put back, from that pose and from others farther and farther off it
+  (`OFF`; `a_trial_at_rest_in_a_bad_place_is_no_conflict`,
+  `a_frame_that_closes_in_another_shape_is_no_conflict`).  Where it does not solve without it, another
+  conflict is looked for beside the first, until `WORK` rows have been solved.  A drawing no
+  conflict is shown of is `Unsolved`, at rest or not.  A trial is judged by its rows alone, so
+  none is steered to a stated orientation.  Before either, a failed drawing whose failing
   driven deflections are all out of reach of what drives them (`System::stop_at`, at the
   pose or where the scratch solve stopped) is a conflict of those rows, said with why
   (`Diagnosis::out_of_reach`), and no conflict search runs; a solve whose first attempt stops so
