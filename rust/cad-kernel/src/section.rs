@@ -56,6 +56,11 @@ impl std::fmt::Debug for Cut {
     fn fmt(&self,f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f,"Cut {{ parts: {:?} }}",self.parts) }
 }
 
+impl Cut {
+    /// The B-rep the cutter was read from, located.
+    pub(crate) fn solid(&self) -> &crate::query::Located<'static> { &self.located }
+}
+
 /// Steps parted into loops, those whose ends meet within `close` together.
 fn looped(steps: Vec<Step>,close: f64) -> Vec<Vec<Step>> {
     let near = |p: [f64;2],q: [f64;2]| (p[0]-q[0]).dhypot(p[1]-q[1]) <= close;

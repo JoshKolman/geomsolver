@@ -5283,7 +5283,15 @@ one instant such a patch is as wide as any. The fitted sheet must run through ev
 its foot within four times the error the sheet was measured to have at its own withheld contacts
 (the contacts found are far the denser, and read up to 2.8 of it on a sheet they are all on), never
 past the tolerance the file is held to, and not the gross fit's bar, which can pass a small blank
-whole; and its normal within half a right angle (`sheet::left_off`). Where one is off it and the
+whole; and its normal within half a right angle (`sheet::left_off`). Of those off it, one that is buried bounds nothing and is passed over (`Cutter::buried`):
+the cutter holds, at some other instant of the roll, all that the envelope may pass of the least cell
+the contact was found in, whole or an eighth at a time, so what the sweep removes holds that part of
+the patch and the material about it. A hole through a ring has thousands such on its wall, swept over
+by the rest of the ring; a part of a cell no instant holds keeps its contact
+(`contact_trace::contacts_of_a_hole_the_ring_sweeps_over_are_buried`). A band the cutter's hole stands beside is
+stepped out of the blank more finely where a step runs into the hole and cannot be traced
+(`BAND_STEPS`), and one a single station wide, which has no width to be laid wider by, by a step of
+its columns (`contact_trace::contacts_of_every_hole_the_ring_sweeps_over_are_buried`, slow). Where one is off it and the
 sheet's own edge dips into the blank between two nodes of its grid, the sheet is laid wider
 (`trace::WIDER`) and asked again: its contacts run on past that edge
 (`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in). Contacts it

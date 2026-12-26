@@ -14,6 +14,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   where it goes in, and a cutter solid at its axis was left open along
   it. One face left alone was a panic, "index out of bounds"; a section
   that does not close is now refused by name.
+  `region::Chart` has a new field, `near`: the side of its line it reads.
+- A contact of a swept cutter that the cutter itself removes at another
+  instant is passed over, where it was taken for a patch of the envelope
+  needing a sheet: a ring with a hole bored through it, rolled past a
+  post, is cut.
 - A traced sheet whose envelope passes the blank in more than one patch
   is given a sheet over each (`Fitted::patches`), laid by station and
   instant, where the cut was refused: a ring rolled past a post cuts its
