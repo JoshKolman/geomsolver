@@ -249,8 +249,15 @@ where a rule came from.
     cross: a four-bar at its change point). The march stops at the last station that stands and
     records the instant (`Followed::singular`). A drawing short of rank at the start is refused
     (`not_held`): its freedom is a free function of the parameter. A drawing no relation of which
-    reads the parameter (`follow::readers`, the constraints whose `Arg::Expr` text reads its name)
-    is refused too. `Followed::put` stands a drawing at any instant reached, solved from the
+    reads the parameter (`follow::readers`, the constraints whose `Arg::Expr` text reads its name,
+    and a contact pinned at it, `m coincident(t == t) g`, whose place is the parameter's own column:
+    `followed_held::a_place_pinned_at_the_parameter_runs_with_it`) is refused too. A contact with
+    a spline is lowered over the whole spline (`Constraint::whole_spline`: `RowKind::Spline`, and a
+    line along its tangent `RowKind::SplineRate`), as the place runs past the span the drawing stands
+    on, whose four control points are all its own kernel reads
+    (`followed_held::a_trace_runs_past_the_span_it_starts_on`); a point a motion carries to a roll
+    of the parameter is `RowKind::Carried` (`Constraint::carried_along`).
+    `Followed::put` stands a drawing at any instant reached, solved from the
     stations either side, on the branch carried. `follow::followed` remembers a march on the sketch
     (`Caches::followed`) against every parameter, every constraint's numbers and the interval.
     **A station solves only what the parameter reaches** (`follow::Still`, #498): the blocks of
@@ -378,10 +385,16 @@ where a rule came from.
     stands, at the instant `t` is held (`Sketch::curve_home`), its pose the drawing's own, so a
     solve holding a relation to the trace solves the drawing there and the trace from there
     together; the trace at `τ` is the locus's march from the pose, remembered per contact and
-    resumed (`locus::eval_at`), and no row reads `Caches::followed`.  A march of the drawing
-    (`follow::follow`) solves the held relation at every station as a row like any other,
-    anchored at that station.  `Sketch::curve_point` of a lowered curve reads the locus too, so a
-    solve asking where the curve closes (`clamp_contacts`) marches nothing; its polyline is still
+    resumed (`locus::eval_at`), and no row reads `Caches::followed`. In a march of the drawing
+    (`follow::follow`) what is held to a trace over that very parameter is set aside as a point
+    carried is (`Still::carried`, #1636): the trace is one curve from whichever station it is read,
+    so only where the reading starts moves. Solved at every station it marched the linkage anew at
+    each (0.6 s for `osculating_stride.sv`, 0.04 s set aside). `tests/followed_held.rs`'s
+    `what_a_trace_holds_is_set_aside_as_its_parameter_runs`. `Sketch::curve_point` of a lowered
+    curve reads the locus too, so a solve asking where the curve closes (`clamp_contacts`) marches
+    nothing. Every reading marches from the pose, a bound's along the curve ([0.350]) from the
+    place beside it (`locus::eval_beside`; `tests/ranged_bounds.rs`'s
+    `a_traced_stance_is_kept_level`). Its polyline is still
     the march's, which agrees with it on the branch carried and ends at a singular instant.
     `follow::followed` answers no march from inside its own (`MARCHING`).
   - **Stated late** (`program::elaborate`'s `held_to_followed`): a relation naming a followed
