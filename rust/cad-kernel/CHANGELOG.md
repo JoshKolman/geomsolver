@@ -280,6 +280,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   standing on it): it was refused as running into a sharp edge. A ball rolled
   on a sheet that closes on itself reads it round itself, where it read it run
   on along its tangents from the line it is joined along.
+- A lowered round or chamfer whose rolled pieces do not join its others says
+  which it is, by its radius and where it stands, and that it is not built yet,
+  before "two pieces joined at a section share no face there".
 
 ## [0.44.0] - 2026-12-26
 
