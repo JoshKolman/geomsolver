@@ -203,6 +203,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   covers, not by its knots: a box a hair wide across a quintic's joint was
   bounded by both whole patches, and an edge's meeting with a wall halved
   on one was refused ("its search could not settle a box").
+- `Distances`: how far a point stands from a solid, and where, proved to
+  within a slack whatever surfaces its walls lie on. A wall whose nearest
+  point is no closed form was read at the foot a walk ended at, not always
+  the nearest. `Feature` and `Nearest`, what it gives, are named at the root.
 
 ## [0.44.0] - 2026-12-26
 
