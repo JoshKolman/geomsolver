@@ -237,6 +237,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A point on the offset of a B-spline sheet is read there where another part of
   the sheet is nearer it: its foot was found from the sheet's nearest, whose
   own offset the point is off, for 395 of 960 points by crumpled sheets.
+- A face of an ellipse swept along a line, or of a spline or an ellipse
+  turned about an axis, is moved along its normal, whole or cut aslant:
+  thickened, grown, shrunk and shelled, where all but a whole elliptic
+  cylinder was refused.
 
 ## [0.44.0] - 2026-12-26
 

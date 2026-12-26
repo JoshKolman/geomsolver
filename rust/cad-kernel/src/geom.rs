@@ -1,6 +1,7 @@
 //! The analytic geometry a B-rep face and edge lie on: frames, surfaces with their natural
 //! parameterisations and closed-form inverses, and curves. Every surface is parameterised as
 //! OCCT (and STEP) parameterise it, so a face written out is the face read in.
+use crate::plane_parallel::PlaneParallel;
 use crate::KernelError;
 #[allow(unused_imports)]
 use crate::util::fmath::Det;
@@ -1698,6 +1699,7 @@ impl Surface {
         match self {
             Surface::BSpline(f,n) => Some(Offset::Surface(Surface::Offset(*f,n.clone(),d))),
             Surface::Offset(f,n,e) => Some(Offset::Surface(Surface::Offset(*f,n.clone(),e+d))),
+            Surface::Extrusion(_,c) if c.defined::<PlaneParallel>().is_some() => self.normal_moved(d).map(Offset::Surface),
             Surface::Extrusion(f,_) => self.swept_net().map(|n| Offset::Surface(Surface::Offset(*f,Arc::new(n),d))),
             // a definition's own (a draft's offset is a draft, `parallel::Draft`)
             Surface::Defined(f,s) => s.parallel(f,d).map(Offset::Surface),
@@ -1713,9 +1715,10 @@ impl Surface {
     /// along its axis with its radius there grown by `d cos α` — the generator through `u` carried
     /// along its own normal, `v` kept, its radius at the origin less than nothing where the
     /// origin falls past the moved apex (a face on it stays on the nappe its parameters reach);
-    /// a sheet's offset (`Surface::Offset`), a spline swept along a line read as its sheet
-    /// (`swept_net`, both its parameters its own). `None` where a radius reaches nothing, and
-    /// for any other kind.
+    /// a sheet's offset (`Surface::Offset`); a spline or an ellipse swept along a line or turned
+    /// about an axis its profile's parallel swept or turned the same way (`plane_parallel`), the
+    /// normal lying in the profile's plane. `None` where a radius reaches nothing, and for any
+    /// other kind.
     pub fn normal_moved(&self,d: f64) -> Option<Surface> {
         if !self.has_normal_moved() { return None }
         match *self {
@@ -1724,18 +1727,24 @@ impl Surface {
                 let (sa,ca) = a.dsin_cos();
                 Some(Surface::Cone(Frame {o:f.at([0.,0.,-d*sa]),..f},r+d*ca,a))
             }
+            // the normal lies in the profile's plane: `C' × z` on a curve swept along `z`, `y × C'`
+            // on one turned about it, standing in the half-plane of `x`
+            Surface::Extrusion(f,ref c) => PlaneParallel::moved_by(c,f.z,d).map(|c| Surface::Extrusion(f,Arc::new(c))),
+            Surface::Revolution(f,ref c) => PlaneParallel::moved_by(c,scale(f.y,-1.),d).map(|c| Surface::Revolution(f,Arc::new(c))),
             // the rest as `parallel` reads them, a radius taken to nothing none
             _ => self.parallel(d,0.).and_then(Offset::surface),
         }
     }
     /// Whether `normal_moved` reads the surface moved along its normal with its parameters kept:
-    /// the analytic kinds but the affine image, a sheet and its offset, a spline swept along a line.
+    /// the analytic kinds but the affine image, a sheet and its offset, a spline or an ellipse swept
+    /// along a line or turned, and either's parallel.
     pub(crate) fn has_normal_moved(&self) -> bool {
         match self {
             Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Sphere(..) | Surface::Torus(..)
                 | Surface::BSpline(..) | Surface::Offset(..) | Surface::Tube(..) => true,
-            Surface::Extrusion(_,c) => matches!(**c,Curve::BSpline(_)),
-            Surface::Affine(..) | Surface::Revolution(..) | Surface::Defined(..) => false,
+            Surface::Extrusion(_,c) | Surface::Revolution(_,c) => matches!(**c,Curve::BSpline(_) | Curve::Ellipse(..))
+                || c.defined::<PlaneParallel>().is_some(),
+            Surface::Affine(..) | Surface::Defined(..) => false,
         }
     }
     /// The curve a spline or an ellipse swept along a line (`Extrusion`) is swept from, as a spline:
