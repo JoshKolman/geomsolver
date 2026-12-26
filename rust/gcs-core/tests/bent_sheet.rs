@@ -203,6 +203,7 @@ fn a_bend_that_is_none_is_refuted_in_its_own_words() {
     for bent in [0, 1] {
         for (angle, r, k, down, said) in [
             ("90deg", "3mm", "0.44", 0, None),
+            ("0deg", "3mm", "0.44", 0, Some("one.angle = 0 deg")),
             ("-90deg", "3mm", "0.44", 0, Some("one.angle = -90 deg")),
             ("370deg", "3mm", "0.44", 0, Some("one.angle = 370 deg")),
             ("90deg", "-1mm", "0.44", 0, Some("one.r = -1 mm")),
