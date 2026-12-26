@@ -120,3 +120,44 @@ fn a_point_between_two_near_arms_is_read_on_the_nearer() {
         }
     }
 }
+
+/// **The walls of a bar turned seven quarters are read at their nearest points**: a square of 20 screwed
+/// over a height of 40, by points about it. Each level of a wall is a line of 20, a point's distance from it
+/// in closed form, so the least is a search in the height alone. (A third of the points nearest a
+/// wall were read on another of its turns, up to 5.1 too far.)
+#[test]
+fn a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() {
+    const LEVELS: usize = 1600;
+    let turn = 3.5*std::f64::consts::PI;
+    let bar = cad_kernel::build::screwed(&cad_kernel::build::square([0.;3],[0.,0.,1.],10.),[0.;3],[0.,0.,1.],turn,40.).unwrap();
+    let walls: Vec<&Surface> = bar.faces().iter().map(|f| &f.surface).filter(|s| s.kind() == "blend").collect();
+    assert_eq!(walls.len(),4);
+    let mut rng = Rng::new(630);
+    let points: Vec<V> = (0..400).map(|_| [rng.uniform(-16.,16.),rng.uniform(-16.,16.),rng.uniform(-4.,44.)]).collect();
+    for s in walls {
+        // the wall's section where it starts, a line across the bar 10 off its axis
+        let (a,b) = (s.point([0.,0.]),s.point([1.,0.]));
+        assert!((distance(a,b)-20.).abs() < 1e-9 && a[2].abs() < 1e-9 && b[2].abs() < 1e-9);
+        let along = [(b[0]-a[0])/20.,(b[1]-a[1])/20.];
+        let off = |p: V,t: f64| -> f64 {
+            // `p` in the section's own frame at the level `t`
+            let (sin,cos) = (turn*t).sin_cos();
+            let d = [cos*p[0]+sin*p[1]-a[0],cos*p[1]-sin*p[0]-a[1]];
+            let x = (d[0]*along[0]+d[1]*along[1]).clamp(0.,20.);
+            norm([d[0]-x*along[0],d[1]-x*along[1],p[2]-40.*t])
+        };
+        for &p in &points {
+            let at: Vec<f64> = (0..=LEVELS).map(|k| off(p,k as f64/LEVELS as f64)).collect();
+            let least = (0..=LEVELS).filter(|&k| (k == 0 || at[k] <= at[k-1]) && (k == LEVELS || at[k] <= at[k+1])).map(|k| {
+                let (mut lo,mut hi) = (k.saturating_sub(1) as f64/LEVELS as f64,(k+1).min(LEVELS) as f64/LEVELS as f64);
+                for _ in 0..60 {
+                    let (x,y) = (lo+(hi-lo)/3.,hi-(hi-lo)/3.);
+                    if off(p,x) <= off(p,y) { hi = y } else { lo = x }
+                }
+                off(p,0.5*(lo+hi)).min(at[k])
+            }).fold(f64::INFINITY,f64::min);
+            let d = distance(s.point(s.inverse(p)),p);
+            assert!((d-least).abs() <= 1e-7,"{p:?} stands {least} off a wall and is read {d}");
+        }
+    }
+}
