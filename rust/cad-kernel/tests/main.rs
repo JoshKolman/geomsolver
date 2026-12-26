@@ -89,6 +89,7 @@ mod raster_moves;
 mod rational;
 mod resting_touches;
 mod rim_rounds;
+mod rims_left_open;
 mod rolled_on_seams;
 mod roots;
 mod rounds_far_off;

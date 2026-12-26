@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A body whose rim a file leaves open by a hair, and closes with an edge that
+  long, can be cut. The hair and the rim were taken for one edge, and every
+  Boolean of the body was refused, with a tool that touched nothing too (one
+  part, its rim 43 mm round and open by 1.6 nm).
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
