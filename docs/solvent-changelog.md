@@ -4,6 +4,11 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.388] A spline runs through one line.** `k := spline(through: l, start: u, end: v)`, l a named
+line, is the cubic between its two ends, along `u` at the first and `v` at the last, and straight out
+of an end given neither: a chain of one link, which could not be written and was refused ("`l` is
+not one"). In a plane and in space alike. No spelling changes.
+
 **[0.385] A face with a spline in it is carried by a map** (#1717). `sec := prof mapped(o -> a, x ->
 b) in n` was refused, E080, where a spline bounds `prof`. The image of a spline under an affine map
 is the spline of its control points' images, with the same knots and weights: so it is carried,

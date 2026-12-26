@@ -272,7 +272,8 @@ quarter circle (`nurbs.sv`); every contact reads it as it is, and a solid swept 
 l, end: m)` is the cubic through the corners of the named open chain of lines `rims`, one span a
 link, so its `t` is `k` at corner `k`; at the first corner it runs along `start:` and at the last
 along `end:` (a line or an axis), and an end given neither runs straight out. Its control points
-are minted (`rail.k1` …); the chain may be written after it.
+are minted (`rail.k1` …); the chain may be written after it. One named line is a chain of one:
+`spline(through: l, start: u, end: v)` is the cubic between its two ends, straight with neither.
 
 **A spline over curves is a sheet**: `side := spline(keel, w1, w2, sheer) knots [0, 0, 0, 0,
 0.34, 0.67, 1, 1, 1, 1]`, each item a spline of as many control points over the same knots and
