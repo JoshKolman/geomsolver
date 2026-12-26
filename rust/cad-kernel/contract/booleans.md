@@ -673,6 +673,17 @@ the edge ends at, which may stand off its curve: so two corners a little past `O
 still be made one (1.27e-6 at a reach of 1.04e-6, `side` at 7 degrees). Measured to the corner
 instead, six other drawings are refused.
 
+## An operand's own corner cuts its own edge only where it stands on it
+
+**Gate:** `corners_near_edges::a_loose_corner_leaves_its_own_bodys_edge_whole`.
+
+What a vertex was measured off reaches the other operands' edges and the meetings laid, not an edge of an
+operand it is itself a corner of (`vertices_inside`): the operand has the two apart, and there the reach
+is `ON_CURVE` tolerances alone. A file's corner between two slivers, measured 1.8e-5 off, stood nearer
+than that to a rim that passes it (CADGenBench 242). Any cut, by a tool that touched nothing too, split the
+rim at it: two edges were left between the same two corners, which the export read as the solid touching
+itself along a line, and a face passed one corner twice, which the reader refuses.
+
 ## A corner on a plane two operands share is on it for both, and is one corner
 
 **Gate:** `grazed_walls::a_corner_on_a_plane_two_solids_share_is_one_corner`,

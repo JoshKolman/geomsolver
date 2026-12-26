@@ -227,6 +227,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A round beside a seam crossing its edge's footprint, on an edge that ends a
   little short of that seam (a rib's foot by a wall's rounded corner), is built:
   its piece was carried on past the seam to be cut off, and refused.
+- A Boolean no longer splits a body's edge at a corner of the same body that
+  stands clear of it, where a file left that corner loose by more than the
+  gap. The body was left touching itself along a line, and refused at export
+  after any Boolean, with a tool that touched nothing too.
 
 ## [0.44.0] - 2026-12-26
 
