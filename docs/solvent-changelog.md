@@ -4,6 +4,14 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.378] A sweep may be swept** (#1548). `solid({ p | some t in (a, b): p in x at(under: m) t })` takes
+for `x` a solid that is itself such a sweep, or a body with one among its terms: a pin moved along
+one way and that along another is the pocket it clears, and an arm's forearm turned about its elbow
+and that about its shoulder is all the space the arm reaches. It was E080. No new spelling. Three
+sweeps deep at most. It is read from its field, as any sweep no exact build is made of is: its
+volume and size are off a mesh and said to be, a claim about it is judged, and a STEP file of it, or
+of a body it cuts, is refused by name.
+
 **[0.377] A number given to a coordinate is checked** (#61). A dimension's number was held to what its
 slot is, `a distance(15deg) b` being E103, and a coordinate's was not: `fix(y == 15deg) p`, `fix(x ==
 5mm * 2mm) p`, `hint((15deg, 0))` and `hint(r: 15deg)` were read as so many millimetres. Each is now
