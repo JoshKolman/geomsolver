@@ -183,6 +183,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   over all of them, so a pipe of five links wrote a STEP file of 26,163
   points, now 35, and no ball rolled at its ends. A wall one plane over the
   whole path is one face; a link along a spline is the only one still fitted.
+- An edge closing round a loop that touches one seam of a wall and crosses
+  another (a pin's foot, or a hole's mouth, just reaching a wall's rounded
+  corner and running over its rounded rim) is rounded: it was refused as larger
+  than the faces round it can hold.
 
 ## [0.44.0] - 2026-12-26
 
