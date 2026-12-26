@@ -196,6 +196,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   Boolean asks whether an edge lies on a face or along a meeting all the way.
 - `CurveDefinition::turning` (0 by default): how far a curve turns as its parameter runs one unit on.
   A definition that comes round on itself answers it, or is read at even steps alone.
+- A tool of revolution swept with a tilt is built on `wasm32-unknown-unknown`
+  too: a timing line read the system's clock, which that target has none of,
+  and trapped the module.
 
 ## [0.44.0] - 2026-12-26
 
