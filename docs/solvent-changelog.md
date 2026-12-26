@@ -4,6 +4,24 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.375] A point of anything is read at an instant.** `std.origin at(along: std.z) 5mm` is the point
+5 mm up from the origin, and so are a plane's origin, a line's end and a point reached through an
+instance (`std.top.origin`, `l.p1`, `post.spine.p1`) slid, or read `at(under: m) t`. Each was E040,
+"`in` names a plane": only a point declared by name was read as one.
+
+**[0.374] A chain drawn in a component is a path there too.** `std.stations.Along(route, up: std.z)`
+on a named chain of lines and arcs was refused ("no such entity: `run`") wherever the chain is drawn
+inside a component: used there, handed from there to another, or read from outside as `run.route`.
+Each now rides the chain as one drawn in the file is ridden.
+
+**[0.373] A line handed over is itself, whatever it is called.** A line or an axis the drawing names
+`right`, `left`, `up`, `down`, `u`, `v` or `n`, given to a component, a set or a relation word that
+measures along it (`along: l`, `level(l)`, l its formal), was read there as the direction word: a
+distance along a leaning line `up` was held upright, and the drawing reported solved, and
+`std.sets.HalfSpace(p, up, d: 0mm)` was refused (E062). It is the line. A component's own line or
+axis so named may also be slid along, `x at(along: up) d`, where it was E040. No spelling changes;
+a drawing that handed over a line so named may move, to where it says.
+
 **[0.371] A loft's side is read along any path in one plane, and over a chain** (#1576). A point
 goes on the side of a face family, and a plane touches it, in three cases that were refused:
 
@@ -22,6 +40,13 @@ turned is integrated from where the family stands, and the side stays refused (E
 other way, and the point was then on the side across the section, `da` for `bc`, with no word said.
 It now faces as the family's own does. It starts at the place on the path nearest the point, so the
 point moves out to the side and no longer along it.
+**[0.369] Limits along a parameter move the drawing's numbers** (#74). `over t { m distance(>= 3mm,
+along: std.z) guard }` requires the bound at every instant of `param t: Angle over (…)`, and the
+numbers the document leaves free (`param h: Length hint(40mm)`) move, the least that does it, until
+it holds. The report says where along `t` it is only just met; one that cannot be met fails the
+solve and names the worst place, how far short it is, and what stands against it. It adds no
+equation, so the freedoms it leaves are counted as before. A bound outside such a block still only
+chooses a root, and `claim over t { … }` still only judges.
 
 **[0.367] A swept claim over a measurement finds its worst place, and a window passes the start of a
 turn** (#74). `claim over t { distance(toe, ground) <= 2mm }` was read at 37 places and said the worst
@@ -61,6 +86,15 @@ said:
 **A drawing with no solution is no longer solved by running off.** A solve could run a point out
 until what it missed by was small beside how far out it was: 1.5 mm at 1.65 km, and *solved*. One that
 ends far wider than it began is now judged over the size it began at.
+
+**[0.363] A claim over a file's body may be undecided** (#993). `claim volume(<= 4559.24 * 1mm^3) part`,
+`part` a body a STEP file gives or a solid made from one, is judged with the gaps between the file's
+faces closed, and says beside the number what they can hide: `4559.26 mm^3 ± 0.053 mm^3 <= 4559.24 mm^3:
+claimed, undecided within what the gaps between its faces can hide`. Nearer its bound than that it is
+neither kept nor refuted, and `--json` gives its `holds` as null; further off it is judged as before.
+Through 0.362 the gaps were left open, the number was up to 0.5% off, and it was said to be exact
+(`± 0`). A solid drawn in Solvent has faces that meet as nearly as is read, and its claims are
+judged as they were.
 
 **[0.362] Features level with one another certified.** A claim between solids is certified also where
 two features of one run on into one another: a rib level with the plate it is united to, an arm as
