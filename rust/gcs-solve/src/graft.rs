@@ -496,6 +496,8 @@ impl<'a> Walk<'a> {
             });
             let Some(ni) = dst.spline_weighted(&ctrl, Some(knots), weights) else { continue };
             dst.splines[ni].class = sp.class.clone();
+            // the edges it runs between, where both came along: else its weights stay as they stood
+            dst.splines[ni].beside = sp.beside.and_then(|[a, b]| Some([r.ent(a)?, r.ent(b)?]));
             r.made(EntRef::spline(i), ni);
         }
     }
@@ -1135,6 +1137,8 @@ impl Made {
             EntKind::Traced => {
                 out.extend(sk.traced[e.i()].pose.iter().filter_map(|p| self.owner.get(p).copied()));
             }
+            // a curve between an arc and another edge is weighed by the arc (0.379)
+            EntKind::Spline => out.extend(sk.splines[e.i()].beside.into_iter().flatten()),
             _ => {}
         }
         out
@@ -1495,5 +1499,7 @@ impl Part {
         // dimensions written in terms of a free variable are brought up to date here too, or a
         // plan drag would leave the constraint list reading the number from before the gesture
         expr::sync_free(sk);
+        // and a curve between an arc and another edge is weighed by where the arc now stands
+        sk.weigh_beside();
     }
 }

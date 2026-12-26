@@ -37,11 +37,13 @@ pub struct PullPolish {
 }
 
 /// Whether the drawing has a row whose constants are read off a pose that may move: one of
-/// `CKind::reads_pose` with a free number, or any on a rail laid flat, which is read off its panel.
+/// `CKind::reads_pose` with a free number, any on a rail laid flat, which is read off its panel, or
+/// any on a curve weighed by an arc beside it.
 /// A plane held where it stands has only rows of the first kind whose numbers are all held.
 fn moves_what_is_read(sk: &Sketch) -> bool {
     let laid = |d: &crate::model::CurveDef| matches!(d.body, crate::model::CurveBody::Developed(_));
-    sk.curve_defs.iter().any(laid) || sk.constraints.iter().any(|c| {
+    let weighed = |s: &crate::model::SplineE| s.beside.is_some();
+    sk.curve_defs.iter().any(laid) || sk.splines.iter().any(weighed) || sk.constraints.iter().any(|c| {
         c.kind.reads_pose() && c.states_rows()
             && c.params(sk).iter().any(|&p| !sk.params[p as usize].fixed)
     })

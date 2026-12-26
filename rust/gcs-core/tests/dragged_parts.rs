@@ -17,19 +17,27 @@ use gcs_core::{diagnose, modules, syntax};
 
 use crate::guarantees::{held_of, sampled, HEAVY};
 
-/// The example `name` without the line `gone`, solved where its text is a drawing with nothing
-/// wrong in it.
+/// The example `name` without the line `gone`.
 fn without(name: &str, gone: &str) -> Elaborated {
+    saying(name, gone, "")
+}
+
+/// The example `name` with `instead` for its line `gone`.
+fn saying(name: &str, gone: &str, instead: &str) -> Elaborated {
     let path = crate::guarantees::examples().join(name);
     let text = std::fs::read_to_string(&path).unwrap();
-    let kept: String = text.split_inclusive('\n').filter(|l| l.trim() != gone).collect();
-    assert_ne!(kept.len(), text.len(), "{name} has no line `{gone}`");
+    assert!(text.lines().any(|l| l.trim() == gone), "{name} has no line `{gone}`");
+    let kept: String =
+        text.lines().map(|l| if l.trim() == gone { instead } else { l }.to_string() + "\n").collect();
     elaborate(&crate::guarantees::linked(&kept, name, path.parent().unwrap()))
 }
 
 /// `without`, a drawing that is whole and solved.
 fn loosened(name: &str, gone: &str) -> (Elaborated, Sketch) {
-    let e = without(name, gone);
+    solved(name, without(name, gone))
+}
+
+fn solved(name: &str, e: Elaborated) -> (Elaborated, Sketch) {
     assert_eq!(e.errors().count(), 0, "{name}: {:?}", e.errors().next());
     let mut sk = e.sketch.clone();
     assert!(solve(&mut sk, SolveOpts::default()).success, "{name}");
@@ -208,6 +216,23 @@ fn a_contact_dragged_over_a_knot_stays_on_its_spline() {
 fn a_tangency_dragged_is_one_after() {
     let (_, sk) = loosened("hypoid_pitch_cones.sv", "fix((0, 0)) M");
     drag(&sk, EntRef::point(0), "cones");
+}
+
+/// **A curve between an arc and a line is weighed by the arc as a drag moves it** ([0.379]): the arc
+/// is in the part, and the document's curve is weighed again by where the frame left it.
+#[test]
+fn a_curve_beside_an_arc_is_weighed_by_the_arc_dragged() {
+    let name = "lofts/square_to_arcs.sv";
+    let (_, sk) = solved(name, saying(
+        name, "b1 := fix((r * cos(start + 90deg), r * sin(start + 90deg))) point",
+        "  b1 := point hint((r * cos(start + 90deg), r * sin(start + 90deg)))"));
+    let b1 = sk.arcs[0].end as usize;
+    let weights = |sk: &Sketch| -> Vec<_> { sk.splines.iter().map(|s| s.weights.clone()).collect() };
+    let after = drag(&sk, EntRef::point(b1), "square_to_arcs");
+    assert_ne!(weights(&after), weights(&sk));
+    let mut again = after.clone();
+    again.weigh_beside();
+    assert_eq!(weights(&after), weights(&again));
 }
 
 /// **An unknown a curve reads is in the part with it**, though the one row naming it is let go of
