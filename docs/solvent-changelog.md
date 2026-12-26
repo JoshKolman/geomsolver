@@ -156,6 +156,18 @@ or a copy turned about a line or slid along one (`pin at(under: ax) 60deg`). Whe
 proved from the equations that place it alone, so a claim in a drawing of any size may be. No
 verdict changes (#61).
 
+**[0.357] A part cut flat and bent.** `std.sheet`: `std.sheet.Bend(blank, fold, left, right, angle:
+90deg, r: 3mm, of: steel)` is `blank` bent about the line `fold` between its edges `left` and
+`right`, its `body` the whole blank with that bend in it, given to the next bend; with `bent: 0` it
+is the blank, the flat pattern. The bends nearest what stays are made first, and one on what another
+has bent is made on that bend's `flange`, its line the pattern's, `std.sheet.Carried(fold, one)`, or
+drawn there. All past the line goes with it, or as far as `reach`. The part's finished sizes are distances from `near_corner` and
+`far_corner`, and the flat length follows. It claims that the strip it bends is whole sheet, that
+nothing is torn, and that no flange passes through the part. A library module: no syntax is added
+(#1552). W113 is no longer said of a point carried by a motion (`a coincident b at(under: g) 0deg`),
+which has no form in the plane. A body holding a bend, a
+thread or a loft is mirrored, `body mirrored(side)`, where it was refused.
+
 **[0.356] A plane touches a side over a spline, what a spline sweeps, and a drafted round side**
 (#162). `v tangent(at: v.origin) boundary(boss.s.side)`, beside `v.origin in boundary(boss.s.side)`,
 holds `v` to the side a spline `s` of a prism's face sweeps, or to what `s` sweeps about an axis:
