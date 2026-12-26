@@ -35,6 +35,7 @@ mod bands;
 pub mod smooth;
 mod silhouette;
 pub mod fold;
+mod leaving;
 pub(crate) mod fit;
 pub mod generated;
 pub mod shadow;

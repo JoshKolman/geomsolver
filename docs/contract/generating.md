@@ -1758,8 +1758,8 @@ another edge was read nearest, and the cut of two fans was never seeded. Two
 marks are one in a face's parameters by each parameter's own stretch, not the longer of the two
 (`one_in_parameters`). With these the strip road closes the tapered thread turned 0.3 rad, 72
 faces, 0.8 and 1 rad, 71 at a radian (and, run once, 0.5, 0.6, 1.2, 1.5 and 2 rad, and 3 to 4;
-2.5, 4 and 5 rad, 0.1 to 0.7, 0.5 to 3.6, 1 to 2.5 and 2 to 6 it refuses by name), its volume on
-the fitted road's as that is refined.
+4, 5 and 5.6 rad, 0.1 to 0.7, 1.7 to 4.4 and 3.3 to 6.2 it refuses by name), its volume on the
+fitted road's as that is refined.
 (`swept_candidates::a_walls_rim_is_imaged_across_the_patches_it_crosses`,
 `swept_folds::thread::the_strip_road_closes_a_short_roll`,
 `the_strip_road_closes_where_a_cut_crosses_a_rim_beside_a_corner` and
@@ -1788,6 +1788,48 @@ last point there it stopped up to a step short of the rail it crosses, a loose e
 partner that parted nothing, and a cell part buried and part not was read by whichever its points
 fell in. With it the thread turned 3.1 rad is built.
 (`swept_folds::thread::the_strip_road_closes_where_a_cut_leaves_its_partner`, slow tier)
+
+**Where a wall's fold crosses its rail, the wall's cut by the rail's fan leaves the rail, and the
+three have that one point** (`swept::leaving`, #1121). With `φ(p, σ)` a space point's signed
+distance from the wall's group posed at `σ`, and `a`, `b`, `c` its first three rates by `σ` at a
+point of the fan and its own instant, the wall meets the fan where `a = 0`, the rail, and where
+`δ = −3b/2c`, `a = 3b²/8c` to leading order: a second branch, which comes to the rail where
+`a = b = 0` and nowhere else, and `b` is `F″`, nought on the fold. All three curves run one way in
+space there, so each pair of them solved by itself is singular and they stood up to 1e-5 apart; the
+system in `(a, b)` is regular, and is solved once (`Leaving::along`), its regularity read. The point
+is one of the rail's, of the fold's and of the cut's, to the bit. The branch is seeded either side
+of it (`leaving_seeds`), no event of the sheet's being on it need be; a trace coming to it ends at
+it; and between it and the next point the cut is held by how far apart its two instants are, since
+the rail, tangent there, crosses any plane square to the chord 3e-8 off. With it the thread turned
+2.5 rad, from 0.5 to 3.6 and from 2 to 6 is built.
+(`swept_folds::thread::the_strip_road_closes_where_a_fold_crosses_a_rail`, slow tier)
+
+**One contact is not a wall's meeting with itself** (`cuts::one_contact`, #1121). About a contact
+the tool's distance from the point goes as `bδ²/2`, so where `b` is small a second instant some way
+off satisfies the wall's equations to the tolerance. A meeting of a wall with its own group is one
+only where the tool leaves the point between the two instants by more than the tolerance; read by
+how far apart the instants are alone, a wall was cut along no other sheet.
+
+**A cut traced in pieces is laid whole, and once** (`cuts/envelope.rs`, `united`; `strips::laid_in`,
+#1121). Two traces of one cut that run over each other are joined; two that share an end only are
+two. Of a pair of faces' cuts, those of the face that traced more of the meeting are laid, and with
+them any of the other's that shares no point with one of those: each face traces from its own
+events, and the posed face at 3.5 rad held one piece of its meeting with a fan and the fan another.
+A cut of two fans ends at the corner they share, however little past it the trace began or ran
+(`cuts::cornered`): the trace's box is wider than the sheet, and 4e-4 past the corner it crossed the
+rails that meet there again beside it.
+(`swept_folds::thread::the_strip_road_closes_where_each_face_traced_a_piece`,
+`the_strip_road_closes_where_two_fans_meet_past_their_corner`, slow tier; and over seven rolls more,
+four of them set down before any of this was written, `the_strip_road_closes_from_…`)
+
+**An edge's own image is read as finely as a fitted one** (`arranged::sewn`, `SAG`, #1121): halved
+until its chords stand off it by no more than `SAG` tolerances. A posed edge drawn at its looks
+alone stood 1.3e-3 off itself, and a cell 7e-4 across beside it was read at a point past the edge.
+**And a vertex is measured to its edges' images as well as to their curves**
+(`topo::Editor::measure_image_ends`): each is fitted within the tolerance of its curve, so two that
+end at one vertex can stand that much farther apart than its curves do. An image farther than the
+tolerance off its curve is left to `check`, whose bound is unchanged.
+(`swept_folds::thread::the_strip_road_closes_beside_a_posed_edge`, slow tier)
 
 **A cell buried by less than the tolerance is read as the shell closes** (`arranged::sewn`, #1121).
 A cell that reads `Near` at one of its points and `Off` at none is the boundary or not as nearly
