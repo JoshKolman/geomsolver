@@ -307,6 +307,16 @@ where a rule came from.
     (name, readers, dof) but not the march, which is a solve a station: `report::parameter_text`
     says how far the drawing is followed and where it stopped, and `solventc` prints it with the
     readers (`driven by t: …`).
+  - **What is said over one parameter says where the others were held** (#1548,
+    `follow::held_beside`): a march and a stand along one send every other home to its start, so two
+    marches that each reach their end say nothing of both at once.  Every other declared parameter
+    the drawing reads is named with where it stood, in words (`held_text`: ` with w held at -90deg`)
+    and as the record's `held` (`report::set_held`), by the march (`parameter_text`,
+    `parameter_json`, so the timeline's row too), the diagnosis's `parameters`, a claim over solids
+    or measurements, a limit, and `--interference --over`.  With no other, neither is there.  One a
+    face family runs over is said to be, for that body reads the whole of it.  A new reading over a
+    parameter says it too.  `tests/continuation.rs`
+    (`what_is_said_over_one_parameter_says_where_the_others_were_held`).
   - **`trace(m over t)`**: a point of the drawing itself as `t` runs (§6.5).  The parser takes
     `trace(REF over IDENT)` with no `in` (an empty domain), the flattener fills the parameter's
     interval (E103 where the name is no declared parameter, or in a component), and `resolve`
