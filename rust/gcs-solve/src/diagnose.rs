@@ -197,6 +197,9 @@ pub struct Diagnosis {
     /// The figures whose own rows do not hold where the drawing stands, which `violated` leaves
     /// out: they are no statement, and a drawing where they fail is unsolved all the same.
     pub unshaped: Vec<EntRef>,
+    /// Whether the conflict search was stopped at what an edit may take
+    /// (`DiagnoseOptions::brief`), and so names nothing it might have.
+    pub search_cut: bool,
     /// Each requirement out of reach of what drives it where the solve stopped (#510 P7), with
     /// why in the core's words (`Reach::text`): the conflict set, where there is one, and no
     /// search was made for another (`System::stop_at`).
@@ -387,6 +390,18 @@ pub fn summary(d: &Diagnosis) -> String {
              as holding where it stopped; no verdict on it"
                 .to_string(),
         );
+    } else if d.status == State::Unsolved && d.search_cut {
+        parts.push(format!(
+            "UNSOLVED — {} constraint(s) unsatisfied; the search for a conflict among them was \
+             stopped early, and a full report (solventc) searches on",
+            d.violated.len()
+        ));
+    } else if d.status == State::Unsolved && d.conflicts.as_ref().is_some_and(|c| c.is_empty()) {
+        parts.push(format!(
+            "UNSOLVED — {} constraint(s) unsatisfied, and no conflict found among them: no \
+             solution was found from here, and there may be one from hints nearer it",
+            d.violated.len()
+        ));
     } else if d.status == State::Unsolved {
         parts.push(format!(
             "UNSOLVED — {} constraint(s) unsatisfied where the solve stopped short of a \
@@ -478,6 +493,10 @@ pub struct DiagnoseOptions {
     pub numeric: Option<bool>,
     /// `None`: compute the minimal conflict set only when some constraint is violated.
     pub conflicts: Option<bool>,
+    /// Whether the conflict search stops at what an edit may wait for (`BRIEF`), as a
+    /// page asks, which searches on the thread it is drawn by: stopped so it names none and says
+    /// so (`Diagnosis::search_cut`), and a report searches on.
+    pub brief: bool,
     pub witness: bool,
     pub tol: f64,
     pub numeric_max: usize,
@@ -508,6 +527,7 @@ impl Default for DiagnoseOptions {
         DiagnoseOptions {
             numeric: None,
             conflicts: None,
+            brief: false,
             witness: false,
             tol: 1e-6,
             numeric_max: NUMERIC_MAX,
@@ -597,7 +617,7 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
     let reach = reach(sk, sys, &violated, opts.tol);
     let (bounds_violated, bounds_active) = bounds(sk);
     let claims = claims::judge(sk, sys, opts.tol, gate.numeric, opts.settled);
-    let (conflicts, own, stalled) =
+    let (conflicts, own, stalled, search_cut) =
         conflicts(sk, &opts, structural_over.clone(), &red.over, &violated, &intrinsic, &reach);
 
     let contested = |c: &u32| {
@@ -689,6 +709,7 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
         conflicts,
         undrawable,
         unshaped,
+        search_cut,
         out_of_reach: reach.out_of_reach,
         negative: reach.negative,
         warnings,
@@ -1076,16 +1097,16 @@ fn conflicts(
     violated: &[u32],
     intrinsic: &BTreeSet<u32>,
     reach: &Reach,
-) -> (Option<Vec<u32>>, Vec<u32>, bool) {
+) -> (Option<Vec<u32>>, Vec<u32>, bool, bool) {
     if !reach.out_of_reach.is_empty() {
         let ids = reach.out_of_reach.iter().map(|(c, _)| *c).collect();
-        return (Some(ids), Vec::new(), reach.stalled);
+        return (Some(ids), Vec::new(), reach.stalled, false);
     }
     // a pose no solve settled at is searched too where every row reads as holding there: what
     // reads as holding at that pose's extent may not hold at the drawing's (#449)
     let search = !violated.is_empty() || !opts.settled;
     if reach.stalled || !opts.conflicts.unwrap_or(search) {
-        return (None, Vec::new(), reach.stalled);
+        return (None, Vec::new(), reach.stalled, false);
     }
     // Candidates = the structurally over-determined block (where a redundancy must live)
     // *together with* whatever is actually violated.  Not just the over-block: a consistent
@@ -1100,7 +1121,9 @@ fn conflicts(
             cands.push(c);
         }
     }
-    let set = minimal_conflict_set(sk, Some(&cands), opts.tol, Method::DogLeg, 60);
+    let limit = if opts.brief { BRIEF } else { usize::MAX };
+    let trial = Trying::new(opts.tol, Method::DogLeg, 60, limit);
+    let set = conflict_set(sk, Some(&cands), &trial);
     // the search showed no conflict, so the drawing is unsolved, and that is all that is known
     let stalled = set.is_empty() && !violated.is_empty();
     // an intrinsic row may be *in* the set the search proves — the radius an arc's ends fix
@@ -1109,7 +1132,7 @@ fn conflicts(
     // it holds none, the conflict is still one, told of the figure whose rows they are (#1723)
     let (own, stated): (Vec<u32>, Vec<u32>) = set.into_iter().partition(|c| intrinsic.contains(c));
     let own = if stated.is_empty() { own } else { Vec::new() };
-    (Some(stated), own, stalled)
+    (Some(stated), own, stalled, trial.cut())
 }
 
 /// Whose the intrinsic rows `own` are: each a figure's, or a point's where it reads nothing else.
@@ -1259,10 +1282,27 @@ const CLOSING: f64 = 0.1;
 
 /// How many rows the conflict search solves, over all its trials, past which it looks for no
 /// further conflict: one search of a drawing of a thousand rows, scores of a small one's.
-const WORK: usize = 10_000;
+const WORK: usize = 20_000;
+
+/// How many numbers the evaluations of a page's search read (`DiagnoseOptions::brief`), whatever
+/// trial it is in, a third of them at most to try a set apart.
+const BRIEF: usize = 300_000;
 
 /// How far off the pose the rest holds at a statement is put back, of the drawing's extent.
 const OFF: [f64; 8] = [0.01, 0.1, 0.1, 0.3, 0.3, 0.3, 0.3, 0.3];
+
+/// How many times over a trial that is to be sure is solved on, while it is still closing.
+const ROUNDS: usize = 4;
+
+/// How many times over the search goes on from where a set it found was seen to hold after all.
+const AGAIN: usize = 12;
+
+/// How many poses a set found is tried from by itself, a system of its own few rows: at least and at
+/// most, and between them until so many rows have been solved; and how far off the first any is, of
+/// the drawing's extent.
+const ALONE: [u32; 2] = [8, 400];
+const ROWS_ALONE: usize = 2_000;
+const FARTHEST: f64 = 1.0;
 
 /// What a trial of the conflict search came to.
 enum Trial {
@@ -1293,13 +1333,14 @@ enum Trial {
 /// `CLOSING` nearer.  One out of steps and still closing shows no conflict.  A candidate it stops
 /// so at is left out and the search goes on; one is deleted only on evidence.
 ///
-/// **And a set is named only where taking a statement of it away lets the drawing solve**, from
-/// `sk`'s pose or from the last the search held: a trial at rest may be at rest in a bad place, and
-/// then blames what is innocent.  Where it does not solve there may be another conflict beside it,
-/// so that is searched for without the statement, and so on until the drawing solves; and there the
+/// **And a set is named only where it does not hold apart from the drawing** (`by_itself`), or with
+/// the rows held beside it as it was found: a trial at rest may be at rest in a bad place, and then
+/// blames what is innocent, so the set is tried from where it holds without one of its statements,
+/// and from others farther and farther off that.  Where it holds after all the search is made again
+/// from there (`AGAIN`); where the trials show nothing, the statement is taken away and another conflict looked for beside it, until the drawing solves; and there the
 /// statements are put back one by one, from that pose and others farther off it (`OFF`), the first
-/// that goes from none naming its conflict.  Where they
-/// all go, or nothing more is found, or `WORK` is done, no conflict is shown, and none is named.
+/// that goes from none naming its conflict.  Where they all go, or nothing more is found, or `WORK`
+/// is done, no conflict is shown, and none is named.
 pub fn minimal_conflict_set(
     sk: &mut Sketch,
     candidates: Option<&[u32]>,
@@ -1307,38 +1348,73 @@ pub fn minimal_conflict_set(
     method: Method,
     max_iter: i32,
 ) -> Vec<u32> {
+    let trial = Trying::new(tol, method, max_iter, usize::MAX);
+    conflict_set(sk, candidates, &trial)
+}
+
+/// `minimal_conflict_set`, its trials made as `trial` says, and none named where they were cut
+/// short: what was found may not be shown.
+fn conflict_set(sk: &mut Sketch, candidates: Option<&[u32]>, trial: &Trying) -> Vec<u32> {
     let x0 = sk.get_x();
     let saved = sk.constraints.clone();
     // a trial is judged by its rows alone, so it is not steered to the orientations stated
     let turns = std::mem::take(&mut sk.orientations);
-    let trial = Trying { tol, method, max_iter, rows: Cell::new(0) };
     // the conflicts found, each with the statement of it taken away, until the rest solves
     let mut found: Vec<(Vec<u32>, u32)> = Vec::new();
+    // and what was seen to hold after all, with the rows beside it, and where
+    let (mut again, mut first, mut start) = (0, Vec::new(), x0.clone());
+    let mut named = Vec::new();
     let solved = loop {
-        let (set, held) = conflict_from(sk, candidates, &trial);
+        let (set, held, beside) = conflict_from(sk, candidates, &first, trial);
         // the last of them that is a statement: an entity's own row is nobody's to take away
         let own = |id: &u32| saved.iter().any(|c| c.id == *id && c.is_intrinsic());
         let Some(away) = set.iter().rev().find(|c| !own(c)).or(set.last()).copied() else {
             break None;
         };
-        found.push((set, away));
+        // tried apart: what cannot hold by itself conflicts, whatever else the drawing says; what can
+        // may conflict with the rows held beside it as it was found, and where it does not, does not
+        let mut set = set;
+        let mut apart = by_itself(sk, &set, away, &held, 1 + again, trial);
+        if !matches!(apart, Trial::Refused) && !beside.is_empty() {
+            apart = by_itself(sk, &[&set[..], &beside].concat(), away, &held, 1 + again, trial);
+        }
+        // nor may it conflict where what was seen to hold before is said with it
+        if let (Trial::Holds(x), false) = (&apart, first.is_empty()) {
+            set.extend(first.iter().filter(|c| !set.contains(c)).copied().collect::<Vec<_>>());
+            let x = [x.clone(), start.clone()];
+            apart = apart_from(sk, &[&set[..], &beside].concat(), &x, 1 + again, trial);
+        }
+        match apart {
+            Trial::Refused => {
+                named = set;
+                break None;
+            }
+            // no conflict: the search goes on from where they hold
+            Trial::Holds(x) if again < AGAIN && trial.rows.get() <= WORK => {
+                (again, first, start) = (again + 1, set, x);
+                sk.set_x(&start);
+                continue;
+            }
+            Trial::Holds(_) => break None,
+            Trial::Undecided => found.push((set, away)),
+        }
         sk.keep_rows(|c| c.id != away);
+        first.clear();
         let rest = sk.hard_ids();
         let from = |x: &Vec<f64>| match trial.solve(sk, &rest, x, true) {
             Trial::Holds(x) => Some(x),
             _ => None,
         };
-        let solved = [&x0, &held].into_iter().find_map(from);
+        let solved = [&start, &held].into_iter().find_map(from);
         if solved.is_some() || trial.rows.get() > WORK {
             break solved;
         }
-        sk.set_x(&x0);
+        sk.set_x(&start);
     };
     sk.constraints = saved;
     // each put back where the rest holds, and off that by more each time, since a trial may be at
     // rest there in a bad place: the first that never goes names its conflict
     let mut out: BTreeSet<u32> = found.iter().map(|(_, away)| *away).collect();
-    let mut named = Vec::new();
     if let Some(mut x) = solved {
         for (set, away) in found {
             out.remove(&away);
@@ -1371,7 +1447,56 @@ pub fn minimal_conflict_set(
     }
     sk.set_x(&x0);
     sk.orientations = turns;
-    named
+    if trial.cut() { Vec::new() } else { named }
+}
+
+/// The rows `set` with nothing else of the drawing, tried from where they hold without `away` and
+/// from others (`ALONE`) farther and farther off it, until they hold: nothing is known of them where
+/// the trials all stopped short, or the rest of them does not hold.
+fn by_itself(
+    sk: &mut Sketch,
+    set: &[u32],
+    away: u32,
+    held: &[f64],
+    doubt: usize,
+    trial: &Trying,
+) -> Trial {
+    let rest: Vec<u32> = set.iter().copied().filter(|&c| c != away).collect();
+    match trial.solve(sk, &rest, held, true) {
+        Trial::Holds(x) => apart_from(sk, set, &[x], doubt, trial),
+        _ => Trial::Undecided,
+    }
+}
+
+/// `by_itself`'s trials of `set`, from the poses `near` and others off each by turns, `doubt` times
+/// as many as the least: a drawing whose refusals have been wrong is asked more of.
+fn apart_from(
+    sk: &mut Sketch,
+    set: &[u32],
+    near: &[Vec<f64>],
+    doubt: usize,
+    trial: &Trying,
+) -> Trial {
+    let (mut known, size) = (Trial::Undecided, sk.extent());
+    let enough = trial.rows.get() + doubt * ROWS_ALONE;
+    let most = trial.read.get().saturating_add(trial.limit / 3);
+    for (seed, x) in (0..ALONE[1]).zip(near.iter().cycle()) {
+        let spent = trial.rows.get() >= enough || trial.read.get() >= most;
+        if seed >= ALONE[0] && spent || trial.cut() {
+            break;
+        }
+        sk.set_x(x);
+        // near and far by turns, however many there are to be: the golden ratio's multiples
+        let far = ((seed / near.len() as u32) as f64 * 0.618_033_988_749_895).fract();
+        sk.perturb(FARTHEST * size * far * far, seed + 1);
+        let start = sk.get_x();
+        match trial.solve(sk, set, &start, true) {
+            Trial::Undecided => {}
+            Trial::Refused => known = Trial::Refused,
+            holds => return holds,
+        }
+    }
+    known
 }
 
 /// How the conflict search solves.
@@ -1381,24 +1506,42 @@ struct Trying {
     max_iter: i32,
     /// The rows solved so far, over every trial.
     rows: Cell<usize>,
+    /// And the numbers their evaluations read, what the trials cost (`System::reads`).
+    read: Cell<usize>,
+    /// How many of these it may: past them nothing is tried, and nothing is known.
+    limit: usize,
 }
 
 impl Trying {
+    fn new(tol: f64, method: Method, max_iter: i32, limit: usize) -> Trying {
+        Trying { tol, method, max_iter, rows: Cell::new(0), read: Cell::new(0), limit }
+    }
+
+    /// Whether a trial was left untried, or its answer too late to be of use.
+    fn cut(&self) -> bool {
+        self.read.get() > self.limit
+    }
+
     /// The rows `ids` solved from `x_start`; one out of steps is solved on, where the trial is to be
     /// `sure`.
     fn solve(&self, sk: &mut Sketch, ids: &[u32], x_start: &[f64], sure: bool) -> Trial {
-        let saved = sk.constraints.clone();
-        self.rows.set(self.rows.get() + ids.len());
         sk.set_x(x_start);
+        if self.cut() {
+            return Trial::Undecided;
+        }
+        let saved = sk.constraints.clone();
         let keep: BTreeSet<u32> = ids.iter().copied().collect();
         sk.keep_rows(|c| keep.contains(&c.id));
         let mut sys = System::new(sk);
+        // a constraint of many rows is as many
+        self.rows.set(self.rows.get() + sys.n_res);
         let opts =
             SolveOpts { method: self.method, max_iter: self.max_iter, ..SolveOpts::default() };
-        // what the first attempt left, once it has been made
-        let mut left: Option<f64> = None;
+        // what the attempt before left, once one has been made, and how many have been
+        let (mut left, mut made): (Option<f64>, _) = (None, 0);
         let trial = loop {
-            sys.solve(sk, opts);
+            let took = sys.solve(sk, opts).nfev.max(1) as usize;
+            self.read.set(self.read.get() + took * sys.reads());
             let z = sys.z0(sk);
             if sys.max_relative_residual(&z) <= self.tol {
                 break Trial::Holds(sk.get_x());
@@ -1408,50 +1551,57 @@ impl Trying {
                 break Trial::Refused;
             }
             // where a residual is no number, more steps make none
-            if !sure || left.is_some() || !r.is_finite() {
+            made += 1;
+            if !sure || made == ROUNDS || !r.is_finite() || self.cut() {
                 break Trial::Undecided;
             }
             left = Some(r);
+            self.rows.set(self.rows.get() + sys.n_res);
         };
         sk.constraints = saved;
         trial
     }
 }
 
-/// One conflict among `candidates`, empty where the search finds none, and the last pose it held.
+/// One conflict among `candidates`, empty where the search finds none, the last pose it held, and
+/// the rows held beside the candidates all the while.
+/// `first`, some of the candidates, hold with those rows where `sk` stands, and are not added again.
 /// `sk`'s rows are left as they are, its pose is not.
 fn conflict_from(
     sk: &mut Sketch,
     candidates: Option<&[u32]>,
+    first: &[u32],
     trial: &Trying,
-) -> (Vec<u32>, Vec<f64>) {
+) -> (Vec<u32>, Vec<f64>, Vec<u32>) {
     let x0 = sk.get_x();
     let hard: Vec<u32> = sk.hard_ids();
     let hard_set: BTreeSet<u32> = hard.iter().copied().collect();
-    let cands: Vec<u32> = match candidates {
+    let mut cands: Vec<u32> = match candidates {
         Some(c) => c.iter().copied().filter(|id| hard_set.contains(id)).collect(),
         None => hard.clone(),
     };
+    let first: Vec<u32> = first.iter().copied().filter(|c| cands.contains(c)).collect();
+    cands.sort_by_key(|c| !first.contains(c));
     let cand_set: BTreeSet<u32> = cands.iter().copied().collect();
     let others: Vec<u32> = hard.iter().copied().filter(|c| !cand_set.contains(c)).collect();
     // a state satisfying the non-candidates
-    let mut x_feas = match trial.solve(sk, &others, &x0, false) {
+    let mut x_feas = match trial.solve(sk, &[&others[..], &first].concat(), &x0, false) {
         Trial::Holds(x) => x,
         // the restriction does not hold: the conflict is not confined to the candidates, so every
         // trial below would fail on whatever happened to be added first.  Search the whole system.
         _ if candidates.is_some() => {
             sk.set_x(&x0);
-            return conflict_from(sk, None, trial);
+            return conflict_from(sk, None, &[], trial);
         }
         _ => x0.clone(),
     };
-    let mut accepted: Vec<u32> = Vec::new();
+    let mut accepted: Vec<u32> = first.clone();
     let mut culprit: Option<u32> = None;
     // the candidate next to be added, how many with it, and where a run that did not go ended;
     // where they all go together there is no more to ask
     let together = trial.solve(sk, &[&others[..], &cands].concat(), &x_feas, false);
     let together = matches!(together, Trial::Holds(_));
-    let (mut at, mut size, mut end) = (if together { cands.len() } else { 0 }, 1, None);
+    let (mut at, mut size, mut end) = (if together { cands.len() } else { first.len() }, 1, None);
     while at < cands.len() {
         let run = &cands[at..cands.len().min(at + size)];
         match (trial.solve(sk, &[&others[..], &accepted, run].concat(), &x_feas, run.len() == 1), run) {
@@ -1491,7 +1641,7 @@ fn conflict_from(
         }
         keep.push(culprit);
     }
-    (keep, x_feas)
+    (keep, x_feas, others)
 }
 
 /// (2,3) pebble game on the point-distance graph: vertices are points with Coincident points
