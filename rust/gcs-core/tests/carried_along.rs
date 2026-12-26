@@ -158,9 +158,8 @@ fn a_face_drawn_beside_the_frame_is_carried_as_one_drawn_in_it() {
     is(props::volume(&a), 16.0 * PI * (40.0 + 25.0 * PI / 2.0), "on the path");
 }
 
-/// In a component's instance, and that instance's mirror image: drawn, the image is the solid
-/// reflected in the front plane.  Built exactly it is refused by name, as every face family's image
-/// is: the kernel reflects no swept section's edge yet.
+/// In a component's instance, and that instance's mirror image: drawn and built exactly, the image is
+/// the solid reflected in the front plane, its volume, its corners and its middle.
 #[test]
 fn a_mirrored_instance_carries_its_face_the_other_way() {
     // (built once: the arc's end is held by its radius and its height)
@@ -168,11 +167,25 @@ fn a_mirrored_instance_carries_its_face_the_other_way() {
         d := point hint((25, 25))\n  fix(y == 25) d\n  turn := arc(center: c, start: a, end: d)\n}\n";
     let part = format!("component Bent() {{\n{path}{}{}}}\n", ring(3.0, 5.0), along("turn", "0, 1", "k"));
     let e = solved(&format!("{LEAD}{part}l := Bent()\nr := l mirrored(front)\n"));
-    is(props::volume(&exact(&e, "l.bar")), 16.0 * PI * 22.0 * PI / 2.0, "as written");
-    let [l, r] = ["l.bar", "r.bar"].map(|n| e.sketch.evaluated_solid(solid_named(&e, n), Report).unwrap());
-    assert!((r.volume() / l.volume() - 1.0).abs() < 1e-3, "drawn: {} and {}", r.volume(), l.volume());
-    let why = e.sketch.exact_solid(solid_named(&e, "r.bar")).map(|_| ()).unwrap_err().to_string();
-    assert!(why.contains("not reflected yet"), "{why}");
+    let [l, r] = ["l.bar", "r.bar"].map(|n| exact(&e, n));
+    for (b, what) in [(&l, "as written"), (&r, "reflected")] {
+        is(props::volume(b), 16.0 * PI * 22.0 * PI / 2.0, what);
+    }
+    let corners = |b: &Brep, s: f64| {
+        let mut c: Vec<[i64; 3]> = b.vertices().iter()
+            .map(|v| [v.p[0], s * v.p[1], v.p[2]].map(|x| (x * 1e6).round() as i64)).collect();
+        c.sort();
+        c
+    };
+    assert!(!corners(&l, 1.0).is_empty());
+    assert_eq!(corners(&l, -1.0), corners(&r, 1.0));
+    let [a, b] = [&l, &r].map(|b| {
+        let h = b.size(); // what the moments are in
+        let m = props::moments(b, [0.0; 3], h, std::array::from_fn(|i| i < 4));
+        [m[1], m[2], m[3]].map(|x| h * x / m[0])
+    });
+    assert!(a[1] > 1.0, "off the mirror: {a:?}");
+    assert!((a[0] - b[0]).abs() + (a[1] + b[1]).abs() + (a[2] - b[2]).abs() < 1e-7, "{a:?}, {b:?}");
 }
 
 /// A dimension of the section or of the path changed, or the section moved, and the solid is built
