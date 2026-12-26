@@ -216,6 +216,14 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   plane both share, and two edges between joined corners that run no farther
   apart than those were are one: a groove's round end drawn tangent to a
   pocket's side was refused at some turns.
+- A tapered worm whose flank's contact touches its crest edge within the
+  ring cuts its face gear: the contact is carried whole past the instant it
+  parts there, and handed over to its two halves where they stand apart. The
+  spiroid of 33 teeth was refused ("a piece of the contact within the blank's
+  reach is not followed over its life"), and so was one with a contact
+  closed on itself within the ring.
+- A line read against a B-spline sheet two of whose knots stand a rounding
+  apart is read: `Located`'s rays ran for ever on one.
 
 ## [0.44.0] - 2026-12-26
 
