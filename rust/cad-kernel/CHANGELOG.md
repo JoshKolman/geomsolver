@@ -234,6 +234,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A sector leaned across the line its blank's own wall starts at is patterned: its sides met that line
   at two heights, and it was refused ("a vertex of the far side is … from every near one turned"). A
   wall so parted inside a sector is one face of the whole, not a piece to each copy.
+- A solid with an edge that is one point in space and a bent curve in its face's
+  parameters is measured right: `props::volume`, and the area and moments,
+  left that curve out.
 
 ## [0.44.0] - 2026-12-26
 
