@@ -252,6 +252,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   instant is passed over, where it was taken for a patch of the envelope
   needing a sheet: a ring with a hole bored through it, rolled past a
   post, is cut.
+- An upright mill's smooth toolpath that comes back over itself is cut: an
+  arc whose end stands over its start (radius 4 by 270° under a mill of
+  radius 3), a path crossing its own way in, a loop run on past where it
+  began. They were refused as `Wrong`, or left to a slower road that ran out
+  of its budget, though the same moves cut one at a time.
 
 ## [0.44.0] - 2026-12-26
 
