@@ -2767,7 +2767,7 @@ std.stations.Twisted(st.n, twist: 90deg, reach: 10mm, s: s)` is the point `tw.t`
 then `sec := prof mapped(o -> st.n.origin, x -> tw.t) in st.n` carries every corner and edge of
 `prof` into `st.n` by the similarity taking `o` and `x` (the section's frame, `reach` apart) to the
 origin and `tw.t`. A `reach` that runs with `s` scales it; the edges keep their names (`sec.ab`), an
-arc or a circle its radius scaled (two pairs only), and `mirror: true` gives a handed pair's other
+arc or a circle its radius scaled (two pairs only), a spline its knots and weights, and `mirror: true` gives a handed pair's other
 hand, wound as its source (`lofts/tapered.sv`, `hub_motor/motor/cover.sv`). `Twisted` runs its total
 linearly, and given another fraction runs another law (`s: 3 * s^2 - 2 * s^3` eases it). A `when`
 cannot read `s` (it is made once); write a law in pieces with `min`, `max` or `abs`.

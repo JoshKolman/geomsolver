@@ -1484,7 +1484,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   definition's scope and spliced where it stood.  Each link's source is an alias `sec#src{k}`
   (the link's own scope, as a copy's `e` is); a corner of a face of corners is `sec.<name> :=
   point in n` held by `mapped`, and the image `face(sec.k0, …, -> close)`, whose minted runs name
-  the walls `close0`, … as the source's; an edge's start (`p1`, an arc's `start`) is `sec#q{k}`,
+  the walls `close0`, … as the source's; the end the walk comes to an edge by (`p1`, an arc's
+  `start`, or the other where the edge is drawn against the walk: `image::backward`, by the points
+  neighbours share by name) is `sec#q{k}`,
   a line `sec.<name> := line(sec#q{k}, sec#q{k+1})`, an arc about `sec#c{k}` (mapped from its
   centre) and a lone circle `sec.<name>` held by `CKind::MappedCircle` — each in `n`, each image
   point seeded `hint(at:)` its source, apart from the others (an arc's image at radius zero has
@@ -1492,11 +1494,15 @@ placement carries inside the blank; CLI test readers zero the offset.
   An arc's image is one row over its unknowns, as an arc held at both ends is.  So the walls
   keep the source's edge names (`body.ab`, `body.dome`).  `mirror: true` reverses the loop and
   each arc's ends, so the image winds as the source does; three pairs whose targets turn the
-  other way reflect with the loop as it is, every reader taking a line loop either way.  Under
-  three pairs an arc or a circle is E080 at the word naming it (an ellipse), as is a spline, a
-  curve and a face with holes (`face_walk`).  Printed as written (`print::write_stmt`).
+  other way reflect with the loop as it is, every reader taking a line loop either way.  A spline
+  is carried by its control points under any map (#1717): `sec.<name>` over `sec#q{k}`, the inner
+  ones `sec#k{k}.{i}`, each held where the source's (`#ctrl{i}`) goes, and `sec#q{k+1}`, its knots
+  and weights the source's own, so the image at `t` is the image of the source at `t`; the mirror
+  leaves it the way it ran, as a line.  Under three pairs an arc or a circle is E080 at the word
+  naming it (an ellipse), as is a curve under any and a face with holes (`face_walk`).  Printed as written (`print::write_stmt`).
   `tests/mapped.rs` is the gate (a face of corners and of edges with their wall names, an arc's
-  and a circle's radii, the mirror's winding, the refusals, the printer), with
+  and a circle's radii, a spline's points, knots, weights and area under each kind of map, an edge
+  drawn against the walk, the mirror's winding, the refusals, the printer), with
   `lofts/tapered.sv` and `lofts/twisted_duct.sv` (each section drawn once, at their closed forms)
   and `hub_motor`'s left cover, the right's profile mirrored in the mid-plane.
 - **The loft series** (`rust/examples/lofts/`, its README the reading order): one document per
