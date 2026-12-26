@@ -1256,7 +1256,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   last two) and **checked against a station solved between its last two** — the polynomials
   through the six must pass every edge of it within `EXACT` (1e-10) of the section's size, else
   the piece is cut (as the miss's sixth root says) — an end that will not solve read as its
-  limit, the last piece's nodes stopping `LIMIT_GAP` short.  Each edge is **numbers** (a line its
+  limit, the last piece's nodes stopping `LIMIT_GAP` short.  **An arc shrunk to a point at an end
+  that solves turns through the limit of its turns** (`limit_turns`): a point has none, and what
+  the solve leaves there, run into the polynomials, carried the arc's end off its neighbour's
+  (`loft_examples::walls_meet_along_their_rails_beside_an_arc_shrunk_to_a_point`).  Each edge is **numbers** (a line its
   ends; an arc its centre, its radius vectors to its start and a quarter turn on, and its signed
   sweep; a spline its poles and parameter span), and the recipe's `family` node carries them at
   every node (points about `Writer`'s origin, directions scaled), so the solid is a recipe node
