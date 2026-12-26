@@ -353,7 +353,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   drawing is supplied; the image of a sweep itself cuts nothing yet, refused by name
   (`cad::swept_cut`).  A face of an image is read off its source and is no operand.  Gates:
   `mirrored::a_solid_is_mirrored_by_name`, `mirrored::a_named_image_is_a_part_of_an_assembly`,
-  `mirrored::a_swept_bodys_image_is_its_build_reflected`.
+  `mirrored::a_swept_bodys_image_is_its_build_reflected`;
+  a loft's, `mirrored::a_mirrored_loft_is_its_reflection` (#1689).
   **A boolean takes its operands whole and gives back what it did not cut whole** (`csg.rs`,
   #313).  Each operand's polygons are clipped against the *other's* tree, never handed back as
   their own tree cut them (a ring's inner wall's planes cross its caps: 3,600 facets came back as
