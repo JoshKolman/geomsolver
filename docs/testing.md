@@ -199,8 +199,6 @@ A law held over the library's documents does the same: `spelling::`'s three read
 that are not heavy in the fast tier (`guarantees::sampled`), a few seconds each, and every one in the
 slow tier.  `guarantees::a_drag_let_go_is_kept_or_said_not_to_be` drags six points of each of them
 there, and every point in the slow tier.
-`dragged_parts::a_line_taken_out_leaves_a_drawing_that_drags` takes three lines in turn out of each
-of them there, and up to twenty-four of every document in the slow tier.
 
 **A gate the contract names stays in the fast tier.**  A rule in `docs/contract/` held by a test
 it names is held on every push; demoting that test would leave the rule unheld until the next
@@ -209,6 +207,10 @@ October 26, 2026 six were over ten seconds and stayed: `jacobians::` a solid's a
 body's deflection against their differences, `bodies::` every solid case's claims and
 references, `frames::a_tool_riding_its_frame_is_placed_and_swept_as_under_it` and
 `iterative::cg_over_the_corners_agrees_with_the_factor`.
+
+A document is held as somebody editing it leaves it, too:
+`dragged_parts::a_line_taken_out_leaves_a_drawing_that_drags` takes three lines in turn out of each
+of the sampled quarter, and up to twenty-four out of every document in the slow tier.
 
 Time a test alone (`--exact <name> --test-threads=1`) before deciding.  A module whose tests
 share a fixture shows each of them slow alone and quick in the suite (`envelope::paired`'s ten
