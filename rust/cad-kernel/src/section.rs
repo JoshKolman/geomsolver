@@ -129,6 +129,10 @@ fn untag(tag: u32) -> (Option<usize>,usize,usize) {
     ((((tag >> 16) & 0x3ff) as usize).checked_sub(1),((tag >> 10) & 0x3f) as usize,(tag & 0x3ff) as usize)
 }
 
+/// A cutter's face's part met by a half-plane: the step it lies along there, which part, and where it
+/// is split.
+struct Met { step: Step,part: usize,splits: Vec<f64> }
+
 impl Sectioned {
     /// **A cutter of revolutions read from its B-rep** (#721 F1d), not its recipe: every face of it
     /// a cylinder, cone, sphere, torus or revolution of a line or a circle about a line parallel to
@@ -363,71 +367,15 @@ impl Sectioned {
     /// where a loop is left open: a meridian there is met where none of these reads it.
     fn cut_section(&self,cut: &Cut,side: V) -> Result<Region,KernelError> {
         let close = 1e2*self.tol;
-        // each step, and the part it is of
-        let (mut steps,mut of): (Vec<Step>,Vec<usize>) = Default::default();
-        let mut splits: Vec<Vec<f64>> = Vec::new();
-        for (k,p) in cut.parts.iter().enumerate() {
-            let chart = p.line.map(|l| self.chart(l,side));
-            let mut met = vec![chart];
-            let mut at = vec![0.,1.];
-            if let Some(c) = chart {
-                let [least,own] = c.bounds();
-                if c.beta < 0. {
-                    met.push(Some(Chart {near:true,..c}));
-                    if let super::planar::Seg::Line {a,b} = p.seg {
-                        let r = 0.5*(a[0]+b[0]);
-                        if (a[0]-b[0]).abs() <= self.tol && r-least <= 2.*self.tol { continue }
-                    }
-                }
-                at.extend([least,own].iter().flat_map(|&r| standing(&p.seg,r)));
-            }
-            for chart in met {
-                steps.push(Step {seg:p.seg,chart,tag:edge_tag(0,k)});
-                of.push(k);
-                splits.push(at.clone());
-            }
-        }
-        let n = steps.len();
-        for i in 0..n { for j in i+1..n {
+        let mut met = self.part_steps(cut,side);
+        for i in 0..met.len() { for j in i+1..met.len() {
             // (a face's two meetings part where the chart's sides do, split at already)
-            if of[i] == of[j] { continue }
-            let (a,c) = super::planar::meets_steps(&steps[i],&steps[j],self.tol);
-            splits[i].extend(a);
-            splits[j].extend(c);
+            if met[i].part == met[j].part { continue }
+            let (a,c) = super::planar::meets_steps(&met[i].step,&met[j].step,self.tol);
+            met[i].splits.extend(a);
+            met[j].splits.extend(c);
         } }
-        let lift = |p: [f64;2]| add(self.origin,add(scale(side,p[0]),scale(self.axis,p[1])));
-        let mut kept: Vec<Step> = Vec::new();
-        for (i,mut ts) in splits.into_iter().enumerate() {
-            ts.sort_by(f64::total_cmp);
-            ts.dedup_by(|x,y| (*x-*y).abs() <= 1e-12);
-            // the stretches between meetings that lie on the face, each run of them one piece: a
-            // meeting where another face's curve only crosses this one's beyond its face splits
-            // nothing, as a Boolean's touch does not
-            let mut run: Option<[f64;2]> = None;
-            let first = kept.len();
-            for w in ts.windows(2) {
-                let (t0,t1) = (w[0],w[1]);
-                let on = t1-t0 > 1e-9 && {
-                    let mid = steps[i].point(0.5*(t0+t1));
-                    let reached = steps[i].chart.is_none_or(|c| steps[i].seg.point(0.5*(t0+t1))[0] >= c.bounds()[0]);
-                    reached && mid[0] >= -self.tol && cut.located.face_place(cut.parts[of[i]].face,lift(mid)) != crate::query::Place::Out
-                };
-                match (on,run) {
-                    (true,Some([a,_])) => run = Some([a,t1]),
-                    (true,None) => run = Some([t0,t1]),
-                    (false,_) if t1-t0 <= 1e-9 => {}
-                    (false,Some([a,b])) => { kept.push(steps[i].part(a,b)); run = None }
-                    (false,None) => {}
-                }
-            }
-            if let Some([a,b]) = run { kept.push(steps[i].part(a,b)) }
-            // (and a wall that leans, where it is grazed)
-            if let Some(c) = steps[i].chart.filter(|c| c.beta < 0.) {
-                let shallow = |p: &Step| [0.,0.5,1.].iter().all(|&t| p.seg.point(t)[0] <= c.bounds()[0]+self.tol);
-                while kept.len() > first && kept.last().is_some_and(shallow) { kept.pop(); }
-            }
-        }
-        kept.retain(|p| p.length() > self.tol);
+        let mut kept: Vec<Step> = met.into_iter().flat_map(|m| self.on_face(cut,m,side)).collect();
         // each loop begun at its first face about the section's own line, by the faces' order
         // (else its first face): where a recipe's Boolean began it, so a sheet's rows are laid as
         // they were
@@ -454,6 +402,92 @@ impl Sectioned {
             if let Some(k) = first { l.rotate_left(k) }
         }
         Ok(region)
+    }
+
+    /// The steps a B-rep cutter's faces' parts lie along in the half-plane toward `side`, each split
+    /// where its chart's sides part: a part about a line the half-plane passes one for each side it is
+    /// met on, one it only grazes none.
+    fn part_steps(&self,cut: &Cut,side: V) -> Vec<Met> {
+        let mut out = Vec::new();
+        for (part,p) in cut.parts.iter().enumerate() {
+            let chart = p.line.map(|l| self.chart(l,side));
+            let mut met = vec![chart];
+            let mut splits = vec![0.,1.];
+            if let Some(c) = chart {
+                let [least,own] = c.bounds();
+                if c.beta < 0. {
+                    met.push(Some(Chart {near:true,..c}));
+                    if let super::planar::Seg::Line {a,b} = p.seg {
+                        let r = 0.5*(a[0]+b[0]);
+                        if (a[0]-b[0]).abs() <= self.tol && r-least <= 2.*self.tol { continue }
+                    }
+                }
+                splits.extend([least,own].iter().flat_map(|&r| standing(&p.seg,r)));
+            }
+            out.extend(met.into_iter().map(|chart| Met {step:Step {seg:p.seg,chart,tag:edge_tag(0,part)},part,splits:splits.clone()}));
+        }
+        out
+    }
+
+    /// The pieces of a part's step, split at its `splits`, that lie on its face and are longer than the
+    /// tolerance.
+    fn on_face(&self,cut: &Cut,met: Met,side: V) -> Vec<Step> {
+        let Met {step,part,splits:mut ts} = met;
+        let lift = |p: [f64;2]| add(self.origin,add(scale(side,p[0]),scale(self.axis,p[1])));
+        let mut kept: Vec<Step> = Vec::new();
+        ts.sort_by(f64::total_cmp);
+        ts.dedup_by(|x,y| (*x-*y).abs() <= 1e-12);
+        // the stretches between meetings that lie on the face, each run of them one piece: a
+        // meeting where another face's curve only crosses this one's beyond its face splits
+        // nothing, as a Boolean's touch does not
+        let mut run: Option<[f64;2]> = None;
+        for w in ts.windows(2) {
+            let (t0,t1) = (w[0],w[1]);
+            let on = t1-t0 > 1e-9 && {
+                let mid = step.point(0.5*(t0+t1));
+                let reached = step.chart.is_none_or(|c| step.seg.point(0.5*(t0+t1))[0] >= c.bounds()[0]);
+                reached && mid[0] >= -self.tol && cut.located.face_place(cut.parts[part].face,lift(mid)) != crate::query::Place::Out
+            };
+            match (on,run) {
+                (true,Some([a,_])) => run = Some([a,t1]),
+                (true,None) => run = Some([t0,t1]),
+                (false,_) if t1-t0 <= 1e-9 => {}
+                (false,Some([a,b])) => { kept.push(step.part(a,b)); run = None }
+                (false,None) => {}
+            }
+        }
+        if let Some([a,b]) = run { kept.push(step.part(a,b)) }
+        // (and a wall that leans, where it is grazed)
+        if let Some(c) = step.chart.filter(|c| c.beta < 0.) {
+            let shallow = |p: &Step| [0.,0.5,1.].iter().all(|&t| p.seg.point(t)[0] <= c.bounds()[0]+self.tol);
+            while kept.last().is_some_and(shallow) { kept.pop(); }
+        }
+        kept.retain(|p| p.length() > self.tol);
+        kept
+    }
+
+    /// The one piece the face of `tag` has in the half-plane toward `side`, walked as its pieces at
+    /// the stations either side (`beside`) are: what `section` has there, the rest of the section
+    /// unread. None where the cutter is not read from its B-rep's faces, the face has not one piece
+    /// there, or the two beside are walked opposite ways or met on other sides of the face's line.
+    pub(crate) fn alone(&self,side: V,tag: u32,beside: [&Step;2]) -> Option<Step> {
+        let cut = self.cut.as_ref()?;
+        let i = tag as usize;
+        let whole = cut.parts.get(i)?.seg;
+        let near = |s: &Step| s.chart.is_some_and(|c| c.near);
+        let [back,b] = beside.map(|s| whole.param(s.seg.point(0.)) > whole.param(s.seg.point(1.)));
+        if back != b || near(beside[0]) != near(beside[1]) || beside.iter().any(|s| s.tag != tag) { return None }
+        let (own,others): (Vec<Met>,Vec<Met>) = self.part_steps(cut,side).into_iter().partition(|m| m.part == i);
+        let pieces: Vec<Step> = own.into_iter().flat_map(|mut m| {
+            for o in &others {
+                m.splits.extend(if m.part < o.part { super::planar::meets_steps(&m.step,&o.step,self.tol).0 }
+                    else { super::planar::meets_steps(&o.step,&m.step,self.tol).1 });
+            }
+            self.on_face(cut,m,side)
+        }).collect();
+        let &[step] = pieces.as_slice() else { return None };
+        if near(&step) != near(beside[0]) { return None }
+        Some(if back { step.reversed() } else { step })
     }
 
     /// The chart carrying the half-plane toward `side` of `line`'s `(r, z)` into this one's.

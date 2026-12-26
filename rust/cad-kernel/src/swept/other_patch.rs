@@ -53,7 +53,7 @@ impl Chart {
         rows.iter().map(|&row| {
             let t = self.time(station,row);
             let motion = tracer.chart.path.at(t)?;
-            let met = |f: f64| cutter.sample_along(&loops,self.tag,f).map(|x| carried(&x,motion,t,tracer.scale));
+            let met = |f: f64| cutter.sample_of(&loops,self.tag,f).map(|x| carried(&x,motion,t,tracer.scale));
             let expected = self.along[0]+self.along[1]*(station-self.middle)+self.along[2]*row;
             let read: Vec<_> = (0..=READ).map(|k| { let f = k as f64/READ as f64; (f,met(f)) }).collect();
             // of the steps the speed changes sign over, the nearest to where the contacts' plane says
