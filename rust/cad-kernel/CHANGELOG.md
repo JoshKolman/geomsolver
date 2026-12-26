@@ -197,6 +197,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A swept cut's sheet whose own edge dips into the blank is laid wider whether
   or not a contact is found past the dip. It was left as a slit in the blank,
   and the next sheet refused for two faces coinciding along an edge.
+- A swept cut's sheet whose margin leaps to another contact right beside the
+  blank is laid with its rows leaned clear of the leap, as one whose rows a
+  leap stops in the blank is: the fit ran through the leap and was refused as
+  folded.
 
 ## [0.44.0] - 2026-12-26
 

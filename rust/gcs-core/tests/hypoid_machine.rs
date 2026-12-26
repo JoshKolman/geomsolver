@@ -380,6 +380,23 @@ fn a_pinion_of_twelve_teeth_is_written_unasked() {
     export::stl(&e.sketch,body,&exact,None,&say).unwrap();
 }
 
+/// **A margin column that leaps beside the blank leans the rows** (#904 A1): the gear of the 13/27
+/// pair at a 2 mm module. The station past the blank's last ran 24 mm to another root on a row the
+/// blank held elsewhere, was kept as the only margin there, and folded the fitted sheet where the
+/// contacts are flat to a fifth of a degree a row, however the rows were placed.
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, about 40 s: the balance solved and the gear built")]
+fn a_gear_whose_margin_leaps_beside_the_blank_is_built() {
+    let e = fixtures::gear::read(&fixtures::gear::configure(&fixtures::gear::source(),
+        &[("pinion_teeth",13.),("gear_teeth",27.),("mean_module",2.),("offset",12.)]));
+    use gcs_core::brep::{export,sweep::Say};
+    let say = Say {stage:&|_| {},mark:&|_| {}};
+    let body = fixtures::solid(&e,"pair.gear.body");
+    let exact = export::exported(&e.sketch,body,None,None,&say).unwrap();
+    exact.solid.check(1e-5).unwrap();
+    export::stl(&e.sketch,body,&exact,None,&say).unwrap();
+}
+
 /// **A sheet whose edge dips into the blank is laid wider, though no contact is found past it** (#904
 /// A1): the gear of the 16/32 pair at a 1.5 mm module, its fitted sheet's edge 8 µm into the blank
 /// over 0.04 mm between two nodes of its grid. Left there it parted nothing: the cut was a slit in

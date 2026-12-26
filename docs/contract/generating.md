@@ -5483,8 +5483,14 @@ blank". The rows are then leaned (`Shear`: row `x` at station angle `a` is walk 
 keeps the nearest leap furthest outside the rows the blank holds once leaned, where that is further
 than none keeps it and at least a row and a half (`sheared`), up to `SHEARS` times; the columns are
 traced again over the leaned span, and every station a finer grid or a withheld contact asks for
-is read leaned alike (`Layout::station`, `Layout::at`, `Anchors` in row coordinates). Rows never
-pinned are not leaned, and their sheet is traced as it was; rows a widened margin once carried past
+is read leaned alike (`Layout::station`, `Layout::at`, `Anchors` in row coordinates). **They lean too
+where the margin column beside the blank's own is torn** (`torn`): it leaps on a row the blank holds
+elsewhere, no row is trimmed in the blank so none is pinned, and the column cannot be dropped, the
+sheet having no other outside the blank there. Kept, it ran 24 mm between two rows 0.15 mm apart
+beside it and folded the fit where the contacts are flat
+(`contact_trace::rows_a_torn_margin_would_leap_on_are_leaned_clear_of_it`;
+`hypoid_machine::a_gear_whose_margin_leaps_beside_the_blank_is_built`, slow). Rows neither pinned
+nor torn are not leaned, and their sheet is traced as it was; rows a widened margin once carried past
 their pin (the drive's gear relief, at its fourth margin) are leaned at the first instead. A leaned
 sheet is said so (`its rows leaned … to leave the blank before a leap`). A leap within the rows a
 column itself holds in the blank is no lean's to clear, and stays the chart contract's
