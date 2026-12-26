@@ -2378,11 +2378,12 @@ pub fn unbuilt_text(sk: &crate::model::Sketch, i: usize, u: &crate::solid::Unbui
     crate::vocab::public_words(&format!("`{}` is drawn from {from}, {u}", sk.solid_name(i)))
 }
 
-/// **A solid drawn without a round that cannot exist** (#961): what a picture of solid `i` says where
-/// it is drawn as the part without its refused rounds (`solid::without::refused`), since what a field
-/// would draw of one that cannot exist is no shape there is.
+/// **A solid drawn without a round that is refused** (#961): what a picture of solid `i` says where
+/// it is drawn as the part without its refused rounds (`solid::without::refused`), with why — one
+/// that cannot exist told from one not built yet, whose field would be no more than a look at it.
 pub fn without_text(sk: &crate::model::Sketch, i: usize, u: &crate::solid::Unbuilt) -> String {
-    crate::vocab::public_words(&format!("`{}` is drawn without a round or a chamfer that cannot exist, {u}", sk.solid_name(i)))
+    let what = if u.impossible { "a round or a chamfer that cannot exist" } else { "a round or a chamfer" };
+    crate::vocab::public_words(&format!("`{}` is drawn without {what}, {u}", sk.solid_name(i)))
 }
 
 /// **A solid measured off a mesh, said** (`--where`): one with no exact build (`unbuilt_text`) has
