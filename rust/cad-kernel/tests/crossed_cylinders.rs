@@ -269,3 +269,28 @@ fn cylinders_between_the_same_two_planes_meet_in_two_sections() {
         assert!(matches!(intersect(&a,&b,1e-8),Ssi::Traced));
     }
 }
+
+/// **Two cylinders of one radius whose axes cross are read so however far from the crossing they are
+/// placed, and however little they lean** (#931): two ellipses, every point of either on both. The feet
+/// of the axes' common normal were divided by `1 - cos²` of the lean, and at 0.1° the crossing 20 away
+/// was read as two points a nanometre apart.
+#[test]
+fn axes_crossing_at_a_tenth_of_a_degree_are_read_crossing() {
+    for deg in [1_f64,0.1,0.01] {
+        for (far,near) in [(20.,0.),(-300.,40.)] {
+            let (s,c) = deg.to_radians().sin_cos();
+            let a = Surface::Cylinder(Frame::new([40.-far,20.,-1.],[1.,0.,0.],[0.,0.,1.]),3.);
+            let b = Surface::Cylinder(Frame::new([40.+near*c,20.+near*s,-1.],[c,s,0.],[0.,0.,1.]),3.);
+            for (a,b) in [(&a,&b),(&b,&a)] {
+                let Ssi::Curves(met) = intersect(a,b,1.3e-7) else { panic!("{deg}°, {far}: not in closed form") };
+                assert_eq!(met.len(),2,"{deg}°, {far}");
+                for p in met.iter().flat_map(|c| (0..64).map(|i| c.point(std::f64::consts::TAU*i as f64/64.))) {
+                    let off = a.implicit(p).abs().max(b.implicit(p).abs());
+                    // (an ellipse as long as 3 / sin(θ / 2), read to rounding of its size)
+                    let size = cad_kernel::util::space::norm(p);
+                    assert!(off <= 1e-12*(1000.+size),"{deg}°, {far}: {p:?} is {off:e} off");
+                }
+            }
+        }
+    }
+}

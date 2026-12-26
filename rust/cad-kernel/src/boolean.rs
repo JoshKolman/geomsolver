@@ -1717,7 +1717,7 @@ fn arrange_phases<'a>(solids: &[&'a Brep],known: Option<&Known>,given: &[Given],
     // 5. each face split by what lies on it, traced in its parameters
     let osculating = arr.osculating();
     let pieces = arr.faces_split(&meetings,&split).map_err(|e| blamed(e,&osculating))?;
-    arr.off_shared(&meetings,&pieces,&mut split.out);
+    arr.off_shared(&meetings,&crossings,&pieces,&mut split);
     arr.say.arranged();
     // each edge a meeting laid, where no piece of an operand's own edge is merged into it (the
     // operands' edges are the first working edges)
@@ -3449,11 +3449,19 @@ impl<'a> Arrangement<'a> {
     /// (`classed`), and no meeting is laid between them, so an edge of the one bounds a piece of the
     /// other as it is. It stands off its own surface by its own gap, and off the other's by that and
     /// how far the two stand apart, which merging edges (step 4) never measures, there being one.
-    fn off_shared(&self,meetings: &Meetings,pieces: &[(Side,usize,Vec<Vec<Half>>)],out: &mut [WEdge]) {
+    /// **So with an edge laid along another solid's face** (`Crossings::along_face`, #931), as near it
+    /// and on another surface: the line a slide's wall leaves its tool's by, 4e-7 off the wall of the
+    /// slide before, turned from it by 0.03°.
+    fn off_shared(&self,meetings: &Meetings,crossings: &Crossings,pieces: &[(Side,usize,Vec<Vec<Half>>)],split: &mut Split) {
+        let Split {pieces_of,out,rep,..} = split;
         for (s,fi,piece) in pieces {
-            if !meetings.same_pairs.iter().any(|m| m.holds(*s,*fi).is_some()) { continue }
+            let one = meetings.same_pairs.iter().any(|m| m.holds(*s,*fi).is_some());
+            let laid: BTreeSet<u32> = crossings.along_face[*s][*fi].iter().flat_map(|&we| &pieces_of[we])
+                .map(|&(p,_)| rep[p as usize].0).collect();
+            if !one && laid.is_empty() { continue }
             let surface = &self.solids[*s].faces()[*fi].surface;
             for h in piece.iter().flatten() {
+                if !one && !laid.contains(&h.edge) { continue }
                 let w = &mut out[h.edge as usize];
                 let EdgeCurve::Curve(c) = &w.curve else { continue };
                 let within = w.gap+self.tol.on_curve();

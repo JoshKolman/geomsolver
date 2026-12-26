@@ -8,6 +8,13 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- Two moves of a mill a tenth of a degree apart are cut one after the other: a
+  ball-end mill turning that little between two level slides, and a flat end
+  mill fed that gently down and up again, were refused at 0.12° and under
+  ("pieces do not close").
+- An edge of one solid laid along a face of another states how far it stands
+  off that face. Where that was more than the tolerance the solid was built
+  and failed `Brep::check`.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

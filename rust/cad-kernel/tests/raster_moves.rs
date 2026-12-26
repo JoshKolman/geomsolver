@@ -120,7 +120,9 @@ fn a_slide_crossing_the_last_ones_wall_beside_its_corner_is_cut() {
 /// (#931): the ramp's end wall is the oblique cylinder the mill's rim makes, and it meets the plunge's
 /// round one in the rim and an ellipse. Searched for, that ellipse was never found at a ramp of 1°
 /// (refused, "asked 4000000 cells without settling", and as one path no answer in ten minutes) and
-/// took half a minute at 5°. Held to the closed form: the mill of radius `r`, `d` deep, down a slope
+/// took half a minute at 5°. At a tenth of a degree the wall is 6 across and 0.01 thick, and the ellipse
+/// was read inside the first ramp's end by the rim nearest it, on the wall's other leaf: refused move by
+/// move ("pieces do not close") up to 0.12°. Held to the closed form: the mill of radius `r`, `d` deep, down a slope
 /// `k` over `l` and up again, takes `d (4 r l + π r²) + k (2 r l² + π r² l)`.
 #[test]
 fn an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over() {
@@ -133,7 +135,7 @@ fn an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over() {
     };
     let blank = stock();
     let tol = tolerance(blank.size());
-    for (deg,apart) in [(5_f64,true),(1.,true),(0.1,false)] {
+    for deg in [5_f64,1.,0.1,0.01] {
         let k = deg.to_radians().tan();
         let tips = [[20.,20.,5.],[20.,20.,-d],[20.+l,20.,-d-k*l],[20.+2.*l,20.,-d],[20.+2.*l,20.,5.]];
         let want = 160000.-d*(4.*r*l+PI*r*r)-k*(2.*r*l*l+PI*r*r*l);
@@ -141,11 +143,33 @@ fn an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over() {
         whole.check(tol).unwrap();
         let v = volume(&whole);
         assert!((v-want).abs() <= 1e-9*want,"{deg}° at once: {v} against {want}");
-        if !apart { continue }
         let mut left = blank.clone();
         for w in tips.windows(2) { left = path_cut(&left,&flat(w[0]),w,tol); }
         left.check(tol).unwrap();
         let v = volume(&left);
         assert!((v-want).abs() <= 1e-9*want,"{deg}° move by move: {v} against {want}");
+    }
+}
+
+/// **Two slides of a ball-end mill turning a tenth of a degree or less, cut one after another, are the
+/// path cut at once** (#931). Their half cylinders, of one radius with axes crossing at the corner,
+/// meet in two ellipses; the crossing was read with ten digits lost to the lean, the axes stood apart
+/// by more than so shallow a lean allows, and the pair was traced, along a meeting nothing marches:
+/// refused at 0.12° and under ("pieces do not close", and at 0.02° a wrong solid caught). At 0.03° the
+/// line the second wall leaves its tool's by stands 4e-7 off the first wall and is laid on it, three
+/// tolerances off, and the edge says so.
+#[test]
+fn a_ball_mill_turning_a_tenth_of_a_degree_is_cut_move_by_move() {
+    let blank = stock();
+    let tol = tolerance(blank.size());
+    for deg in [0.12_f64,0.1,0.03,0.02] {
+        let (s,c) = deg.to_radians().sin_cos();
+        let tips = [[20.,20.,5.],[20.,20.,-4.],[40.,20.,-4.],[40.+15.*c,20.+15.*s,-4.]];
+        let whole = run(&blank,&tips,tol);
+        let mut left = blank.clone();
+        for w in tips.windows(2) { left = run(&left,w,tol); }
+        left.check(tol).unwrap();
+        let (v,want) = (volume(&left),volume(&whole));
+        assert!((v-want).abs() <= 1e-9*want,"{deg}°: {v} move by move, {want} at once");
     }
 }
