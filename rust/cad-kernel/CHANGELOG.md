@@ -187,6 +187,16 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   another (a pin's foot, or a hole's mouth, just reaching a wall's rounded
   corner and running over its rounded rim) is rounded: it was refused as larger
   than the faces round it can hold.
+- A pattern's sector is meshed as any solid is where a facet beside one of its
+  edges faces against its surface, or an edge's chord sags across a face: the
+  chord is halved, on both the sector's sides where it is on one. It was left
+  as first sampled, and `Mesh::turned` counted the facets, once a copy.
+- A swept cut's sheet held to a tolerance is refined past the fourth time while
+  each round at least halves the contacts it misses: one a contact and 0.13 µm
+  from its bar was refused.
+- A swept cut's sheet whose own edge dips into the blank is laid wider whether
+  or not a contact is found past the dip. It was left as a slit in the blank,
+  and the next sheet refused for two faces coinciding along an edge.
 
 ## [0.44.0] - 2026-12-26
 
