@@ -4,7 +4,7 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.379] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
+**[0.382] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
 theorems of `n := 0`: a claim's strict comparison was read as its closed one, `>=` and `<=`. Two
 sides within 1e-9 of each other are one number, as before, and `<`, `>` and `!=` do not hold of
 them, of values or of measurements: `claim n > 0` is refuted there, and `not (teeth < 12)` holds of

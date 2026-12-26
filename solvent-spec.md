@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.379 — December 2026**
+**Specification, Draft 0.382 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -3405,7 +3405,7 @@ component's body once for each instance, over that instance's numbers — and th
 collapses: a claim over values is a **theorem** where it holds and **violated** where it does not,
 never *consuming*. It holds within rounding: each comparison is kept to 10⁻⁹ of the larger side,
 so `claim torque == 0.0864Nm` is a theorem of `torque := 0.006Nm * 16 * 0.9`. Two sides that near
-are one number, of which `<`, `>` and `!=` do not hold. **[0.379]** It MUST NOT read an
+are one number, of which `<`, `>` and `!=` do not hold. **[0.382]** It MUST NOT read an
 unknown of the drawing, nor a value written over one (**E040**): what the solve gives is claimed
 by a relation. A name that is no number in scope is **E101** and two dimensions compared
 **E103**, as in a `when`. It compiles nothing, so it acts no more than any claim does; it is not
