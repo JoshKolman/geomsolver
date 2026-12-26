@@ -933,6 +933,17 @@ placement carries inside the blank; CLI test readers zero the offset.
   **The outside corner** (`near_corner`, `far_corner`) is where the finished sizes are given from: to
   90° where the outside faces meet, and past it the bend's farthest reach.  That is this library's
   rule, stated and not cited.  `tests/bent_sheet.rs` is the gate.
+- **A rib pressed into sheet keeps the sheet's thickness** (#1581, [0.389], `std.sheet`'s `Bead` and
+  `Gusset`): every radius on one face is `of.t` more on the other, about one centre.  Pressing
+  stretches the sheet, so there is no exact flat pattern: with `bent: 0` a rib adds nothing, and its
+  line or its point says where it goes.  **A gusset's depth is from the sharp corner the two inside
+  faces would meet in, square to its sloping face**, so it reads one way at any angle of bend, and the
+  gusset is given its bend by an interface a `Bend` satisfies (`Elbow`).  **What cannot be pressed is
+  claimed, and the claim fails**: numbers that make no rib, over the values (no flat between a
+  gusset's rounds, a slope the bend's own round is in the way of, a foot rounder than the bend, a
+  crest its rounds cannot reach), and sheet that is not whole all round the foot (`missing`,
+  `off_sheet`).  A strict comparison in a claim is judged as its closed one, so a number that may not
+  be nothing is claimed to be 0.01 mm.  `tests/pressed_sheet.rs` is the gate.
 - **A mesh is welded, and grouped by face** (`mesh.rs`).
   **Welding** is a T-junction fix and not a vertex merge: `weld` puts the vertices lying on an
   edge's interior into it.  A hash **cell** is sized to the object (`scale / 128`) while the

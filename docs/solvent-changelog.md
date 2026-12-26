@@ -4,6 +4,16 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
+punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or
+with `down: 1` down, and `std.sheet.Gusset(one.body, one, at: p, depth: 8mm, width: 8mm, punch: 1mm,
+die: 1mm, of: steel)` a rib across the inside of the bend `one`, at `p` of its fold, `depth` measured
+from the sharp inside corner square to its sloping face. `body` is all of the blank with it pressed
+in, and with `bent: 0` the blank as it is. The sheet keeps its own thickness. Each claims what it
+needs: whole sheet all round it, and numbers that can be pressed. A bead is straight and on flat
+sheet; one that turns, crosses another or runs through a bend is not in the library yet. No syntax
+is added.
+
 **[0.378] A sweep may be swept** (#1548). `solid({ p | some t in (a, b): p in x at(under: m) t })` takes
 for `x` a solid that is itself such a sweep, or a body with one among its terms: a pin moved along
 one way and that along another is the pocket it clears, and an arm's forearm turned about its elbow

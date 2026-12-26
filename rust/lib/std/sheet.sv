@@ -28,6 +28,9 @@
 // and a flange that passes through the rest of the part (`clash`), even on the way: what one bend
 // makes the next is given.
 //
+// **Ribs pressed into it** (#1581): a `Bead` along a line of flat sheet, a `Gusset` across the inside
+// of a bend.  The sheet keeps its thickness, and with `bent: 0` neither adds anything.
+//
 // Closed form, a strip `w` wide bent through `a`: the bend holds `a ((r + t)² − r²) w / 2`, and it
 // takes `a (r + k t)` of the blank's length, half to each side of its line.
 use std
@@ -252,6 +255,9 @@ component Bend(blank: solid, fold: line, left: line, right: line, angle: Angle,
 // (die + t)^3 + die^3) / 3 + w a ((die + t)^2 - die^2) / 2)`.
 component Bead(blank: solid, rib: line, depth: Length, punch: Length, die: Length,
                of: Stock, down: Int = 0, bent: Int = 1) {
+  // rounds to press it with, and a crest no higher than they stand square one over the other
+  claim punch >= 0.01mm and die >= 0.01mm and down >= 0 and down <= 1
+  claim depth >= 0.01mm and depth <= punch + die + of.t
   in rib.p1.plane {
     q := point hint(at: rib.p1, toward: rib.p2, by: 0.5)
     construction out := line(rib.p1, q)
@@ -378,6 +384,13 @@ interface Elbow {
 //                           punch: 1mm, die: 1mm, of: steel)
 component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Length,
                  punch: Length, die: Length, of: Stock, side: Angle = 0deg, bent: Int = 1) {
+  claim punch >= 0.01mm and die >= 0.01mm and side >= 0deg and side <= 60deg
+  // its foot goes round the bend, so it is the tighter of the two
+  claim die <= 0.9 * on.r
+  // the sloping face keeps a flat between the rib's two rounds, and meets each flange past the bend
+  claim width - 2 * (punch + of.t) * tan(45deg - side / 2) >= 0.01mm
+  least := on.r * tan(on.angle / 2) * sin(on.angle / 2) + 0.01mm
+  claim depth >= least
   low := if(on.down == 1, of.t, 0mm)            // how far the inside face is behind the drawn one
   // the bend cut across where it begins: u the way it leaves the fold, v off its inside face
   across := plane(u: on.out, v: hint(dir: on.axle, turn: 90deg, about: on.out))
@@ -426,6 +439,32 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     j level(across.v) h1
     behind parallel slant
     m distance(of.t, side: left) behind
+    // the sheet the rib stands on, `die` past its foot at each end
+    e0 := point hint((-2 * depth - die, low))
+    e1 := point hint((-2 * depth - die, low - of.t))
+    e2 := point hint((0, low - of.t))
+    e3 := point hint((on.r + of.t, low + on.r))
+    e4 := point hint((depth + of.t, 2 * depth + die))
+    e5 := point hint((depth, 2 * depth + die))
+    s level(across.v) e0
+    g1 distance(-die, along: across.u) e0
+    e0 level(across.u) e1
+    j level(across.v) e1
+    s level(across.u) e2
+    j level(across.v) e2
+    f level(far) e3
+    e5 coincident far
+    g2 distance(die, along: far) e5
+    e5 level(far) e4
+    e4 coincident out_far
+    round_out := arc(center: c, start: e2, end: e3)
+    l0 := line(s, e0)
+    l1 := line(e0, e1)
+    l2 := line(e1, e2)
+    l3 := line(e3, e4)
+    l4 := line(e4, e5)
+    l5 := line(e5, f)
+    stood := face(l0, l1, l2, round_out, l3, l4, l5, round_in)
   }
   // square to the sloping face: the rib's own section, u from the corner to that face, v along the
   // fold.  Its width is the sloping face's, corner to corner, and `side` how far its sides lean out
@@ -469,6 +508,21 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     a1 distance(-of.t, along: square_to.u) b1
     br parallel ar
     a2 distance(of.t, side: right) br
+    // and all it needs of the sheet, `die` past it on every side
+    o0 := point hint((-2 * depth, -width / 2 - die))
+    o1 := point hint((depth + die, -width / 2 - die))
+    o2 := point hint((depth + die, width / 2 + die))
+    o3 := point hint((-2 * depth, width / 2 + die))
+    ol := line(o0, o1)
+    og := line(o2, o3)
+    a0 level(square_to.u) o0
+    o0 level(square_to.u) o3
+    n distance(depth + die, along: square_to.u) o1
+    o1 level(square_to.u) o2
+    ol parallel al
+    a1 distance(die, side: left) ol
+    og parallel ar
+    a2 distance(die, side: left) og
   }
   construction rib := solid({ p |
     p in std.solids.Through(face(outside))
@@ -478,7 +532,14 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     p in std.solids.Through(face(inside))
     p in std.solids.Through(face(h1, h2, j, -> close))
   })
-  when bent == 1 {
+  construction stands := solid({ p |
+    p in std.solids.Through(face(o0, o1, o2, o3, -> close))
+    p in std.solids.Through(stood)
+  })
+  when bent == 1 and depth >= least {
+    construction off_sheet := solid(stands)
+    blank cut off_sheet
+    claim volume(<= 0.001 * 1mm^3) off_sheet    // whole sheet, all the way round its foot
     here := solid(rib)
     gone := solid(hole)
     construction whole := solid(blank)
@@ -487,5 +548,5 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     body := solid(whole)
     gone cut body
   }
-  when bent == 0 { body := solid(blank) }
+  when bent == 0 or depth < least { body := solid(blank) }
 }
