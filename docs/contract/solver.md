@@ -292,6 +292,15 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   (`half_turn::a_double_root_beside_parts_it_does_not_reach`).
   A double root's singular value is as small as a real freedom's, so a candidate is recognised
   only by trying it.
+  **Nor is a double root a surplus** (#1723): its rows depend at that pose alone, and a drawing with
+  an equation said twice elsewhere named them all with it.  A repeat is an identity, which holds as
+  the drawing moves, so its combination of rows has no second derivative along a motion the screen
+  blocked; the one that blocks it has (`numeric::Bent`, asked only where one is blocked).  And a row
+  takes part in a dependency by more than its null space is known to (`numeric::known`: rounding over
+  the least singular value kept), so a linkage a hair off its toggle, which the screen does not see,
+  names none either.  A constraint is implied whole by all its rows, those a dependency is nothing
+  on too, read whole or part by part (`half_turn::a_toggle_beside_a_repeated_equation_is_no_surplus`,
+  `…::a_linkage_a_hair_off_its_toggle_is_no_surplus`).
   **A linkage may move by its numbers** (#67, `diagnose/mobile.rs`): three equal parallel cranks on
   one coupler count to nothing free and move, their rows dependent at every pose of the motion
   because of what the dimensions measure.  The Jacobian reads that as it reads a surplus, a
