@@ -836,7 +836,15 @@ with a negative inside. **The rest is walked to from the ends, not only sought f
 beside the centre `M` bends about its steps creep, and it finds none. Both were read as an end the
 nearest of the rest, and a point nearer the rest than `E` as nearer `E`: a fill's piece, by the
 field, went on past its end into the next one's. Gate:
-`round_onto_round::a_point_nearer_the_meeting_past_the_creases_end_is_not_the_creases`.
+`round_onto_round::a_point_nearer_the_meeting_past_the_creases_end_is_not_the_creases`. **Where `M`
+leaves the cut past an end and comes back within it, that stretch is the rest's too** (#1731,
+`conditions::stretches`): `M` is followed once from each end of `E`'s run, up to another end or four
+times the body's size, and the points of each stretch kept, its nearest refined from the nearest of
+them (`Stretch`). Only a search from `p` found it before: near the axis of a post under a tilted lid,
+two points of the lid's rim are as near as each other, the search found the stretch from one point
+and not from the next, and the round read there jumped by a quarter, leaving blades a hundredth
+thick no mesh closed on. Gate: `refused_look::a_meeting_that_comes_back_within_its_cut_is_read_there`;
+in the slow tier `refused_look::a_meeting_that_comes_back_within_its_cut_leaves_a_body_that_meshes`.
 `ends` is `max σ·side` over the faces at each end of the run (σ the side it runs on), a face
 carrying the run on none: one going on tangent from one of the run's faces across a seam
 (`BodyFaces::tangent_at`) that meets another of them, or a face one goes on into across a seam (a
