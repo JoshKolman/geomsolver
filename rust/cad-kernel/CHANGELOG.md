@@ -15,6 +15,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - `swept::subtraction::Found::cutters` builds a planar sweep's cutters, and two
   slabs' cutters meet in one curve: each fitted the rim they share for itself,
   and the two stood up to the fit's bar (1e-4 mm) off each other.
+- A drafted tool's side that is a cone is cut as the cone where the blank's
+  edge trims it too, not only where it goes all the way round: fitted there,
+  it crossed a rim of the blank it ran along, and the cut was refused.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

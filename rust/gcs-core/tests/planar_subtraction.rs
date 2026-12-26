@@ -950,23 +950,27 @@ fn sectored(corners: &[[f64; 2]], roll: &str) -> String {
     src.replace("(0deg, 540deg)", roll).replace(rim, &format!("{rim}{drawn}")).replace("face(rim)", "sect")
 }
 
-/// **A leaning foot along a rim the blank trims is refused by name** (#880, not cured): the hub of
+/// **A leaning foot along a rim the blank trims keeps it** (#880): the hub of
 /// `a_foot_that_sweeps_along_the_rim_keeps_it` clear of a sector of the wheel at both ends of its
-/// roll.  The box about the blank cuts the foot's arcs at another angle at each height, so the slab
-/// is no cone from one angle to another and is fitted, and the fit crosses the rim it runs along.
-/// Under a straight side the rim is an arc, and the sector is a third of the wheel.  Cured, the
-/// chamfers' want is a third of the wheel's there: hold this test to that volume.
+/// roll.  The box about the blank cuts the foot's arcs at another angle at each height; each runs on
+/// past the box to one angle, and the slab is the cone it is.  Fitted from cut to cut, it crossed the
+/// rim it runs along and was refused.  The sector is a third of the wheel, and so is what is left.
 #[test]
-fn a_leaning_foot_along_a_trimmed_rim_is_refused_by_name() {
-    let roll = "(90deg, 450deg)";
-    let v = cut(&sectored(&[[0., -7.], [10., -7.], [10., 0.], [0., 0.]], roll), None);
-    let want = PI * 1600. * 6. / 3.;
-    assert!((v - want).abs() < 1e-9 * want, "{v} against {want}");
-    let two = [[0., -7.], [10., -7.], [11.5, -6.5], [12., -5.5], [12., 0.], [0., 0.]];
-    let (e, wheel) = solved_body(&sectored(&two, roll), "wheel");
-    match export::exact(&e.sketch, wheel, None, None, &say()) {
-        Err(r) => assert!(r.message.contains("a plane's pieces do not close"), "{}", r.message),
-        Ok(x) => panic!("built, {} faces of volume {}: hold it to a third of the wheel's", x.solid.faces().len(), props::volume(&x.solid)),
+fn a_leaning_foot_along_a_trimmed_rim_keeps_it() {
+    let disc = |r: f64, h: f64| PI * r * r * h;
+    let frustum = |a: f64, b: f64, h: f64| PI * h * (a * a + a * b + b * b) / 3.;
+    let none: &[[f64; 2]] = &[[0., -7.], [10., -7.], [10., 0.], [0., 0.]];
+    let one: &[[f64; 2]] = &[[0., -7.], [10., -7.], [12., -5.], [12., 0.], [0., 0.]];
+    let two: &[[f64; 2]] = &[[0., -7.], [10., -7.], [11.5, -6.5], [12., -5.5], [12., 0.], [0., 0.]];
+    // the faces: the top and the foot, the sector's two flat sides, the blank's rim, and the foot's sides
+    for (what, corners, want, faces) in [
+        ("no chamfer", none, disc(40., 6.), 6),
+        ("one chamfer", one, disc(40., 1.) + frustum(40., 38., 2.) + disc(38., 3.), 7),
+        ("two chamfers", two, disc(40., 1.) + frustum(40., 38.5, 0.5) + frustum(38.5, 38., 1.) + disc(38., 3.5), 8),
+    ] {
+        let (v, n) = cut_faces(&sectored(corners, "(90deg, 450deg)"), "wheel", None);
+        assert!((v - want / 3.).abs() < 1e-9 * want, "{what}: {v} against {}", want / 3.);
+        assert_eq!(n, faces, "{what}");
     }
 }
 
