@@ -6,7 +6,8 @@ import type { Point, Sketch } from './model.js';
 import { core, lastError, takeJson, takeStr, withStr } from './wasm.js';
 
 /** A parameter the drawing declares (`param t: Angle over (0deg, 360deg)`): its ends in the units
- *  a person reads (degrees for an angle) and as read. */
+ *  a person reads (degrees for an angle) and as read, and whether the drawing itself reads it —
+ *  not when only a solid is built over it (`follow::runs`). */
 export interface Parameter {
   name: string;
   dim: string;
@@ -14,6 +15,7 @@ export interface Parameter {
   to: number;
   fromText: string;
   toText: string;
+  read: boolean;
 }
 
 /** Where the march stopped short of the interval's end, and what is there. */
