@@ -8,9 +8,10 @@ keep the spellings of their day.
 for `x` a solid that is itself such a sweep, or a body with one among its terms: a pin moved along
 one way and that along another is the pocket it clears, and an arm's forearm turned about its elbow
 and that about its shoulder is all the space the arm reaches. It was E080. No new spelling. Three
-sweeps deep at most. It is read from its field, as any sweep no exact build is made of is: its
-volume and size are off a mesh and said to be, a claim about it is judged, and a STEP file of it, or
-of a body it cuts, is refused by name.
+sweeps deep at most. A sweep of a sweep is built exactly where the kernel builds each of the
+two. A sweep of a body with a sweep in it is read from its field: its volume and size are off a mesh
+and said to be, a claim about it is judged, and a STEP file of it, or of a body it cuts, is refused
+by name.
 
 **[0.373] A line handed over is itself, whatever it is called.** A line or an axis the drawing names
 `right`, `left`, `up`, `down`, `u`, `v` or `n`, given to a component, a set or a relation word that

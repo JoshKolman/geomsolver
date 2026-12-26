@@ -273,17 +273,68 @@ fn a_volume_off_a_search_not_proven_says_so() {
     assert_eq!((of("pocket").as_deref(),of("part").as_deref()),(Some("pocket"),Some("pocket")));
 }
 
-/// The exact kernel builds neither the body it is cut from nor it alone, saying of both which sweep
-/// is of which: what the page says of a solid it does not draw.
+/// Solid `name` built exactly, its boundary checked: its faces and volume.
+fn built(e: &program::Elaborated,name: &str) -> (usize,f64) {
+    let i = e.map.ent_named(name).unwrap().i();
+    let b = crate::common::saying(|say| export::exact(&e.sketch,i,None,None,say)).0.unwrap_or_else(|r| panic!("`{name}`: {}",r.message));
+    b.solid.check(1e-8*b.solid.size()).unwrap_or_else(|k| panic!("`{name}`: {}",k.msg));
+    (b.solid.faces().len(),gcs_core::brep::props::volume(&b.solid))
+}
+
+/// **A sweep of a sweep is built exactly**, its tool the inner sweep's own solid: the pocket to its
+/// closed form, and the plate it is cut from, 60 by 40 by 6, less it.
 #[test]
-fn an_exact_build_of_a_sweep_of_a_sweep_is_refused_by_name() {
+fn a_sweep_of_a_sweep_is_built_to_its_closed_form() {
     let e = read(&format!("{POCKET}{PLATE}"));
-    for name in ["part","pocket"] {
-        let i = e.map.ent_named(name).unwrap().i();
-        let said = match crate::common::saying(|say| export::exact(&e.sketch,i,None,None,say)).0 {
-            Ok(_) => panic!("`{name}` built"),
-            Err(e) => e.message,
-        };
-        assert!(said.contains("`pocket` sweeps `row`, itself a sweep"),"{said}");
-    }
+    let near = |got: f64,want: f64| assert!((got-want).abs() < 1e-9*want,"{got} against {want}");
+    near(built(&e,"pocket").1,pocket_volume());
+    near(built(&e,"part").1,60.*40.*6.-pocket_volume());
+}
+
+/// **What the arm reaches, built exactly**, is its poses' reach: on each circle about the shoulder
+/// the stretches the inner sweep stands on, each run on by the shoulder's quarter turn, summed over
+/// the circles with no code of the kernel's (the forearm's poses are read off `forearm`, at the
+/// elbow's angle nearest the point's own, or either end).
+#[test]
+fn an_arms_reach_is_built_exactly() {
+    let e = read(ARM);
+    let (faces,volume) = built(&e,"both");
+    assert_eq!(faces,20);
+    // within the bar turned `t` about the elbow: `p` turned back is within 55..105 by -5..5
+    let inner = |x: f64,y: f64| {
+        let (u,rho,phi) = (x-60.,(x-60.).dhypot(y),y.datan2(x-60.));
+        let at = |t: f64| { let (s,c) = t.dsin_cos(); let (a,b) = (c*u+s*y,c*y-s*u); a >= -5. && a <= 45. && b.abs() <= 5. };
+        // the turns that lay the point on the bar's middle, on a side or on an end, and the ends
+        let side = (5./rho.max(5.)).dasin();
+        let end = |d: f64| if rho > d { (d/rho).dacos() } else { 0. };
+        let most = PI/3.;
+        [0.,side,-side,end(45.),-end(45.),PI-end(5.),end(5.)-PI,PI-side,side-PI].iter().flat_map(|a| [phi-a,phi-a-2.*PI,phi-a+2.*PI])
+            .map(|t| t*(1.-1e-12)).chain([most,-most]).any(|t| t.abs() <= most && at(t))
+    };
+    let (rings,steps) = (1000,20000);
+    let area: f64 = par::indices(rings,|k| {
+        let (r,w) = ((k as f64+0.5)*106./rings as f64,2.*PI/steps as f64);
+        let on: Vec<bool> = (0..steps).map(|j| { let (s,c) = ((j as f64+0.5)*w).dsin_cos(); inner(r*c,r*s) }).collect();
+        // a step is held where one no more than a quarter turn behind it is on
+        let mut since = steps;
+        let mut held = 0;
+        for j in 0..2*steps {
+            since = if on[j%steps] { 0 } else { since+1 };
+            if j >= steps && since <= steps/4 { held += 1 }
+        }
+        r*held as f64*w*106./rings as f64
+    }).into_iter().sum();
+    assert!((volume-4.*area).abs() < 1e-3*volume,"{volume} against {}",4.*area);
+}
+
+/// A body with a sweep among its terms is no tool the exact kernel sweeps yet, and is refused by name.
+#[test]
+fn an_exact_sweep_of_a_body_with_a_sweep_in_it_is_refused_by_name() {
+    let e = read(&format!("{POCKET}{PLATE}"));
+    let i = e.map.ent_named("wide").unwrap().i();
+    let said = match crate::common::saying(|say| export::exact(&e.sketch,i,None,None,say)).0 {
+        Ok(_) => panic!("`wide` built"),
+        Err(e) => e.message,
+    };
+    assert!(said.contains("`wide` sweeps `tee`, a body with a sweep in it"),"{said}");
 }

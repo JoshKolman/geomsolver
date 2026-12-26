@@ -243,9 +243,13 @@ by name.
 - The inner sweep keeps no floor table (`cube_of`): a cube is sixty-four searches of it, and a
   mesher's distance field asks each point once.
 - It is costly: the pocket, 40 by 20, is drawn in 40 s, where its one-way sweep takes one.
-- **The exact kernel builds none, so the page draws none** (it draws exact builds alone, #671), nor
-  a body it cuts: a picture, an STL, a volume and a claim are `solventc`'s, off the field.  The
-  refusal names what is missing, which sweep is of which (`cad::swept_twice`), wherever it is met.
+- **The exact kernel builds a sweep of a sweep** (`cad::tool_chain`): its recipe is the outer's node
+  over the inner's over the tool's, each built by the kernel's door as the next one's tool, so the
+  page draws it and a body it cuts, and a STEP file holds them
+  (`a_sweep_of_a_sweep_is_built_to_its_closed_form`, `an_arms_reach_is_built_exactly`). **A body with
+  a sweep among its terms is no such tool yet**: it is refused by name wherever it is met
+  (`cad::swept_twice`), and a picture, an STL, a volume and a claim of its sweep are `solventc`'s,
+  off the field.
 - **A number resting on a search not proven says so**: `solid::unproven_sweep` finds the sweep whose
   roll is left at its basins' searches (a tool that is a sweep, a region, a paced motion: above), and
   `--where`'s note of a volume read off a mesh names it (`report::off_a_mesh_text`,
