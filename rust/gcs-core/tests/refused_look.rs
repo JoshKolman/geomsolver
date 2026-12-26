@@ -522,9 +522,9 @@ fn a_meeting_that_comes_back_within_its_cut_is_read_there() {
 #[cfg_attr(not(feature = "slow"), ignore = "slow tier, a body meshed from a field that searches: make test-slow")]
 fn a_meeting_that_comes_back_within_its_cut_leaves_a_body_that_meshes() {
     let e = solved(TILTED);
-    let solid = e.sketch.evaluated_solid(ent(&e, "drum").i(), ApproximationPolicy::Mesh).unwrap();
-    assert!(solid.unbuilt().is_some());
-    let surface = solid.mesh();
+    let i = ent(&e, "drum").i();
+    assert!(e.sketch.field_meshed_ahead(i).is_some());
+    let surface = FieldMesher::new(&e.sketch, i).unwrap().finish().unwrap();
     let mut edges = std::collections::BTreeMap::new();
     for t in &surface.triangles {
         for k in 0..3 { *edges.entry((t[k], t[(k + 1) % 3])).or_insert(0) += 1; }
