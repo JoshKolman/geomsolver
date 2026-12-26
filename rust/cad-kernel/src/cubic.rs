@@ -353,6 +353,16 @@ pub fn fit_sampled(sweep: &dyn Fn(f64,f64,usize) -> Vec<(f64,f64)>,(a,b): (f64,f
     fit_held(sweep,(a,b),ends,tol,tol)
 }
 
+/// `fit_sampled`'s fit of `from` spans or more, doubled from there: one stretch fitted twice from the
+/// same count is one curve.
+pub(crate) fn fit_from(from: usize,sweep: &dyn Fn(f64,f64,usize) -> Vec<(f64,f64)>,(a,b): (f64,f64),ends: Option<((f64,f64),(f64,f64))>,tol: f64)
+    -> Option<(Vec<(f64,f64)>,Vec<f64>,f64)> {
+    fit_doubled(from,sweep,(a,b),ends,tol,tol)
+}
+
+/// The spans a fit is doubled from.
+pub(crate) const FIRST_SPANS: usize = 8;
+
 /// The most spans a fit is doubled to for the sake of `held` alone (`fit_held`): past it the fit
 /// in hand within `tol` stands.
 pub const HELD_SPANS: usize = 512;
@@ -365,9 +375,15 @@ pub const HELD_SPANS: usize = 512;
 /// `HELD_SPANS` — so long as it is within `tol`.  `None` as `fit_sampled`'s: no fit within `tol`.
 pub fn fit_held(sweep: &dyn Fn(f64,f64,usize) -> Vec<(f64,f64)>,(a,b): (f64,f64),ends: Option<((f64,f64),(f64,f64))>,
     held: f64,tol: f64) -> Option<(Vec<(f64,f64)>,Vec<f64>,f64)> {
+    fit_doubled(FIRST_SPANS,sweep,(a,b),ends,held,tol)
+}
+
+/// `fit_held`, its spans doubled from `from`.
+fn fit_doubled(from: usize,sweep: &dyn Fn(f64,f64,usize) -> Vec<(f64,f64)>,(a,b): (f64,f64),ends: Option<((f64,f64),(f64,f64))>,
+    held: f64,tol: f64) -> Option<(Vec<(f64,f64)>,Vec<f64>,f64)> {
     use crate::nurbs::BSpline;
     let (lo,hi) = (a.min(b),a.max(b));
-    let mut n = 8;
+    let mut n = from;
     // the nearest fit met within `tol`, and the error of the fit before this one
     let mut nearest: Option<(Vec<(f64,f64)>,Vec<f64>,f64)> = None;
     let mut before = f64::INFINITY;
