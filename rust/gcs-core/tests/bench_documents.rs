@@ -2,7 +2,7 @@
 //! run by hand, so a document in it that the language had moved on from was found by whoever next
 //! timed something: its run of bites went on saying `solid(…, from:, to:)` after that was refused.
 #[path = "../src/bin/bench/documents.rs"]
-mod documents;
+pub(crate) mod documents;
 
 #[test]
 fn every_document_the_benchmark_reads_elaborates() {

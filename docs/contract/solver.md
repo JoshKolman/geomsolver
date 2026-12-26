@@ -641,7 +641,18 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   `TURN_COST` × its gyration radius so a free body slides rather than spins.  The wave keeps its
   poses and never re-reads what it moved, so nothing compounds; it starts solved (`PlanDrag::new`
   solves first) and hands over to the numeric `Drag` only for unsupported constraints, a region
-  past `WAVE_MAX`, or a body solve that will not converge.
+  past `WAVE_MAX`, a body solve that will not converge, or a frame that breaks a row.
+  A region too short to reach the pointer is grown without a solve (#1714,
+  `decompose::out_of_reach`): a point is no farther from a held one than the distances along the
+  bodies between them, so the bound refuses only what no pose does, and the drag ends where it did.
+  A solve that cannot land spends its whole budget finding that out.  A frame's `njev` is the steps
+  its body solves took
+  (`drag::a_region_too_short_to_reach_the_pointer_is_not_solved_for`).
+  The bodies keep what the plan's elements can say, and a row may say more: an arc that runs on from
+  a line is held to its direction and not to its sense.  So a frame is judged by the rows that read
+  what it moved (`Wave::stands`), and one that breaks a row is put back and handed to the numeric
+  drag (`drag::a_frame_of_bodies_breaks_no_row_the_bodies_do_not_read`,
+  `guarantees::a_frame_of_a_drags_bodies_stands`).
 - In `decompose`, a direction class is a *relation*, not an *adjacency*: merge candidates, the
   worklist refresh and the core frontier come from shared elements (`neighbours`), and the class
   counts toward rank once on the table (`pair_rel`, `relation_bound`) — as adjacency, one
