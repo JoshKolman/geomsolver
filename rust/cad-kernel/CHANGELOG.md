@@ -15,6 +15,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   the face it meets between two of its points, and where a sliver of a wall
   is buried by less than the tolerance: 3.1 radians, and the radian from 0.3,
   were refused.
+- It is built over more of its rolls: where a wall's fold crosses its rail
+  the two and the cut that leaves there have one corner, where each was
+  solved by itself and they stood up to 1e-5 apart. 2.5 and 3.5 radians, and
+  2 to 6, were refused.
 
 ## [0.44.0] - 2026-12-26
 
