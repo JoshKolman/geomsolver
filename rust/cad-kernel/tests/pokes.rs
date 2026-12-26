@@ -2,8 +2,11 @@
 //! else of either solid, and three readings of that ring were wrong: how far in from it its faces are
 //! read (`complex::room`), where a ball's seam crosses it (`query::curve_curve`), and which way round it
 //! runs (`topo::green_area`). Each refused the Boolean ("two of its cells joined round an edge").
+//!
+//! A ring's inner side so far through leaves no small ring but a saddle, its meeting's branches crossing
+//! at one point, and an edge past that point is read there (`boolean::at_a_saddle`).
 use cad_kernel::boolean::{combined,Op};
-use cad_kernel::build::{block,cone,sphere};
+use cad_kernel::build::{block,cone,sphere,torus};
 use cad_kernel::geom::{tolerance,Rigid};
 use cad_kernel::props::volume;
 use cad_kernel::topo::Brep;
@@ -45,5 +48,36 @@ fn a_cones_tip_a_few_tolerances_through_a_face_is_cut() {
         let d = k*tolerance(300f64.sqrt());
         let tip = cone([1.,0.5,11.-d],[0.,0.,-1.],3.,0.,6.).unwrap();
         poked(&format!("a tip {k} tolerances through"),&tip,std::f64::consts::PI*d*d*d/12.,1e-9);
+    }
+}
+
+/// What a ring of radius 7 and `r` about its middle circle, centred `z` up the axis of the cube of side
+/// 10, shares with it: the square's part of each annulus the ring's heights leave, summed.
+fn ring_in_cube(r: f64,z: f64) -> f64 {
+    // the disc of radius `p` in the square of half side 5
+    let within = |p: f64| if p <= 5. { std::f64::consts::PI*p*p } else if p*p >= 50. { 100. } else {
+        let a = (5./p).acos();
+        std::f64::consts::PI*p*p-4.*(p*p*a-5.*(p*p-25.).sqrt())
+    };
+    const N: usize = 400_000;
+    let step = std::f64::consts::PI/N as f64;
+    (0..N).map(|k| {
+        let (h,w) = { let (s,c) = ((k as f64+0.5)*step-0.5*std::f64::consts::PI).sin_cos(); (r*s,r*c) };
+        if (z+h).abs() > 5. { 0. } else { (within(7.+w)-within(7.-w))*w*step }
+    }).sum()
+}
+
+/// A ring round a cube, its inner side 2 to 100 tolerances through the four walls at their middles, and
+/// through the four edges of the cube's top.
+///
+/// **Not yet**: through the edges at 12, refused ("two of its cells joined round an edge").
+#[test]
+fn a_rings_inner_side_a_few_tolerances_through_a_cubes_walls_is_cut() {
+    for (z,ks) in [(0.,&[2.,3.,5.,8.,12.,20.,100.][..]),(5.,&[2.,3.,5.,8.,20.,100.])] {
+        for &k in ks {
+            let r = 2.+k*tolerance(664f64.sqrt());
+            let ring = torus([0.,0.,z],[0.,0.,1.],7.,r).unwrap();
+            poked(&format!("a ring {z} up, {k} tolerances through"),&ring,ring_in_cube(r,z),1e-6);
+        }
     }
 }

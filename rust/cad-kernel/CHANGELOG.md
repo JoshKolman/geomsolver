@@ -11,8 +11,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A ball or a cone's tip a few tolerances through a flat face is united, cut
   and kept in common (#711). It was refused, "two of its cells joined round an
   edge": the ring it leaves the face in was read past its far side, missed
-  where the ball's seam crosses it, or taken the wrong way round. A torus as
-  far through a face, or past an edge, is still refused by name.
+  where the ball's seam crosses it, or taken the wrong way round. The
+  inner side of a torus as far through a face, or past an edge, is cut as well:
+  it was refused, "a torus's pieces do not close", its seam read crossing the
+  face to either side of where the two touch.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
