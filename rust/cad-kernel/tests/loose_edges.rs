@@ -185,14 +185,10 @@ fn a_half_ball_with_a_loose_rim_is_cut_through_and_beside_its_pole() {
     }
 }
 
-/// **A loose edge ending short of a wall two blocks share** (#993, CADGenBench 238): a slab stood on
-/// another, their front walls one extruded spline, the upper's running on past the lower's corner. The
-/// lower's side is a fitted sheet, and the edge between it and the plane the two share is loose, ending
-/// `short` of the front wall and `along` it from the corner. That end lies on the shared plane, so
-/// nothing the edge was measured off says it crosses the upper's wall at its rim: the corner beside it is
-/// where they meet, and the end drawn onto the rim was a second.
-#[test]
-fn a_loose_edge_ending_short_of_a_shared_wall_is_not_drawn_onto_its_rim() {
+/// Two slabs, one on the other, their front walls one extruded spline and the upper's running on past the
+/// lower's corner; the lower's side a fitted sheet, and the edge between it and the plane the two share
+/// loose, ending `short` of the front wall (past it, less than nought) and `along` it from the corner.
+fn slabs(short: f64,along: f64) -> [Brep;2] {
     let front = cad_kernel::nurbs::interpolate(&[[0.,0.,0.],[5.,-1.,0.],[10.,-1.2,0.],[15.,-0.7,0.],[20.,0.,0.]],&[0.,0.25,0.5,0.75,1.],3).unwrap();
     let line = |a: [f64;3],b: [f64;3]| ProfileEdge::Line {a,b};
     let slab = |lo: f64,hi: f64| prism(&Profile {origin:[0.;3],normal:[0.,0.,1.],names:vec![],
@@ -204,17 +200,40 @@ fn a_loose_edge_ending_short_of_a_shared_wall_is_not_drawn_onto_its_rim() {
     let lower = cad_kernel::split(&slab(0.,1.),&cad_kernel::sheet(side).unwrap(),tol).unwrap().into_iter()
         .min_by(|a,b| a.bounds().0[0].total_cmp(&b.bounds().0[0])).unwrap();
     let a = boolean(&slab(1.,3.),&cad_kernel::block([-5.,-5.,-5.],[5.,20.,5.]).unwrap(),Op::Cut,tol).unwrap();
+    let b = redrawn(&lower,|p| (p[0]-10.).abs() < 2. && (p[2]-1.).abs() < 1e-9,|p,q,t| {
+        // (from the corner `c`, `s` along)
+        let (c,o,s) = if p[1] < q[1] { (p,q,t) } else { (q,p,1.-t) };
+        [c[0]+s*(o[0]-c[0])+along*(1.-s)+4.*t*(1.-t)*5e-3,c[1]+s*(o[1]-c[1])+short*(1.-s),1.]
+    });
+    [b,a]
+}
+
+/// **A loose edge ending short of a wall two blocks share** (#993, CADGenBench 238): that end lies on the
+/// shared plane, so nothing the edge was measured off says it crosses the upper's wall at its rim: the
+/// corner beside it is where they meet, and the end drawn onto the rim was a second.
+#[test]
+fn a_loose_edge_ending_short_of_a_shared_wall_is_not_drawn_onto_its_rim() {
     for (short,along) in [(8e-5,-3e-4),(8e-5,0.),(3e-4,3e-4),(1e-3,-3e-4),(1e-3,3e-4)] {
-        let b = redrawn(&lower,|p| (p[0]-10.).abs() < 2. && (p[2]-1.).abs() < 1e-9,|p,q,t| {
-            // (from the corner `c`, `s` along)
-            let (c,o,s) = if p[1] < q[1] { (p,q,t) } else { (q,p,1.-t) };
-            [c[0]+s*(o[0]-c[0])+along*(1.-s)+4.*t*(1.-t)*5e-3,c[1]+s*(o[1]-c[1])+short*(1.-s),1.]
-        });
+        let [b,a] = slabs(short,along);
+        let tol = tolerance(20.);
         for (what,x,y) in [("under",&b,&a),("over",&a,&b)] {
             let out = combined(x,y,Op::Union,tol).unwrap_or_else(|e| panic!("{short}, {along}, {what}: {e}"));
             out.check(tol).unwrap_or_else(|e| panic!("{short}, {along}, {what}: {e}"));
             let off = volume(&out)-volume(&a)-volume(&b);
             assert!(off.abs() < 1e-8,"{short}, {along}, {what}: {off}");
+        }
+    }
+}
+
+/// **Ending past the wall, it is refused, by name**: the end crosses the wall a little before it, beside
+/// the corner, and the two are not yet read as one. (Built, this test goes with the volumes above.)
+#[test]
+fn a_loose_edge_ending_past_a_shared_wall_is_refused() {
+    for along in [-3e-4,0.,3e-4] {
+        let [b,a] = slabs(-8e-5,along);
+        for (x,y) in [(&b,&a),(&a,&b)] {
+            let e = combined(x,y,Op::Union,tolerance(20.)).err().expect("not built yet").to_string();
+            assert!(e.contains("pieces do not close"),"{along}: {e}");
         }
     }
 }
