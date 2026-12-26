@@ -615,6 +615,17 @@ Nor need the two bound one face: the edges of two pairs of faces may run side by
 two vertices (CADGenBench 242's, 0.0138 mm long). Merged, either four faces were left round one edge and
 the selection refused, or the cut came out short of the body by the sliver between.
 
+## An edge is another only where the middle of each lies on the other
+
+**Gate:** `rims_left_open::a_body_whose_rim_a_hair_closes_is_cut`.
+
+Two pieces between the same two vertices are one where the middle of each stands by the other, inside
+its stretch (`tolerant::same_edge`). One middle does not say it: an edge a few tolerances long has its
+middle by the end of every edge between its two vertices, the longest too. A file's rim 43 mm round is
+left open by 1.6 nm and closed with an edge that long (CADGenBench 217); taken for one edge, used four
+times by two faces, the two had every cut of the body refused, by a tool that touched nothing too. Nor
+does the answer turn on which of the two is asked of the other.
+
 ## A piece merged into another edge keeps its own pcurve, carried
 
 **Gate:** `swept_rings::the_full_turn_is_built_closed`,
@@ -1005,7 +1016,7 @@ the rule allows still fails the check.
 **Gate:** `shallow_edges::a_shared_ridge_of_a_shallow_bend_is_one_edge_where_its_faces_cannot_tell`,
 `shallow_edges::a_gap_its_faces_can_tell_is_not_closed_over`.
 
-Two pieces between the same two vertices are one edge where the middle of one stands off the other by
+Two pieces between the same two vertices are one edge where the middle of each stands off the other by
 no more than `ON_CURVE` tolerances (`same_edge`). Past that they are one where the middle of either
 stands within the tolerance `tol` of **both faces the other lies between**, and off the other by no more
 than

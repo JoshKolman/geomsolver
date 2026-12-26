@@ -207,6 +207,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   within a slack whatever surfaces its walls lie on. A wall whose nearest
   point is no closed form was read at the foot a walk ended at, not always
   the nearest. `Feature` and `Nearest`, what it gives, are named at the root.
+- A body whose rim a file leaves open by a hair, and closes with an edge that
+  long, can be cut. The hair and the rim were taken for one edge, and every
+  Boolean of the body was refused, with a tool that touched nothing too (one
+  part, its rim 43 mm round and open by 1.6 nm).
 
 ## [0.44.0] - 2026-12-26
 
