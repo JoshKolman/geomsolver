@@ -960,9 +960,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   faces would meet in, square to its sloping face**, so it reads one way at any angle of bend, and the
   gusset is given its bend by an interface a `Bend` satisfies (`Elbow`).  **What cannot be pressed is
   claimed, and the claim fails**: numbers that make no rib, over the values (no flat between a
-  gusset's rounds, a slope the bend's own round is in the way of, a foot rounder than the bend, a
-  crest its rounds cannot reach), and sheet that is not whole all round the foot (`missing`,
-  `off_sheet`).  `tests/pressed_sheet.rs` is the gate.
+  gusset's rounds, a slope the bend's own round is in the way of, a foot rounder than 0.8 of the
+  bend, which is this library's limit, a crest its rounds cannot reach), and sheet that is not whole
+  all round the foot (`missing`, `off_sheet`).  `tests/pressed_sheet.rs` is the gate.
 - **A mesh is welded, and grouped by face** (`mesh.rs`).
   **Welding** is a T-junction fix and not a vertex merge: `weld` puts the vertices lying on an
   edge's interior into it.  A hash **cell** is sized to the object (`scale / 128`) while the
