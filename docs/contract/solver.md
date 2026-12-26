@@ -210,7 +210,15 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   `System::stationary` tells apart two non-solutions: at a stationary point the residual is what
   the constraints cannot agree on (a conflict); elsewhere the solver merely stopped, the
   diagnosis solves a scratch copy, and a consistent drawing is `State::Unsolved` — no conflict
-  set, no culprits, the unsatisfied rows listed.  Before either, a failed drawing whose failing
+  set, no culprits, the unsatisfied rows listed.  **The conflict search asks the same of its own
+  trials** (`diagnose::minimal_conflict_set`): only one the solver can take no further, its
+  rows not holding, is evidence: at rest, or out of steps and brought less than a tenth nearer by
+  as many again (`CLOSING`).  One still closing shows nothing, so a consistent drawing whose
+  trials run out is `Unsolved` too (`a_trial_out_of_steps_is_no_conflict`).  It tries the
+  candidates all at once, then adds them in runs that double and drops them by halves, some
+  `k log n` solves for a conflict of `k` among `n`; only one alone is ever named
+  (`a_conflict_among_many_rows_is_its_own_rows`).  A trial is judged by its rows alone, so
+  none is steered to a stated orientation.  Before either, a failed drawing whose failing
   driven deflections are all out of reach of what drives them (`System::stop_at`, at the
   pose or where the scratch solve stopped) is a conflict of those rows, said with why
   (`Diagnosis::out_of_reach`), and no conflict search runs; a solve whose first attempt stops so

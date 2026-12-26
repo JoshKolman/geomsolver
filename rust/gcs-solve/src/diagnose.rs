@@ -1182,13 +1182,40 @@ fn driven(sk: &Sketch, sys: &mut System, row_c: &[u32], numeric: bool) -> Vec<Dr
     }).collect()
 }
 
+/// The part of its residual a trial out of steps loses over as many steps again, below which it has
+/// stopped closing.  What a conflict leaves falls by a few hundredths at most (a truss of 137 rows, 4%),
+/// rows that close by orders of magnitude.
+const CLOSING: f64 = 0.1;
+
+/// What a trial of the conflict search came to.
+enum Trial {
+    /// The rows hold together, at this pose.
+    Holds(Vec<f64>),
+    /// They do not, where the solver could go no further.
+    Refused,
+    /// They do not where it stopped short, out of steps and still closing: nothing is known of them.
+    Undecided,
+}
+
 /// Minimal infeasible subset among `candidates` (default: all hard constraints); the rest stay in
 /// the system throughout.  "Remove one of these."
 ///
-/// Grow-then-shrink: add candidates one at a time, each solve warm-started from the previous
-/// feasible configuration, until one breaks feasibility (it is in the conflict); then delete the
-/// earlier ones one at a time, keeping a deletion whenever the rest is still infeasible.
-/// Warm-starting from feasible states is what makes the trials reliable.
+/// Grow-then-shrink: candidates are added, each solve warm-started from the previous feasible
+/// configuration, until one breaks feasibility (it is in the conflict); then the earlier ones are
+/// deleted, keeping a deletion whenever the rest is still infeasible.  Warm-starting from
+/// feasible states is what makes the trials reliable.
+///
+/// **A run of candidates at a time**: all of them, which a consistent drawing may settle at once;
+/// then twice as many each time while they go, and by halves where a run does not; deleted all at
+/// once, and by halves where that is feasible.  Only one alone is ever the culprit, or kept, so the
+/// set is as minimal as trying them one by one makes it, in some `k log n` solves of the drawing for
+/// a conflict of `k` among `n`, not `n`.  Of several conflicts it may name another.
+///
+/// **Only a trial the solver can take no further is evidence**, as of the drawing itself (`reach`):
+/// one at rest (`System::stationary`), or one out of steps that as many again bring less than
+/// `CLOSING` nearer.  One out of steps and still closing shows no conflict.  A candidate it stops
+/// so at is left out and the search goes on; one is deleted only on evidence, so what is named is a
+/// set shown not to hold.
 pub fn minimal_conflict_set(
     sk: &mut Sketch,
     candidates: Option<&[u32]>,
@@ -1206,70 +1233,99 @@ pub fn minimal_conflict_set(
     let cand_set: BTreeSet<u32> = cands.iter().copied().collect();
     let others: Vec<u32> = hard.iter().copied().filter(|c| !cand_set.contains(c)).collect();
     let saved = sk.constraints.clone();
+    // a trial is judged by its rows alone, so it is not steered to the orientations stated
+    let turns = std::mem::take(&mut sk.orientations);
 
-    let solve_with = |sk: &mut Sketch, ids: &[u32], x_start: &[f64]| -> (bool, Vec<f64>) {
+    // the rows `ids` solved from `x_start`; one out of steps is solved on, where the trial is to
+    // be `sure`
+    let solve_with = |sk: &mut Sketch, ids: &[u32], x_start: &[f64], sure: bool| -> Trial {
         sk.set_x(x_start);
         let keep: BTreeSet<u32> = ids.iter().copied().collect();
         sk.keep_rows(|c| keep.contains(&c.id));
         // a `least` is in no conflict: it takes what the rows leave, and what it came to stands
         sk.constraints.retain(|c| c.kind != crate::constraints::CKind::Least);
         let mut sys = System::new(sk);
-        sys.solve(sk, SolveOpts { method, max_iter, ..SolveOpts::default() });
-        let z = sys.z0(sk);
-        let ok = sys.max_relative_residual(&z) <= tol;
-        let x = sk.get_x();
-        (ok, x)
-    };
-
-    let restore = |sk: &mut Sketch, saved: &Vec<crate::constraints::Constraint>| {
+        let opts = SolveOpts { method, max_iter, ..SolveOpts::default() };
+        let mut left = f64::INFINITY;
+        let trial = loop {
+            sys.solve(sk, opts);
+            let z = sys.z0(sk);
+            if sys.max_relative_residual(&z) <= tol {
+                break Trial::Holds(sk.get_x());
+            }
+            let r = crate::linalg::norm(&sys.residuals(&z));
+            if sys.stationary(&z) || left.is_finite() && r > (1.0 - CLOSING) * left {
+                break Trial::Refused;
+            }
+            if !sure || left.is_finite() {
+                break Trial::Undecided;
+            }
+            left = r;
+        };
         sk.constraints = saved.clone();
+        trial
     };
 
     // a state satisfying the non-candidates
-    let (ok, xb) = solve_with(sk, &others, &x0);
-    restore(sk, &saved);
-    if !ok && candidates.is_some() {
+    let mut x_feas = match solve_with(sk, &others, &x0, false) {
+        Trial::Holds(x) => x,
         // the restriction does not hold: the conflict is not confined to the candidates, so every
         // trial below would fail on whatever happened to be added first.  Search the whole system.
-        sk.set_x(&x0);
-        return minimal_conflict_set(sk, None, tol, method, max_iter);
-    }
-    let x_base = if ok { xb } else { x0.clone() };
-    let mut accepted: Vec<u32> = Vec::new();
-    let mut x_feas = x_base;
-    let mut culprit: Option<u32> = None;
-    for &c in &cands {
-        let mut trial = others.clone();
-        trial.extend(accepted.iter().copied());
-        trial.push(c);
-        let (good, x) = solve_with(sk, &trial, &x_feas);
-        restore(sk, &saved);
-        if good {
-            accepted.push(c);
-            x_feas = x;
-        } else {
-            culprit = Some(c);
-            break;
+        _ if candidates.is_some() => {
+            sk.set_x(&x0);
+            sk.orientations = turns;
+            return minimal_conflict_set(sk, None, tol, method, max_iter);
         }
-    }
-    let Some(culprit) = culprit else {
-        sk.set_x(&x0);
-        return Vec::new();
+        _ => x0.clone(),
     };
-    let mut keep = accepted.clone();
-    for &c in &accepted {
-        let trial_keep: Vec<u32> = keep.iter().copied().filter(|&k| k != c).collect();
-        let mut trial = others.clone();
-        trial.extend(trial_keep.iter().copied());
-        trial.push(culprit);
-        let (good, _) = solve_with(sk, &trial, &x_feas);
-        restore(sk, &saved);
-        if !good {
-            keep = trial_keep;
+    let mut accepted: Vec<u32> = Vec::new();
+    let mut culprit: Option<u32> = None;
+    // the candidate next to be added, how many with it, and where a run that did not go ended;
+    // where they all go together there is no more to ask
+    let together = solve_with(sk, &[&others[..], &cands].concat(), &x_feas, false);
+    let together = matches!(together, Trial::Holds(_));
+    let (mut at, mut size, mut end) = (if together { cands.len() } else { 0 }, 1, None);
+    while at < cands.len() {
+        let run = &cands[at..cands.len().min(at + size)];
+        match (solve_with(sk, &[&others[..], &accepted, run].concat(), &x_feas, run.len() == 1), run) {
+            (Trial::Holds(x), _) => {
+                accepted.extend_from_slice(run);
+                x_feas = x;
+                at += run.len();
+                size *= 2;
+            }
+            (Trial::Refused, [one]) => {
+                culprit = Some(*one);
+                break;
+            }
+            // nothing known of it: left out
+            (Trial::Undecided, [_]) => (at, end) = (at + 1, None),
+            _ => end = Some(at + run.len()),
         }
+        end = end.filter(|&e| e > at);
+        size = end.map_or(size, |e| ((e - at) / 2).max(1));
+    }
+    let mut keep: Vec<u32> = Vec::new();
+    if let Some(culprit) = culprit {
+        // the runs still to be tried without, the next one last
+        let mut waiting: Vec<&[u32]> = vec![&accepted];
+        waiting.retain(|run| !run.is_empty());
+        while let Some(run) = waiting.pop() {
+            let trial: Vec<u32> = others.iter().chain(&keep)
+                .chain(waiting.iter().rev().copied().flatten()).chain([&culprit]).copied().collect();
+            match (solve_with(sk, &trial, &x_feas, true), run) {
+                (Trial::Refused, _) => {}
+                (_, [one]) => keep.push(*one),
+                _ => {
+                    let (first, rest) = run.split_at(run.len() / 2);
+                    waiting.extend([rest, first]);
+                }
+            }
+        }
+        keep.push(culprit);
     }
     sk.set_x(&x0);
-    keep.push(culprit);
+    sk.orientations = turns;
     keep
 }
 
