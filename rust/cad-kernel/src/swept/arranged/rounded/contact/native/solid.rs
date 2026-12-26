@@ -289,6 +289,7 @@ impl<'a> Sweep<'a> {
                 orientation,
                 placement: Rigid::identity(),
                 size,
+                tiles: Default::default(),
             };
             panels.push(Strip {
                 face,

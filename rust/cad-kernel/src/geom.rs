@@ -1585,9 +1585,10 @@ impl Surface {
     /// form this is exact to rounding; off it, the foot of the normal through it (on the axis, where
     /// every `u` is nearest, `u = 0`), and past a domain's edge the edge's. **The nearest there is**
     /// in closed form where `nearest_foot` says so, and by a proved search of a sheet (to a billionth
-    /// of its size), of a swept section and of an affine image (to a ten-billionth). Of any other
-    /// kind (an offset, a tube, a family's wall) it is the nearest its search settles on, and a point
-    /// well off the surface may have a nearer one: nothing in the answer says which it is.
+    /// of its size), of a swept section, of a rolled polyhedron's contact and of an affine image (to
+    /// a ten-billionth). Of any other kind (an offset, a tube, a family's wall) it is the nearest its
+    /// search settles on, and a point well off the surface may have a nearer one: nothing in the
+    /// answer says which it is.
     pub fn inverse(&self,p: V) -> Uv {
         let f = self.frame();
         let [x,y,z] = f.local(p);

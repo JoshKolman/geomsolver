@@ -152,6 +152,21 @@ buried 0.30 deep in a coil's wire 0.2 through
 **The side of a patch keeps the foot the searches settle on**: it is of the patch carried on past its
 edges, not of its nearest point (`Surface::side`, through `SurfaceDefinition::foot`).
 
+## A rolled polyhedron's contact patches are read at their nearest point
+
+**Gate:** `contact_feet::a_contact_patchs_foot_is_its_nearest_point`.
+
+**The foot of a point on a contact patch, its polyhedron's edges rounded or sharp, is the nearest there
+is**, to a ten-billionth of the patch's size (`contact::native::nearest_from`, #699). Newton's method from
+the patch's middle and corners settled on another for one point in five, and for some points of the patch
+itself. That foot is where the whole patch's search begins (`nearest`), and is what its side is read from
+past its edges, as a swept section's is.
+
+**A patch's equations are written once and read to the order asked** (`contact::partials`): a point and its
+rates in `First`, its second rates in `Second`, over floats or intervals, and in the jets' cubic series only
+where a third rate is wanted. Read in that series throughout, a point cost some fifty times as much, and a
+search up to a second and a half to begin.
+
 ## A clamped cubic with four poles is evaluated in its Bernstein basis
 
 **Gate:** `brep::a_cubic_bezier_and_its_quartic_have_the_same_two_derivatives`.

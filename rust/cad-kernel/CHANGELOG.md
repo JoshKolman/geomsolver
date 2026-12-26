@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- The nearest point of a contact patch a rolled polyhedron leaves, its edges
+  rounded or sharp (`Surface::inverse`), is the nearest there is, to 1e-10 of
+  its size: one point in five was given another, by up to a seventh of its
+  size. Sweeps of such solids are built about a third faster.
 - How deep a sweep buries a point (`swept::member::Swept::deepest`, `buried`)
   is read at the tool's nearest point throughout. It was read on from the part
   of a curved tool the point was last beside: a point a coil passes over was

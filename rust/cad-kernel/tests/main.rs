@@ -40,6 +40,7 @@ mod complex;
 mod cone_points;
 mod contact_trace;
 mod corner_patches;
+mod contact_feet;
 mod context;
 mod contract;
 mod coons;
