@@ -121,59 +121,89 @@ fn a_point_between_two_near_arms_is_read_on_the_nearer() {
     }
 }
 
-/// **The walls of a bar turned seven quarters are read at their nearest points**: a square of 20 screwed
-/// over a height of 40, by points about it. Each level of a wall is a line of 20, a point's distance from it
-/// in closed form, so the least is a search in the height alone. (A third of the points nearest a
-/// wall were read on another of its turns, up to 5.1 too far.)
-#[test]
-fn a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() {
+/// The bar 20 square turned seven quarters over a height of 40: its section's corners in order.
+const CORNERS: [V;4] = [[10.,10.,0.],[-10.,10.,0.],[-10.,-10.,0.],[10.,-10.,0.]];
+const TURN: f64 = 3.5*std::f64::consts::PI;
+
+/// The bar's four walls, wall `k` from corner `k` to the next.
+fn bar_walls() -> Vec<Surface> {
+    use cad_kernel::build::{screwed,Profile,ProfileEdge};
+    let edges = (0..4).map(|k| ProfileEdge::Line {a:CORNERS[k],b:CORNERS[(k+1)%4]}).collect();
+    let section = Profile {origin:[0.;3],normal:[0.,0.,1.],loops:vec![edges],names:Vec::new()};
+    let bar = screwed(&section,[0.;3],[0.,0.,1.],TURN,40.).unwrap();
+    (0..4).map(|k| {
+        let starts = |s: &Surface| s.kind() == "blend" && distance(s.point([0.,0.]),CORNERS[k]) < 1e-9 && distance(s.point([1.,0.]),CORNERS[(k+1)%4]) < 1e-9;
+        bar.faces().iter().map(|f| &f.surface).find(|s| starts(s)).expect("a wall from each corner").clone()
+    }).collect()
+}
+
+/// How far `p` stands from wall `k` of the bar, by none of the kernel's search: each level of the wall is a
+/// line of 20, a point's distance from it in closed form, so the least is a search in the height alone.
+fn off_wall(k: usize,p: V) -> f64 {
     const LEVELS: usize = 1600;
-    let turn = 3.5*std::f64::consts::PI;
-    let bar = cad_kernel::build::screwed(&cad_kernel::build::square([0.;3],[0.,0.,1.],10.),[0.;3],[0.,0.,1.],turn,40.).unwrap();
-    let walls: Vec<&Surface> = bar.faces().iter().map(|f| &f.surface).filter(|s| s.kind() == "blend").collect();
-    assert_eq!(walls.len(),4);
-    let mut rng = Rng::new(630);
-    let mut points: Vec<V> = (0..200).map(|_| [rng.uniform(-16.,16.),rng.uniform(-16.,16.),rng.uniform(-4.,44.)]).collect();
-    // on a wall, and a ten-millionth, a hundred-thousandth and a hundredth off one: read up to 7.6e-3 too far
-    let beside = [([9.098994075982558,-10.604888089919033,16.82116754399999],0.),([9.098994041193016,-10.604888086834583,16.821167637702573],1e-7),
-        ([0.29105568968426265,12.265044802674867,37.6658570102529],1e-5),([-9.644736192055085,5.959818594047995,5.4977574781122645],1e-2)];
-    points.extend(beside.map(|x| x.0));
-    for i in 0..200 {
-        let on = walls[i%4].point([rng.uniform(0.,1.),rng.uniform(0.,1.)]);
-        let h = [0.,1e-9,1e-7,1e-5,1e-3,1e-2][i%6];
-        points.push(std::array::from_fn(|k| on[k]+h*rng.uniform(-1.,1.)));
-    }
-    let mut nearest = vec![f64::INFINITY;points.len()];
-    for s in walls {
-        // the wall's section where it starts, a line across the bar 10 off its axis
-        let (a,b) = (s.point([0.,0.]),s.point([1.,0.]));
-        assert!((distance(a,b)-20.).abs() < 1e-9 && a[2].abs() < 1e-9 && b[2].abs() < 1e-9);
-        let along = [(b[0]-a[0])/20.,(b[1]-a[1])/20.];
-        let off = |p: V,t: f64| -> f64 {
-            // `p` in the section's own frame at the level `t`
-            let (sin,cos) = (turn*t).sin_cos();
-            let d = [cos*p[0]+sin*p[1]-a[0],cos*p[1]-sin*p[0]-a[1]];
-            let x = (d[0]*along[0]+d[1]*along[1]).clamp(0.,20.);
-            norm([d[0]-x*along[0],d[1]-x*along[1],p[2]-40.*t])
-        };
-        for (i,(&p,nearest)) in points.iter().zip(&mut nearest).enumerate() {
-            let at: Vec<f64> = (0..=LEVELS).map(|k| off(p,k as f64/LEVELS as f64)).collect();
-            let least = (0..=LEVELS).filter(|&k| (k == 0 || at[k] <= at[k-1]) && (k == LEVELS || at[k] <= at[k+1])).map(|k| {
-                let (mut lo,mut hi) = (k.saturating_sub(1) as f64/LEVELS as f64,(k+1).min(LEVELS) as f64/LEVELS as f64);
-                for _ in 0..60 {
-                    let (x,y) = (lo+(hi-lo)/3.,hi-(hi-lo)/3.);
-                    if off(p,x) <= off(p,y) { hi = y } else { lo = x }
-                }
-                off(p,0.5*(lo+hi)).min(at[k])
-            }).fold(f64::INFINITY,f64::min);
-            *nearest = nearest.min(least);
-            // (a point far off asked before it, so nothing kept from the last is near)
-            if i >= 200 { s.inverse([90.,-70.,130.]); }
-            let d = distance(s.point(s.inverse(p)),p);
-            assert!((d-least).abs() <= 1e-8,"{p:?} stands {least} off a wall and is read {d}");
+    let (a,b) = (CORNERS[k],CORNERS[(k+1)%4]);
+    let along = [(b[0]-a[0])/20.,(b[1]-a[1])/20.];
+    let off = |t: f64| -> f64 {
+        // `p` in the section's own frame at the level `t`
+        let (sin,cos) = (TURN*t).sin_cos();
+        let d = [cos*p[0]+sin*p[1]-a[0],cos*p[1]-sin*p[0]-a[1]];
+        let x = (d[0]*along[0]+d[1]*along[1]).clamp(0.,20.);
+        norm([d[0]-x*along[0],d[1]-x*along[1],p[2]-40.*t])
+    };
+    let level = |k: usize| k as f64/LEVELS as f64;
+    let at: Vec<f64> = (0..=LEVELS).map(|k| off(level(k))).collect();
+    (0..=LEVELS).filter(|&k| (k == 0 || at[k] <= at[k-1]) && (k == LEVELS || at[k] <= at[k+1])).map(|k| {
+        let (mut lo,mut hi) = (level(k.saturating_sub(1)),level((k+1).min(LEVELS)));
+        for _ in 0..60 {
+            let (x,y) = (lo+(hi-lo)/3.,hi-(hi-lo)/3.);
+            if off(x) <= off(y) { hi = y } else { lo = x }
+        }
+        off(0.5*(lo+hi)).min(at[k])
+    }).fold(f64::INFINITY,f64::min)
+}
+
+/// Every wall's foot is its nearest point: of the first `about` points of an even spread round the bar,
+/// and of the first `beside` of each wall, on it and off it to either side by up to a hundredth, a point far
+/// off asked before each so that nothing kept from the last is near.
+fn bar_read(about: usize,beside: usize) {
+    let walls = bar_walls();
+    let spread = |i: usize| [0.8191725134,0.6710436067,0.5497004779].map(|g: f64| (0.5+g*i as f64).fract());
+    for i in 0..about {
+        let [a,b,c] = spread(i);
+        let p = [16.*(2.*a-1.),16.*(2.*b-1.),48.*c-4.];
+        for (k,s) in walls.iter().enumerate() {
+            let (d,least) = (distance(s.point(s.inverse(p)),p),off_wall(k,p));
+            assert!((d-least).abs() <= 1e-8,"{p:?} stands {least} off wall {k} and is read {d}");
         }
     }
-    for ((p,off),nearest) in beside.iter().zip(&nearest[200..]) {
-        assert!((nearest-off).abs() <= 1e-2*off+1e-9,"{p:?} stands {nearest} off the bar's walls");
+    for (k,s) in walls.iter().enumerate() {
+        for i in 0..beside {
+            let [u,v,_] = spread(i);
+            let (on,n) = (s.point([u,v]),s.normal([u,v]).expect("a normal"));
+            for off in [0.,1e-7,-1e-7,1e-5,-1e-5,1e-3,-1e-3,1e-2,-1e-2] {
+                let p: V = std::array::from_fn(|k| on[k]+off*n[k]);
+                s.inverse([p[0]+900.,p[1]-700.,p[2]+500.]);
+                let d = distance(s.point(s.inverse(p)),p);
+                assert!(d <= off.abs()+1e-8,"{p:?}, {off} off wall {k}, is read {d}");
+            }
+        }
     }
 }
+
+/// **The walls of a bar turned seven quarters are read at their nearest points** (#699). About it a third of
+/// the points were read on another turn, up to 5.1 too far; on a wall, up to 1.7e-3 off it, and a
+/// ten-millionth beside one 5.4e-3.
+#[test]
+fn a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() {
+    bar_read(300,30);
+    let walls = bar_walls();
+    for (p,off) in [([9.098994075982558,-10.604888089919033,16.82116754399999],0.),([9.098994041193016,-10.604888086834583,16.821167637702573],1e-7),
+        ([0.29105568968426265,12.265044802674867,37.6658570102529],1e-5),([-9.644736192055085,5.959818594047995,5.4977574781122645],1e-2)] {
+        let least = walls.iter().map(|s| { s.inverse([900.,-700.,500.]); distance(s.point(s.inverse(p)),p) }).fold(f64::INFINITY,f64::min);
+        assert!((least-off).abs() <= 1e-2*off+1e-8,"{p:?}, {off} off the bar, is read {least}");
+    }
+}
+
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, 56,000 feet on a bar's walls")]
+fn every_point_about_a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() { bar_read(5000,1000) }
