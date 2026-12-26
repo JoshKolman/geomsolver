@@ -21,7 +21,7 @@ fn wave(a: V,b: V,side: V,h: f64) -> Curve {
 }
 
 /// The patches: each with how many steps of its `v` a scan is to take.
-fn patches() -> Vec<(&'static str,Blend,usize)> {
+pub(crate) fn patches() -> Vec<(&'static str,Blend,usize)> {
     let whole = [0.,1.];
     let screw = |angle: f64,advance: f64| Carry::Screw {center:[0.;3],axis:[0.,0.,1.],angle,advance};
     let coil = wave([4.,0.,0.],[5.5,0.,0.6],[-0.3,0.,1.],0.15);

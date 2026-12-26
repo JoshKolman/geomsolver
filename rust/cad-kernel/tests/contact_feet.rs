@@ -28,7 +28,7 @@ fn path(a: V,b: V,rate: f64) -> Trajectory {
 }
 
 /// The contact patches of each roll.
-fn patches() -> Vec<(&'static str,Vec<DefinedSurface>)> {
+pub(crate) fn patches() -> Vec<(&'static str,Vec<DefinedSurface>)> {
     let near = path([2.,0.,0.],[0.,0.5,0.5],0.5);
     let far = path([2.,-80.,0.],[0.,80.,-80.],0.8);
     [("a rounded prism on five",tool(5,0.7,0.15,0.,0.18),&near,150f64.to_radians()/2.),

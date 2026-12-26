@@ -105,6 +105,7 @@ mod side_by_side;
 mod tangent_ends;
 mod tangent_rounded;
 mod flat_stretches;
+mod nearest_census;
 mod net_ends;
 mod knot_seams;
 mod lip_overruns;

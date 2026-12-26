@@ -62,6 +62,16 @@ surfaces, read back from STEP, meshed closed),
 `affine::a_boolean_of_images_is_the_image_of_the_boolean`,
 `face_family::a_family_mapped_is_its_image` and the `ellipsoid::` tests are the gate.
 
+## Every kind of surface promised the nearest point is read there
+
+**Gate:** `nearest_census::every_kind_promised_the_nearest_point_is_read_there`.
+
+**`Surface::inverse` is the nearest point there is, to a billionth of the surface's size, of every kind but a
+sheet's offset, a pipe about a curve and what a feature defines without saying so** (a face family's wall),
+whose foot is one of the normal's (#699). The gate reads one or two of each kind promised at points on it,
+beside it, about it and far off, against a scan; its list is a match on `Surface`, so a kind added is placed
+there or the suite does not build. A kind that comes to be searched whole is moved to the list with it.
+
 ## An image's foot is the nearest there is, to a ten-billionth of its size
 
 **Gate:** `affine_feet::an_images_foot_is_its_nearest_point`,
