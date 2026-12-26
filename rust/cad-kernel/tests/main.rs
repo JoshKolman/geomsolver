@@ -102,6 +102,7 @@ mod loose_slivers;
 mod measured_gaps;
 mod seam_overruns;
 mod seams_apart;
+mod sectors_leaned;
 mod eave_overruns;
 mod post_foot;
 mod saddle_level;

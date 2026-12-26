@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A sector leaned across the line its blank's own wall starts at is patterned: its sides met that line
+  at two heights, and it was refused ("a vertex of the far side is … from every near one turned"). A
+  wall so parted inside a sector is one face of the whole, not a piece to each copy.
+
 ## [0.44.0] - 2026-12-26
 
 - A point's foot on a face family's wall is walked on with the wall's
