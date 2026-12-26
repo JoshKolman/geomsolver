@@ -2362,6 +2362,7 @@ impl<'a> Arrangement<'a> {
                 .or_else(|| super::query::enclosed_within(c,e.t,gc,ge.t,tol)).unwrap_or_default())
         });
         let mut crossed = along.into_iter().zip(crossed).peekable();
+        let planes = self.shared_planes();
         for (k,(&(s,other,i,fi,e,c,_),(meets,took))) in asked.iter().zip(read).enumerate() {
             let theirs = self.solids[other];
             let f = &theirs.faces()[fi];
@@ -2422,7 +2423,13 @@ impl<'a> Arrangement<'a> {
                     // where the foot is on the face's boundary — a ball's own seam — the edge's point
                     // is off it as far and read outside, the touch lost)
                     let foot = touch.then(|| foot_under(self.located[other].read_surface(fi),q,tol)).flatten();
-                    let place = self.located[other].face_place(fi,foot.unwrap_or(q));
+                    let mut place = self.located[other].face_place(fi,foot.unwrap_or(q));
+                    // (**an edge on a plane two operands share crosses a face ending on that plane at its
+                    // rim** (#976), however far off the plane the edge was measured)
+                    let mut q = q;
+                    if place == Place::Out && !touch {
+                        if let Some(p) = self.on_shared_rim(&planes,(s,&bounded[s][i],e.tol()),(other,fi,&bounded[other]),q) { (q,place) = (p,Place::On); }
+                    }
                     self.say.meets(s,i,c,fi,f,q,touch,place);
                     if place == Place::Out { continue }
                     found.stands_off |= foot.is_some_and(|f| distance(f,q) > tol.length());
@@ -3515,8 +3522,10 @@ impl<'a> Arrangement<'a> {
             let mut domain = holding(&sol.faces()[fi].surface,self.located[if walk_b { ob } else { oa }].parameters(fi));
             // (a section carried is its patch alone, `u` and `v` each over `[0, 1]`: its sheet run on
             // past its ends meets a plane where no trace, which keeps to the patch, follows it — a
-            // canal's end turned on past where it stops — and no face's reach answers it clear)
-            if let Some(sheet) = mine.defined::<crate::blend::Blend>() {
+            // canal's end turned on past where it stops — and no face's reach answers it clear; its
+            // affine image likewise)
+            let of = if let Surface::Affine(m) = mine { &m.of } else { mine };
+            if let Some(sheet) = of.defined::<crate::blend::Blend>() {
                 let [[u0,u1],[v0,v1]] = domain;
                 let u = if sheet.closed { [u0,u1] } else { [u0.max(0.),u1.min(1.)] };
                 domain = [u,[v0.max(0.),v1.min(1.)]];
@@ -5231,13 +5240,38 @@ impl OnePlanes {
 }
 
 impl Arrangement<'_> {
-    /// The planes two operands share (`OnePlanes`), once every meeting is laid.
-    fn one_planes(&self,meetings: &Meetings) -> OnePlanes {
+    /// The surfaces (`surface_of`) that are planes faces of two operands lie on.
+    fn shared_planes(&self) -> BTreeSet<usize> {
         let mut owners: BTreeMap<usize,Side> = BTreeMap::new();
         let mut shared = BTreeSet::new();
         for (&(s,f),&i) in &self.surface_of {
             if matches!(self.solids[s].faces()[f].surface,Surface::Plane(_)) && *owners.entry(i).or_insert(s) != s { shared.insert(i); }
         }
+        shared
+    }
+
+    /// **Where an edge crossing a face just past its rim stands on that rim** (#976): the foot of `q`
+    /// on an edge of the face that lies on one of `planes` the crossing edge lies on too, no farther
+    /// than `ON_CURVE` tolerances past what the crossing edge was measured off. `edge` is that edge's
+    /// operand, the faces it bounds and its tolerance; `face` the other operand, the face, and the
+    /// faces each of that operand's edges bounds.
+    fn on_shared_rim(&self,planes: &BTreeSet<usize>,edge: (Side,&[usize],f64),face: (Side,usize,&[Vec<usize>]),q: V) -> Option<V> {
+        use super::tolerant::Onto;
+        let ((s,own,off),(other,fi,bounded)) = (edge,face);
+        let on: Vec<usize> = own.iter().filter_map(|&h| self.surface_of.get(&(s,h)).copied()).filter(|i| planes.contains(i)).collect();
+        if on.is_empty() { return None }
+        let solid = self.solids[other];
+        let shares = |g: EdgeId| bounded[g.index()].iter().any(|&h| self.surface_of.get(&(other,h)).is_some_and(|i| on.contains(i)));
+        solid.faces()[fi].loops.iter().flatten().filter(|co| shares(co.edge)).find_map(|co| {
+            let e = &solid[co.edge];
+            let EdgeCurve::Curve(c) = &e.curve else { return None };
+            Some(c.point(match super::tolerant::onto_edge(c,e.t,q,off+self.tol.on_curve(),self.tol)? { Onto::Stretch(t) => t,Onto::End(k) => e.t[k] }))
+        })
+    }
+
+    /// The planes two operands share (`OnePlanes`), once every meeting is laid.
+    fn one_planes(&self,meetings: &Meetings) -> OnePlanes {
+        let shared = self.shared_planes();
         if shared.is_empty() { return OnePlanes {shared,on:Vec::new(),of:Vec::new()} }
         let mut on = vec![BTreeSet::new();self.edges.len()];
         let mut of = vec![None;self.edges.len()];
