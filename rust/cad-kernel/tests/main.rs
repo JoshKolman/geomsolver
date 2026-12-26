@@ -159,6 +159,7 @@ mod swept_degree;
 mod swept_depth;
 mod swept_dispatch;
 mod swept_door;
+mod swept_ducts;
 mod swept_envelope;
 mod swept_fitted;
 mod swept_folds;

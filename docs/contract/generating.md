@@ -1379,6 +1379,28 @@ and an end within the root of the tolerance of a corner of the sheet is put on t
 whole, a branch ran on over the face's surface past its rim, where nothing of the tool stands. With these the contact's road also builds
 the screwed bull-nose (`swept_patches`) to the volume worked apart.
 
+**A branch reaching the rim keeps its root there** (`pose_meeting`, #243): along the rim `h` is its
+rate's differences over a hundred-thousandth of the roll, and against a face of no closed form (a
+twisted wall, its foot walked to) their rounding is 1e-6 to 1e-4, which the test telling a root from a
+jump took for a jump. There a root is told by its reach: `h`'s change falls as its two sides near, and
+a jump's does not. Refused it, the branch stopped in the last row of cells, short of the sheet's edge,
+and nothing was cut along it (`swept_ducts::a_twisted_duct_turned_off_its_end_is_built`, its volume
+against a sum that shares no code with the kernel).
+
+**An edge's sheet reads `h` by the rim on its own side of it** (`pose_meeting`, #243): the series `h` is
+within a hundred-thousandth of the roll takes its slope by a one-sided difference where the rim is an
+edge of the tool. The face ends there, and past its end its distance is another function, so a
+difference across the rim was the slope of neither side and gave `h` a root of its own beside the rim,
+where a branch leaving by the rim's corner ended (`swept_ducts::a_duct_whose_contact_folds_between_two_samples_is_built`).
+
+**A turned contact is cut at its own folds** (`contacts::folded`, #243): each root of the second rate
+along it (`piece_folds`), its point put in the piece and settled onto the contact, so the sheet ends at
+its cusp and the meeting that reaches the rim there meets its corner. Read off the image's steps, a fold
+standing evenly between two samples was not seen (the image slows to nothing there, and a step under
+the tolerance says no way), and one seen was cut at the sample beside it; the image's turn (`folds`)
+is read where the surface gives no second rate and along an edge's fan, short steps passed over
+(`swept_ducts::a_duct_whose_contact_folds_between_two_samples_is_built`).
+
 **Free-form faces (#880 Q1b S6).** A face's contact is read numerically on any surface, so S6 is
 what the faces' shapes leave to the road's later steps. **A piece ending on the face's boundary ends
 at `g`'s root along that edge** (`face_contact`): placed by halving across the boundary in the face's
