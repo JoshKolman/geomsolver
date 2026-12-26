@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A round beside a seam crossing its edge's footprint, on an edge that ends a
+  little short of that seam (a rib's foot by a wall's rounded corner), is built:
+  its piece was carried on past the seam to be cut off, and refused.
+
 ## [0.44.0] - 2026-12-26
 
 - A point's foot on a face family's wall is walked on with the wall's
