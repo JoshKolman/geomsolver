@@ -233,6 +233,33 @@ fn a_ball_on_a_coupler_mills_its_curve_into_a_plate() {
     assert!(lo > 0.0, "the plate stands proud of the page");
 }
 
+/// **The groove a crank's whole turn mills is a ring, built exactly** (#1752): the coupler's curve
+/// ends where it began, so the ball's tube along it closes on itself with no end, and the plate it
+/// is cut from is written as STEP and STL and agrees with its field. The curve lies in the plate's
+/// face, so the plate loses half the tube: `π r² L / 2`, `L` the curve's length integrated here off
+/// the linkage's closed form. Over less than the turn the groove has its two ends again.
+#[test]
+fn a_coupler_curves_groove_closes_on_itself() {
+    let text = include_str!("../../examples/mechanisms/coupler_mill.sv");
+    // the chords' length of n of them, its error in 1/n² taken off by the half as many
+    let length = |turn: f64| {
+        let chords = |n: usize| (0..n).map(|i| {
+            let (a, b) = (midpoint(turn * i as f64 / n as f64), midpoint(turn * (i + 1) as f64 / n as f64));
+            (0..3).map(|k| (b[k] - a[k]).powi(2)).sum::<f64>().sqrt()
+        }).sum::<f64>();
+        let (coarse, fine) = (chords(20_000), chords(40_000));
+        fine + (fine - coarse) / 3.0
+    };
+    let (r, plate) = (1.5_f64, 40.0 * 40.0 * 4.0);
+    let half = |l: f64| std::f64::consts::PI * r * r * l / 2.0;
+    let (volume, kinds) = crate::ball_paths::held(&solved(text), "plate");
+    assert!(!kinds.contains(&"sphere"), "a ring has no ends: {kinds:?}");
+    crate::turns_and_slides::near(volume, plate - half(length(360.0)), 1e-9);
+    let (volume, kinds) = crate::ball_paths::held(&solved(&text.replace("over (0deg, 360deg)", "over (0deg, 200deg)")), "plate");
+    assert!(kinds.contains(&"sphere"), "less than the turn has two ends: {kinds:?}");
+    crate::turns_and_slides::near(volume, plate - half(length(200.0)) - 2.0 / 3.0 * std::f64::consts::PI * r.powi(3), 1e-9);
+}
+
 /// The coupler's instant centre at `t`: where the crank's line meets the rocker's.
 fn instant_centre(t: f64) -> [f64; 2] {
     let (b, c) = pins(t);

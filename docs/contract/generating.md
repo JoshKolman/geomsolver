@@ -288,11 +288,16 @@ numbers do (`brep::family`'s `analytic`); built as the family and the end half b
 **B1** the path never stops and turns nowhere tighter than the radius; **B2** it comes back within
 the diameter (and the points' spacing) of itself nowhere half a turn of a circle of the radius
 along it from (`canal::refusal`).  **A path that closes on itself** (`brep::canal::ring`,
-an offset's tube about a closed edge) is a ring with no end: the frame carried round comes back
+an offset's tube about a closed edge; and a ball's sweep whose path ends where it set out, heading as it
+set out, `canal::closes`, #1752 — a coupler curve over the crank's whole turn; one back at a corner is
+refused by B2) is a ring with no end: the frame carried round comes back
 turned about the tangent by the path's holonomy (none on a plane), unwound evenly along the roll —
 the disc is round, so the same tube — its last station its first to the bit, B2 read the shorter
 way round; built by `brep::family::ring`, two faces on one sheet whose `s` runs round its interval
-(`Sheet::ring_period`, so a foot past the seam is read across it, never held at the end).  The
+(`Sheet::ring_period`, so a foot past the seam is read across it, never held at the end).  A chain
+of slides and turns that closes is its pieces' walls sewn last to first (`build::chain_closes`), where
+the disc comes back as it stood: a closed chain out of a plane brings it back turned about its path,
+and stays refused.  The
 kernel refuses by `Row` (B1 `Curvature`, B2 `Return`) and
 what it saw (`Seen`: where the path stops, the radius it turns on, how near it comes back), with a
 point of the path and how many points it read; `solid::canal` says that as the rows always said it
@@ -306,7 +311,8 @@ and each half ball is a ball turned about an axis leaning off the path (`half_ba
 not split. `swept_groove.sv`, `swept_spring.sv`, `solid_generating_sweep.sv`,
 `solid_sweeps/path.sv`; `tests/canal.rs` (Pappus, to 1e-9) and `tests/ball_paths.rs` (a slide's
 capsule, a spline in space, a roll's trochoid, an arc's torus, B1 and B2, each length integrated
-apart) are the gate. Field-path tests sweep a cylinder along its axis instead
+apart) are the gate, and of the ring the kernel's `canal_chains::a_ball_round_a_closed_path_is_a_ring`
+and `a_ball_round_an_ellipse_is_a_ring`, and `followed_frames::a_coupler_curves_groove_closes_on_itself`. Field-path tests sweep a cylinder along its axis instead
 (`solid_sweep.rs::slid`).
 
 **A motion's sweep is a set** (#737 P4, [0.199], [sets.md](sets.md)): `solid({ p | some t in (a,

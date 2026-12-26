@@ -1043,7 +1043,8 @@ pub fn canal(c: V,r: f64,origin: V,axis: V,angle: f64,advance: f64,name: &str) -
 /// slide, a torus's stretch along a turn, a `Blend` along a helix) and two meet in the disc's circle
 /// where one hands on to the next: the disc is carried from the first link to the last as it stands,
 /// so that circle, its seam's point and all, is one curve of both, and the walls are sewn there with
-/// the half ball beyond either end. Refused where a link does not take up the last's heading; the
+/// the half ball beyond either end, or, where the chain comes back to its start (`chain_closes`), the
+/// last to the first, with no end. Refused where a link does not take up the last's heading; the
 /// caller's to know the tube meets itself nowhere.
 pub fn canal_along(c: V,r: f64,links: &[Link],name: &str) -> Result<Brep,KernelError> {
     let radial = |k: &Link,c: V| { let a = unit(k.axis); sub(c,add(k.origin,scale(a,dot(sub(c,k.origin),a)))) };
@@ -1062,6 +1063,7 @@ pub fn canal_along(c: V,r: f64,links: &[Link],name: &str) -> Result<Brep,KernelE
     }
     let mut t = unit(rate(first,c));
     let mut x = seam(t,x.unwrap_or_else(|| Frame::about(c,t).x));
+    let round = chain_closes(c,r,links);
     let start = half_ball(c,scale(t,-1.),poles(t,x),r)?;
     let mut walls = Vec::new();
     for k in links {
@@ -1076,7 +1078,18 @@ pub fn canal_along(c: V,r: f64,links: &[Link],name: &str) -> Result<Brep,KernelE
             else { ruled(&disc,&disc.moved(&end),Carry::Screw {center:k.origin,axis:a,angle:k.angle,advance:k.advance})? });
         (c,t,x) = (end.point(c),unit(end.vector(t)),unit(end.vector(x)));
     }
-    joined(walls,start,half_ball(c,t,poles(t,x),r)?,name)
+    joined(walls,if round { None } else { Some([start,half_ball(c,t,poles(t,x),r)?]) },name)
+}
+
+/// **Whether a chain of screws carrying a ball of radius `r` about `c` closes on itself** (#1752): it
+/// leaves the centre where it took it up and the disc square to its path as it stood, so its last
+/// wall ends in the circle its first begins in, the seam's point and all. A chain out of a plane
+/// brings the disc back turned about its path: the circle is the same and its seam is not, and the
+/// walls do not meet there, so it is no ring.
+pub(crate) fn chain_closes(c: V,r: f64,links: &[Link]) -> bool {
+    let ends = |p: V| links.iter().fold(p,|p,k| screw(k.origin,unit(k.axis),k.angle,k.advance).point(p));
+    let tol = tolerance(norm(c)+r);
+    !links.is_empty() && [[0.;3],[r,0.,0.],[0.,r,0.],[0.,0.,r]].iter().all(|&d| distance(ends(add(c,d)),add(c,d)) <= tol)
 }
 
 /// How far off the last link's heading a chain's next may set out, the two unit tangents' distance:
@@ -1388,19 +1401,20 @@ pub(crate) fn named(mut b: Brep,name: impl Into<crate::topo::FaceOrigin>) -> Bre
 /// half ball's flat face is the tube's end disc there, so the three are sewn where those discs were,
 /// the discs left out (`sew::sewn`): nothing is met in space — united by the Boolean, the tube's wall
 /// was traced against each disc's plane, which a coil's later turns cross again and again.
-fn ended(tube: Brep,start: Brep,end: Brep,name: &str) -> Result<Brep,KernelError> { joined(vec![tube],start,end,name) }
+fn ended(tube: Brep,start: Brep,end: Brep,name: &str) -> Result<Brep,KernelError> { joined(vec![tube],Some([start,end]),name) }
 
 /// `ended`, the tube in stretches, each one's end disc the next one's start disc: every disc left
-/// out, the stretches' walls sewn to each other where they were.
-fn joined(tubes: Vec<Brep>,start: Brep,end: Brep,name: &str) -> Result<Brep,KernelError> {
-    let tol = tolerance(tubes.iter().map(Brep::size).sum::<f64>()+start.size()+end.size());
+/// out, the stretches' walls sewn to each other where they were — and, with no half ball beyond its
+/// `ends`, the last to the first.
+fn joined(tubes: Vec<Brep>,ends: Option<[Brep;2]>,name: &str) -> Result<Brep,KernelError> {
+    let tol = tolerance(tubes.iter().chain(ends.iter().flatten()).map(Brep::size).sum::<f64>());
     // (the tube's discs its caps, "start" and "end", as every sweep of a section names them; a half
     // ball's its one flat face)
     let walls = |b: Brep,disc: &dyn Fn(&Face) -> bool| named(b.filter_faces(|_,f| !disc(f)),name);
     let cap = |f: &Face| f.name == "start" || f.name == "end";
     let flat = |f: &Face| matches!(f.surface,Surface::Plane(..));
     let mut pieces: Vec<Brep> = tubes.into_iter().map(|t| walls(t,&cap)).collect();
-    pieces.extend([walls(start,&flat),walls(end,&flat)]);
+    pieces.extend(ends.into_iter().flatten().map(|b| walls(b,&flat)));
     super::sew::sewn(&pieces,tol)
 }
 

@@ -8,6 +8,14 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A ball swept along a path that ends where it set out, heading as it set
+  out, is a ring with no ends (`canal::tube`, `Node::Canal`): it was refused
+  as a path that comes back within the ball's diameter of itself. A chain of
+  slides and turns that closes in a plane is one too.
+- A ring's wall says how sharply it turns. It read its size off its four
+  corners, which are one point on a ring, so whatever cut it was traced at
+  the finest step there is: a groove milled round a closed curve took 11 s
+  to cut from its plate, and takes 1.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

@@ -816,9 +816,13 @@ where a rule came from.
   - **The track** (`motion::Track`, `Caches::tracks` against the march by identity): the frame at
     every station (`Sketch::basis`, its axes as columns) as its turn from the first station's, a
     unit quaternion (each sign the nearer to the one before), and its origin; **fitted** between
-    nodes by the cubic through the four about the span (Lagrange's, over the nodes' own spacing),
-    the quaternion normalised, so a pose and its rate are a few multiplications and nothing is
-    differenced; **refined** where read: the drawing stood at the middle of each span
+    nodes by the polynomial through the eight about the span (`WINDOW`, Lagrange's, over the nodes'
+    own spacing), the quaternion normalised, so a pose and its rate are a few multiplications and
+    nothing is differenced.  Two spans share their node's pose and not its rate, which parts there by
+    the fit's error over a span's length; what is fitted to the motion to a ten-thousand-millionth (a
+    ball's tube, square to the path's rate) sees a corner in that, so the degree is one that leaves
+    none past what the drawing is solved to (#1752: by cubics no ball's sweep under such a frame was
+    ever built, `a_coupler_curves_groove_closes_on_itself`); **refined** where read: the drawing stood at the middle of each span
     (`Followed::put`), the node kept where the fit strays there by more than `TOL` (1e-10) of the
     drawing's reach about the frame (its origin, and its turn times the reach), until no span is
     kept or `MAX_NODES`.  `Ride` carries it from where the frame now stands: `x ↦ R(t)(x − o) +
@@ -826,7 +830,7 @@ where a rule came from.
   - **In `Family`** (`Step::Followed`, `back` its inverse): `at` the pose and its rate (`ω = 2
     vec(q̇ q̄)`), `pose_at` the pose; no constant twist (`screw`, `turning`, `sliding`,
     `in_plane`, `in_frame`, `instantaneous`, `NormalVelocity` refuse it).  **Enclosed** span by
-    span by the fit's Bernstein hulls (`Hull`: the origin's control points, the derivative's,
+    span by the fit's Bernstein hulls (`Hull`, `controls`: the origin's control points, the derivative's,
     and the least the quaternion's length falls to), each whole span's worked out once when the
     track is made (`Track::spans`) and only a stretch's partial end spans per query
     (`Track::hulls`): `Ride::stretch` is a `trajectory::Stretch` for `MotionBounds`, built from its
@@ -935,7 +939,8 @@ where a rule came from.
     (`followed_frames::a_rebuilt_drawing_keeps_the_motion_of_a_frame_it_moves`).
   - **In the library**: `mechanisms/coupler_mill.sv`, a ball on the four-bar's coupler milling the
     coupler curve into a plate, its field held to the closed form's curve
-    (`followed_frames::a_ball_on_a_coupler_mills_its_curve_into_a_plate`).
+    (`followed_frames::a_ball_on_a_coupler_mills_its_curve_into_a_plate`) and its exact solid,
+    the groove a ring, to its length (`a_coupler_curves_groove_closes_on_itself`).
   - **Not built**: an instant several motions share solved for, a jointed frame whose own axes the
     drawing moves (it is its joint's, about where that now stands), a roll through a
     body under one (the whole roll, `solid({ p | some t: p in tool at(under: f) t })` cut from a

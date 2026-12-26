@@ -130,7 +130,9 @@ pub fn ball(b: &crate::topo::Brep, mm: f64) -> Option<(V, f64, String)> {
 
 /// **The tube the ball of radius `r` about `ball` sweeps** under `path` over `[from, to]`, its
 /// wall named `face`: a constant twist's in closed form, any other's fitted (`along`), the ball
-/// itself where the centre never moves; `None` where it is a screw's that would meet itself.
+/// itself where the centre never moves; `None` where it is a screw's that would meet itself. A path
+/// that comes back to where it set out, heading as it set out, is a ring with no end (`closes`, a
+/// chain's `build::chain_closes`), and B2 is read the shorter way round it.
 pub fn tube(path: &Trajectory, ball: V, r: f64, face: &str, [from, to]: [f64; 2]) -> Result<Option<Tube>, Why> {
     let centre = pose(path, from)?.point(ball);
     let Some(turn) = twist_of(path) else {
@@ -147,12 +149,15 @@ pub fn tube(path: &Trajectory, ball: V, r: f64, face: &str, [from, to]: [f64; 2]
                         samples: 0, witness: l.centre }));
                 }
             }
-            if let Some((pts, along)) = sampled(&Centre { path, ball }, r, [from, to])? {
-                if let Some(why) = returns(&pts, &along, r, false) { return Err(why) }
+            let read = sampled(&Centre { path, ball }, r, [from, to])?;
+            let links: Vec<Link> = links.into_iter().map(|l| l.link).collect();
+            if let Some((pts, along)) = read {
+                if let Some(why) = returns(&pts, &along, r, crate::build::chain_closes(centre, r, &links)) { return Err(why) }
             }
-            return Ok(Some(Tube { centre, radius: r, spine: Spine::Chain(links.into_iter().map(|l| l.link).collect()) }));
+            return Ok(Some(Tube { centre, radius: r, spine: Spine::Chain(links) }));
         }
-        let spine = along(&Centre { path, ball }, r, face, [from, to], false)?.map_or(STILL, Spine::Tube);
+        let path = Centre { path, ball };
+        let spine = along(&path, r, face, [from, to], closes(&path, r, [from, to])?)?.map_or(STILL, Spine::Tube);
         return Ok(Some(Tube { centre, radius: r, spine }));
     };
     let tau = to - from;
@@ -365,6 +370,19 @@ fn along(path: &Centre, r: f64, face: &str, [from, to]: [f64; 2], closed: bool) 
     let wall = FamilyWall { name: face.to_string(), run: Run::Round, closed: true, nodes };
     Ok(Some(Walls { spans, at, vanish: 1e-6 * r, loops: vec![vec![wall]], carry: None }))
 }
+
+/// **Whether the centre's path closes on itself** over the roll `[from, to]` (#1752): its end where
+/// it set out, within the tolerance of its size, and heading as it set out (`HEADED_ROUND`). One
+/// that comes back at a corner, or never moves, does not.
+fn closes(path: &Centre, r: f64, [from, to]: [f64; 2]) -> Result<bool, Why> {
+    let ((p, v), (q, w)) = (path.at(from)?, path.at(to)?);
+    let (Some(t), Some(u)) = (normalised(v), normalised(w)) else { return Ok(false) };
+    Ok(norm(sub(p, q)) <= crate::geom::tolerance(norm(p) + r) && norm(sub(t, u)) <= HEADED_ROUND)
+}
+
+/// How far off its first heading a path that closes on itself may arrive, the two unit tangents'
+/// distance: what an offset's closed edge is held to, a cosine within 1e-9 of one.
+const HEADED_ROUND: f64 = 4.5e-5;
 
 /// The centre's path read at points of the roll an eighth of the radius `r` apart along it, or as
 /// near as `MOST_SAMPLES` points come: each point's roll, place and velocity, and the path's length

@@ -8,9 +8,9 @@
 //!
 //! **The track** is the frame at every station of the march — its turn from where it stood at the
 //! first station, as a unit quaternion (each one's sign the nearer to the one before, so they run
-//! on), and its origin — **fitted between stations** by the cubic through the four nodes about the
-//! instant asked (Lagrange's, over the stations' own spacing), the quaternion normalised, so the
-//! pose and its rate are read off one polynomial and nothing is differenced.  A march's step is
+//! on), and its origin — **fitted between stations** by the polynomial through the eight nodes
+//! about the instant asked (`WINDOW`; Lagrange's, over the stations' own spacing), the quaternion
+//! normalised, so the pose and its rate are read off one polynomial and nothing is differenced.  A march's step is
 //! chosen to draw, not to fit to this, so the track is **refined** where it is read: the drawing
 //! is stood at the middle of each span (`Followed::put`, on the branch the march carried), and
 //! where the fit there strays from it by more than `TOL` of the drawing's reach about the frame —
@@ -128,19 +128,26 @@ fn omega([w, x, y, z]: Q, [dw, dx, dy, dz]: Q) -> V {
     std::array::from_fn(|k| 2.0 * (w * dv[k] - dw * v[k] + c[k]))
 }
 
-/// The nodes the fit over span `k` (from node `k` to the next) reads: the four about it, fewer
+/// How many nodes a span's fit reads.  Two spans meet at a node in value and not in rate: their
+/// rates part there by about the fit's error over a span's length.  A ball's tube turns its disc
+/// square to the path's rate, and is held to it within a ten-thousand-millionth of its size, so a
+/// cubic's joints, each a corner to it, were followed without end (#1752); a fit of degree seven
+/// joins its spans within what the drawing is itself solved to.
+pub(crate) const WINDOW: usize = 8;
+
+/// The nodes the fit over span `k` (from node `k` to the next) reads: the `WINDOW` about it, fewer
 /// where the track has fewer.
 pub(crate) fn window(n: usize, k: usize) -> std::ops::Range<usize> {
-    if n <= 4 {
+    if n <= WINDOW {
         return 0..n;
     }
-    let s = k.saturating_sub(1).min(n - 4);
-    s..s + 4
+    let s = (k + 1).saturating_sub(WINDOW / 2).min(n - WINDOW);
+    s..s + WINDOW
 }
 
 /// Lagrange's weights on the nodes `ts` at `t`, and their derivatives in `t`.
-fn weights(ts: &[f64], t: f64) -> ([f64; 4], [f64; 4]) {
-    let (mut w, mut d) = ([0.0; 4], [0.0; 4]);
+fn weights(ts: &[f64], t: f64) -> ([f64; WINDOW], [f64; WINDOW]) {
+    let (mut w, mut d) = ([0.0; WINDOW], [0.0; WINDOW]);
     for i in 0..ts.len() {
         let mut value = 1.0;
         let mut rate = 0.0;
@@ -156,10 +163,10 @@ fn weights(ts: &[f64], t: f64) -> ([f64; 4], [f64; 4]) {
     (w, d)
 }
 
-/// **The fit over a piece of one span, enclosed** by its Bernstein hulls (the cubic's four
-/// control points, its derivative's three): the origin's box, the most the origin runs and the
+/// **The fit over a piece of one span, enclosed** by its Bernstein hulls (its control points, and
+/// its derivative's): the origin's box, the most the origin runs and the
 /// quaternion turns a unit of the parameter, and the least the quaternion's length falls to — each
-/// a bound on the fit, which is a cubic there, for certain but for rounding.
+/// a bound on the fit, which is one polynomial there, for certain but for rounding.
 #[derive(Clone, Copy, Debug)]
 struct Hull {
     lo: V,
@@ -169,20 +176,35 @@ struct Hull {
     least: f64,
 }
 
-/// A cubic's Bernstein control points over a piece `h` long, from its value and rate at either
-/// end.
-fn controls<const N: usize>(p: [f64; N], d: [f64; N], q: [f64; N], e: [f64; N], h: f64)
-    -> [[f64; N]; 4] {
-    [p, std::array::from_fn(|k| p[k] + h / 3.0 * d[k]),
-     std::array::from_fn(|k| q[k] - h / 3.0 * e[k]), q]
+/// **The Bernstein control points over `[a, b]` of the polynomial through `values` at `ts`**: its
+/// Newton form's divided differences, multiplied out in the Bernstein basis one factor `t − tᵢ` at
+/// a time (a factor is its values at the ends; a constant is itself at every point).
+fn controls<const N: usize>(ts: &[f64], values: &[[f64; N]], a: f64, b: f64) -> Vec<[f64; N]> {
+    let n = ts.len();
+    let mut d = values.to_vec();
+    for m in 1..n {
+        for i in (m..n).rev() {
+            d[i] = std::array::from_fn(|k| (d[i][k] - d[i - 1][k]) / (ts[i] - ts[i - m]));
+        }
+    }
+    let mut out = vec![d[n - 1]];
+    for i in (0..n - 1).rev() {
+        let (from, to, deg) = (a - ts[i], b - ts[i], out.len() as f64);
+        out = (0..=out.len()).map(|j| std::array::from_fn(|k| {
+            let at = |j: usize| out.get(j).map_or(0.0, |p| p[k]);
+            let before = if j > 0 { at(j - 1) } else { 0.0 };
+            ((deg - j as f64) * from * at(j) + j as f64 * to * before) / deg + d[i][k]
+        })).collect();
+    }
+    out
 }
 
-/// The most a quadratic reaches in length, from its value at either end and the middle: the
-/// largest of its Bernstein control points (the middle one twice the middle value less half the
-/// ends').
-fn reach<const N: usize>(a: [f64; N], m: [f64; N], b: [f64; N]) -> f64 {
-    let mid: [f64; N] = std::array::from_fn(|k| 2.0 * m[k] - 0.5 * (a[k] + b[k]));
-    [a, mid, b].iter().map(|v| v.iter().map(|x| x * x).sum::<f64>().sqrt()).fold(0.0, f64::max)
+/// The most the derivative of the polynomial of control points `c` over a piece `h` long reaches in
+/// length: the largest of the derivative's own control points.
+fn reach<const N: usize>(c: &[[f64; N]], h: f64) -> f64 {
+    let deg = (c.len() - 1) as f64;
+    c.windows(2).map(|w| (0..N).map(|k| (w[1][k] - w[0][k]).powi(2)).sum::<f64>().sqrt())
+        .fold(0.0, f64::max) * deg / h
 }
 
 /// The farthest any point of the box `[blo, bhi]` stands from any of `[clo, chi]`.
@@ -352,24 +374,27 @@ impl Track {
 
     /// **The fit over `[a, b]` within span `k`, enclosed** (`Hull`).
     fn hull(&self, k: usize, a: f64, b: f64) -> Hull {
-        let h = b - a;
-        let (pa, dpa, ca, dca) = self.fit_on(k, a);
-        let (pb, dpb, cb, dcb) = self.fit_on(k, b);
-        let (pm, dpm, _, dcm) = self.fit_on(k, 0.5 * (a + b));
+        // (an instant has no length to divide by: its speeds are the fit's there)
+        let r = window(self.nodes.len(), k);
+        let (ts, nodes) = (&self.ats[r.clone()], &self.nodes[r]);
+        let origins: Vec<V> = nodes.iter().map(|n| n.c).collect();
+        let turns: Vec<Q> = nodes.iter().map(|n| n.q).collect();
+        let (c, q) = (controls(ts, &origins, a, b), controls(ts, &turns, a, b));
         let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-        for v in controls(ca, dca, cb, dcb, h) {
+        for v in &c {
             for k in 0..3 {
                 lo[k] = lo[k].min(v[k]);
                 hi[k] = hi[k].max(v[k]);
             }
         }
+        let (pm, dpm, _, dcm) = self.fit_on(k, 0.5 * (a + b));
+        let (speed, rate) = if b > a { (reach(&c, b - a), reach(&q, b - a)) }
+            else { (norm(dcm), dot4(dpm, dpm).sqrt()) };
         // the quaternion's length is at least its hull's reach along where it points mid-piece
         let n = dot4(pm, pm).sqrt();
-        let least = controls(pa, dpa, pb, dpb, h).iter().map(|&v| dot4(v, pm) / n)
-            .fold(f64::INFINITY, f64::min);
+        let least = q.iter().map(|&v| dot4(v, pm) / n).fold(f64::INFINITY, f64::min);
         let pad = 1.0 + 1e-9;
-        Hull { lo, hi, speed: reach(dca, dcm, dcb) * pad, rate: reach(dpa, dpm, dpb) * pad,
-               least: least / pad }
+        Hull { lo, hi, speed: speed * pad, rate: rate * pad, least: least / pad }
     }
 
     /// **Each piece of `[a, b]` (the parameter's units) in one span, enclosed**, handed to `each`:
