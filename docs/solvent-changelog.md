@@ -4,6 +4,13 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.383] What a call written in place gives stands still** (#1728). In `some s: p in Station(fold,
+wide: 20mm - 5mm * s, s: s).sec at s` the `s` of `wide:` was read once, where the document's own `s`
+stands, so the taper was not built and nothing said so; so was a line the parameter moves. Both are
+E103, saying to write the law inside `Station` or to name the station, `st := Station(…, s: s)`, and
+sweep `st.sec`, which built what was meant and still does. A traced call that reads the number it
+runs, where the document has another of the name, is refused alike.
+
 **[0.376] A marched body's drawn points may tie its moved ones** (#1637). A body traced over two
 formals was refused, E103, where the relations held one of its points by more than would place it.
 Such a point now moves with the ones it is held to: a contact kept on a surface by a normal drawn at

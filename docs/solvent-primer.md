@@ -2748,6 +2748,10 @@ of the geometry it was given (`rim.r`).
 - **Every station must solve** to DOF 0 with the section's shape intact; an end may shrink to a
   point (a pyramid's apex). Caps are `start` and `end`, walls are named by the section's edges
   (`body.sec.ab`).
+- **What the call gives stands still.** A number of the call that reads the parameter, `wide: 20mm -
+  5mm * s`, is refused (E103), and so is geometry the parameter moves (0.383): write the law inside
+  the component, over its own `s`, or name the station, `st := Reducer(…, s: s)`, and sweep a face of
+  it, `solid({ p | some s: p in st.sec at s })`.
 - **Seed the section where it belongs at the middle of the interval**: the branch the drawn station
   takes is the one every station keeps (`docs/lofts/l0/`). A seed reads the running number there,
   and any number blended over it: `hint((r, 0mm))` where the call gives `r: 10mm - 5mm * s^2`.
