@@ -4,6 +4,16 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.385] A face with a spline in it is carried by a map** (#1717). `sec := prof mapped(o -> a, x ->
+b) in n` was refused, E080, where a spline bounds `prof`. The image of a spline under an affine map
+is the spline of its control points' images, with the same knots and weights: so it is carried,
+weighted or not, by two pairs, mirrored, or by three. A curve is still refused.
+
+An edge drawn against the loop is carried too, a line or an arc as well as a spline: the image's
+corners were read as if every edge ran on round it, so a solid of the image was refused ("has no
+length"). And a face holding a spline through a chain's corners, or over a point named after it, is
+one a block walks: it was refused as "written with both corners and edges".
+
 **[0.384] A circle may be closed out of arcs in a component.** Drawn as arcs that close on
 themselves, or as arcs between points held on a circle, it was refused inside a component (E109,
 naming some other statement), and drawn at the top level: the last arc's ends say what the others do.
