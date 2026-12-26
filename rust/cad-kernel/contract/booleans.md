@@ -706,10 +706,10 @@ would, the groups are those of every pair.
 
 **The surfaces are what make this safe, not the reach.** Two corners as near each other that lie on
 different surfaces stay two, a sliver's. On the same three they are two only where a line of the plane
-crosses a round wall twice within that reach, and it is then nowhere a tolerance deep in it. A circle's
-halves lie on the same two surfaces between the same two corners, and neither stands over the other's
-stretch. It is of planes alone, and says nothing of two walls that are *not* read as one (`side` at 31
-and 59 degrees, still refused).
+crosses a round wall twice within that reach, and that is told by which way the three turn (the next section
+but one). A circle's halves lie on the same two surfaces between the same two corners, and neither stands over the other's
+stretch. It says nothing of two walls that are *not* read as one (`side` at 31 and 59
+degrees, still refused).
 
 ## An edge on a plane two operands share crosses a face ending on it at the face's rim
 
@@ -726,6 +726,53 @@ A pocket's upright edge stood so off the plane a groove's wall was drawn on, and
 that plane. At one of the pocket's two corners the crossing was dropped, the floor's rim ran on uncut, and two
 walls lay on one plane beside it (`side` at 5, 19, 22, 68, 71 and 85 degrees as written, "faces 14 and 20 (a
 plane and a plane) coincide along it"). A crossing past a rim on any other surface is past it still.
+
+## A corner on the same three walls is one corner, though none is one plane of two operands
+
+**Gate:** `grazed_walls::a_corner_on_the_same_three_walls_is_one_corner`,
+`grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`,
+`grazed_walls::a_circles_two_halves_on_a_shared_plane_stay_two`,
+`grazed_walls::a_line_in_and_out_of_a_round_wall_is_at_two_corners` (of the rule itself: the solids tried
+that bring such a line to it, ribs whose rims a file left loose, come out the same with it or without),
+`loose_corners::a_low_rib_keeps_its_two_corners`,
+`side_by_side::two_edges_of_a_body_side_by_side_are_two`.
+
+**Two vertices on the same three surfaces, from `ON_CURVE` tolerances past what the edges there were measured
+off, are one corner where the three cross steeply at both and turn the same way round** (`ssi::cross_once`,
+#976). Three surfaces crossing steeply have one point in common thereabouts, so two were laid for it. A line
+may cross a round wall twice as near, in and out: there the three normals turn opposite ways, and the corners
+stay two, those on a plane two operands share as well. Two of one operand's own are its own two, however near.
+Steeply is `ssi::SHALLOW`: nearer tangent than that, being on all three says little of where.
+
+Two pieces between the same two vertices are then one edge, one running beside the other all along it over
+the other's own stretch (`merged`):
+
+- **on the same two surfaces, crossing steeply there**, as far apart as such a corner is one corner;
+- **on one surface in common, no farther apart than the corners at their ends were joined across.** A plane's
+  edge along a flat wall, and its edge along a round one all but tangent to that wall, stood 1.45 µm apart
+  between corners 1.45 µm apart (`tan2` at 19 degrees, solved; so at 32).
+
+A groove's round end drawn tangent to a pocket's side, both cut by the pocket's flat end and the groove's
+floor, had its corner laid twice, 1.2 to 1.7 µm apart at reaches of 1.0 to 1.3, and the cut was refused
+(`tan2` at 5 and 61 degrees as written; 19, 32 and 58, solved).
+
+## The near-tangent drawings still refused
+
+**Gate:** `grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`, which lists the eleven at
+five decimals; none for the two at six.
+
+Of the 2,848 drawings of #976 (`grazed_walls`' four, each whole degree from 1 to 89, at four to seven
+decimals, as written and solved) thirteen are refused.
+
+- **`side` at 31 and 59 degrees, solved.** The groove's wall stands 0.94 µm from the pocket's clip at one end of
+  the space they share and 1.28 at the other, at a reach of 1.25: past it somewhere, so two planes, and a strip
+  between them. Later steps still join the strip's corners at its narrow end, by distance. Tried: told in six
+  places that the two are two, the strip's outline closes and its shells do not. Not a rule of one place.
+- **`tan2` at 57, 71 and 77 degrees, as written.** At 57 and 71 the groove's round end stands 6.9 and 6.4 µm
+  clear of the pocket's side; at 77 the two solids' round walls overlap by 1.12 µm. Cause not established.
+- **`coax` at 9, 38 and 52 degrees as written and 31, 38 and 52 solved; and at 8 and 82 to six decimals, as
+  written.** Two round walls on axes 0.8 to 5.4 µm apart, with flat walls all but tangent to either at the same
+  place (measured of the six at five decimals). Cause not established.
 
 ## A closed meeting lying within a vertex's reach all round is that vertex
 

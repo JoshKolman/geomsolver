@@ -211,6 +211,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   long, can be cut. The hair and the rim were taken for one edge, and every
   Boolean of the body was refused, with a tool that touched nothing too (one
   part, its rim 43 mm round and open by 1.6 nm).
+- A corner two solids place a micrometre or two apart on the same three
+  walls is one corner where the walls cross steeply, whether or not one is a
+  plane both share, and two edges between joined corners that run no farther
+  apart than those were are one: a groove's round end drawn tangent to a
+  pocket's side was refused at some turns.
 
 ## [0.44.0] - 2026-12-26
 
