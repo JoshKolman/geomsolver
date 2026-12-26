@@ -133,7 +133,17 @@ fn a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() {
     let walls: Vec<&Surface> = bar.faces().iter().map(|f| &f.surface).filter(|s| s.kind() == "blend").collect();
     assert_eq!(walls.len(),4);
     let mut rng = Rng::new(630);
-    let points: Vec<V> = (0..400).map(|_| [rng.uniform(-16.,16.),rng.uniform(-16.,16.),rng.uniform(-4.,44.)]).collect();
+    let mut points: Vec<V> = (0..200).map(|_| [rng.uniform(-16.,16.),rng.uniform(-16.,16.),rng.uniform(-4.,44.)]).collect();
+    // on a wall, and a ten-millionth, a hundred-thousandth and a hundredth off one: read up to 7.6e-3 too far
+    let beside = [([9.098994075982558,-10.604888089919033,16.82116754399999],0.),([9.098994041193016,-10.604888086834583,16.821167637702573],1e-7),
+        ([0.29105568968426265,12.265044802674867,37.6658570102529],1e-5),([-9.644736192055085,5.959818594047995,5.4977574781122645],1e-2)];
+    points.extend(beside.map(|x| x.0));
+    for i in 0..200 {
+        let on = walls[i%4].point([rng.uniform(0.,1.),rng.uniform(0.,1.)]);
+        let h = [0.,1e-9,1e-7,1e-5,1e-3,1e-2][i%6];
+        points.push(std::array::from_fn(|k| on[k]+h*rng.uniform(-1.,1.)));
+    }
+    let mut nearest = vec![f64::INFINITY;points.len()];
     for s in walls {
         // the wall's section where it starts, a line across the bar 10 off its axis
         let (a,b) = (s.point([0.,0.]),s.point([1.,0.]));
@@ -146,7 +156,7 @@ fn a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() {
             let x = (d[0]*along[0]+d[1]*along[1]).clamp(0.,20.);
             norm([d[0]-x*along[0],d[1]-x*along[1],p[2]-40.*t])
         };
-        for &p in &points {
+        for (i,(&p,nearest)) in points.iter().zip(&mut nearest).enumerate() {
             let at: Vec<f64> = (0..=LEVELS).map(|k| off(p,k as f64/LEVELS as f64)).collect();
             let least = (0..=LEVELS).filter(|&k| (k == 0 || at[k] <= at[k-1]) && (k == LEVELS || at[k] <= at[k+1])).map(|k| {
                 let (mut lo,mut hi) = (k.saturating_sub(1) as f64/LEVELS as f64,(k+1).min(LEVELS) as f64/LEVELS as f64);
@@ -156,8 +166,14 @@ fn a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() {
                 }
                 off(p,0.5*(lo+hi)).min(at[k])
             }).fold(f64::INFINITY,f64::min);
+            *nearest = nearest.min(least);
+            // (a point far off asked before it, so nothing kept from the last is near)
+            if i >= 200 { s.inverse([90.,-70.,130.]); }
             let d = distance(s.point(s.inverse(p)),p);
-            assert!((d-least).abs() <= 1e-7,"{p:?} stands {least} off a wall and is read {d}");
+            assert!((d-least).abs() <= 1e-8,"{p:?} stands {least} off a wall and is read {d}");
         }
+    }
+    for ((p,off),nearest) in beside.iter().zip(&nearest[200..]) {
+        assert!((nearest-off).abs() <= 1e-2*off+1e-9,"{p:?} stands {nearest} off the bar's walls");
     }
 }
