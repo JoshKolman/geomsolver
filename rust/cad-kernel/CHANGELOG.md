@@ -123,6 +123,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   lay between the two: at most a sliver as wide as the file left the looser
   edge off its faces, along the edge (0.002 of 2 mm³ at 0.01 mm off, 0.044 at
   0.2 mm). They are two now.
+- So is a part of the blank thinner than the spacing of the rings a tool's
+  contact is read at: a lintel 0.03 mm thick over the block a wheel grooved
+  was left whole.
+- A tool carried a hair off a wall is proven clear of it along its whole path
+  at once, however long and near the wall is.
 
 ## [0.44.0] - 2026-12-26
 
