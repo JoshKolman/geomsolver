@@ -919,7 +919,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   **All that lies past the strip goes with it**, told by the sheet's own thickness, so a flange may
   widen past its bend; only the strip ends at the two edges.  A set cannot say *joined to*: where the
   blank has other sheet past the line, `reach` says how far the bend takes it, and then no wider than
-  its edges.  **What it cannot make right it claims, and the claim fails**: a strip that is not whole
+  its edges.  **What it cannot make right it claims, and the claim fails**: numbers that are no bend's,
+  over the values and so judged with no solid built (`a_bend_that_is_none_is_refuted_in_its_own_words`);
+  a strip that is not whole
   sheet (`gone`: a hole would be filled, a line left in the pattern when its sheet is bent away),
   sheet torn from what stays (`half`, `kept`: a missing relief, an outer bend made first, a plate
   taken with the tab in its window), and a flange that passes through the part, which would be merged

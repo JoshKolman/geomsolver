@@ -20,7 +20,8 @@
 //   out := std.sheet.Bend(one.body, outer.it, one.carried_left, one.carried_right,
 //                         angle: 45deg, r: 3mm, of: steel)
 //
-// **What it refuses to pass**, each a claim: a strip that is not whole sheet (`gone`: a hole or a
+// **What it refuses to pass**, each a claim: an angle that is none or past half a turn, a radius less
+// than nothing, a `k` outside the sheet (its first two); a strip that is not whole sheet (`gone`: a hole or a
 // notch across the bend, or a line left in the pattern when its sheet has been bent away), sheet
 // that is joined to what stays other than through the bend (`half`, `kept`: a missing relief, an
 // outer bend made before an inner, or a plate the bend was not to take, which `reach` keeps out),
@@ -95,6 +96,9 @@ component Carried(l: line, on: Flange) {
 // then no wider than its two edges.
 component Bend(blank: solid, fold: line, left: line, right: line, angle: Angle,
                r: Length, of: Stock, down: Int = 0, reach: Length = 100m, bent: Int = 1) {
+  // what a bend is: up to half a turn, the one way or, `down: 1`, the other; and of what sheet
+  claim angle > 0deg and angle <= 180deg and r >= 0mm and down >= 0 and down <= 1
+  claim of.t > 0mm and of.k >= 0 and of.k <= 1
   long := angle / 1rad * (r + of.k * of.t)      // the layer that keeps its length
   // how far past where the bend begins its outside corner is: to 90° where the two outside faces run
   // on to meet, and past it the bend's own farthest reach, `r + t`, since run on they pass it
