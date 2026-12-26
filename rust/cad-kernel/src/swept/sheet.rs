@@ -53,6 +53,10 @@ pub struct Say<'a> { pub stage: &'a (dyn Fn(&str)+Sync),pub mark: &'a (dyn Fn(St
 /// Whether points lie inside the blank, in native millimetres.
 pub type Inside<'a> = &'a (dyn Fn(&[V]) -> Result<Vec<bool>,KernelError>+Sync);
 
+/// The blank's field at a point, in native millimetres: negative within it, and one-Lipschitz, so
+/// that what it reads is no more than the distance to the blank.
+pub type Near<'a> = &'a (dyn Fn(V) -> f64+Sync);
+
 /// A sheet band's face where the stations do not say (#212).
 pub const UNNAMED: u32 = u32::MAX;
 
@@ -209,10 +213,11 @@ pub enum Withheld { Centres,Sides }
 /// stated tolerance's.
 pub(crate) const FIT_DISTANCE: f64 = 0.25;
 const FIT_TURN: f64 = 20.;
-/// How many times a sheet's measured error a contact on it may stand off it (`first_off`): the
-/// contacts asked about and those the error was read at are different samples of one fit, and over
-/// every sheet the suite lays none stands off by more than 1.1 of it.
-const STRAY: f64 = 2.;
+/// How many times a sheet's measured error a contact on it may stand off it (`left_off`): the
+/// contacts asked about and those the error was read at are different samples of one fit, and the
+/// first far the denser (over every sheet the suite lays none stands off by more than 2.8 of it). Of
+/// a sheet held to a tolerance, no farther than that.
+const STRAY: f64 = 4.;
 /// The least error a sheet is taken to have there, a length at unit one: a foot's own rounding.
 const LEAST_ERROR: f64 = 1e-6;
 /// How far the sheet's own normal may turn between points a quarter of a cell apart in the blank:
@@ -302,11 +307,15 @@ pub struct Fitted { pub face: Brep,pub sheet: Sheet,pub error: f64,pub faces: Br
     /// The faces of the other stretches' sheets, where a characteristic parts at a concave corner
     /// into stretches whose sheets cross, each with an edge there in the blank (#721 F1d): what the
     /// blank is split by with this one at once on one arrangement, each sheet an operand of its own.
-    pub parted: Vec<Brep> }
+    pub parted: Vec<Brep>,
+    /// The faces of the sheets over the envelope's other patches in the blank (#699,
+    /// `trace::traced_sheet`): split by at once as `parted` are, but each parts what it bounds alone,
+    /// so none of them, nor this one, may end in the blank.
+    pub patches: Vec<Brep> }
 
 impl Fitted {
     /// A fit whose faces are its one face.
-    pub(crate) fn whole(face: Brep,sheet: Sheet,error: f64) -> Fitted { let faces = face.clone(); Fitted {face,sheet,error,faces,parted:Vec::new()} }
+    pub(crate) fn whole(face: Brep,sheet: Sheet,error: f64) -> Fitted { let faces = face.clone(); Fitted {face,sheet,error,faces,parted:Vec::new(),patches:Vec::new()} }
 
     /// The sheet cut where the cutter's faces meet (`Sheet::bands`), each band named by `name`
     /// (`UNNAMED`'s empty): segments of the fitted net between the rows' parameters as `kind`
@@ -346,13 +355,35 @@ const SIDES: [(usize,bool);4] = [(1,false),(0,true),(1,true),(0,false)];
 
 /// The points of a sheet face's edges in the blank, with the side each is on (`SIDES`): each edge
 /// read at `EDGE_READS` points a span of the most `nodes` an edge of the grid has.
-fn edge_in_blank(face: &Brep,nodes: usize,inside: Inside) -> Result<Vec<(usize,V)>,KernelError> {
+pub(crate) fn edge_in_blank(face: &Brep,nodes: usize,inside: Inside) -> Result<Vec<(usize,V)>,KernelError> {
     let n = EDGE_READS*nodes.max(2);
     let points: Vec<(usize,V)> = face.edges().iter().enumerate().flat_map(|(side,e)| (0..=n).map(move |k| {
         (side,e.point(e.t[0]+(e.t[1]-e.t[0])*k as f64/n as f64,face.vertices()))
     })).collect();
     let within = inside(&points.iter().map(|(_,p)| *p).collect::<Vec<_>>())?;
     Ok(points.into_iter().zip(within).filter(|(_,w)| *w).map(|(p,_)| p).collect())
+}
+
+/// Whether a sheet face's edge enters the blank, by `near` (the distance outside the blank or less,
+/// negative within it): a stretch of an edge whose middle stands farther out than half as long again
+/// as its half's chord is clear, and any other is halved, to `DIP` of the edge. A dip between two
+/// reads of `edge_in_blank` leaves a sheet hanging in the blank by it, parting nothing.
+pub(crate) fn edge_dips(face: &Brep,near: &(dyn Fn(V) -> f64+Sync)) -> bool {
+    const DIP: f64 = 1e-6;
+    face.edges().iter().any(|e| {
+        let at = |x: f64| e.point(e.t[0]+(e.t[1]-e.t[0])*x,face.vertices());
+        let n = 4*EDGE_READS;
+        let mut left: Vec<[f64;2]> = (0..n).map(|k| [k as f64/n as f64,(k+1) as f64/n as f64]).collect();
+        while let Some([a,b]) = left.pop() {
+            let m = 0.5*(a+b);
+            let (p,out) = (at(m),near(at(m)));
+            if out <= 0. { return true }
+            if out > 1.5*distance(p,at(a)).max(distance(p,at(b))) { continue }
+            if b-a < DIP { return true }
+            left.extend([[a,m],[m,b]]);
+        }
+        false
+    })
 }
 
 /// A fitted sheet whose edge is in the blank carried out of it by its own surface. The grid's edge
@@ -473,20 +504,21 @@ pub fn feet_near(face: &Brep,points: &[V],guesses: &[[f64;2]],trust: f64) -> Vec
     })
 }
 
-/// The first of `contacts` (each a point and its normal) the fitted sheet does not run through: its
-/// foot on the face farther than `STRAY` times what the sheet was measured to leave its own withheld
-/// contacts by, or the face turned from its normal there by more than half a right angle. By the
-/// sheet's own error and not the gross fit's bar: another patch of the envelope may leave this one
-/// tangent, and pass a blank smaller than that bar beside it (`contact_trace::
-/// a_patch_leaving_the_sheet_tangent_is_refused`: 4 µm off and 8° turned, the sheet within 0.02 µm of
-/// its own contacts).
-pub(crate) fn first_off(fitted: &Fitted,contacts: &[(V,V)],unit: f64) -> Option<usize> {
+/// Which of `contacts` (each a point and its normal) the fitted sheet does not run through: each's
+/// foot on the face farther than `STRAY` times what the sheet was measured to leave its own
+/// withheld contacts by, or than the tolerance it is held to where it is held to one, or the face
+/// turned from its normal there by more than half a right angle. By the sheet's own error and not
+/// the gross fit's bar: another patch of the envelope may leave this one tangent, and pass a blank
+/// smaller than that bar beside it (`contact_trace::a_patch_leaving_the_sheet_tangent_is_refused`:
+/// 4 µm off and 8° turned, the sheet within 0.02 µm of its own contacts).
+pub(crate) fn left_off(fitted: &Fitted,contacts: &[(V,V)],unit: f64,tolerance: Option<Tolerance>) -> Vec<usize> {
     let (nu,nv) = (4*(fitted.sheet.rows-1)+1,4*(fitted.sheet.columns-1)+1);
     let points: Vec<V> = contacts.iter().map(|c| c.0).collect();
-    let bar = STRAY*fitted.error.max(LEAST_ERROR*unit);
+    let bar = (STRAY*fitted.error.max(LEAST_ERROR*unit)).min(tolerance.map_or(f64::INFINITY,|t| t.millimetres));
     let guesses = nearest_on(&surface_grid(&fitted.face,nu,nv),nu,nv,&points);
-    feet_near(&fitted.face,&points,&guesses,LOCAL_TRUST*unit).into_iter().zip(contacts)
-        .position(|(foot,(_,n))| !foot.is_some_and(|(m,gap)| gap <= bar && dot(m,*n).abs() >= std::f64::consts::FRAC_1_SQRT_2))
+    feet_near(&fitted.face,&points,&guesses,LOCAL_TRUST*unit).into_iter().zip(contacts).enumerate()
+        .filter(|(_,(foot,(_,n)))| !foot.is_some_and(|(m,gap)| gap <= bar && dot(m,*n).abs() >= std::f64::consts::FRAC_1_SQRT_2))
+        .map(|x| x.0).collect()
 }
 
 /// For each point, the fractions of the parameters of the nearest point of an `nu × nv` surface

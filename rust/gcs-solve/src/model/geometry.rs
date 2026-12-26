@@ -371,13 +371,43 @@ impl Sketch {
         self.hidden = ents.into_iter().chain(solids.into_iter().map(EntRef::solid)).collect();
     }
 
+    /// Draw these of the face families' stations (`stations`), and none other — the whole of the
+    /// view state, set at once, as `set_hidden` sets the outline's.
+    pub fn open_stations(&mut self, ents: impl IntoIterator<Item = EntRef>) {
+        self.opened = ents.into_iter().collect();
+    }
+
     /// **What is solved and never drawn** — no stroke, no pane, no callout, no pick: a face
     /// family's stations (#243 L1), and what an arc or a circle over points in space is drawn over
-    /// (`Sketch::round_owned`, #363 S6), which stands for what the document wrote.
+    /// (`Sketch::round_owned`, #363 S6), which stands for what the document wrote, and the point a
+    /// bound along a curve is read of (#74), which stands anywhere on it.
     pub fn undrawn(&self) -> std::collections::BTreeSet<EntRef> {
         let mut out = self.stations();
         out.extend(self.round_owned());
         out.extend(self.carried_owned());
+        // with its twins, where the bound reads it in another plane
+        out.extend(self.constraints.iter().filter_map(|c| c.ranged)
+            .flat_map(|r| self.twin_group(r.point.i())).map(EntRef::point));
+        out.extend(self.swept_owned());
+        out
+    }
+
+    /// **The surface a face family's side is read as** (#1576), and the point it is traced by with
+    /// the radius that places it on a circle (`#swept#`, a name no source spells): the solid's face
+    /// is what is drawn there.
+    pub fn swept_owned(&self) -> std::collections::BTreeSet<EntRef> {
+        let mut out = std::collections::BTreeSet::new();
+        for i in (0..self.curves.len()).filter(|&i| self.followed_across(i).is_some()) {
+            out.insert(EntRef::new(EntKind::Curve, i));
+            out.extend(self.curves[i].args.iter().copied());
+            out.extend(self.followed_body(i).map(|t| EntRef::new(EntKind::Traced, t)));
+        }
+        if out.is_empty() {
+            return out;
+        }
+        let ours = |p: u32| self.point_label(p as usize).contains("#swept#");
+        out.extend((0..self.points.len()).filter(|&p| ours(p as u32)).map(EntRef::point));
+        out.extend((0..self.lines.len()).filter(|&l| ours(self.lines[l].p2)).map(EntRef::line));
         out
     }
 
@@ -406,12 +436,21 @@ impl Sketch {
         out
     }
 
-    /// Every entity a face family's station is made of (#243 L1): written in place, solved with
-    /// the drawing at the middle of its interval and never drawn — no stroke, no pane and no
-    /// callout.
+    /// Every entity made for a face family's station (#243 L1): written in place, solved with the
+    /// drawing at the middle of its interval and never drawn — no stroke, no pane and no callout.
+    /// What the station reads of the drawing — the corners a loft joins, a section carried from
+    /// where it is drawn — is the drawing's, and drawn.  A front end shows one it has opened
+    /// (`opened`).
     pub fn stations(&self) -> std::collections::BTreeSet<EntRef> {
+        let mut out = self.families_own();
+        out.retain(|e| !self.opened.contains(e));
+        out
+    }
+
+    /// Every entity made for a face family's station, drawn or not.
+    pub fn families_own(&self) -> std::collections::BTreeSet<EntRef> {
         self.solids.iter().flat_map(|s| match &s.def {
-            crate::model::SolidDef::Family { station, .. } => station.as_slice(),
+            crate::model::SolidDef::Family { own, .. } => own.as_slice(),
             _ => &[],
         }).copied().collect()
     }

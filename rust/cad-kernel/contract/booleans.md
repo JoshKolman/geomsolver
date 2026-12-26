@@ -254,7 +254,9 @@ and where two ways agree to `1e-6` (faces tangent along it) by where each stands
 face, its curvature's difference; an edge of one or two uses is ordered by its uses' senses alone,
 no geometry read. Its shells are the classes of face sides joined round edges; a shell bounding
 positive volume is a bounded cell's outer one, any other a void of the smallest such holding a point
-of it, or the unbounded cell's (found only when asked, `cells`). A touch along an edge (four faces
+of it and a volume past its own, or the unbounded cell's (found only when asked, `cells`): a solid's
+outside, read by a point of an edge its file left off its faces, is no void in one of the solid's
+cells (`defeature::a_crown_is_given_up_and_no_more_though_an_edge_is_loose`). A touch along an edge (four faces
 round it) or at a point is a state it holds, not a check failure; `select` keeps the faces between
 kept and unkept cells, each wedge of a kept cell round an edge where the result touches itself given
 an edge of its own, and says where (`Touch`). `complex::two_blocks_meeting_along_an_edge_…`,
@@ -317,7 +319,8 @@ patch, which has no foot: the nearest point there is on the rim, not square unde
 
 ## Two exact faces no way apart round an edge are ordered by where they stand
 
-**Gate:** `raster_moves::two_passes_cut_move_by_move_are_the_path_cut_at_once`.
+**Gate:** `raster_moves::two_passes_cut_move_by_move_are_the_path_cut_at_once`,
+`raster_moves::a_pass_crossing_the_last_beside_a_joint_is_cut_move_by_move`.
 
 A run of tangent ways round an edge is ordered by each way a step in, read from its own face's foot at
 the edge, deeper until every two are told apart. **Where two still agree as deep as they are read, and
@@ -329,6 +332,21 @@ Their ways differ by rounding and by how far apart their feet are, and gave the 
 ball-end mill's second pass, where one slide meets the next, "kept on one side of a plane and dropped
 on another"). An approximate face's place is known no better than its fit, so a run with one in it
 keeps the order of its ways.
+
+**Two exact faces are one way where the edge's own place could part them so far**
+(`complex::off_edge`): an edge `off` a surface of radius `ρ` turns its normal by up to `√(2 off /
+ρ)`, and within that, and `TANGENT`, no angle at the edge orders two. Where a third surface crosses
+a ball and the cylinder it touches a hair from their circle, the two crossings are one edge, on the
+one and 2e-7 off the other, and the two left it 6e-6 apart in the wrong order (#931: moves 141, 143
+and 153 of a nine-pass raster cut one after another). Only where a touch beside the edge
+accounts for `off`, the two normals leaning `√(2 off / ρ)` from one another there: two walls running
+side by side a merging's reach apart touch nowhere near, and are ordered by their ways (#976's
+grazed corners, two arcs 1e-6 off and 8e-7 of a radian apart).
+
+**Where an exact surface stands a step in is where it crosses the circle of that radius about the
+edge**, in the plane across it (`complex::standing`), not where a step in its own parameters ends:
+that runs along the edge too, by the square of the step and by no two surfaces alike, and at a
+hundredth of the radius put the ball outside its cylinder.
 
 ## Two ways in that a step in turns the other way round are one way where they stood apart within the tolerance
 
@@ -517,6 +535,86 @@ operand laid across one face are cut where their curves cross, to the tolerance
 (`arrangement::two_given_edges_of_one_operand_crossing_on_a_face_share_a_vertex`); only given curves
 are read so, since a sound operand's edges cross nowhere but at its vertices.
 
+## Two edges of one operand are two, however loosely each lies on its faces
+
+**Gate:** `loose_slivers::a_body_with_a_loose_lune_is_cut_away_from_it`,
+`side_by_side::two_edges_of_a_body_side_by_side_are_two`.
+
+Pieces between the same two vertices are merged as one edge as far apart as either was measured off
+its faces (`tolerant::same_edge`). Two edges of one operand that bound one of its faces are not
+merged on that measure: the operand holds them apart, and they are one only within the tolerance
+itself, nor is either merged into an edge the other already was. A file's face between tangent
+rounds is a lune of two edges nearer one another than either is to its faces (CADGenBench 246's, up
+to 0.0176 mm off); merged, its two sides were one edge used four times, with no order round it, and
+every cut of the body was refused, by a tool that touched nothing too.
+
+## A cut across a loose edge ends where the edge crosses, from as far as the edge was measured off
+
+**Gate:** `loose_edges::a_block_with_a_loose_edge_is_cut_across_it`,
+`loose_edges::a_leaning_tool_reaches_a_loose_edge_by_the_sine_it_leans_at`,
+`loose_edges::a_loose_edge_cut_nearly_along_itself_is_refused_by_name`,
+`loose_edges::a_loose_edge_of_a_sheet_is_cut_past_the_sheets_side`,
+`loose_edges::a_pcurve_running_ahead_of_its_edge_is_cut_where_the_edge_is`,
+`loose_edges::a_half_ball_with_a_loose_rim_is_cut_through_and_beside_its_pole`.
+
+A file's edge may stand off its two faces, its tolerance how far (`Edge::tol`). A tool's face meets
+the edge in one place and each of the two faces in a line ending elsewhere, and the three are one
+corner. The reach is the measured gap, so an edge on its faces is cut as it was before:
+
+- **The crossing is where the edge crosses outright** (`crossings`), where it does so as many times as
+  read at its own gap: read at the gap it stands anywhere the edge comes that near.
+- **Two faces' meeting takes it from the gap over the sine of their angle** (`loose_reach`), as
+  `Tol::on_meeting` has it for the tolerance (the lesser sine of the reach's two ends, a curved face
+  turning over the gap itself), down to a sine of `LEANING`, 0.1. Leaning less, the cut is
+  refused by name where it does not close (`leant`): the measure no longer says where the three meet.
+- **It seeds the meeting's trace from its foot on both surfaces** (`traced_meeting_with`), where no
+  curve traced passes it within that reach: a face crossed at loose edges alone had no seed. A march so
+  seeded that runs back over one that stopped at the face's side is the same meeting, and the longer of
+  the two is kept (`runs_along`): CADGenBench 211 cut at z 85 had one line twice, no small case known.
+- **Line ends at one vertex are one node of a face's pieces as far apart as their feet on the face
+  stand off it** (`pieces_of_face`). The foot, not the edge's end: a file's pcurve may run ahead of its
+  edge, and the cut's two sides then turned back at a node of their own, the face left whole.
+  Only at a vertex where some edge, the face's or another's, was measured off its faces: an exact body's
+  corner is its nodes' width alone (`swept_rings::a_rings_tubes_beside_its_whole_touched_meridians_are_arranged_with_it_at_both_ends`).
+- **An edge ending there is measured on its faces again** (`WEdge::bar`), and says what is measured, up to
+  its own gap, how far its ends stand off its vertices, and the gap of the loosest edge ending there. So a
+  new edge may say a gap though neither tool nor cut had one: a neighbour's, met at its end.
+
+**A loop is closed along a pole by how far its two edges stand off that corner**, not by their whole
+looseness (`Brep::close_pole_after`): a cut as loose as a file's rim at its other end passed 0.027 beside a
+ball's pole, was closed as though through it, and failed `Brep::check`.
+
+CADGenBench 207, 209, 211, 238, 246 and 248 were refused for want of it, "a shell of the arrangement is
+kept on one side of a plane and dropped on another", or a face's pieces ending nowhere.
+
+## The pieces of a face cut at a loose edge add up to it
+
+**Gate:** `loose_edges::a_block_with_a_loose_edge_is_cut_across_it`, whose cuts all pass it.
+
+`Brep::check` reads each piece alone, so a piece lost, laid twice or run the wrong way round a joined
+corner would pass. Where a face is cut and one of its edges is loose, its pieces are held to it twice
+(`Arrangement::adding_up`), and refused by name where they fail either:
+
+- **By count.** Every way along an edge the face was given, its boundary's once and a cut's both, is in
+  one piece once. So a piece lost or laid twice is found whatever its size. An edge in no piece either
+  way bounded nothing, and is left out.
+- **By area**, for what a count does not see: a piece read with a wrong outline. The pieces' areas sum to
+  the face's own within an allowance that is derived, not fitted. A piece's outline is closed straight from
+  each use's end to the next's start, and the piece across the cut walks the same closing back: a corner
+  two pieces share leaves nothing. Where `n` lines end within `d` of a vertex, their closings bound no
+  more than `n d²`. The rest is the measuring's: each use's budget, and the strip a loose edge may run
+  outside its sheet unseen, at worst its gap by its length, most of the allowance (30 mm² of a face of 3,417 in
+  CADGenBench 211, whose pieces came within 3e-4). An outline wrong by less than that is not caught.
+
+A face its cut leaves whole, or cut along one line twice, passes both: nothing is lost. What refuses it
+is the selection, where a shell is kept on one side of a face and dropped on the other, before a face of the
+result is laid. No gate shows it for a line laid twice: the one body
+known to lay one, 211 at z 85, was refused so before its second line was dropped.
+
+Nor need the two bound one face: the edges of two pairs of faces may run side by side between the same
+two vertices (CADGenBench 242's, 0.0138 mm long). Merged, either four faces were left round one edge and
+the selection refused, or the cut came out short of the body by the sliver between.
+
 ## A piece merged into another edge keeps its own pcurve, carried
 
 **Gate:** `swept_rings::the_full_turn_is_built_closed`,
@@ -561,8 +659,62 @@ apart, one ending an edge measured 1.82e-6 off, were taken for one, and the two 
 coincided (a keyed bore's rim chamfered beside a flat, geomsolver's `curved_ends`). An end is
 taken for a vertex within `ON_CURVE` tolerances of **the end of the edge's curve**, not of the corner
 the edge ends at, which may stand off its curve: so two corners a little past `ON_CURVE` apart can
-still be made one (1.27e-6 at a reach of 1.04e-6, `side` at 7 degrees, one of the turns the gate lists
-as refused). Measured to the corner instead, that turn is still refused and six others are too.
+still be made one (1.27e-6 at a reach of 1.04e-6, `side` at 7 degrees). Measured to the corner
+instead, six other drawings are refused.
+
+## A corner on a plane two operands share is on it for both, and is one corner
+
+**Gate:** `grazed_walls::a_corner_on_a_plane_two_solids_share_is_one_corner`,
+`grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`,
+`grazed_walls::a_circles_two_halves_on_a_shared_plane_stay_two`,
+`grazed_walls::two_corners_a_merged_ones_gap_apart_stay_two`.
+
+**Where faces of two operands are read as one plane (`classed`), the steps after read what lies on it by
+that, and not by distance from one of the two again** (`OnePlanes`, #976). Two planes are one where they
+stand within `ON_CURVE` tolerances over the space their faces share, so a corner of one's stands that
+much farther from the other's than it was itself measured off. For such a plane and one other surface or
+two, with what the edges there were measured off, each reach is `ON_CURVE` tolerances past it:
+
+- a vertex on both an edge's surfaces cuts the edge (`vertices_inside`);
+- two vertices on the plane and the same two other surfaces are one corner (`OnePlanes::corners`);
+- two pieces on the plane and the same other surface, between the same two vertices, are one edge, where
+  one stands beside the other all along it, over the other's own stretch (`merged`).
+
+A groove's wall drawn along the plane its pocket was clipped by was that plane, and one of the pocket's
+corners stood 1.26 or 1.63 µm off the wall at a reach of 1.04 or 1.26: it cut nothing, or left two corners
+beside each other, and with those made one, two edges between the same two corners (`side` at 7, 32, 58
+and 83 degrees, "a shell of the arrangement is kept on one side of a plane and dropped on another"). All three are needed; the first two alone cure none of
+the four.
+
+**An operand's own two corners are two**, however loosely a file left the edges there: a low rib's feet, nearer
+each other than an edge beside them stood off its face, were made one by a tool flush with the block's end
+(`loose_corners::a_low_rib_keeps_its_two_corners`). **Nor are they joined through a third vertex**, each pair
+allowed: the nearest pair is taken first, and one that would put two of an operand's corners in one group is
+left out (`union_find::joined_apart`, `loose_corners::two_ribs_end_to_end_keep_both_their_feet`). Where none
+would, the groups are those of every pair.
+
+**The surfaces are what make this safe, not the reach.** Two corners as near each other that lie on
+different surfaces stay two, a sliver's. On the same three they are two only where a line of the plane
+crosses a round wall twice within that reach, and it is then nowhere a tolerance deep in it. A circle's
+halves lie on the same two surfaces between the same two corners, and neither stands over the other's
+stretch. It is of planes alone, and says nothing of two walls that are *not* read as one (`side` at 31
+and 59 degrees, still refused).
+
+## An edge on a plane two operands share crosses a face ending on it at the face's rim
+
+**Gate:** `grazed_walls::an_edge_on_a_shared_plane_crosses_a_face_ending_there_on_its_rim`,
+`grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`.
+
+**Where an edge lying on a plane two operands share crosses the other's face just past its rim, and that
+rim lies on the plane too, the crossing is on the rim** (`Arrangement::on_shared_rim`, #976), from `ON_CURVE`
+tolerances past what the edge was measured off, and its vertex is the rim's point there. It is the section
+before this one's rule, asked where an edge is first met with a face: that a point is past a rim is read by
+distance alone, and an edge measured 1.08 µm off its plane was past the rim at a reach of 1.02.
+
+A pocket's upright edge stood so off the plane a groove's wall was drawn on, and the groove's floor ends on
+that plane. At one of the pocket's two corners the crossing was dropped, the floor's rim ran on uncut, and two
+walls lay on one plane beside it (`side` at 5, 19, 22, 68, 71 and 85 degrees as written, "faces 14 and 20 (a
+plane and a plane) coincide along it"). A crossing past a rim on any other surface is past it still.
 
 ## A closed meeting lying within a vertex's reach all round is that vertex
 
@@ -729,6 +881,36 @@ tolerances of the surface, that run is the touch `at_its_ends` would read at the
 and the search reads only the rest of the edge, from where it first stands off by more (a
 transversal crossing at the end is no touch: its run is shorter than the step a touch is read
 across).
+
+## An edge's crossing beside its end is the end only where the meeting passes the end
+
+**Gate:** `raster_moves::a_slide_crossing_the_last_ones_wall_beside_its_corner_is_cut`,
+`meeting::a_leaning_rim_is_cut_to_its_round_past_a_vertex_on_its_contact`.
+
+An edge lies in each of its own faces, so where it meets a surface it is on each one's meeting with
+it, and a meeting found in closed form takes a vertex only from within `ON_CURVE` tolerances.
+`at_its_ends` reads a root at the edge's end where the edge hugs the surface between the two: but
+**where the edge crosses the surface clear of its end (`Tol::clear`), at a point on every one of its
+faces' meetings, and the end is off one of them, the crossing is the vertex** (#711). Two half
+cylinders of one radius a degree apart cross 1e-3 from where the first leaves the stock's top, and the
+corner there stands 7e-7 off the second. Read at the corner, the crossing gave the edge a vertex the
+top's meeting took and the cylinder's own did not; that one ran on past the top and left a slit. A
+crossing within `clear` of the end is the end, as before: the two are one place to every phase after.
+
+**Two faces that cross beside such an edge are ordered by where they stand at it**
+(`complex::crossed_beside`): the short edge between the corner and the crossing is one with the top's
+meeting, 3e-7 off one of the two cylinders, which leave it 1.2e-4 apart and cross again 2.4e-3 in,
+along the edge of both that leaves its end. Which comes first round it is read before that crossing.
+Their ways alone give the order past it, and two cells were joined.
+
+**An edge that runs on out of the other is no crossing**: a round touches its wall along one curve,
+and where a vertex parts it, the next piece leaves the end as the edge arrives, to the sine an edge's
+direction is known to over the length the order is read in, `on_curve` over `clear`, an eighth
+(`meeting::a_leaning_rim_is_cut_to_its_round_past_a_vertex_on_its_contact`). Taken for a crossing, a
+torus 2e-11 off the cylinder it touches was ordered round their contact a tolerance's reach in, where
+the gap turns a way by more than the torus's curve does, and the rim's cut was refused.
+What that sine gives up: a contact ending where a true crossing begins tangent to it (faces whose gap
+goes as `y·(y − x²)`, the edge along `y = 0`) is read as if nothing crossed beside it. None is known.
 
 ## A run of an edge along a known meeting is read there by construction
 
@@ -999,12 +1181,13 @@ seam's two uses in one loop too), are one edge, the vertex and the sliver beside
 
 ## A Boolean's traced meetings are read on every core before its face pairs are laid in order
 
-**Gate:** none yet.
+**Gate:** `brep_offset::a_solid_is_the_same_bits_on_one_core_as_on_many`.
 
 A Boolean's traced meetings (`ssi::Traced`) are read on every core before its face pairs are laid in
 order: each two surfaces' pairs traced in their order, each knowing what its predecessors traced,
 from no warm start — the same arrangement however they were shared out; a build under a budget
-traces them in order.
+traces them in order only where the budget stops it. One thread reads them ahead in the same way, so a
+machine of one core, the page and a build inside a parallel item give the bits every core gives.
 
 ## A Boolean's faces are split, and its pieces placed, on every core
 
@@ -1031,9 +1214,15 @@ next (`combined_known`): the box of each face it carried whole, and which were c
 result, which `Brep::check_settled` reads for their loops' ends and their edges' uses alone. A
 plane's `Surface::inverse` and `d1` are its frame's coordinates, read before any angle; a straight
 image in a face's parameters (`Pcurve::straight`) is its corners in `loop_area` and its ends in the
-check. So a shaper's run of 270 bites against a blank (`bench bites`, in `make bench`) builds in 3.3
-s where it took 21.8; what remains grows with the blank's two faces every bite meets (each of 744
-edges by the end, traced again at every bite).
+check. A point of a half on a plane, a cylinder, a cone, a sphere or a torus is inverted as it is
+asked, and only one on a surface searched is kept (`tolerant::Inverted`): a formula costs less than
+the look. A flat root's edge asks the surface of the faces its end is a corner of, not of every face
+of its solid (`Arrangement::flat_roots`). So a shaper's run of 270 bites against a blank (`bench
+bites`, in `make bench`) built in 3.3 s where it took 21.8, on the machine that was measured on; on
+four cores of a Xeon at 2.1 GHz that build takes 2.6 s and this one 3.3, or 6.0 with every inversion
+kept and every face asked.
+What remains grows with the blank's two faces every bite meets (each of 744 edges by the end, traced
+again at every bite).
 
 ## A face's pieces among thousands are read only against those near them
 

@@ -3380,7 +3380,13 @@ fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> {
         // (touching: by the gap, as for two cylinders)
         match plane2::chord(dist,r,plane2::Touch::Gap(tol.on_curve())) {
             plane2::Chord::Miss if along => return vec![],
-            plane2::Chord::Touch if along => return vec![Curve::Line {p:foot,d:c.z}],
+            // (a plane leaning a hair touches along the ruling as one along the axis does, where
+            // with its lean over the part it stands within that gap of it from end to end: the
+            // ellipse, a tight turn some 1e11 off, is nothing of the part's. Kept, it was a cut
+            // edge of both faces beside the one they do share, and #3DBenchy's roof, its side 3e-12
+            // off its rim's round's axis, was refused)
+            plane2::Chord::Touch if along || (dist.abs()-r).abs()+cos.abs()/across*tol.length()/part::PART <= tol.on_curve() =>
+                return vec![Curve::Line {p:foot,d:c.z}],
             // each line leaning as the plane does and round the cylinder as the chord's end goes:
             // the ellipse's tangent, off it by the square of what the plane leans over the part,
             // which `tol` says the size of (`geom::tolerance`)
@@ -3398,7 +3404,16 @@ fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> {
     }
     let centre = add(c.o,scale(c.z,(h-dot(n,c.o))/cos));
     let minor = cross(c.z,n);
-    if norm(minor) <= part::LENGTH_NOUGHT { return vec![Curve::Circle(Frame::new(centre,c.z,c.x),r)] }
+    let sine = norm(minor);
+    if sine <= part::LENGTH_NOUGHT { return vec![Curve::Circle(Frame::new(centre,c.z,c.x),r)] }
+    // (its half axes `r` and `r/cos` one number, apart by half the sine's square of `r`, under what
+    // a double holds `r` to: a circle, in the plane, and off the cylinder by no more than that. Read
+    // as an ellipse, a rim a solve left 1e-11 off square had its round rolled as a canal, fitted,
+    // where it is a torus: #3DBenchy's bow, refused)
+    if 0.5*sine*sine <= f64::EPSILON {
+        let z = scale(n,cos.signum());
+        return vec![Curve::Circle(Frame::new(centre,z,unit(sub(c.x,scale(z,dot(c.x,z))))),r)]
+    }
     let minor = unit(minor);
     let major = cross(minor,n);
     vec![Curve::Ellipse(Frame::new(centre,cross(major,minor),major),r/cos.abs(),r)]
@@ -3912,7 +3927,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
                     continue
                 }
                 // no touch at a point: the two touch along a curve through it, read from the
-                // meeting's critical set by whoever asked (`meeting::ridges`, #778)
+                // meeting's critical set by whoever asked (`meeting::ridges_from`, #778)
                 None => return Err(shallow(p0)),
             } }
         }
@@ -3950,6 +3965,23 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
         let lands = |q: V| {
             let off = |s: &Surface| s.off_patch(q).unwrap_or(0.);
             off_both(a,b,q).max(off(a)).max(off(b)) <= tol.flat()
+        };
+        // whether a sheet's normal turns about between two points: across its fold, or onto another
+        // layer of it
+        let turned_about = |p: V,q: V| [a,b].iter().any(|s| s.sheet() && dot(s.gradient(p),s.gradient(q)) < 0.);
+        // **a step is projected on the layer the march stands on**: beside a sheet's fold a step's
+        // end, off the sheet by the curve's sag, stands nearer the layer behind it, and projected
+        // there the march ended as at the fold, up to a step short of it and of the vertex beyond.
+        // So where the normal turns about, the step is projected again from the feet of the point
+        // it leaves, and that taken where it lands and its normal does not
+        // (the surfaces' searches left with their warm starts as the projection leaves them)
+        let on_its_layer = |p: V,x: V,h: f64| {
+            let q = probe.project(x);
+            crate::util::warm::kept(|| {
+                if !turned_about(p,q) { return q }
+                let on = probe.projected(x,[a,b].map(|s| s.sheet().then(|| s.inverse(p)))).0;
+                if lands(on) && distance(p,on) <= 1.5*h+tol.flat() && !turned_about(p,on) { on } else { q }
+            })
         };
         for sense in [1.,-1.] {
             // from a touch, one way only: out along its half-branch
@@ -4053,7 +4085,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
                     None if longer => { h *= 0.5; continue }
                     None => {
                         if certify { context::count(Count::ProjectionSteps,1) }
-                        probe.project(add(p,scale(t,h)))
+                        on_its_layer(p,add(p,scale(t,h)),h)
                     }
                 };
                 // **one arriving at a corner on a sheet's crease ends there** (#1280): past it the other
@@ -4176,7 +4208,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
                 // comes on to it by shorter steps and ends at it. Ended up to a step short, it left
                 // the vertex to a stub of its own, and the hypoid gear's trim, its fan's wall open
                 // along the blank's cylinder, was refused and made twice over
-                if [a,b].iter().any(|s| s.sheet() && dot(s.gradient(p),s.gradient(q)) < 0.) {
+                if turned_about(p,q) {
                     if longer { h *= 0.5; continue }
                     let vertex = vertex_ahead(&edge_seeds,p,t,h0,tol);
                     if vertex.is_some_and(|x| distance(x,p) > 0.25*h0) && h > h0*SHORTEST { h /= 2.; continue }

@@ -489,6 +489,35 @@ from each of its uses, was read beside neither and out of the face: a block bore
 refused, its bore's rim read off its wall. Farther than a quarter period round from every use of
 the seam, the winding of the loops, which run along both, decides.
 
+## A face is held on every branch of its surface's periods its loops reach
+
+**Gate:** `many_turns::a_wall_of_more_than_a_turn_is_read_all_the_way_round`,
+`many_turns::a_boolean_on_a_wall_of_more_than_a_turn_is_its_closed_form`;
+`seams_aslant::a_wall_with_a_leaned_seam_holds_every_point_of_itself` and
+`seams_aslant::a_rod_wholly_in_a_wall_with_a_leaned_seam_is_in_it` hold a wall a turn wide at each
+height whose seam leans (a helical gear's bore, patterned from its sector).
+
+A wall may run more than a turn about its axis in its parameters: what a bar screwed four turns past a
+rod leaves of its side runs three and a half. A point's parameters are known up to the period, so one
+within the loops on one branch may lie outside them on the next. `Located::wound` reads the loops'
+winding on each branch their box reaches, where that box is longer than the period; one no longer is
+read once, on the branch nearest its middle. Read there alone, 455 of 1,600 points a hundredth beneath
+the rod's side stood on the wrong side of it: a pocket sunk where the solid is was read outside it and
+the rod handed back whole, and a slab's cut was refused, a shell "kept on one side of a cylinder and
+dropped on another" (#699).
+
+## A cone's or a torus's face is read at both feet of a point
+
+**Gate:** `across_axis::a_lemon_is_read_past_the_apple_it_is_trimmed_from`,
+`across_axis::a_frustum_is_read_from_beneath_its_apex`
+
+A point has two nearest places on a cone or a torus, one each side of the axis (`Surface::feet`), and
+`Surface::inverse` answers the nearer. A face may be trimmed away from that one and hold the other: the
+lemon a spindle torus's inner sheet makes, the frustum on one side of its apex. `Located::nearest_feature`
+asks for the face at the nearer foot, then at the other, and only then of its edges. Asked at the nearer
+alone, points beside a lemon 8 long were read from the ends of its seam, up to 3.1 too far (#699). Both
+are closed forms, so they are read afresh where a path of points is read (`nearest_warm`).
+
 ## A place is read from no warm start: a point is in or out of a face by where it lies, whatever was read before
 
 **Gate:** `swept_general::a_point_of_a_face_beside_its_walls_fold_is_read_where_it_lies_whatever_was_read_before`.
@@ -611,7 +640,9 @@ hole next to it (a turned rim's chamfer from 32 out,
 ## A plane a hair off a cylinder's axis meets it in two lines
 
 **Gate:** `meeting::a_plane_a_hair_off_a_cylinders_axis_meets_it_in_two_lines`,
-`meeting::a_cylinder_cut_a_hair_off_its_axis_is_the_leaning_segments_volume`.
+`meeting::a_cylinder_cut_a_hair_off_its_axis_is_the_leaning_segments_volume`,
+`meeting::a_plane_touching_a_cylinder_a_hair_off_its_axis_touches_it_in_one_line`,
+`meeting::a_slabs_rim_is_cut_to_its_round_though_its_side_leans_a_hair`.
 
 **A plane parallel to a cylinder's axis, or leaning so little that a point of their ellipse is read
 to no nearer than the tolerance, its parameter's rounding times its length, meets it in two lines**
@@ -623,6 +654,27 @@ cylinder was an ellipse 6e13 long, a point of it read to no nearer than millimet
 laid at its start. Read as lines only where the
 ellipse was longer than any vertex may stand, a rod cut 1e-11 to 1e-9 off its axis was refused, and
 beside a touch cut 2e-5 out of its volume unsaid (#948, a round's end read off a fitted spine).
+
+**Where such a plane touches the cylinder it touches it along one ruling**, as one along the axis
+does: where the ruling, with what the plane leans over the part, stands within the reach the two touch
+at (the next rule's) from end to end. Their ellipse was kept there, 1e11 long, a cut edge of both
+faces beside the one they share: moved by 1e-11 of its size, the 3DBenchy's roof was refused its rim's
+round.
+
+## A plane a hair off square to a cylinder's axis meets it in a circle
+
+**Gate:** `meeting::a_plane_a_hair_off_square_to_a_cylinder_meets_it_in_a_circle`.
+
+**Where the ellipse's two half axes are one number to rounding, the meeting is a circle** (`ssi`'s
+`plane_cylinder`): `r` and `r/cos` part by half the square of the plane's sine, of `r`, so where that
+is under a double's own spacing, a lean to 2.1e-8. The circle lies in the plane, and off the cylinder
+by no more than that: no tolerance is spent. A plane leaning more meets it in the ellipse it is.
+
+An edge's kind is what its round is built by, a circle's a torus and an ellipse's a fitted canal,
+which knows its contact with the two faces it rolls on and not with a wall it ends tangent to: moved
+by 1e-11 of its size, the 3DBenchy's bow had its rim read as an ellipse of equal axes, and its
+gunwale was refused, the canal and the hull's side "nearly touching" (held of a drawing by the core's
+`rim_rounds::a_rim_a_hair_off_square_is_rounded_as_the_square_one`).
 
 ## A wall touches a plane or another wall at the reach an edge lies on it at
 
@@ -1087,6 +1139,24 @@ closed form's two lines and its circle to 1e-9
 (`meeting::two_surfaces_crossing_at_a_fiftieth_of_a_degree_are_met_in_their_closed_form`). A point
 is on such a branch within `8 tol / sin θ` (`on_a_branch`, A3's reach).
 
+## A march in both surfaces' parameters takes no step over a saddle beside the meeting
+
+**Gate:** `saddle_level::a_torus_a_hair_off_a_cubes_sides_is_cut_past_its_saddles`,
+`saddle_level::a_plane_a_hair_off_a_torus_saddle_meets_it_in_branches_that_turn_away`.
+
+**A step of `parametric` is no longer than a quarter of the way to an isolated critical point beside
+the meeting** (`PAST_SADDLE`, #711), and need be no shorter than a quarter of how far the meeting
+passes it, `√(2 |f| / |κ|)`. At a saddle of one surface's distance `f` from the other, where they stand
+parallel and do not meet, two branches turn away from each other. A torus twenty tolerances past a
+cube's side has the two within 3e-4 of the saddle, where the march's step was 0.02: it landed on the
+other branch, and the turn it is held to is read at a step's two ends, whose ways agreed. Both
+branches were laid across the gap, and the cube's sides did not close.
+
+The critical points are those read already where the march is refused (`critical_within`), so none is
+searched for: a meeting read through given seeds alone (`meeting::through`), and one whose refused
+point lies on a side of a box, read none and are marched as before. One nearer the meeting than
+`ON_CURVE` tolerances is a touch, which the branches run through.
+
 ## A step marched in both surfaces' parameters lands ahead of where it set out while any shorter one does
 
 **Gate:** `ctc_booleans::either_half_of_a_band_in_common_with_a_rolled_round_is_built`,
@@ -1364,7 +1434,13 @@ ends, each read where the march stands, none needing the faces:
   other layer beside the fold or lands on the vertex, where the sheet has no normal. No nearer:
   points a rounding apart beside a cusp are out of order, and the fit through them leaves the
   surfaces. Ended up to a step short (1.2e-4), the hypoid gear's wall left its vertex to a stub, and
-  its cut was arranged three times over (136 s for 25);
+  its cut was arranged three times over (136 s for 25).
+  **A step is projected on the layer the march stands on** (`on_its_layer`): beside a fold a step's
+  end stands off the sheet by the curve's sag, nearer the layer behind, and its nearest foot is
+  there. So where the normal turns about, the step is projected again from the feet of the point it
+  leaves, and the march ends only if it turns about there too (the gate's sheet, read to a
+  thousandth of its size, held the march on its layer by its warm foot; read exactly, the march
+  ended 0.023 short of the vertex and left a stub);
 - **at a touch, one point**: a march arriving at a touch known within `8 tol` ends at the point it
   is known by (`end_at_touch`), where its other branches leave from; settled again from the arriving
   march, the sheets' touch at the crossed tori's shared pose stood 8.4e-6 off itself, two vertices

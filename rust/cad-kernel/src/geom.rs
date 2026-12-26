@@ -11,6 +11,7 @@ pub use defined::{rigidly,CurveDefinition,Defined,DefinedSurface,Same,SurfaceDef
 pub(crate) use defined::newton;
 
 mod defined;
+mod proved;
 
 pub type V = [f64;3];
 pub(crate) type Uv = [f64;2];
@@ -37,9 +38,13 @@ pub(crate) const NEAR: f64 = 1e-3;
 /// How near its point a foot refined from a hint stands to be on the patch there
 /// (`Surface::inverse_near`: an edge's point on its face), as a part of the patch's own size.
 /// (Two points of a patch are one, and a foot nearer than another, by `tolerance` of that size.)
-const ON_PATCH: f64 = 1e-6;
+pub(super) const ON_PATCH: f64 = 1e-6;
 /// How near a foot stands to be on a sheet with no more of it searched, as a part of its size.
 const ON_SHEET: f64 = 1e-10;
+/// How near the nearest a sheet's foot is proved to stand (`net_search`, `proved`), as a part of the
+/// sheet's size. (A thousandth, `NEAR`, was every warm start's reach and so the proof's: a point
+/// lying on a tapered thread's wall 11.6 across was given a foot 0.0115 off it.)
+const NEAREST_BY: f64 = 1e-9;
 
 /// The diagonal of a box: the size of what it holds.
 pub(crate) fn diagonal(b: Box3) -> f64 { crate::util::space::distance(b.0,b.1) }
@@ -410,7 +415,7 @@ fn nearest_held(b: &Arc<BSpline>,p: V) -> f64 {
 fn patch_side(p: V,uv: Uv,domain: [[f64;2];2],d1: &dyn Fn(Uv) -> (V,V,V)) -> (f64,V) { patch_side_at(p,uv,d1(uv),domain,d1) }
 
 /// `patch_side`, the patch's point and rates at the foot (`at`) read already.
-fn patch_side_at(p: V,uv: Uv,at: (V,V,V),[[u0,u1],[v0,v1]]: [[f64;2];2],d1: &dyn Fn(Uv) -> (V,V,V)) -> (f64,V) {
+pub(super) fn patch_side_at(p: V,uv: Uv,at: (V,V,V),[[u0,u1],[v0,v1]]: [[f64;2];2],d1: &dyn Fn(Uv) -> (V,V,V)) -> (f64,V) {
     let x = at.0;
     let middle = [(u0+u1)/2.,(v0+v1)/2.];
     // (a rate's rounding where it comes to nothing is no normal: as `offset_d1` reads it)
@@ -549,6 +554,26 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
         let f = on(net_inverse(n,p));
         if beyond(&f) { on(net_search(n,p,false)) } else { f }
     });
+    // **a foot on the sheet itself before one on its continuation, and one by its edge before one
+    // farther on**: a rational sheet's end spans carried on are whole conics, which come round again
+    // to the points the sheet holds, their normals turned over past a pole, and a warm start past it
+    // settles there (an ellipsoid cut aslant, thickened: a corner moved to the wrong side). **Only
+    // where the two are one point**: a round carried on past its end may cross the sheet elsewhere,
+    // whose foot there is as near and another place (3DBenchy's hull, its well's foot rounded 1.3)
+    let past = |uv: Uv| (0..2).any(|k| { let [a,z] = n.domain()[k]; let edge = BESIDE*(z-a); uv[k] < a-edge || uv[k] > z+edge });
+    let foot = if n.weights.is_none() || !past(foot.0) { foot } else {
+        // (the search's foot settled as the rest are, unless that carries it off the sheet)
+        let held = net_search(n,p,false);
+        let settled = on(held);
+        let held = (held,n.d2_continued(held[0],held[1]));
+        let hair = 1e-9*(1.+norm(p));
+        let least = off(&foot).0+hair;
+        // (a thousand times the slack the gaps have: two feet settled on one point stand that near)
+        let one = |f: &(Uv,[V;6])| crate::util::space::distance(f.1[0],foot.1[0]) <= 1e3*hair;
+        let as_near = |f: &(Uv,[V;6])| off(f).0 <= least && one(f) && (d == 0. || stands(f));
+        let own = |f: &(Uv,[V;6])| !past(f.0) && as_near(f);
+        if own(&settled) { settled } else if own(&held) { held } else if as_near(&settled) { settled } else { foot }
+    };
     // (a start for the next search, and no answer to one of the sheet's own: the foot of no point)
     put(Kind::Net,key,foot.0,[f64::NAN;3]);
     foot
@@ -724,16 +749,33 @@ fn net_newton(n: &super::nurbs::Net,p: V,uv: Uv) -> Option<Uv> { net_foot(n,p,uv
 
 /// `net_newton`, with the sheet's jet there (`Net::d2`): each step's point is read with its rates,
 /// which the next step begins from, and the foot's are the caller's.
-fn net_foot(n: &super::nurbs::Net,p: V,mut uv: Uv) -> Option<(Uv,[V;6])> {
+fn net_foot(n: &super::nurbs::Net,p: V,uv: Uv) -> Option<(Uv,[V;6])> { net_foot_by(n,p,uv,&Stood::nowhere()) }
+
+/// **The nearest place a search for a foot stood without settling** (`net_foot_by`): its distance
+/// from the point, and its parameters. Where a sheet all but folds at its corner, `S_u` along `S_v`
+/// to a millionth, Newton's method comes to the foot and does not settle there: a rounding of the
+/// sheet moves its next step by `1e-10` in parameters, and the gap, itself near rounding, turns
+/// from square by more than a foot may, until the steps run out.
+struct Stood(std::cell::Cell<(f64,Uv)>);
+
+impl Stood {
+    fn nowhere() -> Self { Stood(std::cell::Cell::new((f64::INFINITY,[f64::NAN;2]))) }
+    fn at(&self,d: f64,uv: Uv) { if d < self.0.get().0 { self.0.set((d,uv)) } }
+}
+
+/// `net_foot`, the nearest place it stood kept in `stood` where its steps run out.
+fn net_foot_by(n: &super::nurbs::Net,p: V,mut uv: Uv,stood: &Stood) -> Option<(Uv,[V;6])> {
     let [[u0,u1],[v0,v1]] = n.domain();
     let size = 1.+(u1-u0).abs().max((v1-v0).abs());
     let on = 1e-12*(1.+dot(p,p).sqrt());
     uv = [uv[0].clamp(u0,u1),uv[1].clamp(v0,v1)];
     let mut jet = n.d2(uv[0],uv[1]);
+    let mut nearest = (f64::INFINITY,uv);
     for _ in 0..30 {
         let [x,xu,xv,xuu,xuv,xvv] = jet;
         let e = sub(x,p);
         let gap = dot(e,e).sqrt();
+        if gap < nearest.0 { nearest = (gap,uv) }
         let square = |d: V| dot(e,d).abs() <= 1e-6*gap*dot(d,d).sqrt();
         // (on a crease the rates read are one side's, square to the gap where they come to nothing:
         // no foot where the other side comes nearer, `crease_ways`)
@@ -783,6 +825,7 @@ fn net_foot(n: &super::nurbs::Net,p: V,mut uv: Uv) -> Option<(Uv,[V;6])> {
             if out && dot(e,d).abs() <= 1e-9*gap*dot(d,d).sqrt() { return Some((uv,jet)) }
         }
     }
+    stood.at(nearest.0,nearest.1);
     None
 }
 
@@ -819,8 +862,8 @@ fn nearer_beside(n: &super::nurbs::Net,p: V,uv: Uv) -> Option<Uv> {
 }
 
 /// The parameters of a B-spline sheet's point nearest `p`: Gauss–Newton from the last foot this
-/// thread found on it where `p` is near the sheet there (within a thousandth of the sheet's size —
-/// off the surface a local foot need not be the nearest); else from the nearest pole's Greville
+/// thread found on it where `p` is on the sheet there (`NEAREST_BY` — off the surface a local foot
+/// need not be the nearest); else from the nearest pole's Greville
 /// parameters (the net of a fitted sheet lies close to it); where that does not settle, from the
 /// nearest of a grid across its knot spans.
 fn net_inverse(net: &std::sync::Arc<super::nurbs::Net>,p: V) -> Uv { net_search(net,p,true) }
@@ -857,10 +900,10 @@ pub(crate) fn run_on_kept(n: &super::nurbs::Net) -> Option<std::sync::Arc<super:
 }
 
 /// `net_inverse`, from the thread's last foot on the sheet and keeping this one (`warmed`), or
-/// **cold: a function of the point alone**. A warm start is kept where its foot stands within a
-/// thousandth of the sheet's size (`NEAR`) of the nearest span's box — the nearest to that, and no
-/// nearer — so on a sheet coming back within that of itself the foot read depends on what was asked
-/// before:
+/// **cold: a function of the point alone**. A warm start is kept where its foot stands within
+/// a billionth of the sheet's size (`NEAREST_BY`) of the nearest span's box — the nearest to that,
+/// and no nearer — so on a sheet coming back within that of itself the foot read depends on what
+/// was asked before:
 /// `Surface::inverse_near`, which takes the whole sheet's foot only where it is strictly nearer than
 /// Newton's from its hint, searches cold (benchy's face #27487, its corner crumpled back within
 /// 9.5e-5 of its corner vertex: the vertex read on itself as one edge's end and on the crumple as
@@ -869,7 +912,8 @@ fn net_search(net: &std::sync::Arc<super::nurbs::Net>,p: V,warmed: bool) -> Uv {
     let n: &super::nurbs::Net = net;
     let key = crate::util::warm::key(&n.kept().own);
     let size = net_size(net);
-    let near = NEAR*size;
+    // (never under the rounding of the coordinates, which no foot is read past)
+    let near = (NEAREST_BY*size).max(1e-12*(1.+norm(p)));
     if let Some(uv) = warmed.then(|| crate::util::warm::found(crate::util::warm::Kind::Net,key,p)).flatten() { return uv }
     let start = if warmed { crate::util::warm::get(crate::util::warm::Kind::Net,key) } else { None };
     // The spans whose boxes stand nearest (each boxed by its Bézier points, `nurbs::net_index`),
@@ -881,8 +925,9 @@ fn net_search(net: &std::sync::Arc<super::nurbs::Net>,p: V,warmed: bool) -> Uv {
     // fitted sheet, 1.4 off a point on it), read again by the search below
     // (a rational sheet's Newton not stopped by its seam or its poles, `net_settle`: a turned net's
     // rows collapse to its poles, and its seam joins it to itself)
-    let newton = |uv: Uv| if n.weights.is_some() { net_settle(n,p,uv) }
-        else { net_foot(n,p,uv).map(|(uv,jet)| (crate::util::space::distance(jet[0],p),uv)) };
+    let stood = Stood::nowhere();
+    let newton = |uv: Uv| if n.weights.is_some() { net_settle(n,p,uv,&stood) }
+        else { net_foot_by(n,p,uv,&stood).map(|(uv,jet)| (crate::util::space::distance(jet[0],p),uv)) };
     let indexed = || -> Option<Uv> {
         // (a warm foot within `near` of the point is kept whatever the nearest box: no box is nearer
         // than nought — so the boxes are not searched for it, most asks of a march along the sheet)
@@ -968,11 +1013,19 @@ fn net_search(net: &std::sync::Arc<super::nurbs::Net>,p: V,warmed: bool) -> Uv {
         let on = ON_SHEET*size;
         let mut best: Option<(f64,Uv)> = None;
         for &(_,at) in nearest.iter().filter(|c| c.0.is_finite()) {
-            let Some((d,uv)) = net_settle(n,p,[super::nurbs::greville(&n.uknots,n.du,at.0),super::nurbs::greville(&n.vknots,n.dv,at.1)]) else { continue };
+            let Some((d,uv)) = net_settle(n,p,[super::nurbs::greville(&n.uknots,n.du,at.0),super::nurbs::greville(&n.vknots,n.dv,at.1)],&stood) else { continue };
             if best.is_none_or(|b| d < b.0) { best = Some((d,uv)); }
             if d <= on || inside(uv) { break }
         }
-        match best { Some((_,uv)) => uv,None => net_grid_inverse(n,p) }
+        let uv = match best { Some((_,uv)) => uv,None => net_grid_inverse(n,p) };
+        // (and none farther off than a place the search stood, `Stood`: a foot settled on inside
+        // the domain is a local one there, a point on a tapered worm's wall by its corner read
+        // 10.7 off it where the search had come within 7e-11 of it, #1104)
+        let (d,at) = stood.0.get();
+        let gap = crate::util::space::distance(n.point(uv[0],uv[1]),p);
+        let found = if d < gap-1e-12*(1.+norm(p)) { (d,at) } else { (gap,uv) };
+        // (and proved the nearest: a foot inside the domain may be a local one, on another fold)
+        proved::nearest(net,p,found,near)
     });
     // this sheet's foot first, the rest after it, the oldest dropped
     if warmed { crate::util::warm::put(crate::util::warm::Kind::Net,key,uv,p); }
@@ -987,9 +1040,9 @@ fn net_search(net: &std::sync::Arc<super::nurbs::Net>,p: V,warmed: bool) -> Uv {
 /// edge's foot of a point lying on the sheet just across the seam, or beside the pole: a ball's net
 /// read a point by its pole 2.2 off. (A strictly nearer foot only: a point on the seam keeps the
 /// side Newton's method found it on.)
-fn net_settle(n: &super::nurbs::Net,p: V,start: Uv) -> Option<(f64,Uv)> {
+fn net_settle(n: &super::nurbs::Net,p: V,start: Uv,stood: &Stood) -> Option<(f64,Uv)> {
     let gap = |uv: Uv| crate::util::space::distance(n.point(uv[0],uv[1]),p);
-    let (uv,[foot,..]) = net_foot(n,p,start)?;
+    let (uv,[foot,..]) = net_foot_by(n,p,start,stood)?;
     let d = crate::util::space::distance(foot,p);
     let scale = 1.+dot(p,p).sqrt();
     if d <= 1e-12*scale { return Some((d,uv)) }
@@ -1028,10 +1081,12 @@ fn net_settle(n: &super::nurbs::Net,p: V,start: Uv) -> Option<(f64,Uv)> {
 
 /// Gauss–Newton for a sheet's foot of `p` beside a pole, the row of parameter `k` at `at`
 /// collapsed: a step that would cross the row goes halfway to it instead, so the foot is never
-/// held on the row, where the rate along it vanishes and no step moves the other parameter.
+/// held on the row, where the rate along it vanishes and no step moves the other parameter. At the
+/// sheet's other edge it is held: past it the sheet is read at that edge, and a step on from there
+/// moves nothing but the parameter (28 on a net ending at 0.9, given as the foot).
 fn pole_newton(n: &super::nurbs::Net,p: V,mut uv: Uv,k: usize,at: f64) -> Uv {
     let [[u0,u1],[v0,v1]] = n.domain();
-    let ([lo,hi],size) = ([[u0,u1],[v0,v1]][1-k],1.+(u1-u0).abs().max((v1-v0).abs()));
+    let ([lo,hi],[from,to],size) = ([[u0,u1],[v0,v1]][1-k],[[u0,u1],[v0,v1]][k],1.+(u1-u0).abs().max((v1-v0).abs()));
     let on = 1e-13*(1.+dot(p,p).sqrt());
     for _ in 0..60 {
         let (x,xu,xv) = n.d1(uv[0],uv[1]);
@@ -1044,6 +1099,7 @@ fn pole_newton(n: &super::nurbs::Net,p: V,mut uv: Uv,k: usize,at: f64) -> Uv {
         let step = [(a22*b1-a12*b2)/det,(a11*b2-a12*b1)/det];
         let mut next = [uv[0]-step[0],uv[1]-step[1]];
         if (next[k]-at)*(uv[k]-at) <= 0. { next[k] = 0.5*(uv[k]+at); }
+        next[k] = next[k].clamp(from,to);
         next[1-k] = next[1-k].clamp(lo,hi);
         let moved = (next[0]-uv[0]).abs().max((next[1]-uv[1]).abs());
         uv = next;
@@ -1184,6 +1240,25 @@ fn tube_foot(f: &Frame,c: &Curve,p: V) -> (Uv,f64,V) {
     let l = across.dhypot(up);
     let u = if c.period().is_some() { wrap(u) } else { u };
     ([u,wrap(up.datan2(across))],l,if l > 0. { scale(d,1./l) } else { n })
+}
+
+/// **The parameters a surface runs over**, where they are bounded: a ball's and a torus's angles, a
+/// surface of revolution's turn and its meridian's stretch, a blend's square, a B-spline's domain, a
+/// family's run and interval, an affine image's preimage's. `None` for an unbounded surface (a
+/// plane, a cylinder, a cone, an extrusion).
+pub fn domain(surface: &Surface) -> Option<[[f64;2];2]> {
+    use std::f64::consts::{FRAC_PI_2,TAU};
+    match surface {
+        Surface::Sphere(..) => Some([[0.,TAU],[-FRAC_PI_2,FRAC_PI_2]]),
+        Surface::Torus(..) => Some([[0.,TAU],[0.,TAU]]),
+        Surface::Revolution(_,c) => Some([[0.,TAU],curve_domain(c)?]),
+        Surface::Defined(_,d) => Some(d.domain()),
+        Surface::BSpline(_,n) => Some(n.domain()),
+        Surface::Affine(m) => domain(&m.of),
+        Surface::Offset(_,n,_) => Some(n.domain()),
+        Surface::Tube(_,c,_) => Some([curve_domain(c)?,[0.,TAU]]),
+        Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Extrusion(..) => None,
+    }
 }
 
 impl Surface {
@@ -1354,21 +1429,13 @@ impl Surface {
     /// and below `NEAR_FOLD` beside it.
     #[doc(hidden)]
     pub fn area_factor(&self,uv: Uv) -> f64 { let (_,su,sv) = self.d1(uv); norm(cross(su,sv))/(norm(su)*norm(sv)).max(1e-300) }
-    /// The parameters of the surface point nearest `p`, `u` within its period where periodic
-    /// (`[0, 2π)`, or `[0, 1)` for a loft face running round). For a
-    /// point on the surface this is exact to rounding; off it, the foot of the normal through it
-    /// (on the axis, where every `u` is nearest, `u = 0`).
-    /// `inverse`, where the point's parameters are known to be near `hint`: a sheet's from there by
-    /// Newton where that lands on the surface (within a millionth of the patch's own size,
-    /// `ON_PATCH`: an edge's point on the face), and globally otherwise — off the surface a local
-    /// foot need not be the nearest. Any other surface's in closed form as ever.
     /// A B-spline sheet's, a wall's or a swept section's foot of `p` found by Newton from `hint`
     /// alone (a local search: the nearest foot where the hint is nearest it), or none where it does
     /// not settle.
     #[doc(hidden)]
     pub fn foot_from(&self,p: V,hint: Uv) -> Option<Uv> {
         match self { Surface::BSpline(_,n) => net_newton(n,p,hint),Surface::Defined(_,d) => Some(d.newton(p,hint)),
-            Surface::Affine(m) => Some(m.foot(p,|| hint)),
+            Surface::Affine(m) => Some(m.foot_from(p,hint)),
             Surface::Offset(_,n,_) => continued_foot(n,p,hint),
             _ => Some(self.inverse_near(p,hint)) }
     }
@@ -1386,6 +1453,10 @@ impl Surface {
             _ => None,
         }
     }
+    /// `inverse`, where the point's parameters are known to be near `hint`: a sheet's from there by
+    /// Newton where that lands on the surface (within a millionth of the patch's own size,
+    /// `ON_PATCH`: an edge's point on the face), and globally otherwise — off the surface a local
+    /// foot need not be the nearest. Any other surface's in closed form as ever.
     pub fn inverse_near(&self,p: V,hint: Uv) -> Uv {
         match self {
             Surface::Affine(m) => m.inverse_near(p,hint),
@@ -1484,9 +1555,11 @@ impl Surface {
         }
     }
     /// The feet of `p` a face of the surface may hold, the nearest first: `inverse`, and on a cone or
-    /// a torus also its foot on the meridian across the axis (`across`), the nearest the face may
+    /// a torus also its foot on the meridian across the axis (`across`), on a cone's image that on its
+    /// other nappe, the nearest the face may
     /// hold where it is trimmed to the side of the axis the other is not.
     pub(crate) fn feet(&self,p: V) -> [Option<Uv>;2] {
+        if let Surface::Affine(m) = self { return m.feet(p) }
         let (Surface::Cone(..) | Surface::Torus(..)) = self else { return [Some(self.inverse(p)),None] };
         let [x,y,z] = self.frame().local(p);
         let (u,rho) = (if x == 0. && y == 0. { 0. } else { wrap(y.datan2(x)) },x.dhypot(y));
@@ -1503,6 +1576,16 @@ impl Surface {
             _ => self.inverse(p),
         }
     }
+    /// The parameters of the surface point nearest `p`, `u` within its period where periodic
+    /// (`[0, 2π)`, or `[0, 1)` for a loft face running round). For a point on a surface of closed
+    /// form this is exact to rounding; off it, the foot of the normal through it (on the axis, where
+    /// every `u` is nearest, `u = 0`), and past a domain's edge the edge's. **The nearest there is
+    /// only where `nearest_foot` says so**: the plane, the cylinder, the cone, the sphere and the
+    /// torus, and a sphere's or a cylinder's image. Of any other kind (a sheet, its offset, a swept
+    /// section, a family's wall, another's image) it is the nearest its search settles on, and a
+    /// point well off the surface may have a nearer one (#699's census of the solids the suites
+    /// make: a third of the points about a swept section, one in seventy about a sheet). Nothing in
+    /// the answer says which it is.
     pub fn inverse(&self,p: V) -> Uv {
         let f = self.frame();
         let [x,y,z] = f.local(p);
@@ -1532,7 +1615,7 @@ impl Surface {
         }
     }
     /// How hard a point is to invert onto the surface: 0 a plane's (exact), 1 an analytic one's
-    /// (a closed form; a sphere's or a cylinder's affine image too), 2 the swept and fitted ones'
+    /// (a closed form; a sphere's, a cylinder's or a cone's affine image too), 2 the swept and fitted ones'
     /// and any other image's (searched). Of two curves for one edge, the one a face on the harder
     /// surface was built on is kept (`sew`), so its pcurve stays as built.
     pub(crate) fn inversion(&self) -> u8 {
@@ -1811,7 +1894,8 @@ impl Surface {
         match self { Surface::BSpline(..) | Surface::Offset(..) => true,Surface::Defined(_,d) => d.sheet(),Surface::Affine(m) => m.of.sheet(),_ => false }
     }
     /// Whether `inverse` is the nearest point, not only a foot of the normal: the plane, the
-    /// cylinder, the cone, the sphere and the torus, and a sphere's or a cylinder's image.
+    /// cylinder, the cone, the sphere and the torus, and the image of a sphere, a cylinder or a cone.
+    /// (Any other image's is too, searched for: `affine::Mapped::inverse`; this says the closed forms.)
     pub fn nearest_foot(&self) -> bool {
         match self {
             Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Sphere(..) | Surface::Torus(..) => true,
@@ -2467,6 +2551,16 @@ impl Curve {
                     if (next-t).abs() < 1e-14 { held.1 = next; break }
                     t = next;
                 }
+                // (a point standing off a bend of it draws those steps, which read no curvature, on past
+                // the foot or short of it: finished where the last leaves the point off square by more
+                // than a ten-millionth of its size — one as near as its chord left it 2e-6 farther off
+                // than a place beside it, 13 mm off a groove's trace, #699)
+                let (x,dx) = c.d1(held.1);
+                let across = dot(sub(x,p),dx).abs()/norm(dx).max(1e-300);
+                if across > 1e-7*(1.+norm(p)) {
+                    let within = if c.closed { [f64::NEG_INFINITY,f64::INFINITY] } else { [0.,c.segments() as f64] };
+                    held = (0.,self.settled(p,within,(held.1,crate::util::space::distance(x,p))).0);
+                }
                 let t = held.1;
                 if c.closed { t.rem_euclid(c.segments() as f64) } else { t }
             }
@@ -2496,6 +2590,28 @@ impl Curve {
                 wrap(t)
             }
         }
+    }
+    /// **The foot of `p` Newton's method on half the square of the distance comes to from `held`** (a
+    /// parameter and its distance), held within `[lo, hi]`, each step kept only where it comes nearer
+    /// and quartered until it does. Past the centre of curvature that square is convex the other way,
+    /// and a step by the speed alone goes down it.
+    pub(crate) fn settled(&self,p: V,[lo,hi]: [f64;2],mut held: (f64,f64)) -> (f64,f64) {
+        for _ in 0..24 {
+            let (c,d1,d2) = self.d2(held.0);
+            let r = sub(c,p);
+            let (g,l) = (dot(r,d1),dot(d1,d1));
+            let h = l+dot(r,d2);
+            let mut step = g/if h > 0.1*l { h } else { l };
+            let from = held;
+            for _ in 0..8 {
+                let x = (from.0-step).clamp(lo,hi);
+                let d = crate::util::space::distance(p,self.point(x));
+                if d < held.1 { held = (x,d); break }
+                step /= 4.;
+            }
+            if held == from { break }
+        }
+        held
     }
     /// The span of a curve defined by a feature (`CurveDefinition::span`: a turned contact's
     /// meridian, a slid torus's contact, a point's path), none for any other.
@@ -2614,7 +2730,7 @@ pub(crate) fn ends_of(c: &Curve) -> Option<&super::nurbs::BSpline> {
 /// (`BSpline::run_on`): the extrusion of a spline that ends is the whole surface its tangent
 /// extension sweeps, as its signed distance (`swept_side`) reads it — so a ball carried past the
 /// face's end rolls on the same surface its pieces are written on.
-fn run_on(c: &Curve,t: f64) -> (V,V) {
+pub(super) fn run_on(c: &Curve,t: f64) -> (V,V) {
     if let Some([a,z]) = ends_of(c).map(|b| b.domain()) {
         let end = if t < a { a } else if t > z { z } else { return c.d1(t) };
         let (x,d) = c.d1(end);

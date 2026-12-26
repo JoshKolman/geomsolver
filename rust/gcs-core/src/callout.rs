@@ -93,6 +93,7 @@ macro_rules! undrawn {
             | CKind::SplineCurvature
             | CKind::TangentCircleAt
             | CKind::TangentCirclesAt
+            | CKind::TangentArcsAt
             // a rate of a contact is a direction, and its distance a velocity, a length a radian
             // of a slot: no figure on any view (#365)
             | CKind::Rate
@@ -105,6 +106,7 @@ macro_rules! undrawn {
             // an energy states no number on the figure, nor does a touch
             | CKind::Stationary
             | CKind::CurveTouchesLine
+            | CKind::Least
             // a relation in space states a number of no one view, so it has no figure on one
             | CKind::Coincident3
             | CKind::Distance3
@@ -120,6 +122,8 @@ macro_rules! undrawn {
             | CKind::PointOnPlane
             | CKind::PointOnCircle3
             | CKind::TangentCircleAt3
+            | CKind::RunsOn
+            | CKind::RunsOn3
             | CKind::TangentLineCircle3
             | CKind::PointOnLine3
             | CKind::LineOnLine3

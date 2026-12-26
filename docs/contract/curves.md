@@ -35,7 +35,7 @@ vector still moves `L` — a structural count cannot tell a deck's slide from th
 freedom), and only otherwise does the energy's first statement carry the transversality row
 `H = 0` (`variational::rows`/`kernel`, `KernelKey::Stationary`) — when `stationary_length` finds
 one (`Energy::stationary`); else the length is `unsettled`, stated no row (one sent the solve after
-ever longer ropes) and left a freedom, W114. A held row pressing a curve of held length that is not a peg is E040 (a corner,
+ever longer ropes) and left a freedom, W114. A document already refused has none of this settled: the search may have no end worth waiting for, and no solve reads it (`a_refused_document_shapes_no_free_curve`). A held row pressing a curve of held length that is not a peg is E040 (a corner,
 never a tangency); with the length free it is what sets it. **Held is having no freedom left, not the
 `fix`** (#130): against a curve of held length a row's other geometry is held where no motion the
 rows reading no free curve leave moves it (`Sketch::placed`, a null space where those rows, solved
@@ -204,6 +204,14 @@ beside the free curve, a pursuit refused at its capture, a geodesic on a cone in
 at the closed form its comments give and each claim a theorem, held by `tests/rate_examples.rs`;
 the app lists the folder as one project (`example-catalog.ts`, *Rates*).
 
+**The curves of `std.curves` are bodies that state a rate** ([0.355], `rust/lib/std/curves.sv`), and
+the core knows neither.  `Bending` is a curve by its curvature, a number or a law in its length,
+and `Towed` a point on a bar whose other end runs along a path.  Each is given the way it sets off
+(`along`), since a definition is a function of what it is given (E108).  `tests/curve_words.rs` is
+the gate: arcs either way and a clothoid at every heading against closed forms, in millimetres and
+in inches; a tow over a line, an arc and a spline, its bar set off all round, against an integration
+of its own.
+
 **A frame that moves is a frame read at a roll** (#366, [0.138]; the rule is
 [frames.md](frames.md)'s): a station word's frame (`std.stations.Helix`, `std.stations.OnHelix`,
 `std.stations.Twisted`) is a motion's pose at a roll written over the running number, `X coincident
@@ -330,7 +338,11 @@ formal's degrees; over one formal still refused).  The variable table at a node 
 values] ++ q ++ w ++ q_d ++ q_u` (`traced.rs`'s header sixteen wide: the second interval, the
 two `per`s, the pieces; the `q_u` slots lowered at `curves::SAMPLED_BASE`, placed past `q_d` by
 `place_rates`).  **The split** (`Body::plan`, D0's finding 3): the coordinates whose rate along
-the marched formal a rate row reads are **moved** (`I`), the state, integrated; the rest are
+the marched formal a rate row reads are **moved** (`I`), the state, integrated — and with them
+those the rows hold by more than would place them (`lines::moved`, the over-determined block of the
+rows over the rest, #1637): such rows place what they read *and* tie the moved points through it, a
+contact held to a surface by a normal drawn at it, so they are differentiated along the march as
+rows over the moved points alone are; the rest are
 **placed** (`A`), solved at each node at each evaluation by Newton from the branch (the rows that
 read an `A` coordinate, square in `A`, judged by their residual), given `I` and its rates along
 the sampled formal — so a row reading `q_u` must read an `A` coordinate or be a rate row (one
@@ -354,7 +366,10 @@ Jacobians over the whole table, the tapes' derivatives, `∂r/∂A` and `M` fact
 banded by piece without a matrix formed.  **Regularity** at every node at every evaluation:
 where `|x_d × x_u|` of the traced point falls below `FOLD` (1e-2) of the node's at the home the
 march is refused there (`Why::Fold`, the node's place; `Why::Rank` where a node's rows will not
-hold or its rates lose rank).  A march (`Body::march`, `ode::march_until`) keeps its road when
+hold or its rates lose rank).  **A step that came down past a fold is refused at it**
+(`Body::stepped_over`): beyond one the area is good again and the surface the other way round, so
+each node's normal is carried along every step, over the cubic through its ends, and where it meets
+the end's own against it the fold between is halved in on (`lines::a_fold_stepped_over_is_refused`).  A march (`Body::march`, `ode::march_until`) keeps its road when
 refused; marches are remembered by content (`lines::remembered`, sensitivities or not), the state
 at each place read memoised in the march (`March::states`, `Path::at_within`), so every place
 along the sampled formal at one marched place is one step.  **A reading** (`Body::read`, through
@@ -362,7 +377,10 @@ along the sampled formal at one marched place is one step.  **A reading** (`Body
 rate's derivative along the flow), `x_du`, `x_uu` — and its derivatives in the place and every
 `θ` column (`x_θ` from `Φ`, `x_dθ` the variational rate, `x_uθ` the quintic's of `Φ`); a
 curvature's Jacobian (a third order) is not read, so `relations::traced_contact` refuses a
-curvature contact on a marched surface.  `traced::nearest` remembers its last answer (each place
+curvature contact on a marched surface.  **A march is read for its sensitivities only where its
+columns move** (`traced::seen`, `Dual::moves`: a derivative that is not nought): a meshing traced
+after the solve reads the surface over its place alone, whose derivatives are the frame's next
+order.  `traced::nearest` remembers its last answer (each place
 slot of a contact seeds alike).  **A march is held to the march on twice the pieces**
 (`lines::check`, `traced::lines_check`: D0's decision 4 — the discretisation's spurious modes
 grow faster than the surface, and there is no solve between nodes to check against).
@@ -402,7 +420,9 @@ the pieces and on twice them; and
 `helical_contact.sv` (D5), a contact line marched by its sliding on a member's flank, stated as the
 rate of the contact carried back by the member's turn (`rate(X over phi) perpendicular NL`, no
 observer on a rate), its line and its flank to the closed forms at 1e-11 on 2 and on 16 pieces, and
-`spherical_contact.sv`, the same with the shafts meeting, its flank the spherical involute. An
+`spherical_contact.sv`, the same with the shafts meeting, its flank the spherical involute; and
+`skew_contact.sv` and `spiral_bevel/formate_contact.sv` (#1637, `tests/skew_contact.rs`), the same
+with the shafts skew, its surface of action stated by what a turn keeps of the gear's flank. An
 integrated curve bounds a face as any curve does: a plate with the clothoid for an edge is built,
 written to STEP and read back at the spiral's own area, its material field the distance to the wall
 (`a_plate_with_a_transition_for_an_edge_is_built_and_exported`).  A
@@ -654,8 +674,11 @@ curve has its Jacobian in the profile's columns against central differences; and
   instance's *own* unbound formal is its own unknown (`#c12.i.u`), no column of the curve, never
   captured by an outer formal of the same name (`tests/curve_of.rs`).  One expansion per
   `(component, point, formal)` — `CurveDef::key` — shared by every instance.  `Walk::owner_of`:
-  the innermost drawn instance owning the prefix *whose component has the swept formal*, handed
-  on as `CurveSpec::of`.
+  the innermost drawn instance owning the prefix *whose component has the swept formal as its
+  own*, handed on as `CurveSpec::of`.  A formal the call hands on as itself (`Bending(…, k: s / A^2,
+  s: s)`) is the caller's, so `cl.c.p over s` runs `cl`'s `s` and `k` with it
+  (`InstanceInfo::handed`; run alone, `k` stood at its drawn value and a clothoid was a straight
+  line, with nothing said).
   The variable table is the swept formal, then the entity formals' scalars **in `entity_params`
   order** (`EntKind::scalar_names`), then the numeric formals a drawn instance left unbound
   (`CurveDef::columns`, keyed; `CurveE::unknowns` names them in `free_vars`), then the other
@@ -736,8 +759,13 @@ curve has its Jacobian in the profile's columns against central differences; and
   of a predicate), and `solid_diagnostics` reads each curve's where the drawing is solved
   (`Sketch::curve_homeless`, `program::traced::homeless`); a body stating a rate says its own
   (`rate_reach`). `trace::a_traced_body_with_no_home_is_said`. Continuity carries the branch
-  elsewhere — one warm-started march, and a body with predicates never trusts a direct solve *from
-  the seeds* at the target. A carried
+  elsewhere — one warm-started march from the home, as the curve is drawn (`sweep`), and never a
+  direct solve *from the seeds* at the target, which may land on an assembly the curve is not of
+  (#1636).  **A pose is read again where the drawing ends** (`System::retraced`): a trace is
+  anchored where its instance stood when the system was compiled, before anything was assembled, so
+  a document solve that holds is judged again from where it stands and solved on until every row
+  holds there; one still at it after `curve::MAX_REHOME` readings does not solve.
+  `followed_held::a_trace_is_held_to_on_the_assembly_drawn`. A carried
   branch is **kept**: each contact's pose is remembered and the next evaluation *resumes*,
   trusted only as far as `locus::continues` checks it against the tangent `∂C/∂(u, θ)`
   predicted; a failure falls back to the anchor and full march.  A pose is addressed by *where

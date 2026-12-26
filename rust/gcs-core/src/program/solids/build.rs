@@ -56,13 +56,10 @@ pub(super) fn build_solid(
             && ops.len() == 1 && ops[0].kind == EntKind::Face => {
             drawn_family(sk, res, ops[0].idx, &over.name, &mut say)?
         }
-        // the roll is an angle: a solid swept over a parameter of another kind is refused
-        Sweep::Swept { over, .. } if over.declared && sk.parameters.get(&over.name.text)
-            .is_some_and(|p| p.dim != crate::units::Dim::ANGLE) => {
-            say(Code::E103, over.name.span, format!("`{0}` is no angle: a reading over the roll \
-                runs over an angle, and a face of the drawing swept over it is a face family, \
-                `solid({{ p | some {0}: p in face at {0} }})`", over.name.text));
-            return None;
+        // and one carried by a frame along a path from where it is drawn (#243)
+        Sweep::Swept { motion: Some(m), over, .. } if over.declared
+            && ops.len() == 1 && ops[0].kind == EntKind::Face => {
+            carried_family(sk, res, d, ops[0], m, over, &mut say)?
         }
         Sweep::Placed { .. } | Sweep::Swept { .. } | Sweep::Rolled { .. } => {
             match super::super::motions::seen(sk, res, d) {
@@ -200,14 +197,20 @@ fn family(
     let made = res.of.iter().filter(|(k, _)| prefixes.iter().any(|p| k.starts_with(p)))
         .map(|(_, &e)| e);
     let station = station(sk, made, &faces);
+    // of it, what the drawing named or drew is the drawing's: the actuals its formals are bound to
+    let outside = res.of.iter().filter(|(k, _)| !prefixes.iter().any(|p| k.starts_with(p)))
+        .map(|(_, &e)| e);
+    let own = own(sk, &station, outside);
     // its running number, one parameter axis (#391 S1): the formal's dimension, held where the
     // drawn station stands
     let dim = sk.held.get(&held).map_or(crate::units::Dim::SCALAR, |h| h.dim);
     Some(SolidDef::Family {
         face,
         station,
+        own,
         over: crate::model::Running::new(held, dim, a, b),
         legs: legs(sk, res, &f.legs, &faces),
+        under: None,
     })
 }
 
@@ -232,8 +235,45 @@ fn drawn_family(
     let body = over.text.rsplit_once('.').map_or(String::new(), |(p, _)| format!("{p}."));
     let made = res.of.iter().filter(|(k, _)| k.starts_with(&body)).map(|(_, &e)| e)
         .filter(|e| e.kind != EntKind::Motion);
-    Some(SolidDef::Family { face, station: station(sk, made, &[face]), over: running,
-                            legs: Vec::new() })
+    Some(SolidDef::Family { face, station: station(sk, made, &[face]), own: Vec::new(),
+                            over: running, legs: Vec::new(), under: None })
+}
+
+/// **A face of the drawing carried along a path** (#243), `p in F at(under: f) s` for some `s`: the
+/// family of the face as it stands where it is drawn, carried by the frame's motion at each value
+/// of the path's own number, as a solid is (#880).
+fn carried_family(
+    sk: &mut Sketch,
+    res: &Resolver,
+    d: &Decl,
+    face: EntRef,
+    under: &crate::syntax::Ref,
+    over: &crate::syntax::RunsOver,
+    say: &mut impl FnMut(Code, Span, String),
+) -> Option<SolidDef> {
+    use super::super::motions;
+    let read = motions::seen(sk, res, d)
+        .and_then(|seen| motions::read_under(sk, res, Some(face), Some(under), seen,
+                                             Some(over.name.text.as_str())));
+    let m = match read {
+        Ok(m) if along_paths(sk, m) => m,
+        Ok(_) => {
+            say(Code::E040, under.span, format!("a face is carried over a declared parameter by a \
+                frame along a path: under a turn or a slide it is swept over an interval written \
+                in place, `some {0} in (a, b)`", over.name.text));
+            return None;
+        }
+        Err(why) => {
+            say(Code::E080, under.span, why);
+            return None;
+        }
+    };
+    match drawn_family(sk, res, face.idx, &over.name, say)? {
+        SolidDef::Family { face, station, own, over, legs, .. } => {
+            Some(SolidDef::Family { face, station, own, over, legs, under: Some(m as u32) })
+        }
+        _ => unreachable!("a family"),
+    }
 }
 
 /// A family's station: the entities `made`, the edges of its faces, and what each is made of,
@@ -253,6 +293,19 @@ fn station(sk: &Sketch, made: impl Iterator<Item = EntRef>, faces: &[u32]) -> Ve
         }
     }
     station.into_iter().collect()
+}
+
+/// What of a family's `station` is made for it alone: all but what `outside` it is named, and what
+/// that is made of.
+fn own(sk: &Sketch, station: &[EntRef], outside: impl Iterator<Item = EntRef>) -> Vec<EntRef> {
+    let mut own: BTreeSet<EntRef> = station.iter().copied().collect();
+    let mut stack: Vec<EntRef> = outside.filter(|e| own.contains(e)).collect();
+    while let Some(e) = stack.pop() {
+        if own.remove(&e) {
+            stack.extend(sk.children(e));
+        }
+    }
+    own.into_iter().collect()
 }
 
 /// A family's legs over a chain (#243 L4), each its station's entities in the order of their
@@ -582,10 +635,24 @@ fn under_motion(
         if w == crate::syntax::DRAWN_IN);
     // slid along a line or an axis (#1056), `tool at(along: l) d`: from where it is drawn, too
     let slid = matches!(sweep, Sweep::Placed { along: true, .. });
+    // what a sweep's number is: an angle, or what a declared parameter was declared
+    use crate::units::Dim;
+    let dim = match sweep {
+        Sweep::Swept { over, .. } if over.declared => {
+            sk.parameters.get(&over.name.text).map_or(Dim::ANGLE, |p| p.dim)
+        }
+        _ => Dim::ANGLE,
+    };
     let read = match motion.as_ref().filter(|_| drawn_in || slid) {
         Some(l) if slid => super::super::motions::slide(sk, res, l),
         Some(f) => super::super::motions::at_value(sk, res, f)
             .map(|m| super::super::motions::undriven(sk, m)),
+        // over a number that is no angle, which only a frame along a path takes (refused below)
+        None if dim != Dim::ANGLE => super::super::motions::read_under(sk, res, Some(ops[0]),
+            motion.as_ref(), seen, match sweep {
+                Sweep::Swept { over, .. } => Some(over.name.text.as_str()),
+                _ => None,
+            }),
         // a sweep over a declared parameter reads a frame the drawing moves as it runs (#398 F)
         None => super::super::motions::reading_of(sk, res, Some(ops[0]), motion.as_ref(),
             seen, match sweep {
@@ -596,9 +663,18 @@ fn under_motion(
                 _ => None,
             }.as_deref()),
     };
+    let no_angle = |over: &crate::syntax::RunsOver| format!("`{0}` is no angle: a reading over the \
+        roll runs over an angle, or under a frame along a path over the path's own number, a \
+        `Scalar`, and a face of the drawing swept over it is a face family, \
+        `solid({{ p | some {0}: p in face at {0} }})`", over.name.text);
     let m = match read {
         Ok(m) => EntRef::new(EntKind::Motion, m),
         Err(message) => {
+            // a number that is no angle, with no frame named to read it
+            if let (Sweep::Swept { over, .. }, None, true) = (sweep, motion, dim != Dim::ANGLE) {
+                say(Code::E103, over.name.span, no_angle(over));
+                return None;
+            }
             say(Code::E080, motion.as_ref().map_or(st.span, |m| m.span), message);
             return None;
         }
@@ -641,10 +717,20 @@ fn under_motion(
             SolidDef::Placed {source:ops[0].idx,motion:m.idx,at}
         }
         Sweep::Swept {from,to,over,..} => {
+            // the roll is an angle; under a frame along a path a declared parameter may be the
+            // path's own number (#880), a `Scalar` read as it is written
+            if dim != Dim::ANGLE && !(dim == Dim::SCALAR && along_paths(sk, m.i())) {
+                say(Code::E103, over.name.span, no_angle(over));
+                return None;
+            }
             // an interval of the shared roll (#391 S1), named as written (S2); read in radians
-            let roll = match (degrees(from,"from"),degrees(to,"to")) {
-                (Ok(a),Ok(b)) => crate::model::Running::new(over.name.text.clone(),
-                    crate::units::Dim::ANGLE,a.value,b.value),
+            let number = |a: &Arg,what: &str| match dim {
+                Dim::SCALAR => extent(sk.units,a,what,dim),
+                _ => degrees(a,what),
+            };
+            let roll = match (number(from,"from"),number(to,"to")) {
+                (Ok(a),Ok(b)) => crate::model::Running::new(over.name.text.clone(),dim,
+                    a.value,b.value),
                 (Err(message),_) | (_,Err(message)) => { say(Code::E103,st.span,message); return None; }
             };
             let [a,b] = roll.radians();
@@ -661,6 +747,20 @@ fn under_motion(
         }
         _ => unreachable!(),
     })
+}
+
+/// Whether motion `m` runs over a path's own number: a frame along a path (#398 C), its motion
+/// undone, or one such seen from another (`follows_path` asks whether any frame of it does).
+fn along_paths(sk: &Sketch, m: usize) -> bool {
+    use crate::model::MotionDef;
+    match sk.motions.get(m).map(|m| &m.def) {
+        Some(MotionDef::Guided { .. }) => true,
+        Some(&MotionDef::Inverse { of }) => along_paths(sk, of as usize),
+        Some(&MotionDef::Relative { source, observer }) => {
+            along_paths(sk, source as usize) && along_paths(sk, observer as usize)
+        }
+        _ => false,
+    }
 }
 
 /// A face turned about a line or an axis (§6.9), over the interval `std.solids.Revolution`'s
@@ -713,11 +813,8 @@ fn revolve(
             return None;
         }
     };
-    // a turn is an interval of the roll (#737): none runs from the greater to the lesser
     if a.value > b.value {
-        say(Code::E040, st.span, format!("no roll is at least `{}` and at most `{}`: a turn \
-            runs `from:` the lesser roll `to:` the greater, so one the other way round from its \
-            face is `from: -90deg, to: 0deg`", a.text, b.text));
+        say(Code::E040, st.span, runs_back(&a.text, &b.text));
         return None;
     }
     if a.value == b.value {
@@ -755,6 +852,13 @@ fn revolve(
         (false, Sense::Ccw) => Extent { text: b.text, value },
     };
     Some(SolidDef::Revolve { face, axis: ax, sweep, sense })
+}
+
+/// What a turn whose ends run from the greater roll to the lesser is told, `a` and `b` as written: a
+/// turn is an interval of the roll (#737), and no roll is in that one ([0.353]).
+pub fn runs_back(a: &str, b: &str) -> String {
+    format!("no roll is at least `{a}` and at most `{b}`: a turn runs `from:` the lesser roll `to:` \
+        the greater, so one the other way round from its face is `from: -90deg, to: 0deg`")
 }
 
 /// A body over other solids: the first its stock, the rest in `union` with it.  **An empty body**,

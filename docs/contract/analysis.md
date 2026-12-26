@@ -519,6 +519,19 @@ unless a rule names another.
   written (**E040**): a region bounded by a spline or a curve (not moved yet), drawn in a plane the
   solve turns, under a direction the solve moves, or left free (`Row::check`).
 
+- **A held mesh is made of the drawing's parameters alone** (`Constraint::held_row`; the gate
+  `hulls::a_held_mesh_is_made_of_the_parameters_alone`): over bodies built where the drawing
+  stands (`Sketch::unremembered`), never over remembered ones, which are read wherever the drawing
+  has moved less than a solve's step ([solids.md](solids.md)). Such a body is a rounding away from
+  the one built there, and a mesher makes another mesh of that: the rod's 70072 elements against
+  69892. So a drawing meshed at another's `meshed_at` holds the same bits.
+- **A compiled drawing keeps the meshes its driving rows read** (`gcs-core::object`; the gate
+  `hulls::a_compiled_drawing_keeps_its_rows_meshes`). The file holds what each mesh was made from
+  (`Sketch::meshed_from`): the drawing's parameters there, the size asked and a digest of the
+  row. Reading meshes each once from that (`Sketch::mesh_from`), and a digest that does not come
+  again refuses the file. Read back without its meshes, a drawing would mesh its rows afresh at
+  each compile and at each reading of the constants, so one compiled system would read two meshes,
+  and a filled body's would never be refined past `bodies::COARSEST`.
 - **A region is meshed again where its mesh folds** (#510 S2; `System::stop_at`'s
   `Stop::Folded`, `System::remeshed`). A mesh moved far enough folds: the drilled plate's
   hole, meshed at 18mm, cannot be read past about 26.93mm, short of the 27.7mm a quarter of its
@@ -1144,8 +1157,14 @@ unless a rule names another.
   the body's B-rep by volume or of the face's by area, about the body's box — each the flux of
   a field whose divergence the monomial is (`brep::props::moments`), or the face's area weighed by
   it (`face_moments`), read off the loops as a volume is, only those the body weighs — so nothing
-  is meshed and its error is none: a hull of panels judged at a waterline in a second where its
-  filling took minutes. A stated equation is read as its row reads it, meshed. Held to by the
+  is meshed and its error is none but what its body leaves open (below, *a file's gaps*): a hull of panels judged at a waterline in a second where its
+  filling took minutes. **A file's
+  gaps** (#993, [0.363]): a body a STEP file gives closes only to the file's tolerance, so its moments are
+  read with the gaps closed, and beside them stands what the gaps can hide (`props::moments_within`,
+  `Answer::hidden`): `volume(<= 4600mm^3) part: 4559.26 mm^3 ± 0.053 mm^3`. **A claim whose sides stand
+  nearer than that is undecided**, neither kept nor refuted, its `holds` none (`measured::told`):
+  `claimed, undecided within what the gaps between its faces can hide`
+  (`given_bodies::a_claim_nearer_than_a_files_gaps_hide_is_undecided`). A stated equation is read as its row reads it, meshed. Held to by the
   log stood at its draft, its displacement, its centre of buoyancy's height and its waterplane's
   second moment each within a ten-billionth of its closed form
   (`a_claim_over_an_exact_body_is_read_off_its_boundary`). **A face drawn in a plane** (#312,
@@ -1316,9 +1335,11 @@ unless a rule names another.
 
 - **Scoping, decided** (#510 P4). A scenario's name is its own namespace (**E001** twice),
   colliding with no geometry. `scenario B: A` begins with `A`'s supports and loads (copied, with
-  the lines they were written on), then its own; requirements are never inherited; `A` is
-  written above `B` (**E101**), so there is no cycle. A load combination is written out, no
-  construct. A scenario adds no geometry of its own: a load patch is drawn in the body.
+  the lines they were written on), then its own; requirements are never inherited; either
+  may be written first (P2, [0.278]): `scenarios::based` reads a base before what extends it and
+  keeps the list in the order written, a base nothing states is **E101** and a cycle **E041**, said
+  once and naming its members (`a_scenario_may_stand_above_its_base`). A load combination is
+  written out, no construct. A scenario adds no geometry of its own: a load patch is drawn in the body.
   `Elaborated::scenarios` holds each as a `program::Stated` beside the `Line` (statement, index)
   of every support, load and requirement, so a later report says it where it is written and
   survives `retext`.

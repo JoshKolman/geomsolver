@@ -352,7 +352,15 @@ pub enum SolidDef {
     /// entities):
     /// link `k`'s while the running number is in `(k, k + 1)`, its own running number the place
     /// on that link's run.  Empty for a family over one path.
-    Family { face: u32, station: Vec<EntRef>, over: super::Running, legs: Vec<FamilyLeg> },
+    ///
+    /// `under` a motion, a face of the drawing carried by it from where it is drawn, the running
+    /// number the motion's own (`p in F at(under: m) s`, #243): a frame along a path's.
+    ///
+    /// `own`, what of the station is made for it alone — an instance written in place, never drawn
+    /// (`Sketch::stations`) — and not what it reads of the drawing: empty where the station is the
+    /// drawing itself.
+    Family { face: u32, station: Vec<EntRef>, own: Vec<EntRef>, over: super::Running,
+             legs: Vec<FamilyLeg>, under: Option<u32> },
     /// **A body a file gives** (#993 stage 2): a B-rep the kernel read (`brep::step_read`),
     /// exact and untouched, its faces in the file's order.  It is made of nothing in the drawing,
     /// and stands where it is read (`Stand`): the file's axes the world's, or a frame's.
@@ -805,7 +813,7 @@ pub enum MotionDef {
     /// 0), or all, the path's own (`std.stations.Frenet`'s: ratio 1).  Read after the solve
     /// (`motion::Family`) by what rides on the frame and is swept as a parameter runs; a row reads
     /// no guide (`envelope::held`).
-    Guided { guide: EntRef, frame: u32, frenet: bool },
+    Guided { guide: super::Rail, frame: u32, frenet: bool },
     /// **A frame the drawing moves** (#398 F): the frame `frame`, with no joint of its own, placed
     /// by relations on geometry the drawing moves as the declared parameter `over` runs — a
     /// coupler's frame, `std.Turned(b, c)` — standing where the drawing followed along `over`
@@ -1026,8 +1034,9 @@ impl FaceE {
 impl MotionDef {
     /// A motion goes with what it is written over: a frame along a path with its path and its
     /// frame (#684 D: the walk renumbers a curve traced in space after the motions, so a frame
-    /// along one is left behind).  One the drawing moves is read off the whole drawing, its
-    /// march, so a rebuild carries none.
+    /// along one is left behind).  One the drawing moves goes with its frame, as a
+    /// followed curve goes as drawn: the parameter it runs over is the source's, so nothing is
+    /// read of it until the document it lands in is elaborated.
     pub fn remapped(&self, map: &Remap) -> Option<MotionDef> {
         let motion = |m: u32| renumbered(map, EntKind::Motion, m);
         let line = |l: u32| renumbered(map, EntKind::Line, l);
@@ -1052,11 +1061,12 @@ impl MotionDef {
             MotionDef::Driven { of, law, over } => {
                 MotionDef::Driven { of: motion(*of)?, law: law.clone(), over: over.clone() }
             }
-            &MotionDef::Guided { guide, frame, frenet } => {
-                MotionDef::Guided { guide: map(guide)?, frame: renumbered(map, EntKind::Frame, frame)?,
+            &MotionDef::Guided { ref guide, frame, frenet } => {
+                MotionDef::Guided { guide: guide.remapped(&|e| map(e))?, frame: renumbered(map, EntKind::Frame, frame)?,
                                     frenet }
             }
-            MotionDef::Followed { .. } => return None,
+            MotionDef::Followed { frame, over } => MotionDef::Followed {
+                frame: renumbered(map, EntKind::Frame, *frame)?, over: over.clone() },
         })
     }
 }
@@ -1118,11 +1128,13 @@ impl SolidDef {
                 probe: renumbered(map, EntKind::Point, *probe)?,
                 terms: terms.iter().map(|t| t.remapped(map)).collect::<Option<_>>()?,
             },
-            SolidDef::Family { face: f, station, over, legs } => SolidDef::Family {
+            SolidDef::Family { face: f, station, own, over, legs, under } => SolidDef::Family {
                 face: face(*f)?,
                 station: renumbered_all(map, station)?,
+                own: renumbered_all(map, own)?,
                 over: over.clone(),
                 legs: legs.iter().map(|l| l.remapped(map)).collect::<Option<_>>()?,
+                under: match under { Some(m) => Some(motion(*m)?), None => None },
             },
             SolidDef::Given(g, Stand { frame, turns }) => SolidDef::Given(g.clone(), Stand {
                 frame: match frame {
@@ -1302,7 +1314,7 @@ crate::record!(SolidBearing { solid, path, stmt, span });
 crate::record!(SolidClaim { requirement, a, b, over, stmt });
 crate::choice!(SolidDef { Placed { source, motion, at }, Swept { source, motion, roll }, Prism { face, from,
     to, draft }, Through { face }, Revolve { face, axis, sweep, sense }, Body { stock, on, through, bound },
-    Region { probe, terms }, Family { face, station, over, legs }, Given(a0, a1), Mirrored { source, axis } });
+    Region { probe, terms }, Family { face, station, own, over, legs, under }, Given(a0, a1), Mirrored { source, axis } });
 crate::record!(Stand { frame, turns });
 crate::record!(SolidE { def, name, class, written, material, binding });
 crate::choice!(SolidRequirement { Inside, Fits { gap }, Clear { gap } });

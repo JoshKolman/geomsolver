@@ -543,8 +543,11 @@ needs it to roll against) and the regions of one statement as one, as a static b
 on into the root's round as one fitted sheet) is a stretch of the kernel's run, which is along the whole
 sheet (`fillet::ring`): the run cut square to the edge at each end where the sheet goes on
 (`fillet::sheet_run` says where the sheet's own run ends; `piece::stretch`, `recipe::Whole`), as a run
-along one arc of a smooth chain ends at its seam. Stretches that are all of their run are it uncut
-(`assemble::creases`): a tooth space chamfered all round is one flat. Gate: `rounds_on_swept.rs`.
+along one arc of a smooth chain ends at its seam. So too an edge along one piece of a surface left in
+pieces, where its run is traced (a post out of a drum of two flush lengths, a leaning one on a plate
+of two blocks: `round_lowering::a_round_on_a_curved_side_in_pieces_is_the_round_on_it_whole`).
+Stretches that are all of their run are it uncut (`assemble::creases`): a tooth space chamfered all
+round is one flat. Gate: `rounds_on_swept.rs`.
 
 **Rounds built exactly: the lowering table** (#194, #183 L7, `solid::lowering`): a region over a
 body's faces is recognised by its terms' shapes (`recognised`: two or three `FaceSide`s alike, an
@@ -660,7 +663,11 @@ cuts off at both its ends, going on across no seam (the kernel's `fillet::rolls_
 it at a few degrees, the run is the whole of its canal, carried on past each end.  And so one that
 ends nowhere and crosses no seam, whose ball runs off its face across one (the kernel's
 `fillet::rolls_over`): a boss's foot beside a plate's rounded edge, or touching its seam
-(`round_lowering::a_root_beside_a_tangent_seam_is_rolled_over_it`, to 1e-5 of the root).  **Asked for
+(`round_lowering::a_root_beside_a_tangent_seam_is_rolled_over_it`, to 1e-5 of the root).  So too
+where a line parting a side into pieces of one plane parts the crease in runs (a boss on a plate of two
+flush blocks): the kernel reads the pieces as one face, each run is its stretch of the one crease, cut
+at the line, and a run is asked whether the crease goes on past the line though no seam lies there
+(`round_lowering::a_round_on_a_side_in_pieces_of_one_surface_is_the_round_on_it_whole`).  **Asked for
 whole, a run whose own piece is refused is the kernel's rolled ball** where a face of it goes on
 tangent into another nearer the edge than the ball touches it (a roof's underside between its rim
 and the eaves' round: the ball goes on over the round, `brep::fillet::overrun`), or where a
@@ -673,7 +680,13 @@ sliver to a union.  **A foot on a patch's rim that is no foot** — the surface'
 there, the point off the normal by ten tolerances — is past the patch, as a foot run on past the rim
 would be (`BodyFaces`' reading of a point beside a face).  The gate of all three is the whole band,
 its four walls' rims rounded against the section in four statements, its volume brep-bench's:
-`benchy::the_bands_rounded_rims_are_the_references`.  That refused too,
+`benchy::the_bands_rounded_rims_are_the_references`.  **That refused
+too, each run is rolled along itself alone** (`lowering::Rolls::Each`): the ball that touches the
+eaves' round past the end of the seams the rim crosses goes on round the whole roof (`apart::beyond`),
+which the arrangement refuses where the walls lean, and each run's own ball goes on over that round
+as well (`benchy::the_cabins_roof_is_rounded_beside_its_eaves`).  Last, so that a rim is one roll all
+round where it can be: some of its runs rolled so and some along themselves meet a hair off, forty
+faces more (`round_lowering::a_roofs_rim_beside_its_eaves_is_one_roll_round_it`).  And that refused,
 the first reading's refusal is said.  `rolled_on_seams::a_slanted_blocks_rim_rounded_round_its_loop_is_steiners`
 and `a_slanted_blocks_half_rim_rounded_to_its_cut_is_steiners` (each to Steiner's formula for the
 opening, 1e-7), `round_lowering::a_root_across_a_tangent_seam_is_rolled` (the boss off the seam,
@@ -1165,7 +1178,11 @@ none does, a hole a foot's union cuts in a casting's side, the nearest face's as
 the face the rim is to stands between the point and that patch (the point past its surface one way,
 the patch going off the rim the other), the nearest of the chain's faces that face bounds too whose
 foot lies on it — gone round so only where it bounds that face nearer the point than any face not of
-the chain does ([sets.md](sets.md): a clevis's bowed side bounds the eye 36 mm off) — and in that
+the chain does ([sets.md](sets.md): a clevis's bowed side bounds the eye 36 mm off), that face read
+with the pieces of its surface it goes on into (#880: a flange's rim round ends in a face of its own
+in the plane of the block's side, and stepped round alone it never led to the block's top, so
+0.12 mm stood in the field over the last millimetre of the block's own round,
+`rim_rounds::the_field_of_a_run_beside_a_turned_chain_is_the_round_to_its_end`) — and in that
 face's plane as a point just past it where the region holds its point outside it, just within where
 within (`nearest_face`'s `held`, from the region's own `in` and `not in` terms, `region::general`:
 the chain's reading there is its limit from the side the region holds the point on — that face's
@@ -1835,3 +1852,7 @@ projection flips between pieces at the crease. The lowering table's run ends on 
 parting plane (two pieces each side, `brep::fillet::roll`) is refused, naming the turn (rung 3).
 Refused besides: a drafted side as a set or a carrier, an extruded surface or a tool. `rod.sv` is
 drafted 3°; `tests/draft.rs` is the gate.
+
+A place a kernel refusal names is said where the drawing has it: a round against a body is written
+about the body's own origin, and `Making::placed` carries the refusal's witness back, in millimetres
+as the lengths beside it are (`round_lowering::a_round_wider_than_its_wall_is_refused_by_the_wall`).

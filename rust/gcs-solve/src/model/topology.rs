@@ -91,7 +91,7 @@ impl Sketch {
                 MotionDef::Inverse {of} | MotionDef::Driven {of,..} =>
                     vec![EntRef::new(EntKind::Motion,of as usize)],
                 MotionDef::Joint {axis,..} => vec![EntRef::new(EntKind::Axis,axis as usize)],
-                MotionDef::Guided {guide,..} => vec![guide],
+                MotionDef::Guided {ref guide,..} => guide.links.clone(),
                 MotionDef::Followed {frame,..} => vec![EntRef::frame(frame as usize)],
             };
             kids.extend(self.frames.iter().enumerate()
@@ -119,10 +119,11 @@ impl Sketch {
                         v.push(EntRef::face(*face as usize));
                     }
                     // the station, every entity of it: deleting one takes the family with it
-                    SolidDef::Family { face, station, legs, .. } => {
+                    SolidDef::Family { face, station, legs, under, .. } => {
                         v.push(EntRef::face(*face as usize));
                         v.extend(legs.iter().skip(1).map(|l| EntRef::face(l.face as usize)));
                         v.extend(station.iter().copied());
+                        v.extend(under.map(|m| EntRef::new(EntKind::Motion, m as usize)));
                     }
                     SolidDef::Revolve { face, axis, .. } => {
                         v.push(EntRef::face(*face as usize));

@@ -34,10 +34,9 @@ family's wall theirs.
 `affine::every_kind_of_face_maps_to_its_image`, `face_family::a_family_mapped_is_its_image`.
 
 **What is measure is measured in space; what is incidence is read in the preimage.** A wrapped
-surface's foot is the nearest point in space's own metric — exact for a sphere's or a cylinder's
-image (`Quadric`, its principal axes by `util::linalg::sym_eigen`, the foot by Eberly's bisection,
-`ellipsoid_foot`, `ellipse_foot`), by Newton from the preimage's foot otherwise — and its signed
-distance the distance there, on the side the preimage's says. Where it meets another surface is
+surface's foot is the nearest point in space's own metric (the next rule), and its signed
+distance the distance there, on the side the preimage's says; past the edge of a patch it is read
+on, a canal's by its own formula, any other's along the normal at the edge. Where it meets another surface is
 where its preimage meets that surface carried back, found in the preimage's closed forms at the
 tolerance shrunk by the map's greatest stretch and mapped back (`ssi::intersect`'s `pulled_back`: a
 plane meets a sphere's image in an ellipse, a box's sheared faces each other in lines); traced where
@@ -62,6 +61,44 @@ reversing map and a similarity: valid, `|det M|` times the volume, mapped back i
 surfaces, read back from STEP, meshed closed),
 `affine::a_boolean_of_images_is_the_image_of_the_boolean`,
 `face_family::a_family_mapped_is_its_image` and the `ellipsoid::` tests are the gate.
+
+## An image's foot is the nearest there is, to a ten-billionth of its size
+
+**Gate:** `affine_feet::an_images_foot_is_its_nearest_point`,
+`affine_feet::a_strongly_stretched_images_foot_is_its_nearest_point`,
+`affine_feet::a_foot_is_found_where_a_whole_circle_is_as_near`,
+`affine_feet::a_foot_is_found_where_one_section_is_as_near`,
+`affine_feet::an_images_edge_is_read_at_its_nearest_point`,
+`ellipsoid::an_ellipsoids_foot_is_its_nearest_point`.
+
+**An image's foot is the nearest there is** (`affine::Mapped::inverse`, `MappedCurve::inverse`,
+#699). The preimage's foot is nearest in the preimage's metric, not in space's: gone down from alone,
+it stopped short of the nearest point or came to rest on another stretch of the surface for one point
+in seven about the kernel's own images, by as much as three times the solid's size. It is a place to
+begin from and no more.
+
+* **A sphere's, a cylinder's and a cone's image has a closed form** (`Quadric`, its principal axes by
+  `util::linalg::sym_eigen`): Eberly's bisection for the first two (`ellipsoid_foot`,
+  `ellipse_foot`), and for the elliptic cone the one root of its own such function on each side of
+  its apex (`cone_feet`), so `Surface::feet` gives a face trimmed to one nappe that nappe's.
+* **An extrusion's is a plane curve's**: its rulings are parallel still, and the foot is that of the
+  curve's shadow along them (`ruled_foot`).
+* **A torus's or a revolution's that is one of revolution still**, stretched along its axis, is its
+  meridian's (`turned_foot`): on the axis every turn is as near.
+* **Any other's, and a curve's, is searched whole** (`nearest`): a part of the patch is passed only
+  where its enclosure proves it no nearer — by its box, its slope, its mean value, or its second
+  partials (`enclose::surface_second`, `curve_second`) — and halved otherwise, to 1e-10 of the
+  image's size. The parts a search begins from are cut once and kept with the image, each with what
+  it encloses (`nearest::Tiles`); what is kept is the image's alone, never what a point asked, so a
+  foot is the same whatever was asked before it. Where a whole curve of the image is as near, to a
+  rounding, the search still ends, proved, in some quarter of a second. A trace's enclosure is measured where it is not proved, and a tube about a spline has
+  none: the first is as good as its measure, the second is read at a grid's places, and the build's
+  profile counts either (`a foot not proved the nearest`).
+
+A foot is held to its patch, as the preimage's is; so a cut of a canal's image is sought over the
+patch alone, as a canal's is (`boolean`, its `unseen` search). `inverse_near` keeps the foot Newton's
+method finds from its hint where that stands on the surface or no other is nearer; `foot_from`
+answers from its hint alone.
 
 ## A clamped cubic with four poles is evaluated in its Bernstein basis
 
@@ -338,7 +375,14 @@ grid's nearest point (a layered wall's nearest four), and a foot it settles held
 domain and off its point is searched again from the nearest four (`HELD_STARTS`): a wall that
 slides along itself (the tapered thread's over a whole turn) has its grid's nearest point to a point
 lying on it a turn's part away, from which Newton's method walked to the start rim and was held
-there 4.8e-3 off, and the piece holding the point was read by that foot. A foot refined from a hint
+there 4.8e-3 off, and the piece holding the point was read by that foot. A layered wall's foot still
+off its point is sought from each place its grid comes near (`searched_layers`: every grid point
+nearer than its neighbours, of each piece whose box is as near as that foot): the four nearest may
+all lie on the layer the point is not on, and the tapered thread's wall gave a point lying on it a
+foot up to 5.5e-2 off with its normal turned about, so the judge of its whole turn read a face
+facing in that faces out (#1121,
+`swept_folds::thread::a_point_on_a_folded_walls_layer_has_its_foot_there`). Within some 1.5e-6 of
+where two layers cross, one's foot is still taken for the other's. A foot refined from a hint
 (`Surface::inverse_near`) is on its patch within a millionth of that size, and two of a blend's
 sections are one within the tolerance of theirs (`geom::tolerance`). The size is the patch's: a
 wall's the box its pieces' boxes fill (`Sheet::size`), a blend's the box of its two sections (not of
@@ -719,7 +763,7 @@ past 32 768 items), the very tree one thread grows
 `creased_sheets::a_foot_held_on_a_crease_is_weighed_against_the_sheet_beyond`.
 
 A sheet's foot (`geom::net_search`) is the thread's warm foot, without its spans' boxes searched,
-where that foot stands within a thousandth of the sheet's size of the point — no box is nearer than
+where that foot stands within a billionth of the sheet's size of the point — no box is nearer than
 nought, so the search keeps it anyway — and where the boxes leave a point off the sheet unsettled,
 its nearest poles are read through a tree of them (`query::net_poles`, past 4 096 poles) as the scan
 of every pole reads them, the first in the rows' order among equals
@@ -831,6 +875,13 @@ lying on the fan beside it could be proved there in no piece. It contains every 
 rates, and closes on the sampled spread to within 1.5 times at 1/64 of the strip. It is not proved (`Patch::proved` false)
 until an interval Newton step on the root proves it.
 
+**A search is proved where what decided it was** (`query::general`, `Told`): a box dropped or a root
+certified by an enclosure that is not proved makes the reading measured, whichever of the curve and
+the surface it was, and one such read on the way to smaller, proved boxes does not
+(`exact_runs::a_line_across_a_measured_wall_is_counted_measured`). It was the curve's enclosure
+alone that was asked, so a line against a contact wall was counted proved while the wall's was
+measured.
+
 ## A candidate fan is parted by its incident faces' contact rails
 
 **Gate:** `swept_candidates::a_chain_touch_between_looks_is_a_root`,
@@ -902,8 +953,9 @@ one screw (a turn about one axis and a step along it in proportion, a turn alone
 step along a line — read off the section's points at every node and both ends, the turn's axis off
 the station turned farthest, its centre off the one nearest a half turn, each turn unwound from the
 last, every point then held to the motion within `AGREE` of the size and the turn running one way —
-the solid is built **exact throughout**: each rail the corner's path (`blend::Iso` of the swept
-wall, parameter `[0, 1]`), each wall the analytic surface where it is one, else the surface its
+the solid, or the band of it that is (topology.md, `joints`), is built **exact throughout**: each
+rail the corner's path (`rail_curve`: a line for a step, a circle for a turn short of a whole one,
+else `blend::Iso` of the swept wall, parameter `[0, 1]`), each wall the analytic surface where it is one, else the surface its
 first rim sweeps (`swept`: `blend::Blend` of the rim with itself under the `Carry`), each held as
 above against the solid on its sheets (`general`, edge for edge); where any wall will not lower, the
 general solid is kept, lowered wall by wall.  The sheet is exact only at its nodes (between them
@@ -996,6 +1048,49 @@ foot Newton's method holds on the domain's edge is sought again across a closed 
 beside a collapsed row, and only a strictly nearer foot is taken (a point on a ball's net with poles
 was read 2.19 off).
 
+## A sheet's foot is no farther off than a place its search stood
+
+**Gate:** `net_inverse::a_point_beside_a_corner_the_sheet_folds_at_is_read_there`.
+
+**A sheet's foot is no farther off than a place its search stood** (`geom::net_search`, `Stood`):
+by a corner where the sheet's two rates run along one line, Newton's method comes to the foot and
+does not settle, rounding turning its steps until they run out. The nearest place it stood so is
+kept, and given where the foot the poles' starts settle on stands farther off (a point on a
+tapered worm's wall was read 10.7 off it, on another part of the wall, the search having stood
+7e-11 from it).
+
+## A sheet's foot is proved the nearest
+
+**Gate:** `net_inverse::a_sheets_foot_is_the_nearest_of_its_feet`.
+
+**A sheet's foot is proved the nearest, to a billionth of the sheet's size** (`geom::net_search`,
+`NEAREST_BY`; `geom::proved`), or to the rounding of the coordinates where that is more: no point of
+the sheet is nearer the point asked by more, the size the diagonal of the box of its poles. Where
+the foot stands within that of the nearest span's box, the box is the proof; elsewhere the spans
+whose boxes are nearer are read by their Bézier points. A patch comes no nearer than `t` where every
+Bernstein coefficient of `g = |A|² − t² w²` is nought or more, `A` its points about the point asked
+in homogeneous coordinates and `w` its weight, or where `g` is convex over it and its tangent plane
+at the foot is, or where `g` less the square of `A` along the way the patch runs longest is nought
+or more, the patch as far off across that way alone; one none settles is halved, and Newton's method
+started from its corners nearer than the foot. Each is held past the rounding of its terms. The
+slack ends the halving, so there is no budget and no answer unproved. **No caller asking for the nearest is given a looser one**: a
+foot decides a side, a distance or a seed wherever it is asked. A foot carried on from a hint is
+another question (`Surface::inverse_near`): it is the hint's own where that is on the patch, within a
+millionth of its size, and the nearest otherwise. **B-spline sheets only, so far**: a face family's
+wall and a blend's keep a warm foot within a thousandth of their size of the point (`NEAR`), an
+offset's one that stands its distance off to that, and none of the three is proved.
+
+The first foot settled on inside the domain was taken: of points by a folded sheet a third were read
+on another fold, a fifth of its size off at the worst, and the Benchy hull's lip round 21.29 off
+where its collapsed edge is 20.53. A foot within a thousandth of the sheet's size was then near
+enough, and a point lying on a tapered thread's wall 11.6 across was read 0.0115 off it.
+The last reading is for a sheet whose two rates run together along a line inside it: over a curve of
+its parameters it hardly moves, each place of it as near the point, and by the first two alone a foot
+beside it took 50,000 patches, and a Boolean hours
+(`a_foot_beside_rates_run_together_is_proved_in_a_moment`).
+Gates: also `a_point_on_a_sheet_is_read_there`, `a_canals_foot_on_its_collapsed_edge_is_found`,
+`a_foot_along_an_edge_is_not_the_corner`, `a_foot_is_proved_where_every_place_is_as_near`.
+
 ## A sheet's offset at a pole is the limit of its normal along the collapsed row
 
 **Gate:** `net_inverse::a_balls_net_offset_is_a_ball`.
@@ -1066,8 +1161,8 @@ short of that row, read its foot 0.01 off the true one.
 the `implicit` of `Surface::Offset`; #1161): the thread's last foot on the sheet is kept as a
 point's only where the point stands `d` off it on the side `d` lays the offset, along `S_u × S_v`;
 and where the foot found from the sheet's own warm start stands `d` off on the other side, the
-sheet is searched cold. Both warm starts keep a foot within a thousandth of the sheet's size of the
-nearest, so a point on the offset beside a second layer of the sheet a hair farther, the point on
+sheet is searched cold. Both warm starts kept a foot within a thousandth of the sheet's size of the
+nearest, as an offset's still does, so a point on the offset beside a second layer of the sheet a hair farther, the point on
 that layer's other side, read `2d` off its own offset after a point near that layer. #3DBenchy's
 well walls, each run on past the stem round under the other: a ball's centre on both walls' offsets
 read 1.2 off one of them from a foot along the run-on, the march of the two offsets' meeting stepped

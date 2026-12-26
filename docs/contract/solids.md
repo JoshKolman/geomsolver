@@ -146,7 +146,11 @@ placement carries inside the blank; CLI test readers zero the offset.
   — of a solid whose own index holds it still, that one; of one the last pass moved and did not
   ask for, the one kept by key, since the solid that has its old index is built over it there;
   and the reading
-  where the drawing solves (`at_solve`) leaves the drawing what it made there.  **A reading held
+  where the drawing solves (`at_solve`) leaves the drawing what it made there.  **A region's key says
+  which of a body's faces it reads**, not the body alone (`RegionShape::faces`, written into every key
+  by `reads_from`): a pass that reads one face more puts each region of a round one place on, and one
+  keyed by its body was given the field of the region that had stood there
+  (`round_lowering::a_rim_is_rounded_whatever_round_is_written_after_it`).  **A reading held
   still** (`let _holding = sk.caches.held.open();`, `Caches::held`): while a reader holds the
   sketch shared nothing a key
   reads can change, so each solid's key (`MemoKey::at`, shared by `Arc` and compared by identity
@@ -468,7 +472,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   { axis, from, to }`: which end is nothing, how far and which way are what the ends evaluate to,
   decided in `program/solids/build.rs`'s `revolve` by `model::turn_between` (the reading
   `defined.rs` shares), so `to: 2 * pi * 1rad` is `to: 360deg` and `from: 0rad` is no end at all; a
-  turn from the greater roll to the lesser is E040, one of nothing E080.  The flattener decides
+  turn from the greater roll to the lesser is E040, one of nothing E080.  One off its face is held
+  to the first where it is made a term of its region (`relations::swept_term`, the same words by
+  `build::runs_back`; `tests/revolve.rs`, `a_turn_off_its_face_written_backwards_is_refused`), and
+  its ends are numbers no unknown reads, so no solve turns one round.  The flattener decides
   nothing on text: it keeps the set only where the same number evaluator reads both ends and
   neither is nothing (`Walk::off_its_face`) — a turn off its face, which no sweep of the
   evaluator's is, so it stays the region it was; the turn gesture takes a number for it and sends
@@ -606,6 +613,42 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`measure_pair`), so a running fit under the sagitta is apart in each; `every q in a: q in b`
   is settled by it too where the boundaries stand apart.  `nominal_clearance.rs` is the gate:
   under, at and over the figure, an offset bore, leaning planes, a nearer collar, floor and pin.
+  **A claim that holds is proved too, or says what is not** (#61, [0.349],
+  `diagnose::certified_solids`; asked by `DiagnoseOptions::certify`, as a theorem's margin is,
+  solver.md): `certified to X`, the two boundaries no nearer than was measured less `X` at a pose
+  the drawing's equations hold at exactly.  It is read off the exact B-reps meshed anew, never the
+  facets the verdict was: their gap in intervals less what each face stands off its mesh
+  (`apart::gap`, `facets::strays`, the kernel's [meshing.md](../../rust/cad-kernel/contract/meshing.md)),
+  less how far the box a number of the drawing is proved in (`certified::Boxes::stands`) can move a
+  face, less what the B-rep is read to stand off the drawing's surfaces at the mesh's points.
+  **A box is carried to a boundary by its strata** (`Body::moves`): a point of a face goes with its
+  side until it meets the face's edge, and then with the edge; so no point goes farther than the
+  fastest face, edge or vertex.  An edge a corner of a profile sweeps goes as that point of the
+  drawing does, whatever the angle of the sides there (a line run tangent into an arc); one where two
+  sheets cross by their normals' angle, enclosed along it; a vertex by its three normals, or by the
+  corner's edge and the sheet it runs through.  **Where one face runs on into the next** ([0.362],
+  `Body::facing`) — level with it, or touching it, a flat into a round — the edge between may lie
+  anywhere along the two and is not read: the boundary there is the one face's or the other's, and a
+  point of either goes as its sheet does, over the cosine between their normals wherever both run.
+  That cosine is read from what the two are all over, a plane or a cylinder (`Sheet::shape`), and at
+  a corner every sheet of such a run stands for it in turn, each to cross the others well; so does
+  one of two sheets in one plane that face one another, a block standing out over another's edge.
+  **A face of a set's solid is the bound it stands on** ([0.358], `Reader::bound`): of the planes and
+  cylinders the set's terms state, the one the face's surface is within the build's reach of, found by
+  where it stands and never by its name, and refused where two answer.  A cone's ([0.366],
+  `Reader::met_cone`) is read about its axis from the apex, as far off it as the bound is grown by,
+  its half angle and that offset each a number the solve may find.  **A placed copy's face is its
+  source's, carried** (`Copied`): two are one sheet only in one copy, and what the axis of each
+  placement is proved within moves the copy — its place twice over, its direction by the distance off.
+  A copy placed on a joint whose numbers the solve finds, or on a motion of more than one step, is
+  named as not proved.
+  **What is not proved is named, by the solid and the face**: a face that is no side or cap of an
+  extrusion or a whole turn and no plane, cylinder or cone of a set, or of a mirror image; two faces folded back on one another, or touching where either is no plane
+  or cylinder; four sheets that cross through a point; a number whose equations are not enclosed; a surface with no
+  enclosure; and a room over what is asked that is within the proof's own error.  **What is taken**:
+  that the B-rep has the solid's faces and edges, and that the two stand beside or within each other as
+  was judged — said once beneath the claims (`report::certified_solids_text`).  No verdict reads it.
+  `certified_solids.rs` is the gate: the bound is held to the distance's closed form.
   **Every connected part of a boundary is asked where it stands** (`EvaluatedSolid::parts`), not
   one point of a solid: a body of two lumps, the first far off and the second inside another
   solid, was said to clear it (`a_lump_inside_the_other_is_no_clearance`).
@@ -673,14 +716,14 @@ placement carries inside the blank; CLI test readers zero the offset.
   the counterexample with the least room (`SolidVerdict::counterexample`), not the first; it is
   **sampling** at `SWEEP_STEPS` and says so.  **Over a declared parameter** (#633, [0.197]),
   `claim over t in (a, b) { … }` or `claim over t { … }` (`syntax::ClaimOver::declared`, its ends
-  written in by `walk_claim_over`; a stretch outside the parameter's interval, or `over n { … }`
-  naming none, E103): a copy of the drawing stood at each sample (`Poses::Stood`,
-  `follow::stand`), which places a solid drawn in a frame whose value reads `t` where that value
-  puts it (#697, parameters.md's #398 L); a march refused or an instant not reached is a pose
-  failed, saying why.  The claim's operands are built and evaluated once where the drawing
-  stands, before its copy is taken (`stood`), so each sample moves them (#412) and every claim
-  over the parameter shares the one build; an operand whose evaluation is in hand, moved, is
-  supplied no exact build again (`supply`) —
+  written in by `walk_claim_over`; a stretch outside the parameter's interval, but for a window past
+  the start of a whole turn (numbers.md), or `over n { … }` naming none, E103): a copy of the
+  drawing stood at each sample (`Poses::Stood`, `follow::stand`), which places a solid drawn in a
+  frame whose value reads `t` where that value puts it (#697, parameters.md's #398 L); a march
+  refused or an instant not reached is a pose failed, saying why. The claim's operands are built
+  and evaluated once where the drawing stands, before its copy is taken (`stood`), so each sample
+  moves them (#412) and every claim over the parameter shares the one build; an operand whose
+  evaluation is in hand, moved, is supplied no exact build again (`supply`) —
   `a_claim_over_a_parameter_measures_the_placed_solid_where_each_sample_stands_it`.
   `solid_claim.rs`'s
   `a_claim_over_a_declared_parameter_reads_the_drawing_where_it_stands` (the arm into the post
@@ -880,7 +923,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   **All that lies past the strip goes with it**, told by the sheet's own thickness, so a flange may
   widen past its bend; only the strip ends at the two edges.  A set cannot say *joined to*: where the
   blank has other sheet past the line, `reach` says how far the bend takes it, and then no wider than
-  its edges.  **What it cannot make right it claims, and the claim fails**: a strip that is not whole
+  its edges.  **What it cannot make right it claims, and the claim fails**: numbers that are no bend's,
+  over the values and so judged with no solid built (`a_bend_that_is_none_is_refuted_in_its_own_words`);
+  a strip that is not whole
   sheet (`gone`: a hole would be filled, a line left in the pattern when its sheet is bent away),
   sheet torn from what stays (`half`, `kept`: a missing relief, an outer bend made first, a plate
   taken with the tab in its window), and a flange that passes through the part, which would be merged
@@ -1105,13 +1150,31 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`refused_look::a_refused_round_is_said_before_its_field_is_meshed`).  Asked only whether it builds
   (`--build`, `export::all_built`), an object so refused is answered with that line and its field is
   not meshed at all (`refused_look::a_refused_round_is_said_not_built_without_its_field_meshed`).
+  **And whether the shape can
+  exist at all** (#961, `Unbuilt::impossible`, `lowering::Refusal`): true only where the refusal
+  shows it cannot — the kernel's `Kind::Impossible`, a ball wider than its wall
+  (`round_lowering::a_round_wider_than_its_wall_is_refused_by_the_wall`), or a corner tighter than a
+  round's ball (`tight_corners::the_corner_example_is_its_closed_form`) — and such a refusal is the
+  one said, whatever else of the solid is refused; anything else is a shape not finished
+  (`refused_look::a_solid_whose_round_is_refused_is_drawn_in_bounded_time`).  A picture of a solid
+  whose round cannot exist is the part without it, every other step exact, said so
+  (`solid::without::refused`, `report::without_text`;
+  `refused_look::a_part_is_drawn_without_the_round_that_is_refused`,
+  `cli::a_picture_leaves_out_a_round_that_cannot_exist`); one not finished is still its field's.
   `--where` says it too,
   before the measures (#996: a casting's measures waited minutes on a stand-in said nowhere), and
   where the stand-in could not be made says why rather than that the name measures nothing; and
   the time is the stand-in's — `progress::Work::stand_in`, `meshed part from its material field,
   its exact build refused` (or `faceted … from its facet term`), within the evaluation, so
   `--progress` and `--timings` never give it to a build
-  (`cli::a_measure_of_a_solid_not_built_says_so_before_it_is_measured`).  The other way round (#904 A15): an exact
+  (`cli::a_measure_of_a_solid_not_built_says_so_before_it_is_measured`).  **A named face is measured
+  as the whole is**: `EvaluatedSolid::face_areas` reads each off the exact B-rep, or off the areas a
+  supplied build carries (`ExactFaces::areas`, through `Display::bytes`), and the body's area is
+  their sum; a face's was its display mesh's facets, 0.07 % off under an exact total, and a swept
+  body's total was too.  One with no exact build is measured by its mesh, and `--where` says so
+  after its numbers, a `note:`, and in the JSON's `notes` (`report::off_a_mesh_text`).
+  `solid_lang::a_reported_area_is_the_exact_solids`,
+  `object_builder::a_supplied_builds_faces_are_measured_exactly`.  The other way round (#904 A15): an exact
   export refused never writes the field in its place — its file is the build held to the
   tolerance, and a field's mesh is neither — but where the solid's boundary is its field's
   (`Sketch::is_swept`) an exact STL refused is followed by what writes that reading, in the core's
@@ -1137,11 +1200,15 @@ placement carries inside the blank; CLI test readers zero the offset.
   `face_family::a_section_seeds_itself_off_a_law_of_the_running_number`).  The elaborator holds each (`Sketch::hold`): a **fixed**
   parameter, which `expr::evaluate` reads as a number (no free variable, any arithmetic), which a
   contact pinned to it owns (`Sketch::add`), and which `owned_arg`/`graft` carry by name.
-  `SolidDef::Family { face, station, over }`, `over` its running number as a parameter axis
+  `SolidDef::Family { face, station, own, over }`, `over` its running number as a parameter axis
   (`model::Running`, [parameters.md](parameters.md): its name the key in `Sketch::held`, its
   dimension the formal's, its ends as written): `station` is every entity the instance
-  made (by key prefix, the face's edges and their children) — `Sketch::stations`, which
-  `drawn()`, the panes, the pane picks and `callout::layout` leave out.  **The drawn station is
+  made and read (by key prefix, the face's edges and their children), and `own` what of it was made
+  for the family alone — `Sketch::stations`, which `drawn()`, the panes, the pane picks and
+  `callout::layout` leave out, and `Sketch::unseen` tells the page to.  The corners a loft joins,
+  and the whole drawing where the station is the drawing itself, are the drawing's and are drawn
+  (gate `outline::a_lofts_station_is_a_part_not_drawn_till_opened`).  The page draws one it has
+  opened ([app.md](app.md), `Sketch::open_stations`).  **The drawn station is
   solved with the drawing at the middle**, so the document's DOF and diagnosis are its too.
   **Evaluation re-solves it** (`family::built`, memoised in `Caches::family` against
   `MemoKey::at`, which reads every parameter and every constraint's number, and beneath it in
@@ -1251,14 +1318,19 @@ placement carries inside the blank; CLI test readers zero the offset.
   `SolidDef::legs` is the one reading: a family over one path is one leg.  `family::march` steps
   each leg over its own part (`leg_part`) — the first from its drawn station, **each later one
   from its first station, its part started where the last leg ended** (`carry_over`: points put
-  at the same place in space, planes in the same pose, radii the same), so the drawing's branch
+  at the same place in space, their lifts on them, planes in the same pose, radii the same: a lift
+  left where the leg was seeded is brought over by the solve, which turned a rated frame 0.02 mm at
+  a bar's corner), so the drawing's branch
   on the first link is carried along the chain — settles the samples across every leg, reads
   only the family's own ends as limits (a joint that will not solve is refused), shifts each
   leg's stations by its index, judges the whole run and densifies leg by leg; the joint station,
   solved on both legs, is kept once.  `family::walls` runs each leg's pieces the same way and
-  joins them, so a wall is one sheet, one name, over every link.  `tests/paths.rs` is the gate:
+  joins them, so a wall is one name over every link; the kernel cuts it into a face a band where
+  the motion changes (`brep::family`, the kernel's topology.md), so a pipe's straight is a cylinder
+  and its bend a torus, and a wall one plane over them all is one face.  `tests/paths.rs` is the gate:
   `docs/lofts/l0/pipe.sv` (a U of three lines and two quarter turns) at the sum of its pieces'
-  Pappus to 1e-9, a radius law in `s` over the chain, part of a chain, the refusals.
+  Pappus to 1e-9, its wall's faces by kind, a box carried along it, a round along the whole of that
+  box's edge, their mirror images, a radius law in `s` over the chain, part of a chain, the refusals.
   **A chain across planes** (#363 S4, [0.124]): a straight between bends in two planes touches
   each by `TangentCircleAt3` (`space.md`), so the bent pipe is one chain.  **A station that
   states a rate on a link past the first is carried** (`program::solids::carry_legs`): its rows

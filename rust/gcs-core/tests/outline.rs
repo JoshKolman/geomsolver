@@ -281,3 +281,150 @@ fn a_wheel_the_root_grinds_a_drill_with_is_a_part() {
         assert!(all.iter().any(|q| q == p), "{p}: {all:?}");
     }
 }
+
+/// A plate square to its frame, drawn in its own `std.top`, and one end of the frames below held
+/// off the world's.
+const PLATE: &str = "unit mm\nuse std\nuse std.solids\nuse std.place (seats)\n\
+component Plate(w: Length) {\n  in std.top {\n    a := point hint((0, 0))\n    b := point hint((w, 0))\n\
+    c := point hint((w, 10))\n    d := point hint((0, 10))\n    fix((0, 0)) a\n    fix((w, 0)) b\n\
+    fix((w, 10)) c\n    fix((0, 10)) d\n    ab := line(a, b)\n    bc := line(b, c)\n\
+    cd := line(c, d)\n    da := line(d, a)\n  }\n\
+  body := solid(std.solids.Prism(face(ab, bc, cd, da), from: 0, to: 4))\n}\n\
+component Mark {\n  m := point hint((3, 3)) in std.top\n  fix((3, 3)) m\n}\n\
+f := frame\nfix(origin == (30, 0, 0)) f\nfix(dir == (0, 1, 0)) f.u\nfix(dir == (0, 0, 1)) f.v\n";
+
+/// Each row of a frame that only places parts, to the frame's row, by path; and each part, to the
+/// frames it stands in.  An anonymous row is its label.
+fn placing(e: &gcs_core::program::Elaborated) -> (Vec<String>, Vec<(String, usize)>) {
+    fn walk(rows: &[Node], places: &mut Vec<String>, stands: &mut Vec<(String, usize)>) {
+        for n in rows {
+            if n.places.is_some() {
+                places.push(if n.path.is_empty() { n.label.clone() } else { n.path.clone() });
+            }
+            if !n.stands.is_empty() {
+                assert!(n.part, "{}", n.label);
+                stands.push((n.path.clone(), n.stands.len()));
+            }
+            walk(&n.children, places, stands);
+        }
+    }
+    let (mut places, mut stands) = (Vec::new(), Vec::new());
+    walk(&outline(e), &mut places, &mut stands);
+    (places, stands)
+}
+
+/// **A frame that only places parts is theirs** (#668): the rows of what it makes to say where it
+/// stands — itself, its axes, its origin and the standard planes the parts draw in — name it, and
+/// the parts standing in it do, so a front end shows it with them.  A relation measured along it
+/// is no matter; a point drawn in it, a line made of its origin, an instance that is no part, or
+/// one of those in a frame it carries, and it is the assembly's own layout, as `std`'s planes and
+/// a frame nothing stands in are.
+#[test]
+fn a_frame_that_only_places_parts_is_marked() {
+    let two = format!("{PLATE}one := Plate(w: 20mm) in f\ntwo := Plate(w: 5mm) in f\n");
+    let along = format!("{two}q := point in std.top hint((9, 9))\nfix((9, 9)) q\n\
+        std.origin distance(9, along: f.u) q\n");
+    for src in [&two, &along] {
+        let e = build(src);
+        let (places, stands) = placing(&e);
+        for p in ["f", "f.origin", "f.u", "f.v"] {
+            assert!(places.iter().any(|q| q == p), "{p}: {places:?}");
+        }
+        let planes = places.iter().filter(|p| p.starts_with("plane in")).count();
+        assert_eq!(planes, 5, "its own standard planes: {places:?}");
+        assert!(!places.iter().any(|p| p.starts_with("std.")), "{places:?}");
+        assert_eq!(stands, [("one".to_string(), 1), ("two".to_string(), 1)]);
+    }
+    for layout in [
+        "q := point in f hint((1, 2, 3))\nfix((1, 2, 3)) q\n",
+        "q := point hint((9, 9, 9))\nfix((9, 9, 9)) q\nl := line(f.origin, q)\n",
+        "mark := Mark() in f\n",
+        "in f {\n  g := frame\n  fix(origin == (0, 0, 9)) g\n  fix(dir == (0, 1, 0)) g.u\n\
+         \x20 fix(dir == (0, 0, 1)) g.v\n}\nq := point in g hint((1, 2, 3))\nfix((1, 2, 3)) q\n",
+    ] {
+        let (places, stands) = placing(&build(&format!("{two}{layout}")));
+        assert!(places.is_empty() && stands.is_empty(), "{layout}: {places:?}");
+    }
+    let (places, stands) = placing(&build(PLATE));
+    assert!(places.is_empty() && stands.is_empty(), "nothing stands in it: {places:?}");
+}
+
+/// The frame a part seated on a point has of its own, which the root lists beside the part, is the
+/// part's; and a frame carrying the part's frame places the part too.
+#[test]
+fn a_seated_parts_own_frame_is_the_parts() {
+    let e = build(&format!("{PLATE}at := point hint((0, 50, 0))\nfix((0, 50, 0)) at\n\
+        seated := Plate(w: 20mm)\nseated seats(turn: 0deg, up: std.z, east: std.x) at\n"));
+    let (places, stands) = placing(&e);
+    assert_eq!(stands, [("seated".to_string(), 1)], "{places:?}");
+    assert!(!places.iter().any(|p| p == "f" || p == "at"), "{places:?}");
+    // the document's JSON says both
+    let json = gcs_core::report::outline_json(&e, &e.sketch).dump(None);
+    assert_eq!(json.matches("\"places\":").count(), places.len(), "{json}");
+    assert_eq!(json.matches("\"stands\":").count(), 1, "{json}");
+}
+
+/// **A face family's station is out of the way as a part's insides are** (#243): every word of
+/// `std.stations` written in place for a loft is a part of its own, named by its component, and what
+/// it makes — rails, points, the section's plane — is not drawn, where what it is made of is; a
+/// front end that opens it draws it.
+#[test]
+fn a_lofts_station_is_a_part_not_drawn_till_opened() {
+    let square = |n: &str, side: i32| format!("  {n}0 := point\n  {n}1 := point\n  {n}2 := point\n  \
+        {n}3 := point\n  fix((-{side}, -{side})) {n}0\n  fix(({side}, -{side})) {n}1\n  \
+        fix(({side}, {side})) {n}2\n  fix((-{side}, {side})) {n}3\n");
+    let faces = format!("unit mm\nuse std\nuse std.stations\nfar := plane\n\
+        fix(origin == (0mm, 40mm, 0mm)) far\nfix(dir == (1, 0, 0)) far.u\n\
+        fix(dir == (0, 0, 1)) far.v\nin std.front {{\n{}}}\nin far {{\n{}}}\n\
+        inlet := face(a0, a1, a2, a3, -> close)\noutlet := face(b0, b1, b2, b3, -> close)\n\
+        tip := point\nfix((0mm, 60mm, 0mm)) tip\nfoot := point\n\
+        fix((0mm, 0mm, 0mm)) foot\nspine := line(foot, tip)\n\
+        param s: Scalar over (0, 1)\n", square("a", 10), square("b", 6));
+    for (word, body) in [
+        ("Ruled", "some s: p in std.stations.Ruled(inlet, outlet).f at s"),
+        ("Apex", "some s: p in std.stations.Apex(inlet, tip).f at s"),
+    ] {
+        let mut e = build(&format!("{faces}body := solid({{ p | {body} }})\n"));
+        let rows = outline(&e);
+        let label = format!("std.stations.{word}");
+        let row = rows.iter().find(|r| r.station).unwrap_or_else(|| panic!("{word}: no station"));
+        assert!(row.part && row.component.as_deref().is_some_and(|c| label.ends_with(c)),
+                "{word}: {row:?}");
+        let (mut made, mut solids) = (Vec::new(), Vec::new());
+        row.subtree(&mut made, &mut solids);
+        // its face is evaluated and not drawn, and the edges of the faces it joins are theirs
+        let ours = e.sketch.families_own();
+        made.retain(|m| ours.contains(m));
+        assert!(made.iter().any(|m| m.kind == EntKind::Line), "{word}: its rails");
+        let unseen = e.sketch.unseen();
+        assert!(made.iter().all(|m| unseen.contains(m)), "{word}: {made:?} but {unseen:?}");
+        // what the station is made of is the drawing's
+        for n in ["a0", "tip", "spine"] {
+            let r = e.map.entity_path(&e.sketch, n).unwrap_or_else(|| panic!("{n}"));
+            assert!(!unseen.contains(&r) && e.sketch.drawn().contains(&r), "{word}: {n}");
+        }
+        let strokes = |sk: &gcs_core::model::Sketch| scene3d_of(sk, 0.0, Layer::All).into_iter()
+            .filter(|i| i.of.is_some_and(|o| made.contains(&o))).count();
+        assert_eq!(strokes(&e.sketch), 0, "{word}");
+        // opened, it is drawn
+        e.sketch.open_stations(made.iter().copied());
+        assert!(strokes(&e.sketch) > 0 && e.sketch.unseen().iter().all(|u| !made.contains(u)), "{word}");
+    }
+}
+
+/// **A library's frame along a path is a part of the solid it carries** (#243): the points and the
+/// line `std.stations.Along` draws to say how its frame stands are closed with it, and the path and
+/// the section are the drawing's.
+#[test]
+fn a_frame_along_a_path_is_a_part_of_what_it_carries() {
+    let e = build("unit mm\nuse std\nuse std.stations\nin std.front {\n  a := point\n  b := point\n\
+        fix((0, 0)) a\n  fix((30, 0)) b\n  way := line(a, b)\n}\nin std.side {\n  c := point\n  \
+        fix((0, 0)) c\n  rim := circle(center: c) hint(r: 3)\n  radius(3) rim\n}\nsec := face(rim)\n\
+        along := std.stations.Along(way, up: std.z)\nspare := std.stations.Along(way, up: std.z, home: 1)\n\
+        param s: Scalar over (0, 1)\nrod := solid({ p | some s: p in sec at(under: along.f) s })\n");
+    let rows = outline(&e);
+    let row = |n: &str| rows.iter().find(|r| r.path == n).unwrap_or_else(|| panic!("{n}"));
+    assert!(row("along").part && row("along").station);
+    assert!(!row("spare").part, "one that carries nothing is the drawing's");
+    assert!(e.sketch.stations().is_empty(), "the section is the drawing's own");
+}

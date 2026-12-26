@@ -8,12 +8,20 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
 at(under: generating) t })` ([0.199], [0.205]; through 0.198 `sweep(tool over t in (…), under:
 generating)`)
 is the union over the whole interval, not posed meshes; `at:` and intervals exclusive.
-`MaterialField::read` promotes static DAGs when a sweep appears; nested sweeps refused; caches
+`MaterialField::read` promotes static DAGs when a sweep appears; caches
 read the whole motion graph. The native recipe rejects sweeps; `EvaluatedSolid` meshes the field
 (`from_surface`, `solid::FieldMesher`). Terminal and tests mesh in place (`FieldMeshing::Now`); a
 host meshing fields elsewhere supplies them (`Deferred`, `Sketch::field_jobs`, `supply_field`).
 **The page never does** (#671): an object is its exact B-rep, built as the STEP export builds it,
-or it is unbuilt with the kernel's reason.  The page's sketch builds every object elsewhere
+or it is unbuilt with the kernel's reason.  **An object refused for its rounds is drawn without
+them** (#961), its other steps built exactly and never a field: `Builder::without_refused` builds a
+copy of the drawing that leaves the refused rounds and chamfers out (`solid::without::refused`), the
+worker sends it beside the refusal, and the page says both.  The object stays refused.  The part drawn
+is held apart (`Sketch::draw_without`) and read by what draws and picks (`Sketch::drawn_solid`); a
+measure, a claim or an export asks `evaluated_solid`, and is given the refusal
+(`refused_look::a_part_without_its_refused_round_is_drawn_and_never_measured`,
+`object-builds.test.ts`, "a part whose round is refused is drawn without it, …").  Where the rest does
+not build either, the reason is given alone.  The page's sketch builds every object elsewhere
 (`FieldMeshing::Supplied`, `Sketch::supply_objects`): `Sketch::object_jobs` names one job a binding
 (`Sketch::job_of`: the placements of one build share it, and the sketch places each from it by its
 evaluation, a closed instance's swept copy too, and a swept solid that only says another, followed
@@ -31,7 +39,8 @@ with the fewest in hand, up to `AHEAD` of them: a worker goes from one job to th
 page, whose thread a solve, a drawing or a timeline's march holds for seconds, and one left idle is
 given the last job of the longest hand (`object-builds.test.ts`, "a worker has its next jobs in
 hand, …", "a worker that dies loses the job it was at, …").  The build crosses as one buffer
-(`Display::bytes`) and is supplied (`Sketch::supply_object`, `from_exact_surface`).  **An object a
+(`Display::bytes`), the volume and each face's area measured of the exact solid in it, and is supplied
+(`Sketch::supply_object`, `from_exact_surface`).  **An object a
 host builds is never validated by the sketch that awaits it** (`Sketch::awaits_supply`): the host
 validated it and says a refusal in its own words, and validating a sweep finds its roll
 (`solid::roll::interval`), a march along its motion that held the page's thread for seconds an
@@ -207,15 +216,54 @@ was left at the basins, a sixty-fourth of the roll each and one search a run of 
 crossing the point between two readings was missed, and the field read material, by up to 0.6 mm,
 where the star of #585 had cut, at 8 points in 10,000 of its wheel.
 - **Proven**: a tool whose every leaf reads a segment as such (`SpatialField::chorded`) — a prism
-  or a turning of lines and arcs, any loop, a draft of a loop of half-planes and disks, and their
+  or a turning of lines and arcs, any loop, drafted or not (a side of a section moves along its
+  own normal and an arc about its own centre, `Sections::along`; past an end, the end's), and their
   Booleans — under a motion of constant twists (a turn, a slide, a screw), alone or one seen from
   another.
-- **Not proven**: a conic's arc, a drafted loop read by its sections, a region's or a built body's
-  faces, and a paced motion (a cam's) or a path, whose acceleration no bound reads. Only the
-  speed bounds these, and proving them by it cost `cam_plate.sv` three times its mesh; they are
-  left at the basins' searches, and a brief second pass within a run of basins may still be missed.
+- **Not proven**: a conic's arc, a region's or a built body's faces, and a paced motion (a cam's) or
+  a path, whose acceleration no bound reads. Only the speed bounds these, and proving them by it
+  cost `cam_plate.sv` three times its mesh; they are left at the basins' searches, and a brief
+  second pass within a run of basins may still be missed.
+  A tool that is itself a sweep is read by its ends too, so the outer roll of a sweep of a sweep is
+  not proven; the inner one is, wherever its own tool is.
+- **What reads it**: the field's meshes (`--stl-backend mesh` and `refine`, a picture of a part not
+  built), the accuracy meter, and a lowering's gate, which can only refuse by it. Admission reads
+  the uncut blank, with no roll to miss, but for a ball's tube put on it, read as the ball's sweep: a
+  pass missed there would hide the tube from a sweep admitted beside it. None was provoked: over
+  half a million points from 0.1 to 1e-4 of the radius inside the skin of tubes on helices of up to
+  200 turns and splines of up to 200 legs, neighbouring passes nearly touching, all read material.
 `swept_dips.rs`: the points found by hand, a count that shares no code with the field, and every
 range against the readings it is of.
+
+**A sweep's tool may be a sweep** (#1548, [0.378]; `swept_twice.rs`): `MaterialField::tool` makes the
+tool of a `SweptField` a `SpatialField` in which each sweep is one leaf (`Node::Swept`), its own
+tool's leaves numbered as its, so a body with sweeps among its terms is a tool as well. `SWEEPS`
+deep (3) at most, since each level is a search of the one within at every reading; deeper is refused
+by name.
+- **Over a box the inner sweep is enclosed, never sampled**: `SpatialField::bounds_within` runs the
+  interval search over the whole inner roll, to the box's width or a quarter of what the outer is
+  asked, and what it says when it stops early is an enclosure still
+  (`a_box_is_enclosed_through_both_sweeps`, at budgets of 8, 64 and 512).
+- **A reading names a contact time a sweep** (`OperandId::time`, the outermost, and `inner`).  A sweep
+  hands its tool an operand less its own time (`within`) and puts its time on the answer (`swept`);
+  a crease traced keeps both (`at_contact`).  An edge that generates a surface is one sweep's own,
+  the innermost that has it (`deep`).  Without them the rims of a cleared pocket are not found.
+- The inner sweep keeps no floor table (`cube_of`): a cube is sixty-four searches of it, and a
+  mesher's distance field asks each point once.
+- **An inner sweep is asked its value alone** (`RollSearch::tool`), not when it is least nor what
+  ties it: a stretch the tool stays level along is settled by its chord as it is met, where a search
+  narrowed a level value to a hundred-millionth of its bracket.  A nested value is within its accuracy
+  and the point's alone, and a sweep that is no other's tool reads as it did, bit for bit
+  (`a_tools_search_moves_no_lone_sweep`).
+- It is costly still: the pocket, 40 by 20, is drawn in 9 s and an arm's reach in two minutes, where
+  one sweep takes a second.
+- **The exact kernel builds none, so the page draws none** (it draws exact builds alone, #671), nor
+  a body it cuts: a picture, an STL, a volume and a claim are `solventc`'s, off the field.  The
+  refusal names what is missing, which sweep is of which (`cad::swept_twice`), wherever it is met.
+- **A number resting on a search not proven says so**: `solid::unproven_sweep` finds the sweep whose
+  roll is left at its basins' searches (a tool that is a sweep, a region, a paced motion: above), and
+  `--where`'s note of a volume read off a mesh names it (`report::off_a_mesh_text`,
+  `a_volume_off_a_search_not_proven_says_so`).
 
 **Meshing speed (2026-09-25):** sweeps read from adaptive distance fields (`solid/field/adf.rs`,
 `SweptField::cached`, `Source::Cached`): an octree per sweep and `Resolution`, exact corners,

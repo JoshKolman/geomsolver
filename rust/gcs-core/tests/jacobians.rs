@@ -237,6 +237,9 @@ fn all_constraints(seed: u32) -> Sketch {
         Constraint::new(CKind::EqualRadius, vec![e(ce1), e(ae)]),
         Constraint::tangent_line_circle(&sk, le1, ce1, None),
         Constraint::tangent_line_circle(&sk, le1, ce1, Some(-1)),
+        // no side named: a circle on either side
+        Constraint::new(CKind::TangentLineCircle, vec![e(le1), e(ce1), Arg::Str(String::new())]),
+        Constraint::new(CKind::TangentLineCircle, vec![e(le2), e(ce1), Arg::Str(String::new())]),
         Constraint::new(CKind::TangentCircleCircle, vec![e(ce1), e(ce2), Arg::Bool(true)]),
         Constraint::new(CKind::TangentCircleCircle, vec![e(ce1), e(ce2), Arg::Bool(false)]),
         Constraint::new(CKind::TangentArcLine, vec![e(ae), e(le1), Arg::Str("start".into())]),
@@ -294,10 +297,13 @@ fn all_constraints(seed: u32) -> Sketch {
         // a line out of a round's plane touching it at a point of it (#363 S4): at an arc's end,
         // and at a point of a circle drawn in a stated view
         Constraint::new(CKind::TangentCircleAt3, vec![e(ka), e(me1), e(EntRef::point(kas))]),
+        Constraint::new(CKind::RunsOn, vec![e(le1), e(ae), Arg::Str("p1".into())]),
+        Constraint::new(CKind::RunsOn3, vec![e(me1), e(ka), Arg::Str("p2".into())]),
         Constraint::new(CKind::TangentCircleAt3, vec![e(EntRef::circle(kb)), e(me2), e(qe)]),
         // and touching one at no point named, its ends anywhere: in the round's plane, a radius
         // off its centre, either side
         Constraint::new(CKind::TangentLineCircle3, vec![e(me1), e(ka), Arg::Str("left".into())]),
+        Constraint::new(CKind::TangentLineCircle3, vec![e(me1), e(ka), Arg::Str(String::new())]),
         Constraint::new(
             CKind::TangentLineCircle3,
             vec![e(me2), e(EntRef::circle(kb)), Arg::Str("right".into())],
@@ -328,6 +334,8 @@ fn all_constraints(seed: u32) -> Sketch {
         // two rounds touching at a point of both (#962): a circle and an arc, two circles
         Constraint::new(CKind::TangentCirclesAt, vec![e(ae), e(ce1), e(pe)]),
         Constraint::new(CKind::TangentCirclesAt, vec![e(ce2), e(ce1), e(qe)]),
+        // two arcs running on into one another (0.273)
+        Constraint::new(CKind::TangentArcsAt, vec![e(ae), e(ka), Arg::Str("end".into())]),
         // a projection between two held planes, and the lift over a free plane and a held one
         Constraint::project(&sk, EntRef::point(dp), pe).expect("two images on two planes that fold"),
         Constraint::new(CKind::Lift, vec![e(EntRef::point(lc)), e(pce)]),
@@ -514,6 +522,43 @@ fn every_constraint_jacobian_agrees_with_finite_differences() {
     }
 }
 
+/// **A second derivative reads the same in either order** (§9.13, #74): what a `least` takes the
+/// curvature of its rows from is differences of these Jacobians, so each kernel's are symmetric to
+/// the agreement `least` asks — and one that is not is refused there by name.
+#[test]
+fn every_kernels_second_order_reads_the_same_either_way() {
+    let mut worst: Vec<(f64, &str)> = Vec::new();
+    for seed in 0..5 {
+        let sk = all_constraints(seed);
+        let mut rng = gcs_core::rng::Rng::new(seed + 740);
+        let h = 1e-6 * sk.extent().max(1.0);
+        for c in &sk.constraints {
+            let v = c.local_values(&sk);
+            let (m, n) = (c.n_residuals(), v.len());
+            let l: Vec<f64> = (0..m).map(|_| rng.uniform(-1.0, 1.0)).collect();
+            let pull = |w: &[f64]| -> Vec<f64> {
+                let j = c.jacobian(&sk, w);
+                (0..n).map(|k| (0..m).map(|r| l[r] * j[r * n + k]).sum()).collect()
+            };
+            let mut second = gcs_core::linalg::Mat::zeros(n, n);
+            for k in 0..n {
+                let (mut a, mut b) = (v.clone(), v.clone());
+                a[k] += h;
+                b[k] -= h;
+                let (a, b) = (pull(&a), pull(&b));
+                (0..n).for_each(|i| second.set(i, k, (a[i] - b[i]) / (2.0 * h)));
+            }
+            let most = gcs_core::linalg::absmax(&second.data);
+            let apart = (0..n).flat_map(|i| (0..i).map(move |k| (i, k)))
+                .map(|(i, k)| (second.at(i, k) - second.at(k, i)).abs()).fold(0.0, f64::max);
+            if apart > 1e-4 * most.max(1e-7) {
+                worst.push((apart / most, c.type_name()));
+            }
+        }
+    }
+    assert!(worst.is_empty(), "{worst:?}");
+}
+
 #[test]
 fn every_constraint_type_has_a_kernel_and_all_are_covered() {
     let sk = all_constraints(0);
@@ -525,7 +570,12 @@ fn every_constraint_type_has_a_kernel_and_all_are_covered() {
             _ => None,
         })
         .collect();
-    assert_eq!(used.len(), gcs_core::kernels::N_KERNELS);
+    // a distance between points over a number given at each reading is a traced body's alone, its
+    // columns read against its form in `taylor::every_taylor_form_is_its_kernel`; a sketch's is
+    // the distance found
+    let bodies: Vec<&str> = (0..gcs_core::kernels::N_KERNELS).filter(|k| !used.contains(k))
+        .map(|k| gcs_core::kernels::KERNELS[k].name).collect();
+    assert_eq!(bodies, ["distance_free", "distance3_free"]);
 }
 
 #[test]

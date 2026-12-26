@@ -334,6 +334,14 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                     let lo = t.lo.read(sk).unwrap_or(UNREAD);
                     let grow = t.grow_read(sk);
                     v.extend([t.cmp as u8 as f64, lo, hi[0], hi[1], grow.unwrap_or(UNREAD)]);
+                    // which of a body's faces it reads, and what it calls the faces it makes: the
+                    // body alone is every such region's, and a pass of the elaboration that reads
+                    // one face more gives each region the next one's place
+                    let faces = t.shape.faces();
+                    if !faces.is_empty() {
+                        let said: Vec<_> = faces.iter().map(|f| (&f.path, f.surface, f.smooth)).collect();
+                        v.extend(digest_read(&format!("{said:?}{:?}", t.name)));
+                    }
                     // a panel's band (#645): its rails as paths, read whole
                     if let crate::model::RegionShape::Sheet { rails, side } = &t.shape {
                         v.push(*side);
@@ -411,11 +419,12 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
             // a family reads what its stations are solved over: every parameter of the drawing
             // and every number a constraint states, since a dimension of the station's reads
             // the running number and so stands at none of the values it now holds
-            SolidDef::Family { face, station, over, legs } => {
+            SolidDef::Family { face, station, own: _, over, legs, under } => {
                 poses.world();
                 v.extend([9.0, station.len() as f64, over.from, over.to, legs.len() as f64]);
                 name_read(&over.name, &mut v);
                 face_reads(sk, *face, &mut v, poses);
+                if let Some(m) = under { motion_reads(sk, *m, &mut v, poses); }
                 for l in legs {
                     v.extend([l.at, l.ents.len() as f64]);
                     name_read(&l.held, &mut v);
@@ -1006,13 +1015,15 @@ fn motion_reads(sk: &Sketch,motion: u32,values: &mut Vec<f64>,poses: &mut Poses)
                 pending.push(of);
             }
             // a frame along a path: the path's numbers and where the frame is drawn (#398 C)
-            crate::model::MotionDef::Guided {guide,frame,frenet} => {
+            crate::model::MotionDef::Guided {ref guide,frame,frenet} => {
                 poses.world();
-                values.extend([7.,guide.kind as u8 as f64,guide.i() as f64,frame as f64,
-                               f64::from(u8::from(frenet))]);
-                values.extend(sk.entity_params(guide).iter().map(|&q| sk.params[q as usize].value));
-                for e in sk.children(guide) {
-                    values.extend(sk.entity_params(e).iter().map(|&q| sk.params[q as usize].value));
+                values.extend([7.,frame as f64,f64::from(u8::from(frenet)),guide.links.len() as f64,
+                               f64::from(u8::from(guide.chain))]);
+                for &link in &guide.links {
+                    values.extend([link.kind as u8 as f64,link.i() as f64]);
+                    for e in std::iter::once(link).chain(sk.children(link)) {
+                        values.extend(sk.entity_params(e).iter().map(|&q| sk.params[q as usize].value));
+                    }
                 }
                 match sk.frames.get(frame as usize).and_then(|f| f.chart.as_ref()) {
                     Some(c) => values.extend(c.o.iter().map(|&q| sk.params[q as usize].value)),

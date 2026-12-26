@@ -23,6 +23,17 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   a seed the definition already writes — no clause is written into a definition, so the Rect
   tool's bare `Rectangle` stays bare; drawn twice, it is two poses of one statement and left
   alone.
+  **What a drag moved is kept, or said not to be** (`edit::let_go`, #61): the point is dragged
+  whatever drew it and the drawing stays where it was left; the release writes the seeds back and
+  gives in `Edit::unkept` the one sentence for what reading the source again would not bring
+  back, naming the statement as the source does: a number that moved since the press
+  (`gcs_elab_take_hold`), that no seed records, and that `diagnose::movable` still finds free with
+  every recorded number held.  A copy that follows a written point is therefore kept, and nothing
+  is said.  Failing one, it is a contact that starts elsewhere when read: each that moved is
+  started where `constraints::seed_param` puts it and the drawing solved from there.  *Not seen*:
+  another discrete solution reached any other way.  The core words the sentence; the page shows it
+  (`syncSeeds`).  `tests/let_go.rs` holds the cases and
+  `guarantees::a_drag_let_go_is_kept_or_said_not_to_be` the law.
   **What is drawn in a plane is written in its block** (`edit::appending`, the one place an
   appended statement is written): a run of declarations in one plane is `in P { … }`, each
   without the clause the block says once, the relations appended among them inside it; a run
@@ -74,8 +85,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
     a definition's text is read again in the unit it lands in, and where that changes the figure
     each expression that comes to a plain number is given the unit it was read in, if the figure
     stands with it so in a document of its own unit and every expression still comes to what it
-    was or to a length (`edit/paste.rs`, `stated`): a traced body's numbers are not checked for
-    dimension, so `angle(45)` and the 2 of `t / 2` are kept from being lengths there.  A curve no call says apart from its drawing (a free curve,
+    was or to a length (`edit/paste.rs`, `stated`), so `angle(45)` and the 2 of `t / 2`
+    are kept from being lengths.  A curve no call says apart from its drawing (a free curve,
     an envelope, a followed point) is left out of the copy and counted (`Clip::left`), and a cut
     does not take it.  `tests/paste_curves.rs` is the gate, and `app.test.ts`'s `a traced curve is
     pasted with the component it is traced by, into another unit too`.
@@ -110,7 +121,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
     derives from it (`a_part_keeps_its_owners_rows`); the fields come back from JSON
     (`a_documents_structure_survives_its_json`).
 - **Delete takes everything selected** that has a statement of its own (`edit::remove`): what a
-  component or a block made stays, counted in `Edit::kept`, and the rest goes — so a band swept
+  relation's use of a word made — the private line `m flush(d) n` draws — goes with that relation,
+  as any row of it does (#108, `remove::used_by`, `deleting_what_a_word_made_takes_the_statement`);
+  what a component or a block made stays, counted in `Edit::kept`, and the rest goes — so a band swept
   over the drawing that also caught `std`'s datums deletes the drawing, and the status line says
   what stayed.  Refused, saying why, only when nothing would go.  The key and Edit ▸ Delete are
   one function (`main.ts`'s `deleteSelection`): the focused constraint, else the drawing's
@@ -145,8 +158,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   elsewhere was there before the gesture).  A body word written is named in the file's `use
   std.solids` ([0.206], `edit::append::imported`: grown, or a line of its own).  A hole loop that
   is not one circle is written as a
-  face first: **a face is a hole as it stands** (`holes: h`, its outer loop; one holed itself, or
-  declared after, is E080).  `edit::remove` dooms a body word or a sweep naming a gone solid.
+  face first: **a face is a hole as it stands** (`holes: h`, its outer loop; one holed itself is
+  E080).  `edit::remove` dooms a body word or a sweep naming a gone solid.
   Fresh names pass every bound name (`taken_names`).  `tests/edit_solids.rs` is the gate.
   **The region under the cursor** is `overview::region::region_at` (FFI `gcs_elab_region_json`,
   `Document.regionAt`): the graph of a plane's drawn edges joined **by shared point identity**
@@ -204,6 +217,30 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   turn off its face, built as a region, takes a number but sends an expression to where it is
   written).
   `tests/revolve.rs` is the gate.
+- **Sweep** (#243 L10): the `sweep` tool (`⇧W`) washes a region; its first click waits
+  (`SketchView.pendingSweep`) for a click on the path, and the two write the face, `along :=
+  std.stations.Along(route, up: std.z)`, `param s: Scalar over (0, 3)` — the path's own interval, the
+  document's own such parameter read again where its root declares one — and `solid({ p | some s: p
+  in f0 at(under: along.f) s })`, with a body `union` (⌥ `cut`), as one splice (`edit::sweep`).
+  **The path** is the curve clicked, or every line and arc that goes on from the one clicked along
+  one tangent, as long as one alone does: the chain the document names over them, else one written,
+  `route := l0 -> k1 -> l2`.  **The home** is the end or the joint of the path the section's plane
+  crosses, the nearest the section, so a section need not stand on the path and either end will do.
+  Refused with why, the section still chosen: a path that closes, a section's plane that crosses it at
+  no end or runs along it, and what the solid itself is refused for.  `tests/sweep_tool.rs` is the
+  gate, and `app.test.ts`'s Sweep test.
+- **Loft** (#243 L10): the `loft` tool (`⇧U`) washes a region; its first click waits
+  (`SketchView.pendingLoft`) for a click in the region to loft it to, and the two write a face over
+  each one's corners, `face(a0, a1, a2, a3, -> close)`, `param s: Scalar over (0, 1)` — the
+  document's own such parameter read again where its root declares one — and
+  `solid({ p | some s: p in std.stations.Ruled(f0, f1).f at s })`, with a body `union` (⌥ `cut`), as
+  one splice (`edit::loft`).  The corners, not the lines, since a line drawn either way along is one
+  side.  **Each walk starts at the corner its click was nearest** (`Region::corners`), so the clicks
+  say which corners join; the second walk goes the way round the first does, seen from one section to
+  the other, and both move on together past a corner on a straight side, the first three rails
+  placing the station.  Refused with why, the first section still chosen: a curved side, a hole,
+  other numbers of corners, two sections in one plane.  `tests/loft_tool.rs` is the gate, and
+  `app.test.ts`'s Loft test.
 - **Union, Cut, Intersect** (#162 F4): Boolean tools (`m`, `z`, `y`; `view.ts::combines`, Intersect
   is `common`) over **the solid selection, in click order**: the first body clicked is the target,
   each after it a tool (clicked again, let go), a click back on the target or Enter
@@ -527,7 +564,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   `a_shallow_crease_is_inked_sharp`, `cli.rs`'s
   `a_png_inks_a_rounds_run_out_lighter_than_a_crease`); and **a silhouette pass** draws the faces
   alone (layer `FACES`) as view normals and depths into a float target, a quad then inking, one pixel in,
-  where a covered pixel meets the ground or its depth steps — one pass however many objects,
+  where a covered pixel meets the ground or its depth steps, more than the slopes either side of it
+  and with no curved face's normal running on across it (`box3d.STEPS`: two facets of a coarse
+  round meeting near its outline bend as far, and are no step; `parts.test.ts`) — one pass however many objects,
   nothing asked of the core per view (none where the renderer keeps no float target).  **Each
   object is its part's colour** (`Document.partColours`, `gcs_elab_part_colours_json`,
   `colours::parts`: by binding, every placement of a part one colour — the drawing's `fill`
@@ -601,7 +640,12 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   sheet's annotations and `dimensions` draw what they name.  The V-twin's assembly draws its own
   two numbers, not the ~290 of the parts it imports; opening `components/cylinder.sv` draws the
   cylinder's.  A module with no drawing of its own is vocabulary (`std.shapes.Hex`,
-  `hardware.BoltPattern`), drawn where the document calls it.  `tests/callout.rs`'s
+  `hardware.BoltPattern`), drawn where the document calls it.  **A named set's number is the set's
+  own** the same way (#108): the rows a point put on `ball` states are `elsewhere`, set where the
+  relation is stated (`relations::constrain`, `Used::unnamed`), so ten points on it are not ten
+  radii.  A number the statement writes is its own and drawn: of a set written in place, of a
+  distance from a set, a defined word's argument
+  (`a_named_sets_number_is_drawn_for_no_use_of_it`).  `tests/callout.rs`'s
   `a_part_is_dimensioned_in_its_own_file` is the gate.
 - One straight dimension figure, `Pen::linear`, draws them all: it measures along a *given*
   direction, puts a head where each point falls on that line and runs an extension line out to
@@ -651,6 +695,11 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   requirement out of reach of what drives it (`Diagnosis.outOfReach`, #510 P7) it says with the
   core's words for why — `…: out of reach of the dimensions that drive it: 4.79mm is the least
   they reach here` — since what is wrong is the number stated, not a statement to delete.
+  A `least` (§9.13) that is not told to be one (`Verdict::told`) is said there as well, in
+  `report::least_text`'s words, though the drawing is solved: one still falling where it was left,
+  one a freedom may lower, one not found.  Its statement takes the amber wash, not a met one's
+  green, and *Diagnose* lists every `least`.  Gate `a least that is not told to be one is met, and
+  not passed for one` (`core.test.ts`).
 - **The colouring is the parser's own scan** (`syntax::highlight`), not a second lexer in
   TypeScript, so a colour and the parser cannot disagree.  `Tint` names the classes and the
   stylesheet says what they look like; the front end writes one element per run, parsing nothing.
@@ -850,7 +899,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   the picture never comes back as it stood before the drag.
 - **What is warned of the solved drawing** is said by a worker (#993; `app/solved-warnings.ts`,
   `program::solved_warnings`): the warnings `solventc` says after its solve (W113, W118, W119,
-  W124), which may take a Boolean to read, so no edit waits on them.  Asked at the end of an edit
+  W123, W124, W125), which may take a Boolean to read, so no edit waits on them.  Asked at the end of an edit
   and at the release of a drag (`readBehind`), never during one, and only where one could be said
   (`program::may_warn`, read off the drawing with no solid made).  Listed after the document's own
   diagnostics in the program panel, each at its statement; taken down when the drawing or its pose
@@ -979,6 +1028,25 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   as an operand (`outline::made_of`; `an_instance_an_object_outside_is_made_of_is_a_part`,
   `a_wheel_the_root_grinds_a_drill_with_is_a_part`).  An instance no object reads stays drawn, and
   so does one giving an object only a point, a line or a plane: a layout is the assembly's own.
+  **A frame that only places parts is out of the way with them** (#668, `overview::placing`): one a
+  part stands in — `Plate(…) in f`, or the instance's own, which `seats` turns — with its axes, its
+  origin and its standard planes (`std.top` as the part's body reads it), drawn while a part standing
+  in it is open and not while none is (`Node::places` on each of its rows, `Node::stands` on each
+  part; `hidden.placesClosed`).  A frame is the assembly's own layout, and drawn, where anything
+  outside a part stands in it or is made of what it makes: a point, a line, an instance that is no
+  part, a frame it carries that is itself drawn.  A relation measured along it stands nothing in it.
+  Its eye shows it, and choosing its row does, opening no part (`tests/outline.rs`,
+  `a_frame_that_only_places_parts_is_marked`, `a_seated_parts_own_frame_is_the_parts`;
+  `shown.test.ts`).
+  **A solid's `std.stations` word is a part of its own** (#243, `outline::Node::station`): the
+  instance written in place for a loft, `std.stations.Ruled(a, b).f at s`, its rails and its
+  section's plane drawn nowhere till it is opened or a row of it chosen (`Sketch::stations`,
+  `open_stations`; the page passes them by with what is hidden, `Sketch::unseen`), and a library's
+  frame along a path that carries a solid, `along := std.stations.Along(route, up: std.z)`
+  (`outline::carriers`).  The faces a loft joins, the path and the section are the drawing's.  One
+  makes a document no assembly: its datums are the size they always were.  Gates:
+  `a_lofts_station_is_a_part_not_drawn_till_opened`,
+  `a_frame_along_a_path_is_a_part_of_what_it_carries` (`tests/outline.rs`) and `shown.test.ts`.
   And **what a closed part makes, other than its
   objects, is not drawn** — its planes, axes, sketches, points, fixed marks and callouts — told the
   core as hidden is.  The line is still *made inside an instance*, not Onshape's *used by an

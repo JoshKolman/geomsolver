@@ -51,8 +51,8 @@ pub fn rule(c: Condition) -> &'static str {
         Condition::Wall => "the stock's outer wall never reaches the blank",
         Condition::Members => "the tool stands along the normal of a plane the motion keeps: every face of its boundary a plane \
             square to it, or a plane, a cylinder or a cone standing along it",
-        Condition::Slabs => "the blank is split at every cap of the tool within it, and where a side leans across a slab its \
-            region keeps one shape through it",
+        Condition::Slabs => "the blank is split at every height within it where the tool has a cap, ends, or starts or stops \
+            leaning, and where a side leans across a slab its region keeps one shape through it",
         Condition::Closes => "the roll is a whole period of the motion, or the tool is clear of the blank at both its ends",
         Condition::Kept => "the swept region's boundary is regular: its pieces meet at corners or leave the blank's shadow, with no \
             fold and no crossing",
@@ -362,6 +362,8 @@ struct Blank<'a> { field: &'a MaterialField,margin: f64,extent: Option<(V,V)>,re
 
 impl dispatch::Blank for Blank<'_> {
     fn inside(&self,p: V) -> bool { self.field.is_below(p,-self.margin) }
+    // (the field is one-Lipschitz: what it reads is no more than the distance)
+    fn clear(&self,p: V,q: V) -> Option<f64> { Some(if p == q { self.field.value(p) } else { self.field.along(p,q) }) }
     fn extent(&self) -> Option<(V,V)> { self.extent }
     fn boxed(&self) -> Option<(V,V)> { *self.boxed.get_or_init(|| boxed(self.recipe.as_ref()?,self.mm)) }
 }

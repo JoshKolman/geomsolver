@@ -10,6 +10,7 @@ use crate::model::{entity_name, EntKind, EntRef, Field, Sketch};
 use crate::rng::Rng;
 use crate::style::Classes;
 use crate::syntax::{AtRef, DirRef, Program, Seg, Span, StmtId};
+use crate::units::Dim;
 use crate::{curve, expr, io};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -111,7 +112,7 @@ fn build_free_curve(sk: &mut Sketch, res: &Resolver, d: &Decl, st: &Stmt, diags:
         args: ends,
         unknowns: Vec::new(),
         values: Vec::new(),
-        over: crate::model::Running::new("u", crate::units::Dim::SCALAR, 0.0, 1.0),
+        over: crate::model::Running::new("u", Dim::SCALAR, 0.0, 1.0),
         home: crate::model::Home::At(0.0),
         pose: Vec::new(),
         class: d.class.clone(),
@@ -729,7 +730,7 @@ pub(super) fn traced_spline(sk: &mut Sketch, i: usize, name: String) -> Option<E
     let n_outer = 1 + 3 * n;
     let vars: Vec<String> = (0..n_outer).map(|k| format!("#v{k}")).collect();
     let zero = crate::tape::Tape::compile_wide(
-        &crate::expr::Ast::Num(0.0, crate::units::Dim::SCALAR), &vars)
+        &crate::expr::Ast::Num(0.0, Dim::SCALAR), &vars)
         .expect("a number always compiles");
     let row = crate::traced::Row { kind: crate::traced::RowKind::Spline,
         cols: (0..n_outer as u32 + 3).collect(), consts };
@@ -740,7 +741,7 @@ pub(super) fn traced_spline(sk: &mut Sketch, i: usize, name: String) -> Option<E
     let t = crate::model::TracedE {
         body, args: s.ctrl.iter().map(|&p| EntRef::point(p as usize)).collect(),
         values: Vec::new(),
-        over: vec![crate::model::Running::new("t", crate::units::Dim::SCALAR, lo, hi)],
+        over: vec![crate::model::Running::new("t", Dim::SCALAR, lo, hi)],
         home: [0.5 * (lo + hi), 0.0],
         pose: Vec::new(),
         name, class: s.class.clone(),
@@ -797,7 +798,7 @@ pub(super) fn ropes_in_space(sk: &mut Sketch, res: &mut Resolver, map: &mut supe
         let traced = EntRef::new(EntKind::Traced, sk.traced.len());
         sk.traced.push(crate::model::TracedE {
             body: crate::traced::Body::hung(None), args: vec![e], values: Vec::new(),
-            over: vec![crate::model::Running::new("u", crate::units::Dim::SCALAR, 0.0, 1.0)],
+            over: vec![crate::model::Running::new("u", Dim::SCALAR, 0.0, 1.0)],
             home: [0.0; 2], pose: Vec::new(), name, class: sk.curves[i].class.clone(),
         });
         for x in res.of.values_mut().filter(|x| **x == e) {
@@ -1342,10 +1343,23 @@ pub(super) enum Deferred {
     Clockwise { arc: usize, span: Span, stmt: StmtId },
 }
 
+/// What a number an entity owns is, by its member's name (`EntKind::members`): a coordinate, a
+/// radius and a joint's advance a length, a joint's ratio a plain number.  `None` for a
+/// direction's components, which are as long as they like.
+pub(crate) fn member_type(member: &str) -> Option<crate::syntax::Ty> {
+    use crate::syntax::Ty;
+    match member {
+        "ratio" => Some(Ty::Scalar),
+        "x" | "y" | "z" | "r" | "advance" => Some(Ty::Length),
+        "origin.x" | "origin.y" | "origin.z" => Some(Ty::Length),
+        _ => None,
+    }
+}
+
 /// The seed a dotted name reads: `pin.x`, `k.center.y`, `base.r`, `e.b` — `dotted` as the
 /// flattener resolved it, its root the entity's absolute name, and the last segment the scalar by
 /// the kind's own `scalar_names`.
-fn seed_read(sk: &Sketch, res: &Resolver, dotted: &str) -> Result<(f64, crate::units::Dim), String> {
+fn seed_read(sk: &Sketch, res: &Resolver, dotted: &str) -> Result<(f64, Dim), String> {
     let (path, scalar) =
         dotted.rsplit_once('.').ok_or_else(|| format!("`{dotted}` is not a number here"))?;
     let segs: Vec<&str> = path.split('.').collect();
@@ -1364,16 +1378,21 @@ fn seed_read(sk: &Sketch, res: &Resolver, dotted: &str) -> Result<(f64, crate::u
         )
     })?;
     let p = *sk.entity_params(e).get(at).ok_or_else(|| format!("`{dotted}` has no seed yet"))?;
-    Ok((sk.params[p as usize].value, crate::units::Dim::LENGTH))
+    // an axis's direction is no length; every other scalar read by name is one
+    let along = e.kind == EntKind::Axis && at < 3;
+    let dim = if along { Dim::SCALAR } else { Dim::LENGTH };
+    Ok((sk.params[p as usize].value, dim))
 }
 
 /// An expression over geometry's seeds, come to its number.  `names` is what each dotted name
-/// in it resolved to (`Decl::seed_names`); one it does not list is read as written.
+/// in it resolved to (`Decl::seed_names`); one it does not list is read as written.  `want` is
+/// what the number is asked for as, where that is one thing.
 fn seed_eval(
     sk: &Sketch,
     res: &Resolver,
     text: &str,
     names: &[(String, String)],
+    want: Option<(&str, Dim)>,
 ) -> Result<f64, String> {
     let p = expr::parse_in(text, sk.units)?;
     let mut env: BTreeMap<String, expr::Aff> = BTreeMap::new();
@@ -1385,6 +1404,9 @@ fn seed_eval(
         }
     }
     let a = expr::eval(&p.body, &env)?;
+    if let Some((what, want)) = want {
+        a.dim.require(want, what)?;
+    }
     match a.number() {
         Some(v) if v.is_finite() => Ok(v),
         Some(v) => Err(format!("comes to {v}")),
@@ -1431,11 +1453,24 @@ impl<'h> Seeds<'h> {
             sk.settle_derivation(&self.derived[i]);
         }
     }
+
+    /// Point `p` started at `at`, a place in space: in the plane it is drawn in, as that stands.
+    fn stand(&self, sk: &mut Sketch, p: usize, at: [f64; 3]) {
+        let own = sk.entity_params(EntRef::point(p));
+        match sk.plane_of(p) {
+            Some(view) => {
+                let (u, v) = sk.on_view_sheet(at, Some(view));
+                own.iter().zip([u, v]).for_each(|(&q, x)| self.write(sk, q, x));
+            }
+            None => own.iter().zip(at).for_each(|(&q, x)| self.write(sk, q, x)),
+        }
+    }
 }
 
 /// **Seeds that follow a walk** (#330): a corner a step places, and that the source wrote no seed
 /// for, starts where the step says — from where the line's start stands, or from the frame's
-/// origin — worked out in statement order, which along a chain is the walk's.  So a chain of
+/// origin — worked out along the walk, each step once the point it leaves is placed, whatever
+/// line it is written on (`along_the_walk`).  So a chain of
 /// steps starts as the outline it states and its seeds follow its numbers, with nothing restated
 /// in a `hint`.  Twice round, so a closed walk whose first corner its last step places starts
 /// there.  A step is walked along its frame's directions as they are drawn: the page's, or those
@@ -1474,6 +1509,7 @@ pub(super) fn walk_seeds(sk: &mut Sketch, map: &super::SourceMap, res: &Resolver
             _ => None,
         })
         .collect();
+    let steps = along_the_walk(sk, steps, &scattered, &bends);
     for _ in 0..2 {
         for &i in &steps {
             let c = &sk.constraints[i];
@@ -1513,6 +1549,53 @@ pub(super) fn walk_seeds(sk: &mut Sketch, map: &super::SourceMap, res: &Resolver
             }
         }
     }
+}
+
+/// The steps' rows in the walk's order (P2): each after every step that places the point it
+/// leaves, or the start of the arc it leaves through, and otherwise as written.  A walk that
+/// closes on itself is entered at its first step.
+fn along_the_walk(sk: &Sketch, steps: Vec<usize>, scattered: &BTreeSet<usize>,
+                  bends: &BTreeMap<usize, super::bends::Bend>) -> Vec<usize> {
+    use crate::constraints::Arg;
+    let ends = |i: usize| match (sk.constraints[i].args.first(), sk.constraints[i].args.get(1)) {
+        (Some(Arg::Ent(p)), Some(Arg::Ent(q))) => {
+            // an arc's end stands where the walk reaches its start
+            let mut p = p.i();
+            for _ in 0..bends.len() {
+                let Some(b) = bends.get(&p) else { break };
+                p = b.start();
+            }
+            (p, Some(q.i()).filter(|q| scattered.contains(q)))
+        }
+        _ => (usize::MAX, None),
+    };
+    let ends: BTreeMap<usize, (usize, Option<usize>)> =
+        steps.iter().map(|&i| (i, ends(i))).collect();
+    // the steps still to place each point, and the steps that leave it
+    let mut placing: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut leaving: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (&i, &(p, q)) in &ends {
+        *placing.entry(q.unwrap_or(usize::MAX)).or_default() += 1;
+        leaving.entry(p).or_default().push(i);
+    }
+    placing.remove(&usize::MAX);
+    let mut left: BTreeSet<usize> = steps.into_iter().collect();
+    let mut ready: BTreeSet<usize> =
+        left.iter().copied().filter(|i| !placing.contains_key(&ends[i].0)).collect();
+    let mut order = Vec::with_capacity(left.len());
+    while let Some(i) = ready.pop_first().or_else(|| left.first().copied()) {
+        left.remove(&i);
+        order.push(i);
+        let Some(q) = ends[&i].1 else { continue };
+        let more = placing.get_mut(&q).expect("counted above");
+        *more -= 1;
+        if *more == 0 {
+            placing.remove(&q);
+            let next = leaving.get(&q).into_iter().flatten();
+            ready.extend(next.copied().filter(|j| left.contains(j)));
+        }
+    }
+    order
 }
 
 /// Whether a control point of a sheet's curve (`side at s`) is put on its rail by a row of this
@@ -1558,14 +1641,7 @@ pub(super) fn sheet_seeds(
     let moved: BTreeSet<u32> = starts.iter().map(|&(p, _)| p as u32).collect();
     let seeds = Seeds::new(sk, held);
     for (p, at) in starts {
-        let own = sk.entity_params(EntRef::point(p));
-        match sk.plane_of(p) {
-            Some(view) => {
-                let (u, v) = sk.on_view_sheet(at, Some(view));
-                own.iter().zip([u, v]).for_each(|(&q, x)| seeds.write(sk, q, x));
-            }
-            None => own.iter().zip(at).for_each(|(&q, x)| seeds.write(sk, q, x)),
-        }
+        seeds.stand(sk, p, at);
     }
     let places: Vec<(u32, f64)> = sk.constraints.iter().filter(|c| sought.contains(&c.id))
         .filter_map(|c| match c.args[..] {
@@ -1579,6 +1655,142 @@ pub(super) fn sheet_seeds(
         .collect();
     for (t, x) in places {
         seeds.write(sk, t, x);
+    }
+}
+
+/// **A point nothing seeds, stated at a place on a path, starts there** (`m coincident(t == 0.3)
+/// g`, `g` a line, an arc, a spline or a traced curve): the statement says where it is, and
+/// `scatter` knows only when it was made, which is chosen by the order of the statements (P2) — and
+/// a station started away from its path is swung into place by the solve, which carries with it
+/// whatever is drawn on the station's plane.  A point is placed once no point of its path is one
+/// nothing seeds, so along a chain of them each is placed on a path that stands, and a circle of
+/// them stays as it was made.  Whether any was moved, so that the seeds reading one (`q := point
+/// hint(at: m, along: g)`) are read again.
+///
+/// Asked twice.  Before the planes are placed (`placed` false), of each point drawn in the plane its
+/// path is drawn in, which no plane's pose has a say in: a plane is placed over it, and over that
+/// one another.  Once they are, of the rest.
+pub(super) fn stated_on_curves(
+    sk: &mut Sketch, deferred: &[Deferred], held: &BTreeSet<u32>, placed: bool,
+) -> bool {
+    use crate::constraints::{Arg, CKind, Constraint};
+    let mut loose = unseeded(sk, deferred);
+    let stated = |c: &&Constraint| !c.claim && matches!(c.args[..],
+        [Arg::Ent(p), Arg::Ent(_), ..] if p.kind == EntKind::Point && loose.contains(&p.i()));
+    let flat = |c: &&Constraint| {
+        let own = sk.plane_of(c.args[0].ent().i());
+        c.kind != CKind::PointOnTraced && sk.children(c.args[1].ent()).iter()
+            .all(|e| e.kind == EntKind::Point && sk.plane_of(e.i()) == own)
+    };
+    let mut rows: Vec<Constraint> = sk.constraints.iter().filter(stated)
+        .filter(|c| placed || flat(c)).cloned().collect();
+    let seeds = Seeds::new(sk, held);
+    let mut any = false;
+    loop {
+        // the rows whose path stands, and those left for a later round
+        let (now, later): (Vec<_>, Vec<_>) = rows.into_iter().partition(|c| {
+            !sk.children(c.args[1].ent()).iter()
+                .any(|e| e.kind == EntKind::Point && loose.contains(&e.i()))
+        });
+        let mut moved = false;
+        for c in &now {
+            let p = c.args[0].ent().i();
+            if let Some(at) = stated_place(sk, c).filter(|_| loose.contains(&p)) {
+                seeds.stand(sk, p, at);
+                loose.remove(&p);
+                moved = true;
+            }
+        }
+        if !moved {
+            return any;
+        }
+        any = true;
+        rows = later;
+    }
+}
+
+/// Where a relation that says how far along a path its point is puts it, the number known: as the
+/// path stands.
+fn stated_place(sk: &Sketch, c: &crate::constraints::Constraint) -> Option<[f64; 3]> {
+    use crate::constraints::{Arg, CKind};
+    let (Arg::Ent(on), t) = (c.args.get(1)?, c.args.get(2)?) else { return None };
+    if !matches!(c.kind, CKind::PointOnTraced | CKind::PointAlongLine | CKind::PointAlongLine3
+        | CKind::PointAlongArc | CKind::PointAlongArc3 | CKind::PointOnSpline) {
+        return None;
+    }
+    let t = match t {
+        Arg::Param(t) => Some(&sk.params[*t as usize]).filter(|q| q.fixed)?.value,
+        _ => t.num(),
+    };
+    let flat = |p: usize| sk.points[p].z.is_none(); // a round or a spline is read in its plane
+    match c.kind {
+        CKind::PointOnTraced => {
+            crate::traced::reading(sk, on.i(), [t, 0.0], crate::traced::Need::Point)
+                .map(|r| r.position)
+        }
+        CKind::PointAlongLine | CKind::PointAlongLine3 => {
+            let l = &sk.lines[on.i()];
+            let (a, b) = (sk.world_point(l.p1 as usize), sk.world_point(l.p2 as usize));
+            Some(std::array::from_fn(|k| a[k] + (b[k] - a[k]) * t))
+        }
+        CKind::PointAlongArc | CKind::PointAlongArc3 => {
+            let (of, (a, b)) = (sk.arcs[on.i()].center as usize, sk.arc_angles(on.i()));
+            let turn = if sk.arc_runs_back(on.i()) { b - (b - a) * t } else { a + (b - a) * t };
+            let (sin, cos) = turn.dsin_cos();
+            // (its radius by the point it starts at: the number is the solve's to settle)
+            let (x, y) = sk.point_xy(of);
+            let (sx, sy) = sk.point_xy(sk.arcs[on.i()].start as usize);
+            let r = (sx - x).hypot(sy - y);
+            flat(of).then(|| sk.world_in(sk.plane_of(of), (x + r * cos, y + r * sin)))
+        }
+        CKind::PointOnSpline => {
+            let of = sk.splines[on.i()].ctrl[0] as usize;
+            flat(of).then(|| sk.world_in(sk.plane_of(of), crate::curve::point_at(sk, on.i(), t)))
+        }
+        _ => None,
+    }
+}
+
+/// **An axis nothing seeds, stated to run as another does, starts so** (`l parallel along`, the
+/// axis `raised` raises a point on): the statement says which way it runs, and `scatter_direction`
+/// knows only when it was made, which is chosen by the order of the statements (P2).  Read outward
+/// from the directions the document gives, whatever line either is written on; of several it is
+/// stated to run as, the least, so that their order chooses nothing.
+pub(super) fn stated_directions(sk: &mut Sketch) {
+    use crate::constraints::CKind;
+    let mut loose: BTreeSet<usize> = (0..sk.axes.len()).filter(|&k| {
+        let d = scatter_direction(k);
+        (0..3).all(|i| {
+            let q = &sk.params[sk.axes[k].d[i] as usize];
+            !q.fixed && q.value == d[i]
+        })
+    }).collect();
+    let runs: Vec<[EntRef; 2]> = sk.constraints.iter()
+        .filter(|c| c.states_rows() && c.kind == CKind::Parallel3)
+        .map(|c| [c.args[0].ent(), c.args[1].ent()]).collect();
+    loop {
+        let mut found: BTreeMap<usize, [f64; 3]> = BTreeMap::new();
+        for [a, b] in runs.iter().flat_map(|&[a, b]| [[a, b], [b, a]]) {
+            let axis = |e: EntRef| e.kind == EntKind::Axis;
+            if !axis(a) || !axis(b) || !loose.contains(&a.i()) || loose.contains(&b.i()) {
+                continue;
+            }
+            let d = sk.axes[b.i()].d.map(|q| sk.params[q as usize].value);
+            let least = found.entry(a.i()).or_insert(d);
+            if d.iter().zip(&*least).find_map(|(x, y)| (x != y).then_some(x < y)) == Some(true) {
+                *least = d;
+            }
+        }
+        if found.is_empty() {
+            return;
+        }
+        for (k, d) in found {
+            for i in 0..3 {
+                let q = sk.axes[k].d[i] as usize;
+                sk.params[q].value = d[i];
+            }
+            loose.remove(&k);
+        }
     }
 }
 
@@ -1596,8 +1808,11 @@ pub(super) fn unseeded(sk: &Sketch, deferred: &[Deferred]) -> BTreeSet<usize> {
         .collect()
 }
 
-/// Seeds that read geometry, worked out in statement order — never over a number a `fix` holds,
-/// which was applied first.
+/// Seeds that read geometry, each worked out after those it reads, whatever line either is
+/// written on (P2, #61 §3) — never over a number a `fix` holds, which was applied first.  Settled
+/// in statement order, and again until a round moves nothing: a document whose seeds read what is
+/// above them is settled by the first.  Seeds that read each other in a circle keep what the
+/// first round gives them, which nothing settles.
 /// `held`: the parameters left where they stand — a point a bound carried across (§9.6), whose
 /// own seed would put it back.
 pub(super) fn settle_deferred(
@@ -1607,11 +1822,48 @@ pub(super) fn settle_deferred(
     held: &BTreeSet<u32>,
     diags: &mut Vec<Diag>,
 ) {
+    /// More rounds than any chain of seeds written backwards takes.
+    const ROUNDS: usize = 64;
     let seeds = Seeds::new(sk, held);
+    let mut first = None;
+    for _ in 0..ROUNDS {
+        let before = seed_values(sk);
+        let mut said = Vec::new();
+        settle_once(sk, res, deferred, &seeds, &mut said);
+        let now = seed_values(sk);
+        // (a round repeats bit for bit once every seed it reads is settled)
+        if now.iter().zip(&before).all(|(a, b)| a.to_bits() == b.to_bits()) {
+            diags.append(&mut said);
+            return;
+        }
+        first.get_or_insert((now, said));
+    }
+    let Some((values, mut said)) = first else { return };
+    for (p, v) in sk.params.iter_mut().zip(values) {
+        p.value = v;
+    }
+    diags.append(&mut said);
+}
+
+/// Where every number of the drawing stands.
+fn seed_values(sk: &Sketch) -> Vec<f64> {
+    sk.params.iter().map(|p| p.value).collect()
+}
+
+/// One round of `settle_deferred`, in statement order.
+fn settle_once(
+    sk: &mut Sketch,
+    res: &Resolver,
+    deferred: &[Deferred],
+    seeds: &Seeds,
+    diags: &mut Vec<Diag>,
+) {
     for d in deferred {
         let (span, stmt, result) = match d {
             Deferred::Text { param, text, names, span, stmt } => {
-                let r = seed_eval(sk, res, text, names).map(|v| seeds.write(sk, *param, v));
+                let along = sk.axes.iter().any(|a| a.d.contains(param));
+                let want = (!along).then_some(("a seed", Dim::LENGTH));
+                let r = seed_eval(sk, res, text, names, want).map(|v| seeds.write(sk, *param, v));
                 (*span, *stmt, r.map_err(|e| format!("`{text}`: {e}")))
             }
             Deferred::At { point, at, names, span, stmt } => {
@@ -1633,7 +1885,8 @@ pub(super) fn settle_deferred(
             Deferred::Height { point, text: Some(text), names, span, stmt, .. } => {
                 // refused already where the point is drawn in a plane (`places`)
                 let Some(param) = sk.points[*point].z else { continue };
-                let r = seed_eval(sk, res, text, names).map(|v| seeds.write(sk, param, v));
+                let want = Some(("z", Dim::LENGTH));
+                let r = seed_eval(sk, res, text, names, want).map(|v| seeds.write(sk, param, v));
                 (*span, *stmt, r.map_err(|e| format!("`{text}`: {e}")))
             }
             Deferred::Along { .. } | Deferred::Height { .. } | Deferred::Scattered { .. }
@@ -1688,8 +1941,10 @@ fn place_in_space(sk: &Sketch, res: &Resolver, a: &AtRef, names: &[(String, Stri
             return Err("a place in a frame is read along its axes, and this frame has none: \
                         name `f.u`, `f.v` or `f.origin` where they are placed".to_string());
         }
-        let number = |t: &Option<(String, Span)>| step_by(sk, res, t, 0.0, names);
-        let p = [number(&a.x)?, number(&a.y)?, number(&a.z)?];
+        let number = |t: &Option<(String, Span)>, of: &str| {
+            step_by(sk, res, t, 0.0, names, Some((of, Dim::LENGTH)))
+        };
+        let p = [number(&a.x, "x")?, number(&a.y, "y")?, number(&a.z, "z")?];
         return Ok(sk.chart_lift(e.i(), p).to_vec());
     }
     // a point in space: the place is read in the plane it is drawn in and lifted from there,
@@ -1702,7 +1957,7 @@ fn place_in_space(sk: &Sketch, res: &Resolver, a: &AtRef, names: &[(String, Stri
         && a.z.is_none();
     if e.kind == EntKind::Point && plain {
         if let Some(step) = step_ends(sk, res, e, a)? {
-            let f = step_by(sk, res, &a.by, 1.0, names)?;
+            let f = step_by(sk, res, &a.by, 1.0, names, step.by())?;
             let (at, d) = (sk.world_point(e.i()), step.world(sk));
             return Ok((0..3).map(|k| at[k] + f * d[k]).collect());
         }
@@ -1767,7 +2022,8 @@ fn direction_of(
     let (Some(about), Some(turn)) = (&d.about, &d.turn) else { return Ok(v) };
     let k = read(about)?;
     // a turn is an angle, and what it comes to is in degrees, as a place's is
-    let (s, c) = step_by(sk, res, &Some(turn.clone()), 0.0, names)?.to_radians().dsin_cos();
+    let (s, c) = step_by(sk, res, &Some(turn.clone()), 0.0, names, Some(("turn", Dim::ANGLE)))?
+        .to_radians().dsin_cos();
     let turned = add(add(scale(v, c), scale(cross(k, v), s)), scale(k, dot(k, v) * (1.0 - c)));
     Ok(scale(turned, 1.0 / norm(turned)))
 }
@@ -1780,6 +2036,12 @@ enum Step {
 }
 
 impl Step {
+    /// What a place's `by:` is: how many times the way between two points, a plain number; along a
+    /// path so much of its own run, which is an angle, a length or a number as the path has it.
+    fn by(&self) -> Option<(&'static str, Dim)> {
+        matches!(self, Step::Between(..)).then_some(("by", Dim::SCALAR))
+    }
+
     /// The step in space.
     fn world(&self, sk: &Sketch) -> [f64; 3] {
         match *self {
@@ -1912,11 +2174,13 @@ fn rate_along(sk: &Sketch, g: EntRef, w: [f64; 3]) -> Result<[f64; 3], String> {
     Ok(d)
 }
 
-/// A place's number: what the text comes to, or what an unwritten key means.
+/// A place's number, `want` what it is asked for as, if one thing: what the text comes to, or what
+/// an unwritten key means.
 fn step_by(sk: &Sketch, res: &Resolver, t: &Option<(String, Span)>, unsaid: f64,
-           names: &[(String, String)]) -> Result<f64, String> {
+           names: &[(String, String)], want: Option<(&str, Dim)>) -> Result<f64, String> {
     match t {
-        Some((text, _)) => seed_eval(sk, res, text, names).map_err(|m| format!("`{text}`: {m}")),
+        Some((text, _)) => seed_eval(sk, res, text, names, want)
+            .map_err(|m| format!("`{text}`: {m}")),
         None => Ok(unsaid),
     }
 }
@@ -1930,7 +2194,9 @@ fn place_in(
     names: &[(String, String)],
 ) -> Result<(f64, f64), String> {
     let e = place(sk, res, &a.what)?;
-    let number = |t: &Option<(String, Span)>, unsaid: f64| step_by(sk, res, t, unsaid, names);
+    let number = |t: &Option<(String, Span)>, unsaid: f64, want: Option<(&str, Dim)>| {
+        step_by(sk, res, t, unsaid, names, want)
+    };
     // the step a place takes: toward a point, or a line's run
     let step = step_ends(sk, res, e, a)?;
     // a place in a plane's own coordinates, read in space and seen where the point is
@@ -1945,7 +2211,8 @@ fn place_in(
             return Err("a place in a plane is its `x:` and `y:`, and one in a spatial frame \
                         three numbers, seeding a point in space".to_string());
         }
-        let (u, v) = (number(&a.x, 0.0)?, number(&a.y, 0.0)?);
+        let u = number(&a.x, 0.0, Some(("x", Dim::LENGTH)))?;
+        let v = number(&a.y, 0.0, Some(("y", Dim::LENGTH)))?;
         let at = sk.basis(e.i()).lift(u, v);
         return Ok(sk.on_view_sheet(at, view));
     }
@@ -1953,13 +2220,14 @@ fn place_in(
         (EntKind::Point, None, None) => Ok(seed_in(sk, e.i(), view)),
         (EntKind::Point, None, Some(step)) => {
             let (ax, ay) = seed_in(sk, e.i(), view);
-            let f = number(&a.by, 1.0)?;
+            let f = number(&a.by, 1.0, step.by())?;
             let (dx, dy) = step.in_view(sk, e.i(), view);
             // a turn is an angle, and what it comes to is in degrees, as a bearing's is
             let (dx, dy) = match &a.turn {
                 None => (dx, dy),
                 Some(_) => {
-                    let (s, c) = number(&a.turn, 0.0)?.to_radians().dsin_cos();
+                    let turn = number(&a.turn, 0.0, Some(("turn", Dim::ANGLE)))?;
+                    let (s, c) = turn.to_radians().dsin_cos();
                     (c * dx - s * dy, s * dx + c * dy)
                 }
             };
@@ -1974,7 +2242,7 @@ fn place_in(
             let r = sk.params[c.radius as usize].value;
             // a bearing is an angle, so the text may say `90deg` or read a `param` already
             // written in; what it comes to is in the document's angle unit, which is degrees
-            let b = number(&a.bearing, 0.0)?.to_radians();
+            let b = number(&a.bearing, 0.0, Some(("bearing", Dim::ANGLE)))?.to_radians();
             Ok((cx + r * b.dcos(), cy + r * b.dsin()))
         }
         (EntKind::Circle, _, Some(_)) => {

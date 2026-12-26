@@ -1,7 +1,8 @@
 # Offsets and local edits
 
 Part of [the kernel's contract](README.md): a solid grown, shrunk, shelled or thickened, faces
-drafted, faces deleted. Read it when you touch `offset`, `draft`, `defeature`. Each rule is a
+drafted, faces deleted, rounds taken out. Read it when you touch `offset`, `draft`, `defeature`,
+`taken_out`. Each rule is a
 heading that states it; its **Gate** names the tests that hold it, by module and name — in this
 crate's `tests/` unless said to be in the solver's suite, which is geomsolver's
 `rust/gcs-core/tests`. An issue number (#n) says where a rule came from; what a case read before the
@@ -11,7 +12,10 @@ rule held is in [history.md](history.md).
 
 **Gate:** `defeature::a_convex_rounds_gap_is_taken_in`,
 `defeature::a_concave_rounds_gap_is_given_up`, `defeature::a_hole_and_a_boss_close_over`,
-`defeature::a_face_nothing_closes_over_is_refused`, `defeature::a_cones_foot_round_closes_to_its_apex`.
+`defeature::a_face_nothing_closes_over_is_refused`, `defeature::a_cones_foot_round_closes_to_its_apex`,
+`defeature::a_shaft_is_not_given_up_with_its_domes`,
+`defeature::a_solid_whose_sides_are_not_told_apart_is_refused`,
+`defeature::a_crown_is_given_up_and_no_more_though_an_edge_is_loose`.
 
 **Faces deleted are a gap their neighbours close** (`brep::defeature::deleted`; brep-bench's `edit/`
 delete cases).  The faces sharing an edge with a deleted face are each run on as a sheet of its own
@@ -27,7 +31,11 @@ no face the solid keeps that is not round them.  The result is the solid's cells
 turned over, so a gap outside it (a round on a convex edge, a hole, a flat) is taken in and one
 inside it (a round in a concave corner, a boss) given up; nothing is classified by shape.  A deleted
 face left between a cell kept and one not closes no gap, and is refused naming it (a box's top: its
-sides run on and never meet). Each sheet's pieces are read as pieces of its first face, and the
+sides run on and never meet). **Every face not asked for is still there, or the edit is refused**: a
+face kept that would go whole is named (a shaft through a flange, its domed ends deleted, is bounded
+by its side and the domes alone, and was given up from inside the flange), and so is a face whose
+two sides the arrangement does not tell apart, inside and out — else the selection is another solid,
+valid, and nothing says so. Each sheet's pieces are read as pieces of its first face, and the
 faces on its exact surface as one (`boolean::selection_by`, the complex left as it was), so the
 selection's healing joins a face to its run-on piece (a top over a round's corner, a side over a
 notch's mouth, a cone over a groove) and the result has the faces it had before the feature; where a
@@ -41,6 +49,34 @@ is a box of twelve edges and eight corners, each corner of three
 `tests/defeature.rs` (a convex round and a concave one, a hole, a boss, a ball's flat, an L-block's
 step, a notch parting a side, a whole cone's foot round, a box's top refused) is the gate, and brep-bench's 47 delete cases its
 corpus.
+
+## Rounds taken out are a hole the faces round them close, and nothing is met with the rounds
+
+**Gate:** `taken_out::a_boxs_rounds_come_out`,
+`taken_out::a_concave_round_and_a_boss_foots_come_out`,
+`taken_out::a_round_between_two_pipes_comes_out`, `taken_out::a_nets_round_comes_out`,
+`taken_out::what_does_not_close_is_refused`,
+`taken_out::a_round_with_something_standing_over_it_is_refused`.
+
+A round is tangent to the faces it lies between, so an arrangement (`defeature::deleted`) meets each
+of those, run on, with the round along a touch, which no meeting reads well. `taken_out::taken_out`
+leaves the faces taken out **out**: the hole is a ring of **sides**, one for each face round it, and
+between two of them a **spoke**, the edge that ran up to the hole, runs on along its two faces'
+meeting. A side closes where its two spokes meet, and one spoke, its neighbours' meeting, goes on
+from there, until two sides are left. The nearest closing goes first; a spoke that came to another
+face sooner does not close; a spoke is met going through a face before one touching it. Two faces
+tangent along their edge are followed where their normals stand level, their points saying nothing of
+where they touch. A hole that is a band is cut across, and a net round it is run on tangentially
+past its edges (`Net::run_past`; a rational one by its homogeneous poles).
+
+**It gives the solid asked for or refuses by name**: beside `Brep::check`, refused are a face's
+boundary that crosses itself (`sound`), a face left no area, faces run on that are the
+rounds again (a neighbour that is the same round covers the hole and changes nothing), and new faces
+standing partly in the solid and partly out of it by more than a fiftieth of the deeper.
+
+**Not closed**: a neighbour that is itself a round kept as a net (a file's), run on as a net, leaves
+the wall it was tangent to within a hundredth of the hole, and there is no meeting to follow. Take
+its whole chain out together, or it is refused ("meet too nearly flat", "do not close").
 
 ## Faces drafted are the wedges they sweep
 
@@ -502,6 +538,30 @@ profile's seam as one run, the enclosure spanned the whole turn and the search c
 nothing. Opening the band (shrunk, then grown back) is not built yet: the interpolated plan's corner
 leaves a concave crease whose round is swept to its own centre, and the periodic one's offset of a
 net met by a moved edge near its seam is read too roughly to settle.
+
+## A moved corner and edge step from the sheet where its offset is laid
+
+**Gate:** `brep_offset::an_ellipsoid_cut_aslant_is_thickened`,
+`brep_offset::a_foot_is_the_sheets_own_whatever_was_asked_before_it`,
+`brep_offset::a_foot_on_a_sheets_continuation_is_kept_across_the_sheet`.
+
+**A moved corner and edge step from the sheet where its offset is laid** (#1030, `parallel::ground`):
+an offset `S + d N` is read past the sheet's domain on its continuation, so the step from the sheet
+to it, `P(u, v) − B(u, v)`, reads the sheet there too, never held at its edge. An ellipsoid cut
+aslant has its cut's highest point at the end of its net, its foot a conic farther on, and the edge
+moved from it stood six units off its corner in a solid returned as good.
+
+**A foot on a rational sheet is its own before its continuation's** (`geom::offset_jet`): the end
+spans carried on are whole conics that come round again to the points the sheet holds, the normal
+turned over past a pole, so a foot found past the domain gives way to the sheet's own where the two
+are one point, whatever was asked before. Only there: a round carried on past its end may cross the
+sheet elsewhere, whose foot is as near and another place, and the walk along the round keeps the
+round's (3DBenchy's hull with its well's foot rounded 1.3 mm was refused by the other rule).
+
+**A sweep returned with no Boolean after it is held to `Brep::check`** (`offset::sound`): a Boolean
+checks what it returns, so whatever `grown`, `shrunk`, `hollow`, `shelled` and a sheet of several
+pieces build is checked already; a `normal_sweep`, and a sheet thickened as one piece, are checked
+as they are returned, and refused where they fail.
 
 ## A face's sweep along its normal is exact, and a face it cannot carry is refused, never approximated
 

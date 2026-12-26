@@ -117,19 +117,32 @@ products' shapes, a transformation that is not two axis placements (one that cou
 
 **Gate:** `step_structure::a_written_assembly_reads_back_where_it_stands`,
 `step_structure::another_kernels_assembly_reads_where_it_is_placed`,
-`step_structure::a_structure_that_does_not_say_where_a_solid_stands_is_refused`.
+`step_structure::a_structure_that_does_not_say_where_a_solid_stands_is_refused`,
+`step_structure::an_axis_is_read_in_the_shape_that_holds_it`,
+`step_structure::a_component_in_its_assemblys_space_stands_once`,
+`step_structure::no_component_is_dropped_unsaid`,
+`step_structure::a_shape_mapped_twice_stands_twice`; in the solver's suite
+`step_assembly::an_assembly_written_reads_back_whole`.
 
 **An assembly is read as each part once and every place its product structure stands one**
 (`step_read::assembly`, `context::structure`, #1056). Each `NEXT_ASSEMBLY_USAGE_OCCURRENCE` is a use
 of one product in another, placed by the relationship its `CONTEXT_DEPENDENT_SHAPE_REPRESENTATION`
-names, from the used product's shape (its `rep_1`) into the using one's; the uses are followed down
+names, between the used product's shape (as a rule its `rep_1`) and the using one's, whichever way
+it is written; each of the two axes is read in the shape that holds it as an item, for taken in the
+other order they stand the part at the inverse place; and a relationship of no transformation
+stands the part where its assembly is, once; the uses are followed down
 from the one root, and a solid stands wherever they carry it, so a part used a hundred times is read
 once and stands a hundred times. A component is called by its occurrence's name after those it is
 within, or its product's where that is empty. A file of no usage is its one product's solids, where
-`read` stands them. Within a product a solid is placed as `read` places it (the one walk,
+`read` stands them, and as often as its shape does (a representation mapped twice, which `read`
+refuses). **No component is dropped unsaid** (#1610): one whose product's shape holds something and
+no solid (a sheet, a wireframe) is said beside the solids by its usage (`Beside`), and one whose
+product has no shape in the file is refused. Within a product a solid is placed as `read` places it (the one walk,
 `context::Walk`). Refused naming the entity: a usage nothing places, or two things place apart; a
-placement the other way about, or between shapes that are not those two products'; a usage of
-another kind (a specified higher one moves a component within one use of its assembly); solids of
+placement between shapes that are not those two products', or by axes the two do not hold one
+each; a usage of
+another kind (a specified higher one moves a component within one use of its assembly; a quantity says no
+places); solids of
 two products nothing uses together; a solid that stands nowhere. `read` refuses an assembly still: a
 body a document uses is one product's.
 
@@ -273,7 +286,8 @@ curve of no face of the edge's. Gates:
 **Gate:** `step_sound::tolerances_past_the_geometry_are_refused`,
 `step_sound::a_loop_crossing_itself_is_refused`.
 
-**A tolerant boundary is read as known to within its measured tolerances** (`step_read::sound`, run
+**A tolerant boundary is read as known to within its measured tolerances** (`sound`, which `step_read::sound` says as
+the file's refusal, run
 on every solid `topology::solid` builds). Tolerances are measured (`Brep::measure_tolerances`),
 never taken from the file and never widened to pass a check; the file's stated uncertainty is
 reported, not enforced (CADGenBench's own files measure up to nine times what they state). Pieces of
@@ -298,6 +312,26 @@ both reach. A loop reaching round its surface more than a period is refused only
 its images a period along cover a point of the surface twice (a band whose seam leans is read). No
 tolerance may exceed `sound::LOOSE` (1e-3) of the boundary's size: past that the reading says
 nothing (the corpus's right readings stand at or under 4.6e-4, the next above at 7e-2).
+
+## A ring of a face's boundary that runs out and back over its own edges is refused
+
+**Gate:** `step_retraced::a_ring_run_out_and_back_is_refused`,
+`step_retraced::a_slit_a_millionth_wide_is_read`,
+`step_retraced::a_slit_of_no_width_between_open_curves_is_read`.
+
+**A ring of a face's boundary that runs out and back over its own edges is refused** (`sound`'s
+`retraced`). A loop is taken apart at each vertex it comes back to, so a seam with a ring at each
+end falls into the two rings and the seam; a ring of two or more edges, each used once, that all lie
+along one another encloses nothing. One of them covers the rest where it should close them: its
+sense is turned, on a closed curve they share. The edges are all used once each way and nothing
+crosses, but the face is no longer the one its edges bound: half a ball with its rim so was read as
+the whole of it. Which edge is wrong is not said by the file, so it is refused, not turned back.
+Read to rounding (`geom::tolerance` of the boundary's size), never to the edges' tolerances: a
+slit's two sides stand apart, however little, and are read. So is a ring with no edge on a closed
+curve: out by one line and back by another between the same corners is a slit of no width, no edge
+of it turned, and the face is the one its edges bound. Edges fitted apart, each its own spline
+within a tolerance of the others, are not caught. The whole of a face's outer loop so is a face of
+no area, which is read; the faces across its edges are held to this rule.
 
 ## A face whose edges lie along its sheet's domain's rows is bounded by those rows
 

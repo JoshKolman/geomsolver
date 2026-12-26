@@ -121,6 +121,17 @@ pub enum MeshedKey {
     Measure(usize),
 }
 
+/// **What a held mesh was made from** (`Sketch::meshed`): the drawing's parameters where it was
+/// made and how many times a reading's size it is, the mesher being the same bits on any number of
+/// threads; and a digest of what came of it, so one that does not come again is known.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeshedFrom {
+    pub key: MeshedKey,
+    pub at: Vec<f64>,
+    pub coarser: f64,
+    pub digest: u64,
+}
+
 #[derive(Default, Debug)]
 pub struct Sketch {
     pub roles: BTreeMap<EntRef, crate::semantics::GeometryRoles>,
@@ -273,6 +284,9 @@ pub struct Sketch {
     /// Each free curve's energy as `settle_variational` last read it: its statements, pegs and
     /// whether its length is free.  Derived state, never saved.
     pub variational: Vec<crate::variational::Energy>,
+    /// What each `least` statement came to and the rows it holds the drawing by (§9.13, #74):
+    /// read where the drawing stands (`least::settle`, `least::read`), and no document state.
+    pub leasts: Vec<crate::least::Settled>,
     /// Physical dimensions inferred by expression evaluation, in user units (angles in degrees).
     pub free_dimensions: BTreeMap<String, crate::units::Dim>,
     /// The unknowns the source declared, by name — an input nothing binds (`param beta:
@@ -339,6 +353,10 @@ pub struct Sketch {
     /// What is shown whatever its kind (#678): a plane chosen to draw on, a row chosen from the
     /// outline.
     pub shown_anyway: std::collections::BTreeSet<EntRef>,
+    /// **What of the face families' stations is drawn** (#243): a station is written in place and
+    /// is not drawn (`stations`), as what a closed part makes is not, until the front end opens it
+    /// or shows a row of it.  Empty wherever no front end says so.  View state, as `hidden` is.
+    pub opened: std::collections::BTreeSet<EntRef>,
     /// **An assembly shown on its parts** (#679): what its parts draw to make their objects is
     /// hidden, and its datums are drawn the size of its objects rather than of the workspace
     /// (`overview::panes`).  View state, as `kinds` is.
@@ -448,6 +466,7 @@ impl Sketch {
             reversed: self.reversed.clone(),
             rounds: self.rounds.clone(),
             variational: self.variational.clone(),
+            leasts: self.leasts.clone(),
             free_dimensions: self.free_dimensions.clone(),
             declared: self.declared.clone(),
             parameters: self.parameters.clone(),
@@ -462,6 +481,7 @@ impl Sketch {
             hidden: self.hidden.clone(),
             kinds: self.kinds.clone(),
             shown_anyway: self.shown_anyway.clone(),
+            opened: self.opened.clone(),
             on_parts: self.on_parts.clone(),
             cut: self.cut.clone(),
             distributed: self.distributed.clone(),
@@ -572,13 +592,17 @@ impl Sketch {
     }
 }
 
-// Object file schema.
+// Object file schema.  `meshed` is written as what each was made from (`Sketch::meshed_from`),
+// beside the drawing, and meshed again where it is read (`Sketch::mesh_from`).
 crate::record!(Declared { dim, seed });
 crate::record!(HeldNumber { param, dim, reads });
+crate::record!(MeshedFrom { key, at, coarser, digest });
+crate::choice!(MeshedKey { Deflection { scenario, at, along }, Measure(a0) });
 crate::record!(Sketch { roles, params, points, lines, circles, axes, zero, arcs, splines, frames, lifts,
     duals, set_uses, twins, rides, curves, faces, solids, surfaces, motions, envelopes, meshings, traced, derived,
     solid_claims, solid_bearings, on_faces, plane_names, curve_defs, turns, mirrors, rigid, constraints, branches,
     orientations, placements, free_vars, ties, held, rates, carried, spline_traced, walked_back, reversed,
     rounds, variational, free_dimensions, declared, parameters, materials, beams, scenarios, measured, panels,
-    hidden, kinds, shown_anyway, on_parts, cut, distributed, units, style_epoch, shape_epoch, next_cid;
-    caches, presentation, meshed_at, meshed, field_surfaces, field_meshing, standing });
+    hidden, kinds, shown_anyway, opened, on_parts, cut, distributed, units, style_epoch, shape_epoch, next_cid,
+    meshed_at;
+    caches, leasts, presentation, meshed, field_surfaces, field_meshing, standing });

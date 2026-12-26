@@ -3,6 +3,7 @@
 use super::*;
 use super::apply::Pass;
 use super::sets::Made;
+use crate::model::EntKind;
 use std::ops::ControlFlow;
 
 /// A chain a call gives one of its `path` formals: the argument's index, the argument as
@@ -145,7 +146,9 @@ impl<'a> Walk<'a> {
         // what a frame with a value draws in its block, read where the value puts it (#398 B)
         let lowered = self.valued_blocks(body, scope.prefix());
         let body: &[Stmt] = lowered.as_deref().unwrap_or(body);
-        for st in body {
+        self.directions_of(body, scope.prefix());
+        // in source order, but for what a statement is walked over (P2)
+        for st in self.walked_over(body, scope.module) {
             if depth == 0 {
                 self.faces.at = st.span;
             }
@@ -235,6 +238,7 @@ impl<'a> Walk<'a> {
                 }
                 // an energy: each integrand with the scope's numbers written in (#121)
                 StmtKind::Minimize(m) => self.walk_minimize(m, st, scope, vals, path),
+                StmtKind::Least(_) => self.emit(st.kind.clone(), st, scope, path),
                 // a bound on measurements: the scope's numbers written in, what it measures
                 // resolved with the references (`rewrite`) (#183 F3, #190)
                 StmtKind::Measured(m) => {
@@ -341,10 +345,12 @@ impl<'a> Walk<'a> {
                     Some((abs, rest)) if rest.is_empty() => self.read_of(&abs, &read, &alias),
                     // a member of an instance's image not made yet, what its original is
                     Some((abs, rest)) => {
-                        let full = std::iter::once(abs).chain(rest).collect::<Vec<_>>().join(".");
+                        let full = std::iter::once(abs.clone()).chain(rest.iter().cloned())
+                            .collect::<Vec<_>>().join(".");
                         match self.imaged_by(&full, &alias) {
                             Some(of) => self.read_of(&of, &read, &alias),
-                            None => Some(Read::Frame),
+                            // a point of a line, an arc or a plane is one like another
+                            None => Some(self.part_kind(&abs, &rest).map_or(Read::Frame, Read::of)),
                         }
                     }
                     _ => Some(Read::Frame),
@@ -426,7 +432,9 @@ impl<'a> Walk<'a> {
         if let Some(of) = self.imaged_by(abs, alias) {
             return self.read_of(&of, read, alias);
         }
-        Some(super::carried::Read::Frame)
+        // `std.origin`, a point, and the standard planes
+        Some(self.part_kind(abs, &[]).map_or(super::carried::Read::Frame,
+                                             super::carried::Read::of))
     }
 
     /// A named chain: its name made absolute under the scope, and stamped as its instances say.
@@ -818,19 +826,22 @@ impl<'a> Walk<'a> {
         self.held.names.insert(held, (formal.ty.dim(), 0.5 * (a + b)));
         let call = FamilyCall { instance: inst.clone(), swept, dim: formal.ty.dim(), ends: (a, b),
                                 st: st.clone(), scope: scope.clone(), vals: vals.clone(),
-                                path: path.to_vec(), depth };
+                                path: path.to_vec(), depth, link: None };
         self.held.calls.insert(format!("{}{}", scope.prefix(), inst.name.text), call);
         self.walk_instance(&inst, st, scope, vals, path, depth)
     }
 
     /// **One more station of a face family**, drawn under the name `name` beside the one it holds
-    /// (#243): the call as written with its running formal given the number `at`, or where that is
-    /// `None` left free — the drawing's own unknown, begun at the middle of the interval.  An
-    /// ordinary instance, so its rows are the component's; its absolute name, or the first thing
-    /// refused in it, since what a family solves station by station — a law not linear in its
-    /// number — a drawing's one solve does not read.  A rate it states along its number is kept,
-    /// for the elaborator to say whether anything turns by it (`Expansion::stations_beside`).
-    pub(super) fn station(&mut self, call: &FamilyCall, name: &str, at: Option<f64>)
+    /// (#243): the call as written with its running formal given as `drawn` says.  An ordinary
+    /// instance, so its rows are the component's; its absolute name, or the first thing refused in
+    /// it, since what a family solves station by station — a law not linear in its number — a
+    /// drawing's one solve does not read.  A rate it states along its number is kept, for the
+    /// elaborator to say whether anything turns by it (`Expansion::stations_beside`).
+    ///
+    /// On a link of a chain (`FamilyCall::link`) the number is the leg's own, as the legs' are
+    /// (`walk_legs`), and one it stands at is held there, so that a contact pinned to the formal
+    /// reads the fraction of the link and a law the chain's number.
+    pub(super) fn station(&mut self, call: &FamilyCall, name: &str, drawn: StationAt)
         -> Result<String, String> {
         use crate::syntax::{InstArg, InstVal};
         let FamilyCall { st, scope, vals, path, .. } = call;
@@ -838,17 +849,32 @@ impl<'a> Walk<'a> {
         inst.name.text = name.to_string();
         let span = inst.name.span;
         let text = |v: f64| call.dim.number_text(v, self.units);
-        let value = match at {
-            Some(v) => InstVal::Expr(text(v)),
-            None => InstVal::Hint(text(0.5 * (call.ends.0 + call.ends.1)), span),
+        let held = format!("{}{name}.{}", scope.prefix(), call.swept);
+        let middle = 0.5 * (call.ends.0 + call.ends.1);
+        let given = match drawn {
+            StationAt::Free => Ok(InstVal::Hint(text(middle), span)),
+            StationAt::At(v) if call.link.is_none() => Ok(InstVal::Expr(text(v))),
+            StationAt::At(v) => Err(v),
+            StationAt::Run => Err(middle),
         };
-        let label = Some(Name { text: call.swept.clone(), span });
-        inst.args.push(InstArg { label, value, span });
+        if let Some(link) = &call.link {
+            self.held.legs.insert(held.clone(), link.clone());
+        }
+        match given {
+            Ok(value) => {
+                let label = Some(Name { text: call.swept.clone(), span });
+                inst.args.push(InstArg { label, value, span });
+            }
+            Err(v) => {
+                self.held.names.insert(held.clone(), (call.dim, v));
+            }
+        }
         let (said, made) = (self.diagnostics.len(), self.out.len());
-        let outer = std::mem::replace(&mut self.held.beside,
-            at.is_none().then(|| format!("{}{name}.{}", scope.prefix(), call.swept)));
+        let free = (drawn == StationAt::Free).then(|| held.clone());
+        let outer = std::mem::replace(&mut self.held.beside, free);
+        self.held.stands = matches!(drawn, StationAt::At(_)).then(|| held.clone());
         let _ = self.walk_instance(&inst, st, scope, vals, path, call.depth);
-        self.held.beside = outer;
+        (self.held.beside, self.held.stands) = (outer, None);
         match self.diagnostics.iter().skip(said).position(|d| d.severity() == crate::program::Severity::Error) {
             Some(k) => {
                 let m = self.diagnostics[said + k].message.clone();
@@ -941,8 +967,13 @@ impl<'a> Walk<'a> {
             }
             let held = format!("{}{}.{swept}", scope.prefix(), leg.name.text);
             self.held.names.insert(held.clone(), (ty.dim(), 0.5 * (lo + hi) - k as f64));
-            self.held.legs.insert(held.clone(), (k as f64, abs));
+            self.held.legs.insert(held.clone(), (k as f64, abs.clone()));
             legs.push((held, k as f64));
+            let call = FamilyCall { instance: leg.clone(), swept: swept.to_string(), dim: ty.dim(),
+                                    ends: (lo - k as f64, hi - k as f64), st: st.clone(),
+                                    scope: scope.clone(), vals: vals.clone(), path: path.to_vec(),
+                                    depth, link: Some((k as f64, abs)) };
+            self.held.calls.insert(format!("{}{}", scope.prefix(), leg.name.text), call);
             self.walk_instance(&leg, st, scope, vals, path, depth)?;
         }
         self.held.chained.insert(key, legs);
@@ -1592,13 +1623,21 @@ impl<'a> Walk<'a> {
         // over it has them (`declared_interval`)
         if c.declared {
             let name = Name { text: crate::syntax::ref_text(&c.formal), span: c.formal.span };
-            let refused = format!("a swept claim states its interval, `claim over {0} in (a, b) \
-                                   {{ … }}`, or runs over a `param {0}: Angle over (a, b)`",
-                                  name.text);
+            let refused = match c.claimed {
+                true => format!("a swept claim states its interval, `claim over {0} in (a, b) \
+                                 {{ … }}`, or runs over a `param {0}: Angle over (a, b)`",
+                                name.text),
+                false => format!("limits hold over a parameter the drawing declares, `param {}: \
+                                  Angle over (a, b)`", name.text),
+            };
             let Some((_, ends, _)) = self.declared_ends(&name, scope, &refused) else { return };
             (c2.from, c2.to) = ends;
         }
         for a in [&mut c2.from, &mut c2.to] { self.settle_arg(a, vals, scope); }
+        if !c.claimed {
+            self.walk_limits(&c2, scope, vals, path, depth);
+            return;
+        }
         let mut body = Vec::with_capacity(c.body.len());
         for inner in &c.body {
             if let StmtKind::ValueClaim(v) = &inner.kind {
@@ -1628,16 +1667,59 @@ impl<'a> Walk<'a> {
         self.emit(StmtKind::ClaimOver(c2), st, scope, path);
     }
 
-    /// A joint's number in a `fix`, held to what it is whoever says it — its ratio a plain number,
-    /// its advance a length — so a word handing its own on (`f turns(2mm) l`) is refused (E103).
-    fn joint_number(&mut self, key: &crate::syntax::Name, arg: &crate::syntax::Arg, vals: &Vals) {
-        use crate::syntax::Ty;
-        let crate::syntax::Arg::SeedExpr { text, span, .. } = arg else { return };
-        let ty = match key.text.as_str() {
-            "ratio" => Ty::Scalar,
-            "advance" => Ty::Length,
-            _ => return,
+    /// **`over t { … }`, limits all along a parameter** (#74): each statement of the body walked
+    /// where the block stands, as any relation is, and what it makes a limit over the stretch.
+    /// Each MUST be a bound: an equation at every instant is no limit, and nothing is declared.
+    fn walk_limits(
+        &mut self,
+        c: &crate::syntax::ClaimOver,
+        scope: &Scope,
+        vals: &Vals,
+        path: &[PathStep],
+        depth: usize,
+    ) {
+        let over = crate::syntax::Stretch {
+            formal: c.formal.clone(), from: c.from.clone(), to: c.to.clone(), span: c.span,
         };
+        let name = crate::syntax::ref_text(&c.formal);
+        if let Some(g) = &c.seen_from {
+            self.once(Code::E040, g.span, format!(
+                "limits hold over a declared parameter, not a frame's roll: write `over {name} {{ \
+                 … }}`"));
+            return;
+        }
+        for st in &c.body {
+            let from = self.out.len();
+            match &st.kind {
+                StmtKind::Relation(rel) if !rel.claim => {
+                    self.walk_relation(rel, st, scope, vals, path, depth);
+                }
+                _ => {}
+            }
+            let states = |st: &Stmt| matches!(&st.kind, StmtKind::Relation(r)
+                if r.form.written().is_some_and(|w| w.states_bound()));
+            let made = from..self.out.len();
+            if made.is_empty() || !made.clone().all(|k| states(&self.out[k].0)) {
+                self.out.take_from(from);
+                self.once(Code::E040, st.span, format!(
+                    "`over {name} {{ … }}` holds limits, each a bound on a distance or an angle \
+                     (`m distance(>= 3mm) g`), which the drawing's free numbers move to meet; \
+                     this is none: `claim over {name} {{ … }}` judges what the drawing comes to"));
+                continue;
+            }
+            for k in made {
+                if let StmtKind::Relation(r) = &mut self.out[k].0.kind {
+                    r.over = Some(Box::new(over.clone()));
+                }
+            }
+        }
+    }
+
+    /// A number in a `fix`, held to what it is whoever says it, so a word handing its own on (`f
+    /// turns(2mm) l`) is refused (E103).
+    fn fixed_number(&mut self, key: &crate::syntax::Name, arg: &crate::syntax::Arg, vals: &Vals) {
+        let crate::syntax::Arg::SeedExpr { text, span, .. } = arg else { return };
+        let Some(ty) = crate::program::member_type(&key.text) else { return };
         // a text that does not work out is said where it settles
         let Ok(a) = super::values::value_aff(text, vals, self.units) else { return };
         if let Err(e) = super::values::typed(a, ty, &key.text) {
@@ -1658,12 +1740,14 @@ impl<'a> Walk<'a> {
                     super::lists::whole_vector(a, vals);
                 }
             }
+            if fix {
+                for (key, arg) in w.slots() {
+                    self.fixed_number(&key, arg, vals);
+                }
+            }
             for a in w.args.iter_mut() {
                 match a {
-                    crate::syntax::OpArg::Slot { key, arg } => {
-                        if fix {
-                            self.joint_number(key, arg, vals);
-                        }
+                    crate::syntax::OpArg::Slot { arg, .. } => {
                         self.settle_arg(arg, vals, scope)
                     }
                     crate::syntax::OpArg::Vector { parts, .. } => {
@@ -1749,6 +1833,7 @@ impl<'a> Walk<'a> {
         };
         match &a.free {
             None => Ok(None),
+            Some(u) if self.held.stands.as_ref() == Some(u) => Ok(None),
             Some(u) if self.held.names.contains_key(u) && a.m != 0.0 => Ok(Some(u.clone())),
             Some(u) if self.sym.is_some() && a.m == 1.0 && a.c == 0.0 => Ok(Some(u.clone())),
             Some(u) if self.sym.is_some() => Err((Code::E103, format!("`{s}` is given an \
@@ -1838,24 +1923,25 @@ impl<'a> Walk<'a> {
                 Err(e) => faults.push((w.span, format!("`{t}`: {e}"))),
             }
         }
-        // one seed's text settled into `seed`, or kept, or a mistake to say
-        let mut settle = |text: &mut Option<String>, seed: &mut f64| {
+        // one seed's text settled into `seed`, or kept, or a mistake to say, `of` the member it is
+        let mut settle = |text: &mut Option<String>, seed: &mut f64, of: &str| {
             let Some(t) = text.take() else { return };
-            match self.settle_seed(t, text, vals, scope) {
+            match self.settle_seed(t, text, vals, scope, of) {
                 Ok(Some(v)) => *seed = v,
                 Ok(None) => {}
                 Err(m) => faults.push((span, m)),
             }
         };
-        for (text, seed) in d.seed_text.iter_mut().zip(d.seed.iter_mut()) {
-            settle(text, seed);
+        for (i, (text, seed)) in d.seed_text.iter_mut().zip(d.seed.iter_mut()).enumerate() {
+            settle(text, seed, d.kind.members().get(i).copied().unwrap_or(""));
         }
         // a seed in a child slot — `line l(hint((w / 2, 0)), …)` — is the same clause one
         // level down, and is written over the same parameters
         for kid in d.children.iter_mut().flatten() {
             let crate::syntax::Kid::Hint(ks) = kid else { continue };
-            for (text, seed) in ks.text.iter_mut().zip(ks.v.iter_mut()) {
-                settle(text, seed);
+            let members = if ks.axis { EntKind::Axis } else { EntKind::Point }.members();
+            for ((text, seed), of) in ks.text.iter_mut().zip(ks.v.iter_mut()).zip(members) {
+                settle(text, seed, of);
             }
             // how far a direction read off geometry is turned: a number over the parameters in
             // scope, read by the build as a place's `turn:` is
@@ -1887,10 +1973,17 @@ impl<'a> Walk<'a> {
         keep: &mut Option<String>,
         vals: &dyn Table,
         scope: &Scope,
+        of: &str,
     ) -> Result<Option<f64>, String> {
         let t = self.subst_sym(&t, vals, scope);
         match value_of(&t, vals, self.units) {
-            Ok(v) => Ok(Some(v)),
+            Ok(v) => {
+                if let Some(ty) = crate::program::member_type(of) {
+                    let a = super::values::value_aff(&t, vals, self.units)?;
+                    a.dim.require(ty.dim(), of).map_err(|e| format!("`{t}`: {e}"))?;
+                }
+                Ok(Some(v))
+            }
             Err(_) if self.sym.is_some() => {
                 *keep = Some(t);
                 Ok(None)
@@ -2148,7 +2241,6 @@ impl Walk<'_> {
     /// plane dropped through a point, `edit::add_datum`, may lie on its plane).  A claim, a
     /// derivative, a set's application and a ring's statement say a row as written.
     pub(super) fn drawn_incidences(&mut self, alias: &BTreeMap<String, String>) {
-        use crate::model::EntKind;
         if self.sym.is_some() {
             return; // a traced body is solved for its point, never drawn
         }
@@ -2321,7 +2413,6 @@ impl Walk<'_> {
     /// written, so it is read as a family's instance is (`said`).  A family's instance is read
     /// where it is bound, in its own scope, never here.
     fn said_by_hand(&self, abs: &str, sc: &Scope) -> Option<super::said::Said> {
-        use crate::model::EntKind;
         let site = self.sets.made.get(abs)?;
         if site.scope().prefix() != sc.prefix() {
             return None;

@@ -44,7 +44,8 @@
  *             standard plane the eye is most square to.  Plane (N) and Axis (X) drop a datum
  *             constrained to the selection, and Insert ▸ Plane… names the plane first; J
  *             projects two points, one in each of two views, onto one point in space
- *   solids    U extrude and Q revolve the region under a click; M union, Z cut and Y intersect
+ *   solids    U extrude and Q revolve the region under a click, ⇧W sweep it along a path and ⇧U
+ *             loft it to another; M union, Z cut and Y intersect
  *             take the body to change, then the bodies to change it with — the box shows the
  *             result before it is written — and a click back on the first (or Enter) writes it.
  *             ⇧F fillet and ⇧C chamfer the edges selected, or clicked — a face for every edge
@@ -117,6 +118,12 @@ const EDGES = 'click its edges — a chain of them, open or closed — or a face
   + 'write it.  ⌘-click for an edge behind another.  A concave edge is filled, a convex one cut.  ';
 const SOLID_TOOLS = [
   ['Extrude', 'extrude', 'u'], ['Revolve', 'revolve', 'q'],
+  ['Sweep', 'sweep', '⇧w', 'Sweep a section along a path: click inside the section, then the path — '
+    + 'a curve, or any line or arc of a run of them.  The section is drawn in a plane through an end '
+    + 'of the path.  With a body selected it joins it, or ⌥ cuts it.  '],
+  ['Loft', 'loft', '⇧u', 'Loft between two straight-sided sections: click inside the first near a '
+    + 'corner, then inside the second near the corner that joins it.  With a body selected it '
+    + 'joins it, or ⌥ cuts it.  '],
   ['Union', 'union', 'm', `Join bodies: ${BOOLEAN}`],
   ['Cut', 'cut', 'z', `Cut a body with others: ${BOOLEAN}`],
   ['Intersect', 'common', 'y', `Keep what bodies share (common): ${BOOLEAN}`],
@@ -324,15 +331,18 @@ function showScenarios(ss: Scenario[], measures: ScenarioAnswer[] = []): void {
   if (!answers.length && !words.length) { scenarioLine(''); return; }
   const held = answers.filter((a) => a.holds === true).length;
   const failed = answers.filter((a) => a.holds === false).length;
-  const unanswered = answers.filter((a) => a.holds === null).length;
+  // (one read, and nearer its bound than a file's own gaps can hide, is undecided)
+  const undecided = answers.filter((a) => a.holds === null && a.value !== null).length;
+  const unanswered = answers.filter((a) => a.holds === null && a.value === null).length;
   const said = [failed && `${failed} fail${failed === 1 ? 's' : ''}`,
+    undecided && `${undecided} undecided`,
     unanswered && `${unanswered} without an answer`,
     words.length && `${words.length} warning${words.length === 1 ? '' : 's'}`,
     held && `${held} hold${held === 1 ? 's' : ''}`].filter(Boolean).join(', ');
   const all = [...words, ...answers.map((a) => a.text)].join('\n');
   const label = !ss.length ? 'measures'
     : ss.length === 1 && !measures.length ? `scenario ${ss[0].name}` : 'scenarios';
-  const fails = failed + unanswered + words.length > 0;
+  const fails = failed + undecided + unanswered + words.length > 0;
   scenarioLine(`${label}: ${said}`, fails ? 'failed' : 'finished', all);
   if (!fails) scenarioTimer = window.setTimeout(() => scenarioLine(''), 5000);
 }

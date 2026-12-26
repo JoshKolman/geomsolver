@@ -56,6 +56,10 @@ pub enum CKind {
     /// (`extremal::Stop`): one more unknown and one more row inside the curve's solve, so it
     /// compiles no row of the drawing's (`Sketch::settle_variational`).
     CurveTouchesLine,
+    /// **The least of a number** (`least L`, §9.13, #74): no freedom of the drawing makes the
+    /// declared unknown it names smaller.  Its rows are the drawing's where it is met, linear and
+    /// exact there (`least::Settled`), none before; its kernel is built from them.
+    Least,
     ParallelDistance,
     EqualLength,
     PointOnLine,
@@ -256,6 +260,11 @@ pub enum CKind {
     /// drawing's branch, as a side of a line is `TangentCircleAt`'s.  What a corner round between
     /// a line and an arc, or two arcs, states at its arc's end.
     TangentCirclesAt,
+    /// **Two arcs run on into one another** at the end they share, `at` the first's `start` or
+    /// `end` there: what a chain's `k1 -> tangent k2` states.  A walk leaves one arc and enters
+    /// the next in the same direction, one row with one root (`tangent_arcs_at`), where
+    /// `TangentCirclesAt` holds at a cusp too.
+    TangentArcsAt,
     /// Two points are images of one point in space, each on the plane it is `in`: their
     /// coordinates along the fold line the two planes share agree (`plane::fold_line`).  One
     /// row over both points, with the fold line as constants: both planes fixed (where either
@@ -329,6 +338,17 @@ pub enum CKind {
     /// rows over the hidden points, `TangentCircleAt`'s and a chain joint's (`TangentArcLine`) in
     /// space.  What makes a straight between bends in two planes one link of a chain.
     TangentCircleAt3,
+    /// `TangentCircleAt` at a chain's joint, the walk running on from the line into the arc or
+    /// from the arc into the line (`runs_on`, 0.273): one root, where `TangentCircleAt` holds at a
+    /// cusp too.  What a joint's `TangentArcLine` or `TangentLineCircleAt` is lowered to where the
+    /// two are drawn in one plane, its contact named as the line's end: a chain walks a line from
+    /// `p1` to `p2`, so that end says which of the two is walked first and the joint is written
+    /// back as it was read (`syntax::print::operator_text`).
+    RunsOn,
+    /// `TangentCircleAt3` at a chain's joint, the walk running on from the line into the arc or
+    /// from the arc into the line (`runs_on3`): one root, where `TangentCircleAt3` holds at a
+    /// cusp too.
+    RunsOn3,
     /// A line touching a circle or an arc in space, at no point named: the line in the round's
     /// plane, both its ends, and as far from the centre as the radius, on the side `side:` names
     /// looking down the round's normal — `TangentLineCircle` where the line and the round are not
@@ -535,7 +555,7 @@ impl FamilyKernel {
 }
 
 /// Every concrete constraint type, in the order the registry lists them.
-pub const ALL_KINDS: [CKind; 104] = [
+pub const ALL_KINDS: [CKind; 108] = [
     CKind::Coincident,
     CKind::Distance,
     CKind::Midpoint,
@@ -613,6 +633,7 @@ pub const ALL_KINDS: [CKind; 104] = [
     CKind::SplineLength,
     CKind::CurveLength,
     CKind::Stationary,
+    CKind::Least,
     CKind::CurveTouchesLine,
     CKind::TangentCircleAt,
     CKind::PointAlongLine,
@@ -640,6 +661,9 @@ pub const ALL_KINDS: [CKind; 104] = [
     CKind::TangentLineCircle3,
     CKind::LineOnLine,
     CKind::LineOnLine3,
+    CKind::TangentArcsAt,
+    CKind::RunsOn3,
+    CKind::RunsOn,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -840,6 +864,7 @@ impl CKind {
             CKind::SplineLength => "SplineLength",
             CKind::CurveLength => "CurveLength",
             CKind::Stationary => "Stationary",
+            CKind::Least => "Least",
             CKind::CurveTouchesLine => "CurveTouchesLine",
             CKind::ParallelDistance => "ParallelDistance",
             CKind::EqualLength => "EqualLength",
@@ -863,6 +888,8 @@ impl CKind {
             CKind::PointAlongLine3 => "PointAlongLine3",
             CKind::PointAlongArc3 => "PointAlongArc3",
             CKind::TangentCircleAt3 => "TangentCircleAt3",
+            CKind::RunsOn => "RunsOn",
+            CKind::RunsOn3 => "RunsOn3",
             CKind::TangentLineCircle3 => "TangentLineCircle3",
             CKind::Ordinate => "Ordinate",
             CKind::Level => "Level",
@@ -871,6 +898,7 @@ impl CKind {
             CKind::CurveTangentLine => "CurveTangentLine",
             CKind::TangentCircleAt => "TangentCircleAt",
             CKind::TangentCirclesAt => "TangentCirclesAt",
+            CKind::TangentArcsAt => "TangentArcsAt",
             CKind::CurveCurvature => "CurveCurvature",
             CKind::PointOnEnvelope => "PointOnEnvelope",
             CKind::PointOnMeshing => "PointOnMeshing",
@@ -1030,6 +1058,7 @@ impl CKind {
             CKind::SplineLength => &[("spline", S::Spline), ("l", S::Length)],
             CKind::CurveLength => &[("curve", S::Curve), ("l", S::Length)],
             CKind::CurveTouchesLine => &[("curve", S::Curve), ("line", S::Line)],
+            CKind::Least => &[("of", S::Str)],
             CKind::Stationary => &[
                 ("curve", S::Curve),
                 ("weight", S::Float),
@@ -1056,7 +1085,7 @@ impl CKind {
             }
             // which side of the line the circle's centre is: the same two words a distance from
             // a line uses, and for the same reason — `side: -1` was a coin only a rendering could
-            // check (§9.2, issue #48 item 4)
+            // check (§9.2, issue #48 item 4); left out, either side touches and the start says
             CKind::TangentLineCircle | CKind::TangentLineCircle3 => {
                 &[("line", S::Line), ("circle", S::CircleOrArc), ("side", S::Str)]
             }
@@ -1070,6 +1099,7 @@ impl CKind {
             // Jacobian is rank-deficient at every solution, and the contact "swims" along the
             // line to first order — so the app states this instead whenever the tangency's
             // contact is a line end that is already on the circle.
+            CKind::TangentArcsAt => &[("arc", S::Arc), ("other", S::Arc), ("at", S::Str)],
             CKind::TangentLineCircleAt => {
                 &[("line", S::Line), ("circle", S::CircleOrArc), ("at", S::Str)]
             }
@@ -1095,6 +1125,7 @@ impl CKind {
                 ("on", S::Carrier), ("along", S::Direction), ("at", S::Point), ("d", S::Length),
                 ("t", S::Param), ("over", S::Str),
             ],
+            CKind::RunsOn | CKind::RunsOn3 => &[("line", S::Line), ("arc", S::Arc), ("at", S::Str)],
             CKind::TangentCircleAt | CKind::TangentCircleAt3 => {
                 &[("circle", S::CircleOrArc), ("line", S::Line), ("at", S::Point)]
             }
@@ -1394,14 +1425,16 @@ impl CKind {
             // the ordinate's zero; `horizontal` and `vertical` between points are the standard
             // library's words for two of its readings (§9.9)
             CKind::Level => ("level", Infix),
-            // touching: eight kinds, told apart by the pair and by `at:`
+            // touching: ten kinds, told apart by the pair and by `at:`
             CKind::TangentLineCircle
             | CKind::TangentLineCircleAt
             | CKind::TangentCircleCircle
             | CKind::TangentArcLine
             | CKind::SplineTangentLine
             | CKind::TangentCircleAt
+            | CKind::RunsOn
             | CKind::TangentCirclesAt
+            | CKind::TangentArcsAt
             => ("tangent", Infix),
             CKind::EqualLength | CKind::EqualRadius => ("equal", Infix),
             CKind::SplineCurvature => ("curvature", Infix),
@@ -1446,7 +1479,7 @@ impl CKind {
             CKind::EqualLength3 => ("equal", Infix),
             CKind::PointOnPlane => ("coincident", Infix),
             CKind::PointOnCircle3 => ("coincident", Infix),
-            CKind::TangentCircleAt3 | CKind::TangentLineCircle3 => ("tangent", Infix),
+            CKind::TangentCircleAt3 | CKind::RunsOn3 | CKind::TangentLineCircle3 => ("tangent", Infix),
             CKind::PointOnLine3 => ("coincident", Infix),
             CKind::LineOnLine | CKind::LineOnLine3 => ("coincident", Infix),
             CKind::Midpoint3 => ("midpoint", Infix),
@@ -1456,8 +1489,9 @@ impl CKind {
             | CKind::DragSeen
             | CKind::Lift
             | CKind::ChartLift
-            // an energy, which is a statement of its own
+            // an energy, which is a statement of its own, as a least is
             | CKind::Stationary
+            | CKind::Least
             // an axis's own algebra
             | CKind::AxisUnit
             | CKind::AxisFoot
@@ -1479,11 +1513,8 @@ impl CKind {
         match (self, i) {
             (CKind::DragTarget | CKind::DragSeen, 3) => Arg::Num(1.0),
             (CKind::TangentCircleCircle, 2) => Arg::Bool(true),
-            (CKind::TangentArcLine, 2) => Arg::Str("start".to_string()),
-            (CKind::TangentLineCircleAt, 2) => Arg::Str("p1".to_string()),
-            (CKind::TangentLineCircle | CKind::TangentLineCircle3, 2) => {
-                Arg::Str("left".to_string())
-            }
+            (CKind::TangentArcLine | CKind::TangentArcsAt, 2) => Arg::Str("start".to_string()),
+            (CKind::TangentLineCircleAt | CKind::RunsOn | CKind::RunsOn3, 2) => Arg::Str("p1".to_string()),
             (CKind::Rate, 4) | (CKind::RateDistance, 5) => Arg::Str("t".to_string()),
             (CKind::Rate, 5) => Arg::Str("parallel".to_string()),
             _ => match self.spec()[i].1 {
@@ -1504,8 +1535,8 @@ impl CKind {
     /// publishes the set, so a front end offers what the core accepts rather than restating it.
     pub fn words(self, i: usize) -> Option<&'static [&'static str]> {
         Some(match (self, i) {
-            (CKind::TangentArcLine, 2) => &["start", "end"][..],
-            (CKind::TangentLineCircleAt, 2) => &["p1", "p2"][..],
+            (CKind::TangentArcLine | CKind::TangentArcsAt, 2) => &["start", "end"][..],
+            (CKind::TangentLineCircleAt | CKind::RunsOn | CKind::RunsOn3, 2) => &["p1", "p2"][..],
             // the directions of `side_words`, and — for the run and the rise — the *axis* word
             // beside them, which says no sense: `along: u` is measured along the view's `u`,
             // signed from the first point to the second (§9.2).  `every_direction_is_a_word`
@@ -1607,8 +1638,7 @@ impl CKind {
         self.spec()[i].1.is_param()
             || matches!(
                 (self, i),
-                (CKind::TangentLineCircle | CKind::TangentLineCircle3, 2)
-                    | (CKind::TangentCircleCircle, 2)
+                (CKind::TangentLineCircle | CKind::TangentCircleCircle, 2)
                     | (CKind::Project | CKind::ProjectSolved, 2 | 3)
                     | (CKind::LineLine3, 3)
                     // the direction where a word names it, and the form always
@@ -1797,7 +1827,7 @@ impl CKind {
     /// spline length's control-point count) rather than registered: `Constraint::kernel_key`
     /// names it, and nothing may ask `kernel()` for it.
     pub fn built(self) -> bool {
-        matches!(self, CKind::SplineLength | CKind::Stationary | CKind::CurveTouchesLine
+        matches!(self, CKind::SplineLength | CKind::Stationary | CKind::CurveTouchesLine | CKind::Least
                        | CKind::CarriedPoint | CKind::CarriedPointIn
                        | CKind::RegularWithin | CKind::Rate | CKind::RateDistance)
             || self.interior()
@@ -1889,7 +1919,9 @@ impl CKind {
             // a rate held along a line is a tangency at the contact's point (#365)
             | CKind::Rate
             | CKind::TangentCircleAt
-            | CKind::TangentCirclesAt => true,
+            | CKind::RunsOn
+            | CKind::TangentCirclesAt
+            | CKind::TangentArcsAt => true,
             CKind::Coincident
             | CKind::Distance
             | CKind::Midpoint
@@ -1905,6 +1937,7 @@ impl CKind {
             | CKind::SplineLength
             | CKind::CurveLength
             | CKind::Stationary
+            | CKind::Least
             // a corner, not a tangency: the curve's own problem, no row of the drawing's
             | CKind::CurveTouchesLine
             | CKind::ParallelDistance
@@ -1973,6 +2006,7 @@ impl CKind {
             | CKind::PointOnPlane
             | CKind::PointOnCircle3
             | CKind::TangentCircleAt3
+            | CKind::RunsOn3
             | CKind::PointOnLine3
             | CKind::LineOnLine3
             | CKind::EqualLength3
@@ -2080,6 +2114,7 @@ impl CKind {
             }
             CKind::SplineLength => panic!("a spline length's kernel belongs to its spline's count"),
             CKind::Stationary => panic!("an energy's kernel belongs to its curve"),
+            CKind::Least => panic!("a least's kernel is its rows' (`least::kernel`)"),
             CKind::CurveTouchesLine => panic!("a touch is its curve's problem, and has no kernel"),
             CKind::CurveLength => K::Radius,
             CKind::Coincident => K::Coincident,
@@ -2113,6 +2148,7 @@ impl CKind {
             CKind::TangentCircleAt => K::TangentArcLine,
             // two rounds at a point named: the point, then each one's centre
             CKind::TangentCirclesAt => K::TangentCirclesAt,
+            CKind::TangentArcsAt => K::TangentArcsAt,
             CKind::Symmetric => K::Symmetric,
             CKind::PointOnSpline => K::PointOnSpline,
             CKind::SplineTangentLine => K::SplineTangentLine,
@@ -2122,6 +2158,8 @@ impl CKind {
             CKind::PointAlongLine3 => K::PointAlongLine3,
             CKind::PointAlongArc3 => K::PointAlongArc3,
             CKind::TangentCircleAt3 => K::TangentCircleAt3,
+            CKind::RunsOn => K::RunsOn,
+            CKind::RunsOn3 => K::RunsOn3,
             CKind::TangentLineCircle3 => K::TangentLineCircle3,
             // an ordinate's kernel is its form's (`Constraint::kernel`); the kind's own is the run,
             // and a level's the line kernel that reads a pair of points' heights alike
@@ -2179,15 +2217,20 @@ impl CKind {
     /// the build here, and `every_dimension_can_be_written_free` checks the arm is the right
     /// one.  Everything that states no number says `None`, and can never be asked.
     /// The kernel for this type when the statement names **no side**: the magnitude form, whose
-    /// solution set is both sides and whose branch the seed picks (issue #48, item 4).  `None`
-    /// for every type that has no side to name — asked only through `side_slot`, so a type
-    /// without one is never asked.
+    /// solution set is both sides and whose branch the seed picks (issue #48, item 4).  A distance
+    /// between two points has no side to name and is a magnitude too: stated it is squared, and
+    /// found it is the length itself, which no negative number meets.  A tangency's number is its
+    /// circle's radius ([0.361]).  `None` for the rest.
     pub fn magnitude_kernel(self, free: bool) -> Option<K> {
         Some(match (self, free) {
             (CKind::PointLineDistance, false) => K::PointLineMagnitude,
             (CKind::PointLineDistance, true) => K::PointLineMagnitudeFree,
             (CKind::ParallelDistance, false) => K::ParallelMagnitude,
             (CKind::ParallelDistance, true) => K::ParallelMagnitudeFree,
+            (CKind::Distance, true) => K::DistanceFound,
+            (CKind::Distance3, true) => K::Distance3Found,
+            (CKind::TangentLineCircle, _) => K::TangentLineCircleMagnitude,
+            (CKind::TangentLineCircle3, _) => K::TangentLineCircle3Magnitude,
             _ => return None,
         })
     }
@@ -2211,7 +2254,7 @@ impl CKind {
             CKind::LineFraction => K::LineFractionFree,
             CKind::ArcFraction => K::ArcFractionFree,
             CKind::CurvePlace => K::CurvePlaceFree,
-            CKind::Stationary | CKind::CurveTouchesLine => return None,
+            CKind::Stationary | CKind::CurveTouchesLine | CKind::Least => return None,
             CKind::ParallelDistance => K::ParallelDistanceFree,
             CKind::PointLineDistance => K::PointLineDistanceFree,
             CKind::AnnularDistance => K::AnnularDistanceFree,
@@ -2251,7 +2294,9 @@ impl CKind {
             | CKind::SplineTangentLine
             | CKind::SplineCurvature
             | CKind::TangentCircleAt
+            | CKind::RunsOn
             | CKind::TangentCirclesAt
+            | CKind::TangentArcsAt
             | CKind::PointOnEnvelope
             | CKind::PointOnMeshing
             // nor a point a motion carries (#326), nor a rate: its free twin is its source's own
@@ -2290,6 +2335,7 @@ impl CKind {
             | CKind::PointOnPlane
             | CKind::PointOnCircle3
             | CKind::TangentCircleAt3
+            | CKind::RunsOn3
             | CKind::TangentLineCircle3
             | CKind::PointOnLine3
             | CKind::LineOnLine3
@@ -2337,6 +2383,7 @@ impl CKind {
                 | CKind::PointOnPlane
                 | CKind::PointOnCircle3
                 | CKind::TangentCircleAt3
+                | CKind::RunsOn3
                 | CKind::TangentLineCircle3
                 | CKind::ProjectSolved
                 | CKind::PointOnLine3
@@ -2398,7 +2445,7 @@ const ATTITUDE_TWINS: [(CKind, CKind); 1] = [(CKind::ProjectSolved, CKind::Proje
 
 // Object file schema.
 crate::choice!(CKind { Coincident, Distance, Midpoint, DragTarget, DragSeen, Horizontal, Vertical, Parallel,
-    Perpendicular, Angle, EqualAngle, ArcLength, SplineLength, CurveLength, Stationary, CurveTouchesLine,
+    Perpendicular, Angle, EqualAngle, ArcLength, SplineLength, CurveLength, Stationary, CurveTouchesLine, Least,
     ParallelDistance, EqualLength, PointOnLine, PointLineDistance, PointOnCircle, Radius, EqualRadius,
     AnnularDistance, TangentLineCircle, TangentCircleCircle, TangentArcLine, TangentLineCircleAt, Symmetric,
     PointOnSpline, SplineTangentLine, SplineCurvature, PointAlongLine, PointAlongArc, Ordinate, Level,
@@ -2406,9 +2453,11 @@ crate::choice!(CKind { Coincident, Distance, Midpoint, DragTarget, DragSeen, Hor
     RateDistance, CarriedPoint, CarriedPointIn, DevelopedLength, PlaneTangentLine, PlaneTangentRound,
     PlaneSupportsCorner, LineFraction, ArcFraction, CurvePlace, PointOnTurnedLine, PointOnTurnedRound, RegularWithin, Deflection,
     Integral, PointOnTraced, TangentCircleAt,
-    TangentCirclesAt, Project, Lift, ChartLift, Coincident3, Distance3, PointLine3, LineLine3, Angle3,
+    TangentCirclesAt, TangentArcsAt, Project, Lift, ChartLift, Coincident3, Distance3, PointLine3,
+    LineLine3, Angle3,
     Perpendicular3, Parallel3, AngleAbout, PerpendicularAbout, PointOnPlane, PointOnCircle3, PointOnLine3,
-    EqualLength3, PointAlongLine3, PointAlongArc3, TangentCircleAt3, TangentLineCircle3, LineOnPlane,
+    EqualLength3, PointAlongLine3, PointAlongArc3, TangentCircleAt3, RunsOn, RunsOn3, TangentLineCircle3,
+    LineOnPlane,
     Midpoint3, Symmetric3, ProjectSolved, AxisOnPlane, AxisCoincident, AxisParallelPlane, AxisPerpendicularPlane,
     LinePerpendicularPlane, PlaneParallel, PlaneDistance, AxisUnit, AxisFoot, PlaneAxis, PointOnAxis,
     PointAxisDistance,
