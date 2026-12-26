@@ -146,9 +146,10 @@ diagnosed, and the report says where it stands.
                         core's, or occt as --kernel says, where the build has it), its exact build
                         held to the tolerance, a body with swept cuts included, refused where it is
                         not built; mesh writes the solid as the workspace draws it, a body read by
-                        its material field from the field, said so; refine meshes the material
-                        field by the core's Delaunay refinement, checked by the field-agreement
-                        probe
+                        its material field from the field, said so, and promises no tolerance (none
+                        is measured, and --tolerance does not hold it); refine meshes the
+                        material field by the core's Delaunay refinement, checked by the
+                        field-agreement probe
     --gltf PATH         write a solid as binary glTF: every face a named node
     --png PATH          draw what the workspace shows as a PNG (a part file: its preview), each
                         object shaded in its instance's colour, depth-buffered, with its creases
@@ -1246,6 +1247,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                     println!("  {}: {}", v.name(),
                              io::describe_with(c, e.map.word_of(c.id), &|r| e.map.said(r)));
                 }
+            }
+            // what each `least` came to (§9.13, #74)
+            for s in &d.leasts {
+                println!("  {}", gcs_core::report::least_text(&sk, s, &|r| e.map.said(r)));
             }
             // the claims about solids, in the core's own words: what was asked, what was
             // measured, and — for one the faceting cannot decide — that it could not
