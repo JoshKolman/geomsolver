@@ -576,7 +576,8 @@ curve has its Jacobian in the profile's columns against central differences; and
   lines `#srun ∥ l`, `#sdrop ⟂ l`): `C'' · T = 0`, the least bending the tangent leaves.  Each
   statement is the declaration's (its id and span), the helpers private construction.  An axis
   given as the tangent of a spline in a plane states one row more than it needs (a line in space
-  parallel to it), consistent and harmless.  `tests/sections.rs` holds the control points to those
+  parallel to it), consistent and harmless.  One named line is the chain of itself alone ([0.388],
+  `Walk::names_line`; `sections::a_spline_runs_through_one_line`).  `tests/sections.rs` holds the control points to those
   the conditions themselves give (`C'' = 0`; `C' ∥ T`, `C'' · T = 0`), solved apart.
 - **A spline over curves is a sheet** ([0.235], `flatten::sheets`): a spline whose items name
   splines is set aside (`Walk::sheet_aside`, `Aside::sheets`: one item a spline walked or a

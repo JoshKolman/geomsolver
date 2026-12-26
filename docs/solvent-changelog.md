@@ -4,6 +4,11 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.388] A spline runs through one line.** `k := spline(through: l, start: u, end: v)`, l a named
+line, is the cubic between its two ends, along `u` at the first and `v` at the last, and straight out
+of an end given neither: a chain of one link, which could not be written and was refused ("`l` is
+not one"). In a plane and in space alike. No spelling changes.
+
 **[0.376] A marched body's drawn points may tie its moved ones** (#1637). A body traced over two
 formals was refused, E103, where the relations held one of its points by more than would place it.
 Such a point now moves with the ones it is held to: a contact kept on a surface by a normal drawn at
