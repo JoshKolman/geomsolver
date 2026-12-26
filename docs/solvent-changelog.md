@@ -11,6 +11,16 @@ E103, saying to write the law inside `Station` or to name the station, `st := St
 sweep `st.sec`, which built what was meant and still does. A traced call that reads the number it
 runs, where the document has another of the name, is refused alike.
 
+**[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
+punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or
+with `down: 1` down, and `std.sheet.Gusset(one.body, one, at: p, depth: 8mm, width: 8mm, punch: 1mm,
+die: 1mm, of: steel)` a rib across the inside of the bend `one`, at `p` of its fold, `depth` measured
+from the sharp inside corner square to its sloping face. `body` is all of the blank with it pressed
+in, and with `bent: 0` the blank as it is. The sheet keeps its own thickness. Each claims what it
+needs: whole sheet all round it, and numbers that can be pressed. A bead is straight and on flat
+sheet; one that turns, crosses another or runs through a bend is not in the library yet. No syntax
+is added.
+
 **[0.388] A spline runs through one line.** `k := spline(through: l, start: u, end: v)`, l a named
 line, is the cubic between its two ends, along `u` at the first and `v` at the last, and straight out
 of an end given neither: a chain of one link, which could not be written and was refused ("`l` is

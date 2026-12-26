@@ -1357,7 +1357,7 @@ use std.place (horizontal, vertical)   // and import those two words bare
 | `std.sets` | `Sphere`, `Cylinder`, `Cone`, `ConeThrough`, `HalfSpace`, `Offset` (1.13); the word `on_sphere` |
 | `std.rounds` | the words `round`, `chamfer`, `shell`; `Rounded`, `Chamfered`, `Grown` and the sets the words make (1.14) |
 | `std.panels` | `Developable`, `Development` (1.14) |
-| `std.sheet` | a part cut flat and bent along lines: `Stock`, `Bend`, `Carried` (1.14) |
+| `std.sheet` | a part cut flat and bent along lines: `Stock`, `Bend`, `Carried`; ribs pressed into it: `Bead`, `Gusset` (1.14) |
 | `std.solids` | `Prism`, `Between`, `Drafted`, `Revolution`, `Through`, `Countersink`: solids as sets (1.14) |
 | `std.stations` | `On`, `OnArc`, `OnSpline`, `Helix`, `OnHelix`, `Minimal`, `Frenet`, `Along`, `AlongFrenet`, `Across`, `Ruled`, `Apex`, `Affine`, `Similar`, `Twisted`; the words `scaled`, `scaled_radius` (1.14) |
 | `std.curves` | curves known by how they run: `Bending`, by its curvature along its length; `Towed`, a point on a bar whose other end follows a path (1.10) |
@@ -3272,8 +3272,30 @@ one.far_corner distance(25mm, along: one.out) p2                // the right one
   180°, `r` not negative, `down` 0 or 1, and `k` from 0 to 1.
 - **Not built yet:** a hole through a bend, and a hem closed flat, `r: 0mm` (E080).
 
+**Ribs pressed into the sheet** (0.389) stiffen it. The sheet keeps its thickness, so there is no exact
+flat pattern: with `bent: 0` the rib adds nothing, and its line or point shows where it goes.
+
+```sv part
+bead := std.sheet.Bead(blank, rib, depth: 2mm, punch: 2mm, die: 2mm, of: steel)
+gusset := std.sheet.Gusset(one.body, one, at: mid, depth: 8mm, width: 8mm,
+                           punch: 1mm, die: 1mm, of: steel)
+```
+
+- **A bead** follows `rib`, a line on the blank's upper face between the centres of its two rounded
+  ends. It stands `depth` over the face, up, or with `down: 1` down. `punch` is the radius inside its
+  crest and `die` the one at its foot; `depth` is at most `punch + die + of.t`.
+- **A gusset** goes across the inside of the bend `one`, at the point `at` of its fold. `depth` is from
+  the sharp corner the two inside faces would meet in, square to the sloping face, and `width` is that
+  face's. `side: 10deg` leans its sides out. `punch` is the radius inside its long edges, and `die` the
+  one at its foot, at most 0.9 of the bend's `r`.
+- **What is refused** is a claim that fails: sheet that does not reach all round the rib
+  (`volume(…) missing`, `volume(…) off_sheet`), and numbers that cannot be pressed.
+- **Not built yet:** a bead that turns, crosses another or runs through a bend. A gusset's hole in the
+  back is left with a sharp rim.
+
 `rust/examples/sheet/` has a bracket, a hook that curls under itself, a step and a hem, a tongue between reliefs, and a half plate
-with a flange, an ear and a tab in a window, mirrored: `tab.body mirrored(side)`.
+with a flange, an ear and a tab in a window, mirrored: `tab.body mirrored(side)`; and a bead and a
+gusset.
 
 #### Materials
 
