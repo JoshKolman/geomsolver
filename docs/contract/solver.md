@@ -264,10 +264,14 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   shortest way, which back along a motion that bends more than it runs is home, so Bennett's
   linkage and two contacts sliding along one dip read `DOF 0`.  The unknown the motion moves most
   is held where it stepped, one way and the other, and the rest solved from where it stood; solved
-  to `SCREEN_SOLVED`, the bar the screen itself asks of the drawing, the motion is a freedom.  The
+  to `SCREEN_SOLVED`, the bar the screen itself asks of the drawing, the motion is a freedom.
+  **What is counted is the ways apart the drawing was found to go**, not the columns that went: the
+  null space is cut any way between what is blocked and what is real, so a column is some of each,
+  and judged one by one a point rigid between two bars laid straight, another swinging about it,
+  read a freedom too many (`tests/diagnose.rs`, `a_motion_held_where_it_cannot_go_is_blocked`).  The
   march asks the same (`witness::blocked`): a drawing rigid only by a double root is told so, and
-  not of a freedom the diagnosis says it has not (`tests/diagnose.rs`,
-  `a_motion_that_settles_home_is_still_a_motion`; `continuation.rs`,
+  not of a freedom the diagnosis says it has not
+  (`a_motion_that_settles_home_is_still_a_motion`; `continuation.rs`,
   `a_double_root_is_no_freedom_to_the_march`).
 - **A conflict of a figure's own rows is a conflict** (#1723, `Diagnosis::undrawable`).  An
   intrinsic row is no statement, so the conflict set never names one; where the set the search

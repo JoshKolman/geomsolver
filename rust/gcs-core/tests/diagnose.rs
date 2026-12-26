@@ -1072,3 +1072,36 @@ fn a_motion_that_settles_home_is_still_a_motion() {
     let (_, d) = told(gcs_core::examples::source("belt_tangency").unwrap());
     assert_eq!((d.dof, d.shaky), (0, 2), "{}", gcs_core::diagnose::summary(&d));
 }
+
+/// **What is truly blocked stays blocked** (#1723), with the step held: a point between two bars
+/// laid straight, whose own sideways motion is the held one and cannot be; and the same with a
+/// point swinging about it, a second about that, and one loose: the null space is cut any way
+/// between the one motion blocked and the real ones, so no column of it is either.  At every scale
+/// and turn the count is the same.
+#[test]
+fn a_motion_held_where_it_cannot_go_is_blocked() {
+    for (span, deg) in [(10.0, 0.0f64), (10.0, 45.0), (10.0, 62.0), (250.0, 30.0)] {
+        let (c, s) = (span * deg.to_radians().cos(), span * deg.to_radians().sin());
+        let bars = format!("unit mm\nuse std\nin std.front {{\n  a := fix((0, 0)) point\n  \
+                            b := fix(({}, {})) point\n  m := point hint(({c}, {s}))\n  \
+                            a distance({span}) m\n  b distance({span}) m\n", 2.0 * c, 2.0 * s);
+        let (_, d) = told(&format!("{bars}}}\n"));
+        assert_eq!((d.dof, d.shaky), (0, 1), "{span} {deg}: {}", gcs_core::diagnose::summary(&d));
+        for turn in [20.0f64, 90.0, 155.0] {
+            let off = |(x, y): (f64, f64), r: f64, deg: f64| {
+                (x + r * deg.to_radians().cos(), y + r * deg.to_radians().sin())
+            };
+            let q = off((c, s), 0.5 * span, turn);
+            let w = off(q, 0.4 * span, turn + 50.0);
+            let one = format!("  q := point hint(({}, {}))\n  m distance({}) q\n", q.0, q.1, 0.5 * span);
+            let two = format!("{one}  w := point hint(({}, {}))\n  q distance({}) w\n",
+                              w.0, w.1, 0.4 * span);
+            let loose = format!("{two}  f := point hint(({}, {}))\n", w.1, w.0);
+            for (dof, more) in [(1, &one), (2, &two), (4, &loose)] {
+                let (_, d) = told(&format!("{bars}{more}}}\n"));
+                assert_eq!((d.dof, d.shaky), (dof, 1), "{span} {deg} {turn}: {}",
+                           gcs_core::diagnose::summary(&d));
+            }
+        }
+    }
+}
