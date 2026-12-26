@@ -640,6 +640,18 @@ close into whole discs (`brep::a_disc_sliced_through_its_axis_patterned_is_the_d
 shares seam points by index. Full verification reads our STEP back by OCCT and measures it by
 `props` (1e-5; OCCT's volume held only to 1e-4).
 
+## A sector is patterned with no seam of its blank's across it
+
+**Gate:** `sectors_leaned::a_sector_that_leans_across_its_blanks_seam_is_patterned`.
+
+**A sector is patterned with no seam of its blank's across it** (`pattern`'s `unseamed`): a tube's wall
+starts along a line, and a sector cut from the tube is parted along it wherever it falls. The pieces of one
+named face of revolution about the axis, met along an edge between them, are made one before the sides are
+matched, their pcurves on one branch of `u`, and the edges the seam cut are whole again
+(`boolean::rejoined`). A sector leaned across the seam meets it at one height on its near side and at
+another on its far one: left in, neither crossing had a partner, and the body was refused. A face that closes
+round the axis keeps its seam, whose two sides are a period apart.
+
 ## Pieces across a side that are no pieces of one surface the turn keeps stay two faces, along a kept edge
 
 **Gate:** `swept_generated::the_helicon_face_gear_is_hobbed_whole_by_its_worm`.
@@ -652,9 +664,12 @@ along copy k + 1's near edge: the near edge is emitted in every copy, and copy k
 that edge, its pcurve the far use's own ends inverted onto the piece's surface (`Pcurve::Inverse`).
 Before, the pattern refused a side so crossed.
 
-## A face family is built in bands between its creases
+## A face family is built in bands, cut at its creases and where its motion changes
 
-**Gate:** in the solver's suite `loft_examples::the_bottle_is_its_frusta_and_its_rails_integral`,
+**Gate:** `family_chain::a_round_pipes_links_are_cylinders_and_tori`,
+`family_chain::a_box_pipes_flat_walls_stay_whole`,
+`family_chain::a_spline_link_among_lines_is_alone_on_its_sheets`,
+`family_chain::a_smooth_path_is_one_band`; in the solver's suite `loft_examples::the_bottle_is_its_frusta_and_its_rails_integral`,
 `laws::a_law_in_pieces_is_one_expression`.
 
 **Creases** (#243 L7, `creases`): a joint of the pieces at which some wall's `S_s` turns, read from
@@ -664,8 +679,18 @@ solid is built in **bands** between them (`Band`, `Stations::band`/`Sheet::band`
 of the band alone), each wall a face a band under its one name, each band's rims edges shared with
 the next, rails a band at a time; the caps and the vanished ends as before, and each band's walls
 lowered on their own (a ruled bottle's two cones).  A joint within `CREASE_GAP` of another or of an
-end is none: the pieces closing in on a law's kink (`max`) stay in their face. A family in bands is
-never carried rigidly.
+end is none: the pieces closing in on a law's kink (`max`) stay in their face.
+
+**Joints** (`joints`): a section carried along lines and arcs that meet tangent has no crease there,
+yet each link is a rigid motion of its own.  The pieces are gathered into runs, each the longest one
+motion carries (`carried`), and the family is cut where a run begins or ends too — unless the piece
+beside the run strays from its motion by less than `JOINT` times what passes for none, which is a
+path bending smoothly in short pieces and no joint.  Links of one motion (two lines on one line) are
+one run.  **Each band is carried rigidly or not on its own** (`carried`, geometry.md): a pipe's
+straights are cylinders and its bends tori, and a spline among them is the only link on its sheets.
+**A wall that is one plane, cylinder, cone or torus over every band is one face** (a square pipe's
+top), its rails still an edge a band; where such a wall does not stand on that surface after all,
+it is a face a band as any other.
 
 ## A curve closing with no corner is drafted as the blend of its exact parallels, nothing fitted
 

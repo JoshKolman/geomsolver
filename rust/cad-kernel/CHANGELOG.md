@@ -128,6 +128,117 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   lay between the two: at most a sliver as wide as the file left the looser
   edge off its faces, along the edge (0.002 of 2 mm³ at 0.01 mm off, 0.044 at
   0.2 mm). They are two now.
+- A tool carried a hair off a wall is proven clear of it along its whole path
+  at once, however long and near the wall is.
+- A body whose edges a file left off their faces is cut across them: the
+  cut's lines end where the edge itself crosses, from as far as the edge was
+  measured off, and the pieces of a face cut there are held to add up to it.
+  A cut nearly along such an edge (a sine under 0.1) is refused by name.
+- A traced sheet whose envelope passes the blank in more than one patch
+  is given a sheet over each (`Fitted::patches`), laid by station and
+  instant, where the cut was refused: a ring rolled past a post cuts its
+  groove by one, and leaves the piece above it by another.
+- A plane touching a cylinder and leaning a hair off its axis touches it
+  along one line: their ellipse, some 1e11 long, was kept as a cut edge
+  beside the real one, and the cut refused.
+- A plane a hair off square to a cylinder's axis meets it in a circle, not
+  an ellipse of two equal half axes: such a rim's round is a torus again.
+- The nearest point of a cone, torus, revolution, extrusion or blend under
+  an affine map that is no similarity, and of such a map's image of an edge
+  with no closed form, is the nearest there is, to 1e-10 of its size: one
+  point in seven was given another, up to three times the solid's size
+  farther. A point off such a surface takes longer to read, tenths of a
+  millisecond where it took hundredths; one on it takes what it did.
+- An assembly read from STEP (`step_read::assembly`) stands every component
+  where the file does: a placement whose two axes are written the other way
+  round stood its part at the inverse place, one with no transformation
+  stood it twice, and a component of no solid was dropped without a word.
+  A placement written from the assembly to the part, and a shape mapped
+  more than once, are read; a component whose product has no shape in the
+  file, or that is stated by its quantity, is refused by name.
+- A tapered worm's thread swept part of a turn is built where a cut leaves
+  the face it meets between two of its points, and where a sliver of a wall
+  is buried by less than the tolerance: 3.1 radians, and the radian from 0.3,
+  were refused.
+- An edge on a plane two solids share crosses a face ending on that plane at
+  the face's rim, however far off the plane the edge was itself measured: a
+  groove's floor passed a pocket's upright edge by where that stood a
+  micrometre off the wall both were drawn on, and the cut was refused.
+- An edge whose ball touches past the end of a seam the edge crosses (a wall
+  and its corner's round, cut flat just short of the round of their rim) is
+  rounded, the ball rolled along the whole smooth edge on the faces it
+  touches: it was refused as larger than the wall can hold.
+- `Kind::Impossible`: a refusal that shows no such shape exists, said today of
+  a round whose ball is wider than its wall; one this kernel could not finish
+  is `Failed` still. **Breaking:** `Kind` and `KernelError` are
+  `#[non_exhaustive]`: a match on a kind needs an arm for the rest, a pattern
+  over an error's fields a `..`, and an error is made by `KernelError::new`.
+- `fillet::sheet_run` answers of a side in pieces of one surface too (a drum of
+  two flush lengths), not only of a sheet cut into faces: a caller that names
+  one piece is told the run built goes on along the others.
+- `taken_out` takes rounds out of a solid and closes the hole by the faces
+  round them alone, each run on until it meets the next: what `deleted`,
+  which meets every face run on with the round it is tangent to, mostly
+  refuses. Nets are run on too, rational ones among them. What does not
+  close is refused by name, and so is a result that crosses itself, leaves
+  a face no area, meets something of the solid on the way, or is the round
+  again.
+- A section carried along lines and arcs that meet tangent, a bent pipe, is
+  built on the plane, cylinder or torus each link is: it was one fitted sheet
+  over all of them, so a pipe of five links wrote a STEP file of 26,163
+  points, now 35, and no ball rolled at its ends. A wall one plane over the
+  whole path is one face; a link along a spline is the only one still fitted.
+- An edge closing round a loop that touches one seam of a wall and crosses
+  another (a pin's foot, or a hole's mouth, just reaching a wall's rounded
+  corner and running over its rounded rim) is rounded: it was refused as larger
+  than the faces round it can hold.
+- **0.44.0 and before could silently cut a wrong body, or mesh or write one, where an edge comes
+  round with an even step along it.** An edge of 16 or 32 waves, its every sixteenth on one line, was
+  read as that line: a tool in the open beside a wave came back as material and passed
+  `Brep::check`, or the Boolean was refused. A curve its feature defines (`CurveDefinition`) was
+  meshed as one chord from four whole waves on; a pcurve of 16 whole waves was written to STEP as a
+  straight line. Each is held to its curve's own spans, points and turns now, and so is every place a
+  Boolean asks whether an edge lies on a face or along a meeting all the way.
+- `CurveDefinition::turning` (0 by default): how far a curve turns as its parameter runs one unit on.
+  A definition that comes round on itself answers it, or is read at even steps alone.
+- A tool of revolution swept with a tilt is built on `wasm32-unknown-unknown`
+  too: a timing line read the system's clock, which that target has none of,
+  and trapped the module.
+- A net's box across a knot several times over is measured by the spans it
+  covers, not by its knots: a box a hair wide across a quintic's joint was
+  bounded by both whole patches, and an edge's meeting with a wall halved
+  on one was refused ("its search could not settle a box").
+- `Distances`: how far a point stands from a solid, and where, proved to
+  within a slack whatever surfaces its walls lie on. A wall whose nearest
+  point is no closed form was read at the foot a walk ended at, not always
+  the nearest. `Feature` and `Nearest`, what it gives, are named at the root.
+- A body whose rim a file leaves open by a hair, and closes with an edge that
+  long, can be cut. The hair and the rim were taken for one edge, and every
+  Boolean of the body was refused, with a tool that touched nothing too (one
+  part, its rim 43 mm round and open by 1.6 nm).
+- A corner two solids place a micrometre or two apart on the same three
+  walls is one corner where the walls cross steeply, whether or not one is a
+  plane both share, and two edges between joined corners that run no farther
+  apart than those were are one: a groove's round end drawn tangent to a
+  pocket's side was refused at some turns.
+- A tapered worm whose flank's contact touches its crest edge within the
+  ring cuts its face gear: the contact is carried whole past the instant it
+  parts there, and handed over to its two halves where they stand apart. The
+  spiroid of 33 teeth was refused ("a piece of the contact within the blank's
+  reach is not followed over its life"), and so was one with a contact
+  closed on itself within the ring.
+- A line read against a B-spline sheet two of whose knots stand a rounding
+  apart is read: `Located`'s rays ran for ever on one.
+- A round beside a seam crossing its edge's footprint, on an edge that ends a
+  little short of that seam (a rib's foot by a wall's rounded corner), is built:
+  its piece was carried on past the seam to be cut off, and refused.
+- A Boolean no longer splits a body's edge at a corner of the same body that
+  stands clear of it, where a file left that corner loose by more than the
+  gap. The body was left touching itself along a line, and refused at export
+  after any Boolean, with a tool that touched nothing too.
+- A sector leaned across the line its blank's own wall starts at is patterned: its sides met that line
+  at two heights, and it was refused ("a vertex of the far side is … from every near one turned"). A
+  wall so parted inside a sector is one face of the whole, not a piece to each copy.
 
 ## [0.44.0] - 2026-12-26
 

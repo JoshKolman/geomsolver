@@ -38,7 +38,7 @@ pub(crate) const NEAR: f64 = 1e-3;
 /// How near its point a foot refined from a hint stands to be on the patch there
 /// (`Surface::inverse_near`: an edge's point on its face), as a part of the patch's own size.
 /// (Two points of a patch are one, and a foot nearer than another, by `tolerance` of that size.)
-const ON_PATCH: f64 = 1e-6;
+pub(super) const ON_PATCH: f64 = 1e-6;
 /// How near a foot stands to be on a sheet with no more of it searched, as a part of its size.
 const ON_SHEET: f64 = 1e-10;
 /// How near the nearest a sheet's foot is proved to stand (`net_search`, `proved`), as a part of the
@@ -415,7 +415,7 @@ fn nearest_held(b: &Arc<BSpline>,p: V) -> f64 {
 fn patch_side(p: V,uv: Uv,domain: [[f64;2];2],d1: &dyn Fn(Uv) -> (V,V,V)) -> (f64,V) { patch_side_at(p,uv,d1(uv),domain,d1) }
 
 /// `patch_side`, the patch's point and rates at the foot (`at`) read already.
-fn patch_side_at(p: V,uv: Uv,at: (V,V,V),[[u0,u1],[v0,v1]]: [[f64;2];2],d1: &dyn Fn(Uv) -> (V,V,V)) -> (f64,V) {
+pub(super) fn patch_side_at(p: V,uv: Uv,at: (V,V,V),[[u0,u1],[v0,v1]]: [[f64;2];2],d1: &dyn Fn(Uv) -> (V,V,V)) -> (f64,V) {
     let x = at.0;
     let middle = [(u0+u1)/2.,(v0+v1)/2.];
     // (a rate's rounding where it comes to nothing is no normal: as `offset_d1` reads it)
@@ -1266,6 +1266,25 @@ fn tube_foot(f: &Frame,c: &Curve,p: V) -> (Uv,f64,V) {
     ([u,wrap(up.datan2(across))],l,if l > 0. { scale(d,1./l) } else { n })
 }
 
+/// **The parameters a surface runs over**, where they are bounded: a ball's and a torus's angles, a
+/// surface of revolution's turn and its meridian's stretch, a blend's square, a B-spline's domain, a
+/// family's run and interval, an affine image's preimage's. `None` for an unbounded surface (a
+/// plane, a cylinder, a cone, an extrusion).
+pub fn domain(surface: &Surface) -> Option<[[f64;2];2]> {
+    use std::f64::consts::{FRAC_PI_2,TAU};
+    match surface {
+        Surface::Sphere(..) => Some([[0.,TAU],[-FRAC_PI_2,FRAC_PI_2]]),
+        Surface::Torus(..) => Some([[0.,TAU],[0.,TAU]]),
+        Surface::Revolution(_,c) => Some([[0.,TAU],curve_domain(c)?]),
+        Surface::Defined(_,d) => Some(d.domain()),
+        Surface::BSpline(_,n) => Some(n.domain()),
+        Surface::Affine(m) => domain(&m.of),
+        Surface::Offset(_,n,_) => Some(n.domain()),
+        Surface::Tube(_,c,_) => Some([curve_domain(c)?,[0.,TAU]]),
+        Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Extrusion(..) => None,
+    }
+}
+
 impl Surface {
     /// **The pipe of radius `r` about the plane curve `c`** (`Surface::Tube`), `c` in the plane of
     /// `f`: about a circle in that plane running counter-clockwise about `f.z` (its own frame's `z`
@@ -1440,7 +1459,7 @@ impl Surface {
     #[doc(hidden)]
     pub fn foot_from(&self,p: V,hint: Uv) -> Option<Uv> {
         match self { Surface::BSpline(_,n) => net_newton(n,p,hint),Surface::Defined(_,d) => Some(d.newton(p,hint)),
-            Surface::Affine(m) => Some(m.foot(p,|| hint)),
+            Surface::Affine(m) => Some(m.foot_from(p,hint)),
             Surface::Offset(_,n,_) => continued_foot(n,p,hint),
             _ => Some(self.inverse_near(p,hint)) }
     }
@@ -1560,9 +1579,11 @@ impl Surface {
         }
     }
     /// The feet of `p` a face of the surface may hold, the nearest first: `inverse`, and on a cone or
-    /// a torus also its foot on the meridian across the axis (`across`), the nearest the face may
+    /// a torus also its foot on the meridian across the axis (`across`), on a cone's image that on its
+    /// other nappe, the nearest the face may
     /// hold where it is trimmed to the side of the axis the other is not.
     pub(crate) fn feet(&self,p: V) -> [Option<Uv>;2] {
+        if let Surface::Affine(m) = self { return m.feet(p) }
         let (Surface::Cone(..) | Surface::Torus(..)) = self else { return [Some(self.inverse(p)),None] };
         let [x,y,z] = self.frame().local(p);
         let (u,rho) = (if x == 0. && y == 0. { 0. } else { wrap(y.datan2(x)) },x.dhypot(y));
@@ -1618,7 +1639,7 @@ impl Surface {
         }
     }
     /// How hard a point is to invert onto the surface: 0 a plane's (exact), 1 an analytic one's
-    /// (a closed form; a sphere's or a cylinder's affine image too), 2 the swept and fitted ones'
+    /// (a closed form; a sphere's, a cylinder's or a cone's affine image too), 2 the swept and fitted ones'
     /// and any other image's (searched). Of two curves for one edge, the one a face on the harder
     /// surface was built on is kept (`sew`), so its pcurve stays as built.
     pub(crate) fn inversion(&self) -> u8 {
@@ -1897,7 +1918,8 @@ impl Surface {
         match self { Surface::BSpline(..) | Surface::Offset(..) => true,Surface::Defined(_,d) => d.sheet(),Surface::Affine(m) => m.of.sheet(),_ => false }
     }
     /// Whether `inverse` is the nearest point, not only a foot of the normal: the plane, the
-    /// cylinder, the cone, the sphere and the torus, and a sphere's or a cylinder's image.
+    /// cylinder, the cone, the sphere and the torus, and the image of a sphere, a cylinder or a cone.
+    /// (Any other image's is too, searched for: `affine::Mapped::inverse`; this says the closed forms.)
     pub fn nearest_foot(&self) -> bool {
         match self {
             Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Sphere(..) | Surface::Torus(..) => true,
@@ -2513,6 +2535,50 @@ impl Curve {
             Curve::Affine(m) => m.point(t),
             Curve::Defined(d) => d.point(t),_ => self.d2(t).0 }
     }
+    /// **Its points strictly inside `[a, b]` that say how it runs there**, in order, each with its
+    /// parameter: what a chord of it is held to besides its own middle, for a curve whose waves come
+    /// round with an even step stands on one line at every such step. A spline's, at each of its spans'
+    /// ends and as many even steps between them as its degree; a trace's own points; and a curve that
+    /// turns as it runs (`CurveDefinition::turning`), at every eighth of a turn. None of a line, nor of a
+    /// circle or an ellipse, whose chord stands off it in its middle until it is a whole turn.
+    pub(crate) fn marks(&self,[a,b]: [f64;2]) -> Vec<(f64,V)> {
+        let read = |mut ts: Vec<f64>| -> Vec<(f64,V)> {
+            ts.retain(|&t| t > a && t < b);
+            ts.sort_by(f64::total_cmp); ts.dedup();
+            ts.into_iter().map(|t| (t,self.point(t))).collect()
+        };
+        match self {
+            Curve::Line {..} | Curve::Circle(..) | Curve::Ellipse(..) => Vec::new(),
+            Curve::Traced(c) => c.points_within([a,b]).into_iter().map(|(t,i)| (t,c.pts[i])).collect(),
+            Curve::Affine(m) => m.marks([a,b]),
+            Curve::BSpline(s) => {
+                let mut ends = vec![a];
+                ends.extend(s.breaks([a,b]).into_iter().filter(|&t| t > a && t < b));
+                ends.push(b);
+                read(ends.windows(2).flat_map(|w| (0..s.degree).map(move |k| w[0]+(w[1]-w[0])*k as f64/s.degree as f64)).collect())
+            }
+            Curve::Defined(_) => {
+                let n = (self.turning()*(b-a)/std::f64::consts::FRAC_PI_4).ceil().min(65536.) as usize;
+                read(self.breaks([a,b]).into_iter().chain((1..n).map(|k| a+(b-a)*k as f64/n as f64)).collect())
+            }
+        }
+    }
+    /// **Its points over `[a, b]` a claim about the whole stretch is read at** — that it lies on a face,
+    /// along another curve, about a point: at `n` even steps, a claim that fails failing there mostly,
+    /// and then at every mark (`marks`), read only where the claim holds at them all.
+    pub(crate) fn read_over(&self,[a,b]: [f64;2],n: usize) -> impl Iterator<Item = V> + '_ {
+        (0..=n).map(move |k| self.point(a+(b-a)*k as f64/n as f64))
+            .chain(std::iter::once(()).flat_map(move |()| self.marks([a.min(b),a.max(b)])).map(|m| m.1))
+    }
+    /// How far it turns as its parameter runs one unit on (`CurveDefinition::turning`).
+    pub(crate) fn turning(&self) -> f64 {
+        match self {
+            Curve::Circle(..) | Curve::Ellipse(..) => 1.,
+            Curve::Affine(m) => m.of.turning()/m.at[0].abs(),
+            Curve::Defined(d) => d.turning(),
+            _ => 0.,
+        }
+    }
     pub fn tangent(&self,t: f64) -> V { self.d1(t).1 }
     /// `C`, `C'`: `d2`'s, a B-spline's second derivative not read.
     pub fn d1(&self,t: f64) -> (V,V) {
@@ -2732,7 +2798,7 @@ pub(crate) fn ends_of(c: &Curve) -> Option<&super::nurbs::BSpline> {
 /// (`BSpline::run_on`): the extrusion of a spline that ends is the whole surface its tangent
 /// extension sweeps, as its signed distance (`swept_side`) reads it — so a ball carried past the
 /// face's end rolls on the same surface its pieces are written on.
-fn run_on(c: &Curve,t: f64) -> (V,V) {
+pub(super) fn run_on(c: &Curve,t: f64) -> (V,V) {
     if let Some([a,z]) = ends_of(c).map(|b| b.domain()) {
         let end = if t < a { a } else if t > z { z } else { return c.d1(t) };
         let (x,d) = c.d1(end);

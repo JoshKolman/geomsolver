@@ -441,7 +441,13 @@ there a point's distance from either face is its distance from the seam, so the 
   run ends on, glued to the run on that section (`Piece::Along`'s run, `Partner::Run`). The
   crossing may lie past the end the run is carried from — then the piece beyond starts there,
   beyond that end's planes, which cut it, and there is no run — but not past the end the touch goes
-  on past, within the stretch carried past it (refused). The seam is read once
+  on past, within the stretch carried past it (refused). Where the edge's own line meets the seam
+  within that carry (#1656: a rib whose end stands half a millimetre short of its wall's rounded
+  corner), the piece is carried a quarter as far, and so on (`spill::round_beyond`), while its caps
+  lie past the planes that cut it; an edge ending nearer the seam than its section leans over the end
+  is refused by name ("comes back short of the seam"). Gates:
+  `seam_aslant::a_round_whose_edge_ends_a_little_short_of_a_seam_is_built`,
+  `seam_aslant::a_round_whose_section_leans_past_the_seam_is_refused_by_name`. The seam is read once
   (`piece::seam_beside`, its pieces one line, `seam_line`), and its crossing decides: at infinity
   — the line leaving the edge's section by no more over its length than a billionth of its place
   (`crosses_nowhere`) — the seam is along the edge, as above; where the crossing lies short of
@@ -543,8 +549,11 @@ needs it to roll against) and the regions of one statement as one, as a static b
 on into the root's round as one fitted sheet) is a stretch of the kernel's run, which is along the whole
 sheet (`fillet::ring`): the run cut square to the edge at each end where the sheet goes on
 (`fillet::sheet_run` says where the sheet's own run ends; `piece::stretch`, `recipe::Whole`), as a run
-along one arc of a smooth chain ends at its seam. Stretches that are all of their run are it uncut
-(`assemble::creases`): a tooth space chamfered all round is one flat. Gate: `rounds_on_swept.rs`.
+along one arc of a smooth chain ends at its seam. So too an edge along one piece of a surface left in
+pieces, where its run is traced (a post out of a drum of two flush lengths, a leaning one on a plate
+of two blocks: `round_lowering::a_round_on_a_curved_side_in_pieces_is_the_round_on_it_whole`).
+Stretches that are all of their run are it uncut (`assemble::creases`): a tooth space chamfered all
+round is one flat. Gate: `rounds_on_swept.rs`.
 
 **Rounds built exactly: the lowering table** (#194, #183 L7, `solid::lowering`): a region over a
 body's faces is recognised by its terms' shapes (`recognised`: two or three `FaceSide`s alike, an
@@ -677,7 +686,13 @@ sliver to a union.  **A foot on a patch's rim that is no foot** — the surface'
 there, the point off the normal by ten tolerances — is past the patch, as a foot run on past the rim
 would be (`BodyFaces`' reading of a point beside a face).  The gate of all three is the whole band,
 its four walls' rims rounded against the section in four statements, its volume brep-bench's:
-`benchy::the_bands_rounded_rims_are_the_references`.  That refused too,
+`benchy::the_bands_rounded_rims_are_the_references`.  **That refused
+too, each run is rolled along itself alone** (`lowering::Rolls::Each`): the ball that touches the
+eaves' round past the end of the seams the rim crosses goes on round the whole roof (`apart::beyond`),
+which the arrangement refuses where the walls lean, and each run's own ball goes on over that round
+as well (`benchy::the_cabins_roof_is_rounded_beside_its_eaves`).  Last, so that a rim is one roll all
+round where it can be: some of its runs rolled so and some along themselves meet a hair off, forty
+faces more (`round_lowering::a_roofs_rim_beside_its_eaves_is_one_roll_round_it`).  And that refused,
 the first reading's refusal is said.  `rolled_on_seams::a_slanted_blocks_rim_rounded_round_its_loop_is_steiners`
 and `a_slanted_blocks_half_rim_rounded_to_its_cut_is_steiners` (each to Steiner's formula for the
 opening, 1e-7), `round_lowering::a_root_across_a_tangent_seam_is_rolled` (the boss off the seam,
@@ -1169,7 +1184,11 @@ none does, a hole a foot's union cuts in a casting's side, the nearest face's as
 the face the rim is to stands between the point and that patch (the point past its surface one way,
 the patch going off the rim the other), the nearest of the chain's faces that face bounds too whose
 foot lies on it — gone round so only where it bounds that face nearer the point than any face not of
-the chain does ([sets.md](sets.md): a clevis's bowed side bounds the eye 36 mm off) — and in that
+the chain does ([sets.md](sets.md): a clevis's bowed side bounds the eye 36 mm off), that face read
+with the pieces of its surface it goes on into (#880: a flange's rim round ends in a face of its own
+in the plane of the block's side, and stepped round alone it never led to the block's top, so
+0.12 mm stood in the field over the last millimetre of the block's own round,
+`rim_rounds::the_field_of_a_run_beside_a_turned_chain_is_the_round_to_its_end`) — and in that
 face's plane as a point just past it where the region holds its point outside it, just within where
 within (`nearest_face`'s `held`, from the region's own `in` and `not in` terms, `region::general`:
 the chain's reading there is its limit from the side the region holds the point on — that face's

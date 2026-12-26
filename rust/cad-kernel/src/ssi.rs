@@ -3380,7 +3380,13 @@ fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> {
         // (touching: by the gap, as for two cylinders)
         match plane2::chord(dist,r,plane2::Touch::Gap(tol.on_curve())) {
             plane2::Chord::Miss if along => return vec![],
-            plane2::Chord::Touch if along => return vec![Curve::Line {p:foot,d:c.z}],
+            // (a plane leaning a hair touches along the ruling as one along the axis does, where
+            // with its lean over the part it stands within that gap of it from end to end: the
+            // ellipse, a tight turn some 1e11 off, is nothing of the part's. Kept, it was a cut
+            // edge of both faces beside the one they do share, and #3DBenchy's roof, its side 3e-12
+            // off its rim's round's axis, was refused)
+            plane2::Chord::Touch if along || (dist.abs()-r).abs()+cos.abs()/across*tol.length()/part::PART <= tol.on_curve() =>
+                return vec![Curve::Line {p:foot,d:c.z}],
             // each line leaning as the plane does and round the cylinder as the chord's end goes:
             // the ellipse's tangent, off it by the square of what the plane leans over the part,
             // which `tol` says the size of (`geom::tolerance`)
@@ -3398,7 +3404,16 @@ fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> {
     }
     let centre = add(c.o,scale(c.z,(h-dot(n,c.o))/cos));
     let minor = cross(c.z,n);
-    if norm(minor) <= part::LENGTH_NOUGHT { return vec![Curve::Circle(Frame::new(centre,c.z,c.x),r)] }
+    let sine = norm(minor);
+    if sine <= part::LENGTH_NOUGHT { return vec![Curve::Circle(Frame::new(centre,c.z,c.x),r)] }
+    // (its half axes `r` and `r/cos` one number, apart by half the sine's square of `r`, under what
+    // a double holds `r` to: a circle, in the plane, and off the cylinder by no more than that. Read
+    // as an ellipse, a rim a solve left 1e-11 off square had its round rolled as a canal, fitted,
+    // where it is a torus: #3DBenchy's bow, refused)
+    if 0.5*sine*sine <= f64::EPSILON {
+        let z = scale(n,cos.signum());
+        return vec![Curve::Circle(Frame::new(centre,z,unit(sub(c.x,scale(z,dot(c.x,z))))),r)]
+    }
     let minor = unit(minor);
     let major = cross(minor,n);
     vec![Curve::Ellipse(Frame::new(centre,cross(major,minor),major),r/cos.abs(),r)]
@@ -3463,6 +3478,20 @@ fn off_both(a: &Surface,b: &Surface,p: V) -> f64 { a.implicit(p).abs().max(b.imp
 /// within `tol` of both may be `tol / sin θ` off their meeting, and where they touch their meeting
 /// has a singular point): refused, not traced (one degree).
 pub(crate) const SHALLOW: f64 = 0.0175;
+
+/// **Whether `p` and `q`, near each other and each on the three surfaces, are one point of theirs**: the
+/// three turn the same way round at both. A line may cross a round wall twice however near, in and out: the
+/// three turn opposite ways there, and the points are two. `None` where at either the three all but share a
+/// tangent (`SHALLOW`), two of them nearly tangent among those: being on all three says little of where, then.
+pub fn cross_once(three: [&Surface;3],p: V,q: V) -> Option<bool> {
+    use crate::util::space::{cross,dot,normalised};
+    let turn = |x: V| {
+        let n = three.map(|s| normalised(s.gradient(x)));
+        let t = dot(cross(n[0]?,n[1]?),n[2]?);
+        (t.abs() >= SHALLOW).then_some(t > 0.)
+    };
+    Some(turn(p)? == turn(q)?)
+}
 
 /// The cosine within which a march runs the way a touch's branch does: `dot > BRANCH_LEAN`.
 pub(crate) const BRANCH_LEAN: f64 = 0.9;

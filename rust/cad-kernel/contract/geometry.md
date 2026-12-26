@@ -7,6 +7,22 @@ names the tests that hold it, by module and name — in this crate's `tests/` un
 solver's suite, which is geomsolver's `rust/gcs-core/tests`. An issue number (#n) says where a rule
 came from; what a case read before the rule held is in [history.md](history.md).
 
+## Even steps along a curve are no evidence of how it runs
+
+**Gate:** `waves::a_tool_beside_a_wavy_wall_is_cut_as_the_wall_stands`,
+`waves::a_wavy_edge_is_meshed_as_it_runs`, `waves::a_wavy_rim_is_written_as_it_runs`.
+
+**Even steps along a curve are no evidence of how it runs**: a rim of sixteen waves stands on one line at
+its every sixteenth, and one of sixty-four too. Whether a chord follows a curve is asked at the curve's own
+**marks** besides (`Curve::marks`): each of a spline's spans' ends and as many places evenly between them as
+its degree, a trace's own points, and every eighth of a turn of a curve that turns as it runs
+(`CurveDefinition::turning`, which a definition that comes round answers) — a line has none, nor a circle or
+an ellipse, whose chord stands off it in its middle until it is a whole turn. What asks it: a face's outline
+(`query::Outline`), an edge's mesh (`mesh::edge_params`), and a pcurve's fit (`step`'s). A claim about the
+whole of a stretch — that an edge lies on a face, or along a meeting, or that a curve never leaves a vertex
+— is read at even steps and then at every mark (`Curve::read_over`). A loop's area says which way it turns by `topo::green_area`, never by a polygon of fixed
+steps.
+
 ## An affine map carries a solid onto its image exactly
 
 **Gate:** `affine::a_kind_is_its_own_image_where_it_has_one`,
@@ -34,10 +50,9 @@ family's wall theirs.
 `affine::every_kind_of_face_maps_to_its_image`, `face_family::a_family_mapped_is_its_image`.
 
 **What is measure is measured in space; what is incidence is read in the preimage.** A wrapped
-surface's foot is the nearest point in space's own metric — exact for a sphere's or a cylinder's
-image (`Quadric`, its principal axes by `util::linalg::sym_eigen`, the foot by Eberly's bisection,
-`ellipsoid_foot`, `ellipse_foot`), by Newton from the preimage's foot otherwise — and its signed
-distance the distance there, on the side the preimage's says. Where it meets another surface is
+surface's foot is the nearest point in space's own metric (the next rule), and its signed
+distance the distance there, on the side the preimage's says; past the edge of a patch it is read
+on, a canal's by its own formula, any other's along the normal at the edge. Where it meets another surface is
 where its preimage meets that surface carried back, found in the preimage's closed forms at the
 tolerance shrunk by the map's greatest stretch and mapped back (`ssi::intersect`'s `pulled_back`: a
 plane meets a sphere's image in an ellipse, a box's sheared faces each other in lines); traced where
@@ -62,6 +77,44 @@ reversing map and a similarity: valid, `|det M|` times the volume, mapped back i
 surfaces, read back from STEP, meshed closed),
 `affine::a_boolean_of_images_is_the_image_of_the_boolean`,
 `face_family::a_family_mapped_is_its_image` and the `ellipsoid::` tests are the gate.
+
+## An image's foot is the nearest there is, to a ten-billionth of its size
+
+**Gate:** `affine_feet::an_images_foot_is_its_nearest_point`,
+`affine_feet::a_strongly_stretched_images_foot_is_its_nearest_point`,
+`affine_feet::a_foot_is_found_where_a_whole_circle_is_as_near`,
+`affine_feet::a_foot_is_found_where_one_section_is_as_near`,
+`affine_feet::an_images_edge_is_read_at_its_nearest_point`,
+`ellipsoid::an_ellipsoids_foot_is_its_nearest_point`.
+
+**An image's foot is the nearest there is** (`affine::Mapped::inverse`, `MappedCurve::inverse`,
+#699). The preimage's foot is nearest in the preimage's metric, not in space's: gone down from alone,
+it stopped short of the nearest point or came to rest on another stretch of the surface for one point
+in seven about the kernel's own images, by as much as three times the solid's size. It is a place to
+begin from and no more.
+
+* **A sphere's, a cylinder's and a cone's image has a closed form** (`Quadric`, its principal axes by
+  `util::linalg::sym_eigen`): Eberly's bisection for the first two (`ellipsoid_foot`,
+  `ellipse_foot`), and for the elliptic cone the one root of its own such function on each side of
+  its apex (`cone_feet`), so `Surface::feet` gives a face trimmed to one nappe that nappe's.
+* **An extrusion's is a plane curve's**: its rulings are parallel still, and the foot is that of the
+  curve's shadow along them (`ruled_foot`).
+* **A torus's or a revolution's that is one of revolution still**, stretched along its axis, is its
+  meridian's (`turned_foot`): on the axis every turn is as near.
+* **Any other's, and a curve's, is searched whole** (`nearest`): a part of the patch is passed only
+  where its enclosure proves it no nearer — by its box, its slope, its mean value, or its second
+  partials (`enclose::surface_second`, `curve_second`) — and halved otherwise, to 1e-10 of the
+  image's size. The parts a search begins from are cut once and kept with the image, each with what
+  it encloses (`nearest::Tiles`); what is kept is the image's alone, never what a point asked, so a
+  foot is the same whatever was asked before it. Where a whole curve of the image is as near, to a
+  rounding, the search still ends, proved, in some quarter of a second. A trace's enclosure is measured where it is not proved, and a tube about a spline has
+  none: the first is as good as its measure, the second is read at a grid's places, and the build's
+  profile counts either (`a foot not proved the nearest`).
+
+A foot is held to its patch, as the preimage's is; so a cut of a canal's image is sought over the
+patch alone, as a canal's is (`boolean`, its `unseen` search). `inverse_near` keeps the foot Newton's
+method finds from its hint where that stands on the surface or no other is nearer; `foot_from`
+answers from its hint alone.
 
 ## A clamped cubic with four poles is evaluated in its Bernstein basis
 
@@ -151,7 +204,8 @@ normal there (just past a cone's apex it reads the other nappe's), and the point
 **Gate:** `enclosures::every_kind_of_curve_is_held_by_its_enclosure`,
 `enclosures::every_kind_of_surface_is_held_by_its_enclosure`,
 `enclosures::a_sheets_offset_is_held_by_its_enclosure_to_its_poles`,
-`enclosures::a_long_curves_kept_span_forms_enclose_as_its_spans_blossomed`.
+`enclosures::a_long_curves_kept_span_forms_enclose_as_its_spans_blossomed`,
+`enclosures::a_box_across_a_repeated_knot_closes_on_the_nets_point`.
 
 **What a kind of geometry is** (`enclose::Enclosed`): each `Curve` and `Surface` kind encloses,
 once, its point and first derivatives over a box of its parameters — a non-rational B-spline curve
@@ -160,7 +214,10 @@ spans' Bézier forms restricted to the box: their control points blossoms of its
 ends (the patch over the box in their hull), its partials' the difference nets' alike, each hull
 widened by a bound on its rounding (`Net::restricted`, `BSpline::restricted`) — tighter than de Boor
 read in intervals, which loses the blending's dependence on the one parameter, and read in floats;
-over many spans the hulls of its poles and their differences (`Net::hulled`); a long curve's spans
+over many spans the hulls of its poles and their differences (`Net::hulled`), the spans counted and
+never the knots between, so a box a hair wide across a knot five times over is read as its two
+spans' and closes on the point as it narrows
+(`enclosures::a_box_across_a_repeated_knot_closes_on_the_nets_point`); a long curve's spans
 it covers whole read off their Bézier forms blossomed once for the curve and kept
 (`enclose::span_forms`, the same enclosure,
 `enclosures::a_long_curves_kept_span_forms_enclose_as_its_spans_blossomed`); a stretch a rounding
@@ -916,8 +973,9 @@ one screw (a turn about one axis and a step along it in proportion, a turn alone
 step along a line — read off the section's points at every node and both ends, the turn's axis off
 the station turned farthest, its centre off the one nearest a half turn, each turn unwound from the
 last, every point then held to the motion within `AGREE` of the size and the turn running one way —
-the solid is built **exact throughout**: each rail the corner's path (`blend::Iso` of the swept
-wall, parameter `[0, 1]`), each wall the analytic surface where it is one, else the surface its
+the solid, or the band of it that is (topology.md, `joints`), is built **exact throughout**: each
+rail the corner's path (`rail_curve`: a line for a step, a circle for a turn short of a whole one,
+else `blend::Iso` of the swept wall, parameter `[0, 1]`), each wall the analytic surface where it is one, else the surface its
 first rim sweeps (`swept`: `blend::Blend` of the rim with itself under the `Carry`), each held as
 above against the solid on its sheets (`general`, edge for edge); where any wall will not lower, the
 general solid is kept, lowered wall by wall.  The sheet is exact only at its nodes (between them
