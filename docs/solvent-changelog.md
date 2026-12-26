@@ -4,13 +4,6 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.377] A file's body on fitted faces is slid along a line** (#993). `thick := solid({ p | some t in
-(0deg, 2.5deg): p in input at(under: lift) t })`, `lift slides(360mm) std.z` and `use input` a STEP file
-with a B-spline face, is the body swept 2.5 mm up. It was E080, "whose material the field does not
-read". Each face has to look along the slide, against it or square to it all over: one the slide's
-silhouette crosses is refused at the statement, E080, by whose face it is and where, and so is a gap
-the slide would close. Under any other motion such a body stays refused.
-
 **[0.376] A marched body's drawn points may tie its moved ones** (#1637). A body traced over two
 formals was refused, E103, where the relations held one of its points by more than would place it.
 Such a point now moves with the ones it is held to: a contact kept on a surface by a normal drawn at

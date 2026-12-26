@@ -1317,10 +1317,10 @@ fn slid_along(way: &str, over: &str) -> String {
         tall := solid({{ p | some t in (0deg, {over}): p in crowned at(under: lift) t }})\n")
 }
 
-/// **A file's body on fitted faces, slid along a line** (`solid::slid`, #993): no field reads it, and the
-/// kernel carries its own boundary. The slide adds its length over the body's shadow; the body is
-/// then any other, cut like one; and a slide whose silhouette crosses the sheet is refused at the
-/// statement, by whose face it is and where, and never by the key it is held by.
+/// **A file's body on fitted faces, slid along a line** (the kernel's `swept::lifted`, #993): its own
+/// boundary carried. The slide adds its length over the body's shadow; the body is then any other, cut
+/// like one; and a slide whose silhouette crosses the sheet is refused where it is built, by whose face
+/// it is and where, and never by the key it is held by.
 #[test]
 fn a_given_body_on_fitted_faces_is_slid() {
     let text = crowned();
@@ -1340,7 +1340,7 @@ fn a_given_body_on_fitted_faces_is_slid() {
     let e = read(&drilled);
     assert!((volume(&e, "part") - was - 3000. + 90. * PI).abs() < 1e-6, "{}", volume(&e, "part") - was);
     let e = read(&slid_along("std.x", "10deg"));
-    let why = gcs_core::solid::refusal(&e.sketch, solid_named(&e, "tall")).expect_err("the sheet turns over");
-    assert!(why.starts_with("`tall` slides `crowned`: a face of `crowned` looks along the slide")
-            && why.contains("silhouette") && why.contains(", at (") && !why.contains('#'), "{why}");
+    let why = e.sketch.exact_solid(solid_named(&e, "tall")).err().expect("the sheet turns over").to_string();
+    assert!(why.contains("a face of `crowned` looks along the slide") && why.contains("silhouette")
+            && why.contains(" at (") && !why.contains('#'), "{why}");
 }

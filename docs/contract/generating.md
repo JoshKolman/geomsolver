@@ -309,25 +309,20 @@ capsule, a spline in space, a roll's trochoid, an arc's torus, B1 and B2, each l
 apart) are the gate. Field-path tests sweep a cylinder along its axis instead
 (`solid_sweep.rs::slid`).
 
-**A body no field reads is slid by its own boundary** (#993, `solid::slid`; the kernel's
-`swept::lifted`): a sweep whose tool has a face on a surface with no nearest foot in closed form (a
-file's B-spline) and no construction to read instead is no material field (the field's own answer is
-asked: a drawn arch's prism has one, and its sweep stays the closed class's,
-`the_arched_bar_pushed_aslant_leaves_its_shadow`), and under a slide it is static material, as a ball's tube is:
-`cad::contains_sweep`, `swept_cut` and `sweeps_among` read it so, its recipe's node the finished solid
-(`Caches::slid`), what the kernel refuses said at the statement (`solid::refusal`) with the place, a
-file's face by its body. Any other motion of such a tool stays refused. The kernel asks the road where
-the closed class reads no candidate of a tool under a slide and a face of it is on no plane, cylinder,
-cone, ball or torus: each face is proved to **lead** (`n · D ≥ 0` all over), to **trail** or to run
-**along** the slide, by intervals over its parameters (`looks`), and one whose silhouette crosses it is
+**A body on fitted faces is slid by its own boundary** (#993, the kernel's `swept::lifted`): a tool with a
+face on a surface no candidate of the closed class is drawn from (a file's B-spline, an extruded spline),
+under a slide, swept whole. The kernel asks the road where the closed class reads no candidate of the
+tool, before the contact's road: each face is proved to **lead** (`n · D ≥ 0` all over), to **trail** or
+to run **along** the slide, by intervals over its parameters (`looks`), and one whose silhouette crosses it is
 refused by name; leading faces are carried, trailing ones stay, a face along the slide is drawn out
 along it, and a wall stands over each edge between a leading face and a trailing one. Nothing is
 intersected, so an edge a file left loose meets nothing new. That boundary is the sweep's exactly where
 no trailing face stands ahead of a leading one within the slide (its winding number about a point is
 the tool's and one more for each leading face passed): read on the tool's mesh, made finer until each
 gap is within the slide or not (`room`), and refused by name with the place where one is. Then judged,
-as every road is. A normal back from square by what carries the face back within the tolerance over the
-tool's size is square. `swept_lifted.rs` (the kernel's: volumes against the leading faces' vector area
+as every road is. Where this road refuses, the contact's is asked, and where that refuses too this one's
+reason is said, a file's face by its body (`closed_class::said`). A normal back from square by what
+carries the face back within the tolerance over the tool's size is square. `swept_lifted.rs` (the kernel's: volumes against the leading faces' vector area
 off the sheet's polynomials, straight and leaning, bored and bossed, a slot closed and not, edges tens
 of tolerances loose, a sheet that turns over) and `given_bodies::a_given_body_on_fitted_faces_is_slid`
 are the gate.
@@ -2438,6 +2433,15 @@ unchanged) takes the plan. A B-rep enters as a leaf; a handle read twice is one 
 handle is built as the graph is lowered (`Solid::recipe`). Gate:
 `solid_graph::the_rust_frontend_writes_the_same_graph`; the board's times are solid-graph.md's.
 
+**A sweep is a solid of its own** (#243). `swung := solid({ p | some t: p in tool at(under: axle)
+t })`, cut from nothing, is built whole by the kernel's door (`swept::door`) from its own recipe, the
+sweep's node over its tool's (`cad::recipe_static` of the sweep; `closed::alone`), and held as a
+body's swept cuts are: to the fabrication tolerance in a file, and to the drawing's own field. A body
+it is put on, bounds or is the stock of reads that solid (`export::compose`), and the page's builder
+builds it in one stage. What the door refuses is said in the closed class's words. Not built: a sweep
+of a sweep, a sweep mirrored, and what the door refuses (a cone turned about a line square to its
+axis, for one). Gate: `tests/swept_alone.rs`, a box and a pyramid swung at their slices' closed forms.
+
 **A drawing's sweeps are nodes of its recipe** (#1068 G4, #699 D). The lowering
 (`solid::cad::recipe_static`) writes a body's cuts by sweeps into the body's own graph
 (`StaticRecipe::graph`): each sweep a `Swept` node over its tool's node — its motion's trajectory
@@ -3557,12 +3561,40 @@ between two points read ended its walls open in the blank. **A curve's point los
 stood is sought from its neighbour** (`Smooth::threaded`): the seven points a contact curve is held
 by are each sought from where the station had them, then by a walk from the curve's end, then from
 the nearest of them found; only a curve no way runs along is refused (a worm offset 29 mm, one
-point of seven lost at an instant between two stations). Gates:
+point of seven lost at an instant between two stations). **A cut the first time
+seam leaves open is built at another** (`closed::own`): a construction's own failure, a boundary with
+a face missing among them, is tried at the second seam, and refused only where both fail.
+Gates:
 `swept_smooth::a_contact_curve_is_followed_at_any_instant_between_two_stations`,
 `…::a_root_goes_over_a_vertex_of_the_tool_onto_its_groups_next_edge`,
+`…::spiroids_whose_contact_touches_an_edge_are_hobbed_as_they_are_defined` (its second worm),
 `…::a_piece_is_followed_through_the_instant_its_root_is_on_a_vertex`,
 `…::a_piece_with_any_point_within_the_reach_is_read_as_reaching_it`, and whole, against the
 definition, `…::spiroids_off_the_nominal_are_hobbed_as_they_are_defined` (slow tier).
+**Where a contact curve touches an edge of its faces, its wall and the edge's are carried whole
+past the instant** (`smooth::tangency`, #1104): on one side of it a curve and a stretch along the
+edge (*whole*), on the other the curve parted in two and the stretch with it, a gap opened between
+their two new roots (*split*). The two roots are one curve along the chain against the roll,
+turning at the instant, so no wall ended on one of them has a corner there. On the group's surface,
+which goes on past its edge, the contact is one curve all along, and the edge carried along the
+motion is one sheet: both whole pieces are followed on past the instant (`Smooth::over`), and handed
+over to the split ones where the gap is open (`Event`), a station or two on — the whole ones' walls
+cut in three there, so each split piece's first row is the last of its part. The two middle parts
+touch along the roots' curve, their whole meeting there (`Smooth::touch`): read from the roots,
+evenly in the square root of the roll from the tip, the tip itself where the middle of the two
+roots runs to, for the nearer the tip a root is read the more of its place is rounding's. It must
+stand within both middle parts all along, or the cut is refused. The walls are read so only where
+the plain reading loses a piece within the reach (`candidates`' `over`), so every other tool is cut
+as before. **A contact closed on itself** — a curve and the stretch between its ends, carried round
+no path and in no window of one — is a run of its own (`tangency::apart_from`). **Over a tangency a
+branch born at a corner is followed past the faces that share it**: the two walls part so slowly
+that the crossing runs through a band of either into the next, where they share no corner; it is
+given there too (`apart`), and marched on to its corner from up to an eighth of its length
+(`tangency::SHORT`), the march proving itself on both walls or not taken. What is not so read — a
+curve folded more than once, a stretch's free end passed from one root to another — is refused as
+before. Gates: `swept_smooth::a_contact_curve_touching_an_edge_is_an_event_with_its_walls_touch`,
+`swept_trim::two_walls_touching_along_a_curve_through_its_tip_are_trimmed_to_their_sweep`, and whole
+`swept_smooth::spiroids_whose_contact_touches_an_edge_are_hobbed_as_they_are_defined` (slow tier).
 **A stretch is walked by its length along its chain**
 (`Smooth::arc`), smooth across the chain's vertices where the speed of the edges' own fractions
 jumps. Gates: `swept_smooth::a_life_runs_on_through_a_periods_end_walked_back_where_it_comes_back_turned`,
