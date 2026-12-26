@@ -1224,7 +1224,8 @@ its dependents (the V-twin derives its cylinder, pockets and grooves from bore, 
 **Every definition is a function of what it is given** (0.176): its arguments, and the frame its
 instance stands in. The elaborator holds every braced definition to it, over each drawn instance:
 - its own rows place everything it makes, or **E108** names what they leave free;
-- it states nothing about its operands alone, or **E109** names the row.
+- it states nothing about its operands alone, or **E109** names the row. An arc may
+  close a ring of them, or join two points held on a circle: what it repeats is no fault (0.384).
 
 The rows that put what it makes in the frame it stands in (a point's lift, a plane's axes) are its
 own, and where that frame stands is an input. A freedom it leaves is a formal the call leaves

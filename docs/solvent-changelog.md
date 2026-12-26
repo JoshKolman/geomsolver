@@ -4,6 +4,13 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.384] A circle may be closed out of arcs in a component.** Drawn as arcs that close on
+themselves, or as arcs between points held on a circle, it was refused inside a component (E109,
+naming some other statement), and drawn at the top level: the last arc's ends say what the others do.
+What a declaration builds and the others imply at every pose is no fact too many now. Nor does it
+place anything: a corner left free to run round the circle was hidden by it, and is E108 now. A
+statement that repeats what others written say is E109 as before, and is the one named. (#1688)
+
 **[0.381] A set that says a prism or a revolution is read as one however it is written** (#744).
 Each of these built the word's own solid, and yet a sketch on its faces was refused (E040), and an
 envelope of `surface(S, e)` (E061). They are read now as `std.solids.Prism` and
