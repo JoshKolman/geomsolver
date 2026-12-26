@@ -66,6 +66,7 @@ mod exact_runs;
 mod apart;
 mod facets;
 mod family_chain;
+mod family_hinges;
 mod family_nets;
 mod family_reflected;
 mod family_rounds;

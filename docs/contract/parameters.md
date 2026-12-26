@@ -549,6 +549,13 @@ where a rule came from.
     and the printer writes `over s`.  A formal given a text kept over a family's running number
     answers for its name before the document's parameter of that name does (`settle_text`): the
     eased twist's `s: 3 * s^2 - 2 * s^3` reads `#f12.s` though the document declares `s`.
+  - **A section may turn about its own side**: each station is to stand wholly ahead of the one
+    before (`Family::ahead`, "crosses itself"), but for the samples on the line the one turns into
+    the other about, at every station (`Family::hinged`, `HINGED` of the section's size): they sweep
+    nothing, and the exact walls have no face there
+    ([topology.md](../../rust/cad-kernel/contract/topology.md)). A section the line runs through is
+    still refused. Gates `face_family::a_strip_turned_about_its_own_side_sweeps_no_wall_there` and
+    `face_family::a_section_across_its_own_axis_is_refused`.
   - **A face of the drawing itself**: `solid({ p | some s: p in sec at s })`, the tool a face
     and no `under:` or
     `seen_from:`, is `SolidDef::Family` over the parameter itself (`build::drawn_family`): its

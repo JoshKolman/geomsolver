@@ -316,6 +316,72 @@ fn a_section_reaching_past_its_bend_is_refused() {
     assert!(m.contains("crosses itself"), "{m}");
 }
 
+/// A strip 20 wide and 2 thick beside the line `fold`, its other corners `more` and its width there
+/// `wide` at `s`, turned about the line by `angle`; and `rest` of the document.
+fn hinged(angle: &str, start: &str, wide: &str, rest: &str) -> String {
+    format!("unit mm\nuse std\nuse std.solids\nuse std.solids (cut, union)\nparam s: Scalar over (0, 1)\n\
+        in std.front {{\n  a := point\n  a coincident std.front.origin\n  b := point hint((20, 0))\n  \
+          a distance(20mm, along: u) b\n  a level(std.front.v) b\n  fold := line(a, b)\n}}\n\
+        component Station(fold: line, s: Scalar) {{\n  here := std.front at(under: fold) {angle} * s\n  \
+          in here {{\n    p := point hint((0, 0))\n    q := point hint((20, 0))\n    \
+            r := point hint((20, -2))\n    t := point hint((0, -2))\n    {start}\n    \
+            p distance({wide}, along: here.u) q\n    p level(here.v) q\n    q level(here.u) r\n    \
+            p level(here.u) t\n    t level(here.v) r\n    p distance(-2mm, along: here.v) t\n    \
+            side := line(p, q)\n    tip := line(q, r)\n    low := line(r, t)\n    \
+            root := line(t, p)\n    sec := face(side, tip, low, root)\n  }}\n}}\n\
+        body := solid({{ p | some s: p in Station(fold, s: s).sec at s }})\n{rest}")
+}
+
+/// **A section turned about its own side sweeps no wall there** (a hem closed flat): the caps meet
+/// along the line, at any angle to a whole turn, either way; where the strip narrows as it turns, at
+/// an even rate or not, the walls beside it meet the caps along what its side leaves. Each is its
+/// integral, `θ/2 · ρ² · mean width`.
+#[test]
+fn a_strip_turned_about_its_own_side_sweeps_no_wall_there() {
+    let on = "p coincident here.origin";
+    let cases = [
+        ("90deg", on, "20mm", 10.0), ("-90deg", on, "20mm", 10.0), ("180deg", on, "20mm", 20.0),
+        ("360deg", on, "20mm", 40.0), ("90deg", on, "20mm - 5mm * s", 8.75),
+        ("180deg", on, "20mm - 5mm * s", 17.5), ("90deg", on, "20mm - 5mm * s^2", 55.0 / 6.0),
+        ("360deg", on, "20mm - 5mm * s^2", 110.0 / 3.0), ("180deg", on, "20mm - 20mm * s", 10.0),
+        ("90deg", "p level(here.v) here.origin\n    p distance(-2mm * s, along: here.u) here.origin",
+         "20mm - 7mm * s", 8.25),
+    ];
+    for (angle, start, wide, of_pi) in cases {
+        let e = family(&hinged(angle, start, wide, ""));
+        let what = format!("{wide} through {angle}");
+        // (a quarter turn is `π/4 · 2² = π` a mm of width)
+        near(volume(&e, "body").unwrap(), 2.0 * of_pi * PI, 1e-9, &what);
+        let v = e.sketch.evaluated_solid(index(&e, "body"), Report).unwrap().volume();
+        near(v, 2.0 * of_pi * PI, 2e-2, &what);
+        assert!(faces_of(&e, "body").iter().all(|f| !f.contains("side")), "{:?}", faces_of(&e, "body"));
+    }
+}
+
+/// It cuts, and joins what its caps stand on, as any solid does: a hole through it, and the sheet it
+/// goes on into at either end, folded back flat on itself.
+#[test]
+fn a_strip_turned_about_its_own_side_joins_what_it_bends() {
+    let rest = "in std.front {\n  a0 := point hint((0, -2))\n  b0 := point hint((20, -2))\n  \
+        a1 := point hint((0, 2))\n  b1 := point hint((20, 2))\n  a level(std.front.u) a0\n  \
+        b level(std.front.u) b0\n  a level(std.front.u) a1\n  b level(std.front.u) b1\n  \
+        a distance(-2mm, along: v) a0\n  a0 level(v) b0\n  a distance(2mm, along: v) a1\n  \
+        a1 level(v) b1\n  low := face(a, b, b0, a0, -> close)\n  high := face(a, b, b1, a1, -> close)\n}\n\
+        one := solid(std.solids.Prism(low, from: 0mm, to: 30mm))\n\
+        two := solid(std.solids.Prism(high, from: 0mm, to: 30mm))\n\
+        hem := solid(body)\none union hem\ntwo union hem\n";
+    let e = family(&hinged("180deg", "p coincident here.origin", "20mm", rest));
+    near(volume(&e, "hem").unwrap(), 40.0 * PI + 2.0 * 1200.0, 1e-9, "a hem closed flat");
+}
+
+/// A section the line runs through still crosses itself.
+#[test]
+fn a_section_across_its_own_axis_is_refused() {
+    let start = "p level(here.u) here.origin\n    p distance(-0.5mm, along: here.v) here.origin";
+    let m = refused(&family(&hinged("90deg", start, "20mm", "")), "body");
+    assert!(m.contains("crosses itself"), "{m}");
+}
+
 /// **What a family is written over, refused where it is written** (#398 B): its formal given
 /// anything but the parameter, a parameter the component has no formal for, a parameter not
 /// declared, an interval run backwards (the declaration's own refusal), and a family inside a

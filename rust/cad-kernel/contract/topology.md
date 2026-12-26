@@ -664,6 +664,26 @@ along copy k + 1's near edge: the near edge is emitted in every copy, and copy k
 that edge, its pcurve the far use's own ends inverted onto the piece's surface (`Pcurve::Inverse`).
 Before, the pattern refused a side so crossed.
 
+## A section turned about its own side sweeps no wall there
+
+**Gate:** `family_hinges::a_strip_turned_about_its_own_side_is_a_sector`,
+`family_hinges::a_strip_that_narrows_as_it_turns_is_its_integral`,
+`family_hinges::a_divided_side_and_a_corner_alone`, `family_hinges::an_end_that_slides_back`; in the
+solver's suite `face_family::a_strip_turned_about_its_own_side_sweeps_no_wall_there`,
+`face_family::a_strip_turned_about_its_own_side_joins_what_it_bends`.
+
+A straight edge of a face family's section whose two ends stay on one line at every node (`hinged`),
+or a run of such edges, has no face (`Hinge`): between nodes each end is the polynomial through its
+places there, so it never leaves the line. The line between all the places the ends come to at the
+bands' ends is cut at each, and each piece is an edge of two of the caps, where the section's side
+lies at that end, and of the walls beside, along which an end slides as the side grows or narrows.
+A piece is a straight line, its walls' parameters linear in it, but where an end slides over it
+unevenly: there it is that end's rail, whose parameter is the running number. An end that stands
+still is a vertex, a degenerate edge of the wall beside it; so is a corner alone on the line, once
+for each of its two walls. An end that turns back inside a band is refused, naming the edge; where a
+band ends, the wall meets itself along the line, and is built. What such a wall narrows to is a
+degenerate edge, so it is lowered to a plane or stays on its sheet.
+
 ## A face family is built in bands, cut at its creases and where its motion changes
 
 **Gate:** `family_chain::a_round_pipes_links_are_cylinders_and_tori`,
