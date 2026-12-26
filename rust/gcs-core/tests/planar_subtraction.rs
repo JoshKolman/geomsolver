@@ -82,14 +82,17 @@ fn say() -> Say<'static> { Say { stage: &|_: &str| {}, mark: &|_| {} } }
 fn cut(src: &str, held: Option<Tolerance>) -> f64 { cut_body(src, "wheel", held) }
 
 /// `cut`, of the body named `body`.
-fn cut_body(src: &str, body: &str, held: Option<Tolerance>) -> f64 {
+fn cut_body(src: &str, body: &str, held: Option<Tolerance>) -> f64 { cut_faces(src, body, held).0 }
+
+/// `cut_body`, and how many faces it is left with.
+fn cut_faces(src: &str, body: &str, held: Option<Tolerance>) -> (f64, usize) {
     let (e, wheel) = solved_body(src, body);
     let exact = export::exact(&e.sketch, wheel, None, held, &say())
         .unwrap_or_else(|r| panic!("refused at {:?}: {}", r.stage, r.message));
     exact.solid.check(1e-6).unwrap();
     export::stl(&e.sketch, wheel, &exact, held, &say())
         .unwrap_or_else(|r| panic!("the STL refused at {:?}: {}", r.stage, r.message));
-    props::volume(&exact.solid)
+    (props::volume(&exact.solid), exact.solid.faces().len())
 }
 
 /// The plus's signed distance: two bars, 60 by 8, crossing at the origin.
@@ -831,7 +834,10 @@ fn a_flanks_prism_meets_the_tip_and_the_chamfers_in_closed_form() {
     let faces = |ei: usize| -> Vec<&Surface> {
         solid.faces().iter().filter(|f| f.loops.iter().flatten().any(|c| c.edge.index() == ei)).map(|f| &f.surface).collect()
     };
-    let (mut lines, mut lifted) = (0, 0);
+    // the tip's radius, and the root's: the rack tooth's own tip, level as it slides, sweeps a
+    // circle's arc, laid as the cylinder it is (#880)
+    let (tip, root) = (0.8 * 9.3, 0.8 * 7.05);
+    let (mut lines, mut lifted) = ([0, 0], 0);
     for (ei, edge) in solid.edges().iter().enumerate() {
         let EdgeCurve::Curve(curve) = &edge.curve else { continue };
         let [a, b] = faces(ei)[..] else { continue };
@@ -839,7 +845,9 @@ fn a_flanks_prism_meets_the_tip_and_the_chamfers_in_closed_form() {
         kinds.sort();
         if kinds == ["cylinder", "extrusion"] {
             assert!(matches!(curve, Curve::Line { .. }), "a flank meets the tip in {curve:?}");
-            lines += 1;
+            let Some(r) = [a, b].iter().find_map(|s| if let Surface::Cylinder(_, r) = s { Some(*r) } else { None }) else { unreachable!() };
+            let which = [tip, root].iter().position(|x| (x - r).abs() < 1e-7).unwrap_or_else(|| panic!("a cylinder of radius {r}"));
+            lines[which] += 1;
         }
         if kinds == ["cone", "extrusion"] {
             let Curve::BSpline(s) = curve else { panic!("a flank meets a chamfer in {curve:?}") };
@@ -851,8 +859,8 @@ fn a_flanks_prism_meets_the_tip_and_the_chamfers_in_closed_form() {
             lifted += 1;
         }
     }
-    // a flank either side of the space, under the tip and under each chamfer
-    assert_eq!((lines, lifted), (2, 4));
+    // a flank either side of the space, under the tip, at the root and under each chamfer
+    assert_eq!((lines, lifted), ([2, 2], 4));
     let step = export::step(&exact, "gear", None, &say()).unwrap_or_else(|r| panic!("{}", r.message));
     let most = step.split("B_SPLINE_CURVE_WITH_KNOTS('',").skip(1)
         .map(|s| s.split_once(",(").unwrap().1.split_once(')').unwrap().0.split(',').count()).max().unwrap();
@@ -890,6 +898,31 @@ fn a_chamfer_that_runs_into_a_straight_side_is_cut_as_it_leans() {
                                   ("top", top, disc(38., 4.) + frustum(38., 39., 1.) + disc(39., 1.))] {
         let v = cut(&hubbed(&corners), None);
         assert!((v - want).abs() < 1e-6 * want, "chamfered at its {what}: {v} against {want}");
+    }
+}
+
+/// **A hub that sweeps along the wheel's rim leaves it one rim** (#880): the hub's foot, of radius 10
+/// at the wheel's far face, reaches 40 from the wheel's axis, which is its rim.  Fitted, that circle
+/// crossed the rim it runs along all round, and the wheel came out in 69 faces, or was refused.
+/// Each slab's side is laid as the cone or cylinder it is: under one chamfer, under two, and with
+/// none, the whole hub running along the rim: that rim is two bands of one cylinder, parted at the
+/// hub's foot, for above it the wheel's side and the cutter's are flush.
+#[test]
+fn a_foot_that_sweeps_along_the_rim_leaves_one_rim() {
+    let disc = |r: f64, h: f64| PI * r * r * h;
+    let frustum = |a: f64, b: f64, h: f64| PI * h * (a * a + a * b + b * b) / 3.;
+    // the wheel's two ends, its rim, and what else its side is made of
+    let one = vec![[0., -7.], [10., -7.], [12., -5.], [12., 0.], [0., 0.]];
+    let two = vec![[0., -7.], [10., -7.], [11.5, -6.5], [12., -5.5], [12., 0.], [0., 0.]];
+    let none = vec![[0., -7.], [10., -7.], [10., 0.], [0., 0.]];
+    for (what, corners, want, sides) in [
+        ("one chamfer", one, disc(40., 1.) + frustum(40., 38., 2.) + disc(38., 3.), 3),
+        ("two chamfers", two, disc(40., 1.) + frustum(40., 38.5, 0.5) + frustum(38.5, 38., 1.) + disc(38., 3.5), 4),
+        ("no chamfer", none, disc(40., 6.), 2),
+    ] {
+        let (v, faces) = cut_faces(&hubbed(&corners), "wheel", None);
+        assert!((v - want).abs() < 1e-9 * want, "{what}: {v} against {want}");
+        assert_eq!(faces, 2 + sides, "{what}");
     }
 }
 

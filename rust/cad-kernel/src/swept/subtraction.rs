@@ -351,7 +351,10 @@ impl Found {
     /// **A stretch bounding two slabs at the height they meet at is one curve in both their cutters**:
     /// fitted through the same points by as many spans, the more either asks for. Two fits of it, each
     /// within `fit`, stand off each other by more than the tolerance, and the second cutter would find
-    /// the rim the first left a hair in and a hair out of its own by turns.
+    /// the rim the first left a hair in and a hair out of its own by turns. **A stretch that is a
+    /// circle's arc is that arc** (#880), and a cone's side the cone, where both slabs sharing it have
+    /// it so: a fit of it wobbles about the circle, and a rim of the blank it runs along is crossed
+    /// again and again.
     pub fn cutters(&self,scale: f64,fit: f64,name: &str) -> Result<Vec<Brep>,KernelError> {
         use super::region::{lofted,profiles_by,unasked,Spans};
         let slabs = &self.slabs;
@@ -360,10 +363,11 @@ impl Found {
                 .map(|p| crate::build::prism(p,slab.reach[0]*scale,slab.reach[1]*scale)).collect::<Result<Vec<_>,_>>(),
             stations => lofted(stations,scale,fit,name,spans),
         };
-        let mut spans: Vec<Spans> = slabs.iter().map(|s| s.stations.first().map_or(Vec::new(),|(_,r)| unasked(r))).collect();
+        let mut spans: Vec<Spans> = slabs.iter().map(|s| unasked(&s.stations)).collect();
         let mut built = slabs.iter().zip(&mut spans).map(|(s,n)| build(s,n)).collect::<Result<Vec<_>,_>>()?;
         // what each two slabs meeting at a height share there; a slab whose stretch the other fits by
-        // more spans is built again by as many, until every two agree (a count only rises)
+        // more spans is built again by as many, until every two agree (a count only rises, a circle's
+        // from none where the other slab fits it)
         let shared: Vec<Vec<[(usize,usize);2]>> = slabs.windows(2).map(|w| shared(&w[0],&w[1])).collect();
         loop {
             let mut again = vec![false;slabs.len()];

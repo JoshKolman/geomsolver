@@ -6190,7 +6190,7 @@ symmetry counted, the star's 540° at 4:6), and a roll that is neither one nor c
 both ends is refused naming the period. `brep::sweep::subtraction` builds each
 counter-clockwise loop and the clockwise ones within it as a profile (each stretch a cubic B-spline
 fitted through its exact points within `FIT_MM` or the tolerance's fit, a ring fitted whole and parted
-at its middle)
+at its middle; one that is a circle's arc is that arc, below)
 carried through its slab, a hair past the blank where the slab ends at its face, and cuts it from
 the blank at every placement; a drafted slab (#607) is read at `STATIONS` heights and lofted
 (`build::lofted`, a B-spline surface a stretch, cubic along it and across the stations) through
@@ -6199,7 +6199,13 @@ station (`SweptRegion::matching`). **A stretch bounding two slabs at the height 
 curve in both their cutters** (`Found::cutters`, #993): fitted through the same points by as many
 spans, the more either slab asks for. Fitted by each for itself the two stood up to the fit's bar off
 each other, a thousand tolerances, and the second cut had a ring of slivers to part
-(`swept_dispatch::two_slabs_cutters_meet_in_one_curve`). Admission reads its stations within the box grown by each of
+(`swept_dispatch::two_slabs_cutters_meet_in_one_curve`). **A stretch that is a circle's arc is laid
+as that arc, not fitted** (`region::Round`, #880): on a circle at 49 of its points to 1e-9 of its
+size, it is a circle's edge in an upright slab, and in a drafted one, where at every station it is
+an arc about one centre through one turn with its radius straight in the height, the cone's side as
+a rational surface; where the other slab has the shared stretch otherwise, both are fitted. A
+fitted circle wobbles about the true one, and one running along the blank's own rim crossed it all
+round, 69 faces for six, or was refused (`planar_subtraction::a_foot_that_sweeps_along_the_rim_leaves_one_rim`). Admission reads its stations within the box grown by each of
 `GROWN` in turn until they are alike (#612): the box's sides lie outside the blank, so a change of
 shape only where they cut the region is the box's — the measured handle's hub ring, narrowing
 with the draft, crosses them 48 mm about the wheel's centre. A change in every box is the blank's
