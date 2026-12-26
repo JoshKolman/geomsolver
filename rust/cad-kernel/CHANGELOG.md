@@ -199,6 +199,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A tool of revolution swept with a tilt is built on `wasm32-unknown-unknown`
   too: a timing line read the system's clock, which that target has none of,
   and trapped the module.
+- A net's box across a knot several times over is measured by the spans it
+  covers, not by its knots: a box a hair wide across a quintic's joint was
+  bounded by both whole patches, and an edge's meeting with a wall halved
+  on one was refused ("its search could not settle a box").
 
 ## [0.44.0] - 2026-12-26
 
