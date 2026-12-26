@@ -187,6 +187,15 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   another (a pin's foot, or a hole's mouth, just reaching a wall's rounded
   corner and running over its rounded rim) is rounded: it was refused as larger
   than the faces round it can hold.
+- **0.44.0 and before could silently cut a wrong body, or mesh or write one, where an edge comes
+  round with an even step along it.** An edge of 16 or 32 waves, its every sixteenth on one line, was
+  read as that line: a tool in the open beside a wave came back as material and passed
+  `Brep::check`, or the Boolean was refused. A curve its feature defines (`CurveDefinition`) was
+  meshed as one chord from four whole waves on; a pcurve of 16 whole waves was written to STEP as a
+  straight line. Each is held to its curve's own spans, points and turns now, and so is every place a
+  Boolean asks whether an edge lies on a face or along a meeting all the way.
+- `CurveDefinition::turning` (0 by default): how far a curve turns as its parameter runs one unit on.
+  A definition that comes round on itself answers it, or is read at even steps alone.
 
 ## [0.44.0] - 2026-12-26
 

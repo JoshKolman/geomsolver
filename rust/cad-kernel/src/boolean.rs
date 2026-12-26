@@ -178,8 +178,7 @@ fn blamed(e: KernelError,osculating: &Option<KernelError>) -> KernelError {
 pub fn lies_on(c: &Curve,k: &Curve,reach: &dyn Fn(V) -> f64,tol: f64) -> bool {
     let whole = |c: &Curve| super::geom::curve_domain(c).unwrap_or([0.,1.]);
     let ([a,z],[lo,hi]) = (whole(c),whole(k));
-    c.period() == k.period() && (0..=32).all(|i| {
-        let p = c.point(a+(z-a)*i as f64/32.);
+    c.period() == k.period() && c.read_over([a,z],32).all(|p| {
         let t = k.inverse(p);
         let past = c.period().is_none() && !(t > lo && t < hi);
         distance(k.point(t.clamp(lo,hi)),p) <= if past { tol } else { reach(p) }
@@ -2762,7 +2761,7 @@ impl<'a> Arrangement<'a> {
                 // curve at all)
                 if let (Some([lo,hi]),[(_,v)]) = (domain.or(c.period().map(|p| [0.,p])),&ts[..]) {
                     let at = self.pool.pts[*v as usize];
-                    if (0..16).all(|k| distance(c.point(lo+(hi-lo)*k as f64/16.),at) <= self.tol.on_curve()) { continue }
+                    if c.read_over([lo,hi],16).all(|p| distance(p,at) <= self.tol.on_curve()) { continue }
                 }
                 let spans = spans(&c,domain,&mut ts,&mut self.pool);
                 self.say.points_on(&c,&ts,&self.pool);
@@ -2820,8 +2819,8 @@ impl<'a> Arrangement<'a> {
         })
     }
 
-    /// The edges of either face lying in the other's surface (within `ON_CURVE` at nine points),
-    /// over their stretches, each once.
+    /// The edges of either face lying in the other's surface (within `ON_CURVE` wherever
+    /// `Curve::read_over` reads them), over their stretches, each once.
     fn held_edges(&self,faces: Two,surfaces: [&Surface;2]) -> Vec<(&'a Curve,[f64;2])> {
         let tol = self.tol;
         let mut stretches: Vec<(&'a Curve,[f64;2])> = Vec::new();
@@ -2831,7 +2830,7 @@ impl<'a> Arrangement<'a> {
                 let e = &sol.edges()[co.edge.index()];
                 let EdgeCurve::Curve(ec) = &e.curve else { continue };
                 let other = surfaces[1-k];
-                if (0..=8).all(|j| { let p = ec.point(e.t[0]+(e.t[1]-e.t[0])*j as f64/8.); distance(other.point(other.inverse(p)),p) <= tol.on_curve() })
+                if ec.read_over(e.t,8).all(|p| distance(other.point(other.inverse(p)),p) <= tol.on_curve())
                     && !stretches.iter().any(|&(x,t)| std::ptr::eq(x,ec) && t == e.t) { stretches.push((ec,e.t)) }
             }
         }
@@ -2911,7 +2910,7 @@ impl<'a> Arrangement<'a> {
     fn span_along_edges(&self,c: &Curve,t: [f64;2],faces: Two,surfaces: [&Surface;2]) -> Option<(usize,Vec<usize>)> {
         // each point with the reach a point of the two surfaces meeting at its angle has
         let reach = |p: V| self.tol.on_meeting(norm(crate::util::space::cross(surfaces[0].gradient(p),surfaces[1].gradient(p))));
-        let pts: Vec<(V,f64)> = (0..=32).map(|k| { let p = c.point(t[0]+(t[1]-t[0])*k as f64/32.); (p,reach(p)) }).collect();
+        let pts: Vec<(V,f64)> = c.read_over(t,32).map(|p| (p,reach(p))).collect();
         // (where `c` runs, in its own parameter: inside the span, to a billionth of it)
         let slack = part::PART*(t[1]-t[0]).abs().max(part::NOUGHT);
         let on_span = |p: V| {
@@ -2928,7 +2927,7 @@ impl<'a> Arrangement<'a> {
                 let e = &sol.edges()[co.edge.index()];
                 let EdgeCurve::Curve(ec) = &e.curve else { continue };
                 if along.contains(&co.edge.index()) { continue }
-                if (0..=16).all(|j| on_span(ec.point(e.t[0]+(e.t[1]-e.t[0])*j as f64/16.))) { along.push(co.edge.index()) }
+                if ec.read_over(e.t,16).all(on_span) { along.push(co.edge.index()) }
             }
             // and the span's every point on one of them
             let holds = |&(p,r): &(V,f64)| along.iter().any(|&i| {
@@ -3392,8 +3391,8 @@ impl<'a> Arrangement<'a> {
         // sliver off the face whose every point is on the other's — benchy's inner rim's canal,
         // 1.8e-5 beside its contact on the well's wall at a sine under 9e-5, a vertex at the
         // contact's end read onto the branch where its foot fell just inside the branch's end
-        let along_touch = |c: &Curve| super::geom::curve_domain(c).is_some_and(|[t0,t1]|
-            (0..=16).all(|i| touches.touching(c.point(t0+(t1-t0)*i as f64/16.))));
+        let along_touch = |c: &Curve| super::geom::curve_domain(c).is_some_and(|t|
+            c.read_over(t,16).all(|p| touches.touching(p)));
         let branches: Vec<Curve> = ridged.branches().iter()
             .filter(|br| br.contact == super::meeting::Contact::Touching || !along_touch(&br.curve))
             .map(|br| br.curve.clone()).collect();
@@ -3881,7 +3880,7 @@ fn closed_domain(c: &Curve,tol: Tol) -> Option<[f64;2]> {
     };
     let start = c.point(lo);
     if distance(start,c.point(hi)) > tol.length() { return None }
-    (1..16).any(|k| distance(c.point(lo+(hi-lo)*k as f64/16.),start) > tol.clear()).then_some([lo,hi])
+    c.read_over([lo,hi],16).any(|p| distance(p,start) > tol.clear()).then_some([lo,hi])
 }
 
 /// **A piece's own curve in its face's parameters carried onto the edge it is merged into** (#942,
@@ -5763,7 +5762,8 @@ fn pieces_of_face(f: &Face,halves: &[Half],out: &[WEdge],loose: &[f64],pool: &Po
     let point_like = |h: &Half| {
         let e = &out[h.edge as usize];
         let ends = e.v.map(|v| pool.pts[v as usize]);
-        matches!(e.curve,EdgeCurve::Curve(_)) && distance(ends[0],ends[1]) <= tol.both() && (0..=8).all(|k| distance(e.point(e.t[0]+(e.t[1]-e.t[0])*k as f64/8.,pool),pool.pts[e.v[0] as usize]) <= tol.length())
+        let EdgeCurve::Curve(c) = &e.curve else { return false };
+        distance(ends[0],ends[1]) <= tol.both() && c.read_over(e.t,8).all(|p| distance(p,ends[0]) <= tol.length())
     };
     let kept: Vec<Half> = halves.iter().filter(|h| !point_like(h)).cloned().collect();
     let cut = poles_cut(f,&kept,out);
@@ -6176,7 +6176,10 @@ mod reading {
 
     /// The outline of cycles of halves on `f`, drawn to `bar` (`Outline::of`).
     pub(super) fn outline(cycles: &[Vec<Half>],f: &Face,out: &[WEdge],pool: &Pool,bar: f64) -> Outline {
-        Outline::of(&f.surface,bar,cycles.iter().map(|c| c.iter().map(|h| move |s: f64,seed: Uv| at_point_near(h,f,out,pool,s,seed))))
+        Outline::of(&f.surface,bar,cycles.iter().map(|c| c.iter().map(|h| {
+            let e = &out[h.edge as usize];
+            (move |s: f64,seed: Uv| at_point_near(h,f,out,pool,s,seed),crate::query::run_marks(&e.curve,e.t,h.along,&h.pcurve),2.*e.gap)
+        })))
     }
 
     /// Where `p`, at `uv` on `f`, stands against cycles of halves drawn as `outline`: `Some(true)`
@@ -6361,16 +6364,7 @@ pub fn split(solid: &Brep,sheets: &Brep,tol: f64) -> Result<Vec<Brep>,KernelErro
     for fi in 0..sheets.faces().len() {
         let f = &sheets.faces()[fi];
         let Some(outer) = f.loops.first() else { continue };
-        let mut area = 0.;
-        for c in outer {
-            let e = &sheets.edges()[c.edge.index()];
-            let mut ts: Vec<f64> = (0..=16).map(|k| e.t[0]+(e.t[1]-e.t[0])*k as f64/16.).collect();
-            if c.reversed { ts.reverse(); }
-            for w in ts.windows(2) {
-                let (p,q) = (oriented(f,c.pcurve.at(w[0],e,&f.surface,sheets.vertices())),oriented(f,c.pcurve.at(w[1],e,&f.surface,sheets.vertices())));
-                area += p[0]*q[1]-p[1]*q[0];
-            }
-        }
+        let area = sheets.loop_area(f,outer)*if f.reversed { -1. } else { 1. };
         if area < 0. { sheets.reverse_face_loops(FaceId::new(fi)); }
     }
     let sheets = sheets.finish();
