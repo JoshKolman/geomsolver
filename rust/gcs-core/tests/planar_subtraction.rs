@@ -926,6 +926,44 @@ fn a_foot_that_sweeps_along_the_rim_keeps_it() {
     }
 }
 
+/// `hubbed`, the wheel a 120 degree sector of itself, away from the stem at the start, cut over `roll`.
+fn sectored(corners: &[[f64; 2]], roll: &str) -> String {
+    let src = hubbed(corners);
+    let drawn = "\
+  sa := point hint((-70, 34.6))
+  sa coords(du: -70mm, dv: 40mm * sin(60deg)) std.top
+  sb := point hint((-70, -34.6))
+  sb coords(du: -70mm, dv: -40mm * sin(60deg)) std.top
+  l1 := line(wo, sa)
+  ar := arc(center: wo, start: sa, end: sb) hint(r: 40)
+  l2 := line(sb, wo)
+  sect := face(l1, ar, l2)
+";
+    let rim = "  radius(40mm) rim\n";
+    for held in ["(0deg, 540deg)", rim, "face(rim)"] { assert_eq!(src.matches(held).count(), 1, "{held}"); }
+    src.replace("(0deg, 540deg)", roll).replace(rim, &format!("{rim}{drawn}")).replace("face(rim)", "sect")
+}
+
+/// **A leaning foot along a rim the blank trims is refused by name** (#880, not cured): the hub of
+/// `a_foot_that_sweeps_along_the_rim_keeps_it` clear of a sector of the wheel at both ends of its
+/// roll.  The box about the blank cuts the foot's arcs at another angle at each height, so the slab
+/// is no cone from one angle to another and is fitted, and the fit crosses the rim it runs along.
+/// Under a straight side the rim is an arc, and the sector is a third of the wheel.  Cured, the
+/// chamfers' want is a third of the wheel's there: hold this test to that volume.
+#[test]
+fn a_leaning_foot_along_a_trimmed_rim_is_refused_by_name() {
+    let roll = "(90deg, 450deg)";
+    let v = cut(&sectored(&[[0., -7.], [10., -7.], [10., 0.], [0., 0.]], roll), None);
+    let want = PI * 1600. * 6. / 3.;
+    assert!((v - want).abs() < 1e-9 * want, "{v} against {want}");
+    let two = [[0., -7.], [10., -7.], [11.5, -6.5], [12., -5.5], [12., 0.], [0., 0.]];
+    let (e, wheel) = solved_body(&sectored(&two, roll), "wheel");
+    match export::exact(&e.sketch, wheel, None, None, &say()) {
+        Err(r) => assert!(r.message.contains("a plane's pieces do not close"), "{}", r.message),
+        Ok(x) => panic!("built, {} faces of volume {}: hold it to a third of the wheel's", x.solid.faces().len(), props::volume(&x.solid)),
+    }
+}
+
 /// **Two slabs the tool's side runs on through meet in one curve** (#880): a chamfer running twice as
 /// far out as it rises, or further, was refused ("a plane's pieces do not close"), whatever its
 /// size.  The cutters of the chamfer's slab and of the straight side's had each fitted the circle
