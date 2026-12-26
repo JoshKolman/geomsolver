@@ -242,7 +242,7 @@ where the star of #585 had cut, at 8 points in 10,000 of its wheel.
 `swept_dips.rs`: the points found by hand, a count that shares no code with the field, and every
 range against the readings it is of.
 
-**A sweep's tool may be a sweep** (#1548, [0.390]; `swept_twice.rs`): `MaterialField::tool` makes the
+**A sweep's tool may be a sweep** (#1548, [0.378]; `swept_twice.rs`): `MaterialField::tool` makes the
 tool of a `SweptField` a `SpatialField` in which each sweep is one leaf (`Node::Swept`), its own
 tool's leaves numbered as its, so a body with sweeps among its terms is a tool as well. `SWEEPS`
 deep (3) at most, since each level is a search of the one within at every reading; deeper is refused
@@ -257,8 +257,14 @@ by name.
   the innermost that has it (`deep`).  Without them the rims of a cleared pocket are not found.
 - The inner sweep keeps no floor table (`cube_of`): a cube is sixty-four searches of it, and a
   mesher's distance field asks each point once.
-- It is costly: the pocket, 40 by 20, is drawn in 40 s, where its one-way sweep takes one.
-- **The exact kernel builds a sweep of a sweep** (`cad::tool_chain`): its recipe is the outer's node
+- **An inner sweep is asked its value alone** (`RollSearch::tool`), not when it is least nor what
+  ties it: a stretch the tool stays level along is settled by its chord as it is met, where a search
+  narrowed a level value to a hundred-millionth of its bracket.  A nested value is within its accuracy
+  and the point's alone, and a sweep that is no other's tool reads as it did, bit for bit
+  (`a_tools_search_moves_no_lone_sweep`).
+- It is costly still: the pocket, 40 by 20, is drawn in 9 s and an arm's reach in two minutes, where
+  one sweep takes a second.
+- **The exact kernel builds a sweep of a sweep** ([0.390], `cad::tool_chain`): its recipe is the outer's node
   over the inner's over the tool's, each built by the kernel's door as the next one's tool, so the
   page draws it and a body it cuts, and a STEP file holds them
   (`a_sweep_of_a_sweep_is_built_to_its_closed_form`, `an_arms_reach_is_built_exactly`). **A body with

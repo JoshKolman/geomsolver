@@ -262,6 +262,34 @@ fn a_pocket_is_drawn_to_its_closed_form() {
     assert!((v-exact).abs() < 1e-3*exact,"{v} for {exact}");
 }
 
+/// **An inner sweep is searched for its value alone** (`RollSearch::tool`), and what that settles
+/// sooner moves no reading of a sweep that is no other's tool: these are the bits read before it did.
+/// A nested one is within its accuracy, and the point's alone, whatever was read before it.
+#[test]
+fn a_tools_search_moves_no_lone_sweep() {
+    let e = read(POCKET);
+    let (row,nested) = (field(&e,"row"),field(&e,"pocket"));
+    let points: Vec<[f64;3]> = (0..40).map(|k| {
+        let k = k as f64;
+        [-5.+(k*17.3)%50.,-5.+(k*7.7)%30.,-1.+(k*1.37)%6.]
+    }).collect();
+    // (over `reading`'s value and gradient, FNV)
+    const LONE: u64 = 0xf7f2_80ba_7c14_8b21;
+    let bits = points.iter().map(|&p| row.reading(p)).fold(0xcbf29ce484222325u64,|h,r| {
+        [r.value,r.gradient[0],r.gradient[1],r.gradient[2]].iter().fold(h,|h,x| (h^x.to_bits()).wrapping_mul(0x100000001b3))
+    });
+    assert_eq!(bits,LONE,"{bits:#x}");
+    // `Query::at`: a ten-billionth of the point's size, or a thousandth of the value
+    let before: Vec<u64> = points.iter().map(|&p| {
+        let (value,want) = (nested.reading(p).value,pocket(p));
+        assert!((value-want).abs() <= 1e-9+1e-3*want.abs().max(value.abs()),"{value} for {want} at {p:?}");
+        value.to_bits()
+    }).collect();
+    let fresh = field(&e,"pocket");
+    let after: Vec<u64> = points.iter().rev().map(|&p| fresh.reading(p).value.to_bits()).collect();
+    assert!(before.iter().eq(after.iter().rev()));
+}
+
 /// **A number resting on a search not proven says so**: the outer roll of a sweep of a sweep is, and
 /// the inner alone, a prism's, is proven.
 #[test]

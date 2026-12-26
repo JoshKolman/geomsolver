@@ -579,7 +579,8 @@ of t`), and nothing says how it moves, so it is not followed. A value reading a 
 (a value is worked out once).
 
 **Dimensions are checked.** Two base dimensions, length and angle. `*` and `/` derive, `+` and `-`
-demand agreement, and the result is checked against its slot: `a distance(45deg) b` is an error. A
+demand agreement, and the result is checked against its slot: `a distance(45deg) b` is an error, and
+so are `fix(y == 45deg) p` and `hint((45deg, 0))`, a coordinate and a radius being lengths. A
 bare number is dimensionless and a *context* may accept it — `distance(80)` is a length because
 the slot says so, `sin(30)` reads degrees — but a context does not speak for a second operand:
 `90 / N + ivp` adds a plain number to an angle and is refused; write `90deg / N + ivp`.
@@ -1342,6 +1343,7 @@ use std.place (horizontal, vertical)   // and import those two words bare
 | `std.sets` | `Sphere`, `Cylinder`, `Cone`, `ConeThrough`, `HalfSpace`, `Offset` (1.13); the word `on_sphere` |
 | `std.rounds` | the words `round`, `chamfer`, `shell`; `Rounded`, `Chamfered`, `Grown` and the sets the words make (1.14) |
 | `std.panels` | `Developable`, `Development` (1.14) |
+| `std.sheet` | a part cut flat and bent along lines: `Stock`, `Bend`, `Carried` (1.14) |
 | `std.solids` | `Prism`, `Between`, `Drafted`, `Revolution`, `Through`, `Countersink`: solids as sets (1.14) |
 | `std.stations` | `On`, `OnArc`, `OnSpline`, `Helix`, `OnHelix`, `Minimal`, `Frenet`, `Along`, `AlongFrenet`, `Across`, `Ruled`, `Apex`, `Affine`, `Similar`, `Twisted`; the words `scaled`, `scaled_radius` (1.14) |
 | `std.curves` | curves known by how they run: `Bending`, by its curvature along its length; `Towed`, a point on a bar whose other end follows a path (1.10) |
@@ -3176,6 +3178,57 @@ line(flat.f, flat.g) parallel edge                         // placed by relation
 The series is [`rust/examples/developable/`](../rust/examples/developable/), its README in reading
 order; `dory_panel.svd` is the cut file.
 
+#### Bent sheet
+
+**A part cut flat and bent along lines** (0.357) is one flat outline with a line across it for each
+bend. A `std.sheet.Bend` is given the blank, a line and the two edges the line runs between, and its
+`body` is the blank with that bend in it, which the next bend is given:
+
+```sv part
+steel := {t: 2mm, k: 0.44}                                      // thick, and its K-factor
+blank := solid(std.solids.Prism(face(outline, holes: hole), from: -steel.t, to: 0mm))
+one := std.sheet.Bend(blank, right_fold, front, back, angle: 90deg, r: 3mm, of: steel)
+two := std.sheet.Bend(one.body, left_fold, back, front, angle: 90deg, r: 3mm, of: steel)
+two.near_corner distance(60mm, along: one.out) one.near_corner  // 60 over the flanges
+one.far_corner distance(25mm, along: one.out) p2                // the right one 25 high
+```
+
+- **The line** is drawn on the blank's upper face, from its edge `left` to its edge `right`. All that
+  lies on the right of the line as it runs goes with it: up, or with `down: 1` down. `r` is the inside
+  radius. Where the blank has other sheet past the line (a plate beside a tab, two tabs in a row),
+  `reach: 30mm` is how far past the line the bend takes it, and it is then no wider than its two edges.
+- **Make the bends nearest what stays first.** One on what another has bent is made on that bend's
+  `flange`, its line carried there from the pattern, its edges the bend's own:
+
+  ```sv part
+  up := std.sheet.Bend(blank, first, back, rim, angle: 90deg, r: 3mm, of: steel)
+  second_up := std.sheet.Carried(second, up)
+  over_top := std.sheet.Bend(up.body, second_up.it, up.carried_left, up.carried_right,
+                             angle: 135deg, r: 3mm, of: steel, down: 1)
+  ```
+
+  A line two bends out is carried twice: `third_up := std.sheet.Carried(third, up)`, then
+  `std.sheet.Carried(third_up.it, over_top)`. A line may be drawn on the flange instead, `in up.flange
+  { … }`, where its place is given by the bent part.
+- **The flat pattern** is the same drawing with `bent: 0`, every `body` then the blank, so `--flat`
+  writes it. `fold in body.blank.near` marks a bend's line on it (above).
+- **Give the finished sizes and let the flat length follow.** `near_corner` and `far_corner` are the
+  bend's outside corner, as far in the flat pattern from what stays, and from what is bent, as it is
+  when bent. Leave the outline's length unstated and state the size from the corner. Always write
+  `along: one.out`: a plain `distance` holds on either side of a corner, and may settle on the wrong
+  one. Past 90° the outside faces meet beyond the part, so the corner there is the bend's farthest
+  reach, `r + t` past where the bend begins.
+- **What is refused** is a claim that fails, with a figure: a hole or a notch across a bend, or a line
+  left in the pattern when its sheet has been bent away (`volume(…) gone`); sheet that would be torn, for
+  want of a relief or of `reach`, or by an outer bend made before an inner (`half clear(0.01mm)
+  kept`); and a flange that passes through the part, even on the way (`volume(…) clash`). The edges a
+  bend runs between are straight. The bend's own numbers are claimed first: `angle` past 0° and up to
+  180°, `r` not negative, `down` 0 or 1, and `k` from 0 to 1.
+- **Not built yet:** a hole through a bend, and a hem closed flat, `r: 0mm` (E080).
+
+`rust/examples/sheet/` has a bracket, a hook that curls under itself, a step and a hem, a tongue between reliefs, and a half plate
+with a flange, an ear and a tab in a window, mirrored: `tab.body mirrored(side)`.
+
 #### Materials
 
 A material is declared once and named by the solids made of it:
@@ -4038,7 +4091,7 @@ exact export a swept solid may only be `cut`. Exact exports cover the generating
 `spiral_bevel/`), a wheel carried along a screw (`twist_drill/`), a pocketed prism under a planar
 motion (`wankel/`).
 
-**A sweep may be swept (0.390).** What the tool of one motion occupies is a solid, and may be the
+**A sweep may be swept (0.378).** What the tool of one motion occupies is a solid, and may be the
 tool of another: a pin along one way and that along the other is the pocket it clears, and a forearm
 turned about its elbow, and that about the shoulder, is all the space the arm reaches:
 
