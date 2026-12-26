@@ -82,10 +82,10 @@ fn resolve_dotted(segs: &[&str], span: Span, sc: &Scope, look: Lookup)
     look.find(&r, sc).ok_or_else(|| look.missing(&r, sc))
 }
 
-/// Which copy an index written `text` picks: a whole number, read in the scope.
+/// Which copy an index written `text` picks: a whole number with no unit, read in the scope.
 fn index(text: &str, sc: &Scope, units: Units) -> Option<usize> {
-    match value_of(text, &*sc.vals, units) {
-        Ok(v) if v.is_finite() && v >= 0.0 && v.round() == v => Some(v as usize),
+    match super::values::value_dim(text, &*sc.vals, units) {
+        Ok((v, dim)) if dim.is_scalar() && v.is_finite() && v >= 0.0 && v.round() == v => Some(v as usize),
         _ => None,
     }
 }
@@ -649,6 +649,16 @@ impl Lookup<'_> {
 
     /// Why `find` found nothing for `r`: the code and the words.
     pub(super) fn missing(&self, r: &Ref, sc: &Scope) -> (Code, String) {
+        for s in &r.path {
+            let Seg::Index(text) = s else { continue };
+            match super::values::value_dim(text, &*sc.vals, self.units) {
+                Ok((_, dim)) if !dim.is_scalar() => {
+                    return (Code::E103, format!("`{}`: an index is a plain number, and `{text}` \
+                        is {}", ref_text(r), dim.name()));
+                }
+                _ => {}
+            }
+        }
         // an instance's datums read where its body reads none (#548)
         if let Some((target, rest)) = self.named(r, sc) {
             if let Some(def) = self.standard.refused.get(&target)

@@ -1589,6 +1589,7 @@ impl Walk<'_> {
             swept: name(format!("{drawn}.{}", call.swept)),
             domain: ends(call.ends),
             second: Some((name(place), ends((0.0, 1.0)))),
+            ends: Vec::new(),
             of: Some(crate::syntax::CurveOf { instance: String::new(), point: key("c") }),
         };
         parts.push((StmtKind::Decl(Decl::curve(DeclName::Key(name(surface.clone())), curve,

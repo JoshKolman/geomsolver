@@ -394,7 +394,8 @@ whichever is written first (`l tangent g` is `g tangent l`).
   going round counter-clockwise; a spline's by quadrature. It may read an unknown.
 
 **Slots a constraint owns** (a contact's curve parameter, always `t`) are normally omitted. Seed one
-with `p coincident s hint(t: 0.4)`, pin one with `p coincident(t == 0.4) s`. Pinned to an unknown,
+with `p coincident s hint(t: 0.4)`, pin one with `p coincident(t == 0.4) s`: a plain number along a
+line, an arc or a spline (`t == 5mm` is E103), what it runs over along a curve. Pinned to an unknown,
 contacts on one curve share it: with `param s: Angle hint(318)`, `path tangent(t == s) ground` and
 `path curvature(t == s) osc` make the circle osculate the path *where* it touches the ground (a
 `hint(t: …)` beside the pin, or a contact on another curve pinned to `s`, is E040). A pin may be a

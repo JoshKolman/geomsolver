@@ -1195,6 +1195,16 @@ fn arguments(
             (_, _, Arg::Dim { .. }) if ckind.roll_slot() == Some(i) => &SpecKind::Angle,
             _ => kind,
         };
+        if let Arg::Seed { dim, .. } = a {
+            // a traced curve's `u` may be written `t`, as a spline's is
+            let t = r.written.and_then(|w| w.key_span("t")).filter(|_| *name == "u");
+            let want = crate::constraints::place_dim(sk, ckind, i, &args);
+            let what = if t.is_some() { "t" } else { name };
+            if let Some(Err(m)) = want.map(|w| dim.require(w, what)) {
+                cx.diags.push(Diag::within(Code::E103, t.unwrap_or_else(|| where_(a)), st.id, m));
+                return None;
+            }
+        }
         let read = match (ckind, a) {
             (CKind::CurvePlace, Arg::Dim { text, .. }) => place_number(sk, text),
             _ => to_arg(sk, res, *kind, a),
@@ -2268,7 +2278,7 @@ pub(super) fn to_arg(sk: &Sketch, res: &Resolver, kind: SpecKind, a: &Arg) -> Re
             }
         }
         (k, Arg::Num(v)) if k.is_dimension() => CArg::Num(expr::to_arg_units(k, *v)),
-        (SpecKind::Param, Arg::Seed { value, pinned }) => {
+        (SpecKind::Param, Arg::Seed { value, pinned, .. }) => {
             CArg::Seed { value: *value, pinned: *pinned }
         }
         // expansion turns one of these into a `Seed`; one that reaches here was written outside

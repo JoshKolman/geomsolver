@@ -547,9 +547,13 @@ impl<'a> Walk<'a> {
             let second = c.second.as_mut().map(|(_, d)| d);
             let ends = [&mut c.domain.0, &mut c.domain.1].into_iter()
                 .chain(second.into_iter().flat_map(|d| [&mut d.0, &mut d.1]));
+            c.ends.clear();
             for t in ends {
-                match value_of(t, vals, self.units) {
-                    Ok(v) => *t = crate::syntax::num(v),
+                match super::values::value_dim(t, vals, self.units) {
+                    Ok((v, dim)) => {
+                        *t = crate::syntax::num(v);
+                        c.ends.push(dim);
+                    }
                     Err(e) => self.err(Code::E103, st.span, format!("`{t}`: {e}")),
                 }
             }
@@ -1370,7 +1374,7 @@ impl<'a> Walk<'a> {
             }
             // a count is a whole number: a computed one (`360deg / 15deg`) may carry
             // the arithmetic's last bit, but 2.5 is not rounded to anything (#115)
-            None => match value_of(&b.count, vals, self.units) {
+            None => match super::values::value_dim(&b.count, vals, self.units).and_then(plain) {
                 Ok(v) if v.is_finite() && v >= 0.0
                     && (v - v.round()).abs() <= 1e-9 * v.max(1.0) => v.round() as usize,
                 Ok(v) => {
@@ -1719,10 +1723,9 @@ impl<'a> Walk<'a> {
     /// turns(2mm) l`) is refused (E103).
     fn fixed_number(&mut self, key: &crate::syntax::Name, arg: &crate::syntax::Arg, vals: &Vals) {
         let crate::syntax::Arg::SeedExpr { text, span, .. } = arg else { return };
-        let Some(ty) = crate::program::member_type(&key.text) else { return };
         // a text that does not work out is said where it settles
         let Ok(a) = super::values::value_aff(text, vals, self.units) else { return };
-        if let Err(e) = super::values::typed(a, ty, &key.text) {
+        if let Err(e) = crate::program::member_takes(&key.text, a.dim) {
             self.err(Code::E103, *span, e);
         }
     }
@@ -1976,12 +1979,9 @@ impl<'a> Walk<'a> {
         of: &str,
     ) -> Result<Option<f64>, String> {
         let t = self.subst_sym(&t, vals, scope);
-        match value_of(&t, vals, self.units) {
-            Ok(v) => {
-                if let Some(ty) = crate::program::member_type(of) {
-                    let a = super::values::value_aff(&t, vals, self.units)?;
-                    a.dim.require(ty.dim(), of).map_err(|e| format!("`{t}`: {e}"))?;
-                }
+        match super::values::value_dim(&t, vals, self.units) {
+            Ok((v, dim)) => {
+                crate::program::member_takes(of, dim).map_err(|e| format!("`{t}`: {e}"))?;
                 Ok(Some(v))
             }
             Err(_) if self.sym.is_some() => {
@@ -3214,3 +3214,8 @@ impl Table for Seeded<'_> {
     }
 }
 
+/// A count's number, which has no unit.
+fn plain((v, dim): (f64, crate::units::Dim)) -> Result<f64, String> {
+    dim.is_scalar().then_some(v)
+        .ok_or_else(|| format!("a count is a plain number, and this is {}", dim.name()))
+}

@@ -4,6 +4,21 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.380] A plain number is asked for, and a unit refused** (#61). What [0.377] did for a coordinate,
+for the other numbers that were read with their unit dropped, each now E103:
+
+- a contact's place, pinned or seeded: along a line, an arc or a spline `t` is a plain number, so
+  `p coincident(t == 5mm) l` is refused; along a curve it is what the curve runs over, an angle for
+  one traced over an angle, and under a motion an angle;
+- the interval a trace runs over, `trace(Lap(o, u: 0deg).p over u in (0mm, 9mm))` where `u` is an
+  angle, as a parameter's was already;
+- a count, `repeat 3mm` and `ring 3deg about o`, and an index, `p[1mm]`;
+- an angle for a direction's component, `fix(dir == (1deg, 0, 0)) ax`. A length there is still read.
+
+And a number a word does not read was dropped, `l equal(2) m` being `l equal m` and `l parallel(5mm)
+m` being `l parallel m`. It is E040, "`equal` states no number", as `coincident` already said. So was a second number, `a distance(10, 20)
+b` being `a distance(10) b`: it is E040 at the second. A bare number is read as before.
+
 **[0.378] A sweep may be swept** (#1548). `solid({ p | some t in (a, b): p in x at(under: m) t })` takes
 for `x` a solid that is itself such a sweep, or a body with one among its terms: a pin moved along
 one way and that along another is the pocket it clears, and an arm's forearm turned about its elbow
