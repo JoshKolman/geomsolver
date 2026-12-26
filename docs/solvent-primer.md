@@ -1773,7 +1773,8 @@ planet.body at planet_turn`, then `claim over t { sun_at clear(0.005mm) planet_a
 `claim handle_stall_torque >= 2Nm`, `claim 2 * ratio > 30 and teeth != 12` — a comparison of the
 document's numbers, written as a `when`'s condition. A value is worked out before the solve, so
 it is judged there, a **theorem** or **refuted**, never consuming, within rounding (`claim torque
-== 0.0864Nm` holds of `0.006Nm * 16 * 0.9`); in a component's body, once per instance. The CLI
+== 0.0864Nm` holds of `0.006Nm * 16 * 0.9`, and `<`, `>` and `!=` do not); in a component's body,
+once per instance. The CLI
 says each with what it reads: `claim torque >= 2Nm — refuted: torque = 0.0864 N·m`. It may not
 read an unknown, nor a value written over one (E040: a relation claims what the solve gives).
 

@@ -11,6 +11,14 @@ What a declaration builds and the others imply at every pose is no fact too many
 place anything: a corner left free to run round the circle was hidden by it, and is E108 now. A
 statement that repeats what others written say is E109 as before, and is the one named. (#1688)
 
+**[0.382] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
+theorems of `n := 0`: a claim's strict comparison was read as its closed one, `>=` and `<=`. Two
+sides within 1e-9 of each other are one number, as before, and `<`, `>` and `!=` do not hold of
+them, of values or of measurements: `claim n > 0` is refuted there, and `not (teeth < 12)` holds of
+12. So `std.keys`' own claim, `d > s.over and d <= s.upto`, which held of a shaft on a row's lower
+limit, refuses it: the row below is that shaft's. No spelling changes; a claim whose sides are equal
+may change its verdict.
+
 **[0.381] A set that says a prism or a revolution is read as one however it is written** (#744).
 Each of these built the word's own solid, and yet a sketch on its faces was refused (E040), and an
 envelope of `surface(S, e)` (E061). They are read now as `std.solids.Prism` and

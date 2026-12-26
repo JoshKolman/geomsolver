@@ -167,7 +167,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   comparison past the first reference) is judged in the walk where it stands, once per prefix
   (`Walk::claims_judged`), by `flatten::values::claimed`: `when`'s rules for what a name may be
   (E101, E040 for an unknown or a value over one, E103, E107) and `expr::judge_in`, each
-  comparison by `Cmp::keeps` (10⁻⁹ of the larger side) rather than `Cmp::holds`.  The verdict is
+  comparison by `Cmp::keeps` (10⁻⁹ of the larger side) rather than `Cmp::holds`: two sides that
+  near are one number, of which `==`, `<=` and `>=` hold and `<`, `>` and `!=` do not ([0.382],
+  `tests/values.rs`'s `a_strict_comparison_does_not_hold_of_one_number`).  The verdict is
   a `flatten::ValueClaimed` in `Elaborated::value_claims`, theorem or refuted, never consuming;
   a refused one is a diagnostic and no verdict.  `tests/values.rs` is the gate.
 - **A claim over measurements is judged after the solve** (#940, [0.218]).  `claim length(post)

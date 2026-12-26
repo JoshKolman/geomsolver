@@ -1002,6 +1002,13 @@ fn headline(s: &Source, outcome: &str) {
     }
 }
 
+/// What a refused document's own numbers fail of what is claimed of them, which is often why: a bend's
+/// `claim r > 0mm` beside the solid no such bend has.
+fn refuted(e: &Elaborated) -> Vec<String> {
+    e.value_claims.iter().filter(|c| !c.holds)
+        .map(|c| report::value_claim_text(e.sketch.units, c)).collect()
+}
+
 fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json>) {
     let elaborating = || progress::Work::elaborate(&s.name);
     let (prog, errs, mut e, solution) = progress::during(elaborating, || read_model(s, opts));
@@ -1034,6 +1041,7 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
     if !errs.is_empty() || !e.ok() {
         if !opts.json {
             headline(s, "did not elaborate");
+            for line in refuted(&e) { println!("  {line}"); }
         }
         return (1, opts.json.then(|| {
             doc_json(s, &errs, None, None, &e, &[], Json::Null, Json::Null, &opts.wanted)
@@ -1109,6 +1117,9 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
     }
     if !opts.json {
         for d in &invalid { say(s, d.span.lo, severity(d.severity()), d.code.as_str(), &d.message); }
+        if failed {
+            for line in refuted(&e) { println!("{}: {line}", s.name); }
+        }
     }
     e.diags.extend(invalid);
     if failed {
