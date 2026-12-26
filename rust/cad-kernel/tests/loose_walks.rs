@@ -2,8 +2,9 @@
 //! vertex on its other side within its own gap, and a side ending short of the point its face narrows
 //! to, each refused wherever the tool crossed the face (CADGenBench 207 and 242); and a loose edge
 //! beside such a point measured short of what `check` reads.
-use super::side_by_side::{body,bowed,cuts,V};
+use super::side_by_side::{body,bowed,cuts,cuts_to,V};
 use cad_kernel::geom::{Curve,Frame,Surface};
+use cad_kernel::props::moments_within;
 use cad_kernel::topo::EdgeCurve;
 use std::sync::Arc;
 
@@ -71,6 +72,11 @@ fn a_loose_edge_says_the_gap_check_reads() {
         let up = [0.,0.,3e-3];
         let sides = [((0,1,0),bowed(tip,points[1],up)),((0,2,0),bowed(tip,points[2],up)),((1,2,1),arch.clone())];
         let b = body(&points,&loops,&sides,&[("leaf",leaf.clone()),("end",end.clone())]);
-        cuts(&format!("its tip at {tip:?}"),&b,&[([5.,-3.,-1.],[12.,3.,3.]),([-1.,-3.,-1.],[1.,3.,3.])]);
+        // (the gaps under the bowed sheet closed by chords, other ones once cut: the parts add up as
+        // closely as the body's own volume is told)
+        let mut want = [false;10];
+        want[0] = true;
+        let bar = moments_within(&b,[0.;3],1.,want).1[0];
+        cuts_to(&format!("its tip at {tip:?}"),&b,&[([5.,-3.,-1.],[12.,3.,3.]),([-1.,-3.,-1.],[1.,3.,3.])],bar);
     }
 }
