@@ -15,7 +15,9 @@
 //!   where it ends;
 //! - **turned about a line along its axis** that misses it (a G2 or G3 arc): likewise, its section
 //!   through both axes turned about the line (planes, cylinders, cones and tori about it) between
-//!   its halves at the two ends — a whole turn that section's solid of revolution alone;
+//!   its halves at the two ends — a whole turn that section's solid of revolution alone; about one
+//!   that passes through it, the tool at either end and its section on the axis's side turned between
+//!   (`tight`);
 //! - **turned about a line its axis meets** (a five-axis tilt, or a leaning mill turned about an
 //!   upright line): likewise, its section in the plane of both lines turned, wherever the blank
 //!   stands within reach of what that section carries (`leans`);
@@ -57,6 +59,12 @@ enum Move {
     /// Turned by `angle` about the line through `q` along the unit `w`, in one plane with the
     /// tool's axis: along it and missing the tool, or meeting it (`leans`).
     Turned { at: Pose,q: V,w: V,angle: f64 },
+    /// The tool standing at a pose, whole (`standing`), `u` the way across its axis the arc beside
+    /// it is sectioned along: where a tight arc (`tight`) starts or ends.
+    Standing { at: Pose,u: V },
+    /// The part of an arc no wider than the tool between where it starts and where it ends
+    /// (`tight`), by the arc's `at`, `q`, `w` and `angle`.
+    Between { at: Pose,q: V,w: V,angle: f64 },
     /// A ball-end mill slid at a slant, its ball's centre from `from` to `to`, its axis `axis`.
     Slanted { from: V,to: V,axis: V },
     // (each but `Along` and `Closed` built `back` or not: with its half behind where it starts, or
@@ -549,7 +557,8 @@ fn beside(p: Profile,q: V,e: V,eps: f64) -> Option<Profile> {
         }
         on.extend(ts[1..ts.len()-1].iter().map(|&t| point(t)));
     }
-    if least > eps { return Some(p) }
+    // (clear of the line, or on one side of it with an edge along it)
+    if least > eps || (least > -eps && on.is_empty()) { return Some(p) }
     match on[..] {
         [a,b] if norm(sub(b,a)) > eps => edges.push(ProfileEdge::Line {a,b}),
         _ => return None,
@@ -695,7 +704,7 @@ fn halved(rev: &Revolved,mv: Move) -> Vec<Move> {
     }
 }
 
-/// **The tool turned a whole turn or more about a line along its axis or meeting it**: its section
+/// **The tool's section turned about a line along its axis or meeting it**: its section
 /// in the plane of both lines' solid of revolution — where the section crosses the line, that of its
 /// part on the side the axis leans to, which every other point of the tool turns into (`leans`).
 fn ring(rev: &Revolved,at_: Pose,q: V,w: V,angle: f64) -> Result<Brep,KernelError> {
@@ -705,6 +714,32 @@ fn ring(rev: &Revolved,at_: Pose,q: V,w: V,angle: f64) -> Result<Brep,KernelErro
     let part = beside(section(rev,o,cross(a,m),a,eps),q,cross(m,w),eps)
         .ok_or_else(|| KernelError::failed("a section touching the line it turns about"))?;
     revolve(&part,q,w,angle)
+}
+
+/// **The tool at `at_`, whole**, its ball's pole off the section along `u` and off its mirror
+/// (`wedge`): a sweep beside it touches it all along that section.
+fn standing(rev: &Revolved,at_: Pose,u: V,tol: f64) -> Result<Brep,KernelError> {
+    let (o,a) = (at_.point(rev.frame.o),at_.vector(rev.frame.z));
+    let mut faces = wedge(rev,o,u,a,PI)?;
+    faces.extend(wedge(rev,o,scale(u,-1.),a,PI)?);
+    crate::sew::sewn(&faces,tol)
+}
+
+/// **A tool turned about a line along its axis that passes through it** (`w` through `q`, `apart`
+/// from the axis; a G2 or G3 arc no wider than the tool) sweeps the tool where it starts, the tool
+/// where it ends, and between them its section on the far side of the line turned about it. At a
+/// height where the tool's disc misses the line that is the ring's sector between two discs; where
+/// the disc holds the line every place of it is a star about the line, its farthest point each way
+/// round standing opposite the line, so between the two ends' the arc of radius `apart + ρ` bounds
+/// it, and past them the nearer end's disc.
+fn tight(rev: &Revolved,mv: Move) -> Option<[Move;3]> {
+    let Move::Turned {at,q,w,angle} = mv else { return None };
+    let turn = crate::geom::Rigid::turn(q,w,angle);
+    let off = sub(at.point(rev.frame.o),q);
+    let off = sub(off,scale(w,dot(off,w)));
+    if angle.abs() >= TAU*(1.-1e-12) || norm(cross(w,at.vector(rev.frame.z))) > 1e-12 || norm(off) > reach_of(rev)*(1.+1e-9) { return None }
+    let u = unit(off);
+    Some([Move::Standing {at,u},Move::Between {at,q,w,angle},Move::Standing {at:at.then(Pose {r:turn.r,p:turn.t}),u:turn.vector(u)}])
 }
 
 /// What `piece` over `[lo, hi]` sweeps, read: its move (`Move`), or none where it moves nothing or
@@ -735,8 +770,8 @@ fn read(rev: &Revolved,mill: Option<&super::raster::Mill>,path: &Trajectory,[lo,
         let o = p.point(rev.frame.o);
         let off = sub(o,s.origin);
         let apart = norm(sub(off,scale(w,dot(off,w))));
-        let reach = reach_of(rev);
-        if norm(cross(w,a)) <= 1e-12 && apart > reach*(1.+1e-9) { return Some(Move::Turned {at:p,q:s.origin,w,angle}) }
+        // (about its own axis it stands still, and sweeps itself: the closed class's)
+        if norm(cross(w,a)) <= 1e-12 && apart > 1e-9*(1.+rev.size) { return Some(Move::Turned {at:p,q:s.origin,w,angle}) }
         if let Some(meet) = meeting(rev,o,a,s.origin,w) {
             // (a turn about a line through `O` keeps the tool as far from it: one farther than the
             // blank reaches cuts nothing)
@@ -860,6 +895,11 @@ pub(crate) fn cut(blank: &Brep,tool: &Brep,path: &Trajectory,roll: [f64;2],bar: 
         }
         moves = merged;
     }
+    // an arc no wider than the tool is the tool at either end and what it turns through between
+    let moves: Vec<(usize,&Trajectory,Move,bool)> = moves.into_iter().flat_map(|(i,piece,mv,back)| match tight(&rev,mv) {
+        Some(parts) => parts.into_iter().map(|p| (i,piece,p,true)).collect(),
+        None => vec![(i,piece,mv,back)],
+    }).collect();
     // the moves in chains: one square to the axis goes on with the chain before it where it is the
     // next piece of the path and starts as that one ends, the axis moving on the same way
     let mut chains: Vec<Vec<(usize,&Trajectory,Move,bool)>> = Vec::new();
@@ -919,10 +959,13 @@ pub(crate) fn cut(blank: &Brep,tool: &Brep,path: &Trajectory,roll: [f64;2],bar: 
     // a smooth chain that comes back over itself (`meets_itself`) would be sewn of faces crossing one
     // another: parted before each move that comes back, each part a sweep of its own as any two
     // passes over one place are, the one after shut by its section where the one before holds the tool
-    if chains.iter().zip(&runs).any(|(c,run)| !run.cornered && meets_itself(&rev,&c.iter().map(|x| x.2).collect::<Vec<_>>(),eps)) {
+    // (a whole turn is a ring of its own, sewn of no halves: it comes back over itself nowhere)
+    let over_itself = |c: &[(usize,&Trajectory,Move,bool)],run: &Run| !run.cornered && stands(&rev,c[0].2).is_some()
+        && meets_itself(&rev,&c.iter().map(|x| x.2).collect::<Vec<_>>(),eps);
+    if chains.iter().zip(&runs).any(|(c,run)| over_itself(c,run)) {
         let (mut parted,mut kept) = (Vec::with_capacity(chains.len()+1),Vec::with_capacity(chains.len()+1));
         for (c,run) in chains.into_iter().zip(runs) {
-            if run.cornered || !meets_itself(&rev,&c.iter().map(|x| x.2).collect::<Vec<_>>(),eps) {
+            if !over_itself(&c,&run) {
                 parted.push(c);
                 kept.push(run);
                 continue
@@ -979,6 +1022,7 @@ pub(crate) fn cut(blank: &Brep,tool: &Brep,path: &Trajectory,roll: [f64;2],bar: 
                 at.extend([[o,a],[add(o,scale(a,s)),a]]);
             }
             (Move::Turned {at:p,..},_) if c.len() == 1 && stands(&rev,first).is_none() => at.push([p.point(rev.frame.o),p.vector(rev.frame.z)]),
+            (Move::Standing {at:p,..},_) => at.push([p.point(rev.frame.o),p.vector(rev.frame.z)]),
             (Move::Slanted {from,axis,..},Move::Slanted {to,..}) => {
                 if back { at.push([from,axis]) }
                 at.push([to,axis]);
@@ -994,14 +1038,19 @@ pub(crate) fn cut(blank: &Brep,tool: &Brep,path: &Trajectory,roll: [f64;2],bar: 
     };
     let mut held: Vec<[V;2]> = Vec::new();
     let fronts: Vec<bool> = chains.iter().map(|c| {
-        let front = match stands(&rev,c[c.len()-1].2) {
-            Some([_,[o,a,_]]) => !held.iter().any(|&[p,b]| norm(sub(p,o)) <= eps && dot(a,b) >= 1.-1e-12),
+        let last = c[c.len()-1].2;
+        let end = if let Move::Standing {at,..} = last { Some([at.point(rev.frame.o),at.vector(rev.frame.z)]) }
+            else { stands(&rev,last).map(|[_,[o,a,_]]| [o,a]) };
+        let front = match end {
+            Some([o,a]) => !held.iter().any(|&[p,b]| norm(sub(p,o)) <= eps && dot(a,b) >= 1.-1e-12),
             None => true,
         };
         held.extend(holds(c));
         front
     }).collect();
-    let jobs: Vec<(&Vec<(usize,&Trajectory,Move,bool)>,bool,bool)> = chains.iter().zip(fronts).zip(&runs).map(|((c,f),r)| (c,f,r.cornered)).collect();
+    // (a tool standing where a sweep before it holds it already cuts nothing)
+    let jobs: Vec<(&Vec<(usize,&Trajectory,Move,bool)>,bool,bool)> = chains.iter().zip(fronts).zip(&runs)
+        .filter(|((c,front),_)| *front || !matches!(c[0].2,Move::Standing {..})).map(|((c,f),r)| (c,f,r.cornered)).collect();
     let sweeps = crate::util::par::map(&jobs,|&(c,front,cornered)| {
         let (i,piece,mv,back) = c[0];
         match (c.len(),mv) {
@@ -1017,7 +1066,7 @@ pub(crate) fn cut(blank: &Brep,tool: &Brep,path: &Trajectory,roll: [f64;2],bar: 
     });
     let swept_at = clock.elapsed().as_secs_f64();
     let (mut out,mut known): (Option<Brep>,Option<Known>) = (None,None);
-    for ((i,..),sweep) in chains.iter().map(|c| c[0]).zip(sweeps) {
+    for ((i,..),sweep) in jobs.iter().map(|j| j.0[0]).zip(sweeps) {
         let sweep = match sweep { Ok(s) => s,Err(e) => return fallen(e) };
         match combined_known(out.as_ref().unwrap_or(blank),known.as_ref(),&sweep,Op::Cut,tol) {
             Ok((cut,next)) => (out,known) = (Some(cut),Some(next)),
@@ -1072,6 +1121,8 @@ fn sweep(rev: &Revolved,mill: Option<&super::raster::Mill>,tool: &Brep,piece: &T
         Move::Across {..} => chain(rev,&[mv],back,front,tol),
         Move::Turned {at,q,w,angle} if angle.abs() >= TAU*(1.-1e-12) => ring(rev,at,q,w,angle),
         Move::Turned {..} => chain(rev,&[mv],back,front,tol),
+        Move::Standing {at,u} => standing(rev,at,u,tol),
+        Move::Between {at,q,w,angle} => ring(rev,at,q,w,angle),
         Move::Slanted {from,to,axis} => super::raster::run(&[from,to],axis,mill.expect("a slanted move is read only of a mill"),blank,back,tol),
         Move::Closed {roll} => super::closed::closed(tool,piece,roll,bar,tol).map_err(|e| { let said = format!("{e:?}"); e.error(crate::Kind::Failed,said) }),
     }

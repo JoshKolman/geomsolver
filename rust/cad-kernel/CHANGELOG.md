@@ -128,6 +128,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   radius 3), a path crossing its own way in, a loop run on past where it
   began. They were refused as `Wrong`, or left to a slower road that ran out
   of its budget, though the same moves cut one at a time.
+- A bull-nose or ball mill's arc no wider than the tool is cut: any upright
+  arc of a radius up to the mill's own, by any angle. It was refused as
+  `Curved`, alone or in a path. A flat mill's is built in hundredths of a
+  second by the same closed form.
 
 ## [0.44.0] - 2026-12-26
 

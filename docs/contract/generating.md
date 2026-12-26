@@ -2541,6 +2541,21 @@ closing on itself is measured the shorter way round, and stays a ring
 (`swept_over_itself::an_arc_whose_end_comes_back_over_its_start_cuts_what_it_passes_over`, held to
 the arc's closed form; `swept_over_itself::a_smooth_path_over_itself_is_its_moves_cut_one_at_a_time`).
 
+**An arc no wider than the tool is the tool at either end and its clipped section turned between**
+(`pieces::tight`, #931): turned about a line along its axis that passes through it, `a` from that axis,
+the tool's disc of radius `ρ` at a height that misses the line sweeps a ring's sector between two
+discs; one that holds the line stands about it as a star at every place, its farthest point each way
+round `a + ρ` opposite the line, so between the two ends the arc of that radius bounds the sweep, and
+past them the nearer end's disc. So the sweep is exactly three solids, cut one after another: the
+tool where the arc starts (left out where the move before holds it), its section on the axis's side of
+the line turned about it, and the tool where it ends. A whole turn is that section's ring. Read by its
+contact, which jumps where the disc first holds the line, the arc was refused `Curved` for any mill
+with a round to its corner
+(`swept_over_itself::an_arc_no_wider_than_the_tool_cuts_what_it_passes_over`, held to the area swept at
+each height; `swept_over_itself::a_path_round_corners_no_wider_than_the_tool_is_its_moves_cut_one_at_a_time`).
+An arc wider than the tool by less than 1e-5 leaves a pin thinner than the tolerance reads, and is
+refused.
+
 **A ball-end mill's run at a slant** (`swept::raster`, the pieces' road's sweep of slides at a slant
 one after another; brep-bench's `cnc/ball-end-surface-raster`, 944 moves whose one arrangement ran
 past its membership budget after nine minutes). The mill is read off its
