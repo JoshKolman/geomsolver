@@ -183,6 +183,44 @@ fn a_hole_through_a_bend_is_refuted() {
     assert_eq!(refuted(&solved(&src), " gone"), 2, "one in each instance");
 }
 
+/// **A bend's own numbers are claimed of it, in its words**: turned back, past half a turn, about a
+/// radius less than nothing, `down` twice, or of a sheet whose layer that keeps its length is outside
+/// it.  Each is refuted once, naming the number, bent and flat, whatever becomes of the solid; and a
+/// right bend's all hold.
+#[test]
+fn a_bend_that_is_none_is_refuted_in_its_own_words() {
+    let strip = |angle: &str, r: &str, k: &str, down: i32, bent: i32| format!("unit mm\nuse std\n\
+        use std.solids\nuse std.place (horizontal, vertical)\nuse std.sheet\n\
+        steel := {{t: 2mm, k: {k}}}\nin std.top {{\n  p1 := point hint((0, 0))\n  p2 := point hint((60, 0))\n  \
+        p3 := point hint((60, 20))\n  p4 := point hint((0, 20))\n  p1 coincident std.top.origin\n  \
+        outline := horizontal (front := line(p1, p2)) -> vertical (tip := line(p2, p3)) -> \
+        horizontal (back := line(p3, p4)) -> vertical (root := line(p4, p1)) -> close\n  \
+        length(60mm) front\n  length(20mm) root\n  a := point hint((30, 0))\n  b := point hint((30, 20))\n  \
+        a coincident front\n  b coincident back\n  p1 distance(30mm, along: u) a\n  fold := vertical line(a, b)\n}}\n\
+        blank := solid(std.solids.Prism(face(outline), from: -steel.t, to: 0mm))\n\
+        one := std.sheet.Bend(blank, fold, front, back, angle: {angle}, r: {r}, of: steel, down: {down}, bent: {bent})\n");
+    for bent in [0, 1] {
+        for (angle, r, k, down, said) in [
+            ("90deg", "3mm", "0.44", 0, None),
+            ("-90deg", "3mm", "0.44", 0, Some("one.angle = -90 deg")),
+            ("370deg", "3mm", "0.44", 0, Some("one.angle = 370 deg")),
+            ("90deg", "-1mm", "0.44", 0, Some("one.r = -1 mm")),
+            ("90deg", "3mm", "2", 0, Some("one.of.k = 2")),
+            ("90deg", "3mm", "-1", 0, Some("one.of.k = -1")),
+            ("90deg", "3mm", "0.44", 2, Some("one.down = 2")),
+        ] {
+            let e = crate::common::read(&strip(angle, r, k, down, bent));
+            assert_eq!(e.value_claims.len(), 2);
+            let bad: Vec<String> = e.value_claims.iter().filter(|c| !c.holds)
+                .map(|c| gcs_core::report::value_claim_text(e.sketch.units, c)).collect();
+            match said {
+                None => assert!(bad.is_empty(), "{bad:?}"),
+                Some(s) => assert!(bad.len() == 1 && bad[0].contains(s), "{s}: {bad:?}"),
+            }
+        }
+    }
+}
+
 /// Sheet that runs on beside a bend is refuted, whatever else is bent: a tongue with no relief.
 #[test]
 fn a_missing_relief_is_refuted() {

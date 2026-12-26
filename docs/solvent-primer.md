@@ -3180,8 +3180,9 @@ one.far_corner distance(25mm, along: one.out) p2                // the right one
   left in the pattern when its sheet has been bent away (`volume(…) gone`); sheet that would be torn, for
   want of a relief or of `reach`, or by an outer bend made before an inner (`half clear(0.01mm)
   kept`); and a flange that passes through the part, even on the way (`volume(…) clash`). The edges a
-  bend runs between are straight.
-- **Not built yet:** a hole through a bend.
+  bend runs between are straight. The bend's own numbers are claimed first: `angle` past 0° and up to
+  180°, `r` not negative, `down` 0 or 1, and `k` from 0 to 1.
+- **Not built yet:** a hole through a bend, and a hem closed flat, `r: 0mm` (E080).
 
 `rust/examples/sheet/` has a bracket, a hook that curls under itself, a step and a hem, a tongue between reliefs, and a half plate
 with a flange, an ear and a tab in a window, mirrored: `tab.body mirrored(side)`.
