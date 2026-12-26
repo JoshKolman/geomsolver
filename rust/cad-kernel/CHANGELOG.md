@@ -8,6 +8,13 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `props::volume` and `props::area` are right where a face's section runs or
+  turns nearly all at once. Such a section was read by a set rule that stepped
+  over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
+  weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
+  themselves right. A solid of sharp rational splines measured before is worth
+  measuring again. A spline sheet as sharp between its knots is still stepped
+  over (contract/topology.md).
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
