@@ -1097,8 +1097,8 @@ slack ends the halving, so there is no budget and no answer unproved. **No calle
 foot decides a side, a distance or a seed wherever it is asked. A foot carried on from a hint is
 another question (`Surface::inverse_near`): it is the hint's own where that is on the patch, within a
 millionth of its size, and the nearest otherwise. **B-spline sheets only, so far**: a face family's
-wall and a blend's keep a warm foot within a thousandth of their size of the point (`NEAR`), an
-offset's one that stands its distance off to that, and none of the three is proved.
+wall and a blend's keep a warm foot within a thousandth of their size of the point (`NEAR`), and
+neither is proved; an offset's has its own rule (**a point on a sheet's offset is read there**, below).
 
 The first foot settled on inside the domain was taken: of points by a folded sheet a third were read
 on another fold, a fifth of its size off at the worst, and the Benchy hull's lip round 21.29 off
@@ -1180,6 +1180,26 @@ Newton's method from a hint, and where it comes to rest within the sheet's domai
 the sheet stands still it is stepped across as the sheet's own is (`nearer_beside`, the rule above)
 and goes on. Held there, a point 0.6 off a sheet run on from its last row again, its foot just
 short of that row, read its foot 0.01 off the true one.
+
+## A point on a sheet's offset is read there, though another part of the sheet is nearer
+
+**Gate:** `net_inverse::a_point_on_an_offset_is_read_there`.
+
+**A point on a sheet's offset is read there, though another part of the sheet is nearer**
+(`geom::offset_foot`, `geom::proved::standing`; #1104): the sheet's nearest foot is not the one a
+point on its offset stands `d` off along the normal where the sheet comes nearer elsewhere, and of
+points on the offsets of crumpled sheets, a twentieth of their size off, 395 of 960 were read off
+their own offset. Where the foot in hand does not stand `d` off to a billionth of the size, every
+place within the sheet's domain the point stands square to is weighed, and the one it stands nearest
+`d` off, along the normal, is the foot, if any does so better than the foot in hand and to a
+thousandth of the size. None is missed: a patch is passed over only by its Bernstein coefficients,
+where all of it is nearer the point than such a place could be or all farther; where the distance
+rises or falls all across it one way; where the point is on the offset's other side of it all; or
+where it holds one place square to the point at most (`single`: the distance's two rates take no
+value twice over it) and that one is known. Any other is halved. The last reading is what makes the
+search cheap, most being asked of a foot already right to a millionth. **Not weighed**: a place on
+the sheet's edge the point is not square to, and one on the sheet carried on past its domain, which
+is still found from the last foot or the sheet's own.
 
 ## A point's distance from an offset is read from its foot on the offset's side
 

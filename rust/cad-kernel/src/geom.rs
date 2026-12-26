@@ -550,7 +550,7 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     let beyond = |f: &(Uv,[V;6])| d != 0. && off(f).1.is_some_and(|a| (a+d).abs() <= near);
     let on = |uv: Uv| continued_jet(n,p,uv).unwrap_or_else(|| (uv,n.d2_continued(uv[0],uv[1])));
     let warm = get(Kind::Net,key).and_then(|s| continued_jet(n,p,s)).filter(stands);
-    let foot = warm.unwrap_or_else(|| {
+    let found = warm.unwrap_or_else(|| {
         let f = on(net_inverse(n,p));
         if beyond(&f) { on(net_search(n,p,false)) } else { f }
     });
@@ -561,19 +561,26 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     // where the two are one point**: a round carried on past its end may cross the sheet elsewhere,
     // whose foot there is as near and another place (3DBenchy's hull, its well's foot rounded 1.3)
     let past = |uv: Uv| (0..2).any(|k| { let [a,z] = n.domain()[k]; let edge = BESIDE*(z-a); uv[k] < a-edge || uv[k] > z+edge });
-    let foot = if n.weights.is_none() || !past(foot.0) { foot } else {
+    let found = if n.weights.is_none() || !past(found.0) { found } else {
         // (the search's foot settled as the rest are, unless that carries it off the sheet)
         let held = net_search(n,p,false);
         let settled = on(held);
         let held = (held,n.d2_continued(held[0],held[1]));
         let hair = 1e-9*(1.+norm(p));
-        let least = off(&foot).0+hair;
+        let least = off(&found).0+hair;
         // (a thousand times the slack the gaps have: two feet settled on one point stand that near)
-        let one = |f: &(Uv,[V;6])| crate::util::space::distance(f.1[0],foot.1[0]) <= 1e3*hair;
+        let one = |f: &(Uv,[V;6])| crate::util::space::distance(f.1[0],found.1[0]) <= 1e3*hair;
         let as_near = |f: &(Uv,[V;6])| off(f).0 <= least && one(f) && (d == 0. || stands(f));
         let own = |f: &(Uv,[V;6])| !past(f.0) && as_near(f);
-        if own(&settled) { settled } else if own(&held) { held } else if as_near(&settled) { settled } else { foot }
+        if own(&settled) { settled } else if own(&held) { held } else if as_near(&settled) { settled } else { found }
     };
+    // **a point on the offset of a part of the sheet that is not its nearest has its foot there**
+    // (`proved::standing`): where the foot in hand, the last one's or the sheet's own, does not stand
+    // `d` off to a billionth of the size, a place that stands nearer it, to `near`, is the foot
+    let slack = NEAREST_BY*net_size(n);
+    let short = off(&found).1.map_or(near,|a| (a-d).abs().min(near));
+    let better = if d == 0. || short <= slack { None } else { proved::standing(n,p,d,found.0,short-slack,slack) };
+    let foot = better.map_or(found,|(_,uv)| (uv,n.d2_continued(uv[0],uv[1])));
     // (a start for the next search, and no answer to one of the sheet's own: the foot of no point)
     put(Kind::Net,key,foot.0,[f64::NAN;3]);
     foot

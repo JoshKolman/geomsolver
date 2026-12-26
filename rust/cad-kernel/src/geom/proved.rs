@@ -18,9 +18,12 @@
 //! of: at a patch small enough the distance squared is within the slack all over it. Each reading
 //! is held past the rounding of its own terms (`ROUNDED`), a patch's falling with the patch, so
 //! what rounding might hide is halved and not cleared: every answer is proved.
-use super::{net_settle,Stood,Uv,V};
+//!
+//! `standing` asks the other question, an offset's: of the places a point stands square to, the one
+//! it stands nearest a given distance off, by the same halving.
+use super::{net_settle,Stood,Uv,EMPTY,V};
 use crate::nurbs::{Net,NetIndex};
-use crate::util::space::{distance,norm,normalised,sub};
+use crate::util::space::{cross,distance,dot,norm,normalised,sub};
 use std::sync::Arc;
 
 /// A Bézier point about the point asked, times its weight, and the weight.
@@ -323,4 +326,213 @@ pub(super) fn nearest(net: &Arc<Net>,p: V,found: (f64,Uv),slack: f64) -> Uv {
     });
     crate::util::context::count(crate::util::context::Count::Patches,read);
     best.get().1
+}
+
+/// The coefficients of the product of two Bernstein forms of degrees `[m, n]`, `u` by rows.
+fn times((a,da): (&[f64],[usize;2]),(b,db): (&[f64],[usize;2])) -> Vec<f64> {
+    let d = [da[0]+db[0],da[1]+db[1]];
+    let [au,av] = da.map(binomials);
+    let [bu,bv] = db.map(binomials);
+    let mut out = vec![0.;(d[0]+1)*(d[1]+1)];
+    for i in 0..=da[0] { for j in 0..=da[1] { for k in 0..=db[0] { for l in 0..=db[1] {
+        out[(i+k)*(d[1]+1)+j+l] += au[i]*av[j]*bu[k]*bv[l]*a[i*(da[1]+1)+j]*b[k*(db[1]+1)+l];
+    } } } }
+    let [cu,cv] = d.map(binomials);
+    for (row,cu) in out.chunks_mut(d[1]+1).zip(cu) { for (x,cv) in row.iter_mut().zip(&cv) { *x /= cu*cv } }
+    out
+}
+
+/// The rate along way `k` of a Bernstein form of degrees `d`, over its patch taken as one, and the
+/// rate's own degrees.
+fn rate(a: &[f64],d: [usize;2],k: usize) -> (Vec<f64>,[usize;2]) {
+    let w = d[1]+1;
+    let mut e = d;
+    e[k] -= 1;
+    let step = if k == 0 { w } else { 1 };
+    let at = |i: usize,j: usize| d[k] as f64*(a[i*w+j+step]-a[i*w+j]);
+    ((0..=e[0]).flat_map(|i| (0..=e[1]).map(move |j| (i,j))).map(|(i,j)| at(i,j)).collect(),e)
+}
+
+/// The square of the distance of a part's points from the point asked, times that of their weight,
+/// and the square of the weight: each a Bernstein form of twice the sheet's degrees.
+struct Squared { off: Vec<f64>,weight: Vec<f64>,twice: [usize;2],most: f64 }
+
+fn squared(part: &Part,d: [usize;2],weighted: bool) -> Squared {
+    let of = |c: usize| part.q.iter().map(|a| a[c]).collect::<Vec<f64>>();
+    let [x,y,z] = [0,1,2].map(|c| { let a = of(c); times((&a,d),(&a,d)) });
+    let off: Vec<f64> = x.iter().zip(&y).zip(&z).map(|((x,y),z)| x+y+z).collect();
+    let weight = if weighted { let w = of(3); times((&w,d),(&w,d)) } else { vec![part.q[0][3].powi(2);off.len()] };
+    let most = off.iter().fold(0f64,|m,x| m.max(x.abs()));
+    Squared {off,weight,twice:[2*d[0],2*d[1]],most}
+}
+
+impl Squared {
+    /// Whether every point of the part stands nearer than `near`, or every one farther than `far`:
+    /// `|A|² − r² w²` of one sign. Of a part of a ball about the point asked, all as far, told at
+    /// once, where its box is halved to the width of the gap.
+    fn outside(&self,near: f64,far: f64) -> bool {
+        let rounded = |r: f64| ROUNDED*(self.most+r*r*self.weight.iter().fold(0f64,|m,w| m.max(*w)));
+        let mut each = self.off.iter().zip(&self.weight);
+        (near > 0. && { let e = rounded(near); each.clone().all(|(a,w)| a-near*near*w < -e) })
+            || { let e = rounded(far); each.all(|(a,w)| a-far*far*w > e) }
+    }
+}
+
+/// A Bernstein form, its degrees, and what of it rounding may be.
+type Slope = (Vec<f64>,[usize;2],f64);
+
+/// The rates along each way of the distance of `part`'s points from the point asked, but for a
+/// positive factor (`|A|²/w²` has the rate `(|A|²' w − 2 |A|² w') / w³`, and this is `w³` of it).
+fn slopes(part: &Part,sq: &Squared,d: [usize;2],weighted: bool) -> [Slope;2] {
+    std::array::from_fn(|k| {
+        let (r,e) = rate(&sq.off,sq.twice,k);
+        let (form,e) = if weighted {
+            let w: Vec<f64> = part.q.iter().map(|a| a[3]).collect();
+            let (wr,we) = rate(&w,d,k);
+            let form = times((&r,e),(&w,d)).into_iter().zip(times((&sq.off,sq.twice),(&wr,we))).map(|(a,b)| a-2.*b).collect();
+            (form,[e[0]+d[0],e[1]+d[1]])
+        } else { (r,e) };
+        let heavy = part.q.iter().fold(0f64,|m,a| m.max(a[3]));
+        (form,e,ROUNDED*(2*d[k]) as f64*sq.most*if weighted { heavy } else { 1. })
+    })
+}
+
+/// Whether the distance falls or rises all across a part one way or the other: no place of it is
+/// square to the point.
+fn leans(slopes: &[Slope;2]) -> bool {
+    slopes.iter().any(|(form,_,e)| form.iter().all(|g| g > e) || form.iter().all(|g| *g < -e))
+}
+
+/// **Whether a part holds one place square to the point at most**: the two rates of the distance,
+/// taken as a map of the part's rectangle, take no value twice where each rate's own way has a rate
+/// of one sign all over it, and so has the determinant, as their product's (Gale and Nikaido).
+fn single(slopes: &[Slope;2]) -> bool {
+    use crate::util::interval::Iv;
+    let of = |k: usize,way: usize| {
+        let (form,d,rounded) = &slopes[k];
+        if d[way] == 0 { return Iv::new(0.,0.) }
+        let (lo,hi) = rate(form,*d,way).0.into_iter().fold((f64::INFINITY,f64::NEG_INFINITY),|(l,h),x| (l.min(x),h.max(x)));
+        let e = 2.*d[way] as f64*rounded;
+        Iv::new(lo-e,hi+e)
+    };
+    let sign = |i: Iv| if i.lo() > 0. { 1 } else if i.hi() < 0. { -1 } else { 0 };
+    let (a,c) = (of(0,0),of(1,1));
+    let s = sign(a)*sign(c);
+    s != 0 && sign(a*c-of(0,1)*of(1,0)) == s
+}
+
+/// Whether the point asked stands on the far side of `part` from `d` all over it, its normal
+/// `S_u × S_v`: read by boxes about its places and its rates.
+fn behind(part: &Part,[du,dv]: [usize;2],d: f64) -> bool {
+    use crate::util::interval::Iv;
+    let w = dv+1;
+    let about = |it: &mut dyn Iterator<Item=f64>| {
+        let (lo,hi) = it.fold((f64::INFINITY,f64::NEG_INFINITY),|(l,h),x| (l.min(x),h.max(x)));
+        Iv::new(lo,hi)
+    };
+    let at: [Iv;4] = std::array::from_fn(|c| about(&mut part.q.iter().map(|a| a[c])));
+    let along = |k: usize| -> [Iv;4] { std::array::from_fn(|c| about(&mut (0..part.q.len()).filter_map(|x| {
+        let (i,j) = (x/w,x%w);
+        if k == 0 { (i < du).then(|| part.q[x+w][c]-part.q[x][c]) } else { (j < dv).then(|| part.q[x+1][c]-part.q[x][c]) }
+    }))) };
+    // (`(A' w − A w') / w²`, its length no matter)
+    let turned = |r: [Iv;4]| -> [Iv;3] { std::array::from_fn(|c| r[c]*at[3]-at[c]*r[3]) };
+    let (u,v) = (turned(along(0)),turned(along(1)));
+    let normal: [Iv;3] = std::array::from_fn(|c| { let (i,j) = ((c+1)%3,(c+2)%3); u[i]*v[j]-u[j]*v[i] });
+    // (the point less its place on the sheet, along the normal)
+    let side = -(normal[0]*at[0]+normal[1]*at[1]+normal[2]*at[2]);
+    if d > 0. { side.hi() < 0. } else { side.lo() > 0. }
+}
+
+/// **The place of `net` the point `p` stands square to, `d` off along its normal** — on the sheet's
+/// offset by `d` there — to within `most` of `d`: of all there are the one it stands nearest `d` off,
+/// but for `slack`, and by how much; `None` where there is none. Every patch of the sheet is read whose
+/// points stand between `|d| − most` and `|d| + most` from `p`, `most` falling to what is found: one
+/// across which the distance only falls or only rises holds no such place, nor one the point is on
+/// the wrong side of, nor one whose only such place (`single`) is known: `foot`, the one in hand, or
+/// one found. The others are halved, and Newton's method started from the middle of each.
+pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64) -> Option<(f64,Uv)> {
+    if !norm(p).is_finite() { return None }
+    let n: &Net = net;
+    let slack = slack.max(1e-12*(1.+norm(p)+d.abs()));
+    let index = crate::nurbs::net_index(net);
+    let (degrees,weighted) = ([n.du,n.dv],n.weights.is_some());
+    let best = std::cell::Cell::new((most,None::<Uv>));
+    // (a slack under the best, so the reading ends where a place stands exactly as far)
+    let within = || best.get().0-if best.get().1.is_some() { slack } else { 0. };
+    let gap = |b: crate::util::bvh::Bounds<3>| {
+        norm(std::array::from_fn(|k| (b.lo[k]-p[k]).max(p[k]-b.hi[k]).max(0.)))
+    };
+    let mut parts: Vec<Part> = Vec::new();
+    // (a place square to the point, weighed: how far along its normal the point stands)
+    let weigh = |uv: Uv| {
+        let [x,xu,xv,..] = n.d2(uv[0],uv[1]);
+        let a = dot(sub(p,x),normalised(cross(xu,xv))?);
+        let off = (a-d).abs();
+        if off < best.get().0 { best.set((off,Some(uv))); }
+        Some(a)
+    };
+    // (the places square to the point known so far, each weighed)
+    let mut known: Vec<Uv> = square_to(n,p,foot).into_iter().collect();
+    for &uv in &known { weigh(uv); }
+    index.tree.query_nearest(gap,|| if within() < 0. { -1. } else { d.abs()+within() },|i| {
+        if within() < 0. { return }
+        parts.push(span(n,index,p,i));
+        while let Some(part) = parts.pop() {
+            let b = within();
+            if b < 0. { parts.clear(); return }
+            let (mut lo,mut hi) = (EMPTY.0,EMPTY.1);
+            let mut far = 0f64;
+            for a in &part.q {
+                let x: V = std::array::from_fn(|c| a[c]/a[3]);
+                far = far.max(norm(x));
+                for c in 0..3 { lo[c] = lo[c].min(x[c]); hi[c] = hi[c].max(x[c]) }
+            }
+            let close = norm(std::array::from_fn(|c| lo[c].max(-hi[c]).max(0.)));
+            if far < d.abs()-b || close > d.abs()+b { continue }
+            let sq = squared(&part,degrees,weighted);
+            if sq.outside(d.abs()-b,d.abs()+b) { continue }
+            let slopes = slopes(&part,&sq,degrees,weighted);
+            if leans(&slopes) { continue }
+            let single = single(&slopes);
+            let holds = |uv: Uv| (0..2).all(|k| {
+                let [a,z] = part.uv[k];
+                let hair = 1e-9*(z-a);
+                uv[k] >= a-hair && uv[k] <= z+hair
+            });
+            if single && known.iter().any(|&uv| holds(uv)) { continue }
+            let mut wrong = false;
+            if let Some(uv) = square_to(n,p,part.uv.map(|[a,b]| 0.5*(a+b))) {
+                wrong = weigh(uv).is_some_and(|a| a*d < 0.);
+                if !known.contains(&uv) { known.push(uv); }
+                if single && holds(uv) { continue }
+            }
+            if distance(lo,hi) <= slack || wrong && behind(&part,degrees,d) { continue }
+            parts.extend(halves(&part,degrees));
+        }
+    });
+    let (off,uv) = best.get();
+    uv.map(|uv| (off,uv))
+}
+
+/// Newton's method on the two ways' rates of the distance from `p`, whatever kind of place it stands
+/// still at: the place it comes to within the sheet's domain from `uv`, or none.
+fn square_to(n: &Net,p: V,mut uv: Uv) -> Option<Uv> {
+    let domain = n.domain();
+    for _ in 0..24 {
+        let [x,xu,xv,xuu,xuv,xvv] = n.d2(uv[0],uv[1]);
+        let e = sub(x,p);
+        let (gu,gv) = (dot(e,xu),dot(e,xv));
+        let gap = norm(e);
+        if gu.abs() <= 1e-13*gap*norm(xu) && gv.abs() <= 1e-13*gap*norm(xv) { return Some(uv) }
+        let (a,b,c) = (dot(xu,xu)+dot(e,xuu),dot(xu,xv)+dot(e,xuv),dot(xv,xv)+dot(e,xvv));
+        let det = a*c-b*b;
+        if det == 0. { return None }
+        let next = [uv[0]-(c*gu-b*gv)/det,uv[1]-(a*gv-b*gu)/det];
+        if !(0..2).all(|k| next[k] >= domain[k][0] && next[k] <= domain[k][1]) { return None }
+        let moved = (0..2).map(|k| (next[k]-uv[k]).abs()/(domain[k][1]-domain[k][0])).fold(0.,f64::max);
+        uv = next;
+        if moved <= 4.*f64::EPSILON { return Some(uv) }
+    }
+    None
 }
