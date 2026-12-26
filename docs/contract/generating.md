@@ -2529,6 +2529,18 @@ back along the last within a tenth of a degree is refused there. Refused: a turn
 line the axis meets where the blank reaches past the mill's top (the top rim's sphere, which no
 section carries; the closed class refuses it as `Curved`).
 
+**A smooth run that comes back over itself is parted where it does** (`pieces::meets_itself`, #931):
+a run's sweep is a strip the tool's reach `R` either side of its middle line and half the tool past
+each end, and sewn as one its faces cross where that covers a place twice: refused `Wrong` before (an
+arc of radius 4 by 270° under a mill of radius 3, a teardrop crossing its own way in). No arc of a run
+turns tighter than `R`, so it covers a place twice only where two places `πR` or more apart along the
+line stand nearer than `2R` (nearer along it, its chord is no shorter than the circle's); every two
+moves are read for it by halving their lengths. A run that does ends before the move that comes back,
+which starts a sweep of its own, and an arc that comes back over itself alone is two halves. A run
+closing on itself is measured the shorter way round, and stays a ring
+(`swept_over_itself::an_arc_whose_end_comes_back_over_its_start_cuts_what_it_passes_over`, held to
+the arc's closed form; `swept_over_itself::a_smooth_path_over_itself_is_its_moves_cut_one_at_a_time`).
+
 **A ball-end mill's run at a slant** (`swept::raster`, the pieces' road's sweep of slides at a slant
 one after another; brep-bench's `cnc/ball-end-surface-raster`, 944 moves whose one arrangement ran
 past its membership budget after nine minutes). The mill is read off its

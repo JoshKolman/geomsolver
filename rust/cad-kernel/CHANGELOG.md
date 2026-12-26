@@ -123,6 +123,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   lay between the two: at most a sliver as wide as the file left the looser
   edge off its faces, along the edge (0.002 of 2 mm³ at 0.01 mm off, 0.044 at
   0.2 mm). They are two now.
+- An upright mill's smooth toolpath that comes back over itself is cut: an
+  arc whose end stands over its start (radius 4 by 270° under a mill of
+  radius 3), a path crossing its own way in, a loop run on past where it
+  began. They were refused as `Wrong`, or left to a slower road that ran out
+  of its budget, though the same moves cut one at a time.
 
 ## [0.44.0] - 2026-12-26
 

@@ -168,6 +168,7 @@ mod swept_loci;
 mod swept_member;
 mod swept_membership;
 mod swept_named;
+mod swept_over_itself;
 mod swept_partway;
 mod swept_patches;
 mod swept_planar_solid;
