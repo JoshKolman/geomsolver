@@ -2670,7 +2670,8 @@ impl Walk<'_> {
                 ("fix", [f]) if f.as_deref() == Some(frame.as_str()) => {
                     for a in &w.args {
                         // (a number of the drawing, not one the solve finds)
-                        let OpArg::Slot { key, arg: Arg::Seed { value, pinned: true } } = a else {
+                        let OpArg::Slot { key, arg: Arg::Seed { value, pinned: true, .. } } = a
+                        else {
                             return None;
                         };
                         let slot = match key.text.as_str() {
