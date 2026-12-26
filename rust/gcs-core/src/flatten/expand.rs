@@ -564,6 +564,22 @@ impl<'a> Walk<'a> {
             // an instance written in place is bound like any other and never
             // drawn: the curve is the only thing made of it (§6.5)
             if let CurveTarget::Anon(inst, point) = &c.target {
+                // a number it runs is the curve's own, whatever else is called so where it is
+                // written (a face family's is refused alike, `walk_family`)
+                let runs = [Some(&c.swept), c.second.as_ref().map(|(n, _)| n)];
+                for n in runs.into_iter().flatten() {
+                    let read = inst.args.iter()
+                        .find_map(|a| Some((a.span, reading(&a.value, &n.text)?)));
+                    if let Some((span, value)) = read {
+                        let (n, of) = (&n.text, &inst.component.text);
+                        let m = format!("`{value}`: `{n}` runs over an interval, and what a call \
+                            written in place gives is worked out once: write it inside `{of}`, \
+                            over its own `{n}`, or, where another `{n}` is meant, give that one \
+                            another name");
+                        self.err(Code::E103, span, m);
+                        return;
+                    }
+                }
                 if let Some((_, _, _, key)) =
                     self.bind_instance(inst, scope, vals, false)
                 {
@@ -589,6 +605,7 @@ impl<'a> Walk<'a> {
             // the declared parameter's interval (#398 B), which `walk_family` read
             if let Some(r) = self.parameter(&f.swept.text, scope) {
                 f.domain = (crate::syntax::num(r.from), crate::syntax::num(r.to));
+                f.swept.text = r.name.clone();
             }
             let instances: Vec<String> = if legs.is_empty() {
                 vec![f.instance.name.text.clone()]
@@ -825,6 +842,18 @@ impl<'a> Walk<'a> {
         if bound {
             let m = format!("`{swept}` runs over `{param}`, so the call gives it nothing else");
             self.err(Code::E103, f.swept.span, m);
+            return ControlFlow::Continue(());
+        }
+        // nor is it read in anything else the call gives, which is worked out once
+        if let Some((a, value)) = inst.args.iter().enumerate()
+            .find_map(|(i, a)| (Some(i) != given).then_some((a, reading(&a.value, param)?))) {
+            let called = a.label.as_ref().map(|l| format!("`{}: {value}`", l.text))
+                .unwrap_or_else(|| format!("`{value}`"));
+            let m = format!("{called}: `{param}` runs over an interval, and what a call written in \
+                place gives is worked out once: write it inside `{cname}`, over its own \
+                `{swept}`, or name the station, `st := {cname}(…, {swept}: {param})`, and sweep \
+                `st.{}`", ref_text(&f.face));
+            self.err(Code::E103, a.span, m);
             return ControlFlow::Continue(());
         }
         let mut inst = inst.clone();
@@ -3479,4 +3508,16 @@ impl Table for Seeded<'_> {
 fn plain((v, dim): (f64, crate::units::Dim)) -> Result<f64, String> {
     dim.is_scalar().then_some(v)
         .ok_or_else(|| format!("a count is a plain number, and this is {}", dim.name()))
+}
+
+/// The text of what a call gives, where it reads the bare name `name`: one worked out by it, or a
+/// group with a member that is.
+fn reading(value: &crate::syntax::InstVal, name: &str) -> Option<String> {
+    use crate::syntax::InstVal;
+    match value {
+        InstVal::Ref(r) => (r.path.is_empty() && r.root.text == name).then(|| name.to_string()),
+        InstVal::Expr(t) | InstVal::Hint(t, _) => crate::expr::names_in(t).iter()
+            .any(|n| n.call.is_none() && &t[n.lo..n.hi] == name).then(|| t.trim().to_string()),
+        InstVal::Group(l) => l.iter().find_map(|a| reading(&a.value, name)),
+    }
 }
