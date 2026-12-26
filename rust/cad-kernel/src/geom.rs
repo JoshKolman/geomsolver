@@ -870,7 +870,7 @@ fn net_inverse(net: &std::sync::Arc<super::nurbs::Net>,p: V) -> Uv { net_search(
 
 /// **A B-spline sheet run on past each edge along its tangents** as far as its poles are wide
 /// (`Net::run_on`): the continuation it is cut by (`sheet_net`) and a ball rolls on past its patch
-/// over (`fillet::smooth`). `None` for a rational sheet or one not clamped.
+/// over (`fillet::smooth`), a rational sheet's too (`Net::run_past`). `None` for one not clamped.
 pub(crate) fn run_on_net(n: &super::nurbs::Net) -> Option<super::nurbs::Net> {
     let reach = diagonal(hull(n.poles.iter().flatten().copied())).max(f64::MIN_POSITIVE);
     let mut net = n.clone();
@@ -882,7 +882,7 @@ pub(crate) fn run_on_net(n: &super::nurbs::Net) -> Option<super::nurbs::Net> {
             let (_,su,sv) = net.d1(u,v);
             let rate = norm(if k == 0 { su } else { sv });
             if !(rate > 0.) { return None }
-            net = net.run_on(k,high,reach/rate)?;
+            net = net.run_past(k,high,reach/rate)?;
         }
     }
     Some(net)
@@ -1764,8 +1764,7 @@ impl Surface {
     /// each edge as far as its poles are wide (`Net::run_on`), so it reaches past what lies near it
     /// either way; and how far off that net's sheet it stands along its normal, nothing for a
     /// sheet itself and its distance for a sheet's offset, whose net run on is what the offset is
-    /// off past its own edges. `None` for any other kind, and for a rational sheet or one not
-    /// clamped.
+    /// off past its own edges. `None` for any other kind, and for a sheet not clamped.
     pub(crate) fn sheet_net(&self) -> Option<(super::nurbs::Net,f64)> {
         match self {
             Surface::Extrusion(..) => self.swept_net().map(|n| (n,0.)),
