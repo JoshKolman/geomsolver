@@ -298,7 +298,11 @@ starboard meeting at the stem) share it at `v` as well, so the face closes. The 
 at s` in a level a station holds, `s` an unknown (a formal left unbound, `s: Scalar`, the call
 saying `s: hint(0.69)`), starts at the sheet where `s`'s seed is, and a contact with it on the span
 it is on. Items of other numbers of control points, knots or weights are E103. Over two curves the sheet is ruled, its rails
-lines (`spline(top, bottom)`: a loft between two sections), and takes no knots. The hull's walls are named by `f`'s edges under it,
+lines (`spline(top, bottom)`: a loft between two sections), and takes no knots. Its two items may be
+edges too, a line or an arc each: `skin := spline(side, quarter)` runs from the line to the arc, both
+over the arc's own weights (an arc of 180° at most with a line, two arcs of one angle, in parallel
+planes; no relation is put on `skin at s`). A point you hold on a rail that is a line, `q coincident
+skin.r0`, in the plane you read the sheet in, is the curve's end there. The hull's walls are named by `f`'s edges under it,
 so a round reaches them as any face's: `part := solid(hull)` and `part.hull.a round(r: 2mm)
 part.hull.b` rounds the stem (`use std.rounds (round)`).
 
@@ -2804,12 +2808,15 @@ std.stations.Similar(prof, from, to, st.n, l, r)` — `from` and `to` carried to
 `std.stations.Affine(prof, from, to, third, st.n, a, b, c)` on three (`docs/lofts/l0/two_faces.sv`,
 `rust/gcs-core/tests/correspondence.rs`).
 
-**Two faces drawn apart** are lofted by `solid({ p | some s: p in std.stations.Ruled at s(inlet,
-outlet).f })`: corner `k` of each walk joined to corner `k` of the other by a straight rail, the
+**Two faces drawn apart** are lofted by `solid({ p | some s: p in std.stations.Ruled(inlet,
+outlet).f at s })`: corner `k` of each walk joined to corner `k` of the other by a straight rail, the
 ends the faces themselves. The pairing is the written order — start a walk at another corner to
 connect it differently, and name a point on an edge (`m coincident(t == 0.5) half`, `face(t0, t1,
 t2, m, -> close)`) to give a triangle a fourth corner for a square; keep the first three corners out
-of line. `std.stations.Apex(base, tip).f` lofts a face to a point.
+of line. An edge may be an arc where the faces are parallel: draw a circle as as many arcs as the
+other face has sides, `round := face(k0, k1, k2, k3)`, and `Ruled(square, round)` is the square to
+round (`rust/examples/lofts/square_to_arcs.sv`); where the faces lean, use `std.panels.Developable`
+with its two ends closed. `std.stations.Apex(base, tip).f` lofts a face to a point.
 
 **A frame that does not twist.** Along a path that leaves its plane (a helix), `st :=
 std.stations.OnHelix(…)` turns with the path's Frenet frame; `rm := std.stations.Minimal(st.n, up:

@@ -353,7 +353,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   drawing is supplied; the image of a sweep itself cuts nothing yet, refused by name
   (`cad::swept_cut`).  A face of an image is read off its source and is no operand.  Gates:
   `mirrored::a_solid_is_mirrored_by_name`, `mirrored::a_named_image_is_a_part_of_an_assembly`,
-  `mirrored::a_swept_bodys_image_is_its_build_reflected`.
+  `mirrored::a_swept_bodys_image_is_its_build_reflected`;
+  a loft's, `mirrored::a_mirrored_loft_is_its_reflection` (#1689).
   **A boolean takes its operands whole and gives back what it did not cut whole** (`csg.rs`,
   #313).  Each operand's polygons are clipped against the *other's* tree, never handed back as
   their own tree cut them (a ring's inner wall's planes cross its caps: 3,600 facets came back as
@@ -1451,9 +1452,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   `three_rails.sv` write the word itself.  `tests/correspondence.rs` is the gate: `two_faces.sv` at
   40/6 · 1856, a connector and a split triangle at their prismatoids, a pyramid to an oblique tip, a
   blade on two rails (1560; turning, 1650), a square on three rails at its area ratio's prismatoid,
-  a face walked, a face of a cycle's copies, and the refusals.  An arc edge lofted with a line edge
-  is not said: it wants a rational edge whose weight reads the arc's sweep and a word choosing by an
-  edge's kind.
+  a face walked, a face of a cycle's copies, and the refusals.  `Ruled`'s
+  wall between two edges is the sheet `spline(ea, eb)` ([0.379], curves.md), so an arc is lofted to a
+  line, or to an arc of its angle, between parallel faces (`unlike_edges`, `lofts/square_to_arcs.sv`).
+  `Ruled` chooses nothing by an edge's kind: the sheet does.
 - **A station that states a rate is integrated from its home** (§6.9 [0.116], #339 D3,
   `solid/rated.rs`).  `rate(x over s) perpendicular y` (or `parallel`) is no constraint: the
   elaborator keeps it in `Sketch::rates` (`model::RateRow`: whose rate — an axis's direction or a

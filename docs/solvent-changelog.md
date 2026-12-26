@@ -19,6 +19,20 @@ And a number a word does not read was dropped, `l equal(2) m` being `l equal m` 
 m` being `l parallel m`. It is E040, "`equal` states no number", as `coincident` already said. So was a second number, `a distance(10, 20)
 b` being `a distance(10) b`: it is E040 at the second. A bare number is read as before.
 
+**[0.379] A sheet between a line and an arc, and a loft of a square to a circle** (#243). `skin :=
+spline(ea, eb)` takes a line or an arc for either item, where it was E103: both edges are written over
+the weights of the arc's own cubic, so `skin at s` is the arc at one end, the line at the other, and
+between them the curve whose control points run straight from one's to the other's.
+`std.stations.Ruled(square, round, s:)` is written over it, so a face of lines is lofted to a face of
+arcs, `round` being the circle drawn as four. The weights follow the arc's angle as the solve finds
+it. A line pairs with an arc of 180° at most and an arc with an arc of the same angle, under 240°;
+the two edges' planes are parallel. What is none of these is E080, saying which; a whole circle is
+refused with its cure, as many arcs as the other face has edges. A relation on the curve read of
+such a sheet is E040 for now. A loft between faces of lines is what it was, leaning or not.
+
+A point a block holds on a straight rail of a sheet, `q coincident skin.r0`, in the plane the sheet
+is read in, is the control point of the curve read there: one point, where a second was drawn.
+
 **[0.378] A sweep may be swept** (#1548). `solid({ p | some t in (a, b): p in x at(under: m) t })` takes
 for `x` a solid that is itself such a sweep, or a body with one among its terms: a pin moved along
 one way and that along another is the pocket it clears, and an arm's forearm turned about its elbow

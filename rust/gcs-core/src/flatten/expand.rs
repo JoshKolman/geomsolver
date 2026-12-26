@@ -390,13 +390,14 @@ impl<'a> Walk<'a> {
                 _ => None,
             }).collect();
         self.readings.clear();
+        let held = self.held_on_rails(&alias);
         for r in std::mem::take(&mut self.aside.sheet_reads) {
             if read[r.k] != Some(Read::Sheet) {
                 continue;
             }
             let Some(made) = sources[r.k].as_ref().and_then(|s| self.sheets.get(s)).cloned()
             else { continue };
-            self.sheet_read(r, &made);
+            self.sheet_read(r, &made, &held, &alias);
         }
     }
 
@@ -499,8 +500,11 @@ impl<'a> Walk<'a> {
         if self.sheet_aside(d, st, scope, path, prefix) {
             return;
         }
-        if d.kind == crate::model::EntKind::Spline {
-            self.spline_names.insert(abs.clone());
+        match d.kind {
+            crate::model::EntKind::Spline => { self.spline_names.insert(abs.clone()); }
+            crate::model::EntKind::Line | crate::model::EntKind::Arc
+            | crate::model::EntKind::Circle => { self.edge_names.insert(abs.clone(), d.kind); }
+            _ => {}
         }
         let mut d2 = d.clone();
         d2.name = d.name.prefixed(abs.clone(), scope.block.copies);
@@ -2100,6 +2104,7 @@ impl<'a> Walk<'a> {
                     // hidden as the face's own closing lines are
                     Link::Run { from, to, scope: sc, key: run } => {
                         if self.names.insert(run.clone()) {
+                            self.edge_names.insert(run.clone(), crate::model::EntKind::Line);
                             let at = Span::at(var.span.lo as usize);
                             let name = Name { text: run.clone(), span: at };
                             let hidden = crate::style::Classes::one("closure");

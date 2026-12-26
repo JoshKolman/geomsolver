@@ -535,6 +535,9 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
     };
     let r = arcs_run_on(cx, r, st);
     let ckind = r.kind;
+    if beside_an_arc(cx, &r.args, st) {
+        return None;
+    }
     // a gauge is applied, not added: it holds parameters or records a root choice, and there
     // is no constraint for the map to know it by.  A claim on one is refused below the way any
     // unclaimable kind is, so it is checked first.
@@ -2179,6 +2182,22 @@ pub(super) fn repeated(
             c.repeated = true;
         }
     }
+}
+
+/// Whether a relation reads a curve of the sheet between an arc and another edge (0.379), refused:
+/// its weights are the arc's angle's, and no row takes their derivative.
+fn beside_an_arc(cx: &mut Elab<'_>, args: &[Option<Arg>], st: &Stmt) -> bool {
+    let read = args.iter().flatten().find_map(|a| {
+        let Arg::Ref(o) = a else { return None };
+        let e = cx.res.entity(&cx.sk, o)?;
+        (e.kind == EntKind::Spline && cx.sk.splines[e.i()].beside.is_some()).then_some(o.span)
+    });
+    let Some(span) = read else { return false };
+    cx.diags.push(Diag::within(Code::E040, span, st.id, "this is a curve of the sheet between an \
+        arc and another edge, its weights read off the arc's angle, and no relation reads such a \
+        curve yet: state it of the two edges, or of a point on one of the sheet's rails \
+        (`q coincident skin.r0`)".to_string()));
+    true
 }
 
 /// `v`, the argument in slot `i`, with an arc's end named as the model draws the arc: `at: start`
