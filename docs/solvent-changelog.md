@@ -4,6 +4,27 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.381] A set that says a prism or a revolution is read as one however it is written** (#744).
+Each of these built the word's own solid, and yet a sketch on its faces was refused (E040), and an
+envelope of `surface(S, e)` (E061). They are read now as `std.solids.Prism` and
+`std.solids.Revolution` are:
+
+- a set over another set: `{ p | p in std.solids.Prism(…) }`, `{ p | p in w }`, a family of one's own
+  over a library word, `std.solids.Through` kept to a slab;
+- a set written by hand in a component (`solid(k.w)`), and one over a component's set
+  (`{ p | p in k.w }`);
+- a number the set names itself (`lo := -t`), and both ends said at once
+  (`p distance(in: (a, b), along: n) f`);
+- ordinates along a world axis square to the section's plane, as `std.solids.Between` says them;
+- a turn under a frame that turns about a line (`under: turn`), and one about a component's line
+  (`under: k.l`). A component's own face turned about a line, `some t in (a, b): p in k.f at(under:
+  ax) t`, was refused outright (E080) and is the revolution it says. The angle may be
+  called anything: only `some t` was read.
+
+The gesture that sizes a solid rewrites a set written by hand where it stands. A set known to be a
+prism only once the drawing is solved is still refused a sketch, and now says that. No spelling and
+no solid changes.
+
 **[0.380] A plain number is asked for, and a unit refused** (#61). What [0.377] did for a coordinate,
 for the other numbers that were read with their unit dropped, each now E103:
 

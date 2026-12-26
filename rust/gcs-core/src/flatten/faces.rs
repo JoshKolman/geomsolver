@@ -796,6 +796,14 @@ impl Walk<'_> {
                 return Err(format!("`{said}`: a prism through everything's ends are known only \
                                     once the drawing is solved, so they are no set to draw on"));
             }
+            Some(Sweep::Region { .. }) => {
+                return Err(format!("`{said}`: `{}` is a set that reads as no prism and no \
+                                    revolution before the drawing is solved, so its faces are not \
+                                    known yet to draw on: say how far it goes along its section's \
+                                    own normal (`along: n`), each end once, or turn it about a \
+                                    line",
+                                   public_path(&solid)));
+            }
             _ => {
                 return Err(format!("`{said}`: only a prism's, a revolution's and a face family's \
                                     faces are sets yet — what a motion sweeps is not"));
