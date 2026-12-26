@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A point on the offset of a B-spline sheet is read there where another part of
+  the sheet is nearer it: its foot was found from the sheet's nearest, whose
+  own offset the point is off, for 395 of 960 points by crumpled sheets.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

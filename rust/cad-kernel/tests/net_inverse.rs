@@ -644,3 +644,34 @@ fn of_two_layers_a_hair_apart_the_points_own_is_read() {
         } } }
     }
 }
+
+/// **A point on a sheet's offset is read there, though another part of the sheet is nearer**
+/// (`geom::proved::standing`): of points a twentieth of its size off crumpled and folded sheets, each
+/// along the normal at a place of its own, on both sides, none is read off the offset by more than a
+/// billionth of the size, asked cold; the sheet's nearest foot is another for some in seven.
+#[test]
+fn a_point_on_an_offset_is_read_there() {
+    let (mut off, mut elsewhere, mut asked) = (Vec::new(), 0, 0);
+    for k in 0..16u64 {
+        let n = Arc::new(crumpled(100+k, if k%2 == 0 { 2. } else { 6. }, k%4 > 1, false));
+        n.check().unwrap();
+        let (size, mut rng) = (size(&n), numbers(k+1));
+        let d = if k%3 == 0 { -0.05 } else { 0.05 }*size;
+        let s = Surface::Offset(Frame::WORLD, n.clone(), d);
+        let [[u0, u1], [v0, v1]] = n.domain();
+        for _ in 0..60 {
+            let at = [0.5*(u0+u1+(u1-u0)*rng()), 0.5*(v0+v1+(v1-v0)*rng())];
+            let p = s.point(at);
+            if !p.iter().all(|x| x.is_finite()) { continue }
+            asked += 1;
+            let sheet = Surface::BSpline(Frame::WORLD, n.clone());
+            if distance(sheet.point(sheet.inverse(p)), p) < d.abs()-1e-6*size { elsewhere += 1 }
+            // (each asked with no foot before it: a net of its own)
+            let fresh = Surface::Offset(Frame::WORLD, Arc::new((*n).clone()), d);
+            let miss = distance(fresh.point(fresh.inverse(p)), p);
+            if miss > 1e-9*size { off.push(format!("sheet {k}, {at:?}: {:e} of its size off", miss/size)) }
+        }
+    }
+    assert!(elsewhere > asked/10, "{elsewhere} of {asked} nearer another part");
+    assert!(off.is_empty(), "{} of {asked}: {:#?}", off.len(), &off[..off.len().min(6)]);
+}
