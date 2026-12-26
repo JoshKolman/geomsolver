@@ -190,18 +190,26 @@ fn stripped(turn: f64) { stripped_reading([0.,turn],24); }
 /// `stripped` over `roll`, each face read on a grid of `n` by `n`.
 fn stripped_reading(roll: [f64;2],n: usize) {
     let w = Worm::default();
+    let v = closed_by_strips(&w,roll,n);
+    let (estimate,error) = volume(&w,roll,1_000_000,[26.,5.,-13.],[26.,38.,26.]);
+    eprintln!("direct estimate {estimate} ± {error}");
+    assert!((v-estimate).abs() <= error);
+}
+
+/// The strip road's solid of `w` over `roll`, held to its faces' places, each read on a grid of `n`
+/// by `n`, and to the fitted road's volume: its own.
+fn closed_by_strips(w: &Worm,roll: [f64;2],n: usize) -> f64 {
     let tool = w.tool().unwrap();
     let tol = geom::tolerance(tool.size());
     let b = strips::built(&tool,&w.motion(),roll,0.01,tol).unwrap_or_else(|e| panic!("{e:?}"));
     b.check(tol).unwrap();
     assert_eq!((b.lumps().len(),b.shells().len()),(1,1));
-    faces_stand(&b,&w,roll,tol,n);
+    faces_stand(&b,w,roll,tol,n);
     let v = props::volume(&b);
-    let (estimate,error) = volume(&w,roll,1_000_000,[26.,5.,-13.],[26.,38.,26.]);
-    let near = props::volume(&fitted(&w,roll,0.15));
-    eprintln!("{} faces, volume {v}, direct estimate {estimate} ± {error}, fitted {near}",b.faces().len());
-    assert!((v-estimate).abs() <= error);
+    let near = props::volume(&fitted(w,roll,0.15));
+    eprintln!("{} faces, volume {v}, fitted {near}",b.faces().len());
     assert!((v/near-1.).abs() <= 1e-3);
+    v
 }
 
 #[test]
@@ -213,6 +221,19 @@ fn the_strip_road_closes_a_short_roll() { stripped(0.3); }
 #[test]
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over 0.8 rad and its judge")]
 fn the_strip_road_closes_where_a_cut_crosses_a_rim_beside_a_corner() { stripped(0.8); }
+
+/// A slighter thread, its taper 2° and its pressure 14.5° (#699): with a face's own edges read by 16
+/// chords each its boundary was refused, a piece of a cut left open; by 256 it closes.
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over 0.8 rad and its judge")]
+fn the_strip_road_closes_where_a_faces_edges_are_read_by_more_chords() {
+    let w = Worm {axial:[30.,35.1],depth:1.7,taper:2f64.to_radians(),pressure:14.5f64.to_radians(),..Worm::default()};
+    let v = closed_by_strips(&w,[0.,0.8],24);
+    // (read in a box close about it, to a part in a thousand of its volume)
+    let (estimate,error) = volume(&w,[0.,0.8],16_000_000,[28.,19.,-10.],[10.,22.,20.]);
+    eprintln!("direct estimate {estimate} ± {error}");
+    assert!(error < 0.4 && (v-estimate).abs() <= 3.*error);
+}
 
 /// Two fans meet in a cut found only from the circle the tool's end plane ends in, on the turn its
 /// edge runs over; and three slivers at a corner of the end pose are buried by less than the
