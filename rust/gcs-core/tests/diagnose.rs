@@ -1006,3 +1006,69 @@ fn a_spline_in_space_is_as_free_as_its_control_points() {
                         fix((40, 10, 0)) d\n");
     assert_eq!(state(&held), Some(State::Well));
 }
+
+/// `src` elaborated, solved and diagnosed as `solventc` does.
+fn told(src: &str) -> (gcs_core::program::Elaborated, gcs_core::diagnose::Diagnosis) {
+    let mut e = gcs_core::program::elaborate(&crate::common::parsed::prog_of(src));
+    let settled = solve(&mut e.sketch, SolveOpts::default()).settled();
+    let d = diagnose(&mut e.sketch, DiagnoseOptions { settled, ..Default::default() });
+    (e, d)
+}
+
+/// **An arc held off any circle is the conflict** (#1723): its centre and ends fixed, its ends
+/// unequally far from it, what cannot hold is its own rows and no statement.  Told of the arc, with
+/// the two distances, and not that every constraint holds.
+#[test]
+fn an_arc_held_off_any_circle_is_the_conflict() {
+    let (e, d) = told("unit mm\nuse std\nin std.top {\n  o := fix((0, 0)) point\n  \
+                       s := fix((3, -8)) point\n  t := fix((6, 8)) point\n  \
+                       rim := arc(center: o, start: t, end: s)\n}\n");
+    let rim = e.map.ent_named("rim").unwrap();
+    assert_eq!((d.status, &d.undrawable), (State::Conflict, &vec![rim]));
+    assert!(d.conflicts.as_ref().is_some_and(|c| c.is_empty()), "{:?}", d.conflicts);
+    assert_eq!(d.entity_state.get(&rim), Some(&State::Conflict));
+    let said = gcs_core::diagnose::summary(&d);
+    assert!(said.contains("CONFLICT — a figure cannot be drawn") && !said.contains("holds where"),
+            "{said}");
+    assert_eq!(gcs_core::diagnose::undrawable_text(&e.sketch, rim),
+               "its ends are held 10mm and 8.544mm from its centre, and an arc's are at one distance");
+
+    // the same arc a circle passes through is drawn
+    let (_, d) = told("unit mm\nuse std\nin std.top {\n  o := fix((0, 0)) point\n  \
+                       s := fix((6, -8)) point\n  t := fix((6, 8)) point\n  \
+                       rim := arc(center: o, start: t, end: s)\n}\n");
+    assert!(d.undrawable.is_empty() && d.unshaped.is_empty(), "{}", gcs_core::diagnose::summary(&d));
+}
+
+/// **An unsolved figure is not said to hold** (#1723): the pedestal's two arcs share an end, and
+/// the seed is by the root the second cannot reach.  From the other they meet, so it is no
+/// conflict — and what fails where it stopped is the arcs' own rows, which the summary says.
+#[test]
+fn an_unsolved_figure_is_not_said_to_hold() {
+    let src = include_str!("../../examples/rounds/step.sv")
+        .replace("fix((-43, -55)) c10", "fix((-43, -69)) c10");
+    let (_, d) = told(&src);
+    assert_eq!(d.status, State::Unsolved, "{}", gcs_core::diagnose::summary(&d));
+    assert!(d.violated.is_empty() && !d.unshaped.is_empty() && d.undrawable.is_empty());
+    let said = gcs_core::diagnose::summary(&d);
+    assert!(said.contains("figure(s) one does not") && !said.contains("reads as holding"), "{said}");
+}
+
+/// **A motion that settles home is still a motion** (#1723): Bennett's linkage with a shorter bar
+/// moves, and stepped along its motion settles back most of the way; so does a stride whose two
+/// contacts have come to one dip, its rod then free.  A point where two
+/// lines touch a circle at it does not.
+#[test]
+fn a_motion_that_settles_home_is_still_a_motion() {
+    let bennett = gcs_core::examples::source("bennett").unwrap();
+    for (was, to) in [("60mm", "48mm"), ("40deg", "50deg")] {
+        assert!(bennett.contains(was));
+        let (_, d) = told(&bennett.replacen(was, to, 1));
+        assert_eq!((d.dof, d.shaky), (1, 0), "{was} -> {to}: {}", gcs_core::diagnose::summary(&d));
+    }
+    let stride = include_str!("../../examples/generation/stride.sv").replace("\nl := 7.8", "\nl := 11.7");
+    let (_, d) = told(&stride);
+    assert_eq!((d.dof, d.shaky), (1, 0), "{}", gcs_core::diagnose::summary(&d));
+    let (_, d) = told(gcs_core::examples::source("belt_tangency").unwrap());
+    assert_eq!((d.dof, d.shaky), (0, 2), "{}", gcs_core::diagnose::summary(&d));
+}

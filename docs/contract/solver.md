@@ -260,6 +260,22 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   touching that line; neither carries a tangency, and gated on one the first read `DOF 1` with
   the radius `over` (`tests/half_turn.rs`, `the_ends_and_a_radius_are_a_double_root`;
   `the_screen_blocks_no_real_freedom` holds that a theorem's real motions still settle away).
+  **A motion that walks back is asked again with the step held** (#1723): a settle goes the
+  shortest way, which back along a motion that bends more than it runs is home, so Bennett's
+  linkage and two contacts sliding along one dip read `DOF 0`.  The unknown the motion moves most
+  is held where it stepped, one way and the other, and the rest solved from where it stood; solved
+  to `SCREEN_SOLVED`, the bar the screen itself asks of the drawing, the motion is a freedom.  The
+  march asks the same (`witness::blocked`): a drawing rigid only by a double root is told so, and
+  not of a freedom the diagnosis says it has not (`tests/diagnose.rs`,
+  `a_motion_that_settles_home_is_still_a_motion`; `continuation.rs`,
+  `a_double_root_is_no_freedom_to_the_march`).
+- **A conflict of a figure's own rows is a conflict** (#1723, `Diagnosis::undrawable`).  An
+  intrinsic row is no statement, so the conflict set never names one; where the set the search
+  proves holds nothing else (an arc whose fixed ends are unequally far from its fixed centre), the
+  figure is named instead, with why (`undrawable_text`), and the status is a conflict — left out,
+  an empty set read as "every constraint holds".  Where no conflict is proven and only such rows
+  fail, the drawing is unsolved and the summary says which rows (`Diagnosis::unshaped`).  Gates:
+  `an_arc_held_off_any_circle_is_the_conflict`, `an_unsolved_figure_is_not_said_to_hold`.
   What bounds its cost is `cap` and `SCREEN_MAX`, not a kind: at most eight settles from a step
   beside a solution, and only where the numbers see fewer rows than the matching.  Over the 297
   documents of `rust/examples/` that elaborate, three tangency-free ones reach it (`altitudes`,

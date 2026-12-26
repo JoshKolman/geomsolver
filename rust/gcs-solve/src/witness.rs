@@ -218,6 +218,15 @@ pub fn shaky_warning(n: usize) -> String {
 /// no solution out there, and the settle walks back to where it started.  The sketch is
 /// restored either way.
 ///
+/// **One that walks back is asked again with the step held** (#1723): the settle goes the shortest
+/// way, and back along a motion that bends more than it runs is shorter than out to it (Bennett's
+/// linkage, two contacts sliding along one dip).  So the unknown the motion moves most is held
+/// where it stepped, one way and the other, and the rest solved from where it stood — stepped too,
+/// it may start past the pose two contacts merge at, and rest there.  Solved to the bar a
+/// drawing at a solution is held to (`SCREEN_SOLVED`), the drawing stands there and the motion is
+/// real.  The solver's own tolerance is no such bar: what is blocked at third order is under it a
+/// step out.
+///
 /// `rehome` is off: a re-homing solve rebuilds `sys` from the *stepped* pose, and the caller is
 /// holding a null space whose rows are this system's columns.
 ///
@@ -240,7 +249,28 @@ fn blocked_at_second_order(
     let zs = sys.z0(sk);
     let moved = zs.iter().zip(z0).map(|(a, b)| (a - b) * (a - b)).sum::<f64>().sqrt();
     sk.set_x(x0);
-    res.success && moved < 0.5 * h
+    if !(res.success && moved < 0.5 * h) {
+        return false;
+    }
+    let most = (0..v.len()).max_by(|&i, &j| v[i].abs().total_cmp(&v[j].abs()));
+    let Some(most) = most else { return true };
+    let held = sys.free[most] as usize;
+    let stands = [h, -h].into_iter().any(|h| {
+        let mut z = z0.to_vec();
+        z[most] += h * v[most];
+        sk.set_x(&sys.full_x(&z));
+        reach.rest.set(sk);
+        sk.params[held].fixed = true;
+        let mut out = System::new(sk);
+        out.solve(sk, opts);
+        let z = out.z0(sk);
+        let off = out.max_relative_residual(&z);
+        sk.params[held].fixed = false;
+        reach.rest.give_back(sk);
+        sk.set_x(x0);
+        off <= SCREEN_SOLVED
+    });
+    !stands
 }
 
 /// **What a motion can reach, compiled alone where the drawing stands**: the connected `pieces` of
@@ -271,6 +301,23 @@ impl Reach {
         rest.give_back(sk);
         Reach { pieces, rest, sys }
     }
+}
+
+/// How many of the motions the solved system `sys` leaves to first order are blocked at second
+/// (`screen`): what the diagnosis takes from the degrees of freedom.  None where the drawing is
+/// past what its numbers are read whole at (`NUMERIC_MAX`).
+pub(crate) fn blocked(sk: &mut Sketch, sys: &mut System) -> usize {
+    if sys.n_free > crate::diagnose::NUMERIC_MAX {
+        return 0;
+    }
+    let z = sys.z0(sk);
+    let read = sys.conditioned(&z).rank_and_nullspace(crate::system::RANK_TOL);
+    if !read.converged {
+        return 0;
+    }
+    let (adj, row_c) = sys.structure();
+    let cap = crate::graph::dulmage_mendelsohn(&adj, sys.n_free).rank.saturating_sub(read.rank);
+    screen(sk, sys, (&adj, &row_c), &z, read.null(), cap).1
 }
 
 /// Settle-test the suspect columns of a null-space basis and drop the blocked ones: the

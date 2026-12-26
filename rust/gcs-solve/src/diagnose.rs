@@ -190,6 +190,13 @@ pub struct Diagnosis {
     pub violated: Vec<u32>,
     /// Minimal conflict set.
     pub conflicts: Option<Vec<u32>>,
+    /// The figures the drawing holds where they cannot be drawn: the conflict the search proves is
+    /// of their own rows and of no statement anyone could remove (an arc whose ends are held
+    /// unequally far from its centre), so `conflicts` is empty.  `undrawable_text` says why.
+    pub undrawable: Vec<EntRef>,
+    /// The figures whose own rows do not hold where the drawing stands, which `violated` leaves
+    /// out: they are no statement, and a drawing where they fail is unsolved all the same.
+    pub unshaped: Vec<EntRef>,
     /// Each requirement out of reach of what drives it where the solve stopped (#510 P7), with
     /// why in the core's words (`Reach::text`): the conflict set, where there is one, and no
     /// search was made for another (`System::stop_at`).
@@ -367,6 +374,13 @@ pub fn summary(d: &Diagnosis) -> String {
     if d.status == State::Unsolved && d.violated.is_empty() && limit {
         parts.push("UNSOLVED — every constraint holds, and a limit along a parameter does not"
             .to_string());
+    } else if d.status == State::Unsolved && d.violated.is_empty() && !d.unshaped.is_empty() {
+        parts.push(format!(
+            "UNSOLVED — the solve stopped short of a solution: what the drawing states holds \
+             where it stopped, and what makes {} figure(s) one does not (an arc's ends on its \
+             circle); no verdict on it",
+            d.unshaped.len()
+        ));
     } else if d.status == State::Unsolved && d.violated.is_empty() {
         parts.push(
             "UNSOLVED — the solve stopped short of a solution, though every constraint reads \
@@ -389,6 +403,8 @@ pub fn summary(d: &Diagnosis) -> String {
         );
     } else if d.conflicts.as_ref().map(|c| !c.is_empty()).unwrap_or(false) {
         parts.push("CONFLICT — remove one of the listed constraints".to_string());
+    } else if !d.undrawable.is_empty() {
+        parts.push("CONFLICT — a figure cannot be drawn on what the drawing holds".to_string());
     } else if !d.violated.is_empty() {
         parts.push(format!("{} constraint(s) violated", d.violated.len()));
     }
@@ -430,14 +446,23 @@ fn unmet(sk: &Sketch, stop: Stop) -> Vec<(u32, String)> {
 /// length squared, and one absolute threshold for both calls half of them satisfied — which is
 /// how `constraint_errors` already reports them (`System::row_scale`).
 pub fn violated_constraints(sk: &Sketch, sys: &mut System, tol: f64) -> Vec<u32> {
+    // an intrinsic row is an entity's own definition, and no statement the document made: it is
+    // not named as one it could remove
+    let own: BTreeSet<u32> =
+        sk.constraints.iter().filter(|c| c.is_intrinsic()).map(|c| c.id).collect();
+    let mut out = broken_rows(sk, sys, tol);
+    out.retain(|c| !own.contains(c));
+    out
+}
+
+/// `violated_constraints`, and the entities' own rows beside them.
+fn broken_rows(sk: &Sketch, sys: &mut System, tol: f64) -> Vec<u32> {
     let z = sys.z0(sk);
     let err = sys.constraint_errors(&z);
     // one pass to collect the ids to leave out, rather than a linear scan of the constraint
-    // list per constraint — this runs after every edit.  A soft row is a drag's, and an
-    // intrinsic row is an entity's own definition: neither is a statement the document made,
-    // so neither is named as one it could remove.
+    // list per constraint — this runs after every edit.  A soft row is a drag's
     let soft: BTreeSet<u32> =
-        sk.constraints.iter().filter(|c| c.soft || c.is_intrinsic()).map(|c| c.id).collect();
+        sk.constraints.iter().filter(|c| c.soft).map(|c| c.id).collect();
     let mut out = Vec::new();
     for (i, &cid) in sys.cids.iter().enumerate() {
         if !soft.contains(&cid) && (err[i].is_nan() || err[i] > tol) {
@@ -567,11 +592,12 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
     // where the numeric cross-check read a rank, what it says moves is the truth here
     let under_params = numeric.movable.unwrap_or_else(|| structural_under.clone());
 
-    let violated = violated_constraints(sk, sys, opts.tol);
+    let (unshaped, violated) = broken_rows(sk, sys, opts.tol).into_iter()
+        .partition::<Vec<u32>, _>(|c| intrinsic.contains(c));
     let reach = reach(sk, sys, &violated, opts.tol);
     let (bounds_violated, bounds_active) = bounds(sk);
     let claims = claims::judge(sk, sys, opts.tol, gate.numeric, opts.settled);
-    let (conflicts, stalled) =
+    let (conflicts, own, stalled) =
         conflicts(sk, &opts, structural_over.clone(), &red.over, &violated, &intrinsic, &reach);
 
     let contested = |c: &u32| {
@@ -606,7 +632,7 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
 
     let under_set: BTreeSet<u32> = under_params.iter().copied().collect();
     let blamed: BTreeSet<u32> = match &conflicts {
-        Some(c) => c.iter().copied().collect(),
+        Some(c) => c.iter().chain(&own).copied().collect(),
         // stalled, the violated rows are no verdict on anything they touch: an entity keeps
         // the determination the rank gives it, which holds at a non-solution as well
         None if stalled => BTreeSet::new(),
@@ -622,7 +648,9 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
     // cross-check ran it is the truth at this configuration, and it is what decides what moves
     let effective_rank = numeric.rank.unwrap_or(m.dm.rank);
     let dof = m.n_cols as i64 - effective_rank as i64;
-    let status = status(opts.settled, stalled, &violated, conflicts.as_deref(), &red.over, dof);
+    let (undrawable, unshaped) = (figures(sk, &own), figures(sk, &unshaped));
+    let proven = conflicts.as_ref().is_some_and(|c| !c.is_empty()) || !own.is_empty();
+    let status = status(opts.settled, stalled, &violated, proven, &red.over, dof);
     Diagnosis {
         n_params: m.n_cols,
         n_equations: m.n_rows(),
@@ -659,6 +687,8 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
         redundant_distances: redundant,
         violated,
         conflicts,
+        undrawable,
+        unshaped,
         out_of_reach: reach.out_of_reach,
         negative: reach.negative,
         warnings,
@@ -1034,8 +1064,9 @@ fn bounds(sk: &Sketch) -> (Vec<u32>, Vec<u32>) {
 }
 
 /// The conflict set, if there is one to name — what is out of `reach`, else the minimal conflict
-/// set the search proves among the suspects — and whether the drawing is consistent and merely
-/// unsolved: as `reach` found, or where the search finds no conflict from a pose a scratch solve
+/// set the search proves among the suspects — the figures' own rows of a proven set that holds no
+/// statement, and whether the drawing is consistent and merely unsolved: as `reach` found, or
+/// where the search finds no conflict from a pose a scratch solve
 /// could not settle either.
 fn conflicts(
     sk: &mut Sketch,
@@ -1045,15 +1076,16 @@ fn conflicts(
     violated: &[u32],
     intrinsic: &BTreeSet<u32>,
     reach: &Reach,
-) -> (Option<Vec<u32>>, bool) {
+) -> (Option<Vec<u32>>, Vec<u32>, bool) {
     if !reach.out_of_reach.is_empty() {
-        return (Some(reach.out_of_reach.iter().map(|(c, _)| *c).collect()), reach.stalled);
+        let ids = reach.out_of_reach.iter().map(|(c, _)| *c).collect();
+        return (Some(ids), Vec::new(), reach.stalled);
     }
     // a pose no solve settled at is searched too where every row reads as holding there: what
     // reads as holding at that pose's extent may not hold at the drawing's (#449)
     let search = !violated.is_empty() || !opts.settled;
     if reach.stalled || !opts.conflicts.unwrap_or(search) {
-        return (None, reach.stalled);
+        return (None, Vec::new(), reach.stalled);
     }
     // Candidates = the structurally over-determined block (where a redundancy must live)
     // *together with* whatever is actually violated.  Not just the over-block: a consistent
@@ -1073,8 +1105,47 @@ fn conflicts(
     let stalled = set.is_empty() && !violated.is_empty();
     // an intrinsic row may be *in* the set the search proves — the radius an arc's ends fix
     // is what a stray dimension on it contradicts — but it is nobody's statement and
-    // nothing anyone can remove, so the culprits named are the document's own (#45.6)
-    (Some(set.into_iter().filter(|c| !intrinsic.contains(c)).collect()), stalled)
+    // nothing anyone can remove, so the culprits named are the document's own (#45.6) — and where
+    // it holds none, the conflict is still one, told of the figure whose rows they are (#1723)
+    let (own, stated): (Vec<u32>, Vec<u32>) = set.into_iter().partition(|c| intrinsic.contains(c));
+    let own = if stated.is_empty() { own } else { Vec::new() };
+    (Some(stated), own, stalled)
+}
+
+/// Whose the intrinsic rows `own` are: each a figure's, or a point's where it reads nothing else.
+fn figures(sk: &Sketch, own: &[u32]) -> Vec<EntRef> {
+    let of: BTreeSet<EntRef> = own.iter().filter_map(|&id| sk.constraint(id)).filter_map(|c| {
+        let read = c.entities();
+        read.iter().find(|e| e.kind != EntKind::Point).or(read.first()).copied()
+    }).collect();
+    of.into_iter().collect()
+}
+
+/// Why `e` cannot be drawn on what the drawing holds (`Diagnosis::undrawable`): an arc's two
+/// distances where its centre and ends are all held, since where one may move the numbers are only
+/// where the solve left them.
+pub fn undrawable_text(sk: &Sketch, e: EntRef) -> String {
+    if e.kind != EntKind::Arc {
+        return "what it is made of is held where it cannot be one".to_string();
+    }
+    let arc = &sk.arcs[e.i()];
+    let held = [arc.center, arc.start, arc.end].iter()
+        .all(|&p| sk.entity_params(EntRef::point(p as usize)).iter()
+            .all(|&x| sk.params[x as usize].fixed));
+    if !held {
+        return "its ends cannot be held where they are and be at one distance from its centre"
+            .to_string();
+    }
+    let at = |p: u32| sk.point_xy(p as usize);
+    let c = at(arc.center);
+    let far = [arc.start, arc.end].map(at).map(|(x, y)| (x - c.0).hypot(y - c.1));
+    let read = far.map(|r| {
+        crate::expr::reading(crate::constraints::SpecKind::Length, r).parse().unwrap_or(r)
+    });
+    // two that read alike are told to the last digit
+    let [r0, r1] = if read[0] == read[1] { far } else { read }
+        .map(|r| crate::units::Dim::LENGTH.number_text(r, sk.units));
+    format!("its ends are held {r0} and {r1} from its centre, and an arc's are at one distance")
 }
 
 /// Each primitive's state, by the worst any constraint touching it (or a child of it) says:
@@ -1138,17 +1209,16 @@ fn status(
     settled: bool,
     stalled: bool,
     violated: &[u32],
-    conflicts: Option<&[u32]>,
+    proven: bool,
     over: &[u32],
     dof: i64,
 ) -> State {
     // a pose no solve settled at, every row reading as holding and no conflict found: unsolved,
     // and no more is known (#449)
-    let unsolved =
-        !settled && violated.is_empty() && conflicts.map(|c| c.is_empty()).unwrap_or(true);
+    let unsolved = !settled && violated.is_empty() && !proven;
     if stalled || unsolved {
         State::Unsolved
-    } else if conflicts.is_some_and(|c| !c.is_empty()) || !violated.is_empty() {
+    } else if proven || !violated.is_empty() {
         State::Conflict
     } else if !over.is_empty() {
         State::Over
