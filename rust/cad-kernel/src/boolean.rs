@@ -4937,7 +4937,7 @@ enum Alike {
 /// operands read as one plane (`Arrangement::classed`) are one plane at every step after: a corner of
 /// one's stands off the other's by up to the reach the two were read as one at, past which no step
 /// asking by distance alone finds it, and the same corner, edge or cut was laid twice. And where no plane is
-/// shared, two corners on the same three surfaces are one where those cross steeply (`cross_once`).
+/// shared, two corners on the same three surfaces are one where those cross steeply (`one_corner`).
 struct OnePlanes<'a> {
     /// the surfaces (`Arrangement::surface_of`) that are planes faces of two operands lie on
     shared: BTreeSet<usize>,
@@ -4950,21 +4950,16 @@ struct OnePlanes<'a> {
 }
 
 impl OnePlanes<'_> {
-    /// **Whether two vertices on the same three surfaces are the one corner the three have there**: the
-    /// three cross steeply at both (no two nearer tangent than a trace can follow, `ssi::SHALLOW`, nor all
-    /// three nearer one line), and turn the same way round at both. A line may cross a round wall twice
-    /// within a vertex's reach, once in and once out: there they turn opposite ways, and the two stay two.
-    fn cross_once(&self,on: &[usize],p: V,q: V) -> bool {
-        use crate::util::space::{cross,dot,normalised};
-        let turn = |x: V,three: [usize;3]| -> Option<f64> {
-            let mut n = [[0.;3];3];
-            for (k,i) in three.into_iter().enumerate() { n[k] = normalised(self.surface.get(&i)?.gradient(x))?; }
-            Some(dot(cross(n[0],n[1]),n[2]))
-        };
-        (0..on.len()).any(|a| (a+1..on.len()).any(|b| (b+1..on.len()).any(|c| {
-            let three = [on[a],on[b],on[c]];
-            turn(p,three).zip(turn(q,three)).is_some_and(|(x,y)| x.abs().min(y.abs()) >= super::ssi::SHALLOW && x*y > 0.)
-        })))
+    /// **Whether two vertices, each on the surfaces of its own, are one corner**: three surfaces of both
+    /// cross once there (`ssi::cross_once`); or a shared plane and two others are of both, and no three of
+    /// them cross twice.
+    fn one_corner(&self,a: (&BTreeSet<usize>,V),b: (&BTreeSet<usize>,V)) -> bool {
+        let on: Vec<&Surface> = a.0.intersection(b.0).filter_map(|i| self.surface.get(i).copied()).collect();
+        let mut plane = self.common(a.0,b.0,3);
+        for k in 0..on.len() { for l in k+1..on.len() { for m in l+1..on.len() {
+            match super::ssi::cross_once([on[k],on[l],on[m]],a.1,b.1) { Some(true) => return true,Some(false) => plane = false,None => {} }
+        } } }
+        plane
     }
 
     /// Whether two of the surfaces `on` cross steeply at `p`.
@@ -4988,10 +4983,8 @@ impl OnePlanes<'_> {
         of
     }
 
-    /// Each two vertices that are one corner: on one shared plane and the same two other surfaces, and
-    /// no farther apart than `ON_CURVE` tolerances and what the edges through either were measured
-    /// off; no two of one operand's own, which are its own two. A line of the plane may cross a round wall
-    /// twice as near as that, and is then nowhere the tolerance deep in it.
+    /// Each two vertices that are one corner (`one_corner`), no farther apart than `ON_CURVE` tolerances and
+    /// what the edges through either were measured off; no two of one operand's own, which are its own two.
     ///
     /// Put after the pairs `joined` already holds, with which they are made one by whatever they share
     /// (`collapsed`): an operand's two corners are not joined through a third vertex either (`joined_apart`).
@@ -5009,8 +5002,7 @@ impl OnePlanes<'_> {
                 if pool.pts[v][0]-pool.pts[w][0] > farthest { break }
                 let apart = distance(pool.pts[v],pool.pts[w]);
                 if apart > tol.on_curve()+own[v].max(own[w]) { continue }
-                let on: Vec<usize> = of[v].intersection(&of[w]).copied().collect();
-                if self.common(&of[v],&of[w],3) || self.cross_once(&on,pool.pts[v],pool.pts[w]) { near.push((apart,w.min(v),w.max(v))); }
+                if self.one_corner((&of[v],pool.pts[v]),(&of[w],pool.pts[w])) { near.push((apart,w.min(v),w.max(v))); }
             }
         }
         if near.is_empty() { return }

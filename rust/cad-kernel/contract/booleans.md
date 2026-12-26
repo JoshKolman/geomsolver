@@ -633,8 +633,8 @@ would, the groups are those of every pair.
 
 **The surfaces are what make this safe, not the reach.** Two corners as near each other that lie on
 different surfaces stay two, a sliver's. On the same three they are two only where a line of the plane
-crosses a round wall twice within that reach, and it is then nowhere a tolerance deep in it. A circle's
-halves lie on the same two surfaces between the same two corners, and neither stands over the other's
+crosses a round wall twice within that reach, and that is told by which way the three turn (the next section
+but one). A circle's halves lie on the same two surfaces between the same two corners, and neither stands over the other's
 stretch. It says nothing of two walls that are *not* read as one (`side` at 31 and 59
 degrees, still refused).
 
@@ -658,14 +658,18 @@ plane and a plane) coincide along it"). A crossing past a rim on any other surfa
 
 **Gate:** `grazed_walls::a_corner_on_the_same_three_walls_is_one_corner`,
 `grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`,
-`grazed_walls::a_circles_two_halves_on_a_shared_plane_stay_two`. None yet for a line in and out of a round
-wall within a vertex's reach, below: no solid tried brings it to this rule.
+`grazed_walls::a_circles_two_halves_on_a_shared_plane_stay_two`,
+`grazed_walls::a_line_in_and_out_of_a_round_wall_is_at_two_corners` (of the rule itself: the solids tried
+that bring such a line to it, ribs whose rims a file left loose, come out the same with it or without),
+`loose_corners::a_low_rib_keeps_its_two_corners`,
+`side_by_side::two_edges_of_a_body_side_by_side_are_two`.
 
 **Two vertices on the same three surfaces, from `ON_CURVE` tolerances past what the edges there were measured
-off, are one corner where the three cross steeply at both and turn the same way round** (`OnePlanes::cross_once`,
+off, are one corner where the three cross steeply at both and turn the same way round** (`ssi::cross_once`,
 #976). Three surfaces crossing steeply have one point in common thereabouts, so two were laid for it. A line
 may cross a round wall twice as near, in and out: there the three normals turn opposite ways, and the corners
-stay two. Steeply is `ssi::SHALLOW`: nearer tangent than that, being on all three says little of where.
+stay two, those on a plane two operands share as well. Two of one operand's own are its own two, however near.
+Steeply is `ssi::SHALLOW`: nearer tangent than that, being on all three says little of where.
 
 Two pieces between the same two vertices are then one edge, one running beside the other all along it over
 the other's own stretch (`merged`):
