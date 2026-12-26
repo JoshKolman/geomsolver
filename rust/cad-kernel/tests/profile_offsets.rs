@@ -459,3 +459,32 @@ fn part_of_an_ellipse_folds_at_its_sharpest_point() {
     let why = thickened(&side,[-1.80002,0.],Join::Round).unwrap_err().to_string();
     assert!(why.contains("folds"),"{why}");
 }
+
+/// A bean, a closed spline that bends both ways: its extruded wall is drafted, and a drafted one
+/// thickened, to Steiner's `A + P d + π d²` of its sections; its meetings are the general forms'.
+#[test]
+fn a_beans_wall_is_drafted_and_thickened() {
+    const POLES: [[f64;2];8] = [[-10.,-5.],[0.,-7.],[10.,-5.],[12.,4.],[4.,7.],[0.,3.],[-4.,7.],[-12.,4.]];
+    let bean = BSpline::new(3,(0..15).map(f64::from).collect(),(0..11).map(|i| [POLES[i%8][0],POLES[i%8][1],0.]).collect()).unwrap();
+    let e = ProfileEdge::Spline(Arc::new(bean.clone()));
+    let [t0,t1] = bean.domain();
+    let round = |f: &dyn Fn([f64;3],[f64;3]) -> f64| {
+        let mut cuts = vec![t0];
+        cuts.extend(bean.breaks([t0,t1]));
+        cuts.push(t1);
+        cuts.windows(2).map(|w| gauss(w[0],w[1],|t| { let (p,d) = bean.d1(t); f(p,d) })).sum::<f64>()
+    };
+    let (area,p) = (round(&|p,d| 0.5*(p[0]*d[1]-p[1]*d[0])),round(&|_,d| norm(d)));
+    let section = |d: f64| area.abs()+p*d+PI*d*d;
+    let up = Profile {names:vec![],origin:[0.;3],normal:[0.,0.,1.],loops:vec![vec![e]]};
+    let (tall,k) = (10.,LEAN.tan());
+    let b = prism(&up,0.,tall).unwrap();
+    for (at,a) in [(0.,LEAN),(4.,-LEAN)] {
+        let d = cad_kernel::draft::drafted(&b,&[0],&Draft {pull:[0.,0.,1.],neutral:[0.,0.,at],angle:a,parted:false},1e-6).unwrap();
+        holds(&format!("drafted about {at} by {a}"),&d,gauss(0.,tall,|z| section(-(z-at)*a.tan())));
+    }
+    let t = thickened(&wall_of(&drafted(&up,0.,tall,LEAN).unwrap()),[-0.3,0.5],Join::Round).unwrap();
+    // `∫∫ (P + 2π (d(z) + h cos θ)) dz dh / cos θ`
+    let c = LEAN.cos();
+    holds("thickened",&t,(0.8*(p*tall-PI*k*tall*tall)+PI*c*tall*(0.25-0.09))/c);
+}
