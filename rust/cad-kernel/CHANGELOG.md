@@ -231,6 +231,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   stands clear of it, where a file left that corner loose by more than the
   gap. The body was left touching itself along a line, and refused at export
   after any Boolean, with a tool that touched nothing too.
+- A sector leaned across the line its blank's own wall starts at is patterned: its sides met that line
+  at two heights, and it was refused ("a vertex of the far side is … from every near one turned"). A
+  wall so parted inside a sector is one face of the whole, not a piece to each copy.
 
 ## [0.44.0] - 2026-12-26
 
