@@ -16,7 +16,11 @@ came from.
   (a side of `20mm * (1 - s)` past `s = 1`) refuses the station, where its row would square the sign
   away (`tests/face_family.rs`).  Where a sign is arithmetic, use a signed datum ordinate. The
   run, the rise and the directed angle keep their signs and gain `along: right|left|up|down` and
-  `sense: cw|ccw`.  `io::dimension_text` draws the number the statement **makes**.  A component
+  `sense: cw|ccw`.  A line's tangency to a round names its side the same way ([0.361]): with no
+  `side:` it is `|g| − r` (`TangentLineCircleMagnitude`, and `TangentLineCircle3Magnitude` in space;
+  the plan reads the side drawn, `Constraint::drawn_side`), where the side was `left` by default.  A
+  tool that states one with none says the side it is drawn on (`on_drawn_side`), so what the page
+  writes has its `side:`; `tests/radius_sign.rs` is the gate.  `io::dimension_text` draws the number the statement **makes**.  A component
   takes a side as `Ty::Side` — a word in `Scope::sides`, never a ±1 in `vals`.  `cgraph`'s PL edge
   asks `Constraint::signed_gap`: the word where pinned, the *pose* where not. `tests/refusals.rs` is
   the gate.
@@ -115,9 +119,12 @@ came from.
   `K::OrdinateU`/`V`); `Constraint::reads_space` asks it where `CKind::spatial` would.
   The plane forms (`q distance(d, along: u) P`) are rewritten from `P.origin` along `P.u` in
   `program::relations::ordinate_operands`, which also refuses a plane as a direction and `n` with no
-  plane operand. A word that also names a line or an axis of the file is refused in the file's own
-  statements (`flatten::resolve::shadowed`), and never in a component's or a word's, which cannot see
-  it (#1580, `a_line_named_for_a_direction_word_reaches_no_text_the_file_uses`). An ordinate's number
+  plane operand. A word that also names a line or an axis where it is written is refused
+  (`flatten::resolve::shadowed`): the file's own in the file's statements, and [0.365] a component's
+  or a word's own in its body, a formal typed `line` or `axis` among them whatever a call gives it
+  (`a_direction_word_that_names_a_components_own_direction_is_refused`). A file's is never read in a
+  component's or a word's body, which cannot see it (#1580,
+  `a_line_named_for_a_direction_word_reaches_no_text_the_file_uses`). An ordinate's number
   is a dimension whatever it comes to, a literal zero as much as a name for one or `(x0 + x1) / 2` (Solvent
   [0.188]: through 0.187 the literal was E040, naming the level, so a component placing a point
   by its ordinates had to branch on each being zero); `a horizontal b`

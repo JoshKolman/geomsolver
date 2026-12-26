@@ -379,6 +379,9 @@ pub(super) fn constrain(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u3
 fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
     // a point a frame carries (#383): its `under:` and `seen_from:` read as the one motion node
     // the carried point's slot names
+    if super::ranging::member(cx, r, st) {
+        return None;
+    }
     if let Some(carried) = carried_motion(cx, r, st) {
         return carried.and_then(|r| settled(cx, &r, st));
     }
@@ -603,6 +606,9 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
         }
     }
     c.bound = bound.map(|(b, _)| b);
+    if let Some(over) = r.over {
+        c.over = Some(super::solids::stretch(cx, over, st)?);
+    }
     c.class = r.class.clone();
     c.written = written(&r.args, r.kind.spec(), st, cx.doc)
         .or_else(|| called(&r.args, r.kind.spec()));
@@ -1604,8 +1610,12 @@ fn derivative(
 /// The constraint added, its id returned — but a bound a set put on a region solid's probe is a
 /// term of the solid, never a row (§6.21), and an offset a set put on its number (F4) one too.
 fn region_or_row(
-    cx: &mut Elab<'_>, r: &ResolvedRelation<'_>, st: &Stmt, c: Constraint, term_name: String,
+    cx: &mut Elab<'_>, r: &ResolvedRelation<'_>, st: &Stmt, mut c: Constraint, term_name: String,
 ) -> Option<u32> {
+    if let Err(message) = super::ranging::range(cx, &mut c) {
+        cx.diags.push(Diag::on(Code::E040, st, message));
+        return None;
+    }
     let grow = match r.written.and_then(|w| w.grow()) {
         None => None,
         Some((text, span)) => {
@@ -2295,6 +2305,7 @@ impl Relation {
             class: &self.class,
             bound: self.form.bound(),
             worded: self.word.is_some(),
+            over: self.over.as_deref(),
         })
     }
 }
