@@ -245,6 +245,11 @@ fn the_strip_road_closes_where_a_cut_leaves_its_partner() { stripped_reading([0.
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over a radian from 0.3 and its judge")]
 fn the_strip_road_closes_where_a_sliver_is_barely_buried() { stripped_reading([0.3,1.3],24); }
 
+/// **Rolls the strip road was not looked at over** (#1121), written down before the corner of a
+/// wall's fold and its rail was solved: what a cure for the rolls refused is read against, so the
+/// road closes for any roll and not for those it was tuned on.
+const UNSEEN: [[f64;2];10] = [[0.2,0.9],[0.4,2.2],[0.7,1.9],[1.3,3.3],[1.7,4.4],[2.3,5.1],[0.,3.5],[0.,5.6],[3.3,6.2],[0.9,2.8]];
+
 #[test]
 fn a_radian_closes() { compare(1.); }
 
