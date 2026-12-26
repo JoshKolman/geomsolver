@@ -18,8 +18,16 @@ impl Snapshot {
     fn static_field(self) -> Result<SpatialField,String> {
         match self {
             Self::Static(f) => Ok(f),
-            Self::Swept(_) => Err("a continuous sweep cannot be used as a static source; nested continuous sweeps are not yet supported".into()),
+            Self::Swept(_) => Err("a continuous sweep is no static material".into()),
         }
+    }
+    /// The tool of a sweep: static material, or material itself swept (#1548).
+    fn tool(self) -> Result<SpatialField,String> {
+        let tool = match self { Self::Static(f) => f,Self::Swept(f) => f.tool().map_err(|e| format!("material field: {e:?}"))? };
+        if tool.sweeps() >= super::SWEEPS {
+            return Err(format!("a sweep of a sweep is read {} deep at most, and this is {}",super::SWEEPS,tool.sweeps()+1));
+        }
+        Ok(tool)
     }
     fn transformed(self,under: &Family,at: f64) -> Result<Self,crate::interval::Error> {
         Ok(match self {
@@ -226,20 +234,15 @@ fn built(sk: &Sketch,i: usize) -> Option<BuiltField> {
     sk.caches.built.get_or(i,crate::solid::MemoKey::of(sk,i),|| {
         let [_,_,on_late,through_late] = crate::solid::faces::stratum(sk,i,on.iter().copied(),through.iter().copied());
         if on_late.is_empty() && through_late.is_empty() || crate::solid::has_sweep(sk,i) { return None }
-        sk.exact_preimage(i).ok().and_then(|e| BuiltField::new(&e))
+        sk.exact_preimage(i).ok().filter(|e| BuiltField::closed(e)).and_then(|e| BuiltField::new(&e).ok())
     })
 }
 
 /// Solid `i` — `what`, in a refusal — as the signed distance from its own exact boundary, or why it is
-/// none: the nearest point of a face on a fitted surface is no closed form.
+/// none: a face lies on a surface no distance is proved from.
 fn boundary_field(sk: &Sketch,i: usize,what: &str) -> Result<Snapshot,String> {
     let e = sk.exact_preimage(i)?;
-    if let Some(f) = e.brep.faces().iter().find(|f| !f.surface.nearest_foot()) {
-        return Err(format!("{what} has a face on a {} surface, whose nearest point no closed form \
-            gives: it is read as no material field",f.surface.kind()));
-    }
-    let f = BuiltField::new(&e)
-        .ok_or_else(|| format!("{what} holds no face, and is read as no material field"))?;
+    let f = BuiltField::new(&e).map_err(|m| format!("{what} {m}, and is read as no material field"))?;
     Ok(Snapshot::Static(f.into()))
 }
 
@@ -289,8 +292,8 @@ fn read(sk: &Sketch,solid: usize,axis_tolerance: f64,left_out: &std::collections
                     // the inside of a closed shell (#953): its own exact boundary, read whole
                     crate::solid::region::Form::Enclosed(_) => {
                         let e = sk.exact_preimage(i)?;
-                        let f = BuiltField::new(&e).ok_or_else(|| format!("`{}`: its sewn \
-                            boundary is read as no material field", sk.solid_name(i)))?;
+                        let f = BuiltField::new(&e).map_err(|m| format!("`{}`: its sewn boundary {m}, \
+                            and is read as no material field", sk.solid_name(i)))?;
                         Snapshot::Static(f.into())
                     }
                 },
@@ -310,7 +313,7 @@ fn read(sk: &Sketch,solid: usize,axis_tolerance: f64,left_out: &std::collections
                 SolidDef::Mirrored {source,axis} => get(*source).reflected(*axis).map_err(error)?,
                 SolidDef::Swept {source,motion,..} => {
                     let [from,to] = crate::solid::roll::interval(sk,i)?;
-                    Snapshot::Swept(SweptField::new(get(*source).static_field()?,
+                    Snapshot::Swept(SweptField::new(get(*source).tool()?,
                         Family::read(sk,*motion as usize)?,I::new(from,to).map_err(error)?).into())
                 }
                 SolidDef::Body {stock,on,through,bound} => {
@@ -382,7 +385,7 @@ impl MaterialField {
         Ok(body.material())
     }
     /// Read ordinary static solids, continuous motion sweeps and their placed or
-    /// Boolean combinations. Swept sources must themselves be static. This owns
+    /// Boolean combinations, a sweep of a sweep among them (`SWEEPS` deep). This owns
     /// one solved snapshot; no query rereads source parameters or samples a mesh.
     pub fn read(sk: &Sketch,solid: usize,axis_tolerance: f64) -> Result<Self,String> {
         Ok(read(sk,solid,axis_tolerance,&Default::default())?.material())
@@ -398,6 +401,6 @@ impl SweptField {
     /// Roll bounds are radians. Evaluator budgets remain separate from geometry.
     pub fn read(sk: &Sketch,source: usize,motion: usize,domain: I,axis_tolerance: f64)
         -> Result<Self,String> {
-        Ok(Self::new(SpatialField::read(sk,source,axis_tolerance)?,Family::read(sk,motion)?,domain))
+        Ok(Self::new(read(sk,source,axis_tolerance,&Default::default())?.tool()?,Family::read(sk,motion)?,domain))
     }
 }

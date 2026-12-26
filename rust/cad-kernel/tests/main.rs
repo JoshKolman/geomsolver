@@ -9,6 +9,7 @@
 //! elaborates a document to reach the kernel is the solver's, in `rust/gcs-core/tests`.
 
 mod burial;
+mod corners_near_edges;
 mod cuts;
 mod common;
 
@@ -19,6 +20,7 @@ mod analytical;
 mod any_cores;
 mod apex_touches;
 mod arrangement;
+mod bench_cases;
 mod blend_sides;
 mod bored_block_grown;
 mod brep;
@@ -79,6 +81,7 @@ mod linalg;
 mod meeting;
 mod mesh_sides;
 mod discovery;
+mod distances;
 mod many_turns;
 mod net_inverse;
 mod net_pieces;
@@ -91,6 +94,7 @@ mod raster_moves;
 mod rational;
 mod resting_touches;
 mod rim_rounds;
+mod rims_left_open;
 mod rolled_on_seams;
 mod roots;
 mod rounds_far_off;
@@ -116,6 +120,7 @@ mod measured_past_the_border;
 mod seam_overruns;
 mod seams_apart;
 mod seams_aslant;
+mod sectors_leaned;
 mod eave_overruns;
 mod post_foot;
 mod saddle_level;
@@ -228,3 +233,4 @@ fn every_file_is_a_module() {
     }
     assert!(missing.is_empty(), "tests/main.rs does not declare {missing:?}");
 }
+mod waves;
