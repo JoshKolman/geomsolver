@@ -104,14 +104,15 @@ fn closing(walls: &[Wall],s: f64,vanish: f64,end: &str) -> Result<Vec<Option<usi
     Ok(met)
 }
 
-/// A band of a family between its creases: its interval, and each loop's walls' sheets over it.
-struct Band {
-    span: [f64;2],
-    walls: Vec<Vec<Arc<Sheet>>>,
+/// A wall between two of its own cuts across a family: which they are, and its sheet between them.
+struct Stretch {
+    cuts: [usize;2],
+    sheet: Arc<Sheet>,
 }
 
 /// A wall's rim at a cut: its edge, whether the wall runs along it backward (`closing`'s second),
 /// and whether a cap has it, being neither vanished nor closed on another.
+#[derive(Clone)]
 struct Rimmed {
     edge: EdgeId,
     back: bool,
@@ -128,15 +129,22 @@ const CREASE: f64 = 1e-6;
 /// interval long, whose joints either side of it are no sections.
 const CREASE_GAP: f64 = 1e-3;
 
+/// How far a wall must turn more on one side of a joint than on the other (radians), at the
+/// curvature it has there over the shorter of the pieces that meet, before the joint is a bend's
+/// beginning or its end: well above what the pieces' polynomials miss a curvature by — they miss it
+/// by most where they are shortest, closing in on a spline's knot — and far below any bend drawn.
+const BEND: f64 = 1e-3;
+
+/// How far into a piece, as a part of it, `turning` steps to read how its rate runs at its end.
+const INTO: f64 = 1e-2;
+
 /// **Where the walls meet at an angle across the interval** (#243 L7): the joints of the pieces
 /// at which some wall's run along `s` turns — a ruled loft's sections, each a link of a chain the
 /// family runs in step — as indices of the piece each begins.  A joint the walls run on through,
-/// tangent, is none (a pipe's, from a straight to a bend).
+/// tangent, is none: a pipe's, from a straight to a bend, is `bends`' to find.
 fn creases(loops: &[Vec<Wall>]) -> Vec<usize> {
     let Some(first) = loops.first().and_then(|l| l.first()) else { return Vec::new() };
     let st = &first.sheet.stations;
-    let [a,b] = st.span();
-    let gap = CREASE_GAP*(b-a);
     let turned = |j: usize| {
         let s = st.spans[j][0];
         loops.iter().flatten().any(|w| (0..=4).any(|i| {
@@ -146,12 +154,63 @@ fn creases(loops: &[Vec<Wall>]) -> Vec<usize> {
             nl > 0. && nr > 0. && 1.-dot(l,r)/(nl*nr) > CREASE
         }))
     };
-    let all: Vec<usize> = (1..st.spans.len()).filter(|&j| turned(j)).collect();
+    apart(st,(1..st.spans.len()).filter(|&j| turned(j)).collect())
+}
+
+/// Of the joints `all`, those no other of them nor an end stands within `CREASE_GAP` of.
+fn apart(st: &Stations,all: Vec<usize>) -> Vec<usize> {
+    let [a,b] = st.span();
+    let gap = CREASE_GAP*(b-a);
     let at = |j: usize| st.spans[j][0];
     all.iter().copied().filter(|&j| {
         let s = at(j);
         s-a > gap && b-s > gap && all.iter().all(|&k| k == j || (at(k)-s).abs() > gap)
     }).collect()
+}
+
+/// **Where a wall begins or ends a bend across the interval**: the joints its run goes through
+/// tangent and its curvature jumps at — a pipe's, from a straight to an arc — so that the wall either
+/// side is a surface of its own (a cylinder, a torus), and no one smooth one runs through. The
+/// curvature is the surface's along the run: a wall lying in the bend's own plane (the top of a square
+/// tube) turns within itself, and goes on.
+fn bends(sheet: &Sheet) -> Vec<usize> {
+    let st = &sheet.stations;
+    let us = [0.,0.25,0.5,0.75,1.];
+    let long = |j: usize,u: f64| { let [a,b] = st.spans[j]; distance(sheet.d1([u,a]).0,sheet.d1([u,b]).0) };
+    // the curvature piece `j` has along its run at its end `s`, a step into it being `h`
+    let turning = |j: usize,u: f64,s: f64,h: f64| -> Option<f64> {
+        let [r0,r1,r2] = [0.,h,2.*h].map(|d| sheet.rate_in(j,[u,s+d]));
+        let bent = scale(sub(sub(scale(r1,4.),scale(r0,3.)),r2),0.5/h);
+        let n = cross(sheet.d1([u,s]).1,r0);
+        (norm(n) > 0. && norm(r0) > 0.).then(|| dot(bent,unit(n))/dot(r0,r0))
+    };
+    let bent = |j: usize| {
+        let ([a,s],[_,b]) = (st.spans[j-1],st.spans[j]);
+        us.iter().any(|&u| match (turning(j-1,u,s,-INTO*(s-a)),turning(j,u,s,INTO*(b-s))) {
+            (Some(l),Some(r)) => (l-r).abs()*long(j-1,u).min(long(j,u)) > BEND,
+            _ => false,
+        })
+    };
+    apart(st,(1..st.spans.len()).filter(|&j| bent(j)).collect())
+}
+
+/// Whether a family's last section is its first, place for place, `tol` how far they may stand
+/// apart — refused where it is the first turned round on itself: the two caps would lie on each
+/// other, and no wall runs on into itself.
+fn comes_back(loops: &[Vec<Wall>],tol: f64) -> Result<bool,KernelError> {
+    let [a,b] = loops[0][0].sheet.span();
+    let walls = || loops.iter().flatten();
+    if walls().all(|w| (0..=4).all(|i| distance(w.sheet.d1([i as f64/4.,a]).0,w.sheet.d1([i as f64/4.,b]).0) <= tol)) { return Ok(true) }
+    let first: Vec<V> = walls().map(|w| w.sheet.d1([0.,a]).0).collect();
+    let turned = walls().all(|w| {
+        if w.sheet.closed {
+            let [Some((c,z,r)),Some((d,y,q))] = [a,b].map(|s| circle(&w.sheet.numbers(s),1e-12)) else { return false };
+            return distance(c,d) <= tol && (r-q).abs() <= tol && r*norm(cross(unit(z),unit(y))) <= tol
+        }
+        first.iter().any(|&p| distance(p,w.sheet.d1([0.,b]).0) <= tol)
+    });
+    if turned { return Err(KernelError::failed("a face family's section comes back to where it started turned round on itself, so its ends do not join side to side")) }
+    Ok(false)
 }
 
 /// **The solid a face family's walls bound** (see the module): `loops` the section's loops, the
@@ -165,23 +224,46 @@ pub fn family(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>) -> Result<B
     // the section's normal at the middle, the walls' frames' axis
     let section = unit(newell(&loop_points(&loops[0],mid)));
     let mut out = Brep::editor();
-    // the bands between the creases, each wall's sheet over its pieces alone, and where they begin
-    // and end
+    // where the solid is cut across: at each crease, every wall with it, and where a bend of some
+    // wall's begins or ends, that wall alone — the cuts' pieces, each wall's own cuts among them
     let pieces = first.stations.spans.len();
-    let starts: Vec<usize> = std::iter::once(0).chain(creases(loops)).collect();
-    let bands: Vec<Band> = starts.iter().enumerate().map(|(i,&j0)| {
-        let j1 = starts.get(i+1).copied().unwrap_or(pieces);
-        if starts.len() == 1 {
-            let walls = loops.iter().map(|l| l.iter().map(|w| w.sheet.clone()).collect()).collect();
-            return Band {span:[a,b],walls}
-        }
-        let stations = Arc::new(first.stations.band(j0..j1));
-        let walls = loops.iter()
-            .map(|l| l.iter().map(|w| Arc::new(w.sheet.band(stations.clone(),j0..j1))).collect())
-            .collect();
-        Band {span:stations.span(),walls}
-    }).collect();
-    let cuts: Vec<f64> = bands.iter().map(|b| b.span[0]).chain([b]).collect();
+    let creased = creases(loops);
+    let mut bent: Vec<Vec<Vec<usize>>> = loops.iter().map(|l| l.iter().map(|w| bends(&w.sheet)).collect()).collect();
+    let mut starts: Vec<usize> = creased.iter().chain(bent.iter().flatten().flatten()).copied().collect();
+    starts.sort_unstable();
+    starts.dedup();
+    let lone = apart(&first.stations,starts);
+    bent.iter_mut().flatten().for_each(|js| js.retain(|j| lone.contains(j)));
+    // come back to its first section, it has no ends: the first cut is the last, and every wall is
+    // cut somewhere between, that no face meet itself across its own rim
+    let size = loops.iter().flatten().map(|w| distance(w.sheet.d1([0.,a]).0,w.sheet.d1([1.,mid]).0)).fold(0.,f64::max);
+    let round = comes_back(loops,super::tolerance(size))?;
+    let mut lone = lone;
+    if round && lone.is_empty() {
+        if let [walls] = loops { return ring(walls) }
+        if pieces == 1 { return Err(KernelError::failed("a hollow section that comes back to itself in one piece is not built yet")) }
+        lone.push(pieces/2);
+    }
+    if round {
+        let middle = lone[lone.len()/2];
+        let uncut = |js: &Vec<usize>| js.is_empty() && creased.iter().all(|j| !lone.contains(j));
+        bent.iter_mut().flatten().filter(|js| uncut(js)).for_each(|js| js.push(middle));
+    }
+    let joints: Vec<usize> = std::iter::once(0).chain(lone).chain([pieces]).collect();
+    let cuts: Vec<f64> = joints[..joints.len()-1].iter().map(|&j| first.stations.spans[j][0]).chain([b]).collect();
+    let cuts = &cuts[..];
+    let whole = cuts.len() == 2;
+    let parted = |li: usize,k: usize,e: usize| e == 0 || e+1 == cuts.len() || creased.contains(&joints[e]) || bent[li][k].contains(&joints[e]);
+    // each wall's stretches: the cuts it runs between, and its sheet over them
+    let stretches: Vec<Vec<Vec<Stretch>>> = loops.iter().enumerate().map(|(li,l)| l.iter().enumerate().map(|(k,w)| {
+        let at: Vec<usize> = (0..cuts.len()).filter(|&e| parted(li,k,e)).collect();
+        at.windows(2).map(|p| {
+            let js = joints[p[0]]..joints[p[1]];
+            let sheet = if at.len() == 2 { w.sheet.clone() }
+                else { Arc::new(w.sheet.band(Arc::new(first.stations.band(js.clone())),js)) };
+            Stretch {cuts:[p[0],p[1]],sheet}
+        }).collect()
+    }).collect()).collect();
     // per loop, per end, the rims' edges (none where the loop vanished whole, or closed on itself)
     let mut rims: Vec<[Vec<Rimmed>;2]> = Vec::new();
     // each rail's edge, and the wall it is the start of
@@ -197,7 +279,13 @@ pub fn family(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>) -> Result<B
         // and the side each closed on at an end
         let mut met: Vec<Vec<Option<usize>>> = Vec::with_capacity(cuts.len());
         for (e,&s) in cuts.iter().enumerate() {
-            let end = e == 0 || e+1 == cuts.len();
+            if round && e+1 == cuts.len() {
+                corner_ids.push(corner_ids[0].clone());
+                vanished.push(vanished[0].clone());
+                met.push(met[0].clone());
+                continue
+            }
+            let end = !round && (e == 0 || e+1 == cuts.len());
             vanished.push(walls.iter().map(|w| end && rim_length(&w.sheet,s) <= vanish).collect());
             met.push(if end { closing(walls,s,vanish,if e == 0 { "start" } else { "end" })? } else { vec![None;m] });
             let mut root: Vec<usize> = (0..m).collect();
@@ -220,20 +308,30 @@ pub fn family(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>) -> Result<B
             }
             corner_ids.push(ids);
         }
-        // each corner's rail, a band at a time
-        let rails: Vec<Vec<EdgeId>> = bands.iter().enumerate().map(|(bi,band)| (0..m).map(|k| {
-            let v = [corner_ids[bi][k],corner_ids[bi+1][k]];
-            out.edge(EdgeCurve::Curve(Rail::curve(band.walls[li][k].clone(),0.)),band.span,v)
-        }).collect()).collect();
-        if bands.len() == 1 {
-            all_rails.extend(rails[0].iter().zip(walls).map(|(&e,w)| (e,w.sheet.clone())));
+        // each corner's rail, cut wherever a wall either side of it is: the cuts it runs between
+        // and its edge
+        let rails: Vec<Vec<([usize;2],EdgeId)>> = (0..m).map(|k| {
+            let at: Vec<usize> = (0..cuts.len()).filter(|&e| parted(li,k,e) || parted(li,(k+m-1)%m,e)).collect();
+            at.windows(2).map(|p| {
+                let own = stretches[li][k].iter().find(|w| p[0] >= w.cuts[0] && p[1] <= w.cuts[1]).expect("a rail is cut where its wall is");
+                let v = [corner_ids[p[0]][k],corner_ids[p[1]][k]];
+                ([p[0],p[1]],out.edge(EdgeCurve::Curve(Rail::curve(own.sheet.clone(),0.)),[cuts[p[0]],cuts[p[1]]],v))
+            }).collect()
+        }).collect();
+        if whole {
+            all_rails.extend(rails.iter().zip(walls).map(|(r,w)| (r[0].1,w.sheet.clone())));
         }
-        // each edge's rim where a band begins and where the last ends, vanished only at the ends
+        // each edge's rim where a stretch of its wall begins and where the last ends, vanished only
+        // at the ends (elsewhere none is laid)
         let mut ends: Vec<Vec<Rimmed>> = Vec::with_capacity(cuts.len());
         for (e,&s) in cuts.iter().enumerate() {
-            let band = &bands[e.min(bands.len()-1)];
+            if round && e+1 == cuts.len() { ends.push(ends[0].clone()); continue }
             let mut rim: Vec<Rimmed> = Vec::with_capacity(m);
             for k in 0..m {
+                let Some(own) = stretches[li][k].iter().find(|w| w.cuts[0] == e || w.cuts[1] == e && e+1 == cuts.len()) else {
+                    rim.push(Rimmed {edge:EdgeId(u32::MAX),back:false,capped:false});
+                    continue
+                };
                 // (the edge of the side it closed on, laid already, walked the other way)
                 if let Some(j) = met[e][k].filter(|&j| j < k) {
                     rim.push(Rimmed {edge:rim[j].edge,back:true,capped:false});
@@ -243,31 +341,31 @@ pub fn family(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>) -> Result<B
                 let id = if vanished[e][k] {
                     out.edge(EdgeCurve::Degenerate,[0.,1.],[v[0],v[0]])
                 } else {
-                    let (curve,t) = rim_curve(&band.walls[li][k],s);
+                    let (curve,t) = rim_curve(&own.sheet,s);
                     out.edge(EdgeCurve::Curve(curve),t,v)
                 };
-                rim.push(Rimmed {edge:id,back:false,capped:!vanished[e][k] && met[e][k].is_none()});
+                rim.push(Rimmed {edge:id,back:false,capped:!round && !vanished[e][k] && met[e][k].is_none()});
             }
             ends.push(rim);
         }
-        for (bi,band) in bands.iter().enumerate() {
-            let [lo,hi] = band.span;
-            let middle = (lo+hi)/2.;
-            // which way the loop runs about its own plane in this band: the section may have
-            // turned round since the family's middle (a U)
-            let n_loop = unit(newell(&loop_points(walls,middle)));
-            for (k,w) in walls.iter().enumerate() {
-                let sheet = &band.walls[li][k];
+        for (k,w) in walls.iter().enumerate() {
+            for Stretch {cuts:[from,to],sheet} in &stretches[li][k] {
+                let [lo,hi] = [cuts[*from],cuts[*to]];
+                let middle = (lo+hi)/2.;
+                // which way the loop runs about its own plane in this stretch: the section may have
+                // turned round since the family's middle (a U)
+                let n_loop = unit(newell(&loop_points(walls,middle)));
                 let line = |p: Uv,q: Uv| Pcurve::Line {a:p,b:q};
                 // the rim at `s`, walked along `u` or (`against`) against it
                 let rim = |r: &Rimmed,s: f64,against: bool| Coedge {edge:r.edge,reversed:against != r.back,
                     pcurve:if r.back { line([1.,s],[0.,s]) } else { line([0.,s],[1.,s]) }};
-                let mut l = vec![
-                    rim(&ends[bi][k],lo,false),
-                    Coedge {edge:rails[bi][(k+1)%m],reversed:false,pcurve:line([1.,lo],[1.,hi])},
-                    rim(&ends[bi+1][k],hi,true),
-                    Coedge {edge:rails[bi][k],reversed:true,pcurve:line([0.,lo],[0.,hi])},
-                ];
+                // a side's rail, in the pieces the wall across it is cut in
+                let rail = |k: usize,u: f64,back: bool| rails[k].iter().filter(|(at,_)| at[0] >= *from && at[1] <= *to)
+                    .map(move |&(at,edge)| Coedge {edge,reversed:back,pcurve:line([u,cuts[at[0]]],[u,cuts[at[1]]])}).collect::<Vec<_>>();
+                let mut l = vec![rim(&ends[*from][k],lo,false)];
+                l.extend(rail((k+1)%m,1.,false));
+                l.push(rim(&ends[*to][k],hi,true));
+                l.extend(rail(k,0.,true).into_iter().rev());
                 // outward, in the section's plane: right of the walk about its own loop's normal
                 // for the outer loop, left of it for a hole
                 let (_,tangent,_) = sheet.d1([0.5,middle]);
@@ -323,7 +421,7 @@ pub fn family(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>) -> Result<B
     // the stations
     let size = loops.iter().flatten().map(|w| distance(w.sheet.d1([0.,a]).0,w.sheet.d1([1.,b]).0)).fold(0.,f64::max);
     let tol = AGREE*size.max(f64::MIN_POSITIVE);
-    let rigid = if bands.len() == 1 { stated.or_else(|| carried(loops,tol)) } else { None };
+    let rigid = if whole { stated.or_else(|| carried(loops,tol)) } else { None };
     if let Some(carry) = rigid {
         let mut exact = out.clone();
         for (k,sheet) in all_rails {
@@ -604,7 +702,9 @@ fn analytic(sheet: &Sheet,tol: f64) -> Option<Surface> {
             let all: Vec<(V,V,f64)> = nodes.iter().map(|n| circle(n,1e-9)).collect::<Option<_>>()?;
             let (c0,z0,r0) = all[0];
             let (c1,z1,_) = all[all.len()-1];
-            if norm(cross(z0,z1)) <= 1e-9 {
+            // (the plane nearest square to the first: a half turn's last is the first's own again)
+            let (cq,zq,_) = all.iter().copied().min_by(|a,b| dot(a.1,z0).abs().total_cmp(&dot(b.1,z0).abs()))?;
+            if norm(cross(z0,zq)) <= 1e-9 {
                 // coaxial: every centre on the axis, every plane square to it
                 let axis = crate::util::space::normalised(sub(c1,c0)).filter(|e| norm(cross(*e,z0)) <= 1e-9)?;
                 let h = |c: V| dot(sub(c,c0),axis);
@@ -620,15 +720,15 @@ fn analytic(sheet: &Sheet,tol: f64) -> Option<Surface> {
                 let half = slope.datan();
                 return Some(Surface::Cone(Frame::new(c0,axis,x),r0,half))
             }
-            // turned about one axis lying in every arc's plane: the line where the first and last
-            // planes meet, the centres all as far from it
-            let along = unit(cross(z0,z1));
-            // a point on both planes: solve z0·p = z0·c0, z1·p = z1·c1 with p in the plane spanned by z0, z1
-            let (d0,d1,k) = (dot(z0,c0),dot(z1,c1),dot(z0,z1));
+            // turned about one axis lying in every arc's plane: the line where the first plane and the
+            // one nearest square to it meet, the centres all as far from it
+            let along = unit(cross(z0,zq));
+            // a point on both planes: solve z0·p = z0·c0, zq·p = zq·cq with p in the plane spanned by z0, zq
+            let (d0,d1,k) = (dot(z0,c0),dot(zq,cq),dot(z0,zq));
             let det = 1.-k*k;
             if !(det.abs() > 1e-12) { return None }
             let (g0,g1) = ((d0-k*d1)/det,(d1-k*d0)/det);
-            let o = add(scale(z0,g0),scale(z1,g1));
+            let o = add(scale(z0,g0),scale(zq,g1));
             let o = add(o,scale(along,dot(sub(c0,o),along)));
             let big = distance(c0,o);
             if !(big > r0) { return None }
@@ -641,11 +741,15 @@ fn analytic(sheet: &Sheet,tol: f64) -> Option<Surface> {
 }
 
 /// A line edge turned about one axis — its ends each keeping their distance from the axis and
-/// their height along it, the axis the one the first, middle and last of one end's places circle
-/// — as the cylinder or the cone that turn sweeps.
+/// their height along it, the axis the one three of one end's places circle, as far apart as any —
+/// as the cylinder or the cone that turn sweeps.
 fn turned_line(nodes: &[Vec<f64>],tol: f64) -> Option<Surface> {
-    let (p0,pm,p1) = (v3(&nodes[0],0),v3(&nodes[nodes.len()/2],0),v3(&nodes[nodes.len()-1],0));
-    let (e1,e2) = (sub(pm,p0),sub(p1,p0));
+    let p0 = v3(&nodes[0],0);
+    let farthest = |by: &dyn Fn(V) -> f64| nodes.iter().map(|n| v3(n,0)).max_by(|&p,&q| by(p).total_cmp(&by(q)));
+    let p1 = farthest(&|p| distance(p,p0))?;
+    let e2 = sub(p1,p0);
+    let pm = farthest(&|p| norm(cross(sub(p,p0),e2)))?;
+    let e1 = sub(pm,p0);
     let z = cross(e1,e2);
     let zz = dot(z,z);
     if !(zz > 0.) { return None }

@@ -667,6 +667,33 @@ lowered on their own (a ruled bottle's two cones).  A joint within `CREASE_GAP` 
 end is none: the pieces closing in on a law's kink (`max`) stay in their face. A family in bands is
 never carried rigidly.
 
+## A face family's wall is cut where it begins or ends a bend
+
+**Gate:** `family_bends::a_wall_is_cut_where_its_bend_begins_and_where_it_ends`; in the solver's
+suite `loft_examples::the_pipes_wall_is_a_cylinder_a_straight_and_a_torus_a_bend`.
+
+**Bends** (`build::family::bends`): a joint of the pieces a wall runs through tangent, and its
+curvature along its run jumps at — by more than `BEND` radians over the shorter of the two pieces —
+is where that wall is cut, the walls beside it running on unless theirs jumps too. So each piece is
+the surface it is (a pipe's wall a cylinder a straight and a torus an arc), under the wall's one
+name, and a square tube's top, which turns within its own plane, is one plane. A wall held whole
+was one net whose rate jumps inside a face, and OCCT's fixed rule, what a program opening the file
+asks for its volume, read a U-bend 2.5% off. The torus is known from the first section and the one
+nearest square to it, so a half turn in one arc is one too. (Held to OCCT's own pipes by gcs-cli's
+`loft_oracle`.)
+
+## A face family that comes back to its first section has no caps
+
+**Gate:** `family_bends::a_family_that_comes_back_to_its_first_section_has_no_caps`,
+`family_bends::a_section_that_comes_back_turned_is_refused_by_name`.
+
+Where the last section is the first, place for place (`comes_back`), the first cut is the last: no
+cap stands at either, and every wall is cut somewhere between, that no face meet itself across its
+own rim; one loop with no cut of its own is `ring`'s. Its caps built, they lay on each other, a cut
+of no thickness through the ring, which a STEP file held as a solid. A section that comes back
+turned round on itself, a square by a side or a circle by its seam, is refused by name. (Held to
+OCCT's own rings by gcs-cli's `loft_oracle`.)
+
 ## A curve closing with no corner is drafted as the blend of its exact parallels, nothing fitted
 
 **Gate:** `drafted_curves::a_drafted_ellipse_is_its_parallels_ruled`,

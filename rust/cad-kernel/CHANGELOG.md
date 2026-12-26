@@ -8,6 +8,14 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A face family's wall is cut where it begins or ends a bend: a pipe along
+  straights and arcs is cylinders and tori under one name, where its wall was
+  one net over the whole path. A program that opened its STEP file and asked
+  Open CASCADE's fixed rule for the volume read a U-bend 2.5% off. A half
+  turn in one arc is a torus too.
+- A face family whose last section is its first is a ring with no caps. Its
+  caps were built lying on each other, a cut of no thickness through the
+  solid. One whose section comes back turned is refused, saying so.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
