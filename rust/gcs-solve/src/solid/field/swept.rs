@@ -309,6 +309,10 @@ struct RollSearch<'r,'f> {
     /// The bound on its acceleration, worked out likewise: infinite, too, where the source reads a
     /// segment by its ends (`SpatialField::chorded`), which the speed's bound already does.
     bend: std::cell::OnceCell<f64>,
+    /// Whether the least value alone is asked, as another sweep asks its tool (`SweptField::value`),
+    /// and not when it is least nor what ties it: then a stretch the tool stays level along is
+    /// settled by its chord as it is met, and no basin is searched for its time.
+    tool: bool,
     /// Whether the basins have been searched, and what is left is to be proven (`run`).
     probed: bool,
     /// Whether a stretch keeps the bound it came with where that is higher than its own: a stretch
@@ -328,7 +332,7 @@ impl<'r,'f> RollSearch<'r,'f> {
     fn new(roll: &'r Roll<'f>,goal: Goal,speed: Option<f64>,inherit: bool) -> Self {
         let cell = std::cell::OnceCell::new();
         if let Some(s) = speed { let _ = cell.set(s); }
-        Self {read:Reads::new(roll),goal,speed:cell,bend:Default::default(),probed:false,inherit,open:BinaryHeap::new(),best:f64::INFINITY,best_t:roll.a,
+        Self {read:Reads::new(roll),goal,speed:cell,bend:Default::default(),tool:false,probed:false,inherit,open:BinaryHeap::new(),best:f64::INFINITY,best_t:roll.a,
             tied:false,window:None}
     }
     fn roll(&self) -> &'r Roll<'f> { self.read.roll }
@@ -364,7 +368,7 @@ impl<'r,'f> RollSearch<'r,'f> {
         let b = roll.bound(self.speed(),i0,f0,i1,f1);
         let b = if self.inherit { b.max(given) } else { b };
         // the basins a minimum is read in are the speed's: which times tie, a crease, is theirs to say
-        if b > self.below() || matches!(self.goal,Goal::Minimum {..}) && !self.probed { return b; }
+        if b > self.below() || matches!(self.goal,Goal::Minimum {..}) && !self.probed && !self.tool { return b; }
         let h = roll.per()*(i1-i0) as f64;
         let off = 0.125*self.bend()*h*h;
         // no bound over the chord is above the lesser end
@@ -810,12 +814,19 @@ impl SweptField {
     /// contact elsewhere is not looked for, and a caller that takes it must check its conclusions
     /// another way (the refinement checks a crossing's bracket by `side`).
     pub(super) fn minimum_hinted(&self,p: [f64;3],accuracy: f64,relative: f64,tie: f64,hint: Option<f64>,local: bool) -> SweptMinimum {
+        self.least(p,accuracy,relative,tie,hint,local,false)
+    }
+
+    /// `minimum_hinted`; as the tool of another sweep (`tool`), its value alone (`RollSearch::tool`)
+    /// and from no table: the other's path meets a new cube at nearly every reading.
+    fn least(&self,p: [f64;3],accuracy: f64,relative: f64,tie: f64,hint: Option<f64>,local: bool,tool: bool) -> SweptMinimum {
         let roll = self.roll(p,accuracy,relative);
         let (a,b) = (roll.a,roll.b);
         let last = Roll::LAST;
-        let seed = if b > a { self.cube(p) } else { None };
+        let seed = if b > a && !tool { self.cube(p) } else { None };
         let goal = Goal::Minimum {accuracy,relative,tie};
         let mut search = RollSearch::new(&roll,goal,None,true);
+        search.tool = tool;
         let (fa,fb) = if seed.is_some() { (f64::INFINITY,f64::INFINITY) } else { (search.read.at(0),search.read.at(last)) };
         (search.best,search.best_t) = if fa <= fb { (fa,a) } else { (fb,b) };
         let done = |s: &RollSearch| SweptMinimum {value:s.best,time:s.best_t,tied:s.tied};
@@ -985,7 +996,7 @@ impl SweptField {
     /// The least of the field at a point as the tool of another sweep reads it: found to a length,
     /// or a share of itself where that is coarser, and no closer than a reading's own.
     pub(super) fn value(&self,p: [f64;3],[accuracy,relative]: [f64;2]) -> f64 {
-        self.minimum_relative(p,accuracy.max(accuracy_at(p)),relative,0.).value
+        self.least(p,accuracy.max(accuracy_at(p)),relative,0.,None,false,true).value
     }
 
     /// Whether a stretch of its roll is dropped only where the tool is proven not to reach the point

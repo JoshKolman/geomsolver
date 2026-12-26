@@ -242,7 +242,13 @@ by name.
   the innermost that has it (`deep`).  Without them the rims of a cleared pocket are not found.
 - The inner sweep keeps no floor table (`cube_of`): a cube is sixty-four searches of it, and a
   mesher's distance field asks each point once.
-- It is costly: the pocket, 40 by 20, is drawn in 40 s, where its one-way sweep takes one.
+- **An inner sweep is asked its value alone** (`RollSearch::tool`), not when it is least nor what
+  ties it: a stretch the tool stays level along is settled by its chord as it is met, where a search
+  narrowed a level value to a hundred-millionth of its bracket.  A nested value is within its accuracy
+  and the point's alone, and a sweep that is no other's tool reads as it did, bit for bit
+  (`a_tools_search_moves_no_lone_sweep`).
+- It is costly still: the pocket, 40 by 20, is drawn in 9 s and an arm's reach in two minutes, where
+  one sweep takes a second.
 - **The exact kernel builds none, so the page draws none** (it draws exact builds alone, #671), nor
   a body it cuts: a picture, an STL, a volume and a claim are `solventc`'s, off the field.  The
   refusal names what is missing, which sweep is of which (`cad::swept_twice`), wherever it is met.
