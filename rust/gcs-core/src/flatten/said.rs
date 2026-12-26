@@ -554,10 +554,11 @@ fn moved(lit: &SetLit, bind: &dyn Fn(&Ref) -> Option<Bound>,
     let w = r.form.written()?;
     let [p, tool] = w.ops.as_slice() else { return None };
     // a body under a motion, or a face of the drawing as a declared parameter runs (#398)
+    let over_declared = w.args.iter().any(|a| matches!(a, OpArg::Over { ends: None, .. }));
     let reads = match w.word.text.as_str() {
         // (bare, `p in w` is what `w` says, carried by nothing)
         "inside" => !w.args.is_empty(),
-        "coincident" => matches!(w.args.as_slice(), [OpArg::Over { ends: None, .. }]),
+        "coincident" => over_declared,
         _ => false,
     };
     if !reads || p.root.text != lit.bound.text || !p.path.is_empty() {
@@ -576,8 +577,9 @@ fn moved(lit: &SetLit, bind: &dyn Fn(&Ref) -> Option<Bound>,
     // builder's to refuse in its words (`program::solids`), with what is told apart later
     let (of, kind) = entity(tool)?;
     // — one a path names (`part.sec`) is so where it turns about a line, a revolution by hand, and
-    // is else the builder's to read or refuse, a face family's (`some s: p in st.sec at s`) too
-    if w.word.text == "inside" && kind == Some(EntKind::Face) {
+    // is else the builder's to read or refuse, a face family's (`some s: p in st.sec at s`) too;
+    // but over a declared parameter, the path's own number, any face is a family's (#243)
+    if w.word.text == "inside" && kind == Some(EntKind::Face) && !over_declared {
         let line = w.args.iter().any(|a| matches!(a, OpArg::Named(n, Arg::Ref(r))
             if n.text == "under" && entity(r).is_some_and(|(_, k)| {
                 matches!(k, Some(EntKind::Line | EntKind::Axis))
