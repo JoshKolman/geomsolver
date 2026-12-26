@@ -261,6 +261,20 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   the two and the cut that leaves there have one corner, where each was
   solved by itself and they stood up to 1e-5 apart. 2.5 and 3.5 radians, and
   2 to 6, were refused.
+- A pattern's sector is meshed as any solid is where a facet beside one of its
+  edges faces against its surface, or an edge's chord sags across a face: the
+  chord is halved, on both the sector's sides where it is on one. It was left
+  as first sampled, and `Mesh::turned` counted the facets, once a copy.
+- A swept cut's sheet held to a tolerance is refined past the fourth time while
+  each round at least halves the contacts it misses: one a contact and 0.13 µm
+  from its bar was refused.
+- A swept cut's sheet whose own edge dips into the blank is laid wider whether
+  or not a contact is found past the dip. It was left as a slit in the blank,
+  and the next sheet refused for two faces coinciding along an edge.
+- A swept cut's sheet whose margin leaps to another contact right beside the
+  blank is laid with its rows leaned clear of the leap, as one whose rows a
+  leap stops in the blank is: the fit ran through the leap and was refused as
+  folded.
 
 ## [0.44.0] - 2026-12-26
 

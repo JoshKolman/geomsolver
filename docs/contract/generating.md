@@ -5472,7 +5472,11 @@ stepped out of the blank more finely where a step runs into the hole and cannot 
 its columns (`contact_trace::contacts_of_every_hole_the_ring_sweeps_over_are_buried`, slow). Where one is off it and the
 sheet's own edge dips into the blank between two nodes of its grid, the sheet is laid wider
 (`trace::WIDER`) and asked again: its contacts run on past that edge
-(`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in). Contacts it
+(`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in), whether or
+not one found is there, for a sheet ending in the blank is a slit in it and parts nothing
+(`hypoid_machine::a_gear_whose_sheets_edge_dips_into_its_blank_is_built`, slow: 8 µm in over 0.04 mm,
+between the contacts found). A sheet that holds every contact found is let go for none but one clear
+of the blank. Contacts it
 still does not run through are another patch's, and are given a sheet of their own, below; one no
 sheet runs through refuses the cut by name, at the contact ("an envelope passing the blank in two
 patches"), with why its own could not be laid. A patch that passes between every edge of the cells
@@ -5588,8 +5592,14 @@ blank". The rows are then leaned (`Shear`: row `x` at station angle `a` is walk 
 keeps the nearest leap furthest outside the rows the blank holds once leaned, where that is further
 than none keeps it and at least a row and a half (`sheared`), up to `SHEARS` times; the columns are
 traced again over the leaned span, and every station a finer grid or a withheld contact asks for
-is read leaned alike (`Layout::station`, `Layout::at`, `Anchors` in row coordinates). Rows never
-pinned are not leaned, and their sheet is traced as it was; rows a widened margin once carried past
+is read leaned alike (`Layout::station`, `Layout::at`, `Anchors` in row coordinates). **They lean too
+where the margin column beside the blank's own is torn** (`torn`): it leaps on a row the blank holds
+elsewhere, no row is trimmed in the blank so none is pinned, and the column cannot be dropped, the
+sheet having no other outside the blank there. Kept, it ran 24 mm between two rows 0.15 mm apart
+beside it and folded the fit where the contacts are flat
+(`contact_trace::rows_a_torn_margin_would_leap_on_are_leaned_clear_of_it`;
+`hypoid_machine::a_gear_whose_margin_leaps_beside_the_blank_is_built`, slow). Rows neither pinned
+nor torn are not leaned, and their sheet is traced as it was; rows a widened margin once carried past
 their pin (the drive's gear relief, at its fourth margin) are leaned at the first instead. A leaned
 sheet is said so (`its rows leaned … to leave the blank before a leap`). A leap within the rows a
 column itself holds in the blank is no lean's to clear, and stays the chart contract's
@@ -6388,7 +6398,10 @@ grazes the held one or its contact leaves it at its corner just before, stated a
 **Export tolerance ([plan](../native-hypoid-plan.md)):** `solventc --tolerance [LENGTH]` (default
 0.01 mm; bare number in document units); `solid::export::Tolerance` states every bar once. Sheets
 pass within half of it of withheld contacts (`contact_trace::Withheld::Sides`), normals within
-`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, ≤4 times, 480×400). The STL's measured sag is
+`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, 480×400 at most; past 4 times only while each
+round leaves at most half the contacts the last one missed: #904 A1, a 12/24 hypoid's pinion one
+contact in 3,494 and 0.13 µm from its bar after the fourth,
+`hypoid_machine::a_pinion_of_twelve_teeth_is_written_unasked`, slow). The STL's measured sag is
 within half, float32 rounding counted with it (`mesh::stl_rounding`,
 `brep::export::written_within`: far from the origin refused, #60); the mesh contract counts clusters
 (`TinyTriangles::clustered`); the field is probed at max(2 tol, 2 µm).

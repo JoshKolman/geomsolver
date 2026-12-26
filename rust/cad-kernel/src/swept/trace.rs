@@ -267,6 +267,26 @@ pub fn pinned(within: &[Vec<bool>],charted: Charted) -> bool {
     rows > 0 && ((first > 0 && holds(first)) || (last+1 < rows && holds(last)))
 }
 
+/// The columns beside the ones holding the blank, one a side where the band has one: the margin a
+/// sheet cannot do without.
+fn beside(within: &[Vec<bool>],reached: &[bool]) -> Vec<usize> {
+    let columns = within.len();
+    let holds = |c: &usize| holds(reached,within,*c);
+    let (near,far) = ((0..columns).find(holds),(0..columns).rev().find(holds));
+    near.and_then(|c| c.checked_sub(1)).into_iter().chain(far.map(|c| c+1).filter(|&c| c < columns)).collect()
+}
+
+/// Whether a column `beside` the blank's own leaps on a row the blank holds, or the row past them:
+/// `charted` keeps such a column and all beyond it, for without it no column is left outside the
+/// blank, and its leap pulls the fit about in the blank (the 27-tooth hypoid gear's, 24 mm between
+/// two rows 0.15 mm apart in the columns beside it).
+pub fn torn(times: &[Vec<f64>],within: &[Vec<bool>],reached: &[bool]) -> bool {
+    let rows = times.first().map_or(0,Vec::len);
+    let held = |r: &usize| within.iter().any(|c| c[*r]);
+    let (Some(low),Some(high)) = ((0..rows).find(held),(0..rows).rev().find(held)) else { return false };
+    beside(within,reached).into_iter().any(|c| (low.max(1)..=(high+1).min(rows-1)).any(|r| leaps(&times[c],r)))
+}
+
 /// **The slope that leans a sheet's rows clear of its leaps** (#904), given each column's station
 /// angle, the rows' walk lengths, and each column's contact times and whether each lies in the
 /// blank, and which columns' stations reached it, as `charted` takes them; none where no slope
@@ -281,8 +301,9 @@ pub fn pinned(within: &[Vec<bool>],charted: Charted) -> bool {
 /// none, up to the span of walk over the span of angle, the slope is the one that keeps the
 /// nearest leap furthest outside the rows the blank holds once leaned (the least in size of
 /// equals), where that is further than none keeps it and at least a row and a half: far enough for
-/// a whole row past the blank before the leap. Leaps within the rows a column itself holds in the
-/// blank are no lean's to clear, and are left to the chart's contract.
+/// a whole row past the blank before the leap. The columns beside the blank's own, a sheet's margin,
+/// have their leaps cleared too (`torn`). Leaps within the rows a column itself holds in the blank
+/// are no lean's to clear, and are left to the chart's contract.
 pub fn sheared(angles: &[f64],taus: &[f64],times: &[Vec<f64>],within: &[Vec<bool>],reached: &[bool]) -> Option<f64> {
     let (columns,rows) = (angles.len(),taus.len());
     if columns < 2 || rows < 2 || !(angles[columns-1] > angles[0]) { return None }
@@ -290,10 +311,11 @@ pub fn sheared(angles: &[f64],taus: &[f64],times: &[Vec<f64>],within: &[Vec<bool
     // and its leaps outside them
     let mut held = Vec::new();
     let mut leaped = Vec::new();
+    let margin = beside(within,reached);
     for c in 0..columns {
         let ins = (0..rows).find(|&r| within[c][r]).zip((0..rows).rev().find(|&r| within[c][r]));
         if let Some((lo,hi)) = ins { held.push((angles[c],taus[lo])); held.push((angles[c],taus[hi])); }
-        if !holds(reached,within,c) { continue }
+        if !holds(reached,within,c) && !margin.contains(&c) { continue }
         let own = |r: usize| ins.is_some_and(|(lo,hi)| r > lo && r <= hi);
         leaped.extend((1..rows).filter(|&r| leaps(&times[c],r) && !own(r)).map(|r| (angles[c],0.5*(taus[r-1]+taus[r]))));
     }
@@ -771,12 +793,13 @@ impl Tracer<'_> {
             let charted = charted(&times,&within,&reaching);
             Ok(Read {shear,traces,span:[lo_tau,hi_tau],taus,columns_data,times,within,charted})
         };
-        // Where a leap pins the trimmed rows in the blank (`pinned`), which no margin moves, the rows
-        // are leaned until they leave the blank and meet the leap each at one row (`sheared`); a lean
-        // that cannot be read, or finds nothing to lean by, leaves the rows as they stood.
+        // Where a leap pins the trimmed rows in the blank (`pinned`), or tears the column beside it
+        // (`torn`), which no margin moves, the rows are leaned until they leave the blank and meet the
+        // leap each at one row (`sheared`); a lean that cannot be read, or finds nothing to lean by,
+        // leaves the rows as they stood.
         let mut taken = read(Shear::NONE)?;
         for _ in 0..SHEARS {
-            if !pinned(&taken.within,taken.charted) { break }
+            if !pinned(&taken.within,taken.charted) && !torn(&taken.times,&taken.within,&reaching) { break }
             let Some(slope) = sheared(&angles,&taken.taus,&taken.times,&taken.within,&reaching) else { break };
             let shear = Shear {at:middle,slope:taken.shear.slope+slope};
             match read(shear) { Ok(again) => taken = again, Err(_) => break }
@@ -1105,17 +1128,25 @@ pub fn traced_sheet(name: &str,scale: f64,cutter: &Cutter,chart: Chart,inside: I
         Ok(left)
     };
     let mut apart = off(&fitted,tracer.unit)?;
-    if apart.is_empty() { return Ok(fitted) }
+    let dips = |fitted: &Fitted| -> Result<bool,Refused> {
+        Ok(!super::sheet::edge_in_blank(&fitted.face,fitted.sheet.rows.max(fitted.sheet.columns),inside).at(Stage::Reach)?.is_empty())
+    };
+    let mut dipping = dips(&fitted)?;
+    if apart.is_empty() && !dipping { return Ok(fitted) }
     // a sheet whose own edge dips into the blank between two nodes of its grid stops short of the
-    // contacts past it: laid wider, it holds them where they are the same patch's
+    // contacts past it, and parts nothing there, whether or not the cutter's grid finds one of them:
+    // laid wider, it holds them where they are the same patch's
     for wider in WIDER {
-        if super::sheet::edge_in_blank(&fitted.face,fitted.sheet.rows.max(fitted.sheet.columns),inside).at(Stage::Reach)?.is_empty() { break }
+        if !dipping { break }
         (say.stage)(&format!("`{name}`: its contacts run on past the sheet's edge in the blank; laid {wider} times as far out of it"));
         let Ok(laid) = sheet_over(name,cutter,&mut tracer,&reach,wider,near,tolerance,face_name,say) else { break };
-        apart = off(&laid,tracer.unit)?;
-        fitted = laid;
-        if apart.is_empty() { return Ok(fitted) }
+        dipping = dips(&laid)?;
+        let left = off(&laid,tracer.unit)?;
+        if left.is_empty() && (!dipping || !apart.is_empty()) { return Ok(laid) }
+        // (one that holds every contact found is let go for none but a sheet clear of the blank)
+        if !apart.is_empty() { apart = left; fitted = laid; }
     }
+    if apart.is_empty() { return Ok(fitted) }
     // a sheet over each other patch, from the contacts those before it leave
     let mut why = String::new();
     while fitted.patches.len()+1 < PATCHES {
