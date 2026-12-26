@@ -504,10 +504,13 @@ placement carries inside the blank; CLI test readers zero the offset.
   line a frame turns about** (`under: turn`) from what holds its joint, the interval at the joint's
   ratio (`Walk::turning`), its statements walked before the solid wherever they are written
   (`above::Over::joint`).  What only the solve knows — an ordinate from a point the drawing places
-  or along a line of it, a joint held any other way, a set made in another scope and written over
-  in this one — is left to `defined.rs`, which builds the same solid; a sketch on its faces is
-  E040, saying they are not known before the solve
-  (`a_prism_however_it_is_written_is_sketched_on`,
+  or along a line of it, a joint held any other way — is left to `defined.rs`, which builds the
+  same solid; a sketch on its faces is E040, saying they are not known before the solve.  **A set
+  made in another scope is read there** (`Walk::said_where_made`): one written by hand in a
+  component (`solid(k.w)`), and one that says only `p in k.w`.  One that says that and something of
+  its own besides is in the words of two scopes, and is left with those
+  (`a_set_made_elsewhere_keeps_what_it_was_given`,
+  `a_prism_however_it_is_written_is_sketched_on`,
   `a_revolution_however_it_is_written_is_read_as_one`,
   `a_set_over_what_is_no_sweep_is_not_read_as_one`).  `tests/solids_as_sets.rs` is the
   gate (each word against its set by hand, a set by hand adding nothing to the solve and sketched

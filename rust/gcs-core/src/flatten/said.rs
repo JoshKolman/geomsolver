@@ -407,7 +407,7 @@ impl Reader<'_> {
                                     OpArg::Named(n, Arg::Ref(r)) if n.text == "under" => {
                                         under = Some(r.clone());
                                     }
-                                    OpArg::Over { key, ends: Some([a, b]) } if key.text == "t" => {
+                                    OpArg::Over { ends: Some([a, b]), .. } => {
                                         over = Some((number(&a.0, a.1)?, number(&b.0, b.1)?));
                                     }
                                     _ => return None,
@@ -516,6 +516,17 @@ pub(crate) fn turned_under(lit: &SetLit) -> impl Iterator<Item = &Ref> {
         OpArg::Named(n, Arg::Ref(r)) if n.text == "under" => Some(r),
         _ => None,
     }))
+}
+
+/// The set a set says its point is in, and says nothing else (`{ p | p in w }`).
+pub(crate) fn only_in(lit: &SetLit) -> Option<&Ref> {
+    let [st] = lit.body.as_slice() else { return None };
+    let StmtKind::Relation(r) = &st.kind else { return None };
+    let w = r.form.written()?;
+    let [p, of] = w.ops.as_slice() else { return None };
+    let bare = !w.args.iter().any(|a| matches!(a, OpArg::Over { .. } | OpArg::Named(..)));
+    (bare && w.side() == Some((Cmp::Le, None)) && p.root.text == lit.bound.text
+        && p.path.is_empty()).then_some(of)
 }
 
 /// What a name a call was given is where the call stands: a formal's own, or the name itself — as

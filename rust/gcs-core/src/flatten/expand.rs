@@ -607,8 +607,7 @@ impl<'a> Walk<'a> {
             self.sets.made_with(set, &abs);
         }
         if let Some((_, said_abs, _)) = &set {
-            let gathered = self.said.get(said_abs).cloned()
-                .or_else(|| Some((self.said_by_hand(said_abs, scope, 0)?, scope.clone())));
+            let gathered = self.said_where_made(said_abs, 0);
             let mut about = None;
             let mut said = gathered.and_then(|(mut g, at)| {
                 // a face turned under a frame is turned about the line the frame turns about
@@ -2468,6 +2467,24 @@ impl Walk<'_> {
         let made = |r: &Ref| self.said_of(r, sc, &alias, deep);
         let by = super::said::Reader { prog: self.prog, module: sc.module, made: &made };
         by.gather(site.lit(), &kind, &super::said::as_written, deep)
+    }
+
+    /// **What the set `abs` says, and the scope whose words it says it in** (#744): a family's
+    /// instance's as its call was read, one written by hand where it is written — a component's
+    /// too (`solid(k.w)`) — and one that says only `p in k.w`, of a set made elsewhere, that set's.
+    fn said_where_made(&self, abs: &str, deep: usize) -> Option<(super::said::Gathered, Scope)> {
+        if let Some(read) = self.said.get(abs) {
+            return Some(read.clone());
+        }
+        let site = self.sets.made.get(abs)?;
+        let sc = site.scope();
+        if let Some(g) = self.said_by_hand(abs, sc, deep) {
+            return Some((g, sc.clone()));
+        }
+        let other = super::said::only_in(site.lit()).filter(|_| deep < super::said::DEEP)?;
+        let alias = super::resolve::Lazy::new(self);
+        let (abs, rest) = self.look(&alias).raw(other, sc)?;
+        rest.is_empty().then(|| self.said_where_made(&abs, deep + 1)).flatten()
     }
 
     /// What the set `r` names in `sc` says, in the words of `sc`, for one written over it: a

@@ -614,6 +614,8 @@ fn a_revolution_however_it_is_written_is_read_as_one() {
         (one.into(), format!("{{ p | p in {word} }}"), "", "ax"),
         (format!("{one}w := {word}\n"), "{ p | p in w }".into(), "", "ax"),
         (format!("{one}{lined}"), turned("90deg", "k.l"), "", "k.l"),
+        // the angle whatever it is called
+        (one.into(), "{ p | some v in (0deg, 90deg): p in sec at(under: ax) v }".into(), "", "ax"),
         (one.into(), turned("90deg", "turn"), "", "ax"),
         (String::new(), turned("90deg", "turn"), one, "ax"),
         (format!("{one}half := frame\nhalf turns(2) ax\n"), turned("45deg", "half"), "", "ax"),
@@ -720,7 +722,7 @@ fn a_set_made_elsewhere_keeps_what_it_was_given() {
         ab := line(a, b)\n  bc := line(b, c)\n  cd := line(c, d)\n  da := line(d, a)\n  \
         o := fix((0, 0)) point\n  t := fix((0, 50)) point\n  ax := line(o, t)\n  \
         sec := face(ab, bc, cd, da)\n}}\n");
-    let head = "unit mm\nuse std\nuse std.solids\n";
+    let head = "unit mm\nuse std\nuse std.solids\nuse std.motion (turns)\n";
     let made = format!("component Part() {{\n  T := 7mm\n  A := 90deg\n{}  \
         w := std.solids.Prism(sec, from: -T, to: 0mm)\n  \
         r := std.solids.Revolution(sec, about: ax, to: A)\n}}\nq := Part()\n", part(20));
@@ -733,6 +735,26 @@ fn a_set_made_elsewhere_keeps_what_it_was_given() {
         assert!((turned - PI * 300.0 * 40.0 / 4.0).abs() < 1e-6, "{turned}");
         let m = e.sketch.world_point(ent(&e, "m").i());
         assert!((m[1] - 7.0).abs() < 1e-9, "{m:?}");
+    }
+    // so is one written by hand in there, and one that says only that its point is in one of them
+    let hand = made.replace("\n}\nq :=", "\n  hw := { p | some h: p in sec at(along: n) h; \
+        p distance(in: (-T, 0mm), along: n) sec }\n  turn := frame\n  turn turns(2) ax\n  \
+        hr := { p | some v in (0deg, A / 2): p in sec at(under: turn) v }\n}\nq :=");
+    assert_ne!(hand, made);
+    for own in [String::new(), format!("{}T := 50mm\nA := 180deg\nturn := frame\nturn turns(1) ab\n",
+                                       part(15))] {
+        for (prism, turned) in [("q.hw", "q.hr"), ("{ p | p in q.w }", "{ p | p in q.r }"),
+                                ("{ p | p in q.hw }", "{ p | p in q.hr }"), ("same", "round")] {
+            let e = solved(&format!("{head}{hand}{own}same := {{ p | p in q.hw }}\n\
+                round := {{ p | p in q.hr }}\nword := solid(q.w)\ns := solid({prism})\n\
+                rword := solid(q.r)\nr := solid({turned})\nm := point hint((15, 7, 5))\n\
+                m in boundary(s.far.side)\nk := point hint((1, 5, 15))\nk in boundary(r.end.side)\n"));
+            alike(&e, "word", "s");
+            assert!((volume(&e, "rword") - volume(&e, "r")).abs() < 1e-6, "{turned}");
+            let at = |n: &str| e.sketch.world_point(ent(&e, n).i());
+            assert!((at("m")[1] - 7.0).abs() < 1e-9, "{prism}: {:?}", at("m"));
+            assert!(at("k")[0].abs() < 1e-9, "{turned}: {:?}", at("k"));
+        }
     }
     // and a set handed to a component, which knows none of what it names
     let e = solved(&format!("{head}component Of(S: set) {{\n  T := 9mm\n  s := solid(S)\n}}\n{}\
