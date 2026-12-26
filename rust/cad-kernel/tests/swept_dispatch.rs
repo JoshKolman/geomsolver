@@ -78,7 +78,9 @@ fn a_chamfered_mills_slabs_end_where_its_chamfer_does() {
 /// tolerances, and the second cut had a ring of slivers to part. Every rim of the one at the height
 /// they share lies on the other's, of a foot leaning in and one leaning out (whose wider rings ask for
 /// more spans at the second bar), whole rings and stretches across a block alike, and the plate the
-/// two are cut from in turn is the closed form.
+/// two are cut from in turn is the closed form. Turned about one axis the rim is a circle, laid as
+/// one in both and not fitted (#880); about two it is no circle, and where the block's sides cut it
+/// the foot's is no cone's whole ring: both have the one spline.
 #[test]
 fn two_slabs_cutters_meet_in_one_curve() {
     use cad_kernel::boolean::{combined,Op};
@@ -87,6 +89,11 @@ fn two_slabs_cutters_meet_in_one_curve() {
     let plate = Boxed([-15.,-15.,-1.],[15.,15.,1.]);
     let names = Names {sweep:"groove".into(),tool:"tool".into(),motion:"turn".into()};
     let pi = std::f64::consts::PI;
+    // a turn seen from another twice as fast about (d, 0): the mill's axis goes round once, off a circle
+    // by the second's harmonic
+    let from = |d: f64| Trajectory::Relative {source:Box::new(turn()),
+        observer:Box::new(Trajectory::Twist(Screw {origin:[d,0.,0.],axis:[0.,0.,1.],ratio:2.,advance:0.}))};
+    for (path,d) in [(turn(),0.),(from(0.5),0.5)] {
     for (blank,half,foot,fit) in [(&plate,pi,0.5,1e-4),(&plate,pi,3.,1e-4),(&plate,pi,3.,4.671e-4),(&BLOCK,pi/3.,0.5,1e-4)] {
         let mill = {
             let at = |[r,z]: [f64;2]| [10.+r,0.,z];
@@ -95,7 +102,7 @@ fn two_slabs_cutters_meet_in_one_curve() {
                 loops:vec![(0..5).map(|k| ProfileEdge::Line {a:at(outline[k]),b:at(outline[(k+1)%5])}).collect()],names:Vec::new()};
             revolve(&half,[10.,0.,0.],[0.,0.,1.],std::f64::consts::TAU).unwrap()
         };
-        let s = Sweep {tool:Ok(&mill),path:&turn(),roll:[-half,half],mm:1.,names:&names,pocketed:false};
+        let s = Sweep {tool:Ok(&mill),path:&path,roll:[-half,half],mm:1.,names:&names,pocketed:false};
         let admitted = dispatch::sweep(&s,blank,&Ask {poses:&[Motion::identity()],revolved:None,sampling:Sampling::default(),margin:1e-6}).unwrap();
         let Class::Subtraction(found) = &admitted.class else { panic!("{:?}",admitted.class) };
         let cutters = found.cutters(1.,fit,"groove").unwrap();
@@ -108,9 +115,18 @@ fn two_slabs_cutters_meet_in_one_curve() {
             level.then(|| (c.clone(),e.t))
         }).collect() };
         let (low,high) = (rim(&cutters[0]),rim(&cutters[1]));
-        assert!(high.iter().filter(|(c,_)| c.kind() == "bspline").count() >= 2);
+        // (a block's sides cut the foot's arcs at another angle at each height: no cone from one angle
+        // to another, so its slab is fitted, and the upright one with it)
+        let kind = if d == 0. && half == pi { "circle" } else { "bspline" };
+        assert!(high.iter().filter(|(c,_)| c.kind() == kind).count() >= 2,"{:?}",high.iter().map(|(c,_)| c.kind()).collect::<Vec<_>>());
+        assert!(high.iter().all(|(c,_)| c.kind() == kind || c.kind() == "line"));
         let off = |a: &[(Curve,[f64;2])],on: &[(Curve,[f64;2])]| a.iter().flat_map(|(c,t)| (0..=1000).map(move |k| c.point(t[0]+(t[1]-t[0])*k as f64/1000.)))
-            .map(|p| on.iter().map(|(g,t)| cad_kernel::space::distance(g.point(g.inverse(p).clamp(t[0],t[1])),p)).fold(f64::INFINITY,f64::min))
+            .map(|p| on.iter().map(|(g,t)| {
+                // (a circle's angle read into the edge's own turn)
+                let u = g.inverse(p);
+                let u = if g.kind() == "circle" { t[0]+(u-t[0]).rem_euclid(2.*pi) } else { u };
+                cad_kernel::space::distance(g.point(u.clamp(t[0],t[1])),p)
+            }).fold(f64::INFINITY,f64::min))
             .fold(0.,f64::max);
         let apart = [off(&high,&low),off(&low,&high)];
         assert!(apart.iter().all(|&x| x < 1e-9),"a foot of {foot} fitted within {fit:e}: rims {apart:?} apart");
@@ -118,10 +134,13 @@ fn two_slabs_cutters_meet_in_one_curve() {
         let mut left = prism(&disc([0.;3],[0.,0.,1.],15.),-1.,1.).unwrap();
         for c in &cutters { left = combined(&left,c,Op::Cut,0.).unwrap(); }
         left.check(tolerance(left.size())).unwrap();
-        // the groove is 4 pi 10 r across at half width r: over the side's 1.1, and the foot's 0.5
-        let want = pi*225.*2.-40.*pi*1.1-40.*pi*0.5*(foot+1.)*0.5;
+        // the groove is as long as the axis' path, 2 r across at half width r: over the side's 1.1,
+        // and the foot's 0.5
+        let long = (0..1000).map(|k| { let t = 2.*pi*k as f64/1000.; (10.-2.*d*t.cos()).hypot(2.*d*t.sin()) }).sum::<f64>()*2.*pi/1000.;
+        let want = pi*225.*2.-2.*long*1.1-2.*long*0.5*(foot+1.)*0.5;
         let got = cad_kernel::props::volume(&left);
         assert!((got-want).abs() < 1e-5*want,"a foot of {foot}: {got} against {want}");
+    }
     }
 }
 
