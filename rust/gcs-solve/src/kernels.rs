@@ -3000,8 +3000,8 @@ pub(crate) trait Num:
     fn scaled(self, k: f64) -> Self {
         self * Self::cst(k)
     }
-    /// Whether it carries derivatives at all: a plain number does not, so what is read over one
-    /// may skip working them out (a traced flank's frame, #326).
+    /// Whether it carries a derivative: a plain number has none, nor has a `Dual` held still, so
+    /// what is read over one may skip working them out (a traced flank's frame, #326).
     fn moves(self) -> bool {
         true
     }
@@ -3032,6 +3032,9 @@ impl<const N: usize> Num for Dual<N> {
             g[k] = (x.v * y.g[k] - y.v * x.g[k]) / q;
         }
         Dual { v: y.v.datan2(x.v), g }
+    }
+    fn moves(self) -> bool {
+        self.g.iter().any(|&g| g != 0.0)
     }
 }
 
