@@ -5360,10 +5360,14 @@ one instant such a patch is as wide as any. The fitted sheet must run through ev
 its foot within four times the error the sheet was measured to have at its own withheld contacts
 (the contacts found are far the denser, and read up to 2.8 of it on a sheet they are all on), never
 past the tolerance the file is held to, and not the gross fit's bar, which can pass a small blank
-whole; and its normal within half a right angle (`sheet::left_off`). Where one is off it and the
+whole; and its normal within half a right angle (`sheet::left_off`). Where the
 sheet's own edge dips into the blank between two nodes of its grid, the sheet is laid wider
 (`trace::WIDER`) and asked again: its contacts run on past that edge
-(`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in). Contacts it
+(`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in), whether or
+not one found is there, for a sheet ending in the blank is a slit in it and parts nothing
+(`hypoid_machine::a_gear_whose_sheets_edge_dips_into_its_blank_is_built`, slow: 8 µm in over 0.04 mm,
+between the contacts found). A sheet that holds every contact found is let go for none but one clear
+of the blank. Contacts it
 still does not run through are another patch's, and are given a sheet of their own, below; one no
 sheet runs through refuses the cut by name, at the contact ("an envelope passing the blank in two
 patches"), with why its own could not be laid. A patch that passes between every edge of the cells
@@ -6279,7 +6283,10 @@ grazes the held one or its contact leaves it at its corner just before, stated a
 **Export tolerance ([plan](../native-hypoid-plan.md)):** `solventc --tolerance [LENGTH]` (default
 0.01 mm; bare number in document units); `solid::export::Tolerance` states every bar once. Sheets
 pass within half of it of withheld contacts (`contact_trace::Withheld::Sides`), normals within
-`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, ≤4 times, 480×400). The STL's measured sag is
+`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, 480×400 at most; past 4 times only while each
+round leaves at most half the contacts the last one missed: #904 A1, a 12/24 hypoid's pinion one
+contact in 3,494 and 0.13 µm from its bar after the fourth,
+`hypoid_machine::a_pinion_of_twelve_teeth_is_written_unasked`, slow). The STL's measured sag is
 within half, float32 rounding counted with it (`mesh::stl_rounding`,
 `brep::export::written_within`: far from the origin refused, #60); the mesh contract counts clusters
 (`TinyTriangles::clustered`); the field is probed at max(2 tol, 2 µm).

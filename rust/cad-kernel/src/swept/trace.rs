@@ -1078,17 +1078,25 @@ pub fn traced_sheet(name: &str,scale: f64,cutter: &Cutter,chart: Chart,inside: I
     let contacts: Vec<(V,V)> = held.iter().map(|c| (c.found.position,c.found.normal)).collect();
     let off = |fitted: &Fitted,unit: f64| super::sheet::left_off(fitted,&contacts,unit,tolerance);
     let mut apart = off(&fitted,tracer.unit);
-    if apart.is_empty() { return Ok(fitted) }
+    let dips = |fitted: &Fitted| -> Result<bool,Refused> {
+        Ok(!super::sheet::edge_in_blank(&fitted.face,fitted.sheet.rows.max(fitted.sheet.columns),inside).at(Stage::Reach)?.is_empty())
+    };
+    let mut dipping = dips(&fitted)?;
+    if apart.is_empty() && !dipping { return Ok(fitted) }
     // a sheet whose own edge dips into the blank between two nodes of its grid stops short of the
-    // contacts past it: laid wider, it holds them where they are the same patch's
+    // contacts past it, and parts nothing there, whether or not the cutter's grid finds one of them:
+    // laid wider, it holds them where they are the same patch's
     for wider in WIDER {
-        if super::sheet::edge_in_blank(&fitted.face,fitted.sheet.rows.max(fitted.sheet.columns),inside).at(Stage::Reach)?.is_empty() { break }
+        if !dipping { break }
         (say.stage)(&format!("`{name}`: its contacts run on past the sheet's edge in the blank; laid {wider} times as far out of it"));
         let Ok(laid) = sheet_over(name,cutter,&mut tracer,&reach,wider,near,tolerance,face_name,say) else { break };
-        apart = off(&laid,tracer.unit);
-        fitted = laid;
-        if apart.is_empty() { return Ok(fitted) }
+        dipping = dips(&laid)?;
+        let left = off(&laid,tracer.unit);
+        if left.is_empty() && (!dipping || !apart.is_empty()) { return Ok(laid) }
+        // (one that holds every contact found is let go for none but a sheet clear of the blank)
+        if !apart.is_empty() { apart = left; fitted = laid; }
     }
+    if apart.is_empty() { return Ok(fitted) }
     // a sheet over each other patch, from the contacts those before it leave
     let mut why = String::new();
     while fitted.patches.len()+1 < PATCHES {
