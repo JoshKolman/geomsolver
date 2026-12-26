@@ -302,7 +302,8 @@ fn check_parts(e: &Elaborated) -> Vec<Diag> {
         let mut spare: Vec<usize> = Vec::new();
         // what the rest imply finds nothing and takes nothing: one the language built is no fault
         // of the definition's, and one it states is itself the row too many
-        let rows: Vec<&Constraint> = r.rows.iter().filter_map(|id| by_id.get(id).copied()).collect();
+        let rows: Vec<&Constraint> =
+            r.rows.iter().filter_map(|id| by_id.get(id).copied()).collect();
         let (stated, built) = implied(e, &rows);
         let again: Vec<usize> = stated.iter().flat_map(|id| rows_of.get(id).into_iter().flatten())
             .copied().filter(|k| !spent.contains(k)).collect();
