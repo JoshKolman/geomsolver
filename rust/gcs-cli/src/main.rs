@@ -146,9 +146,10 @@ diagnosed, and the report says where it stands.
                         core's, or occt as --kernel says, where the build has it), its exact build
                         held to the tolerance, a body with swept cuts included, refused where it is
                         not built; mesh writes the solid as the workspace draws it, a body read by
-                        its material field from the field, said so; refine meshes the material
-                        field by the core's Delaunay refinement, checked by the field-agreement
-                        probe
+                        its material field from the field, said so, and promises no tolerance (none
+                        is measured, and --tolerance does not hold it); refine meshes the
+                        material field by the core's Delaunay refinement, checked by the
+                        field-agreement probe
     --gltf PATH         write a solid as binary glTF: every face a named node
     --png PATH          draw what the workspace shows as a PNG (a part file: its preview), each
                         object shaded in its instance's colour, depth-buffered, with its creases
@@ -1187,6 +1188,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             for s in gcs_core::report::set_texts(&sk, &|r| e.map.said(r)) {
                 println!("  {s}");
             }
+            // each bound read along a curve (#74), and that it is sampled
+            for s in gcs_core::report::ranged_texts(&sk, &e.map) {
+                println!("  {s}");
+            }
             // each declared parameter: what reads it, and how far the drawing runs over it (#391)
             for p in d.parameters.iter().filter(|p| !p.readers.is_empty()) {
                 report_set(&sk, &e.map, &format!("driven by {}", p.name), &p.readers);
@@ -1217,6 +1222,13 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             report_set(&sk, &e.map, "claim refuted", &d.claims_violated);
             report_set(&sk, &e.map, "claim independent", &d.claims_consuming);
             report_set(&sk, &e.map, "bound broken", &d.bounds_violated);
+            // each limit along a parameter, and where it is only just met (#74)
+            let said = |id: u32| sk.constraint(id).map_or(String::new(), |c| {
+                io::describe_with(c, e.map.word_of(c.id), &|r| e.map.said(r))
+            });
+            for line in gcs_core::report::limits_text(&sk, d, &said) {
+                println!("  {line}");
+            }
             // each orientation the document states that the solution breaks (#157)
             for k in &d.orientations_violated {
                 let name = |r| e.map.said(r);
@@ -1235,6 +1247,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                     println!("  {}: {}", v.name(),
                              io::describe_with(c, e.map.word_of(c.id), &|r| e.map.said(r)));
                 }
+            }
+            // what each `least` came to (§9.13, #74)
+            for s in &d.leasts {
+                println!("  {}", gcs_core::report::least_text(&sk, s, &|r| e.map.said(r)));
             }
             // the claims about solids, in the core's own words: what was asked, what was
             // measured, and — for one the faceting cannot decide — that it could not
@@ -1301,6 +1317,9 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                 // exactly — so it is read to `READING_SIG` like every other number a person is
                 // shown, and converted by nothing: it is already in the units of the drawing
                 println!("  {n} = {}", expr::reading(SpecKind::Scalar, v));
+            }
+            for note in off_a_mesh(&sk, &e.map, std::slice::from_ref(q)) {
+                println!("  note: {note}");
             }
             // a body a file gives has no face a path names: each by what it is (#993 stage 3)
             for (n, faces) in faces_wanted(&sk, &e.map, std::slice::from_ref(q)) {
@@ -1596,8 +1615,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             if let Some(found) = interference.take() {
                 doc.set("interference", found);
             }
-            if let Some(note) = &none_built {
-                doc.set("notes", Json::Arr(vec![Json::Str(note.clone())]));
+            let notes: Vec<Json> = none_built.iter().cloned()
+                .chain(off_a_mesh(&sk, &e.map, &opts.wanted)).map(Json::Str).collect();
+            if !notes.is_empty() {
+                doc.set("notes", Json::Arr(notes));
             }
             // the claims `solidClaims` leaves out, so an empty list is not read as none stated
             if opts.no_check && d.is_some() && unjudged > 0 {
@@ -1874,6 +1895,16 @@ fn wanted(
     let own = all.iter().filter(|(n, _)| names.iter().any(|q| under(n, q))).cloned();
     let rows: std::collections::BTreeMap<String, f64> = named.chain(own).collect();
     rows.into_iter().collect()
+}
+
+/// Each solid `names` measures, by the rule `wanted` reads it by, whose measures are a mesh's and
+/// not an exact build's, said so (`report::off_a_mesh_text`): asked after they are read.
+fn off_a_mesh(sk: &Sketch, map: &gcs_core::program::SourceMap, names: &[String]) -> Vec<String> {
+    let through: Vec<String> = names.iter().flat_map(|q| map.read_through(q)).map(|(_, to)| to).collect();
+    (0..sk.solids.len())
+        .filter(|&i| names.iter().chain(&through)
+            .any(|q| solid_under(sk, i, q) || under(q, &sk.solids[i].name) || under(q, &sk.solid_name(i))))
+        .filter_map(|i| report::off_a_mesh_text(sk, i)).collect()
 }
 
 /// The faces a file gave of each solid `names` asks for whole (`report::given_faces`): by its name

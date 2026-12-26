@@ -187,6 +187,24 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("claimsConsuming", ids(&d.claims_consuming)),
         ("boundsViolated", ids(&d.bounds_violated)),
         ("boundsActive", ids(&d.bounds_active)),
+        // the limits along a parameter (#74): each place one has least room at
+        ("limits", Json::Arr(d.limits.iter().map(limit_json).collect())),
+        // each bound read along a curve (#74): what it measures where it is nearest to breaking,
+        // where that is, and how many places of the curve were read
+        (
+            "boundsAlong",
+            Json::Arr(sk.constraints.iter().filter(|c| c.ranged.is_some()).map(|c| {
+                let p = crate::solve::ranged::nearest(sk, c).filter(|p| p.reading.is_finite());
+                object([
+                    ("constraint", (c.id as i64).into()),
+                    ("holds", (!d.bounds_violated.contains(&c.id)).into()),
+                    ("reading", p.map_or(Json::Null, |p| Json::Num(p.reading))),
+                    ("at", p.map_or(Json::Null, |p| Json::Num(p.at))),
+                    ("point", p.map_or(Json::Null, |p| floats(&p.point))),
+                    ("samples", (crate::solve::ranged::SAMPLES as i64).into()),
+                ])
+            }).collect()),
+        ),
         // the orientations the document states that the solution breaks, by record key (#157)
         (
             "orientationsViolated",
@@ -206,6 +224,17 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
                     })
                     .collect(),
             ),
+        ),
+        // each `least`'s verdict (§9.13, #74): its constraint, whether it is met, whether it is told to
+        // be the least, and what is said
+        (
+            "leasts",
+            Json::Arr(d.leasts.iter().map(|s| {
+                let said = least_text(sk, s, &|r| Some(crate::model::entity_name(r)));
+                Json::Arr(vec![
+                    Json::Int(s.cid as i64), s.verdict.met().into(), s.verdict.told().into(), Json::Str(said),
+                ])
+            }).collect()),
         ),
         // the claims about solids, each with what was measured and how far the faceting could be
         // wrong — there is no `consuming` here, since a solid claim compiles no row to consume
@@ -259,6 +288,62 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
     ])
 }
 
+/// **What a `least` came to** (§9.13, #74), in a reader's words: the number and where it is, what
+/// it stands on, or why there is none.
+pub fn least_text(
+    sk: &Sketch,
+    s: &crate::least::Settled,
+    name: &dyn Fn(EntRef) -> Option<String>,
+) -> String {
+    use crate::least::Verdict;
+    let of = crate::least::name_of(sk, s.cid);
+    let said = |id: u32| {
+        sk.constraint(id).map_or(String::new(), |c| crate::io::describe_with(c, None, name))
+    };
+    let at = crate::least::value(sk, s.cid)
+        .map_or(String::new(), |(v, d)| {
+            let v = crate::expr::reading(crate::constraints::SpecKind::Scalar, v);
+            d.number_text(v.parse().unwrap_or(0.0), sk.units)
+        });
+    let on = match s.held_by.iter().map(|&b| format!("`{}`", said(b))).collect::<Vec<_>>() {
+        v if v.is_empty() => String::new(),
+        v => format!(", held at {}", v.join(" and ")),
+    };
+    match &s.verdict {
+        Verdict::Least => format!("least {of}: {at}, least near where it is drawn{on}"),
+        Verdict::Degenerate => format!(
+            "least {of}: {at}{on}, but a freedom moves it by less than can be told: it may not be \
+             the least near where it is drawn"),
+        Verdict::Slow => format!(
+            "least {of}: {at}{on}, as low as is told: it still falls, by less in ten steps than a \
+             bound is held to, and the drawing keeps the freedom it falls by"),
+        Verdict::Unmoved => format!("least {of}: {at}, which nothing moves"),
+        Verdict::Falls(who) => {
+            let who = who.map(|p| EntRef::point(p as usize))
+                .map(|p| name(p).unwrap_or_else(|| crate::model::entity_name(p)))
+                .map_or(String::new(), |p| format!(" as {p} runs off"));
+            format!("no least {of}: it falls without end{who}")
+        }
+        Verdict::Vanishes => format!("no least {of}: nothing holds {of} up, it shrinks to nothing"),
+        Verdict::Nothing => format!("the least {of} is exactly nothing: state it 0"),
+        Verdict::Spent(c) => format!(
+            "no least {of}: nothing holds {of} up, it falls until `{}` comes to nothing", said(*c)),
+        Verdict::Shrinks(k) => {
+            let k = EntRef::new(crate::model::EntKind::Circle, *k as usize);
+            let k = name(k).unwrap_or_else(|| crate::model::entity_name(k));
+            format!("no least {of}: it falls until {k} has shrunk to nothing")
+        }
+        Verdict::Turns => format!("no least {of}: it falls until a stated orientation turns over"),
+        Verdict::Shared(other) => format!(
+            "no least {of}: `{}` moves by a freedom it takes, and two leasts must share none",
+            said(*other)),
+        Verdict::Unread(c) => format!(
+            "no least {of}: how `{}` curves is not surely known, so whether {of} is least is not \
+             told", said(*c)),
+        Verdict::Lost => format!("no least {of} is found from where it is drawn"),
+    }
+}
+
 /// **An orientation the document states, as a statement** (§9.6, #157): the record `key` of
 /// `Sketch::orientations` written back as the call it is, `ccw(a, b, c)` or `cw(a, b, c)`, its
 /// points in the record's order and named by `name` where it names them.  `None` for a key that
@@ -292,6 +377,44 @@ pub fn parameter_text(sk: &Sketch, name: &str) -> String {
             }
         }
     }
+}
+
+/// **The bounds read along curves** (§9.6, #74), a line each: the statement, whether it holds, what
+/// it measures where it comes nearest to breaking — or, of some point, to holding — and that between
+/// the places read it is judged by sampling.
+pub fn ranged_texts(sk: &Sketch, map: &crate::program::SourceMap) -> Vec<String> {
+    let tol = crate::solve::bound_tol(sk);
+    sk.constraints.iter().filter_map(|c| {
+        let r = c.ranged?;
+        let name = |e| map.said(e);
+        let text = crate::io::describe_with(c, map.word_of(c.id), &name);
+        let curve = name(r.on).unwrap_or_else(|| "the curve".into());
+        let holds = crate::solve::bound_reading(sk, c, tol).is_some_and(|b| b.holds);
+        let verdict = if holds { "holds" } else { "is broken" };
+        let grain = 1e-7 * sk.extent();
+        let near = crate::solve::ranged::nearest(sk, c);
+        let at = match near.filter(|p| p.reading.is_finite()) {
+            None => format!("`{curve}` has no point somewhere along it"),
+            Some(p) => {
+                let kind = c.kind.dimension_kind();
+                let said = |v: f64| {
+                    let v = if v.abs() < grain { 0.0 } else { v };
+                    crate::expr::reading(SpecKind::Length, v).parse().unwrap_or(v)
+                };
+                let m = match kind {
+                    SpecKind::Length => {
+                        crate::units::Dim::LENGTH.number_text(said(p.reading), sk.units)
+                    }
+                    _ => crate::expr::reading(kind, p.reading),
+                };
+                let at = p.point.map(|v| crate::units::Dim::LENGTH.number_text(said(v), sk.units));
+                format!("{} {m} at ({})", if r.every { "at its nearest to breaking" }
+                        else { "nearest it" }, at.join(", "))
+            }
+        };
+        Some(format!("{text} {verdict}: {at}; read at {} places along `{curve}` and closed on \
+                      between them, so sampled and not proved", crate::solve::ranged::SAMPLES))
+    }).collect()
 }
 
 /// **The sets a drawing puts points on** (§6.21, #106), a line each: the curve traced from the
@@ -845,8 +968,8 @@ pub fn values_json<'v>(
 /// **A claim over measurements, judged after the solve** (#940): `claim length(post) <= 96" —
 /// holds: length(post) = 90 in`, what it says, whether it holds where the drawing solved to, and
 /// each measurement and value it reads; or why it has no answer there.  One judged over a sweep
-/// (#74) says at which sample, of how many: `claim over t: distance(toe, ground) <= 2mm —
-/// refuted at t = 90 deg, sampling 37 poses: …`.
+/// (#74) says where, and at how many places: `claim over t: distance(toe, ground) <= 2mm —
+/// refuted at t = 90 deg, read at 166 places and refined: …`.
 pub fn measured_claim_text(units: crate::units::Units, c: &crate::program::MeasuredJudged)
     -> String
 {
@@ -855,8 +978,8 @@ pub fn measured_claim_text(units: crate::units::Units, c: &crate::program::Measu
         let at = value_text(units, &s.over, &s.at);
         let worst = if matches!(c.holds, Ok(true)) { ", its least room" } else { "" };
         (format!("over {}: ", s.over),
-         (format!(" at {at}, sampling {} poses", s.samples),
-          format!(", sampling {} poses{worst} at {at}", s.samples)))
+         (format!(" at {at}, read at {} places and refined", s.samples),
+          format!(", read at {} places and refined{worst} at {at}", s.samples)))
     });
     match &c.holds {
         Ok(true) => format!("claim {over}{} — holds{}: {}", c.text, at.1, reads.join(", ")),
@@ -1184,13 +1307,15 @@ pub fn positions_where(sk: &Sketch, map: &crate::program::SourceMap, asked: &dyn
             continue;
         }
         let Ok(solid) = sk.evaluated_solid(e.i(), crate::solid::ApproximationPolicy::Report) else { continue };
-        let pieces = solid.boundary();
+        // exact wherever there is an exact build, the whole and each face alike
+        let areas = solid.face_areas();
+        let area = areas.iter().map(|(_, a)| a).sum();
         let b = solid.world_bounds();
         // Boundary pieces retain the primitive's absolute name. Recover the route through
         // this body's operands instead of dropping the first segment of every primitive.
         for n in names {
             out.insert(format!("{n}.volume"), solid.volume());
-            out.insert(format!("{n}.area"), solid.area());
+            out.insert(format!("{n}.area"), area);
             if !b.is_empty() {
                 for (k, axis) in ["x", "y", "z"].iter().enumerate() {
                     out.insert(format!("{n}.bounds.{axis}0"), b.lo[k]);
@@ -1198,9 +1323,9 @@ pub fn positions_where(sk: &Sketch, map: &crate::program::SourceMap, asked: &dyn
                 }
             }
             let mut faces: std::collections::BTreeMap<String, f64> = Default::default();
-            for p in pieces {
-                if let Some(tail) = solid.face_route(&p.path) {
-                    *faces.entry(tail).or_default() += p.area();
+            for (path, a) in &areas {
+                if let Some(tail) = solid.face_route(path) {
+                    *faces.entry(tail).or_default() += a;
                 }
             }
             // a given body's face is no path a reader can write (#993 stage 2): its area is in
@@ -1989,6 +2114,9 @@ pub fn constraint_from_json(sk: &Sketch, v: &Json) -> Result<Constraint, String>
         return Ok(Constraint::tangent_circle_circle(sk, args[0].ent(), args[1].ent(), None));
     }
     let mut c = Constraint::new(kind, args);
+    if omitted && kind == CKind::TangentLineCircle3 {
+        c = c.on_drawn_side(sk);
+    }
     c.soft = v.get("soft").map(|x| x.as_bool()).unwrap_or(false) || kind.soft_by_default();
     // as in `io::from_json`: a claim that would own an unknown is not one this kind can carry
     c.claim = v.get("claim").map(|x| x.as_bool()).unwrap_or(false) && kind.claimable();
@@ -2215,6 +2343,24 @@ pub fn unbuilt_text(sk: &crate::model::Sketch, i: usize, u: &crate::solid::Unbui
         crate::solid::DrawnFrom::Facets => "its facet term",
     };
     crate::vocab::public_words(&format!("`{}` is drawn from {from}, {u}", sk.solid_name(i)))
+}
+
+/// **A solid drawn without a round that cannot exist** (#961): what a picture of solid `i` says where
+/// it is drawn as the part without its refused rounds (`solid::without::refused`), since what a field
+/// would draw of one that cannot exist is no shape there is.
+pub fn without_text(sk: &crate::model::Sketch, i: usize, u: &crate::solid::Unbuilt) -> String {
+    crate::vocab::public_words(&format!("`{}` is drawn without a round or a chamfer that cannot exist, {u}", sk.solid_name(i)))
+}
+
+/// **A solid measured off a mesh, said** (`--where`): one with no exact build (`unbuilt_text`) has
+/// its volume and its areas read off the facets it is drawn by, where every other's are its exact
+/// build's; `None` for one of those, and for one not evaluated.
+pub fn off_a_mesh_text(sk: &Sketch, i: usize) -> Option<String> {
+    let solid = sk.built_solid(i, crate::solid::ApproximationPolicy::Report)?.ok()?;
+    solid.unbuilt()?;
+    Some(crate::vocab::public_words(&format!(
+        "the volume and the areas of `{}` are read off a mesh of it, near and not exact",
+        sk.solid_name(i))))
 }
 
 /// **What writes a solid whose exact export was refused** (#904 A15): where solid `i`'s boundary
@@ -2865,4 +3011,86 @@ pub fn solid_claim_json(v: &crate::diagnose::SolidVerdict) -> Json {
         o.set("worst", Json::Num(w));
     }
     o
+}
+
+/// A limit along a parameter (#74) as JSON: its constraint, what it runs over, whether it holds,
+/// and each place it has least room at — a length in the document's unit, an angle in radians, as
+/// a constraint's number is — whether it is touched there; or why it has no answer.
+fn limit_json(l: &crate::limits::Limited) -> Json {
+    let mut o = object([
+        ("id", Json::Int(l.id as i64)),
+        ("over", Json::Str(l.over.name.clone())),
+        ("from", l.over.from.into()),
+        ("to", l.over.to.into()),
+        ("holds", Json::Bool(l.holds())),
+    ]);
+    match &l.places {
+        Ok(places) => o.set("places", Json::Arr(places.iter().map(|p| object([
+            ("at", p.at.into()),
+            ("reading", p.reading.into()),
+            ("room", p.room.into()),
+            ("touched", Json::Bool(p.room.abs() <= l.tol)),
+        ])).collect())),
+        Err(why) => o.set("unanswered", Json::Str(why.clone())),
+    }
+    o
+}
+
+/// **The drawing's limits along a parameter, a line each** (#74): where one is only just met, the
+/// least room of one met everywhere, and of one that is not, the worst place, how far short, and
+/// what keeps it so — nothing free to move, or the limits already at their edges.  `said` is the
+/// statement of a constraint, by its id.
+pub fn limits_text(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> String) -> Vec<String> {
+    let (limits, dof) = (&d.limits, d.dof);
+    let mut out = Vec::new();
+    let edge = |l: &crate::limits::Limited| l.holds() && !l.touched().is_empty();
+    for l in limits {
+        let kind = sk.constraint(l.id).map(|c| c.kind.dimension_kind());
+        let angle = kind == Some(crate::constraints::SpecKind::Angle);
+        let read = |v: f64| match angle {
+            true => format!("{}deg", crate::expr::reading(crate::constraints::SpecKind::Angle, v)),
+            false => format!("{}{}", crate::expr::reading(crate::constraints::SpecKind::Length, v),
+                             sk.units.name()),
+        };
+        let at = |t: f64| match sk.parameters.get(&l.over.name) {
+            Some(p) => format!("{} = {}", l.over.name, crate::follow::reading(p, t, sk.units)),
+            None => format!("{} = {t}", l.over.name),
+        };
+        let (what, over) = (said(l.id), &l.over.name);
+        let line = match (&l.places, l.worst()) {
+            (Err(why), _) => format!("limit has no answer over {over}: {what}: {why}"),
+            (_, Some(w)) if !l.holds() => {
+                let mut line = format!("limit broken over {over}: {what}: {} at {}, {} short",
+                                       read(w.reading), at(w.at), read(-w.room));
+                let others: Vec<String> = limits.iter()
+                    .filter(|o| o.id != l.id && (edge(o) || !o.holds()))
+                    .map(|o| format!("`{}`", said(o.id))).collect();
+                line += &if crate::limits::movable(sk) == 0 {
+                    "; no number of the drawing is free to move (`param h: Length`, given no \
+                     value, is one)".to_string()
+                } else if others.is_empty() {
+                    "; its free numbers come no nearer from where they started".to_string()
+                } else {
+                    format!("; its free numbers come no nearer with {} to meet as well",
+                            others.join(" and "))
+                };
+                line
+            }
+            (_, Some(_)) if edge(l) => {
+                let places: Vec<String> = l.touched().iter().map(|p| at(p.at)).collect();
+                format!("limit just met over {over}: {what}: at {}", places.join(", "))
+            }
+            (_, Some(w)) => format!("limit met over {over}: {what}: {} at the least, at {}",
+                                    read(w.reading), at(w.at)),
+            (_, None) => continue,
+        };
+        out.push(line);
+    }
+    // fewer places met than freedoms: another start may come to other numbers
+    let met: usize = limits.iter().filter(|l| edge(l)).map(|l| l.touched().len()).sum();
+    if met > 0 && dof > met as i64 {
+        out.push("limits are met by other numbers too: these are the nearest to where the \
+                  drawing's started".to_string());
+    }
+    out
 }

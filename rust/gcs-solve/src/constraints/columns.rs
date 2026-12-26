@@ -120,6 +120,9 @@ impl Constraint {
         if self.kind == CKind::Stationary {
             return crate::variational::pack(sk, self.id);
         }
+        if self.kind == CKind::Least {
+            return crate::least::pack(sk, self.id);
+        }
         // a spline's length reads the whole curve's knots and weights before what it states
         if self.kind == CKind::SplineLength {
             let s = &sk.splines[self.args[0].ent().i()];
@@ -217,9 +220,10 @@ impl Constraint {
             CKind::ArcFraction => vec![self.args[2].num()],
             CKind::CurvePlace => vec![self.args[3].num()],
             CKind::Radius => vec![self.args[1].num()],
-            // the word times the radius: the centre stands off the line on the side it names
+            // the word times the radius: the centre stands off the line on the side it names, or with
+            // none on either
             CKind::TangentLineCircle | CKind::TangentLineCircle3 => {
-                vec![self.side().unwrap_or(1.0)]
+                self.side().map(|s| vec![s]).unwrap_or_default()
             }
             // which way the two radii lie where the walk runs on: an arc goes counter-clockwise
             // from its start, so the same way where one ends where the other starts, and opposite
@@ -586,6 +590,7 @@ impl Constraint {
             | CKind::SplineLength
             | CKind::CurveLength
             | CKind::Stationary
+            | CKind::Least
             | CKind::CurveTouchesLine
             // a distance from a line is nil from one of no length, so the row is its number
             | CKind::ParallelDistance
@@ -744,7 +749,7 @@ impl Constraint {
 
     /// **A contact with a spline over the whole of it** (#1576): the row a trace states, whose place
     /// runs past the span it starts on, with its columns and constants — a point on the spline, or
-    /// a line of its view along its tangent, the spline's weights one.  `None` for any other row.
+    /// a line of its view along its tangent.  `None` for any other row.
     pub fn whole_spline(&self, sk: &Sketch) -> Option<(crate::traced::RowKind, Vec<u32>, Vec<f64>)> {
         use crate::traced::RowKind;
         if !self.on_a_span(sk) || self.along.is_some() || self.free.is_some() {
@@ -757,8 +762,7 @@ impl Constraint {
             CKind::PointOnSpline => {
                 (RowKind::Spline, sk.point_params(self.args[0].ent().i()).to_vec())
             }
-            CKind::Rate if self.rate_word() == crate::contact_rate::Word::Parallel
-                && s.weights.as_ref().is_none_or(|w| w.iter().all(|&w| w == 1.0)) => {
+            CKind::Rate if self.rate_word() == crate::contact_rate::Word::Parallel => {
                 (RowKind::SplineRate, sk.line_params(self.args[1].ent().i()).to_vec())
             }
             _ => return None,
@@ -947,6 +951,7 @@ impl Constraint {
             // the curve's own number
             CKind::CurveLength => sk.curves[e(0).i()].length.into_iter().collect(),
             CKind::Stationary => crate::variational::columns(sk, self.id),
+            CKind::Least => crate::least::columns(sk, self.id),
             // what its curve's problem reads: the curve's columns, the line's points among them
             // once the curve has the slide
             CKind::CurveTouchesLine => {

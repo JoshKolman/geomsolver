@@ -23,6 +23,17 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   a seed the definition already writes — no clause is written into a definition, so the Rect
   tool's bare `Rectangle` stays bare; drawn twice, it is two poses of one statement and left
   alone.
+  **What a drag moved is kept, or said not to be** (`edit::let_go`, #61): the point is dragged
+  whatever drew it and the drawing stays where it was left; the release writes the seeds back and
+  gives in `Edit::unkept` the one sentence for what reading the source again would not bring
+  back, naming the statement as the source does: a number that moved since the press
+  (`gcs_elab_take_hold`), that no seed records, and that `diagnose::movable` still finds free with
+  every recorded number held.  A copy that follows a written point is therefore kept, and nothing
+  is said.  Failing one, it is a contact that starts elsewhere when read: each that moved is
+  started where `constraints::seed_param` puts it and the drawing solved from there.  *Not seen*:
+  another discrete solution reached any other way.  The core words the sentence; the page shows it
+  (`syncSeeds`).  `tests/let_go.rs` holds the cases and
+  `guarantees::a_drag_let_go_is_kept_or_said_not_to_be` the law.
   **What is drawn in a plane is written in its block** (`edit::appending`, the one place an
   appended statement is written): a run of declarations in one plane is `in P { … }`, each
   without the clause the block says once, the relations appended among them inside it; a run
@@ -658,6 +669,11 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   requirement out of reach of what drives it (`Diagnosis.outOfReach`, #510 P7) it says with the
   core's words for why — `…: out of reach of the dimensions that drive it: 4.79mm is the least
   they reach here` — since what is wrong is the number stated, not a statement to delete.
+  A `least` (§9.13) that is not told to be one (`Verdict::told`) is said there as well, in
+  `report::least_text`'s words, though the drawing is solved: one still falling where it was left,
+  one a freedom may lower, one not found.  Its statement takes the amber wash, not a met one's
+  green, and *Diagnose* lists every `least`.  Gate `a least that is not told to be one is met, and
+  not passed for one` (`core.test.ts`).
 - **The colouring is the parser's own scan** (`syntax::highlight`), not a second lexer in
   TypeScript, so a colour and the parser cannot disagree.  `Tint` names the classes and the
   stylesheet says what they look like; the front end writes one element per run, parsing nothing.
@@ -857,7 +873,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   the picture never comes back as it stood before the drag.
 - **What is warned of the solved drawing** is said by a worker (#993; `app/solved-warnings.ts`,
   `program::solved_warnings`): the warnings `solventc` says after its solve (W113, W118, W119,
-  W123, W124), which may take a Boolean to read, so no edit waits on them.  Asked at the end of an edit
+  W123, W124, W125), which may take a Boolean to read, so no edit waits on them.  Asked at the end of an edit
   and at the release of a drag (`readBehind`), never during one, and only where one could be said
   (`program::may_warn`, read off the drawing with no solid made).  Listed after the document's own
   diagnostics in the program panel, each at its statement; taken down when the drawing or its pose

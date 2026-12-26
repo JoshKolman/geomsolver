@@ -64,6 +64,7 @@ export interface Abi {
   gcs_sketch_may_warn(h: number): number;
   gcs_elab_part_colours_json(h: number, s: number, p: number, n: number): number;
   gcs_elab_retext(h: number, p: number, n: number): number;
+  gcs_elab_take_hold(h: number, sk: number): void;
   gcs_elab_commit_seeds(h: number, sk: number): number;
   gcs_elab_describe(h: number, sk: number, id: number): number;
   gcs_elab_scenarios_json(h: number, sk: number): number;
@@ -210,6 +211,7 @@ export interface Abi {
   gcs_constraint_remove(h: number, id: number): void;
   gcs_constraints_json(h: number): number;
   gcs_constraint_json(h: number, id: number): number;
+  gcs_constraint_drawn_side(h: number, id: number): number;
   gcs_constraint_set_num(h: number, id: number, name: number, nameLen: number,
                          v: number): number;
   gcs_constraint_set_str(h: number, id: number, name: number, nameLen: number,
@@ -255,6 +257,7 @@ export interface Abi {
   gcs_field_mesher_free(m: number): void;
   gcs_derived_detail_free(h: number): number;
   gcs_exact_builder_new(h: number, idx: number): number;
+  gcs_exact_builder_without(h: number, idx: number): number;
   gcs_exact_builder_step(b: number): number;
   gcs_exact_builder_progress(b: number): number;
   gcs_exact_builder_display(b: number): number;
@@ -262,6 +265,7 @@ export interface Abi {
   gcs_sketch_object_jobs(h: number): number;
   gcs_sketch_supply_object(h: number, idx: number, ptr: number, len: number): number;
   gcs_sketch_refuse_object(h: number, idx: number, ptr: number, len: number): number;
+  gcs_sketch_draw_without(h: number, idx: number, ptr: number, len: number): number;
   gcs_sketch_object_states(h: number): number;
   gcs_exact_builder_free(b: number): void;
   gcs_elab_claims_json(h: number, s: number): number;

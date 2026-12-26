@@ -56,6 +56,10 @@ pub enum CKind {
     /// (`extremal::Stop`): one more unknown and one more row inside the curve's solve, so it
     /// compiles no row of the drawing's (`Sketch::settle_variational`).
     CurveTouchesLine,
+    /// **The least of a number** (`least L`, §9.13, #74): no freedom of the drawing makes the
+    /// declared unknown it names smaller.  Its rows are the drawing's where it is met, linear and
+    /// exact there (`least::Settled`), none before; its kernel is built from them.
+    Least,
     ParallelDistance,
     EqualLength,
     PointOnLine,
@@ -551,7 +555,7 @@ impl FamilyKernel {
 }
 
 /// Every concrete constraint type, in the order the registry lists them.
-pub const ALL_KINDS: [CKind; 107] = [
+pub const ALL_KINDS: [CKind; 108] = [
     CKind::Coincident,
     CKind::Distance,
     CKind::Midpoint,
@@ -629,6 +633,7 @@ pub const ALL_KINDS: [CKind; 107] = [
     CKind::SplineLength,
     CKind::CurveLength,
     CKind::Stationary,
+    CKind::Least,
     CKind::CurveTouchesLine,
     CKind::TangentCircleAt,
     CKind::PointAlongLine,
@@ -859,6 +864,7 @@ impl CKind {
             CKind::SplineLength => "SplineLength",
             CKind::CurveLength => "CurveLength",
             CKind::Stationary => "Stationary",
+            CKind::Least => "Least",
             CKind::CurveTouchesLine => "CurveTouchesLine",
             CKind::ParallelDistance => "ParallelDistance",
             CKind::EqualLength => "EqualLength",
@@ -1052,6 +1058,7 @@ impl CKind {
             CKind::SplineLength => &[("spline", S::Spline), ("l", S::Length)],
             CKind::CurveLength => &[("curve", S::Curve), ("l", S::Length)],
             CKind::CurveTouchesLine => &[("curve", S::Curve), ("line", S::Line)],
+            CKind::Least => &[("of", S::Str)],
             CKind::Stationary => &[
                 ("curve", S::Curve),
                 ("weight", S::Float),
@@ -1078,7 +1085,7 @@ impl CKind {
             }
             // which side of the line the circle's centre is: the same two words a distance from
             // a line uses, and for the same reason — `side: -1` was a coin only a rendering could
-            // check (§9.2, issue #48 item 4)
+            // check (§9.2, issue #48 item 4); left out, either side touches and the start says
             CKind::TangentLineCircle | CKind::TangentLineCircle3 => {
                 &[("line", S::Line), ("circle", S::CircleOrArc), ("side", S::Str)]
             }
@@ -1482,8 +1489,9 @@ impl CKind {
             | CKind::DragSeen
             | CKind::Lift
             | CKind::ChartLift
-            // an energy, which is a statement of its own
+            // an energy, which is a statement of its own, as a least is
             | CKind::Stationary
+            | CKind::Least
             // an axis's own algebra
             | CKind::AxisUnit
             | CKind::AxisFoot
@@ -1507,9 +1515,6 @@ impl CKind {
             (CKind::TangentCircleCircle, 2) => Arg::Bool(true),
             (CKind::TangentArcLine | CKind::TangentArcsAt, 2) => Arg::Str("start".to_string()),
             (CKind::TangentLineCircleAt | CKind::RunsOn | CKind::RunsOn3, 2) => Arg::Str("p1".to_string()),
-            (CKind::TangentLineCircle | CKind::TangentLineCircle3, 2) => {
-                Arg::Str("left".to_string())
-            }
             (CKind::Rate, 4) | (CKind::RateDistance, 5) => Arg::Str("t".to_string()),
             (CKind::Rate, 5) => Arg::Str("parallel".to_string()),
             _ => match self.spec()[i].1 {
@@ -1633,8 +1638,7 @@ impl CKind {
         self.spec()[i].1.is_param()
             || matches!(
                 (self, i),
-                (CKind::TangentLineCircle | CKind::TangentLineCircle3, 2)
-                    | (CKind::TangentCircleCircle, 2)
+                (CKind::TangentLineCircle | CKind::TangentCircleCircle, 2)
                     | (CKind::Project | CKind::ProjectSolved, 2 | 3)
                     | (CKind::LineLine3, 3)
                     // the direction where a word names it, and the form always
@@ -1823,7 +1827,7 @@ impl CKind {
     /// spline length's control-point count) rather than registered: `Constraint::kernel_key`
     /// names it, and nothing may ask `kernel()` for it.
     pub fn built(self) -> bool {
-        matches!(self, CKind::SplineLength | CKind::Stationary | CKind::CurveTouchesLine
+        matches!(self, CKind::SplineLength | CKind::Stationary | CKind::CurveTouchesLine | CKind::Least
                        | CKind::CarriedPoint | CKind::CarriedPointIn
                        | CKind::RegularWithin | CKind::Rate | CKind::RateDistance)
             || self.interior()
@@ -1933,6 +1937,7 @@ impl CKind {
             | CKind::SplineLength
             | CKind::CurveLength
             | CKind::Stationary
+            | CKind::Least
             // a corner, not a tangency: the curve's own problem, no row of the drawing's
             | CKind::CurveTouchesLine
             | CKind::ParallelDistance
@@ -2109,6 +2114,7 @@ impl CKind {
             }
             CKind::SplineLength => panic!("a spline length's kernel belongs to its spline's count"),
             CKind::Stationary => panic!("an energy's kernel belongs to its curve"),
+            CKind::Least => panic!("a least's kernel is its rows' (`least::kernel`)"),
             CKind::CurveTouchesLine => panic!("a touch is its curve's problem, and has no kernel"),
             CKind::CurveLength => K::Radius,
             CKind::Coincident => K::Coincident,
@@ -2213,7 +2219,8 @@ impl CKind {
     /// The kernel for this type when the statement names **no side**: the magnitude form, whose
     /// solution set is both sides and whose branch the seed picks (issue #48, item 4).  A distance
     /// between two points has no side to name and is a magnitude too: stated it is squared, and
-    /// found it is the length itself, which no negative number meets.  `None` for the rest.
+    /// found it is the length itself, which no negative number meets.  A tangency's number is its
+    /// circle's radius ([0.361]).  `None` for the rest.
     pub fn magnitude_kernel(self, free: bool) -> Option<K> {
         Some(match (self, free) {
             (CKind::PointLineDistance, false) => K::PointLineMagnitude,
@@ -2222,6 +2229,8 @@ impl CKind {
             (CKind::ParallelDistance, true) => K::ParallelMagnitudeFree,
             (CKind::Distance, true) => K::DistanceFound,
             (CKind::Distance3, true) => K::Distance3Found,
+            (CKind::TangentLineCircle, _) => K::TangentLineCircleMagnitude,
+            (CKind::TangentLineCircle3, _) => K::TangentLineCircle3Magnitude,
             _ => return None,
         })
     }
@@ -2245,7 +2254,7 @@ impl CKind {
             CKind::LineFraction => K::LineFractionFree,
             CKind::ArcFraction => K::ArcFractionFree,
             CKind::CurvePlace => K::CurvePlaceFree,
-            CKind::Stationary | CKind::CurveTouchesLine => return None,
+            CKind::Stationary | CKind::CurveTouchesLine | CKind::Least => return None,
             CKind::ParallelDistance => K::ParallelDistanceFree,
             CKind::PointLineDistance => K::PointLineDistanceFree,
             CKind::AnnularDistance => K::AnnularDistanceFree,
@@ -2436,7 +2445,7 @@ const ATTITUDE_TWINS: [(CKind, CKind); 1] = [(CKind::ProjectSolved, CKind::Proje
 
 // Object file schema.
 crate::choice!(CKind { Coincident, Distance, Midpoint, DragTarget, DragSeen, Horizontal, Vertical, Parallel,
-    Perpendicular, Angle, EqualAngle, ArcLength, SplineLength, CurveLength, Stationary, CurveTouchesLine,
+    Perpendicular, Angle, EqualAngle, ArcLength, SplineLength, CurveLength, Stationary, CurveTouchesLine, Least,
     ParallelDistance, EqualLength, PointOnLine, PointLineDistance, PointOnCircle, Radius, EqualRadius,
     AnnularDistance, TangentLineCircle, TangentCircleCircle, TangentArcLine, TangentLineCircleAt, Symmetric,
     PointOnSpline, SplineTangentLine, SplineCurvature, PointAlongLine, PointAlongArc, Ordinate, Level,

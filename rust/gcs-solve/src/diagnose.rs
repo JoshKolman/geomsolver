@@ -78,7 +78,7 @@ pub use surplus::{surplus, Beside};
 pub use crate::solid::on_face::FaceVerdict;
 pub use certified_solids::proved_length_text;
 pub use solid_claims::{
-    at_samples, current_pose, describe_solid_claim, judge_solids, ClaimJudge, ClaimProgress, SolidOutcome, SolidPose,
+    current_pose, describe_solid_claim, judge_solids, Along, ClaimJudge, ClaimProgress, SolidOutcome, SolidPose,
     SolidVerdict, SWEEP_STEPS,
 };
 
@@ -153,6 +153,9 @@ pub struct Diagnosis {
     /// with room is in neither.
     pub bounds_violated: Vec<u32>,
     pub bounds_active: Vec<u32>,
+    /// The limits along a parameter (§9.6, #74), each read all along it: the places it has least
+    /// room at, those it only just holds at among them, or why it has no answer.
+    pub limits: Vec<crate::limits::Limited>,
     /// The orientations the document states (`ccw`, `cw`, §9.6, #157) that the solution breaks,
     /// by their records' keys (`Sketch::orientations`): which a solve reports as a failure.
     pub orientations_violated: Vec<String>,
@@ -165,6 +168,8 @@ pub struct Diagnosis {
     /// never enforced: a stationary point the solve reached is the drawing's, and the verdict says
     /// which kind it is.
     pub extrema: Vec<(u32, crate::variational::Extremum)>,
+    /// What each `least` statement came to (§9.13, #74), by its constraint.
+    pub leasts: Vec<crate::least::Settled>,
     /// The claims about **solids**, judged (§9.8).  Kept apart from the three lists above
     /// because the trichotomy does not apply: a solid claim compiles no row, so there is no rank
     /// for it to consume and *consuming* has no meaning.  It holds, it is refuted, or the
@@ -188,8 +193,8 @@ pub struct Diagnosis {
     /// why in the core's words (`Reach::text`): the conflict set, where there is one, and no
     /// search was made for another (`System::stop_at`).
     pub out_of_reach: Vec<(u32, String)>,
-    /// Those of `out_of_reach` that are distances the rest of the drawing makes less than nothing
-    /// (`negative`), rather than requirements.
+    /// Those of `out_of_reach` that hold only where a distance or a radius the drawing finds is less
+    /// than nothing (`negative`), rather than requirements.
     pub negative: Vec<u32>,
     pub warnings: Vec<String>,
     /// Stage 4 analysis, on demand.
@@ -303,7 +308,11 @@ pub fn summary(d: &Diagnosis) -> String {
     }
     if d.dof > 0 && !read.is_empty() {
         let names: Vec<&str> = read.iter().map(|p| p.name.as_str()).collect();
-        parts.push(format!("each DOF left a free function of {}", names.join(", ")));
+        // a limit's march holds every number it may move, and no function is left free (#74)
+        parts.push(match d.limits.iter().any(|l| l.places.is_ok()) {
+            true => "each DOF left a number the limits may move".to_string(),
+            false => format!("each DOF left a free function of {}", names.join(", ")),
+        });
     }
     if d.dof != d.structural_dof {
         parts.push(format!(
@@ -353,7 +362,11 @@ pub fn summary(d: &Diagnosis) -> String {
             d.implied.len()
         ));
     }
-    if d.status == State::Unsolved && d.violated.is_empty() {
+    let limit = d.limits.iter().any(|l| !l.holds());
+    if d.status == State::Unsolved && d.violated.is_empty() && limit {
+        parts.push("UNSOLVED — every constraint holds, and a limit along a parameter does not"
+            .to_string());
+    } else if d.status == State::Unsolved && d.violated.is_empty() {
         parts.push(
             "UNSOLVED — the solve stopped short of a solution, though every constraint reads \
              as holding where it stopped; no verdict on it"
@@ -366,7 +379,7 @@ pub fn summary(d: &Diagnosis) -> String {
             d.violated.len()
         ));
     } else if !d.negative.is_empty() {
-        parts.push("CONFLICT — a distance no length satisfies".to_string());
+        parts.push("CONFLICT — met only by a length below nothing".to_string());
     } else if !d.out_of_reach.is_empty() {
         parts.push(
             "CONFLICT — a requirement out of reach of what drives it: change what it states, or \
@@ -517,6 +530,10 @@ pub fn diagnose(sk: &mut Sketch, opts: DiagnoseOptions) -> Diagnosis {
 /// each entity's state and the status — since the later ones read the earlier ones' answers, and
 /// several share `sys`, whose remembered poses each compile throws away.
 pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -> Diagnosis {
+    // a `least`'s rows are read where the drawing stands (#74)
+    if crate::least::read(sk) {
+        *sys = System::new(sk);
+    }
     // the caller hands us the System it solved with; dimensions may have been edited since, and
     // the residuals we are about to judge are read from the compiled constants
     sys.refresh_consts(sk);
@@ -626,9 +643,11 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
         claims_consuming: claims.consuming,
         bounds_violated,
         bounds_active,
+        limits: crate::limits::read(sk),
         orientations_violated: crate::solve::orientations_broken(sk),
         collapsed: crate::solve::collapsed(sk),
         extrema: crate::variational::extrema(sk),
+        leasts: sk.leasts.clone(),
         solid_claims,
         on_faces: if opts.solid_claims { crate::solid::on_face::judge(sk) } else { Vec::new() },
         under_params,
@@ -836,7 +855,7 @@ fn standing_warnings(sk: &Sketch, refusals: bool) -> Vec<String> {
 struct Reach {
     /// The driven deflections out of reach, each with why (`unmet`).
     out_of_reach: Vec<(u32, String)>,
-    /// Those of `out_of_reach` that are distances made less than nothing (`negative`).
+    /// Those of `out_of_reach` met only by a length less than nothing (`negative`).
     negative: Vec<u32>,
     /// A scratch solve settled: the constraints are consistent and the pose is merely
     /// *unsolved* — no conflict, no culprits.
@@ -904,7 +923,7 @@ fn reach(sk: &Sketch, sys: &mut System, violated: &[u32], tol: f64) -> Reach {
     out
 }
 
-/// What a failed drawing's found distances come to where a length may be negative (`negative`).
+/// What a failed drawing's found lengths come to where one may be negative (`negative`).
 enum Negative {
     /// Nothing: the drawing does not solve that way either.
     Not,
@@ -960,7 +979,43 @@ fn negative(sk: &Sketch) -> Negative {
         }
         return Negative::Only(below);
     }
-    Negative::Not
+    negative_radius(sk)
+}
+
+/// **A radius a failed drawing meets only at less than nothing**: the drawing solved with a radius
+/// free to be negative (`System::solve_signed`) ends on one, and the relations named are those that
+/// do not hold once its sign is turned.  The solve that failed turned it and solved on from there
+/// (`System::positive`), so there is no more to try.
+fn negative_radius(sk: &Sketch) -> Negative {
+    use crate::constraints::SpecKind;
+    if sk.circles.is_empty() && sk.arcs.is_empty() {
+        return Negative::Not;
+    }
+    let mut scratch = sk.clone();
+    let mut sys = System::new(&scratch);
+    if !sys.solve_signed(&mut scratch, SolveOpts::default()).settled() {
+        return Negative::Not;
+    }
+    let below = crate::solve::negative_radii(&scratch);
+    let least = below.iter().map(|&r| (r, scratch.params[r as usize].value)).collect::<Vec<_>>();
+    for &(r, v) in &least {
+        scratch.params[r as usize].value = -v;
+    }
+    let z = sys.z0(&scratch);
+    let errors = sys.constraint_errors(&z);
+    let tol = SolveOpts::default().acceptance_tol;
+    let named: Vec<(u32, String)> = sys.cids.iter().zip(&errors)
+        .filter(|(_, e)| !(**e < tol))
+        .filter_map(|(id, _)| {
+            let c = sk.constraints.iter().find(|c| c.id == *id)?;
+            let params = c.params(sk);
+            let (_, v) = least.iter().find(|(r, _)| params.contains(r))?;
+            Some((*id, format!(
+                "the solve meets it only with a radius of {}{}, and no radius is negative",
+                crate::expr::reading(SpecKind::Length, *v), sk.units.name())))
+        })
+        .collect();
+    if named.is_empty() { Negative::Not } else { Negative::Only(named) }
 }
 
 /// The bounds that do not hold, and those that hold at their edge.
@@ -1156,6 +1211,8 @@ pub fn minimal_conflict_set(
         sk.set_x(x_start);
         let keep: BTreeSet<u32> = ids.iter().copied().collect();
         sk.keep_rows(|c| keep.contains(&c.id));
+        // a `least` is in no conflict: it takes what the rows leave, and what it came to stands
+        sk.constraints.retain(|c| c.kind != crate::constraints::CKind::Least);
         let mut sys = System::new(sk);
         sys.solve(sk, SolveOpts { method, max_iter, ..SolveOpts::default() });
         let z = sys.z0(sk);

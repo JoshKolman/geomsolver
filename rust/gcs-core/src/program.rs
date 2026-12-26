@@ -18,6 +18,7 @@ mod views;
 mod reading;
 pub(crate) use reading::{as_drawn, origin_of_another};
 pub(crate) use mirrors::datum_basis;
+mod ranging;
 mod regions;
 mod relations;
 mod resolve;
@@ -35,11 +36,13 @@ mod measures;
 mod claimed;
 mod at_solve;
 mod judging;
+mod least;
 pub use judging::{stated_json, ClaimsJudge};
 pub use at_solve::{judge_faces, FacesJudged};
 mod laid;
 mod counted;
 mod mated;
+mod stations;
 mod beams;
 mod bends;
 mod bound;
@@ -86,7 +89,7 @@ pub fn solid_errors(sk: &crate::model::Sketch, map: &SourceMap, p: &Program) -> 
     said
 }
 
-/// **The warnings of `solid_diagnostics` alone** (W113, W118, W119, W123, W124): what is said of a
+/// **The warnings of `solid_diagnostics` alone** (W113, W118, W119, W123, W124, W125): what is said of a
 /// drawing that solved and builds, and is seldom the one meant.  A page's worker asks them
 /// once the drawing has settled: a Boolean may have to be made (`unkept`).  None where `may_warn` is
 /// false.
@@ -101,7 +104,7 @@ pub fn solved_warnings(sk: &crate::model::Sketch, map: &SourceMap, p: &Program) 
 /// face may turn into or an outline loop at, two planes one relation reads that lie on one another, or a body with both a
 /// union and a cut.
 pub fn may_warn(sk: &crate::model::Sketch) -> bool {
-    !sk.arcs.is_empty() || crate::solid::joined_and_cut(sk) || !views::lying(sk).is_empty()
+    !crate::least::stated(sk).is_empty() || !sk.arcs.is_empty() || crate::solid::joined_and_cut(sk) || !views::lying(sk).is_empty()
 }
 
 fn warnings(sk: &crate::model::Sketch, map: &SourceMap, place: &refused::Placing) -> Vec<Diag> {
@@ -112,6 +115,8 @@ fn warnings(sk: &crate::model::Sketch, map: &SourceMap, place: &refused::Placing
     diags.extend(unkept::unions(sk, map, place));
     // one joined after the cuts, filling one (#993)
     diags.extend(unkept::refilled(sk, map, place));
+    // a least of a number nothing moves (#74)
+    diags.extend(least::unmoved(sk, map, place));
     diags
 }
 

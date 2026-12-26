@@ -60,6 +60,9 @@ pub(crate) fn exact_checked(vertices: &[[f64; 3]], triangles: &[[u32; 3]], x: &E
             return Err(format!("has an edge bounding a face past the {nf} given"));
         }
     }
+    if x.areas.len() != nf || x.areas.iter().any(|a| !a.is_finite()) {
+        return Err(format!("does not measure each of its {nf} faces"));
+    }
     if !x.volume.is_finite() {
         return Err("has a volume that is not a number".into());
     }
@@ -87,7 +90,7 @@ pub struct FieldSurface {
 }
 
 /// What a supplied surface that is an exact B-rep's mesh says of itself (`brep::export::Display`):
-/// the face each triangle is of, whether each face is curved, and the solid's exact volume; each
+/// the face each triangle is of, whether each face is curved, the solid's exact volume and each face's exact area; each
 /// face's name as the build names it (`solid::exact::named`'s, none where it was not given), and
 /// the B-rep's edges.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -95,6 +98,7 @@ pub struct ExactFaces {
     pub of: Vec<u32>,
     pub smooth: Vec<bool>,
     pub volume: f64,
+    pub areas: Vec<f64>,
     pub names: Vec<String>,
     pub edges: Vec<ExactEdge>,
 }
@@ -131,6 +135,10 @@ pub struct Supplies {
 pub struct Supplied {
     pub reads: Vec<f64>,
     pub surface: Result<std::rc::Rc<FieldSurface>, String>,
+    /// Beside a refusal, the solid's part without its refused rounds, as it is drawn
+    /// (`Sketch::draw_without`, #961): read by what draws and picks (`Sketch::drawn_solid`), and by
+    /// nothing that measures, claims or exports.
+    pub without: Option<std::rc::Rc<super::EvaluatedSolid>>,
 }
 
 /// **One build a host that builds every object elsewhere asks** (`Sketch::object_jobs`, #671):
