@@ -217,7 +217,12 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   trials run out is `Unsolved` too (`a_trial_out_of_steps_is_no_conflict`).  It tries the
   candidates all at once, then adds them in runs that double and drops them by halves, some
   `k log n` solves for a conflict of `k` among `n`; only one alone is ever named
-  (`a_conflict_among_many_rows_is_its_own_rows`).  A trial is judged by its rows alone, so
+  (`a_conflict_among_many_rows_is_its_own_rows`).  **A trial at rest may be at rest in a bad
+  place**, so a set is named only where the drawing solves with a statement of it taken away, and
+  no longer does with it put back a little off that pose
+  (`a_trial_at_rest_in_a_bad_place_is_no_conflict`).  Where it does not solve without it, another
+  conflict is looked for beside the first, until `WORK` rows have been solved.  A drawing no
+  conflict is shown of is `Unsolved`, at rest or not.  A trial is judged by its rows alone, so
   none is steered to a stated orientation.  Before either, a failed drawing whose failing
   driven deflections are all out of reach of what drives them (`System::stop_at`, at the
   pose or where the scratch solve stopped) is a conflict of those rows, said with why

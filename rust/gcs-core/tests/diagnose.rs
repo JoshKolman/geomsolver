@@ -381,6 +381,35 @@ fn a_trial_out_of_steps_is_no_conflict() {
     assert_eq!(minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60).len(), ids.len());
 }
 
+/// **A trial at rest in a bad place proves nothing either**: a chain that does reach, seeded along
+/// a straight line, where every trial of it is at rest by symmetry, is not blamed; not beside a
+/// triangle that cannot close, which is.  Of two that cannot, one is named.
+#[test]
+fn a_trial_at_rest_in_a_bad_place_is_no_conflict() {
+    let straight = |reach: f64| {
+        let (mut sk, _) = chain(4, reach);
+        for i in 0..=4 {
+            let y = sk.points[i].y as usize;
+            sk.params[y].value = 0.0;
+        }
+        sk
+    };
+    let mut sk = straight(25.0);
+    assert_eq!(minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60), []);
+    for (reach, whose) in [(25.0, 1), (55.0, 2)] {
+        let mut sk = straight(reach);
+        let chain = sk.hard_ids();
+        let ps: Vec<usize> =
+            [(100.0, 0.0), (130.0, 0.0), (110.0, 9.0)].iter().map(|p| sk.point(p.0, p.1, false, "t")).collect();
+        let sides: Vec<u32> = [(0, 1, 30.0), (1, 2, 10.0), (2, 0, 10.0)].iter()
+            .map(|&(a, b, d)| sk.add(Constraint::distance(EntRef::point(ps[a]), EntRef::point(ps[b]), d)))
+            .collect();
+        let mut set = minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60);
+        set.sort_unstable();
+        assert!(set == sides || whose == 2 && set == chain, "{reach}: {set:?}");
+    }
+}
+
 #[test]
 fn distance_rigidity_merges_coincident_points() {
     let sk = examples::polygon_chain(5, 50.0);
