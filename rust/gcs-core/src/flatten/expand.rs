@@ -546,9 +546,13 @@ impl<'a> Walk<'a> {
             let second = c.second.as_mut().map(|(_, d)| d);
             let ends = [&mut c.domain.0, &mut c.domain.1].into_iter()
                 .chain(second.into_iter().flat_map(|d| [&mut d.0, &mut d.1]));
+            c.ends.clear();
             for t in ends {
-                match value_of(t, vals, self.units) {
-                    Ok(v) => *t = crate::syntax::num(v),
+                match super::values::value_dim(t, vals, self.units) {
+                    Ok((v, dim)) => {
+                        *t = crate::syntax::num(v);
+                        c.ends.push(dim);
+                    }
                     Err(e) => self.err(Code::E103, st.span, format!("`{t}`: {e}")),
                 }
             }

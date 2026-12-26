@@ -918,7 +918,8 @@ fn a_coordinate_given_is_checked_against_what_it_is() {
 #[test]
 fn a_plain_number_is_asked_for_and_a_unit_refused() {
     let doc = |line: &str| {
-        let (line, space) = if line.ends_with(" ax") { ("", line) } else { (line, "") };
+        let outside = line.ends_with(" ax") || line.starts_with("g := ");
+        let (line, space) = if outside { ("", line) } else { (line, "") };
         format!("unit mm\nuse std\ncomponent Lap(o: point, u: Angle) {{\n  \
                  p := point(x: o.x + 5mm * cos(u), y: o.y + 5mm * sin(u))\n}}\n\
                  component Row(o: point, u: Length) {{\n  p := point(x: o.x + u, y: o.y + 8mm)\n}}\n\
@@ -954,10 +955,19 @@ fn a_plain_number_is_asked_for_and_a_unit_refused() {
     let said = coded(&doc(&format!("{many}q[1mm] distance(3mm) o")));
     assert!(said[0].contains("E103 `q[1mm]`: an index is a plain number, and `1mm` is Length"),
             "{said:?}");
+    // the interval a trace runs over is of its formal, as a parameter's is
+    for (over, is) in [("Lap(o, u: 0deg).p over u in (0mm, 9mm)", "Length"),
+                       ("Row(o, u: 0mm).p over u in (0mm, 9deg)", "Angle")] {
+        of(&format!("g := trace({over})"), &["E103", "`u` is ", &format!("this is {is}")]);
+    }
     of("fix(dir == (1deg, 0, 0)) ax", &["E103", "`dir.x`", "this is Angle"]);
     // a number the word does not read was dropped, and the statement read as if bare
     for line in ["l equal(2) m", "l equal(2mm) m", "l parallel(5mm) m", "l perpendicular(3) m"] {
         of(line, &["E040", "states no number"]);
+    }
+    for line in ["o distance(3, 4) p", "o distance(3, along: u, 4) p", "o distance(3, by so much) p",
+                 "radius(3, 4) k"] {
+        of(line, &["E040", "takes one number", "is a second"]);
     }
     for line in [
         "p coincident(t == 0.5) l",

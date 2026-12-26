@@ -10,12 +10,14 @@ for the other numbers that were read with their unit dropped, each now E103:
 - a contact's place, pinned or seeded: along a line, an arc or a spline `t` is a plain number, so
   `p coincident(t == 5mm) l` is refused; along a curve it is what the curve runs over, an angle for
   one traced over an angle, and under a motion an angle;
+- the interval a trace runs over, `trace(Lap(o, u: 0deg).p over u in (0mm, 9mm))` where `u` is an
+  angle, as a parameter's was already;
 - a count, `repeat 3mm` and `ring 3deg about o`, and an index, `p[1mm]`;
 - an angle for a direction's component, `fix(dir == (1deg, 0, 0)) ax`. A length there is still read.
 
 And a number a word does not read was dropped, `l equal(2) m` being `l equal m` and `l parallel(5mm)
-m` being `l parallel m`. It is E040, "`equal` states no number", as `coincident` already said. A
-ratio of two lengths is a dimension over a number they share. A bare number is read as before.
+m` being `l parallel m`. It is E040, "`equal` states no number", as `coincident` already said. So was a second number, `a distance(10, 20)
+b` being `a distance(10) b`: it is E040 at the second. A bare number is read as before.
 
 **[0.377] A number given to a coordinate is checked** (#61). A dimension's number was held to what its
 slot is, `a distance(15deg) b` being E103, and a coordinate's was not: `fix(y == 15deg) p`, `fix(x ==

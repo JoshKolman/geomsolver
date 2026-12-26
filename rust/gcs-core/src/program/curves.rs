@@ -1396,6 +1396,7 @@ fn followed(
     let Some(running) = family.or_else(|| sk.parameters.get(swept).cloned()) else {
         return Err((Code::E103, span, format!("`{swept}` is no parameter declared here")));
     };
+    c.runs(&c.swept, running.dim).map_err(|m| (Code::E103, span, m))?;
     let num = |t: &str| crate::expr::literal(t);
     let (from, to) = (num(&c.domain.0).unwrap_or(running.from), num(&c.domain.1)
         .unwrap_or(running.to));
@@ -1641,6 +1642,7 @@ fn curve_entity(
     // the swept formal, one parameter axis (#391 S1)
     let dim = comp.formals.iter().find(|f| f.name.text == swept)
         .map_or(crate::units::Dim::SCALAR, |f| f.ty.dim());
+    c.runs(&c.swept, dim).map_err(|m| (Code::E103, c.swept.span, m))?;
     let over = crate::model::Running::new(swept, dim, num(&c.domain.0).unwrap_or(0.0),
                                           num(&c.domain.1).unwrap_or(1.0));
     // the anchor: what the swept formal was given — a number, or the drawing's unknown a drawn

@@ -56,6 +56,9 @@ pub struct CurveSpec {
     /// A second formal that runs, and its interval: `over (phi in (a, b), s in (c, d))` — a
     /// surface traced in space (#326 R5).  `None` for a curve.
     pub second: Option<(Name, (String, String))>,
+    /// What the intervals' ends worked out to, the first formal's two and then the second's: held
+    /// to what each formal is where that is known (`CurveSpec::runs`).  Empty as written.
+    pub ends: Vec<crate::units::Dim>,
     /// What the flattener resolved the target to — `None` until it has, or when it could not.
     pub of: Option<CurveOf>,
 }
@@ -2224,6 +2227,15 @@ impl Member {
 pub struct Branch {
     pub key: String,
     pub value: i32,
+}
+
+impl CurveSpec {
+    /// Whether the ends of the interval `name` runs over are what it is, `dim`: a bare number, or
+    /// one of its own kind.
+    pub fn runs(&self, name: &Name, dim: crate::units::Dim) -> Result<(), String> {
+        let at = 2 * usize::from(self.swept.text != name.text);
+        self.ends.iter().skip(at).take(2).try_for_each(|d| d.require(dim, &name.text))
+    }
 }
 
 impl Arg {

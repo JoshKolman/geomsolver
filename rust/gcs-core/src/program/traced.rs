@@ -295,6 +295,7 @@ pub(super) fn build_traced(sk: &Sketch, res: &Resolver, d: &Decl, st: &Stmt, pro
         }
         let dim = comp.formals.iter().find(|x| x.name.text == f.text)
             .map_or(crate::units::Dim::SCALAR, |x| x.ty.dim());
+        c.runs(f, dim).map_err(|m| (Code::E103, f.span, m))?;
         over.push(crate::model::Running::new(f.text.clone(), dim, lo, hi));
     }
     if !low.rates.is_empty() && low.second.is_some() {

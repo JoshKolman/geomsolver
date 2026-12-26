@@ -397,6 +397,7 @@ fn lift_curve(sk: &Sketch, i: usize) -> crate::syntax::CurveSpec {
             swept: Name::new(def.param.clone()),
             domain: (crate::syntax::num(cv.over.from), crate::syntax::num(cv.over.to)),
             second: None,
+            ends: Vec::new(),
             of: None,
         };
     }
@@ -437,6 +438,7 @@ fn lift_curve(sk: &Sketch, i: usize) -> crate::syntax::CurveSpec {
         swept: Name::new(def.param.clone()),
         domain: (crate::syntax::num(cv.over.from), crate::syntax::num(cv.over.to)),
         second: None,
+        ends: Vec::new(),
         of: None,
     }
 }

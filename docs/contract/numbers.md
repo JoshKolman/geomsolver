@@ -80,11 +80,13 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   `seed_eval`, a place's `by:`, `turn:` and `bearing:` with it; along a path `by:` is of the
   path's own run, and asked nothing) all ask it, as a slot does, by `Dim::require`.
   `tests/units.rs`'s `a_coordinate_given_is_checked_against_what_it_is` is the gate.
-  **So is a contact's place, a count and an index** ([0.380]): a settled seed keeps what its text
+  **So is a contact's place, a trace's interval (`CurveSpec::runs`), a count and an index**
+  ([0.380]): a settled seed keeps what its text
   was (`syntax::Arg::Seed`'s `dim`), and `constraints::place_dim` says what the slot takes — what a
   curve or a traced curve runs over, a plain number along a line, an arc or a spline, an angle under
   a motion — on the sheet, in a trace and in a traced body alike.  A number written for a word whose
-  kind has no slot for one is E040 (`Written::assemble`), never dropped.  The gate is
+  kind has no slot for one, and a second for one that has, is E040 (`Written::assemble`), never
+  dropped.  The gate is
   `a_plain_number_is_asked_for_and_a_unit_refused`.
   **A traced body's numbers are checked alike.**  They are tapes, which carry no dimension, and
   their names have no value yet, so each is asked what it is before it is compiled:
