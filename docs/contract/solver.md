@@ -608,7 +608,8 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   The bodies keep what the plan's elements can say, and a row may say more: an arc that runs on from
   a line is held to its direction and not to its sense.  So a frame is judged by the rows that read
   what it moved (`Wave::stands`), and one that breaks a row is put back and handed to the numeric
-  drag (`drag::a_frame_of_bodies_breaks_no_row_the_bodies_do_not_read`).
+  drag (`drag::a_frame_of_bodies_breaks_no_row_the_bodies_do_not_read`,
+  `guarantees::a_frame_of_a_drags_bodies_stands`).
 - In `decompose`, a direction class is a *relation*, not an *adjacency*: merge candidates, the
   worklist refresh and the core frontier come from shared elements (`neighbours`), and the class
   counts toward rank once on the table (`pair_rel`, `relation_bound`) — as adjacency, one
