@@ -28,6 +28,9 @@ pub const FIT: f64 = 1e-6;
 /// cutting a piece at every marched point read them 6e-9.
 pub const EXACT: f64 = FIT/1000.;
 
+/// The most stretches a loft face carried along a line is laid in along its rails (`blend_net`).
+const REFINED: usize = 2048;
+
 /// A loft face's B-spline within `FIT`: on its rails' own poles where they are lines or splines,
 /// exactly along them and along a line's carry, fitted along a screw alone and within `EXACT`
 /// (`rails_carried`).
@@ -47,7 +50,12 @@ pub fn blend_net(b: &super::blend::Blend) -> Result<(super::nurbs::Net,f64),Kern
     let f = |u,v| b.d1([u,v]).0;
     // (a traced rail as any smooth rail, #1034: its parameter runs evenly along it, so no net
     // breaks at its points, as one did while its pace stepped at each)
-    let fit = |dv: usize| super::nurbs::fit_net(&f,3,dv,8,nv,FIT);
+    // (carried along a line it is halved on past the even fit's most, only where it misses: a rail
+    // whose second rate steps at its curve's knots, a drafted curve's side cut aslant, moved)
+    let fit = |dv: usize| match b.carry {
+        super::geom::Carry::Line {..} => super::nurbs::fit_net_refined(&f,3,dv,8,nv,REFINED,FIT),
+        super::geom::Carry::Screw {..} => super::nurbs::fit_net(&f,3,dv,8,nv,FIT),
+    };
     let fitted = match fit(dv) {
         Some((_,err)) if err > FIT && dv == 3 => fit(5),
         other => other,

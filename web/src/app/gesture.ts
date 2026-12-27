@@ -4,15 +4,16 @@
  * own state, so the pointer handlers stay two lines each. */
 import * as dim from '../core/callout.js';
 import { Constraint } from '../core/constraints.js';
-import { PlanDrag } from '../core/decompose.js';
 import { Scrub } from '../core/parameters.js';
 import {
   Arc, Circle, Param, Plane, Point, Primitive, Spline,
 } from '../core/model.js';
-import { RadiusDrag, TurnDrag } from '../core/system.js';
+import { now, TurnDrag } from '../core/system.js';
 import { overlappingSeen } from '../core/workspace.js';
 import type { View } from '../core/workspace.js';
 import { moveDimension, placeDimension } from './dimension.js';
+import { held, type DragFrame, type DragTake } from './drag-work.js';
+import type { Grip } from './drags-behind.js';
 import { COL } from './paint.js';
 import { partToOpen } from './hidden.js';
 import { insertControl } from './edit.js';
@@ -29,6 +30,11 @@ export interface Gesture {
   move(sp: [number, number], mods?: { shift: boolean }): void;
   /** Finish and commit whatever the gesture produced. */
   end?(): void;
+  /** Finish what is still being solved elsewhere, and say when it is shown: `end` is called then, or
+   *  sooner where something else is done first (`landNow`). */
+  land?(done: () => void): void;
+  /** It was let go, and what it left is still being solved. */
+  landing?: boolean;
   /** Drop it without committing — the sketch was replaced underneath. */
   abandon?(): void;
   paint?(ctx: CanvasRenderingContext2D): void;
@@ -53,6 +59,9 @@ export function bindEvents(v: SketchView): void {
   bindSafariPinch(v, touch);
 }
 
+/** The keys that do nothing by themselves. */
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+
 /** The pointer's own events, a finger's handed to `touch`.
  *
  *  One pointer owns the gesture until it lets go.  A second finger starting one on top would
@@ -63,7 +72,14 @@ export function bindEvents(v: SketchView): void {
  *  is a pinch, which it settles the first one's gesture to start. */
 function bindPointer(v: SketchView, touch: TouchNavigation): void {
   const cv = v.canvas;
+  // whatever is done next is done to the drawing a drag let go has left, wherever it is done
+  if (typeof window !== 'undefined') {
+    const next = (e: Event): void => { if (!MODIFIERS.has((e as KeyboardEvent).key)) landNow(v); };
+    window.addEventListener('pointerdown', next, true);
+    window.addEventListener('keydown', next, true);
+  }
   cv.addEventListener('pointerdown', (e) => {
+    landNow(v);
     v.finger = e.pointerType === 'touch';
     if (e.pointerType === 'touch') {
       touch.down(e);
@@ -512,8 +528,7 @@ function dragEntity(v: SketchView, sp: [number, number], ent: Primitive): void {
   if (ent instanceof Point && v.inSpace(ent)) {
     if (canMove(v, ent)) {
       v.pushUndo();
-      const drag = new PlanDrag(v.sketch, ent, ...v.eye(...sp), null, 0.05, v.plan(), v.orbit);
-      v.gesture = pointGesture(v, drag, (at) => v.eye(...at));
+      v.gesture = pointGesture(v, ent, v.eye(...sp), v.orbit, (at) => v.eye(...at));
     }
   // a drag moves a thing **in its own plane**: the pointer is read off the view it stands in,
   // so a point on the side plane slides along the side plane however the eye is turned
@@ -521,8 +536,7 @@ function dragEntity(v: SketchView, sp: [number, number], ent: Primitive): void {
     v.pushUndo();
     const view = v.viewOf(ent);
     // on the sketch's own plan, compiled once per topology: the drag starts at once
-    const drag = new PlanDrag(v.sketch, ent, ...v.placeIn(view, ...sp), null, 0.05, v.plan());
-    v.gesture = pointGesture(v, drag, (at) => v.placeIn(view, ...at));
+    v.gesture = pointGesture(v, ent, v.placeIn(view, ...sp), null, (at) => v.placeIn(view, ...at));
   // a plane is dragged by its pane as a point in space is, where the eye sees it: the core
   // takes hold of its origin and moves where the plane stands, carrying it without turning it.
   // The pane is grabbed where it was pressed, so it follows the pointer from there
@@ -530,15 +544,13 @@ function dragEntity(v: SketchView, sp: [number, number], ent: Primitive): void {
     v.pushUndo();
     const [px, py] = v.eye(...sp);
     const [ox, oy] = v.eye(...v.seen(ent.origin));
-    const drag = new PlanDrag(v.sketch, ent.origin, ox, oy, null, 0.05, v.plan(), v.orbit);
-    v.gesture = pointGesture(v, drag, (at) => {
+    v.gesture = pointGesture(v, ent.origin, [ox, oy], v.orbit, (at) => {
       const [x, y] = v.eye(...at);
       return [x + ox - px, y + oy - py];
     });
   } else if (isResizable(v, ent) && readable(v, v.viewOf(ent.center))) {
     v.pushUndo();
-    v.gesture = radiusGesture(v, new RadiusDrag(v.sketch, ent, Math.abs(scalarOf(ent).value)),
-                              v.viewOf(ent.center));
+    v.gesture = radiusGesture(v, ent, v.viewOf(ent.center));
   }
 }
 export function onPointerMove(v: SketchView, e: PointerEvent): void {
@@ -561,7 +573,19 @@ export function onPointerUp(v: SketchView): void {
  *  moves the camera, not the sketch). */
 export function endGesture(v: SketchView): void {
   const g = v.gesture;
-  if (!g) return;
+  if (!g || g.landing) return;
+  if (!g.land) return finish(v, g);
+  g.landing = true;
+  g.land(() => { if (v.gesture === g) finish(v, g); });
+}
+
+/** Something else is done while a drag let go is still being solved: it is committed where it was
+ *  last shown, which solved. */
+export function landNow(v: SketchView): void {
+  if (v.gesture?.landing) finish(v, v.gesture);
+}
+
+function finish(v: SketchView, g: Gesture): void {
   v.gesture = null;
   g.end?.();
   if (g.movedGeometry) {
@@ -653,6 +677,7 @@ function toggleOrTurn(v: SketchView, from: [number, number], ent: Primitive): Ge
       v.selectWith(toggled(v.selected, ent, true), v.selectedSets);
       v.onSelect();
     },
+    land: (done) => (g?.land ? g.land(done) : done()),
     abandon: () => g?.abandon?.(),
     get movedGeometry() { return !!g?.movedGeometry; },
   };
@@ -689,21 +714,18 @@ function turnGesture(v: SketchView, body: Primitive[], from: [number, number]): 
     return null;
   }
   v.pushUndo();
+  const { inSpace, plane } = drag;
+  drag.end();
   let last = from;
-  return {
-    movedGeometry: true,
-    move: (sp) => {
-      // in space pushed round as the workspace is orbited, the pointer's pixels turning it alike;
-      // in its plane, by the angle the pointer swept round its middle there
-      v.lastResult = drag.inSpace
-        ? drag.turnSeen(v.orbit, (sp[0] - last[0]) * ORBIT_PER_PX, (sp[1] - last[1]) * ORBIT_PER_PX)
-        : drag.sweep(v.s2wIn(drag.plane, ...last), v.s2wIn(drag.plane, ...sp));
-      last = sp;
-      v.onDragFrame();
-    },
-    end: () => drag.end(),
-    abandon: () => drag.end(),
-  };
+  return heldGesture(v, { how: 'turn', body: body.map(({ kind, index }) => ({ kind, index })) }, (sp) => {
+    // in space pushed round as the workspace is orbited, the pointer's pixels turning it alike;
+    // in its plane, by the angle the pointer swept round its middle there
+    const to = inSpace
+      ? [v.orbit.az, v.orbit.el, (sp[0] - last[0]) * ORBIT_PER_PX, (sp[1] - last[1]) * ORBIT_PER_PX]
+      : [...v.s2wIn(plane, ...last), ...v.s2wIn(plane, ...sp)];
+    last = sp;
+    return to;
+  });
 }
 
 /** Can a place on this view be read off the pointer?  Not when it is seen edge on, where a pixel
@@ -725,32 +747,78 @@ export function panGesture(v: SketchView, from: [number, number]): Gesture {
   };
 }
 
-/** Drag a point, `read` turning a canvas point into what the drag is handed: a place on the
- *  point's view, or on the eye's picture plane for a point in space. */
-export function pointGesture(v: SketchView, drag: PlanDrag,
-                             read: (sp: [number, number]) => [number, number]): Gesture {
+/** **Drag `take`**, `to` turning a canvas point into what a move of it is handed (`HeldDrag`), read
+ *  once for each move made.  The page makes the moves while they are quick; where the drawing's are
+ *  known to be slow, or one was, a worker does (`drags-behind.ts`), each frame shown as it comes. */
+function heldGesture(v: SketchView, take: DragTake, to: (sp: [number, number]) => number[]): Gesture {
+  let drag = v.drags.slow(v.sketch) ? null : held(v.doc, take, v.plan());
+  let grip: Grip | null = null;
+  let branches = new Map<string, number>();
   let reported = 0;
+  const flipped = (n: number): void => {
+    if (n <= reported) return;                     // only announce new ones
+    reported = n;
+    v.onStatus(`⚠ solution branch flipped in ${n} triangle(s) during this drag`);
+  };
+  const shown = (f: DragFrame): void => {
+    if (f.error !== undefined) return v.onStatus(`the drag stopped where it is: ${f.error}`);
+    if (f.meshedAt) v.sketch.meshAt(f.meshedAt);
+    v.sketch.setX(f.x!);
+    v.sketch.curves.forEach((c, i) => c.take(f.curves![i]));
+    if (f.result) v.lastResult = f.result;
+    branches = new Map(f.branches);
+    flipped(f.flips ?? 0);
+    v.onDragFrame();
+    v.draw();
+  };
+  const behind = (): Grip => {
+    // the triangles a drag begun again has turned over are counted from there
+    reported = 0;
+    return v.drags.take(v.doc, take, new Map([...v.sketch.branches, ...branches]), shown);
+  };
+  if (!drag) grip = behind();
   return {
     movedGeometry: true,
     move: (sp) => {
-      v.lastResult = drag.move(...read(sp));
-      if (drag.flips.length > reported) {          // only announce new ones
-        reported = drag.flips.length;
-        v.onStatus(`⚠ solution branch flipped in ${reported} triangle(s) during this drag`);
-      }
+      if (grip) return grip.move(() => to(sp));
+      const t0 = now();
+      v.lastResult = drag!.move(to(sp));
+      // what a frame shows is part of what a move costs: a curve is traced again wherever it moves,
+      // here rather than where it is painted, which then finds it traced
+      for (const c of v.sketch.curves) c.traced();
+      const took = now() - t0;
+      flipped(drag!.flips());
       v.onDragFrame();
+      if (!v.drags.moved(v.sketch, took)) return;
+      branches = drag!.branches();
+      drag!.end();
+      drag = null;
+      grip = behind();
     },
+    land: (done) => (grip ? grip.settle(done) : done()),
     end: () => {
-      const branches = drag.branches();              // end frees the core's drag handle
-      drag.end();
-      const b = drag.sketch.branches;                 // document state: merge, then write back
-      for (const [k, v] of branches) b.set(k, v);
-      drag.sketch.branches = b;
+      if (drag) {
+        branches = drag.branches();                // letting go frees the core's drag handle
+        drag.settle();
+      }
+      grip?.end();
+      const b = v.sketch.branches;                 // document state: merge, then write back
+      for (const [k, s] of branches) b.set(k, s);
+      v.sketch.branches = b;
     },
     abandon: () => {
-      drag.end();              // disposes the drag's own handles; no branches committed
+      drag?.end();             // disposes the drag's own handles; no branches committed
+      grip?.end();
     },
   };
+}
+
+/** Drag a point, `read` turning a canvas point into what the drag is handed: a place on the
+ *  point's view, or on the eye's picture plane, seen from `eye`, for a point in space. */
+function pointGesture(v: SketchView, p: Point, at: [number, number],
+                      eye: { az: number; el: number } | null,
+                      read: (sp: [number, number]) => [number, number]): Gesture {
+  return heldGesture(v, { how: 'point', index: p.index, at, eye: eye && { ...eye } }, read);
 }
 
 /** The scrub of `p` along the first followed parameter it moves under — the one shown first —
@@ -786,22 +854,15 @@ export function scrubGesture(v: SketchView, scrub: Scrub,
   };
 }
 
-export function radiusGesture(v: SketchView, drag: RadiusDrag, view: View): Gesture {
-  return {
-    movedGeometry: true,
-    abandon: () => drag.end(),
-    move: (sp) => {
-      const [wx, wy] = v.s2wIn(view, ...sp);
-      const e = drag.circle;
-      // a circle's rim follows the cursor at its distance from the centre, to the digits the
-      // zoom justifies — and a rim within half a pixel of it keeps what it measured, not zero
-      const w = Math.hypot(wx - e.center.x.value, wy - e.center.y.value);
-      const r = v.placeLength(w, view) || w;
-      v.lastResult = drag.move(r);
-      v.onDragFrame();
-    },
-    end: () => drag.end(),
-  };
+function radiusGesture(v: SketchView, e: Circle | Arc, view: View): Gesture {
+  const take: DragTake = { how: 'radius', kind: e.kind, index: e.index, r: Math.abs(scalarOf(e).value) };
+  return heldGesture(v, take, (sp) => {
+    const [wx, wy] = v.s2wIn(view, ...sp);
+    // a circle's rim follows the cursor at its distance from the centre, to the digits the
+    // zoom justifies — and a rim within half a pixel of it keeps what it measured, not zero
+    const w = Math.hypot(wx - e.center.x.value, wy - e.center.y.value);
+    return [v.placeLength(w, view) || w];
+  });
 }
 
 /** Move a dimension's callout.  The number and its line go where they are put — where the

@@ -1181,7 +1181,7 @@ fn coupler_pair(reach: &str, more: &str) -> String {
 #[test]
 fn a_traced_line_cuts_as_its_line() {
     let e = build(&format!("{RACK}component Along(a: point, b: point, s: Length) {{\n  l := line(a, b)\n  \
-        p := point hint((a.x + s, a.y + 0.4 * s))\n  p coincident l\n  a distance(s, along: right) p\n  }}\n\
+        p := point hint((a.x + s, a.y + 0.4 * s))\n  p coincident l\n  a distance(s, along: u) p\n  }}\n\
         {RACK_MOTION}path := trace(Along(f0, f1).p over s in (-60mm, 60mm))\n\
         cut := envelope(path over t in (-25deg, 25deg), under: rack, seen_from: blank)\n\
         same := envelope(flank over t in (-25deg, 25deg), under: rack, seen_from: blank)\n"));

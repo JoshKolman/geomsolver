@@ -554,9 +554,15 @@ fn read_parts(e: &Elaborated, sk: &Sketch, d: &Diagnosis, settled: bool) -> Read
             format!("`{}`", crate::io::describe_with(c, e.map.word_of(id), &name_of))
         })
     };
-    let label = |r: &Read| format!("part `{}` (`{}`)",
-        crate::vocab::public_path(r.inst.prefix.trim_end_matches('.')),
-        prog.component_id(r.inst.comp));
+    let label = |r: &Read| {
+        let path = crate::vocab::public_path(r.inst.prefix.trim_end_matches('.'));
+        let of = prog.component_id(r.inst.comp);
+        // one the document names nowhere is said by what it is an instance of
+        match crate::syntax::hidden(&path) {
+            true => format!("an instance of `{of}`"),
+            false => format!("part `{path}` (`{of}`)"),
+        }
+    };
     let inputs = |r: &Read| -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
         for &p in &r.inputs {

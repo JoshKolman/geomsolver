@@ -23,9 +23,9 @@ import type { DimAlt } from './view.js';
 /* Level and plumb read the selection too.  A pair of points says exactly what a line through
  * them would — that the segment between them is level — and wanting that without drawing the
  * line is the common case: two corners of a shape that share no edge.  Between points it is
- * `level` along the view's `up` or `right`, which the source spells `a level(up) b` (`std`'s
+ * `level` along the view's `v` or `u`, which the source spells `a level(v) b` (`std`'s
  * `a horizontal b` is a word a file imports, §9.9). */
-const LEVEL_WORD = { Horizontal: 'up', Vertical: 'right' } as const;
+const LEVEL_WORD = { Horizontal: 'v', Vertical: 'u' } as const;
 
 function cLevel(label: 'Horizontal' | 'Vertical'): void {
   const s = sel();

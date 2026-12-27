@@ -233,6 +233,18 @@ rails), and the net's, a convex combination of its poles' paths, no more than th
 A rail of any other kind (a trace, a circle, whose angle no rational parametrization keeps), or a
 screw needing more than 2048 spans, is fitted on uniform samples within `FIT` as before.
 
+## A loft face carried along a line is fitted finer only where it misses
+
+**Gate:** `step_roundtrip::the_curve_in_space_is_the_master_where_it_is_exact` (the drafted ellipse
+cut aslant thickened).
+
+**A loft face carried along a line whose rails are not splines is fitted evenly, then halved along
+its rails only where it still misses** (`fit::blend_net`, `nurbs::fit_net_refined`; #1030): a rail
+whose second rate steps at its curve's knots — a drafted ellipse's rim cut aslant, moved along the
+side's normal — is smooth but at a few lines, where an even fit at its most, 1024 stretches, stood
+2.8e-6 off against `step::FIT`'s 1e-6 and the solid was refused. A face the even fit holds is
+written as it was.
+
 ## What a STEP file writes is in the standard's parameters
 
 **Gate:** `step_parameters::every_pcurve_lies_on_its_edge_at_the_edges_parameter`,

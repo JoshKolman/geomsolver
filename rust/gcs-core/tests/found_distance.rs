@@ -2,9 +2,12 @@
 //! `|a − b| − d` (specification §9.2's own row), which no negative `d` meets, wherever the solve
 //! starts.  Squared, as a stated distance's row is, `−d` met it too: the length came out negative
 //! by its hint, a bound that read it held for nothing, and a drawing no length satisfies solved.
-use gcs_core::diagnose::{diagnose, summary, DiagnoseOptions, Diagnosis, State};
+use gcs_core::diagnose::{
+    diagnose, diagnose_found, summary, DiagnoseOptions, Diagnosis, Searched, State,
+};
 use gcs_core::model::Sketch;
 use gcs_core::solve::{solve, SolveOpts, SolveResult};
+use gcs_core::system::System;
 
 use crate::common::build;
 
@@ -63,7 +66,7 @@ fn a_bound_over_a_found_length_reads_a_length() {
 #[test]
 fn a_length_met_only_below_nothing_is_said() {
     for hint in [-3.0, -1.0, 1.0] {
-        let (sk, r, dg, at) = drawn(hint, "a distance(d) c\nb distance(d, along: u) c\n\
+        let (mut sk, r, dg, at) = drawn(hint, "a distance(d) c\nb distance(d, along: u) c\n\
                                           c distance(1mm, along: v) b\n");
         assert!(!r.settled(), "from {hint}: {} with `d` at {at}", r.outcome());
         assert_eq!(dg.status, State::Conflict, "from {hint}: {}", summary(&dg));
@@ -74,6 +77,18 @@ fn a_length_met_only_below_nothing_is_said() {
         assert_eq!(why, "the solve meets it only at -3mm, and no length is negative");
         assert_eq!((&dg.negative, &dg.conflicts), (&vec![*id], &Some(vec![*id])));
         assert!(summary(&dg).contains("CONFLICT — met only by a length below nothing"));
+        // left to another it is not asked here, and comes back with what that found (#1787)
+        let opts = DiagnoseOptions { settled: false, behind: true, ..Default::default() };
+        let d = diagnose(&mut sk, opts);
+        assert!(d.searching && d.out_of_reach.is_empty(), "from {hint}: {}", summary(&d));
+        let found = Searched {
+            conflict: None,
+            out_of_reach: dg.out_of_reach.clone(),
+            negative: dg.negative.clone(),
+        };
+        let mut sys = System::new(&sk);
+        let d = diagnose_found(&mut sk, &mut sys, opts, Some(&found));
+        assert_eq!((d.status, summary(&d)), (dg.status, summary(&dg)));
     }
 }
 

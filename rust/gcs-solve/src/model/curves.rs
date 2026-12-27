@@ -148,7 +148,7 @@ impl Extremal {
     /// A contact's constants on this definition: the Lagrangian, then the pegs and how many
     /// slides (`extremal::write`).
     pub fn n_const(&self) -> usize {
-        self.lag.as_ref().map_or(5 + 2 * self.pegs, |l| crate::extremal::width(l, self.pegs))
+        self.lag.as_ref().map_or(6 + 2 * self.pegs, |l| crate::extremal::width(l, self.pegs))
     }
 }
 
@@ -473,7 +473,7 @@ impl Sketch {
     /// The problem of free curve `i` in space, as its contacts' constants carry it.
     pub fn hung_consts(&self, i: usize) -> Option<Vec<f64>> {
         let mut k = Vec::new();
-        self.extremal_lagrangian(i)?.write(&mut k);
+        crate::extremal::space::write(self.extremal_lagrangian(i)?, self.finds_length(i), &mut k);
         Some(k)
     }
 
@@ -495,13 +495,20 @@ impl Sketch {
     }
 
     /// A free curve's problem as its contacts' constants carry it (`extremal::write`): its
-    /// Lagrangian, where its pegs are, and how many lines it touches.
+    /// Lagrangian, where its pegs are, how many lines it touches, and whether its length is its own
+    /// to find.
     pub fn extremal_consts(&self, i: usize) -> Option<Vec<f64>> {
         let lag = self.extremal_lagrangian(i)?;
         let pegs: Vec<[f64; 2]> = self.curves[i].pegs.iter().map(|&p| self.point_xy(p as usize).into()).collect();
         let mut k = Vec::new();
-        crate::extremal::write(lag, &pegs, self.curves[i].slides.len(), &mut k);
+        crate::extremal::write(lag, &pegs, self.curves[i].slides.len(), self.finds_length(i), &mut k);
         Some(k)
+    }
+
+    /// Whether free curve `i`'s length is its problem's to find (`extremal::Ends::free`): nothing in
+    /// the drawing holds it.  One that bends states a row for it instead (`extremal::chosen`).
+    fn finds_length(&self, i: usize) -> bool {
+        self.curves[i].turns.is_none() && self.energy_of(i).is_some_and(|e| e.free_len)
     }
 
     /// A free curve's ends as its problem reads them, from its columns now.
@@ -509,7 +516,10 @@ impl Sketch {
         let v = self.curve_vars(i, 0.0);
         match self.curves[i].turns {
             Some(_) => crate::extremal::Ends::bent(&v[1..]),
-            None => crate::extremal::Ends::of(&v[1..], self.curves[i].slides.len()),
+            None => {
+                let ends = crate::extremal::Ends::of(&v[1..], self.curves[i].slides.len());
+                if self.finds_length(i) { ends.freed() } else { ends }
+            }
         }
     }
 
@@ -763,7 +773,7 @@ impl Sketch {
     }
 
     /// What curve `i` runs over, by its own parameter's name.
-    pub(crate) fn curve_over(&self, i: usize) -> crate::model::Running {
+    pub fn curve_over(&self, i: usize) -> crate::model::Running {
         let mut over = self.curves[i].over.clone();
         over.name = self.curve_defs[self.curves[i].def as usize].param.clone();
         over
@@ -794,6 +804,25 @@ impl Sketch {
                                                 &mut s.borrow_mut()))
     }
 
+    /// Where the trace of drawn instance's curve `i` stops short of an end of its interval, and the
+    /// drawing with that instance standing there; `None` where the curve is all there, and for one
+    /// whose instance is not drawn whole.
+    pub(crate) fn curve_halted(&self, i: usize) -> Option<(crate::follow::Singular, Sketch)> {
+        let l = self.curve_defs[self.curves[i].def as usize].body.locus()?;
+        let pose = self.curve_pose(i)?;
+        let anchor = crate::locus::Anchor { u: self.curve_home(i), pose: Some(&pose) };
+        let (a, b) = self.curve_domain(i);
+        let (stop, q) = [a, b].into_iter().find_map(|u| {
+            MODEL_LOCUS.with(|s| crate::locus::halted(&l.flat, &self.curve_vars(i, u), anchor,
+                                                      &mut s.borrow_mut()))
+        })?;
+        let mut there = self.clone();
+        for (&(e, j), x) in self.curves[i].pose.iter().zip(q) {
+            there.params[self.own_param(e, j)? as usize].value = x;
+        }
+        Some((stop, there))
+    }
+
     /// The curve as a polyline, for measuring and for drawing.  Uniform in the parameter: a
     /// user-written curve has no basis to refine against, so evenly is the only honest default,
     /// and `CURVE_STEPS` is chosen fine enough that a pick test does not lie.  A trace family is
@@ -804,12 +833,39 @@ impl Sketch {
             return self.curve_polyline(r).into_iter().map(self.turn_in_view(&t)).collect();
         }
         let (a, b) = self.curve_domain(i);
-        // what the polyline is a function of: the curve's variables at the interval's start
-        // (the parameter first, then every coordinate it reads), the interval, the anchor, its
-        // definition, a free curve's pegs and the anchor pose — the same reading `curve_point`
-        // and `sweep` take.  A point followed along a parameter stands where the whole drawing
-        // puts it (#391 S4), and is drawn from its march: the drawing at home, wherever it is
-        // shown standing (#398 L)
+        let key = self.polyline_key(i);
+        if let Some((k, poly)) = self.caches.polyline.borrow().get(&i) {
+            if *k == key {
+                return poly.clone();
+            }
+        }
+        // a trim may run against its curve's sense: swept the curve's way, then read backwards
+        let poly = if a <= b { self.curve_polyline_uncached(i, a, b) } else {
+            let mut p = self.curve_polyline_uncached(i, b, a);
+            p.reverse();
+            p
+        };
+        self.caches.polyline.borrow_mut().insert(i, (key, poly.clone()));
+        poly
+    }
+
+    /// **Curve `i`'s chords as another reading of this drawing found them** (`curve_polyline`), at the
+    /// pose this one stands in: tracing a curve can cost more than the solve that moved it, so a
+    /// worker that made the move traces it too (#1761).  A turned curve is its original's.
+    pub fn take_curve_polyline(&self, i: usize, poly: Vec<(f64, f64)>) {
+        if self.curve_turn(i).is_none() {
+            self.caches.polyline.borrow_mut().insert(i, (self.polyline_key(i), poly));
+        }
+    }
+
+    /// What the polyline of `i` is a function of: the curve's variables at the interval's start
+    /// (the parameter first, then every coordinate it reads), the interval, the anchor, its
+    /// definition, a free curve's pegs and the anchor pose — the same reading `curve_point`
+    /// and `sweep` take.  A point followed along a parameter stands where the whole drawing
+    /// puts it (#391 S4), and is drawn from its march: the drawing at home, wherever it is
+    /// shown standing (#398 L)
+    fn polyline_key(&self, i: usize) -> Vec<f64> {
+        let (a, b) = self.curve_domain(i);
         let followed = self.curve_followed(i);
         let mut key: Vec<f64> = if followed {
             let home = self.standing.as_ref().map_or_else(|| self.get_x(), |s| s.home.clone());
@@ -831,19 +887,7 @@ impl Sketch {
         key.extend(self.tool_anchor(i).into_iter().flat_map(|a| std::iter::once(a.home).chain(a.tail)));
         // a laid rail is a function of its panel's rails besides (#645)
         key.extend(self.developed_consts(i).unwrap_or_default());
-        if let Some((k, poly)) = self.caches.polyline.borrow().get(&i) {
-            if *k == key {
-                return poly.clone();
-            }
-        }
-        // a trim may run against its curve's sense: swept the curve's way, then read backwards
-        let poly = if a <= b { self.curve_polyline_uncached(i, a, b) } else {
-            let mut p = self.curve_polyline_uncached(i, b, a);
-            p.reverse();
-            p
-        };
-        self.caches.polyline.borrow_mut().insert(i, (key, poly.clone()));
-        poly
+        key
     }
 
     /// The curve over its interval as chords no further than `tol` from it, with each sample's
@@ -992,7 +1036,7 @@ impl Sketch {
         {
             if poly.len() == CURVE_STEPS + 1 && b > a {
                 for s in sh.places[1..sh.places.len() - 1].iter().rev() {
-                    let u = s / sh.ends.len;
+                    let u = s / sh.len();
                     if u > a && u < b {
                         let k = (((u - a) / (b - a) * CURVE_STEPS as f64).floor() as usize + 1).min(CURVE_STEPS);
                         if let Some(p) = crate::extremal::shoot::position(&lag, &sh, u) {

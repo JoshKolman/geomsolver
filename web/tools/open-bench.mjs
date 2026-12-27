@@ -214,8 +214,9 @@ async function page(pw) {
           open: builds.filter((r) => r.state === 'waiting' || r.state === 'building').length,
         };
       });
-      if (s.drawn !== lastDrawn) { lastDrawn = s.drawn; quietSince = Date.now(); }
-      if (s.loaded && !s.open && Date.now() - quietSince > QUIET_MS) { settled = true; break; }
+      // a build still going is no quiet: what it hands back is drawn after it
+      if (s.drawn !== lastDrawn || s.open) { lastDrawn = s.drawn; quietSince = Date.now(); }
+      if (s.loaded && Date.now() - quietSince > QUIET_MS) { settled = true; break; }
       await new Promise((r) => setTimeout(r, 250));
     }
     await heaps.stop();

@@ -423,8 +423,6 @@ d := point hint(bearing: 90deg, at: k)
         ("r := point hint(bearing: 30)\n", "needs `at:`"),
         ("s := point hint(at: (3, 4))\n", "a point's own is `hint((x, y))`"),
         ("a := point hint((0, 0))\nq := point hint(at: a, at: a)\n", "written twice"),
-        ("a := point hint((0, 0))\nq := point hint at a\n", "a place is keyed now"),
-        ("a := point hint((0, 0))\nq := point hint at a bearing (30)\n", "a place is keyed now"),
     ] {
         let (_, errs) = parse(src);
         assert!(
@@ -619,6 +617,35 @@ fn a_point_stated_on_a_path_starts_there() {
     }
     let p = xy(&e, "bend");
     assert!((p.0.hypot(p.1) - 10.0).abs() > 1e-6, "`bend` is at no one place, and starts at {p:?}");
+}
+
+/// **A point nothing seeds, stated by both its coordinates, starts there** ([0.391], #1723): the
+/// numbers literals, named or worked out, written above the point or below, and one of them level.
+/// By one coordinate alone, between two numbers, or at a number the drawing finds, it is at no one
+/// place and starts where it was made; a seed of its own is kept.
+#[test]
+fn a_point_stated_by_its_coordinates_starts_there() {
+    let e = read("unit mm\nuse std\nuse std.place (coords, on_u, on_v)\nw := 6mm\n\
+                  param n: Length hint(9mm)\nin std.front {\n\
+                  a := point\na coords(du: 3, dv: -4) std.front\n\
+                  b coords(du: -w, dv: w / 4 + 1mm) std.front\nb := point\n\
+                  c := point\nc on_u(d: 7) std.front\nd := point\nd on_v(d: -8) std.front\n\
+                  half := point\nhalf distance(5, along: u) std.front\n\
+                  within := point\nwithin distance(5, along: u) std.front\n\
+                  within distance(>= 2, along: v) std.front\n\
+                  found := point\nfound coords(du: 5, dv: n) std.front\n\
+                  mine := point hint((1, 2))\nmine coords(du: 5, dv: 6) std.front\n}\n");
+    for (name, at) in [("a", (3.0, -4.0)), ("b", (-6.0, 2.5)), ("c", (7.0, 0.0)), ("d", (0.0, -8.0)),
+                       ("mine", (1.0, 2.0))] {
+        let p = xy(&e, name);
+        assert!((p.0 - at.0).hypot(p.1 - at.1) < 1e-12, "`{name}` starts at {p:?}, not {at:?}");
+    }
+    for name in ["half", "found"] {
+        let p = xy(&e, name);
+        assert!((p.0 - 5.0).abs() > 1e-6, "`{name}` is at no one place, and starts at {p:?}");
+    }
+    let p = xy(&e, "within");
+    assert!((p.0 - 5.0).hypot(p.1 - 2.0) > 1e-6, "`within` starts at {p:?}");
 }
 
 /// `std.stations.OnArc` says its plane's `u` runs out from the arc's centre, which `parallel` does

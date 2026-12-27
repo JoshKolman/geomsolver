@@ -135,7 +135,7 @@ impl<'a> Walk<'a> {
             handed: formals_of(comp, inst).into_iter().filter_map(|(f, a)| {
                 let name = &f.filter(|f| f.ty.number())?.name.text;
                 let itself = match &a.value {
-                    crate::syntax::InstVal::Expr(t) => t.trim() == name,
+                    crate::syntax::InstVal::Expr(t) => crate::expr::bare(t) == *name,
                     crate::syntax::InstVal::Ref(r) => ref_text(r) == *name,
                     _ => false,
                 };
@@ -447,7 +447,7 @@ impl<'a> Walk<'a> {
                     self.bind_value(&mut sub, f, *ty, t, vals, scope, &inst.name.text, a.span)
                 }
                 (ty, InstVal::Ref(r)) => {
-                    let t = ref_text(r);
+                    let t = self.prog.stands(a.span, ref_text(r));
                     self.bind_value(&mut sub, f, *ty, &t, vals, scope, &inst.name.text, a.span)
                 }
             }
@@ -791,7 +791,7 @@ impl<'a> Walk<'a> {
                 }
                 (ty, _) if !ty.number() => continue,
                 (_, InstVal::Expr(t)) => t.clone(),
-                (_, InstVal::Ref(r)) => ref_text(r),
+                (_, InstVal::Ref(r)) => self.prog.stands(a.span, ref_text(r)),
                 (_, InstVal::Hint(..) | InstVal::Group(_)) => continue,
             };
             match value_aff(&text, vals, self.units).and_then(|v| typed(v, f.ty, &f.name.text)) {

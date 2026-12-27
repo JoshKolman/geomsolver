@@ -297,15 +297,15 @@ component Row(w: Length) {
 component Above(p: group) {
   in std.front {
     z := point hint((20, 5))
-    p.side distance(5mm, along: up) z
-    z level(right) p.side
+    p.side distance(5mm, along: v) z
+    z level(u) p.side
   }
 }
 row := Row(w: 10mm)
 in std.front {
   y := point hint((20, 9))
-  row.pin.side distance(9mm, along: up) y
-  y level(right) row.pin.side
+  row.pin.side distance(9mm, along: v) y
+  y level(u) row.pin.side
 }
 above := Above(row.pin)
 ");

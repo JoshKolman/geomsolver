@@ -13,8 +13,11 @@
 //! value (`Num::val`) does not compile over `Row`, so it has no enclosure rather than a wrong one.
 
 use crate::interval::{Interval, Iv, Num as _};
-use crate::kernels::Num;
+use crate::kernels::{Kernel, Num};
+use crate::taylor::Form;
 use std::ops::{Add, Div, Mul, Sub};
+
+pub(crate) mod block;
 
 /// A turn, as the kernels hold it.
 pub(crate) const TURN: f64 = 2.0 * std::f64::consts::PI;
@@ -135,6 +138,18 @@ impl Ranged {
     /// The variable the derivative is read along.
     pub fn along(v: Iv) -> Ranged {
         Ranged { v, d: Iv::point(1.0) }
+    }
+
+    /// Its square, which is never less than nought.
+    pub(crate) fn square(self) -> Ranged {
+        Ranged { v: Iv(self.v.0.and_then(|a| a.square().ok())), d: (self.v * self.d).times(2.0) }
+    }
+
+    /// `(sin a, cos a)` of an angle of any size.
+    pub(crate) fn turning(self) -> (Ranged, Ranged) {
+        let (s, c) = self.v.0.and_then(|a| a.sin_cos_periodic().ok())
+            .map_or((Iv(None), Iv(None)), |(s, c)| (Iv(Some(s)), Iv(Some(c))));
+        (Ranged { v: s, d: c * self.d }, Ranged { v: c, d: -(s * self.d) })
     }
 
     /// Moved by `k` whole turns.
@@ -260,6 +275,34 @@ impl Row for Ranged {
 
 /// A kernel's rows over `Ranged`s, into the last.
 pub type RangedForm = fn(&[Ranged], &[f64], &mut [Ranged]);
+
+/// Whether `kn`'s rows are read over `Ranged`s.
+pub(crate) fn reads(kn: &Kernel) -> bool {
+    matches!(kn.form, Some(Form::Affine | Form::Rows(_, Some(_))))
+}
+
+/// **A kernel's rows over columns that move together**: each column with its own derivative along
+/// one parameter, each row with the derivative it so has, or none.  `None` where the kernel has no
+/// enclosure or a reading left its domain.
+pub(crate) fn rows(kn: &Kernel, v: &[Ranged], k: &[f64]) -> Option<Vec<Ranged>> {
+    let (nr, np) = (kn.n_res, kn.n_par);
+    let mut out = vec![Ranged::NONE; nr];
+    match kn.form? {
+        Form::Affine => {
+            // what it is where its columns are nought, and its Jacobian, the same everywhere
+            let nought = vec![0.0; np];
+            let (mut r0, mut g) = (vec![0.0; nr], vec![0.0; nr * np]);
+            (kn.res)(1, &nought, k, &mut r0);
+            kn.jac_into(&nought, k, &mut g);
+            for (t, r) in out.iter_mut().enumerate() {
+                *r = v.iter().zip(&g[t * np..(t + 1) * np]).filter(|(_, &w)| w != 0.0)
+                    .fold(Ranged::cst(r0[t]), |s, (&x, &w)| s + x.scaled(w));
+            }
+        }
+        Form::Rows(_, rows) => rows?(v, k, &mut out),
+    }
+    out.iter().all(|r| r.v.bounds().is_some()).then_some(out)
+}
 
 /// The interval between `lo` and `hi`, none where they are no interval.
 pub(crate) fn between(lo: f64, hi: f64) -> Iv {

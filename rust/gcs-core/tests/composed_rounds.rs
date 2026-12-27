@@ -209,6 +209,22 @@ fn a_chamfer_whose_leg_stays_short_of_the_seam_is_built() {
     assert!((got - want).abs() <= 1e-9 * want, "{got} against {want}");
 }
 
+/// **A boss standing out over the plate's round is said to** (#422): the rim rounded 3.75, the far
+/// face's seam comes in under the boss's foot, whose edge with the plate ends where the boss's
+/// underside hangs clear of the round. Neither word has anything to end on there, and each was
+/// refused by what its construction came to ("18 of 800 probes").
+#[test]
+fn a_foot_hanging_over_a_round_is_refused_by_name() {
+    let src = spilled(21.7).replace("round(r: 3mm)", "round(r: 3.75mm)");
+    for (word, what) in [("chamfer(d: 2mm)", "chamfer"), ("round(r: 2mm)", "round")] {
+        let e = solved(&src.replace("chamfer(d: 2mm)", word));
+        let why = e.sketch.exact_solid(ent(&e, "boss").i()).err().expect(word);
+        for said in ["`foot` stands out over that, `near` hanging clear", &format!("so the {what} has nothing to end on")] {
+            assert!(why.contains(said), "{word}: {why}");
+        }
+    }
+}
+
 /// The volume a closed triangle mesh holds.
 fn mesh_volume(s: &gcs_core::solid::FieldSurface) -> f64 {
     s.triangles.iter().map(|t| {

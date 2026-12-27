@@ -2,18 +2,20 @@
 //! what is asked, not how): faces of a solid turned about where they cross a neutral plane until
 //! they lean from a pull direction by an angle, the faces round them run on or trimmed to meet them.
 //!
-//! **What a face drafted is.** The neutral plane stands square to the pull through a point given.
-//! A face drafted by `a` keeps the curve where it crosses that plane, and leans there from the pull
+//! **What a face drafted is.** The neutral plane stands square to the pull through a point given. A
+//! face drafted by `a` keeps the curve where it crosses that plane, and leans there from the pull
 //! by `a`, its outward normal turned toward the pull: a positive draft takes a side into its
 //! material as it rises along the pull (a boss narrows, a hole and a pocket widen toward their
 //! openings), a negative one out of it. A plane is turned about its neutral line to the plane
 //! through that line whose normal is its own, square to the pull, turned toward the pull by `a`; a
 //! cylinder about an axis along the pull is the cone through its circle at the neutral plane whose
-//! rulings lean `a` from its axis. Faces on one surface are drafted as one. A draft **parted** at
-//! the neutral plane drafts each side away from it, the side behind the plane as pulled back
-//! along the pull (a forging's sides at its die's parting line): each face then has two drafted
-//! surfaces, one each side, meeting in a crease along the neutral line; else every side is pulled
-//! one way, and a face the plane crosses leans out behind it where it leans in past it.
+//! rulings lean `a` from its axis; the wall of a curve closing with no corner along the pull (an
+//! ellipse, a spline round on itself) is the draft of that curve (`drafts::Draft`). Faces on one
+//! surface are drafted as one. A draft **parted** at the neutral plane drafts each side away from
+//! it, the side behind the plane as pulled back along the pull (a forging's sides at its die's
+//! parting line): each face then has two drafted surfaces, one each side, meeting in a crease along
+//! the neutral line; else every side is pulled one way, and a face the plane crosses leans out
+//! behind it where it leans in past it.
 //!
 //! **As a set.** As a face turns it sweeps the wedge between its surface and its drafted one, as
 //! far across as its edges reach: each edge stays on the face round it there, which for a face
@@ -35,16 +37,16 @@
 //! one in and one out. Nothing is classified by shape: where drafted sides close over a top and
 //! meet in a ridge, the cells past the ridge lie in both sides' wedges and go with them.
 //!
-//! **Refused**, naming the face: a face whose surface is not a plane or a cylinder about an axis
-//! along the pull, a face square to the pull (it has no neutral line), a draft of a right angle or
-//! more, and a face whose wedge reaches no bound — the faces round it, run on as far as the sheets
-//! reach, do not close it.
+//! **Refused**, naming the face: a face whose surface is not a plane, or a cylinder or a closed
+//! smooth curve's wall along the pull, a face square to the pull (it has no neutral line), a draft
+//! of a right angle or more, and a face whose wedge reaches no bound — the faces round it, run on
+//! as far as the sheets reach, do not close it.
 use std::collections::BTreeSet;
 
 use super::boolean::{arrangement,face_parameters,members};
 use super::defeature::{first,hosts,named,reach,run_on,run_on_sheets,selected,sheet,surface_classes};
 use super::geom::{Frame,Surface,V};
-use super::topo::Brep;
+use super::topo::{Brep,EdgeCurve};
 use super::KernelError;
 use crate::util::fmath::Det;
 use crate::util::space::{add,cross,dot,norm,scale,sub,unit};
@@ -82,11 +84,12 @@ pub fn drafted(solid: &Brep,faces: &[usize],draft: &Draft,tol: f64) -> Result<Br
     // neutral plane (past it along the pull, `Some(true)`) — its class, its side, its surface
     let halves: &[Option<bool>] = if draft.parted { &[Some(true),Some(false)] } else { &[None] };
     let mut leans: Vec<(usize,Option<bool>,Surface)> = Vec::new();
+    let reach = reach(solid);
     for (i,c) in drafted_classes.iter().enumerate() {
         let face = &solid.faces()[c[0]];
         for &half in halves {
             let pulled = if half == Some(false) { scale(pull,-1.) } else { pull };
-            let s = leaned(&face.surface,face.reversed,pulled,draft.neutral,draft.angle)
+            let s = leaned(solid,c,pulled,draft.neutral,draft.angle,&reach)
                 .map_err(|m| m.saying(|m| format!("{} drafted: {m}",named(face))))?;
             leans.push((i,half,s));
         }
@@ -103,7 +106,6 @@ pub fn drafted(solid: &Brep,faces: &[usize],draft: &Draft,tol: f64) -> Result<Br
     let round_classes = surface_classes(solid,&round,tol);
     // the sheets: each drafted surface, named as the face it stands for, then each face round them
     // run on
-    let reach = reach(solid);
     let mut sheets: Vec<Brep> = Vec::new();
     for (i,_,s) in &leans {
         let c = &drafted_classes[*i];
@@ -114,7 +116,8 @@ pub fn drafted(solid: &Brep,faces: &[usize],draft: &Draft,tol: f64) -> Result<Br
             let [a,b] = s.inverse(face.surface.point([(u[0]+u[1])/2.,(v[0]+v[1])/2.]));
             [[a,a],[b,b]]
         }).collect();
-        let [u,v] = run_on(s,&own,&reach,solid.size()).map_err(|m| m.saying(|m| format!("{} drafted: {m}",named(face))))?;
+        // (a curve's draft is made as far as it reaches: `drafts::Draft::leaned`)
+        let [u,v] = if crate::drafts::Draft::of_surface(s) { Ok([[0.,1.];2]) } else { run_on(s,&own,&reach,solid.size()) }.map_err(|m| m.saying(|m| format!("{} drafted: {m}",named(face))))?;
         let mut b = sheet(s,face.reversed,u,v).map_err(|m| m.saying(|m| format!("{} drafted: {m}",named(face))))?;
         b.rename_faces(|_,n| *n = face.name.clone());
         sheets.push(b);
@@ -213,12 +216,16 @@ pub fn drafted(solid: &Brep,faces: &[usize],draft: &Draft,tol: f64) -> Result<Br
     selected(&complex,&keep,&origin,tol,"faces drafted")
 }
 
-/// **The surface `s` drafted** (its face `reversed` as given): the plane or cone through where it
+/// **The surface of `faces`, a class of one surface, drafted**: the plane, the cone or the closed
+/// curve's draft (`drafts::Draft`: an ellipse's or a smooth closed spline's wall) through where it
 /// crosses the neutral plane through `neutral` square to `pull` (unit), leaning `angle` from the
-/// pull, its outward normal turned toward the pull. Its frame faces as `s`'s does, so a face on it
-/// faces out the way the face drafted did.
-fn leaned(s: &Surface,reversed: bool,pull: V,neutral: V,angle: f64) -> Result<Surface,KernelError> {
-    let out = if reversed { -1. } else { 1. };
+/// pull, its outward normal turned toward the pull. It faces as the surface it was does, so a face
+/// on it faces out the way the face drafted did. A curve's draft is made past the faces as far as
+/// `reach`, where its sections allow.
+fn leaned(solid: &Brep,faces: &[usize],pull: V,neutral: V,angle: f64,reach: &[V]) -> Result<Surface,KernelError> {
+    let first = &solid.faces()[faces[0]];
+    let s = &first.surface;
+    let out = if first.reversed { -1. } else { 1. };
     let (sa,ca) = angle.dsin_cos();
     // the height of `p` above the neutral plane
     let height = |p: V| dot(sub(p,neutral),pull);
@@ -240,6 +247,20 @@ fn leaned(s: &Surface,reversed: bool,pull: V,neutral: V,angle: f64) -> Result<Su
             // the radius changes with height as tan α: the cone's natural normal, cos α out less
             // sin α along its axis, is the outward normal turned toward the pull where α = −a out
             Ok(Surface::Cone(Frame::new(o,pull,f.x),r,-out*angle))
+        }
+        Surface::Extrusion(ref f,_) => {
+            if norm(cross(f.z,pull)) > 1e-9 { return Err(KernelError::failed("a curve's wall that does not run along the pull is not drafted")) }
+            let span = |p: &mut dyn Iterator<Item=V>| p.map(|p| dot(sub(p,f.o),f.z)).fold([f64::INFINITY,f64::NEG_INFINITY],|r,h| [r[0].min(h),r[1].max(h)]);
+            // the ordinates the faces themselves span, by their edges' boxes
+            let own = span(&mut faces.iter().flat_map(|&i| solid.faces()[i].loops.iter().flatten()).filter_map(|c| match &solid[c.edge].curve {
+                EdgeCurve::Curve(x) => Some(x.bounds(solid[c.edge].t)),
+                _ => None,
+            }).flat_map(|(lo,hi)| {
+                (0..8).map(move |k| [0,1,2].map(|i| if k>>i & 1 == 1 { hi[i] } else { lo[i] }))
+            }));
+            let slope = -out*sa/ca*dot(f.z,pull).signum();
+            crate::drafts::Draft::leaned(s,neutral,slope,own,span(&mut reach.iter().copied()))?.surface()
+                .ok_or_else(|| KernelError::failed("a drafted curve's sheet has no parallel"))
         }
         _ => Err(KernelError::failed(format!("a {} face is not drafted",s.kind()))),
     }

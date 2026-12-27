@@ -213,3 +213,24 @@ pub(super) fn across(
     let q = carried(sk, t, free)?;
     carry(sk, &[EntRef::point(q)], &|sk: &Sketch, q| height_of(sk, t, q), false, aim, free)
 }
+
+/// The point `p`th of three in the stated orientation `key` carried to its mirror in the line through
+/// the other two, its twins and lifts with it; false where it does not move, or has none.
+pub(crate) fn mirrored(
+    sk: &mut Sketch,
+    key: &str,
+    p: usize,
+    free: &std::collections::BTreeSet<u32>,
+) -> bool {
+    let Some(t) = triangle(sk, key) else { return false };
+    let q = t[p];
+    let Some(h) = height_of(sk, t, q).filter(|h| *h != 0.0) else { return false };
+    carry(sk, &[EntRef::point(q)], &|sk: &Sketch, q| height_of(sk, t, q), false, -h, free).is_some()
+}
+
+/// Which way each stated orientation's triangle turns as the drawing stands, whatever way is stated,
+/// in the record's order.
+pub(crate) fn stand(sk: &Sketch) -> Vec<bool> {
+    let turn = |k: &String| turn(sk, triangle(sk, k)?);
+    sk.orientations.keys().map(|k| turn(k).is_some_and(|a| a > 0.0)).collect()
+}

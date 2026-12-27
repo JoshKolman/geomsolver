@@ -360,17 +360,17 @@ use std.solids
 component Panel(x: Length) {
   in std.top {
     a := point hint((x, 0\"))
-    std.top.origin distance(x, along: right) a
-    std.top.origin distance(0\", along: up) a
+    std.top.origin distance(x, along: u) a
+    std.top.origin distance(0\", along: v) a
     b := point hint((x + 1\", 0\"))
-    a distance(1\", along: right) b
-    b level(up) a
+    a distance(1\", along: u) b
+    b level(v) a
     c := point hint((x + 1\", 1\"))
-    b distance(1\", along: up) c
-    c level(right) b
+    b distance(1\", along: v) c
+    c level(u) b
     e := point hint((x, 1\"))
-    e level(up) c
-    e level(right) a
+    e level(v) c
+    e level(u) a
     body := solid(std.solids.Prism(face(a, c, b, e, -> close), from: 0\", to: 1\"))
   }
 }

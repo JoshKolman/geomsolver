@@ -22,14 +22,14 @@ a := 30mm
 component Pursuit(o: point, away: Length, t: Scalar) {
   hare := point hint((0, 0))
   dog := point hint((0, 30))
-  hare level(up) o
-  o distance(1mm * t, along: right) hare     // the hare runs along its line at unit speed
+  hare level(v) o
+  o distance(1mm * t, along: u) hare         // the hare runs along its line at unit speed
   chase := line(dog, hare)
   rate(dog over t) parallel chase            // the dog runs straight at it...
   rate(dog over t) distance(2, along: chase) // ...twice as fast
   initially {
-    dog level(right) o                       // the home: the dog starts square to the line...
-    o distance(away, along: up) dog          // ...`away` from it
+    dog level(u) o                           // the home: the dog starts square to the line...
+    o distance(away, along: v) dog           // ...`away` from it
   }
 }
 

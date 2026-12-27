@@ -53,19 +53,19 @@ in std.front {
   c{i} := point hint((35, {hi}))
   d{i} := point hint((5, {hi}))
   s{i} := line(a{i}, d{i})
-  a{i} level(up) b{i}
-  d{i} level(up) c{i}
-  a{i} level(right) d{i}
-  b{i} level(right) c{i}
-  A distance(5, along: right) a{i}
-  b{i} distance(5, along: right) B
+  a{i} level(v) b{i}
+  d{i} level(v) c{i}
+  a{i} level(u) d{i}
+  b{i} level(u) c{i}
+  A distance(5, along: u) a{i}
+  b{i} distance(5, along: u) B
 ");
     }
     src + &format!("  \
-  A distance(5, along: up) a0
-  d0 distance(5, along: up) a1
-  d1 distance(5, along: up) a2
-  d2 distance(5, along: up) D
+  A distance(5, along: v) a0
+  d0 distance(5, along: v) a1
+  d1 distance(5, along: v) a2
+  d2 distance(5, along: v) D
   s0 equal s1
   s1 equal s2
   {said}
@@ -155,7 +155,7 @@ fn a_figure_follows_the_corner_a_choice_carries() {
     let (right, left) = upright("");
     assert!(right < -1. && left < -1., "seeded upside down, and nothing said: {right} {left}");
     for said in ["ccw(a1, b1, c1)", "ccw(a1, b1, d1)", "ccw(b1, c1, a1)",
-                 "b1 distance(>= 1, along: up) c1"] {
+                 "b1 distance(>= 1, along: v) c1"] {
         let (right, left) = upright(said);
         assert!(right > 1. && (right - left).abs() < 1e-6, "{said}: {right} {left}");
     }

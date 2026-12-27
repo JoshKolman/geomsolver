@@ -2,10 +2,10 @@
 // the language's own dimensions.
 
 // Two points at one height, and one above the other, in the view they are drawn in: the
-// ordinate's zero along the view's up and along its right (§9.9).  A file says `use std.place
+// ordinate's zero along the view's `v` and along its `u` (§9.9).  A file says `use std.place
 // (horizontal, vertical)` to write them; `horizontal l` of a line is the language's own.
-a horizontal b := a level(up) b
-a vertical b := a level(right) b
+a horizontal b := a level(v) b
+a vertical b := a level(u) b
 
 // Where one point stands from another in the view both are drawn in (§9.9, #103): `b offset(dx:
 // 30, dy: 12) a` — `b` 30 to the right of `a` and 12 above it, each a dimension; and the four
@@ -16,20 +16,20 @@ b offset(dx, dy) a := {
   a distance(dy, along: v) b
 }
 b right_of(d) a := {
-  a distance(d, along: right) b
-  a level(up) b
+  a distance(d, along: u) b
+  a level(v) b
 }
 b left_of(d) a := {
-  a distance(d, along: left) b
-  a level(up) b
+  b distance(d, along: u) a
+  a level(v) b
 }
 b above(d) a := {
-  a distance(d, along: up) b
-  a level(right) b
+  a distance(d, along: v) b
+  a level(u) b
 }
 b below(d) a := {
-  a distance(d, along: down) b
-  a level(right) b
+  b distance(d, along: v) a
+  a level(u) b
 }
 
 // Where a point stands in a plane's own frame, from its origin (§9.9, #103): `p coords(du: 20,

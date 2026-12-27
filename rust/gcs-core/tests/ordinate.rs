@@ -112,13 +112,13 @@ fn level_across_views_is_the_same_height() {
 }
 
 /// Within a view, the view's own words: the run and the rise, `horizontal` and `vertical` as
-/// `level(up)` and `level(right)`, and the plane's words from its origin.  Each prints back as
+/// `level(v)` and `level(u)`, and the plane's words from its origin.  Each prints back as
 /// the spelling of its case.
 #[test]
 fn a_views_words_are_its_own_axes() {
     let e = read(&format!(
         "{VIEWS}in std.front {{\nd := point hint((1, 1))\n}}\n\
-         a distance(20, along: u) a2\na distance(-15, along: v) a2\nd level(up) a\n\
+         a distance(20, along: u) a2\na distance(-15, along: v) a2\nd level(v) a\n\
          d vertical a2\nb distance(5, along: u) std.top\nc level(v) std.side\n"
     ));
     use OrdinateForm::*;
@@ -144,17 +144,12 @@ fn a_views_words_are_its_own_axes() {
         vec![
             "a distance(20, along: u) a2",
             "a distance(-15, along: v) a2",
-            "d level(up) a",
+            "d level(v) a",
             "d vertical a2",
             "b distance(5, along: u) std.top",
             "c level(v) std.side",
         ]
     );
-    // the run said the other way is the same statement as its minus
-    let e = read(&format!("{VIEWS}a distance(20, along: left) a2\n"));
-    let sk = solved(&e);
-    let (a, a2) = (sk.point_xy(ent(&e, "a").i()), sk.point_xy(ent(&e, "a2").i()));
-    assert!((a.0 - a2.0 - 20.0).abs() < 1e-9);
 }
 
 /// A plane's normal from its origin, for a point drawn elsewhere: its height off the plane.
@@ -207,15 +202,12 @@ fn a_direction_is_an_axis_or_a_line_never_a_plane() {
 fn a_planes_own_words_are_against_the_plane() {
     refused(&format!("{VIEWS}a distance(5, along: n) a2\n"), "E040", "own direction", "along");
     refused(&format!("{VIEWS}a distance(5, along: std.x) std.top\n"), "E040", "one of its own", "along");
-    let page_word = format!("{VIEWS}b distance(5, along: right) std.top\n");
-    refused(&page_word, "E040", "one of its own", "along");
 }
 
 /// **One vocabulary for a view's directions** (#268): a view is a plane, so `u` and `v` are the
 /// plane at hand's — the plane operand's against one, else the view both points are drawn in —
-/// and `right` and `up` are the same two with the sign said.  Between two points of
-/// `std.front`, `along: v` is the front's `v`, world z — what `along: up` measures — and never
-/// the world's y.
+/// the sign the number's.  Between two points of `std.front`, `along: v` is the front's `v`,
+/// world z, and never the world's y.
 #[test]
 fn u_and_v_are_the_plane_at_hands() {
     let e = read(&format!(
@@ -248,15 +240,6 @@ fn u_and_v_are_the_plane_at_hands() {
             "b distance(5, along: u) std.top",
         ]
     );
-    // `u` is `right` and `v` is `up`, the sign unsaid: the same ordinate, the same solution
-    let signed = read(&format!(
-        "{VIEWS}a distance(20, along: right) a2\na distance(15, along: up) a2\n"
-    ));
-    let sk2 = solved(&signed);
-    let (b, b2) = (at(&signed, &sk2, "a"), at(&signed, &sk2, "a2"));
-    for k in 0..3 {
-        assert!(((a2[k] - a[k]) - (b2[k] - b[k])).abs() < 1e-9, "{k}: {a:?} {a2:?} {b:?} {b2:?}");
-    }
 }
 
 /// `x` and `y` are retired (#268): between two points of `std.front` they read as the world's
@@ -267,10 +250,11 @@ fn x_and_y_are_no_longer_direction_words() {
     for (old, now) in [("x", "u"), ("y", "v")] {
         let want = format!(
             "`{old}` is no longer a direction word: a view's own directions are `u` and `v`, as a \
-             plane's are, and `right`, `left`, `up` and `down` say the sign — write `{now}`"
+             plane's are, and which way along one is the number's sign — write"
         );
-        refused(&format!("{VIEWS}a distance(5, along: {old}) a2\n"), "E040", &want, "along");
-        refused(&format!("{VIEWS}a level({old}) a2\n"), "E040", &want, old);
+        refused(&format!("{VIEWS}a distance(5, along: {old}) a2\n"), "E040",
+                &format!("{want} `distance(5, along: {now})`"), "along");
+        refused(&format!("{VIEWS}a level({old}) a2\n"), "E040", &format!("{want} `level({now})`"), old);
     }
     // a direction by that name is a reference like any other
     let e = read(&format!(
@@ -310,7 +294,7 @@ fn a_zero_written_so_is_a_number() {
 
 #[test]
 fn level_takes_its_direction_in_its_parentheses() {
-    refused(&format!("{VIEWS}a level(along: up) a2\n"), "E040", "in its parentheses", "along");
+    refused(&format!("{VIEWS}a level(along: v) a2\n"), "E040", "in its parentheses", "along");
 }
 
 /// A word of the table is a word: a direction by the same name is refused as the two readings
@@ -318,10 +302,10 @@ fn level_takes_its_direction_in_its_parentheses() {
 #[test]
 fn a_direction_word_that_names_a_direction_is_refused() {
     refused(
-        &format!("{VIEWS}up := axis hint(dir: (0, 0, 1))\na level(up) a2\n"),
+        &format!("{VIEWS}v := axis hint(dir: (0, 0, 1))\na level(v) a2\n"),
         "E040",
         "also the name of a direction",
-        "a level(up) a2",
+        "a level(v) a2",
     );
     let e = read(&format!("{VIEWS}in std.front {{\nu := point hint((2, 2))\n}}\nu distance(4, along: u) a\n"));
     assert_eq!(forms(&e), vec![(CKind::Ordinate, OrdinateForm::PageU)]);
@@ -349,26 +333,26 @@ in std.front {{
 k := K({given})
 ");
     for (formals, body, given, at) in [
-        ("", "right := line(a, b)\n    a level(right) c", "", "a level(right) c"),
-        ("", "}\n  up := axis hint(dir: (0, 0, 1))\n  in std.front {\n    a distance(3, along: up) c",
+        ("", "u := line(a, b)\n    a level(u) c", "", "a level(u) c"),
+        ("", "}\n  v := axis hint(dir: (0, 0, 1))\n  in std.front {\n    a distance(3, along: v) c",
          "", "along"),
-        ("up: axis", "a level(up) c", "std.z", "a level(up) c"),
-        ("up: axis", "a level(up) c", "std.top.u", "a level(up) c"),
-        ("up: line", "a level(up) c", "l", "a level(up) c"),
-        ("up: axis", "repeat 2 as i {\n a level(up) c\n }", "std.z", "a level(up) c"),
+        ("v: axis", "a level(v) c", "std.z", "a level(v) c"),
+        ("v: axis", "a level(v) c", "std.top.u", "a level(v) c"),
+        ("v: line", "a level(v) c", "l", "a level(v) c"),
+        ("v: axis", "repeat 2 as i {\n a level(v) c\n }", "std.z", "a level(v) c"),
     ] {
         refused(&component(formals, body, given), "E040", "also the name of a direction", at);
     }
-    refused(&format!("{VIEWS}p mine q := {{\n  private right := line(p, q)\n  \
-                      p distance(3, along: right) q\n}}\na mine a2\n"),
+    refused(&format!("{VIEWS}p mine q := {{\n  private u := line(p, q)\n  \
+                      p distance(3, along: u) q\n}}\na mine a2\n"),
         "E040", "also the name of a direction", "mine");
     // a point is no direction, so its name is no second reading
     let e = gcs_core::program::elaborate(
-        &gcs_core::library::parse_linked(&component("up: point", "a level(up) c", "o")).0);
+        &gcs_core::library::parse_linked(&component("v: point", "a level(v) c", "o")).0);
     assert!(e.diags.iter().all(|d| !d.message.contains("also the name of a direction")));
     // and a word given the direction word is given a word
     let e = read(&format!(
-        "{VIEWS}p mine(dir) q := p distance(3, along: dir) q\na mine(dir: right) a2\n"));
+        "{VIEWS}p mine(dir) q := p distance(3, along: dir) q\na mine(dir: u) a2\n"));
     assert_eq!(forms(&e), vec![(CKind::Ordinate, OrdinateForm::PageU)]);
 }
 

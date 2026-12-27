@@ -92,9 +92,9 @@ fn relations(def: &WordDef) -> impl Iterator<Item = &Written> {
 }
 
 /// The text a `fix`'s slot is held at.
-fn slot_text(a: &Arg) -> Option<&str> {
+fn slot_text(a: &Arg) -> Option<String> {
     match a {
-        Arg::Dim { text, .. } | Arg::SeedExpr { text, .. } => Some(text.trim()),
+        Arg::Dim { text, .. } | Arg::SeedExpr { text, .. } => Some(crate::expr::bare(text)),
         _ => None,
     }
 }
@@ -110,7 +110,8 @@ fn only_fixes(def: &WordDef, p: &str) -> bool {
         let mut w = w.clone();
         if w.word.text == "fix" {
             let n = w.args.len();
-            w.args.retain(|a| !matches!(a, OpArg::Slot { arg, .. } if slot_text(arg) == Some(p)));
+            w.args.retain(|a| !matches!(a, OpArg::Slot { arg, .. }
+                if slot_text(arg).as_deref() == Some(p)));
             // a `fix` of nothing else would state nothing
             if n > 0 && w.args.is_empty() {
                 return false;
@@ -162,13 +163,14 @@ fn param_kinds(def: &WordDef) -> Result<BTreeMap<String, Param>, (Span, String)>
         let defined = !builtin_word(&w.word.text, w.fixity);
         for a in &w.args {
             if let OpArg::Named(_, Arg::Dim { text, span }) | OpArg::Dim(text, span) = a {
-                if defined && crate::syntax::is_name(text.trim()) {
-                    said(text.trim(), Param::Passed, *span)?
+                let whole = crate::expr::bare(text);
+                if defined && crate::syntax::is_name(&whole) {
+                    said(&whole, Param::Passed, *span)?
                 }
             }
         }
         for (text, span) in texts_mut(&mut w) {
-            if defined && crate::syntax::is_name(text.trim()) {
+            if defined && crate::syntax::is_name(&crate::expr::bare(text)) {
                 continue;
             }
             for name in reads(text) {
@@ -317,7 +319,7 @@ pub(crate) fn faults(def: &WordDef, numbers: &BTreeSet<String>) -> Vec<(Code, Sp
                 // an operand or a local passed whole to another word, as an entity (#250)
                 let defined = !builtin_word(&w.word.text, w.fixity);
                 for (text, span) in texts_mut(&mut w) {
-                    let whole = text.trim();
+                    let whole = &*crate::expr::bare(text);
                     if defined && crate::syntax::is_name(whole)
                         && (def.operands.iter().any(|o| o.text == whole) || locals.contains(whole))
                     {
@@ -397,7 +399,7 @@ fn bound_through(body: &mut [Stmt], bounds: &BTreeMap<String, crate::syntax::Cmp
     use crate::syntax::Measuring;
     let mut used: BTreeSet<&str> = BTreeSet::new();
     let alone = |m: &Measuring| match m {
-        Measuring::Number { text, .. } => bounds.get_key_value(text.trim()),
+        Measuring::Number { text, .. } => bounds.get_key_value(&crate::expr::bare(text)),
         _ => None,
     };
     for st in body.iter_mut() {
@@ -417,11 +419,11 @@ fn bound_through(body: &mut [Stmt], bounds: &BTreeMap<String, crate::syntax::Cmp
                     continue;
                 }
                 let at = w.args.iter().position(|a| {
-                    matches!(a, OpArg::Dim(t, _) if bounds.contains_key(t.trim()))
+                    matches!(a, OpArg::Dim(t, _) if bounds.contains_key(&crate::expr::bare(t)))
                 });
                 if let Some(k) = at {
                     let OpArg::Dim(t, span) = &w.args[k] else { unreachable!("a number") };
-                    let (name, &c) = bounds.get_key_value(t.trim()).expect("a bound");
+                    let (name, &c) = bounds.get_key_value(&crate::expr::bare(t)).expect("a bound");
                     used.insert(name.as_str());
                     let span = *span;
                     w.args.insert(k, OpArg::Bound { cmp: c, span, hi: None, grow: None });
@@ -440,7 +442,7 @@ fn bound_through(body: &mut [Stmt], bounds: &BTreeMap<String, crate::syntax::Cmp
 /// A defined word's argument in a body, as the use puts it in: a word or a direction word
 /// given for a parameter it names whole, or a number not affine where it is read, written in.
 fn pass_on(text: &mut String, words: &BTreeMap<&str, &str>, texts: &BTreeMap<&str, String>) {
-    if let Some(given) = words.get(text.trim()) {
+    if let Some(given) = words.get(crate::expr::unhomed(text).trim()) {
         *text = given.to_string();
     } else if !texts.is_empty() {
         *text = substitute_with(text, |w| texts.get(w).cloned());
@@ -492,6 +494,9 @@ impl<'a> Walk<'a> {
         // station (#243 L5, L8), as a component's is
         let mut texts: BTreeMap<&str, String> = BTreeMap::new();
         let mut entities: Vec<(&str, Ref)> = Vec::new();
+        // what names something, whose number it would be taken off it
+        let bare: BTreeMap<&str, String> = values.iter()
+            .map(|(n, (t, _))| (n.as_str(), crate::expr::unhomed(t))).collect();
         for (name, (text, span)) in &values {
             let kind = kinds.get(name).copied().unwrap_or(Param::Number);
             let number = match kind {
@@ -501,7 +506,7 @@ impl<'a> Walk<'a> {
             };
             match number {
                 Some(Ok(v)) => {
-                    vals.insert(name.clone(), v);
+                    vals.insert(name.clone(), v.given());
                     dims.insert(name.clone(), *span);
                 }
                 Some(Err(e)) => match self.held_text(text, &scope.vals, scope)
@@ -515,12 +520,12 @@ impl<'a> Walk<'a> {
                     }
                 },
                 None if kind == Param::Word
-                    || (crate::constraints::Toward::of(text).is_some()
-                        && !self.names_here(text, scope)) =>
+                    || (crate::constraints::Toward::of(&bare[name.as_str()]).is_some()
+                        && !self.names_here(&bare[name.as_str()], scope)) =>
                 {
-                    words.insert(name.as_str(), text.as_str());
+                    words.insert(name.as_str(), bare[name.as_str()].as_str());
                 }
-                None => match crate::syntax::reference_at(text, span.lo as usize) {
+                None => match crate::syntax::reference_at(&bare[name.as_str()], span.lo as usize) {
                     Some(r) => entities.push((name.as_str(), r)),
                     None => {
                         let m = format!(
@@ -557,7 +562,8 @@ impl<'a> Walk<'a> {
             let Some(w) = r.form.written_mut() else { continue };
             // a number left out is one the use does not state (`only_fixes`)
             w.args.retain(|a| !matches!(a, OpArg::Slot { arg, .. } if slot_text(arg)
-                .is_some_and(|t| !values.contains_key(t) && def.params.iter().any(|p| p.text == t))));
+                .is_some_and(|t| !values.contains_key(&t)
+                    && def.params.iter().any(|p| p.text == t))));
             let defined = !builtin_word(&w.word.text, w.fixity);
             for a in w.args.iter_mut() {
                 match a {
@@ -721,8 +727,9 @@ impl<'a> Walk<'a> {
             return None;
         }
         for (name, (text, span)) in &values {
-            if kinds.get(name) == Some(&Param::Word) && !crate::syntax::is_name(text)
-                && crate::constraints::Toward::of(text).is_none()
+            let bare = crate::expr::bare(text);
+            if kinds.get(name) == Some(&Param::Word) && !crate::syntax::is_name(&bare)
+                && crate::constraints::Toward::of(&bare).is_none()
             {
                 let m = format!("`{name}` is a word in `{word}`, not `{text}`");
                 self.once(Code::E040, *span, m);

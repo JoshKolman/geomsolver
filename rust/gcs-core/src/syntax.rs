@@ -58,7 +58,7 @@ pub struct CurveSpec {
     pub second: Option<(Name, (String, String))>,
     /// What the intervals' ends worked out to, the first formal's two and then the second's: held
     /// to what each formal is where that is known (`CurveSpec::runs`).  Empty as written.
-    pub ends: Vec<crate::units::Dim>,
+    pub ends: Vec<crate::expr::Aff>,
     /// What the flattener resolved the target to — `None` until it has, or when it could not.
     pub of: Option<CurveOf>,
 }
@@ -193,8 +193,8 @@ pub enum AlongBy {
     Chart(u8),
 }
 
-/// **A relation word defined in the language** (§9.9): `a horizontal b := a level(up) b`, `flat
-/// l := l perpendicular t`, `a above(d) b := b distance(d, along: up) a`.  Written at the top of
+/// **A relation word defined in the language** (§9.9): `a horizontal b := a level(v) b`, `flat
+/// l := l perpendicular t`, `a above(d) b := b distance(d, along: v) a`.  Written at the top of
 /// a file, as a component is; a statement writing the word is the body with the operands and the
 /// parameters put in, expanded by the flattener where the statement stands
 /// (`flatten::words`).
@@ -2071,6 +2071,8 @@ pub enum Arg {
         value: f64,
         pinned: bool,
         dim: crate::units::Dim,
+        /// Whose a plain number is, where the drawing's files are of more than one unit.
+        whose: crate::expr::Whose,
     },
     /// The same, written over the parameters in scope — `u = u0` inside a component.  Worked out
     /// during expansion and a plain `Seed` from then on.
@@ -2105,7 +2107,7 @@ pub struct Ref {
 
 impl Ref {
     /// The direction word this reference is, where it is a bare one of `constraints::ALONG` —
-    /// `level(up)`'s `up`, which names a direction and no entity.
+    /// `level(v)`'s `v`, which names a direction and no entity.
     pub fn direction_word(&self) -> Option<&str> {
         let w = self.root.text.as_str();
         (self.path.is_empty() && crate::constraints::Toward::of(w).is_some()).then_some(w)
@@ -2233,17 +2235,24 @@ pub struct Branch {
 
 impl CurveSpec {
     /// Whether the ends of the interval `name` runs over are what it is, `dim`: a bare number, or
-    /// one of its own kind.
-    pub fn runs(&self, name: &Name, dim: crate::units::Dim) -> Result<(), String> {
+    /// one of its own kind; and the interval, each end that kind of number, where they are worked
+    /// out.
+    pub fn runs(&self, name: &Name, dim: crate::units::Dim) -> Result<Option<(f64, f64)>, String> {
         let at = 2 * usize::from(self.swept.text != name.text);
-        self.ends.iter().skip(at).take(2).try_for_each(|d| d.require(dim, &name.text))
+        let ends = self.ends.iter().skip(at).take(2)
+            .map(|e| e.clone().taken(dim, &name.text).map(|a| a.c))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(match ends[..] {
+            [a, b] => Some((a, b)),
+            _ => None,
+        })
     }
 }
 
 impl Arg {
     /// A seed or a pin that is a number and no more: bare, or worked out by the program itself.
     pub fn seed(value: f64, pinned: bool) -> Arg {
-        Arg::Seed { value, pinned, dim: crate::units::Dim::SCALAR }
+        Arg::Seed { value, pinned, dim: crate::units::Dim::SCALAR, whose: None }
     }
 }
 

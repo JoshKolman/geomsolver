@@ -482,8 +482,7 @@ impl<'a> P<'a> {
             return None;
         }
         // whether the line's end can take a trailing clause appended later: a chain ending
-        // in a name (or sealed by `close`) can, one ending in a declaration cannot — the
-        // declaration reads a trailing `at` as its own retired seed spelling
+        // in a name (or sealed by `close`) can, one ending in a declaration cannot
         let open_end =
             close.is_some() || matches!(links.last().map(|l| &l.body), Some(LinkBody::Ref(_)));
         let back = walks(&links, &joints, close.as_ref());

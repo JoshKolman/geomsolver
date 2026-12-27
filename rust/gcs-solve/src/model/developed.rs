@@ -74,6 +74,20 @@ pub struct Developed {
 }
 
 impl Developed {
+    /// What the laid rail is read off: the panel's rails, link by link, and the home point.
+    pub fn stands_on(&self) -> impl Iterator<Item = EntRef> + '_ {
+        self.rails.iter().flat_map(|r| r.links.iter().copied())
+            .chain([EntRef::point(self.s as usize)])
+    }
+
+    /// The same laid rail over the entities `map` renumbers its panel and its home to, or `None`
+    /// where one went.
+    pub fn remapped(&self, map: &dyn Fn(EntRef) -> Option<EntRef>) -> Option<Developed> {
+        let [a, b] = &self.rails;
+        let s = map(EntRef::point(self.s as usize))?.idx;
+        Some(Developed { rails: [a.remapped(map)?, b.remapped(map)?], s, ..self.clone() })
+    }
+
     /// Its contacts' constants as the drawing stands (`developable::consts`), or why the rails
     /// cannot be read.
     pub fn consts(&self, sk: &Sketch) -> Result<Vec<f64>, String> {

@@ -629,3 +629,147 @@ apex distance(in: (5mm, 20mm), along: ax) q })
 pin := solid(std.solids.Prism(face(c), from: -20mm, to: 40mm))
 claim pin clear(5mm) cap\n", &[15.0 + 2.0 * 2f64.sqrt()], 0.02);
 }
+
+/// Tools and what they are kept from, about an axis along which and about which they are carried: a
+/// pin and a square bar 30 mm out, a post beyond them, a core about the axis.
+const CARRIED: &str = "use std.motion (slides, turns, screws)
+turn := axis hint(dir: (0, 0, 1))
+turn parallel(sense: same) std.z
+in std.top {
+o := point
+p := point hint((30, 1))
+q := point hint((50, 1))
+fix((0, 0)) o
+o coincident turn
+p distance(30) o
+l := line(o, p)
+horizontal l
+q distance(20) p
+m := line(p, q)
+horizontal m
+d := radius(4) circle(center: p)
+e := radius(6) circle(center: q)
+f := radius(45) circle(center: o)
+g := radius(8) circle(center: o)
+h := radius(1.5) circle(center: p)
+b0 := point
+b1 := point hint((34, 0))
+b2 := point hint((34, 5))
+b3 := point hint((28, 5))
+e0 := line(b0, b1)
+e1 := line(b1, b2)
+e2 := line(b2, b3)
+e3 := line(b3, b0)
+fix((28, 0)) b0
+horizontal e0
+vertical e1
+horizontal e2
+vertical e3
+b0 distance(6) b1
+b1 distance(5) b2
+s := face(e0, e1, e2, e3)
+u := point hint((-3, 4))
+w := line(o, u)
+u distance(5) o
+l angle(130) w
+}
+pin := solid(std.solids.Prism(face(d), from: -5mm, to: 15mm))
+bar := solid(std.solids.Prism(s, from: -5mm, to: 15mm))
+post := solid(std.solids.Prism(face(e), from: 0mm, to: 20mm))
+core := solid(std.solids.Prism(face(g), from: 2mm, to: 18mm))
+key := solid(std.solids.Prism(face(h), from: 2mm, to: 8mm))
+plate := solid(std.solids.Prism(face(f), from: 0mm, to: 10mm))
+bore := solid(std.solids.Prism(face(h), from: -6mm, to: 16mm))
+";
+
+/// **A swept shape's faces are certified as the drawing places the tool and the axis** (#1738): a pin
+/// turned about the axis, its side's envelope and its ends, and a slot it cuts through a plate.
+#[test]
+fn a_tool_turned_about_an_axis_is_certified() {
+    let swung = "solid({ p | some t in (-60deg, 60deg): p in pin at(under: turn) t })\n";
+    proved(&format!("{CARRIED}swept := {swung}claim swept clear(1mm) post\nclaim swept clear(1mm) core\n"),
+           &[10.0, 18.0], 0.02);
+    proved(&format!("{CARRIED}slot := {swung}slot cut plate\nclaim key clear(1mm) plate\n"), &[2.5], 0.02);
+}
+
+/// A bar's corners leave tracks, cylinders about the axis, and its flat sides are there at the ends
+/// of the roll alone; the sweep placed again, by another turn, is as far as it is then.
+#[test]
+fn the_track_of_a_tools_edge_is_certified() {
+    let swung = "solid({ p | some t in (-60deg, 60deg): p in bar at(under: turn) t })\n";
+    let corner = 50.0 - 34f64.hypot(5.0) - 6.0;
+    // (turned on by 90°, its near corner stands 30° round)
+    let far = (50.0 - 34.0 * 30f64.to_radians().cos()).hypot(17.0) - 6.0;
+    proved(&format!("{CARRIED}swept := {swung}there := swept at(under: turn) 90deg\n\
+                     claim swept clear(1mm) core\nclaim swept clear(1mm) post\nclaim there clear(1mm) post\n"),
+           &[20.0, corner, far], 0.02);
+    proved(&format!("{CARRIED}slot := {swung}slot cut plate\nclaim key clear(0.1mm) plate\n"), &[0.5], 0.02);
+}
+
+/// Slid: a pin along itself, whose side goes nowhere, and a bar aslant, whose corners' tracks are
+/// planes.
+#[test]
+fn a_tool_slid_along_a_line_is_certified() {
+    let slid = |tool: &str| format!("ram := frame\nram slides(360mm) way\n\
+        swept := solid({{ p | some t in (0deg, 12deg): p in {tool} at(under: ram) t }})\n\
+        claim swept clear(1mm) core\n");
+    proved(&format!("{CARRIED}way := axis hint(dir: (0, 0, 1))\nway parallel(sense: same) std.z\n{}",
+                    slid("pin")), &[18.0], 0.02);
+    // the corner (28, 0) goes 12 mm at 130° to x, coming nearest the core at the end
+    let (s, c) = 130f64.to_radians().sin_cos();
+    let end = (28.0 + 12.0 * c).hypot(12.0 * s) - 8.0;
+    proved(&format!("{CARRIED}way := axis hint(dir: (-3, 4, 0))\nway parallel(sense: same) w\n{}",
+                    slid("bar")), &[end], 0.02);
+}
+
+/// Screwed: its edges' tracks are helical, exact surfaces all the same, and four faces of the one
+/// sweep meet at a corner.
+#[test]
+fn a_tool_screwed_along_an_axis_is_certified() {
+    proved(&format!("{CARRIED}chase := frame\nchase screws(20mm) turn\n\
+                     short := solid(std.solids.Prism(s, from: 2mm, to: 8mm))\n\
+                     swept := solid({{ p | some t in (-3deg, 3deg): p in short at(under: chase) t }})\n\
+                     claim swept clear(1mm) core\n"), &[20.0], 0.2);
+}
+
+/// A joint driven by a law is not read, and says so; nor is a tool nothing reads, by the tool's name.
+#[test]
+fn a_sweep_that_is_not_read_says_why() {
+    let driven = why(&format!("param v: Angle over (0deg, 40deg)\n{CARRIED}swing := frame\n\
+        swing turns(1) turn\nfix(value == 2 * v) swing\n\
+        swept := solid({{ p | some v in (0deg, 40deg): p in pin at(under: swing) v }})\n\
+        claim swept clear(1mm) core\n"));
+    assert!(driven.contains("a face `swept` sweeps: it is swept on a motion that is no one joint's"), "{driven}");
+    let drafted = why(&format!("{CARRIED}stub := solid(std.solids.Drafted(face(d), from: 0mm, to: 9mm, draft: 3deg))\n\
+        swept := solid({{ p | some t in (0deg, 5deg): p in stub at(under: turn) t }})\n\
+        claim swept clear(1mm) core\n"));
+    assert!(drafted.contains("`stub`") && drafted.contains("drafted"), "{drafted}");
+}
+
+/// **A sweep is no closer than its tool and its axis are**: either moved off where the drawing puts it
+/// by less than the solve's tolerance, what a bored pin sweeps is certified to no less than that.
+#[test]
+fn a_sweep_is_no_closer_than_its_tool_and_its_axis() {
+    let src = format!("{HEAD}{CARRIED}bore cut pin\nswept := solid({{ p | some t in (0deg, 5deg): p in pin at(under: turn) t }})\n\
+        claim swept clear(1mm) core\n");
+    let e = solved(&src);
+    let turn = e.map.ent_named("turn").expect("the axis").i();
+    let mut sk = e.sketch;
+    let tool: Vec<usize> = sk.points.iter().map(|p| p.x as usize)
+        .filter(|&x| (sk.params[x].value - 30.0).abs() < 1e-6).collect();
+    assert_eq!(tool.len(), 1, "the pin's centre");
+    let axis = sk.axes[turn].a[0] as usize;
+    let mut read = |p: usize, by: f64| {
+        let was = sk.params[p].value;
+        sk.params[p].value += by;
+        let d = diagnose(&mut sk, DiagnoseOptions { certify: true, ..DiagnoseOptions::default() });
+        sk.params[p].value = was;
+        d.solid_claims[0].certified().unwrap().unwrap_or_else(|why| panic!("{why}"))
+    };
+    let by = read(axis, 0.0);
+    assert!(by < 0.02, "{by}");
+    for (p, least) in [(tool[0], 1e-8), (axis, 1e-8)] {
+        let off = read(p, 1e-8) - by;
+        assert!(off >= 0.99 * least && off < 1e-5, "{off:e}");
+    }
+}

@@ -611,7 +611,7 @@ impl Blend {
             let (h,..) = read(x);
             let mut d = h[1]-held[1];
             if let Some(pitch) = pitch { d = (d+0.5*pitch).rem_euclid(pitch)-0.5*pitch }
-            ((h[0]-held[0]).powi(2)+d*d).sqrt()
+            ((h[0]-held[0]).dpowi(2)+d*d).sqrt()
         };
         // along the section: eight points a span, sampled once a section (`carried_samples`); every
         // local least of the samples' gap a seed, the four least closed on (`roots::brent`), each
@@ -1216,8 +1216,8 @@ impl Shape<2> for Blend {
         };
         let room = 64.*f64::EPSILON*(norm(p)+need+far+self.reach_kept());
         let least = self.reach_kept()/32.;
-        let wide = |x: &crate::enclose::I3| x.iter().map(|x| (x.hi()-x.lo()).powi(2)).sum::<f64>().sqrt();
-        let run = |x: &[[f64;2];3]| x.iter().map(|x| (x[1]-x[0]).powi(2)).sum::<f64>().sqrt();
+        let wide = |x: &crate::enclose::I3| x.iter().map(|x| (x.hi()-x.lo()).dpowi(2)).sum::<f64>().sqrt();
+        let run = |x: &[[f64;2];3]| x.iter().map(|x| (x[1]-x[0]).dpowi(2)).sum::<f64>().sqrt();
         let back = |v: [f64;2],kept: Option<&Stretch>| {
             let read = || crate::enclose::middle_turn(&self.carry,v);
             crate::enclose::carried_back(&self.carry,v,kept.map_or_else(read,|s| *s.turn.get(read)),p)
@@ -1358,13 +1358,13 @@ impl SurfaceDefinition for Blend {
         Ok((Surface::Defined(f.moved(m).rehanded(false).0,DefinedSurface::new(Blend::reflected(self,m)?)),false))
     }
     fn mapped(&self,a: &Affine) -> Option<DefinedSurface> { Blend::mapped(self,a).map(DefinedSurface::new) }
-    // a draft's offset is a draft (`parallel::Draft`): the blend of its sections moved on (its
+    // a draft's offset is a draft (`drafts::Draft`): the blend of its sections moved on (its
     // frame kept at its near section's ordinate, as `build::drafted` places it)
     fn parallel(&self,f: &Frame,d: f64) -> Option<Surface> {
-        let from = crate::parallel::Draft::of(self)?;
+        let from = crate::drafts::Draft::of(self)?;
         let to = from.offset(d)?;
         let o = add(f.o,scale(f.z,to.ends[0][0]-from.ends[0][0]));
         Some(Surface::Defined(Frame {o,..*f},DefinedSurface::new(to.blend()?)))
     }
-    fn has_parallel(&self) -> bool { crate::parallel::Draft::of(self).is_some() }
+    fn has_parallel(&self) -> bool { crate::drafts::Draft::of(self).is_some() }
 }

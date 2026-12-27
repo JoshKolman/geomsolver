@@ -173,11 +173,12 @@ pub(super) fn elaborate_in(
             }
         }
     }
-    // a development's laid rails, curves over what the geometry built (#645)
-    super::developed::developments(&mut cx, &expansion.developed, &flat.body);
     super::developed::panels(&mut cx, &expansion.panels);
     station_reads(&mut cx, &flat);
     let (drawn, kept_off) = memberships(&mut cx, &flat, &deferred)?;
+    // a development's laid rails, curves over what the geometry built, once the plane it is laid
+    // in is known (#645)
+    super::developed::developments(&mut cx, &expansion.developed, &flat.body);
     // and each band's term at its probe (#645)
     super::developed::sheets(&mut cx, &expansion.sheets);
     // and each closed shell's inside at its probe (#953)
@@ -202,7 +203,8 @@ pub(super) fn elaborate_in(
     super::curves::over_turned_arcs(&mut cx.sk, &cx.res, &flat.body, cx.doc,
                                     &flat.expansion.instances, &mut cx.diags);
     twins(&mut cx, &flat);
-    if entities::stated_on_curves(&mut cx.sk, &deferred, &held, false) {
+    let in_frames = entities::stated_in_frames(&mut cx.sk, &deferred, &held);
+    if entities::stated_on_curves(&mut cx.sk, &deferred, &held, false) || in_frames {
         settle_deferred(&mut cx.sk, &cx.res, &deferred, &held, &mut Vec::new());
         views::relift(&mut cx.sk);
     }
@@ -783,7 +785,10 @@ fn seen_by_blocks(cx: &mut Elab<'_>, flat: &Flat<'_>) {
 /// stand among the diagnostics, returned: each later reading's stand there (`place_planes`).
 fn seeds(cx: &mut Elab<'_>, deferred: &[Deferred], held: &BTreeSet<u32>) -> Range<usize> {
     let first = cx.diags.len();
-    settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut cx.diags);
+    let mut said = Vec::new();
+    settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut said);
+    super::no_run::behind(cx, deferred, &mut said);
+    cx.diags.append(&mut said);
     first..cx.diags.len()
 }
 
@@ -1096,6 +1101,7 @@ fn place_planes(
             // each reading's findings stand where the first's did
             let mut again = Vec::new();
             settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut again);
+            super::no_run::behind(cx, deferred, &mut again);
             let found = settled.start..settled.start + again.len();
             cx.diags.splice(settled, again);
             settled = found;
@@ -1310,9 +1316,12 @@ fn expressions(cx: &mut Elab<'_>, flat: &Flat<'_>, on_followed: &[usize]) {
 
     // a curve written over a number its drawn instance left unknown reads that unknown as a
     // column, and only the expression graph allocates one — when a dimension of the drawing
-    // reads it.  One nothing reads would leave the curve a column short
+    // reads it.  One nothing reads would leave the curve a column short: it is said, and held where
+    // it was seeded, for the page solves and draws a drawing that says something wrong
+    let mut unread: BTreeSet<String> = BTreeSet::new();
     for (i, cv) in sk.curves.iter().enumerate() {
         for n in cv.unknowns.iter().filter(|n| sk.free_number(n).is_none()) {
+            unread.insert(n.clone());
             let site = map.site_of(EntRef::new(EntKind::Curve, i));
             diags.push(Diag::new(
                 Code::E103,
@@ -1324,6 +1333,12 @@ fn expressions(cx: &mut Elab<'_>, flat: &Flat<'_>, on_followed: &[usize]) {
                 ),
             ));
         }
+    }
+    unread.retain(|n| !sk.free_vars.contains_key(n));
+    for n in unread {
+        let seed = sk.declared.get(&n).and_then(|d| d.seed).unwrap_or(0.0);
+        let p = expr::bind_free(sk, &n, seed);
+        sk.params[p as usize].fixed = true;
     }
 }
 
@@ -1407,13 +1422,17 @@ fn finish(mut cx: Elab<'_>, flat: &Flat<'_>) -> Elaborated {
     cx.sk.beams = super::beams::beams(&cx.sk, &cx.res, &flat.body, &mut cx.diags);
     cx.res.beams = cx.sk.beams.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect();
     // what a beam or a solid is made of, stated of the drawing (#510): read once the beams are
+    let before = cx.diags.len();
     let measures = super::measures::measures(&mut cx.sk, &cx.res, &mut cx.map, &flat.stating,
                                              &mut cx.diags);
     let mut scenarios = super::scenarios::scenarios(&cx.sk, &cx.res, &flat.body, &mut cx.diags);
     // a driving deflection of a frame is a row (#510 S1), and the unknowns its sections read
     // are then bound: one a section reads that nothing binds is said
     super::scenarios::drive(&mut cx.sk, &mut cx.map, &flat.body, &mut scenarios, &mut cx.diags);
-    super::beams::sized(&cx.sk, &flat.body, &mut cx.diags);
+    // — unless a row that would bind one was refused, which is what is wrong (#1723)
+    if !cx.diags[before..].iter().any(|d| d.code == Code::E040) {
+        super::beams::sized(&cx.sk, &flat.body, &mut cx.diags);
+    }
     // each solid a closed instance made, stamped with its binding (#566), any made since included
     super::bound::stamp(&mut cx.sk, &cx.res, &flat.expansion.instances, &flat.expansion.rings);
     // a claim over measurements names geometry that has the measure it asks (#940)
