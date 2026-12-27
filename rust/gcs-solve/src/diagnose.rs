@@ -1637,7 +1637,7 @@ fn needed(
 /// greater the `power`.
 fn apart(sk: &mut Sketch, size: f64, k: u32, power: i32) {
     let far = (k as f64 * 0.618_033_988_749_895).fract();
-    sk.perturb(FARTHEST * size * far.powi(power), k + 1);
+    sk.perturb(FARTHEST * size * far.dpowi(power), k + 1);
 }
 
 /// `by_itself`'s trials of `set`, from the poses `near` and others off each by turns, `doubt` times
@@ -1855,7 +1855,7 @@ impl Trying {
             let z = held.z0(&on);
             left.push(norm(&held.hard_residuals(&z)));
         }
-        let powers: Vec<f64> = left.windows(2).map(|w| (w[0] / w[1]).log2()).collect();
+        let powers: Vec<f64> = left.windows(2).map(|w| (w[0] / w[1]).dlog2()).collect();
         let (least, most) =
             powers.iter().fold((f64::INFINITY, 0.0f64), |(a, b), &p| (a.min(p), b.max(p)));
         least >= FALLS && most - least <= ALIKE * most
