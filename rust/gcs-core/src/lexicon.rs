@@ -227,8 +227,6 @@ const DOCS: &[(&str, &str)] = &[
     ("fix", "Hold an entity's own numbers where they are stated: (0, 0), or r == 25."),
     ("ccw", "The third point is left of the ray from the first to the second: a root chosen, \
              no equation."),
-    ("cw", "The third point is right of the ray from the first to the second: a root chosen, \
-            no equation."),
     ("param", "A number the document states: an input, or with no value an unknown the solve \
                finds."),
     ("value", "A named number, worked out while elaborating."),
@@ -482,9 +480,9 @@ fn builtin(word: &str, group: &str, fixity: Fixity) -> Option<Entry> {
     Some(e)
 }
 
-/// `ccw(a, b, c)` and `cw(a, b, c)`: three points, a root chosen.
-fn orientation(word: &str) -> Entry {
-    let mut e = Entry::new(word, word, "", "Relations", Form::Call, doc_of(word));
+/// `ccw(a, b, c)`: three points, a root chosen.
+fn orientation() -> Entry {
+    let mut e = Entry::new("ccw", "ccw", "", "Relations", Form::Call, doc_of("ccw"));
     for key in ["a", "b", "c"] {
         e.slots.push(Slot::new(key, Role::Arg).kinds(&["point"]));
     }
@@ -577,8 +575,7 @@ fn language() -> Vec<Entry> {
     }
     out.push(membership());
     out.push(fix());
-    out.push(orientation("ccw"));
-    out.push(orientation("cw"));
+    out.push(orientation());
     let mut param = Entry::new("param", "param", "", "Values", Form::Param, doc_of("param"));
     param.slots.push(Slot::new("name", Role::Name).ty("name"));
     let types: Vec<&str> = ["Length", "Angle", "Scalar", "Int"].into_iter()
@@ -597,10 +594,11 @@ fn language() -> Vec<Entry> {
 /* -- the words a module or the document defines ------------------------------------- */
 
 /// The modules a person draws with: the standard library and the hardware module.
-const VOCABULARY: [(&str, &str); 20] = [
+const VOCABULARY: [(&str, &str); 21] = [
     ("std", "Geometry"), ("std.place", "Placement"), ("std.shapes", "Geometry"),
     ("std.sets", "Sets"), ("std.solids", "Faces & solids"), ("std.rounds", "Rounds"),
-    ("std.panels", "Sets"), ("std.stations", "Stations"), ("std.curves", "Geometry"),
+    ("std.panels", "Sets"), ("std.sheet", "Faces & solids"), ("std.stations", "Stations"),
+    ("std.curves", "Geometry"),
     ("std.motion", "Motion"),
     ("std.ports", "Parts"), ("std.bearings", "Parts"), ("std.retaining", "Parts"),
     ("std.seals", "Parts"), ("std.threads", "Parts"), ("std.splines", "Parts"),

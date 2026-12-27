@@ -8,7 +8,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
 at(under: generating) t })` ([0.199], [0.205]; through 0.198 `sweep(tool over t in (…), under:
 generating)`)
 is the union over the whole interval, not posed meshes; `at:` and intervals exclusive.
-`MaterialField::read` promotes static DAGs when a sweep appears; nested sweeps refused; caches
+`MaterialField::read` promotes static DAGs when a sweep appears; caches
 read the whole motion graph. The native recipe rejects sweeps; `EvaluatedSolid` meshes the field
 (`from_surface`, `solid::FieldMesher`). Terminal and tests mesh in place (`FieldMeshing::Now`); a
 host meshing fields elsewhere supplies them (`Deferred`, `Sketch::field_jobs`, `supply_field`).
@@ -181,12 +181,19 @@ chamfer's flat crosses, ending one feature curve on another (`tests/composed_rou
 
 **A loft is one such leaf** (#243; `document.rs`'s `boundary_field`): a face family, like a body a
 file gives, has no terms, so its material is the signed distance from the shell it is built as, and
-a region, a grown solid or a motion's sweep over it reads that. Every wall of it must be a plane,
-cylinder, cone, sphere or torus: a loft between straight-sided sections, a pyramid, an elbow. One
-with a fitted wall is refused by that surface's kind, never read off a faceting
+a region, a grown solid or a motion's sweep over it reads that. Where every wall is a plane,
+cylinder, cone, sphere or torus — a loft between straight-sided sections, a pyramid, an elbow — the
+feet are closed forms, as above; where one is a sheet, a twisted loft's, the distance is the kernel's
+`Distances`, proved to within the boundary's tolerances over the sheets' enclosures
+([intersection.md](../../rust/cad-kernel/contract/intersection.md)), never one foot a walk found and
+never read off a faceting. A wall no distance is proved from is refused by its surface's kind. A
+rounded operand whose terms the field composes (the paragraph before) keeps its terms unless its
+feet are closed forms
 (`tests/face_family.rs`: `a_lofts_material_is_the_distance_from_its_walls`,
 `a_loft_carried_by_a_turn_sweeps_what_its_prism_does`,
-`a_twisted_lofts_material_is_refused_by_its_walls`).
+`a_twisted_lofts_material_is_the_distance_from_its_walls`,
+`a_twisted_loft_carried_by_a_turn_sweeps_where_it_goes`,
+`every_loft_drawn_is_read_as_a_field`).
 
 **A volume, for analysis** (#510 P6): `refine::volume` and `Progressive::with_cells` fill the
 surface's inside after it is done (`Stage::Filling`); the rules are
@@ -224,6 +231,8 @@ where the star of #585 had cut, at 8 points in 10,000 of its wheel.
   a path, whose acceleration no bound reads. Only the speed bounds these, and proving them by it
   cost `cam_plate.sv` three times its mesh; they are left at the basins' searches, and a brief
   second pass within a run of basins may still be missed.
+  A tool that is itself a sweep is read by its ends too, so the outer roll of a sweep of a sweep is
+  not proven; the inner one is, wherever its own tool is.
 - **What reads it**: the field's meshes (`--stl-backend mesh` and `refine`, a picture of a part not
   built), the accuracy meter, and a lowering's gate, which can only refuse by it. Admission reads
   the uncut blank, with no roll to miss, but for a ball's tube put on it, read as the ball's sweep: a
@@ -232,6 +241,36 @@ where the star of #585 had cut, at 8 points in 10,000 of its wheel.
   200 turns and splines of up to 200 legs, neighbouring passes nearly touching, all read material.
 `swept_dips.rs`: the points found by hand, a count that shares no code with the field, and every
 range against the readings it is of.
+
+**A sweep's tool may be a sweep** (#1548, [0.378]; `swept_twice.rs`): `MaterialField::tool` makes the
+tool of a `SweptField` a `SpatialField` in which each sweep is one leaf (`Node::Swept`), its own
+tool's leaves numbered as its, so a body with sweeps among its terms is a tool as well. `SWEEPS`
+deep (3) at most, since each level is a search of the one within at every reading; deeper is refused
+by name.
+- **Over a box the inner sweep is enclosed, never sampled**: `SpatialField::bounds_within` runs the
+  interval search over the whole inner roll, to the box's width or a quarter of what the outer is
+  asked, and what it says when it stops early is an enclosure still
+  (`a_box_is_enclosed_through_both_sweeps`, at budgets of 8, 64 and 512).
+- **A reading names a contact time a sweep** (`OperandId::time`, the outermost, and `inner`).  A sweep
+  hands its tool an operand less its own time (`within`) and puts its time on the answer (`swept`);
+  a crease traced keeps both (`at_contact`).  An edge that generates a surface is one sweep's own,
+  the innermost that has it (`deep`).  Without them the rims of a cleared pocket are not found.
+- The inner sweep keeps no floor table (`cube_of`): a cube is sixty-four searches of it, and a
+  mesher's distance field asks each point once.
+- **An inner sweep is asked its value alone** (`RollSearch::tool`), not when it is least nor what
+  ties it: a stretch the tool stays level along is settled by its chord as it is met, where a search
+  narrowed a level value to a hundred-millionth of its bracket.  A nested value is within its accuracy
+  and the point's alone, and a sweep that is no other's tool reads as it did, bit for bit
+  (`a_tools_search_moves_no_lone_sweep`).
+- It is costly still: the pocket, 40 by 20, is drawn in 9 s and an arm's reach in two minutes, where
+  one sweep takes a second.
+- **The exact kernel builds none, so the page draws none** (it draws exact builds alone, #671), nor
+  a body it cuts: a picture, an STL, a volume and a claim are `solventc`'s, off the field.  The
+  refusal names what is missing, which sweep is of which (`cad::swept_twice`), wherever it is met.
+- **A number resting on a search not proven says so**: `solid::unproven_sweep` finds the sweep whose
+  roll is left at its basins' searches (a tool that is a sweep, a region, a paced motion: above), and
+  `--where`'s note of a volume read off a mesh names it (`report::off_a_mesh_text`,
+  `a_volume_off_a_search_not_proven_says_so`).
 
 **Meshing speed (2026-09-25):** sweeps read from adaptive distance fields (`solid/field/adf.rs`,
 `SweptField::cached`, `Source::Cached`): an octree per sweep and `Resolution`, exact corners,
@@ -266,7 +305,8 @@ patch agree to the bit only from the same start).  Measure with instructions ret
 **A static field that searches is read as a sweep is** (#961): a region whose terms are read by a
 nearest-point search rather than in closed form (`RegionField::searched`: a `Measure::Signed` —
 a distance from a body's faces or a set of them, a hull, a carried section; a round over a body's
-faces the kernel refused, read point by point) makes every static operand holding it
+faces the kernel refused, read point by point; `BuiltField::searched`: an exact boundary with a
+fitted wall, #243) makes every static operand holding it
 (`SpatialField`'s `searched`, from its leaves) read from an adaptive distance field when the query
 is a mesher's (`Source::Cached`; `SpatialField::cached`, through `MaterialField::sign` and
 `below`): one octree per field and `Resolution`, kept with the field so clones share it, its root

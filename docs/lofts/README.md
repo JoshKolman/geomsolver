@@ -11,6 +11,50 @@ Solvent. Rust grows only three kinds of things:
   corner) and build it exactly. They never change what the family says, and the general
   evaluation gates each one.
 
+## The OCCT oracle (2026-12-26)
+
+**Verdict: OCCT builds the same lofts and pipes, and what it found was in how two were cut into
+faces.** `rust/gcs-cli/tests/loft_oracle.rs` (`make test-slow OCCT=1`) states each loft's sections
+to OCCT itself and holds the two solids to one another: volume, area, OCCT's walls on ours, four
+boxes' cuts, and our STEP file read back by OCCT.
+
+| ours | OCCT's | held to |
+|---|---|---|
+| 2, 3 and 6 ruled sections, two faces, a triangle and a square, the ruled bottle | `ThruSections`, ruled | 1e-9 |
+| 2 and 3 sections of a rational cubic and its chord | the same | 1e-9 |
+| 3, 4 and 6 smooth sections, ends free, held square and held leaning; the smooth bottle | the walls between its own interpolated rails | 1e-9 |
+| a pipe on a chain, a spring, a ribbon in Frenet's frame, a duct twisted a quarter and three and a half turns | `MakePipeShell` | 1e-6 |
+| six sections round a ring, a pipe round a circle | both, closed | 1e-9, 1e-6 |
+
+**Where the two mean different things.** OCCT's smooth `ThruSections` fits a sheet to the sections by
+a rule of its own: it meets ours at every section and nowhere between (0.2 to 1.3 mm off). OCCT's
+frame that does not twist is approximate at any tolerance (0.16 mm off the closed form, or 0.055 by
+its discrete mode, where ours is within 1e-8), so there it judges the volume alone.
+
+**What it found.** A pipe's wall was one face over its straights and its bends, and OCCT's fixed rule
+read its STEP file's volume 2.5% off (cut at its joints since, `family_chain`); a loft that comes
+back to its first section was built with its two caps on each other. Both are the kernel's
+(`rust/cad-kernel/contract/topology.md`).
+
+**Not said yet.** `spline(through:)` takes a chain of two lines or more, so a smooth loft of two
+sections with a held end has no word; a spline is not carried by `mapped`, so a spline's section
+runs on rails, one a control point; a path is an open chain, so a ring's comes back by its last
+point.
+
+## L10: the Sweep and Loft tools (2026-12-26)
+
+**Verdict: a person sweeps and lofts by picking, and what is written is what the documents here say.**
+Two gestures of the workspace, each one splice the core writes (`edit::sweep`, `edit::loft`; the
+rules are [app.md](../contract/app.md)'s):
+- **Sweep** (`⇧W`): a section, then its path. The face is carried by a frame along the path, `p in f0
+  at(under: along.f) s`, over `std.stations.Along`: the section is an ordinary drawing in a plane of
+  its own, and need not stand on the path.
+- **Loft** (`⇧U`): two straight-sided sections, corner to corner, over `std.stations.Ruled`.
+
+Not done by them: a loft of curved sections (nothing in the language says which part of an arc goes
+with which part of a line, L8), one of more than two sections, one along a path, and a sweep whose
+section grows.
+
 ## L8: rails and correspondence (2026-10-15)
 
 **Verdict: two faces drawn apart are lofted by a library word, and finding 8 is closed by three
@@ -86,7 +130,7 @@ each with its named numbers and its closed form, and the app's examples list it 
 (*Lofts and sweeps*). `rust/gcs-core/tests/loft_examples.rs` holds each to its closed form off the
 exact B-rep to 1e-9. The L0 programs stay here as the record of how each was first written.
 
-Handed on: mixed kinds (a rational edge and kind dispatch); a face with holes walked loop by loop
+Mixed kinds, a line lofted to an arc, are 0.379's (`square_to_arcs.sv`). Handed on: a face with holes walked loop by loop
 (a hollow two-face loft); a `std.Loft` over several faces, which a walk of faces would give.
 
 ## L7: several sections, ruled or smooth (2026-10-15)
@@ -627,7 +671,7 @@ fixtures.
    now draw it 10 mm long — finding 13's paper cut again, a direction with no word of its own.
 
 6. **A chain as one path** (`pipe.sv`). The station runs over a named chain link by link (`s` from
-   0 to 5), so the joints need no gluing and the wall is one face per section edge across the
+   0 to 5), so the joints need no gluing and the wall keeps one name per section edge across the
    bends.
    - This needs chains as values (a formal type; `repeat e in a.loop` works, passing a chain does
      not) and finding 5's contacts on a chain.
