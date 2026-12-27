@@ -8,9 +8,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
-- A face family whose last section is its first is a ring with no caps. Its
-  caps were built lying on each other, a cut of no thickness through the
-  solid. One whose section comes back turned is refused, saying so.
+- An assembly's component carries the uses it is within, one by one
+  (`Component::uses`, each an `Occurrence`: its entity and its own name), and
+  one its writer named only by its place in a tree (Open CASCADE's
+  `=>[0:1:1:2]`) is called by its product.
+- A ball wider than the hollow of a face it would touch is refused as
+  `Kind::Impossible`: no ball of that radius touches the face.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
@@ -27,6 +30,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A tapered worm's thread swept over a whole turn is built on its exact
   sheets: where a wall touches the path of a vertex, the touch was cut into
   slivers no face filled, and the sweep was refused.
+- A face family whose last section is its first is a ring with no caps. Its
+  caps were built lying on each other, a cut of no thickness through the
+  solid. One whose section comes back turned is refused, saying so.
 - A corner of one solid on a plane it shares with the other is one corner
   with the other's there, and the edge between two such is one edge, however
   far within the plane's own reach they were measured apart: a groove's wall
