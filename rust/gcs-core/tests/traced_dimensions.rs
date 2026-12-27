@@ -21,21 +21,21 @@ fn errors(src: &str) -> Vec<String> {
 /// A slot takes a number of its own dimension, or a bare one.
 #[test]
 fn a_slot_of_a_traced_body_takes_its_own_dimension() {
-    let across = "  o distance(t, along: right) c\n";
-    for ok in ["o distance(3, along: up) c", "o distance(3mm, along: up) c", "length(t + 2mm) l",
-               "length(sqrt(t^2 + 9mm^2)) l", "o distance(t / n, along: up) c",
-               "length(t * n^2) l", "o distance(t * sin(th), along: up) c",
-               "o distance((th / 1rad) * 3mm, along: up) c"] {
+    let across = "  o distance(t, along: u) c\n";
+    for ok in ["o distance(3, along: v) c", "o distance(3mm, along: v) c", "length(t + 2mm) l",
+               "length(sqrt(t^2 + 9mm^2)) l", "o distance(t / n, along: v) c",
+               "length(t * n^2) l", "o distance(t * sin(th), along: v) c",
+               "o distance((th / 1rad) * 3mm, along: v) c"] {
         assert_eq!(said(&format!("{across}  {ok}\n")), Vec::<String>::new(), "{ok}");
     }
     for (bad, why) in [
-        ("o distance(3deg, along: up) c", "is Length, and this is Angle"),
+        ("o distance(3deg, along: v) c", "is Length, and this is Angle"),
         ("length(t * t) l", "is Length, and this is Length^2"),
         ("length(th * 3) l", "is Length, and this is Angle"),
         ("length(t + 2) l", "cannot be added"),
         ("length(t + th) l", "cannot be added"),
-        ("o distance(3mm * sin(t), along: up) c", "`sin` takes an angle"),
-        ("o distance(3mm * n^t, along: up) c", "a power is a plain number"),
+        ("o distance(3mm * sin(t), along: v) c", "`sin` takes an angle"),
+        ("o distance(3mm * n^t, along: v) c", "a power is a plain number"),
     ] {
         let out = said(&format!("{across}  {bad}\n"));
         assert!(out.iter().any(|m| m.starts_with("E103") && m.contains(why)), "{bad}: {out:?}");
@@ -46,7 +46,7 @@ fn a_slot_of_a_traced_body_takes_its_own_dimension() {
 #[test]
 fn an_angle_in_a_traced_body_is_no_length() {
     let body = |a: &str| format!("  length(t) l\n  r := point hint((9, 0))\n  \
-        o distance(9mm, along: right) r\n  o distance(0mm, along: up) r\n  m := line(o, r)\n  \
+        o distance(9mm, along: u) r\n  o distance(0mm, along: v) r\n  m := line(o, r)\n  \
         m angle({a}) l\n");
     for ok in ["45", "45deg", "th", "th + 5deg", "atan2(3mm, t)"] {
         assert_eq!(said(&body(ok)), Vec::<String>::new(), "{ok}");

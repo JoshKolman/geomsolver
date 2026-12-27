@@ -1033,7 +1033,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   area** (outer less holes, to `1e-9`).
 - **A face is one loop and a solid's faces are named by path** (§6.8).  A face is a closed loop of
   edges on the one plane every point agrees about — *read* off the memberships, never written on
-  the face.  There are **no holes**: a hole is a solid that `cut`s the body.  An `in` block leaves
+  the face.  It may have holes, `face(outer, holes: a, b)`, each a loop of the same plane; a hole
+  through a body is often better a solid that `cut`s it.  An `in` block leaves
   a face and a solid alone, as it does a datum — they bear no points, and refusing them would
   split the design and the solid it is a section of across blocks.
   A boolean **never renames**: `block.near`, `block.far`, `block.side_l` (a prism), `bore.axis`,

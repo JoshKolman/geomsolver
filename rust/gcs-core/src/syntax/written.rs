@@ -388,7 +388,7 @@ impl Written {
         for a in &self.args {
             let OpArg::Named(key, _) = a else { continue };
             if kind == CKind::Level && key.text == "along" {
-                let m = "`level` takes its direction in its parentheses: `a level(up) b` for one \
+                let m = "`level` takes its direction in its parentheses: `a level(v) b` for one \
                          height, `a level(std.z) b`".to_string();
                 return Err((key.span, m));
             }
@@ -396,7 +396,25 @@ impl Written {
                 let word = &self.word.text;
                 // two directions in space turn neither way, but about an axis they do (#558)
                 let m = match (kind, key.text.as_str()) {
-                    (CKind::Angle3 | CKind::Perpendicular3, "sense") => format!(
+                    (CKind::Angle3, "sense") => "two directions in space turn neither way, so \
+                        the angle between them is unsigned: with an axis to read the turn about \
+                        it has a sign, `angle(-30deg, about: a)`".to_string(),
+                    // an angle's number is signed, and a word beside it was a second sign (#76)
+                    (CKind::Angle | CKind::AngleAbout, "sense") => {
+                        let cw = matches!(self.sel("sense").as_deref(), Some("cw"));
+                        let n = self.dim().map_or("…".to_string(), |(t, _)| match cw {
+                            true => crate::syntax::negated(t),
+                            false => t.trim().to_string(),
+                        });
+                        let about = self.args.iter().find_map(|a| match a {
+                            OpArg::Named(k, Arg::Ref(r)) if k.text == "about" =>
+                                Some(format!(", about: {}", crate::syntax::ref_text(r))),
+                            _ => None,
+                        }).unwrap_or_default();
+                        format!("`sense:` beside an angle's number is retired (#76): the number is \
+                                 signed, counter-clockwise positive — write `{word}({n}{about})`")
+                    }
+                    (CKind::Perpendicular3, "sense") => format!(
                         "two directions in space turn neither way, so `{word}` takes a `sense` \
                          only with an axis to read the turn about: `{word}(…, sense: ccw, about: \
                          a)`"

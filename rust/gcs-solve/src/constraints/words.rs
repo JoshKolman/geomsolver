@@ -7,33 +7,37 @@ use super::*;
 /// is measured on, and what `level` keeps level.  A direction is otherwise a reference — an axis
 /// or a drawn line — and these name the ones a drawing has without naming them: **the plane at
 /// hand's own `u` and `v`** — the plane operand's, against one, else the view both points are
-/// drawn in (a view is a plane, §6.7) — its normal `n` (against a plane only), and the view's
-/// two with the sign said in the word, `right`, `left`, `up`, `down`.  One vocabulary for a
-/// view's directions (#268): `x` and `y`, which named the view's `u` and `v` by a second set of
-/// letters and read as the world's when they were not (in `std.front`, `y` was world z), are
-/// retired, and `RETIRED` says so where one is written.  One table, read by the parser (a word
-/// here is a word, never a name), by `infix_op`, by the elaborator's refusal and by the
-/// inference of the direction itself (`infer_entity`); the signs are `side_words`'.
-pub const ALONG: [(&str, Toward); 7] = [
+/// drawn in (a view is a plane, §6.7) — its normal `n` (against a plane only).  One
+/// vocabulary for a view's directions, and the way along one is the number's sign (#76): `x` and
+/// `y`, a second set of letters that read as the world's when they were not (#268), and `right`,
+/// `left`, `up` and `down`, a second sign beside the number's, are retired, and `RETIRED` says so
+/// where one is written.  One table, read by the parser (a word here is a word, never a name), by
+/// `infix_op`, by the elaborator's refusal and by the inference of the direction itself
+/// (`infer_entity`).
+pub const ALONG: [(&str, Toward); 3] = [
     ("u", Toward::PlaneU),
     ("v", Toward::PlaneV),
     // a point's signed distance along a plane's normal, in space whatever views it is in
     ("n", Toward::PlaneN),
-    // the view's axes with the direction named outright, which is the sign said in a word
-    ("right", Toward::PageU),
-    ("left", Toward::PageU),
-    ("up", Toward::PageV),
-    ("down", Toward::PageV),
 ];
 
-/// The direction words `ALONG` no longer has, and the one each is now written as (#268).  A name
+/// The direction words `ALONG` no longer has, the one each is now written as, and whether the
+/// number's sign turns with it (#268, #76).  A name
 /// is free to be a name, so `along: x` reads `x` as a reference where the scope has one; where it
 /// names nothing the refusal says what the word became, at the key.
-pub const RETIRED: [(&str, &str); 2] = [("x", "u"), ("y", "v")];
+pub const RETIRED: [(&str, &str, bool); 6] = [
+    ("x", "u", false),
+    ("y", "v", false),
+    ("right", "u", false),
+    ("left", "u", true),
+    ("up", "v", false),
+    ("down", "v", true),
+];
 
-/// What a retired direction word is written as now, if `word` is one (`RETIRED`).
-pub fn retired_word(word: &str) -> Option<&'static str> {
-    RETIRED.iter().find(|(w, _)| *w == word).map(|(_, now)| *now)
+/// What a retired direction word is written as now, and whether the sign turns, if `word` is one
+/// (`RETIRED`).
+pub fn retired_word(word: &str) -> Option<(&'static str, bool)> {
+    RETIRED.iter().find(|(w, ..)| *w == word).map(|&(_, now, turned)| (now, turned))
 }
 
 /// The words alone, in `ALONG`'s order: what the registry publishes and `words` offers.
@@ -51,9 +55,9 @@ pub const ALONG_WORDS: [&str; ALONG.len()] = {
 /// the plane's an ordinate is measured against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Toward {
-    /// `right`, `left`: the view's `u`, the sign said in the word.
+    /// The view's `u`, no word's own: what `u` comes to between two points of a view (`in_view`).
     PageU,
-    /// `up`, `down`: the view's `v`.
+    /// The view's `v`, likewise.
     PageV,
     /// `u`: the plane operand's own `u` against a plane, else the `u` of the view both points
     /// are drawn in (`in_view`) — one direction, whichever plane is at hand.
@@ -379,7 +383,7 @@ pub fn infix_op(word: &str, a: EntKind, b: EntKind, sel: &dyn Fn(&str) -> Option
             _ => return None,
         },
         // the ordinate's zero; `horizontal` and `vertical` between points are the standard
-        // library's words for `level(up)` and `level(right)` (`std.place`, §9.9)
+        // library's words for `level(v)` and `level(u)` (`std.place`, §9.9)
         "level" => match (a, b) {
             (Point, Point | Plane) => CKind::Level,
             _ => return None,

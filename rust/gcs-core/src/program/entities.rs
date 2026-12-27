@@ -1728,8 +1728,7 @@ pub(super) fn stated_in_frames(
         let Arg::Ent(p) = c.args[1] else { continue };
         let at = match c.kind {
             CKind::Level => Some(0.0),
-            _ => super::regions::settled_number(&c.args[3], sk)
-                .map(|d| c.side().unwrap_or(1.0) * d),
+            _ => super::regions::settled_number(&c.args[3], sk),
         };
         if let Some(at) = at.filter(|_| loose.contains(&p.i())) {
             // of two that disagree neither is met: the first said

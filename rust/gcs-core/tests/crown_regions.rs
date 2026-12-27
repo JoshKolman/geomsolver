@@ -206,7 +206,7 @@ blade := solid(tooth)
 ";
 
 /// The land: its inner end inward of its outer end, by at least a hundredth of the module.
-const LAND: &str = "eb distance(>= 0.01mm, along: left) ea\n";
+const LAND: &str = "eb distance(<= -0.01mm, along: u) ea\n";
 
 /// **A region's tip land is a bound between the land's ends** (#209; `docs/fillets`, finding 9):
 /// a region draws no tip line for `length(>= …) tip` to stand on, so its section says the land

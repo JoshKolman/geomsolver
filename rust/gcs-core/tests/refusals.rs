@@ -318,14 +318,14 @@ fix((0, 0)) a
     // `along` takes a direction word or a reference, so a name that is neither is the word
     // misspelt: said once, with the words
     let (_, d) = read(&format!("{PAIR}a distance(40, along: z) b\n"));
-    let want = "E040: `along` is a direction — `u`, `v`, `n`, `right`, `left`, `up` or `down`, an \
-                axis or a line — not `z`";
+    let want = "E040: `along` is a direction — `u`, `v` or `n`, an axis or a line — not `z`";
     assert_eq!(d, vec![want.to_string()]);
     assert!(read(&format!("{PAIR}a distance(40, along: u) b\n")).1.is_empty());
     // and `x`, a word no longer (#268), is said as what it became: the view's `u`
     let (_, d) = read(&format!("{PAIR}a distance(40, along: x) b\n"));
     let want = "E040: `x` is no longer a direction word: a view's own directions are `u` and `v`, \
-                as a plane's are, and `right`, `left`, `up` and `down` say the sign — write `u`";
+                as a plane's are, and which way along one is the number's sign — write \
+                `distance(40, along: u)`";
     assert_eq!(d, vec![want.to_string()]);
 
     // a word outside the slot's own set: `banana` used to mean `end`, because nothing checked
@@ -423,7 +423,7 @@ use std
 component Off(o: point, ax: line, d: Length, s: Side) {
 p := point hint((o.x, o.y + 20mm))
 p distance(d, side: s) ax
-p level(right) o
+p level(u) o
 }
 in std.front {
 a := point
@@ -453,7 +453,7 @@ fix((40, 0)) b
 /// The run, the rise and the angle keep their signs — there the sign is arithmetic, and a
 /// component computes it — but each gains the word that says the same thing in the open.
 #[test]
-fn a_direction_and_a_sense_are_words() {
+fn a_run_and_a_turn_are_signed() {
     const PAIR: &str = "\
 unit mm
 use std
@@ -470,13 +470,26 @@ fix((0, 0)) a
         assert!(solve(&mut sk, SolveOpts::default()).success);
         sk.point_xy(1)
     };
-    assert!((at(&format!("{PAIR}a distance(60, along: left) b\n")).0 + 60.0).abs() < 1e-6);
-    assert!((at(&format!("{PAIR}a distance(60, along: right) b\n")).0 - 60.0).abs() < 1e-6);
-    assert!((at(&format!("{PAIR}a distance(60, along: down) b\n")).1 + 60.0).abs() < 1e-6);
-    // `along: u`, the view's own axis with no sense said, is signed from the first point
     assert!((at(&format!("{PAIR}a distance(-60, along: u) b\n")).0 + 60.0).abs() < 1e-6);
+    assert!((at(&format!("{PAIR}a distance(60, along: u) b\n")).0 - 60.0).abs() < 1e-6);
+    assert!((at(&format!("{PAIR}a distance(-60, along: v) b\n")).1 + 60.0).abs() < 1e-6);
+    // a name of the document's own is a direction whatever it is called
+    assert!((at(&format!("{PAIR}left := axis\nfix(dir == (1, 0, 0), origin == (0, 0, 0)) left\n\
+                          a distance(60, along: left) b\n")).0 - 60.0).abs() < 1e-6);
+    // a word that said the sign again is refused, with the statement to write (#76)
+    for (said, write) in [
+        ("a distance(60, along: right) b", "`distance(60, along: u)`"),
+        ("a distance(-5, along: left) b", "`distance(5, along: u)`"),
+        ("a distance(7, along: down) b", "`distance(-7, along: v)`"),
+        ("a level(up) b", "`level(v)`"),
+        ("line(a, b) angle(30, sense: cw) line(a, std.origin)", "`angle(-30)`"),
+        ("line(a, b) angle(30, sense: cw, about: std.y) line(a, std.origin)", "`angle(-30, about: std.y)`"),
+    ] {
+        let (_, d) = read(&format!("{PAIR}{said}\n"));
+        assert!(d.len() == 1 && d[0].starts_with("E040") && d[0].contains(write), "{said}: {d:?}");
+    }
 
-    // and an angle: `sense: cw` is the minus, and the drawing shows what the statement makes
+    // and an angle, the drawing showing what the statement says
     let lines = "\
 unit mm
 use std
@@ -490,7 +503,7 @@ fix((0, 0)) o
 fix((10, 0)) p
 }
 ";
-    let (e, d) = read(&format!("{lines}l1 angle(30, sense: cw) l2\n"));
+    let (e, d) = read(&format!("{lines}l1 angle(-30) l2\n"));
     assert!(d.is_empty(), "{d:?}");
     let mut sk = e.sketch;
     assert!(solve(&mut sk, SolveOpts::default()).success);
@@ -521,7 +534,7 @@ fix((0, 30)) q
 }
 param k: Length
 in std.front {
-a distance(k, along: up) q
+a distance(k, along: v) q
 }
 ";
     let at = |src: &str, name: &str| {
@@ -542,7 +555,7 @@ a distance(k, along: up) q
         "p := point hint(({y}, 5))\na distance({d}, along: {w}) p\n",
     ];
     for (k, case) in cases.iter().enumerate() {
-        let words = if k == 2 { ["left", "right"] } else { ["right", "left"] };
+        let words = if k == 2 { &["u"][..] } else { &["right", "left"] };
         for w in words {
             let place = |d: &str, y: i32| {
                 let src = case.replace("{y}", &y.to_string()).replace("{d}", d).replace("{w}", w);
@@ -579,7 +592,7 @@ in std.front {
 l1 angle(t) l3
 }
 ";
-    let (x, y) = at(&format!("{lines}l1 angle(t, sense: cw) l2\n"), "q");
+    let (x, y) = at(&format!("{lines}l1 angle(-t) l2\n"), "q");
     assert!(y < 0.0 && (y.atan2(x).to_degrees() + 30.0).abs() < 1e-6, "({x}, {y})");
 }
 
@@ -595,7 +608,7 @@ fn a_word_across_views_with_no_meaning_in_space_is_refused() {
         ("a horizontal b", "E062", "no meaning in space"),
         ("a vertical b", "E062", "no meaning in space"),
         ("a distance(4, along: v) b", "E062", "no meaning in space"),
-        ("la angle(30, sense: cw) lb", "E040", "unsigned"),
+        ("la angle(-30) lb", "E040", "unsigned"),
         ("la distance(3, side: right) lb", "E040", "no sides"),
     ] {
         let (_, d) = read(&format!("{views}{stmt}\n"));
@@ -621,8 +634,8 @@ fn a_refusal_over_another_views_origin_names_this_views() {
                  `std.top.origin`";
     let body = |row: &str| format!("use std\ncomponent C() {{\n  in std.top {{\n    sw := point \
         hint((1, 1))\n    {row}\n  }}\n}}\n");
-    let (coincident, across) = ("sw coincident std.origin", "std.origin distance(0, along: right) sw\n\
-        std.top.origin distance(0, along: up) sw");
+    let (coincident, across) = ("sw coincident std.origin", "std.origin distance(0, along: u) sw\n\
+        std.top.origin distance(0, along: v) sw");
     for (src, code, said) in [
         (body(coincident) + "c := C()\n", "E109", meant.to_string()),
         (body(across) + "c := C()\n", "E062", meant.replace("`sw`", "`c.sw`")),
@@ -634,7 +647,7 @@ fn a_refusal_over_another_views_origin_names_this_views() {
         assert!(d.iter().all(|m| m.starts_with('W')), "{src}{d:?}");
     }
     let (_, d) = read("use std\nin std.front {\n  a := point\n}\nin std.top {\n  b := point\n}\n\
-        a distance(0, along: right) b\n");
+        a distance(0, along: u) b\n");
     assert!(d.iter().any(|m| m.starts_with("E062") && !m.contains("origin")), "{d:?}");
 }
 

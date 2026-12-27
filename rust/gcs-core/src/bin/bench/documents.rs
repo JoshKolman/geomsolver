@@ -169,7 +169,7 @@ param t: Angle over (0deg, 360deg)
 in std.front {{
   o := fix((0, 0)) point
   q := point hint((40, 0))
-  o level(up) q
+  o level(v) q
   {width}
 ")
 }

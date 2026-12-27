@@ -110,7 +110,7 @@ pub enum CKind {
     Ordinate,
     /// **Two points level along a direction**: the ordinate's zero, `(q − p)·t̂ = 0`, so a
     /// relation with no number and no callout (`a level(t) b`).  `a horizontal b` is `a
-    /// level(up) b`.  The same slots and kernels as `Ordinate`, at no distance.
+    /// level(v) b`.  The same slots and kernels as `Ordinate`, at no distance.
     Level,
     /// A point on a curve written in the language.  The same shape as `PointOnSpline` — two
     /// residuals against one owned parameter, so the net one equation "a point lies on a curve"
@@ -1051,11 +1051,8 @@ impl CKind {
             // square either way round, or — with `sense:` — the second a quarter turn from the
             // first the way it names, as `angle` reads one (#497)
             CKind::Perpendicular => &[("l1", S::Line), ("l2", S::Line), ("sense", S::Str)],
-            // directed as it always was, counter-clockwise positive from `l1`'s direction; the
-            // `sense` word is how a drawing says clockwise without writing a minus (§9.4)
-            CKind::Angle => {
-                &[("l1", S::Line), ("l2", S::Line), ("theta", S::Angle), ("sense", S::Str)]
-            }
+            // directed, counter-clockwise positive from `l1`'s direction (§9.4)
+            CKind::Angle => &[("l1", S::Line), ("l2", S::Line), ("theta", S::Angle)],
             // the second pair stands in the parentheses, as `symmetry`'s line does; `sense: cw`
             // says it turns the other way (§9.4)
             CKind::EqualAngle => &[
@@ -1233,7 +1230,6 @@ impl CKind {
                 ("l2", S::Direction),
                 ("about", S::Direction),
                 ("theta", S::Angle),
-                ("sense", S::Str),
             ],
             CKind::PerpendicularAbout => &[
                 ("l1", S::Direction),
@@ -1554,18 +1550,17 @@ impl CKind {
         Some(match (self, i) {
             (CKind::TangentArcLine | CKind::TangentArcsAt, 2) => &["start", "end"][..],
             (CKind::TangentLineCircleAt | CKind::RunsOn | CKind::RunsOn3, 2) => &["p1", "p2"][..],
-            // the directions of `side_words`, and — for the run and the rise — the *axis* word
-            // beside them, which says no sense: `along: u` is measured along the view's `u`,
+            // the directions of `side_words`, and — for the run and the rise — the *axis* word,
+            // which says no sense: `along: u` is measured along the view's `u`,
             // signed from the first point to the second (§9.2).  `every_direction_is_a_word`
             // holds the two tables together.
             (CKind::PointLineDistance, 3) | (CKind::ParallelDistance, 3) => &["left", "right"][..],
             (CKind::TangentLineCircle | CKind::TangentLineCircle3, 2) => &["left", "right"][..],
             (CKind::Ordinate, 4) | (CKind::Level, 3) => &ALONG_WORDS[..],
-            (CKind::Angle, 3) => &["ccw", "cw"][..],
             (CKind::EqualAngle, 4) => &["ccw", "cw"][..],
             (CKind::Perpendicular, 2) => &["ccw", "cw"][..],
             // which way round the axis the turn is read (#558)
-            (CKind::AngleAbout, 4) | (CKind::PerpendicularAbout, 3) => &["ccw", "cw"][..],
+            (CKind::PerpendicularAbout, 3) => &["ccw", "cw"][..],
             // which way the second direction runs along the first (#535)
             (CKind::Parallel | CKind::Parallel3 | CKind::LineOnAxis | CKind::AxisCoincident, 2) => {
                 &["same", "opposite"][..]
@@ -1609,12 +1604,10 @@ impl CKind {
     ///
     /// One table for the two questions a reader and a kernel ask of the same word: which words a
     /// slot takes, and what each of them *means*.  `left` is +1 of a line, because the signed
-    /// distance is positive to the left of `p1 → p2`; `left` is −1 along the page, because the
-    /// run is measured from the first point to the second.  The two are opposite numbers and the
-    /// same English, which is exactly why the word is what a document writes and the sign is what
-    /// the kernel gets.  A word not in the table — `x`, `y`, or the empty word an omitted
-    /// selector holds — names *no* direction: the number is a magnitude, both ways are solutions,
-    /// and the seed picks.
+    /// distance is positive to the left of `p1 → p2`; a run, a rise and
+    /// a directed angle have no word, their number being signed (#76).  The empty word an omitted
+    /// selector holds names *no* side: the number is a magnitude, both ways are solutions, and the
+    /// seed picks.
     pub fn side_words(self) -> Option<(usize, &'static [(&'static str, f64)])> {
         Some(match self {
             CKind::PointLineDistance | CKind::ParallelDistance => {
@@ -1624,18 +1617,11 @@ impl CKind {
             CKind::TangentLineCircle | CKind::TangentLineCircle3 => {
                 (2, &[("left", 1.0), ("right", -1.0)][..])
             }
-            // the page's two axes either way: the run measured `left` is the run turned round.  A
-            // level's direction has no sense, so it has no side either
-            CKind::Ordinate => {
-                (4, &[("right", 1.0), ("left", -1.0), ("up", 1.0), ("down", -1.0)][..])
-            }
-            CKind::Angle => (3, &[("ccw", 1.0), ("cw", -1.0)][..]),
             // the second pair turns the way the first does, or — `cw` — the other way round
             CKind::EqualAngle => (4, &[("ccw", 1.0), ("cw", -1.0)][..]),
             // the quarter turn from the first line to the second, either way (#497)
             CKind::Perpendicular => (2, &[("ccw", 1.0), ("cw", -1.0)][..]),
             // and about an axis, by the right-hand rule (#558)
-            CKind::AngleAbout => (4, &[("ccw", 1.0), ("cw", -1.0)][..]),
             CKind::PerpendicularAbout => (3, &[("ccw", 1.0), ("cw", -1.0)][..]),
             // the second direction run along the first, or turned round (#535)
             CKind::Parallel | CKind::Parallel3 | CKind::LineOnAxis | CKind::AxisCoincident => {

@@ -423,8 +423,6 @@ d := point hint(bearing: 90deg, at: k)
         ("r := point hint(bearing: 30)\n", "needs `at:`"),
         ("s := point hint(at: (3, 4))\n", "a point's own is `hint((x, y))`"),
         ("a := point hint((0, 0))\nq := point hint(at: a, at: a)\n", "written twice"),
-        ("a := point hint((0, 0))\nq := point hint at a\n", "a place is keyed now"),
-        ("a := point hint((0, 0))\nq := point hint at a bearing (30)\n", "a place is keyed now"),
     ] {
         let (_, errs) = parse(src);
         assert!(

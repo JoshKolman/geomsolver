@@ -130,7 +130,7 @@ fn a_built_in_word_is_read_off_the_tables_that_settle_it() {
     // a level's direction stands bare in its parentheses
     let lv = slot(&entry("level"), "along").clone();
     assert_eq!(lv.role, Role::Arg);
-    assert!(lv.words.contains(&"up".to_string()));
+    assert!(lv.words.contains(&"v".to_string()));
     // a tangency at a point named, or at an end by its word
     let at = slot(&entry("tangent"), "at").clone();
     assert!(at.kinds.contains(&"point".to_string()) && at.words.contains(&"start".to_string()));
@@ -140,7 +140,7 @@ fn a_built_in_word_is_read_off_the_tables_that_settle_it() {
 }
 
 /// A word a module defines takes what its body hands its operands and parameters to: `b
-/// right_of(d) a` is `a distance(d, along: right) b` and `a level(up) b`, so both are points and
+/// right_of(d) a` is `a distance(d, along: u) b` and `a level(v) b`, so both are points and
 /// `d` a length.
 #[test]
 fn a_module_word_takes_what_its_body_gives() {
@@ -174,7 +174,7 @@ fn a_statement_is_written_as_a_person_writes_it() {
         ("distance", &[("p", "p"), ("q", "q"), ("value", "80")], None, "p distance(80) q"),
         ("distance", &[("p", "p"), ("q", "l"), ("value", "5"), ("side", "left")], None,
          "p distance(5, side: left) l"),
-        ("level", &[("p", "p"), ("q", "q"), ("along", "up")], None, "p level(up) q"),
+        ("level", &[("p", "p"), ("q", "q"), ("along", "v")], None, "p level(v) q"),
         ("coincident", &[("p", "p"), ("q", "l"), ("t", "0.25")], None, "p coincident(t == 0.25) l"),
         ("symmetry", &[("p", "p"), ("q", "q"), ("line", "g")], None, "p symmetry(g) q"),
         ("angle", &[("l1", "l"), ("l2", "m"), ("l3", "n"), ("l4", "o")], None, "l angle(n, o) m"),

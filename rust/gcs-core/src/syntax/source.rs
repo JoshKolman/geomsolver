@@ -63,7 +63,7 @@ pub struct Program {
     /// name resolves to is the host's business (`modules::link`): the core takes text and has
     /// no filesystem.
     pub uses: Vec<Use>,
-    /// The relation words defined at the top of a file (`a horizontal b := a level(up) b`, §9.9):
+    /// The relation words defined at the top of a file (`a horizontal b := a level(v) b`, §9.9):
     /// the document's own, then each module's once `modules::link` has run, each saying which
     /// file it was written in.
     pub words: Vec<WordDef>,

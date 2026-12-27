@@ -102,8 +102,8 @@ in std.front {
   a := fix((0, 0)) point
   c := fix((40, 0)) point
   b := point hint((20, -15))
-  a distance(20, along: right) b
-  a distance(15, along: down) b
+  a distance(20, along: u) b
+  a distance(-15, along: v) b
   ccw(a, c, b)
 }
 `), worker = new Held();

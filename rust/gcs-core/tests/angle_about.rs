@@ -41,7 +41,7 @@ fn in_a_plane_about_its_normal_is_the_planes_angle() {
         c distance(10) d\n}}\nab {said} cd\n");
     for (plain, about) in [
         ("angle(40deg)", "angle(40deg, about: std.front.normal)"),
-        ("angle(40deg, sense: cw)", "angle(40deg, sense: cw, about: std.front.normal)"),
+        ("angle(-40deg)", "angle(-40deg, about: std.front.normal)"),
         ("perpendicular(sense: ccw)", "perpendicular(sense: ccw, about: std.front.normal)"),
         ("perpendicular(sense: cw)", "perpendicular(sense: cw, about: std.front.normal)"),
     ] {
@@ -57,7 +57,7 @@ fn in_a_plane_about_its_normal_is_the_planes_angle() {
 /// solve lands on the turn said — where the unsigned angle's other root is no root of it.
 #[test]
 fn a_turn_about_an_axis_has_one_root() {
-    for (said, want) in [("angle(30deg, about: z)", 30.0), ("angle(30deg, sense: cw, about: z)", -30.0),
+    for (said, want) in [("angle(30deg, about: z)", 30.0), ("angle(-30deg, about: z)", -30.0),
                          ("angle(150deg, about: z)", 150.0),
                          ("perpendicular(sense: ccw, about: z)", 90.0),
                          ("perpendicular(sense: cw, about: z)", -90.0)] {
@@ -164,12 +164,12 @@ fn a_turn_about_an_axis_is_refused_where_it_says_nothing() {
 #[test]
 fn a_turn_about_an_axis_prints_back_as_written() {
     use gcs_core::program::to_program;
-    let src = held("n angle(30deg, sense: cw, about: z) x");
+    let src = held("n angle(-30deg, about: z) x");
     let e = read(&src);
     let mut sk = solved(&e);
     let mut lifted = to_program(&e.sketch);
     let text = gcs_core::syntax::render_flat(&mut lifted).unwrap().to_string();
-    assert!(text.contains("angle(30deg, sense: cw, about: "), "{text}");
+    assert!(text.contains("angle(-30deg, about: "), "{text}");
     let back = solved(&read(&text));
     let x = |sk: &Sketch| unit(dir(sk, ent(&e, "x").i()));
     assert!(norm(sub(x(&sk), x(&back))) < 1e-9, "{text}");
