@@ -939,3 +939,34 @@ fn a_stated_hundredth_of_a_millimetre_stops_no_step() {
     let (sk, _) = solved(&doc("", &body));
     assert!((of(&sk, "L") - 20.0).abs() < 1e-6, "{}", of(&sk, "L"));
 }
+
+/// `n` points drawn 400 mm out whose distances from one middle all read `s`, hinted 10 mm.
+fn a_ring_far_out(n: usize) -> Sketch {
+    let mut body = String::from("\
+  o := point hint((0, 0))
+  fix((0, 0)) o
+");
+    for i in 0..n {
+        let turn = std::f64::consts::TAU * i as f64 / n as f64 + 0.3;
+        body += &format!("  p{i} := point hint(({:.3}, {:.3}))\n  o distance(s + {:.2}mm) p{i}\n",
+                         400.0 * turn.cos(), 400.0 * turn.sin(), 0.01 * i as f64);
+    }
+    body += "  l0 := line(o, p0)\n  length(<= 20mm) l0\n  p1 distance(>= 4) p0\n  \
+             o distance(>= 5) p0\n  p0 distance(<= L) p1";
+    drawn(&doc("param s: Length hint(10mm)", &body).replace("L: Length hint(30)", "L: Length hint(5)"))
+}
+
+/// **A drawing too wide to be tried again answers as before** (#904 A2, `DENSE_BACK`): forty points
+/// are brought in from their hints and `L` lowered; three hundred and twenty, more unknowns than a
+/// step may read densely, end where the first solve does, the bound broken and no least found.
+#[test]
+fn a_part_too_wide_is_not_held_at_its_hints() {
+    let mut sk = a_ring_far_out(40);
+    let r = solve(&mut sk, SolveOpts::default());
+    assert!(r.success, "{}", r.message);
+    assert!((of(&sk, "L") - 4.0).abs() < 1e-6, "{}", of(&sk, "L"));
+    let mut sk = a_ring_far_out(320);
+    let r = solve(&mut sk, SolveOpts::default());
+    assert!(!r.success, "{:?}", sk.leasts);
+    assert_eq!(r.status, gcs_core::solve::BOUND_BROKEN);
+}
