@@ -705,7 +705,10 @@ fn closed_onto(r: &Reading, d: f64) -> Option<Vec<Cond>> {
 /// down for one stood on at the start, 0.03 farther (#1771: a ball of 4.25 in a bend of 5, its
 /// centres round an arc of 0.75).  The part taken only falls, to what the last two steps say lands:
 /// grown back where the set is flat, up to a join past which it curves tightly, the steps swung at
-/// the join for good (#1771: a ball of 0.95 of the bend's radius).
+/// the join for good (#1771: a ball of 0.95 of the bend's radius).  Steps taken in part may be many
+/// where the set curves tightly, and are let run while they shorten; where `STALLED` of them have
+/// not halved the shortest, they wander and are ended (a field read about a round refused asks tens
+/// of thousands of these, and most settle nowhere).
 ///
 /// `under` more than nothing, only whether a point is that near is asked: the steps stop at the
 /// first point they stand on that keeps every condition and is less than `under` from `p` — but where
@@ -722,9 +725,11 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
     let (mut last, mut halved) = (start, 0);
     // how much of each step is taken, and the last step whole
     let (mut pace, mut stride) = (1.0, [0.0; 3]);
+    // the step that last halved the shortest before it: how long, and which
+    let mut shortest = (f64::INFINITY, 0);
     let mut cuts: std::collections::VecDeque<(V, f64, bool)> = std::collections::VecDeque::new();
     for k in 0..STEPS[1] {
-        if k >= STEPS[0] && pace == 1.0 {
+        if k >= STEPS[0] && pace == 1.0 || pace < 1.0 && k > shortest.1 + STALLED {
             break;
         }
         rows.clear();
@@ -787,6 +792,9 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
             pace = (pace / (1.0 - left)).max(0.5 * pace).max(SLOWEST);
         }
         stride = way;
+        if step < 0.5 * shortest.0 {
+            shortest = (step, k);
+        }
         // (taken in part they close on it by a part each, and stop within what is kept)
         let settled = step <= if pace == 1.0 { tol } else { kept };
         x = if settled || pace == 1.0 { y } else { add(on, scale(way, pace)) };
@@ -809,6 +817,9 @@ const CUTS: usize = 24;
 
 /// The most steps `nearest` takes: each whole, and in part.
 const STEPS: [usize; 2] = [80, 640];
+
+/// How many steps taken in part may pass, none half the shortest before them, till they are ended.
+const STALLED: usize = 40;
 
 /// The least part of a step `nearest` takes: the part that lands is the radius of the set over that
 /// and how far the point is off it.

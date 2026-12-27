@@ -792,9 +792,11 @@ farther than the nearest: a ball of 4.25 rolled in a bend of 5, its centres roun
 its round refused though built right. The part taken is what the last two steps say lands (one of
 which `p` was taken and that left `-q` of itself lands at `p / (1 + q)`), never less than half the
 last part, and never more again: grown back over a flat stretch of the set, the steps swung for good
-at the join where it curves (a ball of 0.95 of the bend's radius). Asked only whether a centre is near enough, a search that
-swings settles before it answers, its first point on the set being only near the nearest
-(`the_field_reads_the_nearest_centre_between_two_rounds`).
+at the join where it curves (a ball of 0.95 of the bend's radius). Steps taken in part run on while
+they shorten, and are ended where forty have not halved the shortest (`STALLED`): run to their
+limit, those that settle nowhere made a refused round's body six times as long to mesh. Asked only
+whether a centre is near enough, a search that swings settles before it answers, its first point on
+the set being only near the nearest (`the_field_reads_the_nearest_centre_between_two_rounds`).
 `pressed_sheet::a_gusset_as_round_at_its_foot_as_it_claims_is_built` is the gate.
 **Where every condition is convex and the steps have not settled in four, each step's
 inequalities are kept as cuts beside the next's** (`conditions::nearest`, the latest 24): a convex
