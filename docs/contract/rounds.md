@@ -522,7 +522,11 @@ footprint crosses the seam other than twice; beside a seam along a straight edge
 line along the edge turns about (#962), past that face (a chain of more than one face into it),
 from a face no plane, beside or into a face neither a plane, a cylinder, a cone nor a sphere, or
 where its run ends on a curved face. The gate holds every one to the
-field as ever. `tests/composed_rounds.rs` is the gate (each against a closed form or a quadrature
+field as ever. **A fill whose edge ends where one side stands out over the other** — a boss stood on
+the far face, its foot out past the seam into the rim's round, its underside hanging clear of it — has
+nothing to end on: the gap closes to nothing at the edge's end. Where no construction of it stands,
+that is what its refusal says, the faces named (`BodyFaces::hangs_over`, `lowering::hung_over`;
+`composed_rounds::a_foot_hanging_over_a_round_is_refused_by_name`). `tests/composed_rounds.rs` is the gate (each against a closed form or a quadrature
 of the set's own words: `spill.sv` at every boss radius from 21 to 21.7, chamfered and rounded, to
 1e-6, and its volume to the field's mesh within the mesh's own stand-off; the straight, coaxial and
 three-face chains to 1e-9; the traced flat to 1e-8 and the traced round to 1e-6; two bosses up
