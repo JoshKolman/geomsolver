@@ -2024,26 +2024,12 @@ impl<'a> Carried<'a> {
         let turn = match *carry { Carry::Line {..} => (Iv::point(0.),Iv::point(1.)),Carry::Screw {angle,..} => (v*Iv::point(angle)).sin_cos() };
         Carried {carry,v,turn}
     }
-    /// Its turn's sine and cosine.
-    pub(crate) fn turn(&self) -> (Iv,Iv) { self.turn }
-    /// The carry read at `v`, its turn's sine and cosine read before.
-    pub(crate) fn turned(carry: &'a Carry,v: Iv,turn: (Iv,Iv)) -> Carried<'a> { Carried {carry,v,turn} }
     /// `p` carried to `v`.
     pub(crate) fn at(&self,p: I3) -> I3 {
         match *self.carry {
             Carry::Line {delta} => add3(p,scale3(c3(delta),self.v)),
             Carry::Screw {center,axis,advance,..} =>
                 add3(add3(c3(center),turn3(axis,self.turn,sub3(p,c3(center)))),scale3(c3(axis),self.v*Iv::point(advance))),
-        }
-    }
-    /// `p` carried back from `v`: the place `at` carries to it.
-    pub(crate) fn back(&self,p: V) -> I3 {
-        match *self.carry {
-            Carry::Line {delta} => sub3(c3(p),scale3(c3(delta),self.v)),
-            Carry::Screw {center,axis,advance,..} => {
-                let from = sub3(sub3(c3(p),c3(center)),scale3(c3(axis),self.v*Iv::point(advance)));
-                add3(c3(center),turn3(axis,(-self.turn.0,self.turn.1),from))
-            }
         }
     }
     /// A direction carried to `v` (turned, never moved).
@@ -2056,6 +2042,55 @@ impl<'a> Carried<'a> {
                 add3(scale3(cross3(c3(axis),sub3(q,c3(center))),Iv::point(angle)),scale3(c3(axis),Iv::point(advance))),
         }
     }
+}
+
+/// The sine and cosine of a carry's turn at the middle of the stretch `v` (`carried_back`).
+pub fn middle_turn(carry: &Carry,[a,b]: [f64;2]) -> (f64,f64) {
+    use crate::util::fmath::Det;
+    match *carry { Carry::Line {..} => (0.,1.),Carry::Screw {angle,..} => (0.5*(a+b)*angle).dsin_cos() }
+}
+
+/// **`p` carried back over the stretch `[a, b]` of a carry, boxed**: the places the carry takes to it.
+/// `(s, c)` is its turn at the stretch's middle (`middle_turn`). Turned `δ` either side of its place
+/// `w` there about the axis `k`, `p` stands off it by `−sin δ (k × w) − (1 − cos δ) w⊥`: so its box is
+/// that place's, grown both ways by what it turns and runs along the axis, and by `min(η²/2, 2)` of `w⊥`
+/// one way, `η` the most it turns. Floats, and a margin no rounding of them passes: a
+/// search reads some hundreds of these a point (`Blend::near`), and by intervals' turns they took three
+/// parts in four of it.
+pub fn carried_back(carry: &Carry,[a,b]: [f64;2],(s,c): (f64,f64),p: V) -> [[f64;2];3] {
+    use crate::util::space::{cross,dot,sub};
+    let (m,h) = (0.5*(a+b),0.5*(b-a).abs());
+    let size = |v: V| v[0].abs()+v[1].abs()+v[2].abs();
+    match *carry {
+        Carry::Line {delta} => {
+            let e = 16.*f64::EPSILON*(size(p)+size(delta)*(m.abs()+h));
+            std::array::from_fn(|k| { let (x,r) = (p[k]-delta[k]*m,delta[k].abs()*h+e); [x-r,x+r] })
+        }
+        Carry::Screw {center,axis,angle,advance} => {
+            let from = sub(p,center);
+            let along = dot(axis,from);
+            let (kf,flat): (V,V) = (cross(axis,from),std::array::from_fn(|k| from[k]-axis[k]*along));
+            // its place at the middle, off the axis, and the way it turns there
+            let w: V = std::array::from_fn(|k| c*flat[k]-s*kf[k]);
+            let kw: V = std::array::from_fn(|k| c*kf[k]+s*flat[k]);
+            let eta = angle.abs()*h;
+            let (sine,versine) = (eta.min(1.),(0.5*eta*eta).min(2.));
+            let e = 64.*f64::EPSILON*(1.+angle.abs())*(size(p)+size(center)+advance.abs()*(1.+m.abs()+h));
+            std::array::from_fn(|k| {
+                let x = center[k]+axis[k]*(along-advance*m)+w[k];
+                // (turned and run along together, less the cube the sine falls short of its angle by; or
+                // each alone, where it turns far)
+                let both = (angle*kw[k]+advance*axis[k]).abs()*h+kw[k].abs()*eta*eta*eta/6.;
+                let (r,bow) = (both.min(kw[k].abs()*sine+(axis[k]*advance).abs()*h)+e,-w[k]*versine);
+                [x+bow.min(0.)-r,x+bow.max(0.)+r]
+            })
+        }
+    }
+}
+
+/// How far apart a box and such a one are, zero where they meet.
+pub(crate) fn apart(a: &I3,b: &[[f64;2];3]) -> f64 {
+    (0..3).map(|k| (a[k].lo()-b[k][1]).max(b[k][0]-a[k].hi()).max(0.).powi(2)).sum::<f64>().sqrt()*(1.-1e-12)
 }
 
 /// A point of the conic `o + a cos θ x + b sin θ y` in `f` over `θ`, and its rate, enclosed (a

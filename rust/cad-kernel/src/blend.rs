@@ -9,8 +9,7 @@ use crate::affine::Affine;
 use crate::enclose::{Enclosed,Patch};
 use crate::geom::*;
 use crate::geom::{hull,newton,screwed_over};
-use crate::enclose::Carried;
-use crate::nearest::{cut,gap,nearest,Named,Part,Shape,Tiles};
+use crate::nearest::{cut,nearest,Named,Part,Shape,Tiles};
 
 /// A swept section's face between one of its edges and that edge's image in the section it is
 /// carried to (`build::ruled`): `S(u, v) = carry_v((1 − v) A(a₀ + u Δa) + v B(b₀ + u Δb))`, each
@@ -66,11 +65,11 @@ impl Arcs {
 }
 
 /// A stretch of a patch's `v`, one of the halves of the halves of the whole, and what a search keeps by
-/// it (`Blend::near`): its turn's sine and cosine, its halves, and its part over each of the
+/// it (`Blend::near`): its turn's sine and cosine at its middle, its halves, and its part over each of the
 /// section's cells.
 #[derive(Default)]
 struct Stretch {
-    turn: crate::util::kept::Kept<(crate::util::interval::Iv,crate::util::interval::Iv)>,
+    turn: crate::util::kept::Kept<(f64,f64)>,
     halves: crate::util::kept::Kept<Box<[Stretch;2]>>,
     parts: crate::util::kept::Kept<Vec<crate::util::kept::Kept<Box<Part<2>>>>>,
 }
@@ -931,15 +930,16 @@ impl ScrewedLine {
 /// `−2 sin²`), so the curve runs through that point as smoothly as anywhere.
 #[derive(Clone,Debug,PartialEq)]
 pub struct SheetCut { pub blend: Arc<Blend>,pub n: V,pub h: f64,pub held: Vec<f64>,line: ScrewedLine,speed: f64,
-    /// Its parts a search of its nearest point begins from (`SheetCut::inverse`).
-    tiles: crate::util::kept::Kept<Tiles<1>> }
+    /// Its parts a search of its nearest point begins from (`SheetCut::inverse`), and those of the
+    /// first stretch of it one is asked over, an edge's (`inverse_over`).
+    tiles: crate::util::kept::Kept<Tiles<1>>,stretch: crate::util::kept::Kept<([f64;2],Tiles<1>)> }
 
 impl SheetCut {
     /// The cut of `blend`'s sheet by the plane `n·x = h`, holding the rulings at `held`; `None`
     /// where the sheet is no screwed line's.
     pub fn new(blend: Arc<Blend>,n: V,h: f64,held: Vec<f64>) -> Option<SheetCut> {
         let line = blend.screwed_line()?;
-        let mut cut = SheetCut {blend,n,h,held,line,speed:0.,tiles:Default::default()};
+        let mut cut = SheetCut {blend,n,h,held,line,speed:0.,tiles:Default::default(),stretch:Default::default()};
         cut.speed = cut.patch_speed();
         Some(cut)
     }
@@ -1033,12 +1033,18 @@ impl SheetCut {
     }
     /// The curve moved by `m`.
     pub(crate) fn moved(&self,m: &Rigid) -> SheetCut { self.on(self.blend.moved(m),m) }
+    /// Its point nearest `p` over `t`, begun from the nearer end, `tiles` that stretch's.
+    fn nearest_of(&self,[a,b]: [f64;2],p: V,tiles: &Tiles<1>) -> f64 {
+        let far = |t: f64| { let d = crate::util::space::distance(self.point(t),p); if d.is_finite() { d } else { f64::MAX } };
+        let (da,db) = (far(a),far(b));
+        nearest(self,p,if da <= db { ([a],da) } else { ([b],db) },tiles,self.blend.reach_kept()).at[0]
+    }
     /// The curve on its sheet's image `blend` under `m`: its plane and held rulings carried with it.
     fn on(&self,blend: Blend,m: &Rigid) -> SheetCut {
         let n = m.vector(self.n);
         let blend = Arc::new(blend);
         SheetCut {line:blend.screwed_line().expect("a screwed line moved is one"),blend,n,h:dot(n,m.point(scale(self.n,self.h))),held:self.held.clone(),
-            speed:self.speed,tiles:Default::default()}
+            speed:self.speed,tiles:Default::default(),stretch:Default::default()}
     }
 }
 
@@ -1181,11 +1187,13 @@ impl CurveDefinition for SheetCut {
     /// Newton's method from the sheet's own `v` at the point alone rested on another of the turns a
     /// cut runs through, or ran off where the cut does.
     fn inverse(&self,p: V) -> f64 {
-        let size = self.blend.reach_kept();
-        let tiles = self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],size));
-        let far = |t: f64| { let d = crate::util::space::distance(self.point(t),p); if d.is_finite() { d } else { f64::MAX } };
-        let (a,b) = (far(0.),far(1.));
-        nearest(self,p,if a <= b { ([0.],a) } else { ([1.],b) },tiles,size).at[0]
+        self.nearest_of([0.,1.],p,self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],self.blend.reach_kept())))
+    }
+    // (an edge's foot is asked for thousands of times over the one stretch, and a point whose whole
+    // cut's foot stands past it was read against the stretch enclosed anew each time)
+    fn inverse_over(&self,t: [f64;2],p: V) -> Option<f64> {
+        let (of,tiles) = self.stretch.get(|| (t,Tiles::of(self,vec![[t]],self.blend.reach_kept())));
+        (*of == t).then(|| self.nearest_of(t,p,tiles))
     }
     fn moved(&self,m: &Rigid) -> Curve { SheetCut::moved(self,m).curve() }
     fn reflected(&self,m: &Rigid) -> Result<Curve,crate::KernelError> {
@@ -1244,7 +1252,7 @@ impl Shape<2> for Blend {
         let cells = &self.sections().cells;
         let back = self.back(v,p);
         let from = cells.partition_point(|c| c.1[1] < u[0]);
-        cells[from..].iter().take_while(|c| c.1[0] <= u[1]).map(|c| gap(&crate::enclose::sub3(c.2,back),[0.;3])).fold(f64::INFINITY,f64::min)
+        cells[from..].iter().take_while(|c| c.1[0] <= u[1]).map(|c| crate::enclose::apart(&c.2,&back)).fold(f64::INFINITY,f64::min)
     }
     /// **The parts whose sections come near `p`, carried back over their stretches**: a box of a coil's
     /// patch is as long as the stretch it is carried, one of its section as wide as the section, so the
@@ -1253,7 +1261,6 @@ impl Shape<2> for Blend {
     /// no wider, or a 32nd of the section's size: a short section carried far nearly along itself is a
     /// strip its coarse boxes all slant across.
     fn near<'s>(&'s self,p: V,need: f64) -> Option<Vec<Named<'s,2>>> {
-        use crate::util::interval::Iv;
         let sections = self.sections();
         let far = match self.carry {
             Carry::Line {delta} => norm(delta),
@@ -1262,20 +1269,20 @@ impl Shape<2> for Blend {
         let room = 64.*f64::EPSILON*(norm(p)+need+far+self.reach_kept());
         let least = self.reach_kept()/32.;
         let wide = |x: &crate::enclose::I3| x.iter().map(|x| (x.hi()-x.lo()).powi(2)).sum::<f64>().sqrt();
+        let run = |x: &[[f64;2];3]| x.iter().map(|x| (x[1]-x[0]).powi(2)).sum::<f64>().sqrt();
         let back = |v: [f64;2],kept: Option<&Stretch>| {
-            let v = Iv::new(v[0],v[1]);
-            let read = || Carried::new(&self.carry,v).turn();
-            Carried::turned(&self.carry,v,kept.map_or_else(read,|s| *s.turn.get(read))).back(p)
+            let read = || crate::enclose::middle_turn(&self.carry,v);
+            crate::enclose::carried_back(&self.carry,v,kept.map_or_else(read,|s| *s.turn.get(read)),p)
         };
         let mut need = need;
         let mut out: Vec<Named<'s,2>> = Vec::new();
         let whole = self.kept.stretches.get(Stretch::default);
         let first = back([0.,1.],Some(whole));
-        let gapped = |b: &crate::enclose::I3,at: &crate::enclose::I3| gap(&crate::enclose::sub3(*b,*at),[0.;3]);
+        let gapped = crate::enclose::apart;
         let mut left = vec![(gapped(&sections.all(),&first),(sections.over.len(),0),[0.,1.],first,Some(whole))];
         while let Some((at,(row,i),v,from,kept)) = left.pop() {
             if at >= need { continue }
-            let (own,carried) = (wide(sections.of(row,i)),wide(&from));
+            let (own,carried) = (wide(sections.of(row,i)),run(&from));
             let c = 0.5*(v[0]+v[1]);
             let mut two = Vec::with_capacity(2);
             // (far off, no finer than its box can matter to how far that is)
@@ -1308,8 +1315,8 @@ impl Shape<2> for Blend {
 
 impl Blend {
     /// `p` carried back over the stretch `v`, boxed.
-    fn back(&self,v: [f64;2],p: V) -> crate::enclose::I3 {
-        Carried::new(&self.carry,crate::util::interval::Iv::new(v[0],v[1])).back(p)
+    fn back(&self,v: [f64;2],p: V) -> [[f64;2];3] {
+        crate::enclose::carried_back(&self.carry,v,crate::enclose::middle_turn(&self.carry,v),p)
     }
     /// The section's edges over the stretch `u`, where that is one of its cells or a half of a half of
     /// one, and there is room to keep it.

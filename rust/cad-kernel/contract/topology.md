@@ -83,7 +83,8 @@ other halved, to a billionth of the distance or 256 halvings, whichever is first
 need no search, and nor does a point whose nearest end is as near as the whole curve comes. An end
 nearer than the whole curve's foot says that foot is not its nearest, wherever it lies, and the
 stretch is searched: taken for the edge's nearest, such an end stood 12.17 off where the edge passes
-at 9.64 (`nearest_census::a_threads_cut_edge_is_read_at_its_nearest_point`). A traced
+at 9.64 (`nearest_census::a_threads_cut_edge_is_read_at_its_nearest_point`). Such a cut keeps what
+it encloses over the edge's own stretch and is searched over that alone (`SheetCut::inverse_over`). A traced
 curve's chords over the stretch are read in place of its enclosure, which is a proof through both its
 surfaces and too dear to ask at every point. Held to the end alone, half an ellipse, 6 by
 3 and its ends those of its longer axis, was read at 6.0008 from a point it passes at 3.1.

@@ -1557,6 +1557,7 @@ pub(crate) const FOOT_ROUNDING: f64 = 1e-9;
 /// own 6.0008 off, where it passes the point at 3.1.
 pub(crate) fn nearest_on(curve: &EdgeCurve,t: [f64;2],pole: V,p: V) -> (f64,f64) {
     let EdgeCurve::Curve(curve) = curve else { return (t[0],distance(p,pole)) };
+    if let Some(s) = match curve { Curve::Defined(d) => d.inverse_over(t,p),_ => None } { return (s,distance(p,curve.point(s))) }
     let mut s = curve.inverse(p);
     if let Some(period) = curve.period() {
         let mid = (t[0]+t[1])/2.;
