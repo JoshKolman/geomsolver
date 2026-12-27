@@ -429,6 +429,56 @@ pub fn ranged_texts(sk: &Sketch, map: &crate::program::SourceMap) -> Vec<String>
     }).collect()
 }
 
+/// **A spline through corners that runs against the line its end is held along** (§6.1 [0.111]), a
+/// line each end: `cable: arrives at p3 against socket (p3 to q3): …`.  Its end lies along the line,
+/// and the least bending says which way it runs there, whichever way the line was drawn; so this
+/// is a note of a drawing that is solved, and no fault of it.
+///
+/// Each such end is read off what the spline was made of (`flatten::through`): the line `#srun` or
+/// `#erun` from its corner, stated parallel to the one written.
+pub fn against_texts(sk: &Sketch, map: &crate::program::SourceMap) -> Vec<String> {
+    use crate::constraints::CKind;
+    let point = |p: usize| map.said(EntRef::point(p)).filter(|n| !n.contains('#'));
+    let mut out = Vec::new();
+    for i in 0..sk.splines.len() {
+        let spline = EntRef::new(EntKind::Spline, i);
+        let (Some(key), Some(said)) = (map.name_of(spline), map.said(spline)) else { continue };
+        let ctrl = &sk.splines[i].ctrl;
+        for (tag, first, last) in [("s", 0, 1), ("e", ctrl.len() - 2, ctrl.len() - 1)] {
+            let Some(run) = map.ent_named(&format!("{key}.#{tag}run")) else { continue };
+            let along = sk.constraints.iter()
+                .filter(|c| matches!(c.kind, CKind::Parallel | CKind::Parallel3))
+                .find_map(|c| match c.entities()[..] {
+                    [a, b, ..] if a == run => Some(b),
+                    _ => None,
+                });
+            let Some(along) = along else { continue };
+            let Ok(way) = crate::diagnose::analysis::direction(sk, along) else { continue };
+            let at = |k: usize| sk.world_point(ctrl[k] as usize);
+            let runs = crate::space::dot(crate::space::sub(at(last), at(first)), way);
+            if runs >= -1e-9 * sk.extent() {
+                continue;
+            }
+            let (does, corner) = match tag {
+                "s" => ("leaves", ctrl[first]),
+                _ => ("arrives at", ctrl[last]),
+            };
+            let corner = point(corner as usize)
+                .unwrap_or_else(|| if tag == "s" { "its start" } else { "its end" }.into());
+            let mut line = map.said(along).unwrap_or_else(|| "the line it is given".into());
+            if along.kind == EntKind::Line {
+                let l = &sk.lines[along.i()];
+                if let (Some(a), Some(b)) = (point(l.p1 as usize), point(l.p2 as usize)) {
+                    line += &format!(" ({a} to {b})");
+                }
+            }
+            out.push(format!("{said}: {does} {corner} against {line}: the least bending through \
+                              these corners runs the other way there"));
+        }
+    }
+    out
+}
+
 /// **The sets a drawing puts points on** (§6.21, #106), a line each: the curve traced from the
 /// point `name` calls it, how long and how it ends, or the surface and whether it closes, and where another piece of it is, if one is
 /// found — or why it is not drawn.

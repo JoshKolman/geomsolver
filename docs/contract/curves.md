@@ -581,6 +581,10 @@ curve has its Jacobian in the profile's columns against central differences; and
   given as the tangent of a spline in a plane states one row more than it needs (a line in space
   parallel to it), consistent and harmless.  `tests/sections.rs` holds the control points to those
   the conditions themselves give (`C'' = 0`; `C' ∥ T`, `C'' · T = 0`), solved apart.
+  **A tangent is a line and not a way along it**: which way the curve runs at its end is the least
+  bending's, and there is no least that is held to run forwards (the curve stops dead there).
+  Where it runs against the line as written the report says so, a note of a solved drawing
+  (`report::against_texts`, `tests/runs_against.rs`).
 - **A spline over curves is a sheet** ([0.235], `flatten::sheets`): a spline whose items name
   splines is set aside (`Walk::sheet_aside`, `Aside::sheets`: one item a spline walked or a
   `through:` fit pending, or one named by nothing yet, so the sheet may be written before its
