@@ -328,6 +328,28 @@ fn curve(e: &gcs_core::program::Elaborated, n: &str) -> usize {
     c.i()
 }
 
+/// **A curve is drawn on the chords another reading of the drawing traced at the same pose**
+/// (#1761, a drag's worker), and on its own once it stands anywhere else.
+#[test]
+fn chords_traced_elsewhere_are_drawn_where_they_were_traced_and_nowhere_else() {
+    let src = format!("{}coupler := trace(m over t)\n",
+                      four_bar(40.0, 10.0, 35.0, 25.0, "(0deg, 360deg)", ""));
+    let (theirs, ours) = (solved(&src), solved(&src));
+    let i = curve(&theirs, "coupler");
+    let poly = theirs.sketch.curve_polyline(i);
+    // told apart from this drawing's own by a place no trace puts them
+    let marked: Vec<_> = poly.iter().map(|p| (p.0, p.1 + 1.0)).collect();
+    ours.sketch.take_curve_polyline(i, marked.clone());
+    assert_eq!(ours.sketch.curve_polyline(i), marked);
+    let mut moved = ours.sketch.clone();
+    moved.take_curve_polyline(i, marked.clone());
+    let mut x = moved.get_x();
+    let p = moved.points[0].x as usize;
+    x[p] += 1e-9;
+    moved.set_x(&x);
+    assert_ne!(moved.curve_polyline(i), marked, "another pose is traced again");
+}
+
 #[test]
 fn a_point_traced_over_a_parameter_is_the_curve_it_runs_on() {
     // the epic's four-bar: `trace(m over t)`, the coupler's midpoint as the crank turns round

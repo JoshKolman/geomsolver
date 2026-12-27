@@ -52,6 +52,7 @@ import type { Frame3 } from '../core/section.js';
 import type { Row } from '../core/outline.js';
 import type { Handle, LiveExtent } from './extent.js';
 import * as dimension from './dimension.js';
+import { DragsBehind } from './drags-behind.js';
 import { abandonGesture, bindEvents, takeHit } from './gesture.js';
 import type { Gesture } from './gesture.js';
 import type { DimAlt, LiveDim } from './dimension.js';
@@ -676,6 +677,8 @@ export class SketchView {
                             pageStore(coreIdentity()));
   /** The claims about solids, judged in a worker: the diagnosis here leaves them out. */
   readonly claims = new ClaimJudging((j) => this.onClaims(j));
+  /** The drags whose moves are too slow for the page, made in a worker. */
+  drags = new DragsBehind();
   /** What is warned of the solved drawing, asked in a worker. */
   readonly solved = new SolvedWarnings((ws) => this.onWarnings(ws), (why) => this.onStatus(why));
   /** The load scenarios' answers and the picture of the one drawn, read in a worker. */
@@ -1358,6 +1361,12 @@ export class SketchView {
 
   /** One solve by the selected path; keeps the compiled System for the diagnosis that follows. */
   solveOnce(): SolveResult {
+    const r = this.solveIt();
+    this.drags.opened(this.sketch, this.doc.readS + r.timeS);
+    return r;
+  }
+
+  private solveIt(): SolveResult {
     this.releaseSystem();
     this.systemKey = this.sketch.topologyKey();
     if (this.usePlan && this.sketch.constraints.length) {
@@ -1444,6 +1453,7 @@ export class SketchView {
     this.claims.start(this.doc);
     this.solved.start(this.doc);
     this.readScenarios();
+    this.drags.hold(this.doc);
   }
 
   /** Build this view's objects in a pool of workers that `spawn` makes, remembering builds in

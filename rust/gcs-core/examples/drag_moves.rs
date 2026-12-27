@@ -1,6 +1,7 @@
 //! **What a drag's move costs, over the library** (#1761): each document of `rust/examples` as it is
 //! written, and with each `fix` let go in turn, one point of each statement that moves dragged aside
-//! and back in small moves on the document's own plan, as the page drags.  The drags whose slowest
+//! and back in small moves on the document's own plan, as the page drags, and its curves traced
+//! again at each, as the page draws them.  The drags whose slowest
 //! move passes 10 ms are said, the slowest first; past 50 ms the page lags behind the hand.
 //!
 //!     cargo run --release -p gcs-core --example drag_moves -- [part of a document's name] [lines]
@@ -66,6 +67,9 @@ fn drags(name: &str, text: &str, gone: &str) -> Option<Vec<Dragged>> {
             let far = step * (MOVES / 2 - (k - MOVES / 2).abs()) as f64;
             let t0 = Instant::now();
             good += d.move_to(&mut at, Some(&plan.plan), x + far, y + 0.6 * far).success as i32;
+            for c in 0..at.curves.len() {
+                at.curve_polyline(c);
+            }
             ms(t0)
         }).collect();
         let t0 = Instant::now();

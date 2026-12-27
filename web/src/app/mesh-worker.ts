@@ -18,7 +18,10 @@
  * `interference.ts`): a solid built or a pair measured at a time (`InterferenceCheck`), saying
  * where it stands and what it has found so far.
  *
- * Another says what is warned of the solved drawing (a `warnings` job, `solved-warnings.ts`). */
+ * Another says what is warned of the solved drawing (a `warnings` job, `solved-warnings.ts`).
+ *
+ * Another makes the moves of a drag too slow for the page (`drag` jobs, `drags-behind.ts`): it holds
+ * the drawing, and the answer to each move is where the drawing then stands. */
 import type { ClaimJudge } from '../core/claims.js';
 import { InterferenceCheck } from '../core/interference.js';
 import { objects } from '../core/mesh.js';
@@ -28,6 +31,7 @@ import { Document, type ScenarioLevels } from '../core/program.js';
 import { initCore } from '../core/wasm.js';
 import type { WarningsFrame, WarningsJob } from './solved-warnings.js';
 import { BuildWork, type BuildAsk, type BuildReply } from './build-work.js';
+import { DragWork, type DragFrame, type DragJob } from './drag-work.js';
 import { unpairedClaims, type ClaimFrame, type ClaimJob } from './claim-judging.js';
 import {
   askOf, unpairedSolids, type InterferenceFrame, type InterferenceJob,
@@ -38,8 +42,10 @@ import { buffers, drawnIndex, typed, type ScenarioFrame, type ScenarioJob } from
 const FRAME_MS = 120;
 
 const scope = globalThis as unknown as {
-  onmessage: ((ev: MessageEvent<BuildAsk | ClaimJob | ScenarioJob | InterferenceJob | WarningsJob>) => void) | null;
-  postMessage(message: BuildReply | ClaimFrame | ScenarioFrame | InterferenceFrame | WarningsFrame,
+  onmessage: ((ev: MessageEvent<BuildAsk | ClaimJob | ScenarioJob | InterferenceJob | WarningsJob
+                                 | DragJob>) => void) | null;
+  postMessage(message: BuildReply | ClaimFrame | ScenarioFrame | InterferenceFrame | WarningsFrame
+                | DragFrame,
               transfer?: Transferable[]): void;
 };
 const ready = initCore();
@@ -54,6 +60,7 @@ const pause = (): Promise<void> => new Promise((resolve) => {
   channel.port2.postMessage(0);
 });
 
+const drags = new DragWork((f) => scope.postMessage(f));
 const builds = new BuildWork((reply, transfer) => scope.postMessage(reply, transfer), pause);
 
 scope.onmessage = (ev) => {
@@ -65,6 +72,11 @@ scope.onmessage = (ev) => {
   if ((job.kind === 'claims' || job.kind === 'scenario' || job.kind === 'interference'
        || job.kind === 'warnings')
       && !receive(job, (error) => scope.postMessage({ id: job.id, error }))) return;
+  if (job.kind === 'drag') {
+    if (job.ask === 'hold' && !receive(job, (error) => scope.postMessage({ id: job.id, error }))) return;
+    ready.then(() => drags.receive(job), (e) => scope.postMessage({ id: job.id, error: String(e) }));
+    return;
+  }
   if (job.kind === 'build' || job.kind === 'drop') {
     // a core that will not start refuses the build aloud rather than leaving the page waiting
     ready.then(() => builds.receive(job), (e) => {

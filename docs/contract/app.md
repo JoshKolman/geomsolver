@@ -906,6 +906,19 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   diagnostics in the program panel, each at its statement; taken down when the drawing or its pose
   changes, till the new answer comes.  A warning of the solved drawing belongs in
   `program.rs`'s `warnings`, which both front ends read.  Gate: `solved-warnings.test.ts`.
+- **A drag whose moves are slow is made in a worker** (`app/drags-behind.ts`, #1761;
+  `app/drag-work.ts` its other half): a move, its curves traced again with it, holds the page for no
+  more than `HOLD_S`, 50 ms.  A drawing any of whose moves took longer has its drags made there; till
+  one has moved, what the drawing took to read and solve says which it is, and the slowest move of a
+  drag says it from then on, either way.  The worker reads such a drawing ahead of the press
+  (`readBehind`) and takes hold of the same thing at the page's own pose, branches and meshes, so
+  its drag is the core's one drag.  Only the last place the pointer came to is asked for; each answer
+  is the pose, and **the chords of its curves** (`Sketch::take_curve_polyline`), which the page would
+  trace again to draw.  Let go, the gesture stays (`Gesture.landing`) until the worker has settled
+  it, and only then is it written down; whatever is done before that, a press or a key anywhere,
+  commits it first where it was last shown (`landNow`), which solved.  A worker that dies leaves the
+  drag there, and the page makes the next.  With no workers the page makes them all.  Gate:
+  `drags-behind.test.ts`.
 - **The timeline** (#398 L, [0.146]; `app/timeline.ts`, `SketchView.instant`, `showInstant`):
   a row per declared parameter the drawing itself reads — in a relation or a placement's value
   (`follow::runs`, `SketchView.played`) — in the viewport's lower left: one only a solid is built

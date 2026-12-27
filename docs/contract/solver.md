@@ -665,6 +665,11 @@ changelog](../solvent-changelog.md)) says where a rule came from.
     (`CKind::reads_pose`, and every row on a laid rail), which a drawing where none can move
     does not pay for (`drag::moves_what_is_read`), and a contact that ran into the next span of
     its spline, or off its end, where it is held for the retry.
+  - **A frame that does not solve leaves the drawing where the last one did** (`drag::stood`), so
+    what a drag shows, and leaves where it is let go, solved: pulled past what a clothoid's bend can
+    reach, the straight it starts along ran off to 9·10⁹ mm and every later frame stayed there
+    (`a_frame_that_does_not_solve_leaves_the_drawing_where_it_did`).  A drawing that held nowhere
+    is left where its solve got to.
   Gate: `tests/dragged_parts.rs`, whose law takes lines out of every document in turn and drags
   what each leaves (`a_line_taken_out_leaves_a_drawing_that_drags`).
 - A drag made `PlanDrag::on` the document's own `PlanSolver` (`view.plan()`, cached per topology

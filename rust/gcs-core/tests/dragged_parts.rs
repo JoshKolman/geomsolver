@@ -195,6 +195,41 @@ fn a_least_a_frame_leaves_is_found_again() {
     assert!((least_and_found(&there).0 - eps).abs() < 1e-6);
 }
 
+/// **A frame that does not solve leaves the drawing where the last one did**: the bend a clothoid
+/// ends in, pulled past what turning the straight it starts along can bring it to.  The straight ran
+/// off to 9·10⁹ mm, every later frame stayed there, and so did the drawing let go (#1761).
+#[test]
+fn a_frame_that_does_not_solve_leaves_the_drawing_where_it_did() {
+    let e = without("rates/clothoid.sv", "fix((-40mm, 0mm)) x");
+    let mut sk = e.sketch.clone();
+    let p = sk.points[e.map.ent_named("x").unwrap().i()].clone();
+    sk.params[p.x as usize].value = 3.8781221946532956;
+    sk.params[p.y as usize].value = 1.1438441920664597;
+    let bend = sk.circles[e.map.ent_named("bend").unwrap().i()].center as usize;
+    for steps in [5, 20] {
+        let mut sk = sk.clone();
+        assert!(solve(&mut sk, SolveOpts::default()).settled());
+        let ((x, y), far) = (sk.point_xy(bend), 3.0 * sk.extent());
+        let mut d = PlanDrag::new(&mut sk, bend, x, y, None, 0.05);
+        let holds = |sk: &Sketch| {
+            let mut sys = System::new(sk);
+            let z = sys.z0(sk);
+            assert!(sys.max_relative_residual(&z) < 1e-6 && sk.extent() < far, "{}", sk.extent());
+        };
+        let mut held = 0;
+        for i in 1..=steps {
+            let to = i as f64 / steps as f64;
+            let r = d.move_to(&mut sk, None, x + 22.8 * to, y - 7.6 * to);
+            assert!(r.success, "{steps}, {i}: {}", r.message);
+            held += r.message.contains("held where it last solved") as i32;
+            holds(&sk);
+        }
+        assert!(held > 0, "{steps}: it was never pulled past where it goes");
+        d.settle(&mut sk);
+        holds(&sk);
+    }
+}
+
 /// The page solves and draws a drawing whose text says something wrong: one whose laid rails lost
 /// their plane, and one whose curve lost the number it is written over.
 #[test]
