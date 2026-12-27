@@ -820,6 +820,8 @@ fn settle_past(sk: &mut Sketch, late: Vec<usize>) -> bool {
 /// has nothing to hold it to its hint while they are solved, and may be carried to where the drawing
 /// breaks its bounds.  Each declared unknown the rows can do without (`spare`) is held at its hint,
 /// the rows solved from the pose `drawn`, the unknowns let go, and each least lowered from there.
+/// Not tried where the part of the drawing its bounds read has more than `DENSE_BACK` unknowns: each
+/// step reads that part densely (`Local::read`), and a drawing that fails would be long in saying so.
 /// What the rows' solve came to where all are met with every bound and orientation kept; `None`,
 /// the drawing as it was, where not.
 pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
@@ -829,7 +831,7 @@ pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
     from.set_x(drawn);
     crate::expr::sync_free(&mut from);
     let held = spare(&from);
-    if held.is_empty() {
+    if held.is_empty() || widest(&from) > DENSE_BACK {
         return None;
     }
     for &p in &held {
@@ -857,6 +859,24 @@ pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
     }
     *sk = from;
     Some(crate::solve::SolveResult { success: true, ..res })
+}
+
+/// How many unknowns the widest part of the drawing has that a bound reading a `least`'s number reads.
+fn widest(sk: &Sketch) -> usize {
+    let own: Vec<u32> = stated(sk).into_iter().filter_map(|id| named(sk, id)).map(|n| n.0).collect();
+    let sys = System::new(sk);
+    let (adj, _) = sys.structure();
+    let mut left: std::collections::BTreeSet<usize> = sk.constraints.iter()
+        .filter(|c| c.bound.is_some() && c.free.is_some_and(|f| own.contains(&f.param)))
+        .flat_map(|c| c.params(sk))
+        .filter_map(|p| usize::try_from(sys.col_of[p as usize]).ok()).collect();
+    let mut most = 0;
+    while let Some(at) = left.pop_first() {
+        let (_, cols) = part_of(&adj, sys.n_free, at);
+        cols.iter().for_each(|c| { left.remove(c); });
+        most = most.max(cols.len());
+    }
+    most
 }
 
 /// The declared unknowns of the drawing its rows can do without, in the order they are declared:

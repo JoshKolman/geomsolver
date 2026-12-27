@@ -463,7 +463,8 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   tried once more, each declared unknown its rows can do without (`spare`, by matching) held at its
   hint; they are let go, and `L` is lowered from there.  A bound the hints break stops no step until
   it holds, and is a bound like any other from then; kept only where every bound holds at the end, and
-  never tried where the first solve succeeds.
+  never tried where the first solve succeeds, nor where the part of the drawing its bounds read has
+  more than `DENSE_BACK` unknowns (`widest`), which each step would read densely.
   **A step's rows are met whatever the size of what they state** (`back`): the sparse step squares
   them, so a stated hundredth of a millimetre in a drawing of hundreds is closed on by a part at a
   time and is not met; a step's solve that fails is made again by the orthogonal step, up to

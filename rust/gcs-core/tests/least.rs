@@ -888,13 +888,8 @@ fn a_least_misplaced_says_what_to_write() {
     assert!(m.contains("a declared number") && m.contains("`least L`"), "{m}");
 }
 
-/// **Numbers the rows leave free are held at their hints where the rows alone lead to no start**
-/// (#904 A2): `s` is read by both distances and held by neither, so the points, drawn far out, carry
-/// it from its hint of 10 mm to where the bounds on them break.  Held first, the rows bring the points
-/// in, and `L` is lowered from there to the 4 mm the two may come within.
-#[test]
-fn a_number_carried_off_its_hint_is_held_and_l_lowered_from_there() {
-    let (sk, _) = solved(&doc("param s: Length hint(10mm)", "\
+/// Two points whose distances read `s`, which nothing holds, drawn far out.
+const CARRIED: &str = "\
   o := point hint((0, 0))
   fix((0, 0)) o
   p := point hint((95, 30))
@@ -905,7 +900,15 @@ fn a_number_carried_off_its_hint_is_held_and_l_lowered_from_there() {
   o distance(<= 21mm) q
   q distance(>= 4) p
   o distance(>= 5) p
-  p distance(<= L) q"));
+  p distance(<= L) q";
+
+/// **Numbers the rows leave free are held at their hints where the rows alone lead to no start**
+/// (#904 A2): `s` is read by both distances and held by neither, so the points, drawn far out, carry
+/// it from its hint of 10 mm to where the bounds on them break.  Held first, the rows bring the points
+/// in, and `L` is lowered from there to the 4 mm the two may come within.
+#[test]
+fn a_number_carried_off_its_hint_is_held_and_l_lowered_from_there() {
+    let (sk, _) = solved(&doc("param s: Length hint(10mm)", CARRIED));
     assert!((of(&sk, "L") - 4.0).abs() < 1e-6, "{}", of(&sk, "L"));
     assert!((5.0 - 1e-6..=20.0).contains(&of(&sk, "s")), "{}", of(&sk, "s"));
 }
