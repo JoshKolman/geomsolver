@@ -307,6 +307,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A drafted tool's side that is a cone is cut as the cone where the blank's
   edge trims it too, not only where it goes all the way round: fitted there,
   it crossed a rim of the blank it ran along, and the cut was refused.
+- A body is cut through its own seam where a file left that off the faces either
+  side of it, a mirrored part in its plane of symmetry: the seam is the cut's
+  line there, and edges ending off a vertex on the cut meet it at the vertex.
+  They were refused.
 
 ## [0.44.0] - 2026-12-26
 
