@@ -175,11 +175,19 @@ fn blamed(e: KernelError,osculating: &Option<KernelError>) -> KernelError {
 /// `k`'s end does not**: a point past the end is held to `tol`. Where the two surfaces all but touch
 /// the reach is no bound (0.35 in a part 8 across), and by it a trace to a touch lay on one stopped
 /// 1.5e-2 short of it: dropped, the branches met in no vertex and no shell closed.
+///
+/// Any point of `k` inside it within reach answers for a point of `c`, so each is looked for from the
+/// one before by Newton, and the nearest there is asked for only where that comes to none: two traces
+/// of twenty thousand points, one on the other, took 75 s by the nearest of each.
 pub fn lies_on(c: &Curve,k: &Curve,reach: &dyn Fn(V) -> f64,tol: f64) -> bool {
     let whole = |c: &Curve| super::geom::curve_domain(c).unwrap_or([0.,1.]);
     let ([a,z],[lo,hi]) = (whole(c),whole(k));
+    let mut last = None;
     c.period() == k.period() && c.read_over([a,z],32).all(|p| {
+        let by = last.and_then(|t| k.refined(p,t)).filter(|&t| t > lo && t < hi && distance(k.point(t),p) <= reach(p));
+        if by.is_some() { last = by; return true }
         let t = k.inverse(p);
+        last = Some(t);
         let past = c.period().is_none() && !(t > lo && t < hi);
         distance(k.point(t.clamp(lo,hi)),p) <= if past { tol } else { reach(p) }
     })

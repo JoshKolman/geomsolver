@@ -2763,7 +2763,7 @@ impl Curve {
     /// The parameter of its point nearest `p`, refined from `t`, for a curve that refines its foot
     /// from a hint: a spline (`BSpline::refined`) and a definition that answers one
     /// (`CurveDefinition::refined`); none for any other.
-    fn refined(&self,p: V,t: f64) -> Option<f64> {
+    pub(crate) fn refined(&self,p: V,t: f64) -> Option<f64> {
         match self {
             Curve::BSpline(b) => Some(b.refined(p,t)),
             Curve::Defined(d) => d.refined(p,t),
