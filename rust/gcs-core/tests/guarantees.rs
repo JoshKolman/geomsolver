@@ -459,20 +459,11 @@ fn every_drag_let_go_is_kept_or_said_not_to_be() {
     });
 }
 
-/// The documents where a drag's part of the drawing lacks what a curve in it is made from: what is
-/// held to the curve is left behind, or the part does not compile at all.  A fault of what a part
-/// counts as connected (`model::Part`), and not of the drag's frames.
-const LEFT_BEHIND: &[&str] = &[
-    "developable/dory.sv", "developable/offset_adapter.sv", "developable/tilted_adapter.sv",
-    "generation/dwell.sv", "generation/osculating_stride.sv", "generation/stride.sv",
-    "rates/chain.sv", "rates/clothoid.sv",
-];
-
 /// **A frame of a drag's bodies stands** (#1714): every row of the document holds after it.
 /// A finished drawing hardly moves, so each of `most` of its rows in turn is let go of, as a claim,
 /// and what that frees is pulled a little way and a long one.
 fn bodies_stand(name: &str, e: &Elaborated, most: usize) -> Option<String> {
-    if over_a_mesh(e) || LEFT_BEHIND.contains(&name) {
+    if over_a_mesh(e) {
         return None;
     }
     let mut stood = e.sketch.clone();
