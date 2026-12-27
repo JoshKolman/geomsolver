@@ -1779,7 +1779,7 @@ impl Wave {
         rows.dedup();
         rows.iter().all(|&i| {
             let c = &sk.constraints[i as usize];
-            let size = (1e7 * self.reach).powi(c.kernel_in(sk).degree as i32);
+            let size = (1e7 * self.reach).dpowi(c.kernel_in(sk).degree as i32);
             c.residual(sk, &c.local_values(sk)).iter().all(|r| r.abs() <= 1e-6 * size)
         })
     }

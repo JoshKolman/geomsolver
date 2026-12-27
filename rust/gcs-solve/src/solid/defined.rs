@@ -22,6 +22,7 @@
 //! | `p inside A` and `p inside`/`p outside` other solids, or `p outside { q \| q outside a; q outside b }`, each solid named whole | `Body { stock, on, through, bound }` |
 //! | `p inside A` (and other solids named whole, kept or cut) with terms that read no face — a half-space, `p in water` | `Body` over the same solids, kept in common with a region of the other terms of the same name (`trimmed`, #953) |
 
+use crate::fmath::Det;
 use crate::model::{EntKind, EntRef, Extent, RegionShape, RegionTerm, Sketch, SolidDef};
 use crate::vocab::Cmp;
 use super::says::{once, Says, Shape};
@@ -362,7 +363,7 @@ fn swept(sk: &Sketch, terms: &[RegionTerm]) -> Option<SolidDef> {
             }
             let draft = draft.and_then(|k| {
                 // the angle as a draughtsman states it, to a billionth of a degree
-                let degrees = (k.atan().to_degrees() * 1e9).round() / 1e9;
+                let degrees = (k.datan().to_degrees() * 1e9).round() / 1e9;
                 (degrees != 0.0).then(|| Extent {
                     text: format!("{}deg", crate::vocab::num(degrees)),
                     value: degrees.to_radians(),

@@ -1318,7 +1318,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   the knot wherever the lengths before it had come to, a rounding's worth of the drawing deciding,
   and the hull's inside, an offset, which reads its wall's slope, moved by 9e-7 mm where its
   drawing moved by 1e-14 (`face_family::a_walls_pieces_end_at_the_knots_its_section_passes`,
-  `benchy::a_solid_moves_no_further_than_its_numbers`).  Each edge is **numbers** (a line its
+  `benchy::a_solid_moves_no_further_than_its_numbers`).  **An arc shrunk to a point at an end
+  that solves turns through the limit of its turns** (`limit_turns`): a point has none, and what
+  the solve leaves there, run into the polynomials, carried the arc's end off its neighbour's
+  (`loft_examples::walls_meet_along_their_rails_beside_an_arc_shrunk_to_a_point`).  Each edge is **numbers** (a line its
   ends; an arc its centre, its radius vectors to its start and a quarter turn on, and its signed
   sweep; a spline its poles and parameter span), and the recipe's `family` node carries them at
   every node (points about `Writer`'s origin, directions scaled), so the solid is a recipe node

@@ -6,13 +6,13 @@
 //! its exact points, each step along the box a line, its corners the stretches' shared ends; a
 //! loop counter-clockwise is an outer loop, one clockwise a hole in the one about it. A drafted
 //! slab (#607) is lofted between its stations, each stretch a B-spline surface through the
-//! stretch's points at every station. Nothing is traced, split or judged cell by cell.
+//! stretch's points at every station; a stretch two slabs share at the height they meet at is one curve
+//! in both their cutters (`Found::cutters`). Nothing is traced, split or judged cell by cell.
 #[allow(unused_imports)]
 use crate::fmath::Det;
 use super::{Prepared,Say};
 use crate::brep::boolean::Op;
 use crate::brep::topo::Brep;
-use crate::brep::swept::region::{lofted,profiles};
 use crate::model::Sketch;
 use crate::solid::admission::Class;
 use crate::solid::cad::{self,StaticRecipe};
@@ -35,16 +35,7 @@ pub fn cut(sk: &Sketch,body: usize,recipe: &StaticRecipe,prepared: &Prepared,tol
             return Err(ExportRefusal::at(Stage::Admission,format!("`{name}` is not a planar subtraction sweep")))
         };
         let clock = crate::clock::Instant::now();
-        let mut cutters: Vec<Brep> = Vec::new();
-        for slab in &found.slabs {
-            match slab.stations.as_slice() {
-                [(_,region)] => for profile in profiles(region,scale,fit,name).at(Stage::Reach)? {
-                    let [from,to] = slab.reach.map(|h| h*scale);
-                    cutters.push(crate::brep::build::prism(&profile,from,to).at(Stage::Reach)?);
-                },
-                stations => cutters.extend(lofted(stations,scale,fit,name).at(Stage::Reach)?),
-            }
-        }
+        let cutters = found.cutters(scale,fit,name).at(Stage::Reach)?;
         (say.stage)(&format!("`{name}`: its swept region fitted in {} slabs, {} loops, and carried through the blank ({:?})",
             found.slabs.len(),cutters.len(),clock.elapsed()));
         (say.mark)(Stage::Reach);

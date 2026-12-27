@@ -956,7 +956,8 @@ impl Rest {
                 _ => return None,
             }
         }
-        if fe.len() < 2 || fe.len() != fm.len() || !fe.iter().all(|f| fm.contains(f)) {
+        // (one face alone: its patch within its surface, which comes to an end all round it)
+        if fe.is_empty() || fe.len() != fm.len() || !fe.iter().all(|f| fm.contains(f)) {
             return None;
         }
         let (edge, meeting) = (edge.clone(), meeting.clone());

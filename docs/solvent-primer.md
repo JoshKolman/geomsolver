@@ -1364,7 +1364,7 @@ use std.place (horizontal, vertical)   // and import those two words bare
 | `std.place` | words: `horizontal`, `vertical`, `offset`, `right_of`, `left_of`, `above`, `below`, `coords`, `on_u`, `on_v`, `skew`, `turned`, `square`, `aligned`, `leans`, `faces`, `seats`, `stands`, `raised` |
 | `std.shapes` | `CenteredRectangle`, `Ellipse`, `Polygon`, `Hex`; the word `hangs` (1.10) |
 | `std.sets` | `Sphere`, `Cylinder`, `Cone`, `ConeThrough`, `HalfSpace`, `Offset` (1.13); the word `on_sphere` |
-| `std.rounds` | the words `round`, `chamfer`, `shell`; `Rounded`, `Chamfered`, `Grown` and the sets the words make (1.14) |
+| `std.rounds` | the words `round`, `chamfer`, `shell`, `sharp`; `Rounded`, `Chamfered`, `Grown` and the sets the words make (1.14) |
 | `std.panels` | `Developable`, `Development` (1.14) |
 | `std.sheet` | a part cut flat and bent along lines: `Stock`, `Bend`, `Carried`; ribs pressed into it: `Bead`, `Gusset` (1.14) |
 | `std.solids` | `Prism`, `Between`, `Drafted`, `Revolution`, `Through`, `Countersink`: solids as sets (1.14) |
@@ -3094,6 +3094,13 @@ the module's whole path (`use vendor.bracket` gives `vendor.bracket`, from
   turns against the face's sense (…): the face's normal points into the material its edges bound it
   on ``, refused, not healed. Nothing is said of what is made of it; a statement's own faults still
   are.
+- **On free-form faces it is swept along a line.** A file's body with a B-spline face, carried by a slide,
+  `tall := solid({ p | some t in (0deg, 2.5deg): p in bracket at(under: lift) t })` after
+  `lift slides(360mm) std.z`, is built exactly, and is then cut as any solid. Every face has to look along
+  the slide, against it or square to it all over. One that turns over within itself is refused when the
+  solid is built: `` a face of `bracket` looks along the slide in one place and against it in another: its
+  silhouette crosses the face … ``, with the place; so is a slot the slide would close. The sweep holds the
+  body it started as, so make the part of the sweep alone.
 - **What you export is read back.** `--step` writes nothing the kernel's reader would refuse at
   your next `use` of it: `the STEP file does not read back: the kernel's reader refuses it: …`.
 - **Its faces have no names you can write.** `--where bracket` says each by what it is — its
@@ -3713,6 +3720,26 @@ shell(t: 1.5mm) float            // sealed: a hollow inside, every face closed
   face left open (a boss on an open top), a turned or drafted body with a boss, or a face of a cut
   left open is read point by point, and an exact export (`--step`, `--stl`) says so by name.
 
+**Rounds taken off** (0.394). `use std.rounds (sharp)`:
+
+```sv part
+walls := { q | q in part.faces; (q in part.block.south or q in part.block.east) }
+blend := { q | q in part.faces; on_blend in q }     // the round, told by a point on it
+walls sharp blend                                   // the edge sharp again, its walls run on until they meet
+tip := solid(part)
+tip.part.block.south round(r: 8mm) tip.part.block.east   // and rounded anew
+```
+
+- `W sharp R` is the body the faces are of without the rounds `R`, each run back to the edge or the
+  foot its two walls make. `R` lists every round taken off and `W` the walls they lie between: a
+  round that goes on into a face in neither is refused, naming it.
+- It acts on the body after its other terms, as a round does. Round the edge again over a solid of
+  the result, as above: a second term reading the same faces of the same body is refused.
+- The walls keep their names, and each is one face.
+- A wall that is a file's spline ends where its round began. It is run on along its tangent there,
+  and a note says so every time (N081): the file does not say how the surface went on.
+- Where the walls do not meet past the round the whole word is refused. Nothing is approximated.
+
 #### Reports and refusals
 
 `--where body` lists volume, area, bounding box and each face's area under its document name,
@@ -4220,8 +4247,9 @@ reach := solid({ p | some t in (0deg, 90deg): p in turned at(under: shoulder) t 
 `solventc --where reach` reads its volume and size off a mesh of its field, and says so, and that a
 pass of the tool too brief for the outer roll's search to meet is not ruled out; a guard is
 held clear of it with `claim guard clear(5mm) reach`. Three sweeps deep at most. It is slow, a minute
-or two for this one where `turned` alone is a second. No exact build is made of it, so the workspace
-draws neither it nor a body it cuts, and a STEP file of either is refused by name.
+or two for this one where `turned` alone is a second. Its exact build is a second's work, so the
+workspace draws it, and a body it cuts, and a STEP file holds them. A sweep of a *body* with a sweep
+among its terms has no exact build: neither is drawn there, and a STEP file is refused by name.
 
 **Envelopes in the plane are curves the solve sees.** Over a tool of the sheet (a point, line,
 circle, arc, spline, formula or traced curve) and a planar motion, `flank := envelope(rack_flank over t in (-25deg,

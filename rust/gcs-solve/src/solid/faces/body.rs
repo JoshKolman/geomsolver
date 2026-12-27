@@ -517,6 +517,17 @@ impl BodyFaces {
         out
     }
 
+    /// The caps round `fi` ends in (`caps`): those sharing an edge with it that its own operand left,
+    /// lying on the faces it ends on and no more than the round's own flat ends.
+    pub fn caps_of(&self, fi: usize) -> Vec<usize> {
+        let of = |i: usize| self.paths[i].text().rsplit_once('.').map(|(of, _)| of.to_string());
+        let mut out: Vec<usize> = self.edges[fi].iter().flat_map(|&e| self.faces_of(e).iter().copied())
+            .filter(|&c| c != fi && self.caps[c] && of(c) == of(fi)).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
     /// A point of the model's space in the boundary's (millimetres, about its origin).
     pub fn q(&self, p: V) -> V { scale(sub(p, self.origin), self.mm) }
 

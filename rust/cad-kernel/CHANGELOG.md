@@ -297,6 +297,122 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   to its own end of it.
 - A loose edge says a gap `Brep::check` never reads past: measured from other
   seeds, it was refused by 7e-12 of 5.4e-3 on a body a Boolean built right.
+- A thread is cut by a plane through its axis however many turns it has: of
+  sixteen or more, started on the plane, it was refused, one of its edges read
+  at even places that all stood on the plane and taken to lie in it. Whether an
+  edge lies on a surface is read at places its own degree says are enough.
+- `swept::subtraction::Found::cutters` builds a planar sweep's cutters, and two
+  slabs' cutters meet in one curve: each fitted the rim they share for itself,
+  and the two stood up to the fit's bar (1e-4 mm) off each other.
+- A drafted tool's side that is a cone is cut as the cone where the blank's
+  edge trims it too, not only where it goes all the way round: fitted there,
+  it crossed a rim of the blank it ran along, and the cut was refused.
+- A body is cut through its own seam where a file left that off the faces either
+  side of it, a mirrored part in its plane of symmetry: the seam is the cut's
+  line there, and edges ending off a vertex on the cut meet it at the vertex.
+  They were refused.
+- An edge where an offset spline sheet meets another surface stays on both
+  where it crosses a knot of the sheet: it was left up to a thousand
+  tolerances off (1.1e-5 mm at a tolerance of 1e-8), and said nothing of it.
+- A ball or a cone's tip a few tolerances through a flat face is united, cut
+  and kept in common (#711). It was refused, "two of its cells joined round an
+  edge": the ring it leaves the face in was read past its far side, missed
+  where the ball's seam crosses it, or taken the wrong way round. A torus as
+  far through a face, or past an edge, is still refused by name.
+- A ball or a cone's tip a few tolerances through a flat face is united, cut
+  and kept in common (#711). It was refused, "two of its cells joined round an
+  edge": the ring it leaves the face in was read past its far side, missed
+  where the ball's seam crosses it, or taken the wrong way round. The
+  inner side of a torus as far through a face, or past an edge, is cut as well:
+  it was refused, "a torus's pieces do not close", its seam read crossing the
+  face to either side of where the two touch.
+- The side of a drafted ellipse, or of any smooth closed curve drafted, is
+  moved along its normal too, whole or cut aslant, and an extruded one's wall
+  is drafted (`draft::drafted`): both were refused. A plane leaning across
+  such a side cuts it in an exact curve.
+- A curve's wall moved past a bend too short for 512 samples to see is
+  refused, drafted or straight: it was built folded, and called valid.
+- A ball swept along a path that ends where it set out, heading as it set
+  out, is a ring with no ends (`canal::tube`, `Node::Canal`): it was refused
+  as a path that comes back within the ball's diameter of itself. A chain of
+  slides and turns that closes in a plane is one too.
+- A ring's wall says how sharply it turns. It read its size off its four
+  corners, which are one point on a ring, so whatever cut it was traced at
+  the finest step there is: a groove milled round a closed curve took 11 s
+  to cut from its plate, and takes 1.
+- `props::volume` and `props::area` are right where a face's section runs or
+  turns nearly all at once. Such a section was read by a set rule that stepped
+  over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
+  weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
+  themselves right. A solid of sharp rational splines measured before is worth
+  measuring again. A spline sheet as sharp between its knots is still stepped
+  over (contract/topology.md).
+- A solid with an edge that is one point in space and a bent curve in its face's
+  parameters is measured right: `props::volume`, and the area and moments,
+  left that curve out.
+- A solid on fitted faces is swept along a line, where each of its faces looks
+  along the slide, against it or square to it all over: its boundary is taken
+  apart at its silhouette and closed by walls along the slide, with nothing
+  intersected. It was refused, or left to a road that did not build it. A face
+  the silhouette crosses, and a gap the slide would close, are refused by name.
+- Two solids sharing a plane and a wall are joined where an edge a file left
+  loose, in that plane, ends just past the wall or beside its corner. They
+  were refused: "a plane's pieces do not close".
+- A cone turned about a line square to its own axis is built: its contact folds
+  back twice inside the face, and one fold was missed and the other cut a
+  little off it. One with a point, in contact by its point, is built too. A
+  turned cone or cylinder that is refused names a point on it, where the point
+  was not a number.
+- `props::volume` and `props::area` are right where a face's section runs or
+  turns nearly all at once. Such a section was read by a set rule that stepped
+  over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
+  weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
+  themselves right. A solid of sharp rational splines measured before is worth
+  measuring again.
+- A rational spline sheet's face as sharp between its knots, and a sheet
+  standing off one, are measured right too: a prism's side given so was 30% off
+  at weight 1,000, 9e-4 at 100 and 1.1e-5 at 30.
+- A flat end mill plunged and then fed down a ramp cuts what it passes over:
+  at 1° the cut was refused after a long search, or not answered at all, and
+  at 5° it took half a minute. The round wall of the plunge and the oblique
+  one of the ramp meet in two plane sections, now given in closed form, as
+  any two cylinders between the same two parallel planes are.
+- A plane touching a cylinder sheared far along its axis, as the side of a
+  bull-nose mill's plunge touches the wall of its ramp down 0.001°, touches it
+  in one line; the Boolean panicked, a vertex laid at 1e17.
+- Two moves of a mill a tenth of a degree apart are cut one after the other: a
+  ball-end mill turning that little between two level slides, and a flat end
+  mill fed that gently down and up again, were refused at 0.12° and under
+  ("pieces do not close").
+- An edge of one solid laid along a face of another states how far it stands
+  off that face. Where that was more than the tolerance the solid was built
+  and failed `Brep::check`.
+- `boolean::combined_written` refused is asked once more, to a quarter of the
+  tolerance, unless an operand is a loose one: two walls
+  from under one to a few micrometres apart, nearer than one step told apart and
+  farther than another, were refused as "a plane's pieces do not close". What
+  builds at the first asking is as it was; a refusal takes longer to say.
+- A bull-nose or ball mill's arc no wider than the tool is cut: any upright
+  arc of a radius up to the mill's own, by any angle. It was refused as
+  `Curved`, alone or in a path. A flat mill's is built in hundredths of a
+  second by the same closed form.
+- Every sine, power, `hypot` and other elementary function is the crate's own,
+  as the README says: some two hundred calls were still the platform's, whose
+  last digit is the processor's. Last digits of what is built may move.
+- Two sheets a screw sweeps that share a path at their ends are given it on the
+  ends: at one roll in six or so it was laid up to 6e-11 beside them.
+- `query::thickest`: how thick a solid is where it is thickest, the diameter of
+  the largest ball found in it.
+- A sheet's meeting with a wall of no closed form, posed at an end of the
+  motion, runs on to the sheet's edge: its last point, on the edge, was taken
+  for a jump and dropped, so the meeting stopped short and cut nothing. A
+  twisted duct turned about an axis is built in more of its places.
+- A tool turned about an axis has each sheet cut exactly where its contact runs
+  along the motion. Such a point midway between two samples was missed, and one
+  found was cut at the sample beside it, so a sheet ran on through its cusp.
+- The meeting of the sheet an edge sweeps with a wall that ends on that edge
+  starts on the edge: it could start 3e-4 mm off it, with the tool placed
+  square to the axes, and the sweep was refused.
 
 ## [0.44.0] - 2026-12-26
 

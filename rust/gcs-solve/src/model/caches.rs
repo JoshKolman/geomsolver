@@ -276,6 +276,9 @@ pub struct Caches {
     /// its sets' numbers and the stratum of the body it hollows: the sweep test and the recipe each
     /// ask it, and its gate reads the body's field.
     pub(crate) shelled: Memo<Option<Result<Rc<crate::solid::shelled::Shelled>, String>>>,
+    /// Each body's rounds taken off (`solid::unrounded::taken_off`, #993), by the body, against its
+    /// stratum and every term that says so: each of those terms and the recipe ask it.
+    pub(crate) unrounded: Memo<Result<Rc<crate::solid::unrounded::Unrounded>, String>>,
     /// Each ball's sweep built as its tube or refused by its rows (`solid::canal::built`, #238, #684
     /// D), against `solid::reads`: the sweep test, the recipe, the exact boundary and admission each
     /// ask it, and its gate reads the field.
@@ -433,6 +436,7 @@ impl Caches {
             carried: self.carried.shared(),
             grown: self.grown.shared(),
             shelled: self.shelled.shared(),
+            unrounded: self.unrounded.shared(),
             canal: self.canal.shared(),
             tool: self.tool.shared(),
             roll: self.roll.shared(),
@@ -476,6 +480,7 @@ impl Caches {
         self.carried.clear();
         self.grown.clear();
         self.shelled.clear();
+        self.unrounded.clear();
         self.canal.clear();
         self.tool.clear();
         self.roll.clear();

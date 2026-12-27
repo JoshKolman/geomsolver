@@ -225,15 +225,22 @@ fn a_loose_edge_ending_short_of_a_shared_wall_is_not_drawn_onto_its_rim() {
     }
 }
 
-/// **Ending past the wall, it is refused, by name**: the end crosses the wall a little before it, beside
-/// the corner, and the two are not yet read as one. (Built, this test goes with the volumes above.)
+/// **Ending past the wall, or beside its corner along it, it crosses the wall at that corner** (#1755): the
+/// curve comes back over the wall a little before its loose end, the crossing no farther off the corner than
+/// that end is, and was a second corner beside it. Both ways round, as drawn and turned.
 #[test]
-fn a_loose_edge_ending_past_a_shared_wall_is_refused() {
-    for along in [-3e-4,0.,3e-4] {
-        let [b,a] = slabs(-8e-5,along);
-        for (x,y) in [(&b,&a),(&a,&b)] {
-            let e = combined(x,y,Op::Union,tolerance(20.)).err().expect("not built yet").to_string();
-            assert!(e.contains("pieces do not close"),"{along}: {e}");
+fn a_loose_edge_ending_past_a_shared_wall_crosses_it_at_its_corner() {
+    let tol = tolerance(20.);
+    let turned = Rigid {t:[3.,-7.,2.],..Rigid::turn([0.;3],[0.36,0.48,0.8],0.7)};
+    for (short,along) in [(0.,3e-4),(1e-5,1e-3),(-1e-7,3e-4),(-1e-5,0.),(-8e-5,-3e-4),(-8e-5,0.),(-8e-5,3e-4),(-1e-3,-1e-3),(-3e-3,1e-3)] {
+        let [b,a] = slabs(short,along);
+        for (how,b,a) in [("drawn",b.clone(),a.clone()),("turned",b.moved(&turned),a.moved(&turned))] {
+            for (what,x,y,op,v) in [("under",&b,&a,Op::Union,volume(&a)+volume(&b)),("over",&a,&b,Op::Union,volume(&a)+volume(&b)),
+                ("cut",&a,&b,Op::Cut,volume(&a))] {
+                let out = combined(x,y,op,tol).unwrap_or_else(|e| panic!("{short}, {along}, {how} {what}: {e}"));
+                out.check(tol).unwrap_or_else(|e| panic!("{short}, {along}, {how} {what}: {e}"));
+                assert!((volume(&out)-v).abs() < 1e-8,"{short}, {along}, {how} {what}: {} of {v}",volume(&out));
+            }
         }
     }
 }

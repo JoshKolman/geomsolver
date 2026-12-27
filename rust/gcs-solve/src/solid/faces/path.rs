@@ -110,6 +110,8 @@ pub fn face_paths(sk: &Sketch, i: usize) -> Vec<FacePath> {
             SolidDef::Region { .. } if let Some(v) = crate::solid::shelled::face_names(sk, p) => {
                 return v;
             }
+            // a round taken off (#993): its corner is its walls run on, no face of its own
+            SolidDef::Region { .. } if crate::solid::unrounded::of_body(sk, p).is_some() => return Vec::new(),
             SolidDef::Region { terms, .. } => {
                 // a round's own bounds that no set names (`p inside a`) lie on the faces it
                 // rounds: no face of its own a path could write ([0.149])

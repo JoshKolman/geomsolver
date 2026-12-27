@@ -60,17 +60,24 @@ impl TinyTriangles {
 }
 
 /// A cell of a blank's partition as the cell contract reads it: its volume (mm³) and a point
-/// inside it (mm).
+/// inside it (mm); and, asked of a cell under the floor that two different sweeps bound, how
+/// thick it is where it is thickest (mm, a ball it holds).
 #[derive(Clone,Copy,Debug)]
-pub struct CellVolume { pub volume: f64,pub point: V }
+pub struct CellVolume { pub volume: f64,pub point: V,pub wedge: Option<f64> }
 
-/// No cell of a partition may be smaller than this (mm³): a sliver of near-tangent surfaces.
+/// No cell of a partition may be smaller than this (mm³), a sliver of near-tangent surfaces, but
+/// one shown to be the drawing's own (`cells`).
 pub const LEAST_CELL: f64 = 1e-3;
 
 /// The cell contract after classification: one removed cell per placement of each sweep, the
 /// cells of one sweep congruent (its placements are rigid copies, so a cell that differs was
 /// cut by something else: a neighbour, a tangent face), and no cell below a size floor (a
-/// sliver the kernel made of near-tangent surfaces). The removed volumes are compared as a
+/// sliver the kernel made of near-tangent surfaces). **A small cell of the geometry's own, shown to
+/// be so, is none** (#904 A1): a second cut that runs out inside the first's face leaves a wedge
+/// between them however well the two are fitted. It is shown by three facts: the field reads it
+/// removed, two different sweeps bound it, and it is thicker somewhere than twice `bar`, the fit's
+/// (mm): two sheets that ought to coincide stand no further apart than that. A cell kept is refused
+/// under the floor whatever it is. The removed volumes are compared as a
 /// set, since a cell does not say which placement cut it; a body whose placements cut unequal
 /// amounts from an asymmetric blank would need them told apart first.
 ///
@@ -78,8 +85,10 @@ pub const LEAST_CELL: f64 = 1e-3;
 /// and a relief beside it) cut each other's cells: their removed cells then fall into
 /// congruence classes of one cell per index each, however many classes the sheets' crossings
 /// make. Sweeps placed different numbers of times are not told apart and are refused.
-pub fn cells(kept: &[CellVolume],removed: &[CellVolume],placements: &[usize]) -> Result<(),String> {
-    if let Some(cell) = kept.iter().chain(removed).find(|c| c.volume < LEAST_CELL) {
+pub fn cells(kept: &[CellVolume],removed: &[CellVolume],placements: &[usize],bar: f64) -> Result<(),String> {
+    let small = |c: &&CellVolume| c.volume < LEAST_CELL;
+    let shown = |c: &&CellVolume| c.wedge.is_some_and(|thick| thick > 2.*bar);
+    if let Some(cell) = kept.iter().filter(small).chain(removed.iter().filter(small).filter(|c| !shown(c))).next() {
         return Err(format!("the split left a cell of {:.3e} mm³, under the {LEAST_CELL} mm³ floor, near {:?}",
             cell.volume,cell.point.map(|x| (x*1e3).round()/1e3)));
     }
