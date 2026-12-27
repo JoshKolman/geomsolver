@@ -527,8 +527,9 @@ pub struct DiagnoseOptions {
     /// `None`: compute the minimal conflict set only when some constraint is violated.
     pub conflicts: Option<bool>,
     /// Whether a conflict search is left out and only said to be called for
-    /// (`Diagnosis::searching`): it is seconds of solves on a large drawing.  A page leaves it to a
-    /// worker, and reads what that found with the rest (`diagnose_found`).
+    /// (`Diagnosis::searching`), the solves that say whether to make one left out with it: seconds
+    /// of them on a large drawing.  A page leaves it to a worker, and reads what that found with
+    /// the rest (`diagnose_found`).
     pub behind: bool,
     pub witness: bool,
     pub tol: f64,
@@ -612,13 +613,13 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
     diagnose_found(sk, sys, opts, None)
 }
 
-/// `diagnose_with`, the conflict search made already: `found` is what it named, none where it found
-/// no conflict, and `None` where there was no search.
+/// `diagnose_with`, the conflict search made already: `found` is what it came to, and `None` where
+/// there was none.  It solves nothing then.
 pub fn diagnose_found(
     sk: &mut Sketch,
     sys: &mut System,
     opts: DiagnoseOptions,
-    found: Option<&Conflict>,
+    found: Option<&Searched>,
 ) -> Diagnosis {
     // a `least`'s rows are read where the drawing stands (#74)
     if crate::least::read(sk) {
@@ -658,12 +659,17 @@ pub fn diagnose_found(
 
     let (unshaped, violated) = broken_rows(sk, sys, opts.tol).into_iter()
         .partition::<Vec<u32>, _>(|c| intrinsic.contains(c));
-    let reach = reach(sk, sys, &violated, opts.tol);
+    let left = opts.behind && opts.conflicts.unwrap_or(true);
+    let reach = match found {
+        Some(found) => found.reach(),
+        None => reach(sk, sys, &violated, opts.tol, left),
+    };
     let (bounds_violated, bounds_active) = bounds(sk);
     let claims = claims::judge(sk, sys, opts.tol, gate.numeric, opts.settled);
     let suspects = [&structural_over[..], &red.over].concat();
     let (conflicts, conflict_turns, own, stalled, searching) =
-        conflicts(sk, &opts, suspects, &violated, &intrinsic, &reach, found);
+        conflicts(sk, &opts, suspects, &violated, &intrinsic, &reach,
+                  found.and_then(|f| f.conflict.as_ref()));
 
     let contested = |c: &u32| {
         violated.contains(c) || conflicts.as_ref().is_some_and(|s| s.contains(c))
@@ -961,9 +967,6 @@ struct Reach {
     /// A scratch solve settled: the constraints are consistent and the pose is merely
     /// *unsolved* — no conflict, no culprits.
     stalled: bool,
-    /// A scratch solve failed too, with nothing out of reach: a conflict search that then finds
-    /// nothing means `stalled`.
-    unsettled: bool,
 }
 
 /// A violated row is evidence about the *geometry* only at a stationary point — where the
@@ -986,7 +989,10 @@ struct Reach {
 /// analysis at every step to find the set it already is — seconds of a page's thread, an edit at
 /// a time.  Read where the drawing stands, or, where that is no stationary point (a page puts a
 /// failed solve's pose back), where the scratch solve stopped.
-fn reach(sk: &Sketch, sys: &mut System, violated: &[u32], tol: f64) -> Reach {
+///
+/// `left` to another (`DiagnoseOptions::behind`), nothing is solved here: only what the solve that
+/// failed already says is read.
+fn reach(sk: &Sketch, sys: &mut System, violated: &[u32], tol: f64, left: bool) -> Reach {
     let mut out = Reach::default();
     if violated.is_empty() {
         return out;
@@ -1003,6 +1009,9 @@ fn reach(sk: &Sketch, sys: &mut System, violated: &[u32], tol: f64) -> Reach {
         sys.stop_at(sk, &z, tol)
     };
     out.out_of_reach = unmet(sk, stop);
+    if left {
+        return out;
+    }
     if out.out_of_reach.is_empty() && !sys.stationary(&z) {
         let mut scratch = sk.clone();
         let mut ssys = System::new(&scratch);
@@ -1010,7 +1019,6 @@ fn reach(sk: &Sketch, sys: &mut System, violated: &[u32], tol: f64) -> Reach {
             out.stalled = true;
         } else {
             out.out_of_reach = unmet(sk, ssys.stop.clone());
-            out.unsettled = out.out_of_reach.is_empty();
         }
     }
     if out.out_of_reach.is_empty() && !out.stalled {
@@ -1018,10 +1026,9 @@ fn reach(sk: &Sketch, sys: &mut System, violated: &[u32], tol: f64) -> Reach {
             Negative::Only(rows) => {
                 out.negative = rows.iter().map(|(c, _)| *c).collect();
                 out.out_of_reach = rows;
-                out.unsettled = false;
             }
             // a length does meet it, from another start: consistent, and merely unsolved
-            Negative::Both => (out.stalled, out.unsettled) = (true, false),
+            Negative::Both => out.stalled = true,
             Negative::Not => {}
         }
     }
@@ -1423,6 +1430,28 @@ pub fn minimal_conflict_set(
         return rows;
     }
     conflict_set(sk, candidates, &Trying::new(sk, tol, method, max_iter, false))
+}
+
+/// **What a search made elsewhere came to** (`diagnose_found`), with nothing of it left to solve
+/// again.
+#[derive(Clone, Debug, Default)]
+pub struct Searched {
+    /// What it named, empty where it found no conflict; none where the drawing solved after all, or
+    /// something of it is out of reach, and there was no search.
+    pub conflict: Option<Conflict>,
+    /// `Diagnosis::out_of_reach`, and those of it in `Diagnosis::negative`.
+    pub out_of_reach: Vec<(u32, String)>,
+    pub negative: Vec<u32>,
+}
+
+impl Searched {
+    fn reach(&self) -> Reach {
+        Reach {
+            out_of_reach: self.out_of_reach.clone(),
+            negative: self.negative.clone(),
+            stalled: self.conflict.is_none() && self.out_of_reach.is_empty(),
+        }
+    }
 }
 
 /// A conflict proven (`minimal_conflict`), empty where none is: its constraints, and the turns stated

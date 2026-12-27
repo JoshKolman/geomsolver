@@ -23,6 +23,7 @@
  * Another looks for what conflicts in a drawing that does not solve (a `conflicts` job,
  * `conflict-search.ts`), in one go: the page lets the worker go where the drawing moves on. */
 import type { ClaimJudge } from '../core/claims.js';
+import type { Constraint } from '../core/constraints.js';
 import { diagnose } from '../core/diagnose.js';
 import { InterferenceCheck } from '../core/interference.js';
 import { objects } from '../core/mesh.js';
@@ -169,10 +170,18 @@ async function conflicts(job: ConflictJob): Promise<void> {
     const figures = d.undrawable.map((u) => u.figure);
     const own = figures.flatMap((f) => doc.sketch.constraints
       .filter((c) => c.intrinsic && c.entities().includes(f)));
-    const found = [...d.conflicts ?? [], ...own].map((c) => said.get(c.id));
-    if (found.includes(undefined)) throw new Error('a row of the conflict is not in the text');
+    const name = (c: Constraint): string => {
+      const s = said.get(c.id);
+      if (s === undefined) throw new Error('a row of the conflict is not in the text');
+      return s;
+    };
+    // out of reach, the conflict is that, and no search was made
+    const reached = !d.outOfReach.length && d.conflicts !== null;
     const turns = d.conflictTurns.map((t) => t.map((p) => p.index) as [number, number, number]);
-    scope.postMessage({ id: job.id, found: { rows: found as string[], turns } });
+    scope.postMessage({ id: job.id, found: {
+      rows: reached ? [...d.conflicts!, ...own].map(name) : null, turns,
+      outOfReach: d.outOfReach.map((r) => [name(r.constraint), r.text]),
+      negative: d.negative.map(name) } });
   } finally {
     doc.dispose();
   }

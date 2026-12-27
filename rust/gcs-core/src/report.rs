@@ -286,6 +286,8 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
                 Json::Arr(vec![Json::Int(*id as i64), Json::Str(text.clone())])
             }).collect()),
         ),
+        // those of them met only by a length below nothing
+        ("negative", ids(&d.negative)),
         ("warnings", Json::Arr(d.warnings.iter().map(|s| Json::Str(s.clone())).collect())),
         ("witness", d.witness.as_ref().map(|w| witness_json(sk, w)).unwrap_or(Json::Null)),
         ("dof", d.dof.into()),
