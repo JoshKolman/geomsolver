@@ -11,6 +11,13 @@ E103, saying to write the law inside `Station` or to name the station, `st := St
 sweep `st.sec`, which built what was meant and still does. A traced call that reads the number it
 runs, where the document has another of the name, is refused alike.
 
+**[0.391] A point stated by its coordinates starts there** (#1723). A point nothing seeds, stated by
+both its coordinates in the plane it is drawn in (`p coords(du: 20, dv: 5) P`, `on_u`, `on_v`),
+starts at them. It started where it was made and was moved there by the solve, which could carry a
+hinted point drawn over it to another root: `twist_drill/wheel.sv` with its round at 2.8 mm solved
+with the round's centre on the wrong side of its ends. No spelling changes; a drawing with several
+solutions may come to another of them.
+
 **[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
 punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or
 with `down: 1` down, and `std.sheet.Gusset(one.body, one, at: p, depth: 8mm, width: 8mm, punch: 1mm,
