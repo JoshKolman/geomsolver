@@ -39,6 +39,8 @@ impl PlaneParallel {
         p.size = crate::geom::diagonal(p.boxed(span));
         Some(p)
     }
+    /// The same, made to be enclosed and inverted and let go: its box and its rate not read.
+    pub(crate) fn read(of: Curve,w: V,d: f64,span: [f64;2]) -> PlaneParallel { PlaneParallel {of,w:unit(w),d,span,speed:0.,size:0.} }
     /// **A curve moved `d` along `c' × w`, whatever it is**: a parallel's own curve moved on by the
     /// sum, the curve itself where that comes to nothing.
     pub(crate) fn moved_by(c: &Curve,w: V,d: f64) -> Option<Curve> {

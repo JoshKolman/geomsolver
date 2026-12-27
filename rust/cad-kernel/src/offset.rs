@@ -1342,6 +1342,8 @@ fn sweep(b: &Brep,fi: usize,s: [f64;2],reach: Reach) -> Result<Option<Brep>,Kern
         // a sheet's offset has no closed form, but is read exactly (`Surface::Offset`) over the
         // sheet's own parameters
         Surface::BSpline(..) | Surface::Offset(..) => carried("a sheet's offset has no closed form"),
+        // a drafted curve's side: its offset is the draft moved on, over its own parameters
+        Surface::Defined(..) if f.surface.has_normal_moved() => carried("it is a drafted curve's side"),
         // a curve turned: its meridian's section to its parallel turned, or, its boundary any other,
         // carried
         Surface::Revolution(..) if f.surface.has_normal_moved() => match iso_box(b,f) {
@@ -1388,7 +1390,8 @@ fn sourced(f: &Face,fi: usize,mut swept: Brep) -> Brep {
 /// no Boolean meets the solid's face along it: every point within a distance less than `d` of a
 /// point of the face is within `d` of the solid.  Where the rectangle's moved side would pass the
 /// curve's centre of curvature (the sweep would fold), refused, or, as a distance set's piece, its
-/// swallowtail trimmed (`trimmed`).
+/// swallowtail trimmed (`trimmed`). A sweep the grid reads no fold of is held to have none by a
+/// bound (`drafts::turned_back`), or refused.
 fn extruded_sweep(b: &Brep,fi: usize,([u0,u1],[v0,v1]): ([f64;2],[f64;2]),s: [f64;2],overlap: bool) -> Result<Brep,KernelError> {
     let f = &b.faces()[fi];
     let Surface::Extrusion(frame,ref curve) = f.surface else { return Err(KernelError::failed("no extrusion")) };
@@ -1408,7 +1411,16 @@ fn extruded_sweep(b: &Brep,fi: usize,([u0,u1],[v0,v1]): ([f64;2],[f64;2]),s: [f6
     let backs = [4.,16.,64.].map(|k| -deep/k);
     let span = if overlap { backs.into_iter().map(|b| [deep.min(b),deep.max(b)]).find(|&x| unfolded(x) >= UNFOLDED).unwrap_or(s) } else { s };
     let least = unfolded(span);
-    if least > 1e-6 { return e.swept([u0,u1],span,e.closed) }
+    if least > 1e-6 {
+        // held between the grid's places too (`drafts::turned_back`): a bend shorter than one of its
+        // pieces, which the trimming below reads no fold of either
+        for h in span {
+            if let Ok(Some((t,r))) = crate::drafts::turned_back(&f.surface,[u0,u1],e.out*h) {
+                return Err(KernelError::failed(format!("its sweep to {deep} folds where its curve turns tighter than that, at {:?} (its radius there {r})",f.surface.point([t,v0]))))
+            }
+        }
+        return e.swept([u0,u1],span,e.closed)
+    }
     let folds = || KernelError::failed(format!("its sweep to {deep} folds where its curve turns tighter than that (its rate across the fold {least})"));
     // a distance set's piece is the points within the distance, not the sweep: where the sweep
     // folds, its swallowtail trimmed, its back reaching past the face as far as the near side
@@ -1815,7 +1827,8 @@ fn coned_sweep(b: &Brep,fi: usize,outer: f64) -> Result<Brep,KernelError> {
 
 /// **A face moved `d` along its normal** (`carried_sweep`; `sheet` the face alone, `under` its
 /// surface moved, `Surface::normal_moved`): on `under`, so its pcurves are its own; each edge the
-/// curve it lies on carried along the normal (`parallel::Parallel`), its parameter kept, its foot
+/// curve it lies on carried along the normal (`parallel::Parallel`; on a draft its end sections and
+/// its rulings the moved draft's own, `drafts::Moved`), its parameter kept, its foot
 /// read off the face's pcurve where that is a line or a curve of the parameters; and each vertex
 /// the point it stands on carried so.
 pub(crate) fn moved_face(sheet: &Brep,under: Surface,d: f64) -> Brep {
@@ -1841,9 +1854,12 @@ pub(crate) fn moved_face(sheet: &Brep,under: Surface,d: f64) -> Brep {
         let uv = surface.continued_inverse(p);
         c.move_vertex(vi,add(p,sub(under.point(uv),ground.point(uv))));
     }
+    let draft = crate::drafts::Moved::of(surface,&under);
     for (i,e) in sheet.edges().iter().enumerate() {
         let EdgeCurve::Curve(curve) = &e.curve else { continue };
         let ei = EdgeId::new(i);
+        // (a draft's section moved is the moved draft's, and its ruling a line still)
+        if let Some(own) = draft.as_ref().and_then(|m| m.cut(curve).or_else(|| m.edge(curve,e.t,feet.get(&ei)?))) { c.set_edge_curve(ei,EdgeCurve::Curve(own)); continue }
         let carried = Parallel::new(curve.clone(),surface.clone(),under.clone(),d,feet.remove(&ei));
         c.set_edge_curve(ei,EdgeCurve::Curve(carried.curve()));
     }
@@ -1851,18 +1867,19 @@ pub(crate) fn moved_face(sheet: &Brep,under: Surface,d: f64) -> Brep {
     c.finish()
 }
 
-/// **Where a face folds as it moves along its normal** (`carried_sweep`): the move
-/// `q ↦ q + h N(q)` stretches the surface's area by `(1 − h κ₁)(1 − h κ₂)` at each point, `κ` its
-/// principal curvatures toward the normal — `|P_u × P_v| / |S_u × S_v|` of the moved surface `P`
-/// (`Surface::normal_moved`) read against the surface `S`, a quadratic in `h`, since `P`'s
-/// partials are linear in it (Weingarten's) — and the sweep over `h` in `s` folds where it reaches
-/// nothing. Read at three distances it is that quadratic exactly, its least over `s` at an end or
-/// its vertex; read on a grid of each knot span of the box of the face's parameters (eight a span
-/// each way, its sides among them) and of each stretch between where the curvature turns (a
-/// torus's `v` at its outer and inner equators: a cone's curvature `cos α / ρ` runs one way along
-/// each generator, a cylinder's, a sphere's and a plane's are constant), the face's own points
-/// and its box's alike, so a fold is refused, naming where and how far, wherever the box holds
-/// one (at its middle, where the curvature is the same everywhere). A cone's face reaching its
+/// **Where a face folds as it moves along its normal** (`carried_sweep`): the move `q ↦ q + h N(q)`
+/// stretches the surface's area by `(1 − h κ₁)(1 − h κ₂)` at each point, `κ` its principal
+/// curvatures toward the normal — `|P_u × P_v| / |S_u × S_v|` of the moved surface `P`
+/// (`Surface::normal_moved`) read against the surface `S`, a quadratic in `h`, since `P`'s partials
+/// are linear in it (Weingarten's) — and the sweep over `h` in `s` folds where it reaches nothing.
+/// Read at three distances it is that quadratic exactly, its least over `s` at an end or its
+/// vertex; read on a grid of each knot span of the box of the face's parameters (eight a span each
+/// way, its sides among them) and of each stretch between where the curvature turns (a torus's `v`
+/// at its outer and inner equators: a cone's curvature `cos α / ρ` runs one way along each
+/// generator, a cylinder's, a sphere's and a plane's are constant), the face's own points and its
+/// box's alike, so a fold is refused, naming where and how far, wherever the box holds one (at its
+/// middle, where the curvature is the same everywhere); a curve's sweep along a line, and a draft
+/// of one, by a bound over the whole of it (`drafts::turned_back`). A cone's face reaching its
 /// apex, where it has no normal, is refused too, and a surface moved past its centre. The surface
 /// moved to `s[0]` and to `s[1]`, read once.
 fn unfolded(b: &Brep,f: &Face,s: [f64;2]) -> Result<[Surface;2],KernelError> {
@@ -1885,8 +1902,19 @@ fn unfolded(b: &Brep,f: &Face,s: [f64;2]) -> Result<[Surface;2],KernelError> {
     // (a cylinder or a sphere is alike all over: it folds at its centre and nowhere short of it)
     let closed = |m: &Surface| matches!(*m,Surface::Cylinder(_,r) | Surface::Sphere(_,r) if r <= CLOSED*tolerance(b.size()));
     let [Some(e0),Some(e1),Some(e2)] = [s[0],0.5*(s[0]+s[1]),s[1]].map(|h| base.normal_moved(h).filter(|m| !closed(m))) else {
-        return Err(KernelError::failed(format!("swept past the centre of its {}: no point stands that far off it",base.kind())))
+        return Err(KernelError::failed(match base {
+            Surface::Defined(..) => format!("its sweep over {s:?} folds: a section of the draft passes the centre of its curve's sharpest bend"),
+            _ => format!("swept past the centre of its {}: no point stands that far off it",base.kind()),
+        }))
     };
+    // a curve's sweep along a line bends across it as the curve does, and is held whole
+    // (`drafts::turned_back`), no bend between two places of a grid
+    for h in s {
+        if let Ok(Some((t,r))) = crate::drafts::turned_back(base,[lo[0],hi[0]],h) {
+            return Err(KernelError::failed(format!("its sweep over {s:?} folds where the {} curves tighter than that, at {:?} (its curve's radius there {r})",
+                base.kind(),base.point([t,lo[1]]))))
+        }
+    }
     let constant = matches!(base,Surface::Plane(_) | Surface::Cylinder(..) | Surface::Sphere(..));
     // where a torus's curvature across its tube, `cos v / (big + r cos v)`, turns
     let turns = |k: usize,[a,z]: [f64;2]| -> Vec<f64> {

@@ -596,28 +596,34 @@ surface as the other, and a curve bent 0.01 at one pole is not.
 ## The offset of a draft is a draft
 
 **Gate:** `drafted_rounds::a_drafts_offset_is_the_draft_of_its_curves_parallel`,
-`drafted_rounds::a_pad_across_its_parting_plane_is_filled_wherever_it_stands`.
+`drafted_rounds::a_pad_across_its_parting_plane_is_filled_wherever_it_stands`,
+`profile_offsets::a_bend_between_any_two_samples_is_found`.
 
-**The offset of a draft is a draft** (#1097; `parallel::Draft`, `Surface::parallel`): a drafted
-curve's side is `C(t) + h(v) z + d(v) n(t)` — `z` the pull, `n = C' / |C'| × z` the curve's normal
-in its plane, `h` and `d` running evenly in `v` — the `Blend` of the curve's parallel `d₀` at the
-ordinate `h₀` with its parallel `d₁` at `h₁`. Its normal lies along `Δh n − Δd z`, the same all
-along a ruling, so what stands `e` off it is every section moved `e Δh / l` farther along `n` and
-`e Δd / l` back along the pull (`l = hypot(Δh, Δd)`, the ruling's length: `e cos θ` and `e sin θ`
-at a draft of `θ`), each point at its own parameter: the blend of two parallels of the same curve
-again, at the same angle, exact — no second partial read, nothing fitted, and closed round wherever
-the curve is. `Draft::of` reads a blend as a draft by what it is made of — carried along a line,
-that line the pull of the sheet the curve sweeps, both sections over one stretch of the curve's
-parameter, each the curve's `Parallel` over that sheet with its foot along one level of it, or the
-sheet's own curve lifted (a section the draft moves nowhere, at a parting plane: the same degree,
-knots and weights, its poles the sheet's one step along the pull, to the rounding of a rigid move)
-— so a draft moved with its body is a draft still, and `build::drafted` builds its side through the
-same type (`Draft::blend`). There is none where a section of it would pass a centre of the curve's
-curvature, `1 + d κ ≤ 0` somewhere round it (read at 513 places, as the draft itself is refused
-past its bend): there the offset folds as the parallel does, and a ball that large has nowhere to
-roll. `drafted_rounds::a_drafts_offset_is_the_draft_of_its_curves_parallel` is the gate — the
-ellipse 60 by 40 drafted 3°, 5 and 10 off either way: a draft again, every point its distance off
-the side (1e-11) along the side's normal at the same parameters, and 30 in, past `40² / 60`, none.
+**The offset of a draft is a draft** (#1097; `drafts::Draft`, `Surface::parallel`, and
+`Surface::normal_moved`, its parameters being its own still): a drafted curve's side is `C(t) + h(v)
+z + d(v) n(t)` — `z` the pull, `n = C' / |C'| × z` the curve's normal in its plane, `h` and `d`
+running evenly in `v` — the `Blend` of the curve's parallel `d₀` at the ordinate `h₀` with its
+parallel `d₁` at `h₁`. Its normal lies along `Δh n − Δd z`, the same all along a ruling, so what
+stands `e` off it is every section moved `e Δh / l` farther along `n` and `e Δd / l` back along the
+pull (`l = hypot(Δh, Δd)`, the ruling's length: `e cos θ` and `e sin θ` at a draft of `θ`), each
+point at its own parameter: the blend of two parallels of the same curve again, at the same angle,
+exact — no second partial read, nothing fitted, and closed round wherever the curve is. `Draft::of`
+reads a blend as a draft by what it is made of — carried along a line, that line the pull of the
+sheet the curve sweeps, both sections over one stretch of the curve's parameter, each the curve's
+parallel lifted along it (`plane_parallel::PlaneParallel`), or the sheet's own curve lifted (a
+section the draft moves nowhere, at a parting plane: the same degree, knots and weights, its poles
+the sheet's one step along the pull, to the rounding of a rigid move) — so a draft moved with its
+body is a draft still, and `build::drafted` builds its side through the same type (`Draft::blend`).
+There is none where a section of it would pass a centre of the curve's curvature, `1 + d κ ≤ 0`
+somewhere round it: **held by a bound, never sampled** (`drafts::turned_back`), `κ` enclosed from
+the curve's first and second rates piece by piece, a piece halved until it is clear or a point of it
+is not — at 513 places round it a bend a ten-thousandth of the curve long was never seen, and a
+folded side was built. The same bound holds every sweep of a curve's extrusion along its normal
+([offsets.md](offsets.md)). Past the bend the offset folds as the parallel does, and a ball that
+large has nowhere to roll. `drafted_rounds::a_drafts_offset_is_the_draft_of_its_curves_parallel` is
+the gate — the ellipse 60 by 40 drafted 3°, 5 and 10 off either way: a draft again, every point its
+distance off the side (1e-11) along the side's normal at the same parameters, and 30 in, past `40² /
+60`, none.
 
 ## A parallel of a curve closed on itself is read on the turn its foot is written over
 

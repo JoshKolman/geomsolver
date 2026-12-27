@@ -746,16 +746,17 @@ OCCT's own rings by gcs-cli's `loft_oracle`.)
 side pads; `build::drafted_round`): an ellipse, or a spline round on itself, drafted — its section
 at ordinate `h` the curve's parallel `|h| tan θ` into its material, each point moved square to the
 curve in its plane: the curve carried along the normal of the sheet it sweeps along the profile's
-normal (`parallel::Parallel` over `Surface::Extrusion`'s offset), exactly, each point at its own
+normal (`plane_parallel::PlaneParallel`), exactly, each point at its own
 parameter. Its side between two ordinates is the `Blend` of their sections, its ruling at `t` the
 segment joining their points at `t` — the drafted surface itself, a ruled developable, nothing
 fitted (the ellipse with its semi-axes grown, the workaround, is not it: an ellipse's parallel is no
-ellipse) — built as a `parallel::Draft` (#1097), so it is known for one again (its offset a draft,
+ellipse) — built as a `drafts::Draft` (#1097), so it is known for one again (its offset a draft,
 [geometry.md](geometry.md)), periodic along the curve (`Blend::closed`: a foot is found across the
 seam as anywhere else, where a patch held at its ends gave a ball's centre beside the seam a foot
 0.02 off), seamed along the ruling at the curve's start, its caps planes, and across the parting
 plane two pieces glued at the section they share. Refused where a section would pass the centre of
-the curve's sharpest bend the material's way (an ellipse drafted in past `b²/a`). `drafted_curves`
+the curve's sharpest bend the material's way (an ellipse drafted in past `b²/a`), held by a bound
+over the whole curve (`drafts::turned_back`, [geometry.md](geometry.md)). `drafted_curves`
 is the gate: the ellipse 20 by 12 drafted 3° over 35, in and out, as itself and as its rational
 spline, and across the parting plane, against Steiner's `A − P d + π d²` and `P − 2π d` integrated
 up its height (volume and area to 1e-9), united with the plate it stands on, and a draft past its

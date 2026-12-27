@@ -17,13 +17,13 @@
 use crate::KernelError;
 #[allow(unused_imports)]
 use crate::util::fmath::Det;
-use crate::enclose::{add3,iv,meet3,normal_at,scale3,sub3,Enclosed,Patch,I3};
-use crate::geom::{curve_domain,Box3,Carry,Curve,CurveDefinition,Defined,Frame,Rigid,Surface,Uv,V};
+use crate::enclose::{add3,c3,dot3,iv,meet3,normal_at,scale3,sub3,Enclosed,Patch,I3};
+use crate::geom::{curve_domain,Box3,Curve,CurveDefinition,Defined,Frame,Rigid,Surface,Uv,V};
 use crate::blend::Blend;
+use crate::drafts::{sheet,Draft};
 use crate::util::interval::{Iv,Num};
-use crate::nurbs::BSpline;
 use std::sync::Arc;
-use crate::util::space::{add,cross,dot,norm,scale,sub};
+use crate::util::space::{add,norm,scale,sub};
 
 /// Where a curve stands in its surface's parameters as its own parameter runs, as the face it
 /// bounds says (`topo::Pcurve`): a line, `a` at `t[0]` and `b` at `t[1]` (read on past them along
@@ -189,12 +189,12 @@ fn enclosed(m: &Parallel,t: [f64;2]) -> Patch<1> {
         let p = Patch {at:meet3(at,near),d:[rate],proved:e.proved};
         if p.bounded() { return p }
     }
-    // **on a curve swept along a line or turned about an axis** the normal is the profile's at the
+    // **on a curve swept along a line or turned about an axis, and on a draft**, the normal is the profile's at the
     // curve's foot on it: read over the profile's parameters the curve's box can reach
     // (`profile_reach`), so the point is held to the curve's own box moved along that normal, not
     // grown by `|d|` every way (a face's moved edge, read against the wall beside it, was never
     // excluded where it stands a whole `d` clear)
-    if let (None,Some((n,dn))) = (&m.foot,profile_normal(&m.base,&e)) {
+    if let (None,Some((n,dn))) = (&m.foot,profile_normal(&m.base,&e).or_else(|| draft_normal(&m.base,&e))) {
         let d = Iv::point(m.d);
         let at = meet3(add3(e.at,scale3(n,d)),near);
         if at.iter().all(|x| x.bounds().is_some()) { return Patch {at,d:[add3(e.d[0],scale3(dn,d))],proved:e.proved} }
@@ -264,6 +264,40 @@ fn profile_normal(base: &Surface,e: &Patch<1>) -> Option<(I3,I3)> {
                 (add3(scale3(r,nr),scale3(y,nz)),add3(add3(scale3(r,dnr),scale3(dr,nr)),scale3(y,dnz)))
             }
         };
+        read = Some(match read { None => (n,dn),Some((a,b)) => (hull3(a,n),hull3(b,dn)) });
+    } }
+    read
+}
+
+/// **The unit normal of a draft along a curve `e` lying on it, and how fast it turns**, held as
+/// `profile_normal` holds a swept curve's: `(Δh n(t) − Δd z) / l`, the same all along each ruling,
+/// at the ruling the curve's point stands on. Its section there is the draft's curve moved
+/// `d(h) = d₀ + (h − h₀) Δd / Δh`, `h` the point's ordinate along the pull: its shadow is looked for
+/// along the parallel at the middle of the `d` its box holds, and the ruling runs along the draft
+/// at `t' = q' · C_d' / |C_d'|²`, `C_d' = C' + d n'`. `None` for any other surface, and a draft of no height.
+fn draft_normal(base: &Surface,e: &Patch<1>) -> Option<(I3,I3)> {
+    use crate::enclose::{frame_local,hull3};
+    use crate::plane_parallel::{plane_normal,turning,PlaneParallel};
+    let one = Draft::of(base.defined::<Blend>()?)?;
+    let (f,c) = sheet(&one.base)?;
+    let [[h0,d0],[h1,d1]] = one.ends;
+    let (dh,dd) = (h1-h0,d1-d0);
+    if dh == 0. { return None }
+    let l = dh.hypot(dd);
+    let at = frame_local(f,e.at);
+    let d = Iv::point(d0)+(at[2]-Iv::point(h0))*(Iv::point(dd)/Iv::point(dh));
+    let [lo,hi] = d.bounds()?;
+    let curve = Curve::BSpline(c.clone());
+    let section = PlaneParallel::read(curve.clone(),f.z,0.5*(lo+hi),one.t).curve();
+    let mut read: Option<(I3,I3)> = None;
+    for u in profile_reach(&section,f,[at[0].bounds()?,at[1].bounds()?])? { for (pc,ddc) in turning(&curve,u)? {
+        let (n,dn) = plane_normal(f.z,pc.d[0],ddc)?;
+        let dc = add3(pc.d[0],scale3(dn,d));
+        let speed = dc[0].square()+dc[1].square()+dc[2].square();
+        if !(speed.lo() > 0.) { return None }
+        let du = dot3(e.d[0],dc)/speed;
+        let n = sub3(scale3(n,Iv::point(dh/l)),scale3(c3(f.z),Iv::point(dd/l)));
+        let dn = scale3(scale3(dn,Iv::point(dh/l)),du);
         read = Some(match read { None => (n,dn),Some((a,b)) => (hull3(a,n),hull3(b,dn)) });
     } }
     read
@@ -350,135 +384,4 @@ fn on_foot(m: &Parallel,e: &Patch<1>,t: [f64;2],back: f64) -> Option<Patch<1>> {
         add3(e.d[0],add3(scale3(sub3(p.d[0],b.d[0]),rate[0]),scale3(sub3(p.d[1],b.d[1]),rate[1])))
     } else { [Iv::ANY;3] };
     Some(Patch {at:meet3(at,near),d:[d],proved:e.proved && b.proved && p.proved})
-}
-
-/// **A draft**: the ruled face between two parallels of one plane curve, each in a plane square
-/// to the pull (`build::drafted`'s side of a curve closing with no corner). `base` is the sheet
-/// the curve sweeps along the pull, `C(t) + h z`, and each end a section: the curve at an
-/// ordinate `h` along `z`, moved `d` along the sheet's normal `n(t) = C' / |C'| × z` in its
-/// plane (a `Parallel`). So the face is `C(t) + h(v) z + d(v) n(t)`, `h` and `d` running
-/// evenly between its ends' as `v` runs from 0 to 1: its rulings stand square to its sections,
-/// and its normal, along `Δh n − Δd z`, is the same all along each — the face is developable.
-/// **So the offset of a draft is a draft** (#1097): moved `e` along that normal every section
-/// is the curve's parallel still, `e Δh / l` farther and `e Δd / l` back along the pull (`l` the
-/// ruling's length) — at the same angle, over the same parameters, nothing fitted — and **a plane
-/// square to the pull cuts it in its section there** (`cut`), a curve closing wherever `C` does.
-/// What a ball rolled onto a drafted face has its centre on (`Surface::parallel`).
-#[derive(Clone,Debug,PartialEq)]
-pub(crate) struct Draft {
-    /// The sheet the curve sweeps along the pull: a spline's `Surface::Extrusion`.
-    pub(crate) base: Surface,
-    /// The curve's parameters the face runs over, `u` from 0 to 1.
-    pub(crate) t: [f64;2],
-    /// Each end's section, at `v = 0` and at `v = 1`: its ordinate along the sheet's `z` and its
-    /// move along the sheet's normal.
-    pub(crate) ends: [[f64;2];2],
-}
-
-/// The sheet a draft's curve sweeps along its pull (a spline's `Surface::Extrusion`): its frame and
-/// the curve.
-fn sheet(base: &Surface) -> Option<(&Frame,&Arc<BSpline>)> {
-    match base { Surface::Extrusion(f,c) => match &**c { Curve::BSpline(b) => Some((f,b)),_ => None },_ => None }
-}
-
-/// **How the curve a sheet sweeps bends over `t`**: the least and the most of its curvature about
-/// the pull, `(C' × C'') · z / |C'|³`, read at 513 places — what a section moved `d` along the
-/// sheet's normal is regular short of (`1 + d κ` nowhere nothing), and what `build::drafted`
-/// refuses a draft past. None for a sheet of any other curve.
-pub(crate) fn bends(base: &Surface,[t0,t1]: [f64;2]) -> Option<[f64;2]> {
-    let (f,c) = sheet(base)?;
-    Some((0..=512).fold([f64::INFINITY,f64::NEG_INFINITY],|[lo,hi],k| {
-        let (_,d1,d2) = c.d2(t0+(t1-t0)*k as f64/512.);
-        let kappa = dot(cross(d1,d2),f.z)/norm(d1).powi(3);
-        [lo.min(kappa),hi.max(kappa)]
-    }))
-}
-
-impl Draft {
-    /// **A blend read as a draft**, by what it is made of: carried along a line, each section the
-    /// curve of one sheet at an ordinate of its own — a `Parallel` over that sheet standing at one
-    /// height of it at its own parameter, or the sheet's own curve lifted along the pull (a
-    /// section the draft moves nowhere: the same spline, its poles one step along `z` from the
-    /// sheet's, within the rounding of a rigid move) — the line along the sheet's `z`. `None` for
-    /// any other blend.
-    pub(crate) fn of(b: &Blend) -> Option<Draft> {
-        let Carry::Line {delta} = b.carry else { return None };
-        if b.ta != b.tb { return None }
-        let base = [&b.a,&b.b].into_iter().find_map(|c| c.defined::<Parallel>().map(|p| &p.base))?;
-        let (f,c) = sheet(base)?;
-        if norm(cross(delta,f.z)) > 1e-12*norm(delta) { return None }
-        let section = |x: &Curve| -> Option<[f64;2]> {
-            match x {
-                Curve::Defined(d) if let Some(p) = d.of::<Parallel>() => {
-                    let Some(Foot::Line {t,a,b: z}) = p.foot else { return None };
-                    (p.base == *base && t == b.ta && a[0] == t[0] && z[0] == t[1] && a[1] == z[1]).then_some([a[1],p.d])
-                }
-                Curve::BSpline(x) => {
-                    if x.degree != c.degree || x.knots != c.knots || x.weights != c.weights || x.periodic != c.periodic
-                        || x.poles.len() != c.poles.len() { return None }
-                    let at = dot(sub(*x.poles.first()?,c.poles[0]),f.z);
-                    let reach = x.poles.iter().chain(&c.poles).flatten().fold(1.,|m: f64,v| m.max(v.abs()));
-                    x.poles.iter().zip(&c.poles).all(|(q,p)| norm(sub(*q,add(*p,scale(f.z,at)))) <= 1e-12*reach).then_some([at,0.])
-                }
-                _ => None,
-            }
-        };
-        let (a,z) = (section(&b.a)?,section(&b.b)?);
-        Some(Draft {base:base.clone(),t:b.ta,ends:[a,[z[0]+dot(delta,f.z),z[1]]]})
-    }
-    /// The curve moved `d` along the sheet's normal in its plane, at the ordinate `at`: the
-    /// curve itself lifted where `d` is nothing, else its exact parallel (`Parallel`), each
-    /// point at its own parameter. `None` where the sheet has no offset by `d`.
-    pub(crate) fn section(&self,d: f64,at: f64) -> Option<Curve> {
-        let (f,c) = sheet(&self.base)?;
-        let of = Curve::BSpline(c.clone()).moved(&Rigid {r:Rigid::identity().r,t:scale(f.z,at)});
-        if d == 0. { return Some(of) }
-        let under = self.base.normal_moved(d)?;
-        let [t0,t1] = self.t;
-        Some(Parallel::new(of,self.base.clone(),under,d,Some(Foot::Line {t:[t0,t1],a:[t0,at],b:[t1,at]})).curve())
-    }
-    /// **The face, as the blend of its end sections** — `(1 − v) A + v B` carried `v` of the way
-    /// from one ordinate to the other, `B` the far section placed at the near one's ordinate — its
-    /// ruling at `t` the segment joining the two sections' points at `t`.
-    pub(crate) fn blend(&self) -> Option<Blend> {
-        let (f,c) = sheet(&self.base)?;
-        let [[a,da],[b,db]] = self.ends;
-        // (round once on a curve closed with no corner: periodic in `u`, a foot found across its
-        // seam as anywhere else)
-        let closed = c.periodic && (self.t[1]-self.t[0]).abs() == c.width();
-        Some(Blend::of(self.section(da,a)?,self.t,self.section(db,a)?,self.t,Carry::Line {delta:scale(f.z,b-a)},closed))
-    }
-    /// **The draft standing `e` off it along its normal** (`S_u × S_v`, along `Δh n − Δd z`),
-    /// over the same parameters: each section `e Δh / l` farther along the sheet's normal and
-    /// `e Δd / l` back along the pull. `None` where a section of it would pass a centre of the
-    /// curve's curvature — there the offset folds, as the parallel does — and for a draft of no
-    /// height or one whose own sections do.
-    pub(crate) fn offset(&self,e: f64) -> Option<Draft> {
-        let [[a,da],[b,db]] = self.ends;
-        let (h,k) = (b-a,db-da);
-        let l = h.hypot(k);
-        if !(l > 0.) { return None }
-        // (a section moved `d` is regular where `1 + d κ` is nowhere nothing: linear in `κ`, so at
-        // its least and its most)
-        let bends = bends(&self.base,self.t)?;
-        let regular = |d: f64| d == 0. || bends.iter().all(|kappa| 1.+d*kappa > 1e-6);
-        let (dz,dn) = (-e*k/l,e*h/l);
-        [da,db,da+dn,db+dn].into_iter().all(regular).then(|| Draft {ends:[[a+dz,da+dn],[b+dz,db+dn]],..self.clone()})
-    }
-    /// **Where the plane through `o` square to `n` cuts the face**: for a plane square to the
-    /// pull, the section at its ordinate — the curve's parallel there, exact, an end's own section
-    /// where the plane holds that end within `tol`. `None` for a plane leaning to the pull, one
-    /// that passes the face by (beyond either end by more than `tol`), and a draft of no height.
-    pub(crate) fn cut(&self,o: V,n: V,tol: f64) -> Option<Curve> {
-        let (f,_) = sheet(&self.base)?;
-        if norm(cross(n,f.z)) > 1e-12*norm(n) { return None }
-        let [[a,da],[b,db]] = self.ends;
-        let at = dot(sub(o,f.o),f.z);
-        if !((b-a).abs() > tol) { return None }
-        if (at-a).abs() <= tol { return self.section(da,a) }
-        if (at-b).abs() <= tol { return self.section(db,b) }
-        let v = (at-a)/(b-a);
-        if !(0.0..=1.0).contains(&v) { return None }
-        self.section(da+v*(db-da),at)
-    }
 }

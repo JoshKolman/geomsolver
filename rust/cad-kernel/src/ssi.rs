@@ -1135,8 +1135,10 @@ pub enum Recognised {
     PlaneQuadric,
     /// A plane holding a rail of a ruled sheet (`rail_in_plane`).
     RailInPlane,
-    /// A plane square to a draft's pull: its section (`parallel::Draft::cut`).
+    /// A plane and a draft: its section, or its leaning cut (`drafts::Draft::cut`, `slanted`).
     DraftCut,
+    /// Two faces leaning off one curve: its parallel where they cross (`drafts::drafts_meeting`).
+    Drafts,
     /// A swept section's patch under a screw or carried round a cylinder about its axis
     /// (`screwed_meeting`, `carried_round`).
     Screwed,
@@ -1234,6 +1236,7 @@ const REVOLUTION: Kinds = &["revolution"];
 const BSPLINE: Kinds = &["bspline"];
 const BLEND: Kinds = &["blend"];
 const FAMILY: Kinds = &["family"];
+const DRAFTED: Kinds = &["blend","extrusion"];
 
 /// Whether a surface of kind `kind` is of `kinds`.
 fn is(kinds: Kinds,kind: &str) -> bool { kinds.is_empty() || kinds.contains(&kind) }
@@ -1310,6 +1313,8 @@ const FORMS: &[Form] = &[
     Form(PLANE,TORUS,Way::Both,Recognised::TorusMeridian,torus_meridian),
     Form(PLANE,CONE,Way::Both,Recognised::PlaneCone,plane_cone),
     Form(PLANE,EXTRUSION,Way::Both,Recognised::PlaneExtrusion,plane_extrusion),
+    // two drafts of one curve, or a draft and a parallel of its curve swept along the pull
+    Form(BLEND,DRAFTED,Way::Both,Recognised::Drafts,|x,y,p| crate::drafts::drafts_meeting(x,y,p.tol.length()).map(Ssi::Curves)),
     Form(EXTRUSION,ANY,Way::Both,Recognised::Extruded,|x,y,p| {
         let Surface::Extrusion(e,c) = x else { return None };
         extruded(e,c,y,p.tol).map(Ssi::Curves)
@@ -1358,11 +1363,13 @@ const FORMS: &[Form] = &[
         let Surface::Plane(pl) = x else { return None };
         rail_in_plane(pl,y.defined::<super::blend::Blend>()?,p.tol).map(Ssi::Curves)
     }),
-    // a draft cut square to its pull: its section there, the curve's exact parallel
+    // a draft cut square to its pull, its section there, the curve's exact parallel; or by a plane
+    // leaning to it, each ruling's one point
     Form(PLANE,BLEND,Way::Both,Recognised::DraftCut,|x,y,p| {
         let Surface::Plane(pl) = x else { return None };
-        let section = crate::parallel::Draft::of(y.defined::<super::blend::Blend>()?)?.cut(pl.o,pl.z,p.tol.length())?;
-        Some(Ssi::Curves(vec![section]))
+        let draft = crate::drafts::Draft::of(y.defined::<super::blend::Blend>()?)?;
+        let cut = draft.cut(pl.o,pl.z,p.tol.length()).or_else(|| draft.slanted(pl.o,pl.z))?;
+        Some(Ssi::Curves(cut.into_iter().collect()))
     }),
     // (a section the closed forms do not read, carried round a cylinder about its axis: its paths)
     Form(BLEND,ANY,Way::One,Recognised::Screwed,|_,_,p| {

@@ -326,6 +326,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   inner side of a torus as far through a face, or past an edge, is cut as well:
   it was refused, "a torus's pieces do not close", its seam read crossing the
   face to either side of where the two touch.
+- The side of a drafted ellipse, or of any smooth closed curve drafted, is
+  moved along its normal too, whole or cut aslant, and an extruded one's wall
+  is drafted (`draft::drafted`): both were refused. A plane leaning across
+  such a side cuts it in an exact curve.
+- A curve's wall moved past a bend too short for 512 samples to see is
+  refused, drafted or straight: it was built folded, and called valid.
 
 ## [0.44.0] - 2026-12-26
 
