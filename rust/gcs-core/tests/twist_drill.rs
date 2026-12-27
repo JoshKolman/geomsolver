@@ -57,6 +57,35 @@ fn refused(result: Result<admission::Admission,Error>) -> admission::Refusal {
     }
 }
 
+/// **The wheel's round keeps its centre whatever its radius** (#1723): it stands on the wheel's
+/// mid-plane, its radius up from the rim, where it is hinted.  From 2.8 mm it solved on the other
+/// side of the round's two ends, 0.34 mm up, reported solved; and so at 2.5 mm with the line the
+/// setting is laid out along drawn 15 mm out, not 10.
+#[test]
+fn the_wheels_round_keeps_its_centre_whatever_its_radius() {
+    let source = std::fs::read_to_string(fixtures::drill::project().join("wheel.sv")).unwrap();
+    let hinge = ("dv: 10mm * cos(setting)","dv: 15mm * cos(setting)");
+    let mut tried = Vec::new();
+    for tenths in [15,20,25,27,28,29,30,35,40] {
+        tried.push((tenths as f64/10.,source.clone()));
+    }
+    assert!(source.contains(hinge.0));
+    tried.push((ROUND,source.replace(hinge.0,hinge.1)));
+    for (round,text) in tried {
+        assert!(text.contains("round: 2.5mm"));
+        let e = fixtures::solved_in_examples(&text.replace("round: 2.5mm",&format!("round: {round}mm")));
+        let at = |name: &str| e.sketch.point_xy(e.map.ent_named(&format!("wheel.{name}")).unwrap().i());
+        let (centre,left,right) = (at("round_centre"),at("tl"),at("tr"));
+        assert!(centre.0.abs() < 1e-9 && (centre.1-(NEAREST+round)).abs() < 1e-9,
+            "a round of {round} mm is about {centre:?}");
+        let lean = FLANK.to_radians();
+        let (across,up) = (round*lean.cos(),NEAREST+round-round*lean.sin());
+        for (end,x) in [(left,-across),(right,across)] {
+            assert!((end.0-x).hypot(end.1-up) < 1e-9,"{round} mm: {end:?}");
+        }
+    }
+}
+
 /// The drill solves with nothing left free, and both its sweeps — the flute and the body
 /// clearance, each placed once a flute — are admitted to the constant-twist class, their reach
 /// sampled finely whether it is a whole face of the wheel or a sliver of a large round.

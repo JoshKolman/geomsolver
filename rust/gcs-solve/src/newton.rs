@@ -378,6 +378,125 @@ pub fn square<T: Square + ?Sized>(t: &mut T, w: &mut SquareWork, tol: SquareTol)
     last <= tol.stall
 }
 
+/* -- to rest, by Newton on the squared residual itself --------------------------------------------- */
+
+/// **Down to where the hard rows' ½‖r‖² can be taken no lower**, by Newton on it: its whole second
+/// derivative, `JᵀJ + Σ rᵢ ∇²rᵢ`, where DogLeg's is `JᵀJ` alone.  Near a solution the two are one.
+/// Where the rows conflict what is left of them is not small, and DogLeg creeps there (a leg whose
+/// rod is 7 mm too long, a tenth in 60 steps); this comes to rest in tens of steps.  Of a place where
+/// it curves down it leaves by that way.  It stops where the rows are met within `goal` of how far the
+/// unknowns have gone (`gone`), at rest (`System::stationary`), at a pose with no finite reading beside
+/// it, or after `steps`.
+///
+/// The second part is read by differences of the Jacobian, one of each unknown, and the step by the
+/// whole matrix's eigenvectors, so this is for a system of no more than `DENSE_MAX` unknowns.
+pub(crate) fn to_rest(sys: &mut System, z: &mut Vec<f64>, goal: &dyn Fn(f64) -> f64, steps: usize) {
+    let n = z.len();
+    let began = z.clone();
+    let half = |r: &[f64]| 0.5 * dot(r, r);
+    let mut reach = f64::INFINITY;
+    for _ in 0..steps {
+        if sys.max_relative_residual(z) <= goal(gone(&began, z)) || sys.stationary(z) {
+            return;
+        }
+        let r = sys.hard_residuals(z);
+        let g = sys.pulled(z, &r);
+        let j = sys.jacobian_dense(z);
+        let mut h = Mat::zeros(n, n);
+        for row in (0..r.len()).filter(|&i| sys.hard[i]) {
+            let of = &j.data[row * n..(row + 1) * n];
+            for a in (0..n).filter(|&a| of[a] != 0.0) {
+                for b in 0..n {
+                    h.data[a * n + b] += of[a] * of[b];
+                }
+            }
+        }
+        for k in 0..n {
+            let (at, by) = (z[k], 1e-6 * z[k].abs().max(1.0));
+            z[k] = at + by;
+            let up = sys.pulled(z, &r);
+            z[k] = at - by;
+            let down = sys.pulled(z, &r);
+            z[k] = at;
+            // half of each to the entry and half to its mirror: the matrix is symmetric
+            for i in 0..n {
+                let d = (up[i] - down[i]) / (4.0 * by);
+                h.data[i * n + k] += d;
+                h.data[k * n + i] += d;
+            }
+        }
+        if !h.data.iter().chain(&g).all(|v| v.is_finite()) {
+            return;
+        }
+        let (along, ways) = crate::linalg::sym_eigen(&h);
+        let pull = ways.mul_t_vec(&g);
+        let from = half(&r);
+        loop {
+            let c = within(&along, &pull, reach);
+            let p = ways.mul_vec(&c);
+            let size = norm(&p);
+            if !(size > 1e-15 * (1.0 + norm(z))) {
+                return;
+            }
+            let to: Vec<f64> = z.iter().zip(&p).map(|(a, b)| a + b).collect();
+            let model: f64 = (0..n).map(|i| c[i] * (pull[i] + 0.5 * along[i] * c[i])).sum();
+            let gone = from - half(&sys.hard_residuals(&to));
+            // a pose that cannot be read is no way down
+            if gone > 0.0 {
+                *z = to;
+                if gone > -0.75 * model {
+                    reach = reach.max(3.0 * size);
+                } else if gone < -0.25 * model {
+                    reach = 0.5 * size;
+                }
+                break;
+            }
+            reach = 0.25 * size;
+        }
+    }
+}
+
+/// How far `z` is from where it `began`, in the unknown that went farthest.
+pub(crate) fn gone(began: &[f64], z: &[f64]) -> f64 {
+    began.iter().zip(z).fold(0.0, |m, (a, b)| m.max((a - b).abs()))
+}
+
+/// The step no longer than `reach` that takes `gᵀp + ½ pᵀHp` lowest, in `H`'s eigenvectors: `along`
+/// its eigenvalues ascending, `pull` the gradient along each.
+fn within(along: &[f64], pull: &[f64], reach: f64) -> Vec<f64> {
+    let most = absmax(along);
+    let flat = 1e-14 * most;
+    // a way in which nothing pulls and nothing curves is not gone
+    let step = |by: f64| -> Vec<f64> {
+        along.iter().zip(pull).map(|(l, g)| match l + by > flat {
+            true => -g / (l + by),
+            false => 0.0,
+        }).collect()
+    };
+    let lowest = along.first().copied().unwrap_or(0.0);
+    let free = step(0.0);
+    if lowest > -flat && norm(&free) <= reach {
+        return free;
+    }
+    // with nothing to say how far a way that curves down is gone: as far as what pulls would take it
+    let reach = if reach.is_finite() { reach } else { (norm(pull) / most.max(f64::MIN_POSITIVE)).max(1.0) };
+    let (mut lo, mut hi) = ((-lowest).max(0.0) + 2.0 * flat, 0.0);
+    hi += lo + norm(pull) / reach;
+    let mut least = step(lo);
+    let short = reach * reach - dot(&least, &least);
+    if short > 0.0 {
+        if lowest < -flat {
+            least[0] += if pull[0] > 0.0 { -short.sqrt() } else { short.sqrt() };
+        }
+        return least;
+    }
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if norm(&step(mid)) > reach { lo = mid } else { hi = mid }
+    }
+    step(hi)
+}
+
 /// The stopping tolerances a trust-region run is given.
 #[derive(Clone, Copy, Debug)]
 pub struct Tol {

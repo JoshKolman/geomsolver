@@ -864,6 +864,19 @@ pub(crate) fn eval_num<T: TapeNum>(flat: &[f64], x: &[T]) -> Option<T> {
     v.last().copied().or(Some(T::cst(0.0)))
 }
 
+/// Whether a tape's formula has no corner and no step in it: no `abs`, `min`, `max` or rounding.
+pub(crate) fn smooth(flat: &[f64]) -> bool {
+    flat.chunks_exact(WORD).all(|w| {
+        if w[0] == code::CALL1 {
+            matches!(fn1_of(w[2]), Fn1::Sqrt | Fn1::Sin | Fn1::Cos)
+        } else {
+            let known = [code::CONST, code::VAR, code::NEG, code::ADD, code::SUB, code::MUL, code::DIV,
+                         code::POW];
+            known.contains(&w[0]) || fn2_of(w[3]) == Fn2::Hypot
+        }
+    })
+}
+
 /// **A tape over intervals** (#391 S5): an enclosure of the value, and of its derivative in
 /// variable `along`, for every point of the boxes `x` — the fourth walker, forward-mode duals over
 /// `interval::Interval`, so a joint's drive bounds its pose and its speed over a stretch of the
