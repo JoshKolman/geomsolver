@@ -31,7 +31,8 @@ fn solved(text: &str, files: Files) -> Elaborated {
 /// The one refusal, whole.
 fn refused(text: &str, files: Files) -> String {
     let e = made(text, files);
-    let said: Vec<_> = e.diags.iter().map(|d| format!("{} {}", d.code.as_str(), d.message)).collect();
+    let said: Vec<_> = e.diags.iter()
+        .map(|d| format!("{} {}", d.code.as_str(), d.message)).collect();
     assert_eq!(said.len(), 1, "{said:?}");
     said[0].clone()
 }
@@ -121,7 +122,8 @@ fn a_plain_number_of_a_file_in_another_unit_is_no_length() {
     // by a name of the drawing's, and as an argument
     let named = across("w").replace("in std.front {", "w := dims.bore\nin std.front {");
     assert!(refused(&named, &dims).contains(bore));
-    let typed = across("w").replace("in std.front {", "param w: Length := dims.bore\nin std.front {");
+    let typed = across("w")
+        .replace("in std.front {", "param w: Length := dims.bore\nin std.front {");
     assert!(made(&typed, &dims).diags.iter().any(|d| d.message.contains(bore)));
     let files = [("dims", DIMS), ("bars", BAR)];
     let said = refused("unit in\nuse dims\nuse bars (Bar)\nb := Bar(w: dims.bore)\n", &files);

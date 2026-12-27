@@ -392,7 +392,8 @@ impl Reader<'_> {
             Measuring::Bin(Op::Pow, a, b)
                 if matches!(&**a, Measuring::Measure(x) if x.measure == Measure::Distance
                             && x.along.is_none())
-                    && matches!(&**b, Measuring::Number { text, .. } if crate::expr::unhomed(text).trim() == "2") =>
+                    && matches!(&**b, Measuring::Number { text, .. }
+                        if crate::expr::bare(text) == "2") =>
             {
                 let Measuring::Measure(x) = &**a else { unreachable!("a distance") };
                 self.measurement(x, var, reads, true)

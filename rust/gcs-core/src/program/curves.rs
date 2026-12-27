@@ -1405,7 +1405,10 @@ fn followed(
     let across = c.second.as_ref().map(|(n, _)| n.text.clone());
     // a face family's own running number, held with no parameter declared under its name (#1576)
     let family = across.is_some().then(|| sk.held.get(swept).map(|h| {
-        let (from, to) = c.runs(&c.swept, h.dim)?.unwrap_or_default();
+        // (one the flattener made has its ends written, and no more)
+        let end = |t: &str| crate::expr::literal(t).unwrap_or_default();
+        let (from, to) = c.runs(&c.swept, h.dim)?
+            .unwrap_or_else(|| (end(&c.domain.0), end(&c.domain.1)));
         Ok(crate::model::Running::new(swept, h.dim, from, to))
     })).flatten().transpose().map_err(|m: String| (Code::E103, span, m))?;
     let Some(running) = family.or_else(|| sk.parameters.get(swept).cloned()) else {

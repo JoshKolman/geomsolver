@@ -2618,7 +2618,9 @@ impl Walk<'_> {
                 w.args.iter().find_map(|a| match a {
                     OpArg::Vector { key: Some(k), parts, .. } if k.text == "dir" => {
                         let v: Vec<f64> = parts.iter().map(|p| match p {
-                            Arg::Dim { text, .. } => crate::expr::literal(&crate::expr::unhomed(text)),
+                            Arg::Dim { text, .. } => {
+                                crate::expr::literal(&crate::expr::unhomed(text))
+                            }
                             Arg::Seed { value, .. } => Some(*value),
                             _ => None,
                         }).collect::<Option<_>>()?;

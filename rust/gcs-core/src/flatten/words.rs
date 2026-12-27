@@ -110,7 +110,8 @@ fn only_fixes(def: &WordDef, p: &str) -> bool {
         let mut w = w.clone();
         if w.word.text == "fix" {
             let n = w.args.len();
-            w.args.retain(|a| !matches!(a, OpArg::Slot { arg, .. } if slot_text(arg).as_deref() == Some(p)));
+            w.args.retain(|a| !matches!(a, OpArg::Slot { arg, .. }
+                if slot_text(arg).as_deref() == Some(p)));
             // a `fix` of nothing else would state nothing
             if n > 0 && w.args.is_empty() {
                 return false;
@@ -561,7 +562,8 @@ impl<'a> Walk<'a> {
             let Some(w) = r.form.written_mut() else { continue };
             // a number left out is one the use does not state (`only_fixes`)
             w.args.retain(|a| !matches!(a, OpArg::Slot { arg, .. } if slot_text(arg)
-                .is_some_and(|t| !values.contains_key(&t) && def.params.iter().any(|p| p.text == t))));
+                .is_some_and(|t| !values.contains_key(&t)
+                    && def.params.iter().any(|p| p.text == t))));
             let defined = !builtin_word(&w.word.text, w.fixity);
             for a in w.args.iter_mut() {
                 match a {

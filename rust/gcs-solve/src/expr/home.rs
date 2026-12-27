@@ -92,7 +92,9 @@ crate::record!(Homes { seat, of });
 
 impl Homes {
     /// The units of the files it came from.
-    pub fn units(&self) -> impl Iterator<Item = &'static str> + '_ { self.of.iter().map(|h| h.unit) }
+    pub fn units(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.of.iter().map(|h| h.unit)
+    }
 
     fn add(&mut self, h: Home) {
         if !self.of.iter().any(|o| o.unit == h.unit) {

@@ -1500,7 +1500,8 @@ q raised(d: 12mm, along: std.z) p                // q 12 up from p, on the axis 
 
 **Previews.** A component file may end with one `preview { … }` holding sample datums, values and
 an instance. Opening the file (directly or via a `.svd`) adds those statements; `use` omits the
-whole block, params included; its `unit` is still the file's where the file has no other (1.6). Imports resolve beside the opened file, then its ancestors,
+whole block, params included; its `unit` is still the file's where the file has no other (1.6).
+Imports resolve beside the opened file, then its ancestors,
 so a component file opens with the same `use` paths it has in the assembly:
 
 ```sv part

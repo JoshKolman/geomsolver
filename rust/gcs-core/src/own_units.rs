@@ -32,7 +32,8 @@ fn named(body: &[Stmt]) -> Option<&str> {
 }
 
 /// The unit a file is in as it is linked, `body` its top level: what it names outside its
-/// `preview { … }`, or else what the preview does, since a part is the size used that it is opened.
+/// `preview { … }`, or else what the preview does, since a part is the size used that it is
+/// opened.
 /// A file of `std` that names none has none: it is definitions carrying no length of their own,
 /// which take their caller's.
 pub(crate) fn file(name: &str, body: &[Stmt], preview: Option<Span>) -> Option<String> {

@@ -1340,7 +1340,9 @@ impl<'a> Walk<'a> {
         // a distance a number comes to nothing (`std.sets.Offset(S, d: 0mm)`, an allowance of
         // none): a bound on it is the set's own side, and a point at it is on the set, as
         // `coincident` says; a zero written so, not by a set's application, is said so
-        let written = !rel.space && w.args.iter().any(|a| matches!(a, OpArg::Dim(t, _) if expr::is_literal(&expr::unhomed(t))));
+        let written = !rel.space && w.args.iter().any(|a| {
+            matches!(a, OpArg::Dim(t, _) if expr::is_literal(&expr::unhomed(t)))
+        });
         if d.number() == Some(0.0) && word == "distance" && cmp.is_none() {
             if !written {
                 let mut on = w.clone();

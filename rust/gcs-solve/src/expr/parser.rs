@@ -805,7 +805,8 @@ fn whole<T>(
     faces: bool,
     rule: fn(&mut Parser) -> Result<T, String>,
 ) -> Result<T, String> {
-    let most = if text.contains(super::AS) || super::homed(text) { super::MAX_WRITTEN } else { MAX_TEXT };
+    let marked = text.contains(super::AS) || super::homed(text);
+    let most = if marked { super::MAX_WRITTEN } else { MAX_TEXT };
     if text.len() > most {
         return Err(format!("expression longer than {most} characters"));
     }

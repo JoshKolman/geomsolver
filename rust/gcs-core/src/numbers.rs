@@ -641,7 +641,8 @@ impl Pass<'_> {
                 }
                 if let Some(open) = n.call {
                     if expr::MEASURES.iter().any(|m| m.0 == word) {
-                        measured = expr::call_ends(text, open).map_or(text.len(), |(close, _)| close);
+                        measured = expr::call_ends(text, open)
+                            .map_or(text.len(), |(close, _)| close);
                     }
                     continue;
                 }
