@@ -1129,36 +1129,136 @@ fn sampler<'a>(region: &'a SweptRegion,l: usize,k: usize) -> impl Fn(f64,f64,usi
     }).collect()
 }
 
+/// How many spans each piece of each loop of a region is fitted by: the least it may be asked for,
+/// and what it was fitted by (one fewer than the points it was read at, and than its poles). None
+/// is a circle's arc, laid as itself and not fitted.
+pub(crate) type Spans = Vec<Vec<usize>>;
+
+/// No more asked of a slab's pieces than any fit begins from, and no fit of one that is a circle's
+/// arc at its one station, or a cone's between its stations (`Round`).
+pub(crate) fn unasked(stations: &[(f64,SweptRegion)]) -> Spans {
+    let Some((_,base)) = stations.first() else { return Vec::new() };
+    let Some(matched) = stations.iter().map(|(_,r)| r.matching(base)).collect::<Option<Vec<_>>>() else {
+        return base.loops.iter().map(|l| vec![crate::cubic::FIRST_SPANS;l.pieces.len()]).collect()
+    };
+    (0..base.loops.len()).map(|l| (0..base.loops[l].pieces.len()).map(|k| {
+        if round_through(stations,&matched,l,k).is_some() { 0 } else { crate::cubic::FIRST_SPANS }
+    }).collect()).collect()
+}
+
+/// A stretch that is a circle's arc: its centre, its radius, the unit direction from the centre to
+/// its start and the angle it turns through, counter-clockwise positive, a whole turn at most.
+#[derive(Clone,Copy,Debug)]
+struct Round { centre: P,radius: f64,start: P,turn: f64 }
+
+/// Points this near each other (relative) are one: far within any fit and any tolerance, and far
+/// over the rounding a contact is read to.
+const ROUND: f64 = 1e-9;
+
+/// How many of a stretch's points a circle is asked to pass through.
+const ROUND_POINTS: usize = 48;
+
+impl Round {
+    fn of(region: &SweptRegion,l: usize,k: usize) -> Option<Round> {
+        if !matches!(region.loops[l].pieces[k],Piece::Run {..}) { return None }
+        let pts: Vec<P> = (0..=ROUND_POINTS).map(|i| region.point(l,k,i as f64/ROUND_POINTS as f64)).collect::<Option<_>>()?;
+        // through three of them a third of the stretch apart, which a whole ring's ends are not
+        let (a,b,c) = (pts[0],sub(pts[ROUND_POINTS/3],pts[0]),sub(pts[2*ROUND_POINTS/3],pts[0]));
+        let turned = |a: P,b: P| a[0]*b[1]-a[1]*b[0];
+        let d = 2.*turned(b,c);
+        if !(d.abs() > 1e-6*(dot(b,b)+dot(c,c))) { return None }
+        let (bb,cc) = (dot(b,b)/d,dot(c,c)/d);
+        let to = [c[1]*bb-b[1]*cc,b[0]*cc-c[0]*bb];
+        let (centre,radius) = (add(a,to),to[0].dhypot(to[1]));
+        let near = ROUND*(1.+radius);
+        if !pts.iter().all(|&p| (dist(p,centre)-radius).abs() <= near) { return None }
+        // one way round, less than half a turn a step
+        let arms: Vec<P> = pts.iter().map(|&p| sub(p,centre)).collect();
+        let steps: Vec<f64> = arms.windows(2).map(|w| turned(w[0],w[1]).datan2(dot(w[0],w[1]))).collect();
+        if !steps.iter().all(|&t| t*steps[0] > 0.) { return None }
+        let turn: f64 = steps.iter().sum();
+        let whole = std::f64::consts::TAU;
+        if turn.abs() > whole+ROUND { return None }
+        // (a ring closes: its last point is its first)
+        let turn = if turn.abs() > whole-ROUND { whole.copysign(turn) } else { turn };
+        Some(Round {centre,radius,start:scale(arms[0],1./radius),turn})
+    }
+
+    /// The frame it turns counter-clockwise in, at height `h` over the plane (`mm` millimetres a unit).
+    fn frame(&self,plane: &Plane,h: f64,mm: f64) -> crate::geom::Frame {
+        let o = plane.world(self.centre,h);
+        let x = crate::util::space::sub(plane.world(add(self.centre,self.start),h),o);
+        let n = crate::util::space::unit(plane.n);
+        crate::geom::Frame::new(o.map(|c| c*mm),if self.turn < 0. { n.map(|c| -c) } else { n },x)
+    }
+}
+
+/// Piece `k` of loop `l` of a slab's first station, where at every station it is a circle's arc
+/// about one centre from one direction through one turn, its radius straight in the height — a
+/// cylinder's side, or a cone's: its arcs at the first station and the last.
+fn round_through(stations: &[(f64,SweptRegion)],matched: &[Vec<(usize,usize)>],l: usize,k: usize) -> Option<[Round;2]> {
+    let at = |j: usize| { let (m,r) = matched[j][l]; let region = &stations[j].1;
+        Round::of(region,m,(k+r)%region.loops[m].pieces.len()) };
+    let last = stations.len()-1;
+    let (a,b) = (at(0)?,at(last)?);
+    let (z0,z1) = (stations[0].0,stations[last].0);
+    let near = ROUND*(1.+a.radius.max(b.radius));
+    for j in 0..=last {
+        let c = at(j)?;
+        let along = if last == 0 { 0. } else { (stations[j].0-z0)/(z1-z0) };
+        if !(dist(c.centre,a.centre) <= near && (c.radius-a.radius-(b.radius-a.radius)*along).abs() <= near
+            && dist(c.start,a.start)*a.radius <= near && (c.turn-a.turn).abs()*a.radius <= near) { return None }
+    }
+    Some([a,b])
+}
+
 /// The region's loops as profiles (millimetres): each counter-clockwise loop with the clockwise
 /// loops within it as its holes.
 pub fn profiles(region: &SweptRegion,scale: f64,fit: f64,name: &str) -> Result<Vec<crate::build::Profile>,KernelError> {
+    profiles_by(region,scale,fit,name,&mut unasked(&[(0.,region.clone())]))
+}
+
+/// `profiles`, each piece fitted by the spans asked for or more, and `spans` left saying how many;
+/// one asked for none is laid as the circle's arc it is.
+pub(crate) fn profiles_by(region: &SweptRegion,scale: f64,fit: f64,name: &str,spans: &mut Spans)
+    -> Result<Vec<crate::build::Profile>,KernelError> {
     use crate::build::{Profile,ProfileEdge};
     let plane = region.setting.plane;
     let lift = |p: (f64,f64)| plane.world([p.0,p.1],0.).map(|x| x*scale);
     let point = |p: P| lift((p[0],p[1]));
-    let edges = |l: usize| -> Result<Vec<ProfileEdge>,KernelError> {
+    let mut edges = |l: usize| -> Result<Vec<ProfileEdge>,KernelError> {
         let lp = &region.loops[l];
         let n = lp.pieces.len();
-        // a loop of one stretch (a whole ring) is split at its middle: an edge has two ends
-        let halves: Vec<(usize,[f64;2])> = if n == 1 { vec![(0,[0.,0.5]),(0,[0.5,1.])] } else { (0..n).map(|k| (k,[0.,1.])).collect() };
-        halves.into_iter().map(|(k,[f0,f1])| {
-            let (Some(a),Some(b)) = (region.point(l,k,f0),region.point(l,k,f1)) else {
+        let whole = (0..n).map(|k| {
+            let (Some(a),Some(b)) = (region.point(l,k,0.),region.point(l,k,1.)) else {
                 return Err(KernelError::failed(format!("`{name}`: its swept region's boundary cannot be read")))
             };
             match lp.pieces[k] {
                 Piece::Side {..} => Ok(ProfileEdge::Line {a:point(a),b:point(b)}),
+                Piece::Run {..} if spans[l][k] == 0 => {
+                    let c = Round::of(region,l,k).ok_or_else(|| KernelError::failed(format!("`{name}`: a stretch of its swept \
+                        region's boundary is no circle's arc")))?;
+                    Ok(ProfileEdge::Arc {frame:c.frame(&plane,0.,scale),r:c.radius*scale,span:(n > 1).then_some([0.,c.turn.abs()])})
+                }
                 Piece::Run {..} => {
-                    let (poles,knots,_) = crate::cubic::fit_sampled(&sampler(region,l,k),(f0,f1),Some(((a[0],a[1]),(b[0],b[1]))),fit)
+                    let (poles,knots,_) = crate::cubic::fit_from(spans[l][k],&sampler(region,l,k),(0.,1.),Some(((a[0],a[1]),(b[0],b[1]))),fit)
                         .ok_or_else(|| KernelError::failed(format!("`{name}`: a stretch of its swept region's boundary could \
                             not be fitted within {:.1e} mm",fit*scale)))?;
+                    spans[l][k] = poles.len()-1;
                     crate::build::spline_edge(&poles,&knots,&lift)
                 }
             }
-        }).collect()
+        }).collect::<Result<Vec<_>,_>>()?;
+        // a loop of one stretch (a whole ring) is one curve parted at its middle: an edge has two ends
+        Ok(match whole.as_slice() {
+            [ProfileEdge::Spline(s)] => { let [a,b] = s.domain(); let m = 0.5*(a+b);
+                [[a,m],[m,b]].map(|t| ProfileEdge::Spline(std::sync::Arc::new(s.segment(t)))).into() }
+            _ => whole,
+        })
     };
     let mut out = Vec::new();
     for (l,holes) in region.nesting(8) {
-        let loops = std::iter::once(l).chain(holes).map(edges).collect::<Result<Vec<_>,_>>()?;
+        let loops = std::iter::once(l).chain(holes).map(&mut edges).collect::<Result<Vec<_>,_>>()?;
         out.push(Profile {loops,origin:plane.o.map(|x| x*scale),normal:crate::util::space::unit(plane.n),
             names:Vec::new()});
     }
@@ -1170,7 +1270,10 @@ pub fn profiles(region: &SweptRegion,scale: f64,fit: f64,name: &str) -> Result<V
 /// its points at the same fractions at every station, cubic across them — and held at the stations
 /// between, within the fit's bar, at its quarter points and middle. A loop counter-clockwise is a
 /// cutter's outer loop, the clockwise loops within it its holes, as a prism's are.
-pub fn lofted(stations: &[(f64,SweptRegion)],scale: f64,fit: f64,name: &str) -> Result<Vec<Brep>,KernelError> {
+/// Each piece of the first station's region is lofted through the spans asked for or more, and
+/// `spans` left saying how many; one asked for none is laid as the cone it is, a rational surface
+/// straight across the stations.
+pub(crate) fn lofted(stations: &[(f64,SweptRegion)],scale: f64,fit: f64,name: &str,spans: &mut Spans) -> Result<Vec<Brep>,KernelError> {
     use crate::nurbs::{BSpline,Net};
     let refused = |why: KernelError| why.saying(|why| format!("`{name}`: {why}"));
     let (base,first) = (&stations[0].1,stations[0].0);
@@ -1197,8 +1300,16 @@ pub fn lofted(stations: &[(f64,SweptRegion)],scale: f64,fit: f64,name: &str) -> 
     // across the stations each pole's column is interpolated, its heights the stations'
     let heights: Vec<(f64,f64)> = lofted.iter().map(|&j| (stations[j].0,0.)).collect();
     let (hs,vknots,_) = interpolate(&heights,&vs)?;
-    let net_of = |l: usize,k: usize| -> Result<Net,KernelError> {
-        let mut samples = 8;
+    let net_of = |l: usize,k: usize,least: usize| -> Result<(Net,usize),KernelError> {
+        if least == 0 {
+            let ends = round_through(stations,&matched,l,k)
+                .ok_or_else(|| refused(KernelError::failed("a stretch of its drafted tool's swept region is no cone")))?;
+            let turn = ends[0].turn.abs();
+            let [a,b] = [(ends[0],z0),(ends[1],z1)].map(|(c,h)| crate::nurbs::arc(&c.frame(&plane,h,scale),c.radius*scale,[0.,turn]));
+            let weights = a.weights.as_ref().map(|w| w.iter().map(|&w| vec![w;2]).collect());
+            return Ok((Net::of(2,1,a.knots.clone(),vec![0.,0.,1.,1.],a.poles.iter().zip(&b.poles).map(|(&p,&q)| vec![p,q]).collect(),weights),0))
+        }
+        let mut samples = least;
         loop {
             let fractions: Vec<f64> = (0..=samples).map(|i| i as f64/samples as f64).collect();
             // along the piece at each lofted station, the same fractions: the same knots
@@ -1225,20 +1336,23 @@ pub fn lofted(stations: &[(f64,SweptRegion)],scale: f64,fit: f64,name: &str) -> 
                 let (c,_,_) = interpolate(&column,&vs)?;
                 poles.push(c.iter().zip(&hs).map(|(&(x,y),&(h,_))| plane.world([x,y],h).map(|x| x*scale)).collect());
             }
-            return Ok(Net::of(crate::cubic::DEGREE,crate::cubic::DEGREE,uknots,vknots.clone(),poles,None))
+            return Ok((Net::of(crate::cubic::DEGREE,crate::cubic::DEGREE,uknots,vknots.clone(),poles,None),samples))
         }
     };
     let pieces: Vec<(usize,usize)> = (0..base.loops.len()).flat_map(|l| (0..base.loops[l].pieces.len()).map(move |k| (l,k))).collect();
-    let mut built = crate::util::par::map(&pieces,|&(l,k)| net_of(l,k)).into_iter();
+    let mut built = crate::util::par::map(&pieces,|&(l,k)| net_of(l,k,spans[l][k])).into_iter();
     let mut nets: Vec<Vec<Net>> = Vec::new();
     for l in 0..base.loops.len() {
-        nets.push(built.by_ref().take(base.loops[l].pieces.len()).collect::<Result<_,_>>()?);
+        let ring: Vec<(Net,usize)> = built.by_ref().take(base.loops[l].pieces.len()).collect::<Result<_,_>>()?;
+        spans[l] = ring.iter().map(|r| r.1).collect();
+        nets.push(ring.into_iter().map(|r| r.0).collect());
     }
     // the stations between, read off the loft: a piece's quarter points and middle
     for &j in &held {
         let v = along(stations[j].0);
         for (l,ring) in nets.iter().enumerate() {
-            for (k,net) in ring.iter().enumerate() {
+            // (a cone was read at every station)
+            for (k,net) in ring.iter().enumerate().filter(|&(k,_)| spans[l][k] > 0) {
                 let [[u0,u1],_] = net.domain();
                 for f in [0.25,0.5,0.75] {
                     let (Some(e),q) = (point(j,l,k,f),net.point(u0+(u1-u0)*f,v)) else { continue };

@@ -297,6 +297,13 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   to its own end of it.
 - A loose edge says a gap `Brep::check` never reads past: measured from other
   seeds, it was refused by 7e-12 of 5.4e-3 on a body a Boolean built right.
+- A thread is cut by a plane through its axis however many turns it has: of
+  sixteen or more, started on the plane, it was refused, one of its edges read
+  at even places that all stood on the plane and taken to lie in it. Whether an
+  edge lies on a surface is read at places its own degree says are enough.
+- `swept::subtraction::Found::cutters` builds a planar sweep's cutters, and two
+  slabs' cutters meet in one curve: each fitted the rim they share for itself,
+  and the two stood up to the fit's bar (1e-4 mm) off each other.
 
 ## [0.44.0] - 2026-12-26
 
