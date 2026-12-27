@@ -1226,7 +1226,8 @@ edge".
 
 ## A touch run reaching an edge's own end is that end
 
-**Gate:** `threads::a_thread_is_cut_through_its_axis_however_many_turns_it_has`, for what is no such run.
+**Gate:** `threads::a_thread_is_cut_through_its_axis_however_many_turns_it_has`,
+`even_steps::a_rim_waving_about_a_bore_crosses_it`, for what is no such run.
 
 **A touch run reaching an edge's own end is that end** (`at_its_ends`): a root the edge reaches from
 its nearer end within `ON_CURVE` tolerances of the surface all the way is read there, a touch (a
@@ -1238,7 +1239,9 @@ are enough (`Curve::places`), here, before any search (`query::along`), and wher
 beside a meeting. A spline's each span is a polynomial of its degree `p` over its weight, so it meets an
 algebraic surface of degree `n` in at most `p n` points or lies on it, and is read at one more, and at the whole's
 sixteenths too (within a reach of the surface at a few places, a curve may leave it between them; and a
-surface with no degree says nothing). Even steps along the whole are one place of a helix's turn at some number of turns: a
+surface with no degree says nothing, so of one the curve is read besides between the surface's own marks along
+it, `query::places_on`: an arc has no marks to say that a wall waves about it, and one bored through a rim of
+thirty-two waves lost its middle crossing to its end). Even steps along the whole are one place of a helix's turn at some number of turns: a
 thread of sixteen, or sixty-four, cut through its axis from where it starts was taken to lie in the plane,
 or lost the crossing sixteen turns from its end (CADGenBench 238 in its middle plane).
 

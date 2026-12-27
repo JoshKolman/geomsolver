@@ -1164,9 +1164,10 @@ pub(crate) fn through(a: &Surface,da: [[f64;2];2],b: &Surface,db: [[f64;2];2],se
 }
 
 /// **The sides of the box `d` of `s`'s parameters that lie in `o`**, each as a branch: a side whose
-/// 33 points are all within `ON_CURVE` of `o`, fitted through 65, touching where `o`'s normal is
-/// along `s`'s at every point, crossing otherwise. A periodic parameter's box spanning its period
-/// has no side that way.
+/// 33 points, and its places between either surface's marks (`side_places`), are all within
+/// `ON_CURVE` of `o`, fitted through 65, or as many more as bring the fit within `ON_CURVE` of them
+/// all, touching where `o`'s normal is along `s`'s at every point, crossing otherwise. A periodic
+/// parameter's box spanning its period has no side that way.
 pub(crate) fn box_sides_on(s: &Surface,d: [[f64;2];2],o: &Surface,tol: Tol) -> Vec<Branch> {
     let periods = s.periods();
     let mut out = Vec::new();
@@ -1179,7 +1180,10 @@ pub(crate) fn box_sides_on(s: &Surface,d: [[f64;2];2],o: &Surface,tol: Tol) -> V
                 distance(o.point(o.inverse(p)),p) <= tol.on_curve()
             });
             if !on { continue }
-            let pts: Vec<V> = (0..=64).map(|i| s.point(uv(i as f64/64.))).collect();
+            // (then where it could leave `o` between them: a side of sixteen waves stands in a plane
+            // at every thirty-second)
+            let places: Vec<V> = side_places(s,1-k,[d[1-k][0],d[1-k][1]],&uv,o);
+            if !places.iter().all(|&p| distance(o.point(o.inverse(p)),p) <= tol.on_curve()) { continue }
             let touching = (0..=8).all(|i| {
                 let q = uv(i as f64/8.);
                 match (s.normal(q),o.normal(o.inverse(s.point(q)))) {
@@ -1187,12 +1191,30 @@ pub(crate) fn box_sides_on(s: &Surface,d: [[f64;2];2],o: &Surface,tol: Tol) -> V
                     _ => false,
                 }
             });
-            if let Some(curve) = fitted(&pts) {
+            // (none where no such fit comes near the side: its waves are more than a branch is laid by)
+            let curve = (6..=12).find_map(|n| {
+                let n = 1usize << n;
+                let pts: Vec<V> = (0..=n).map(|i| s.point(uv(i as f64/n as f64))).collect();
+                fitted(&pts).filter(|c| places.iter().all(|&p| distance(c.point(c.inverse(p)),p) <= tol.on_curve()))
+            });
+            if let Some(curve) = curve {
                 out.push(Branch {curve,contact:if touching { Contact::Touching } else { Contact::Crossing }})
             }
         }
     }
     out
+}
+
+/// **Where a side of `s`'s box could leave `o` between even steps**: its parameter `k` running over
+/// `span`, its point at a part `t` of the way at `uv(t)`. Its places between the marks of either surface
+/// along it (`query::marks_across`, `Surface::marks`), three to a span, and, where `s` is defined by its
+/// feature and has no breaks to say its waves, each thirty-second neared from its start by halves
+/// (`Curve::places`).
+fn side_places(s: &Surface,k: usize,span: [f64;2],uv: &dyn Fn(f64) -> [f64;2],o: &Surface) -> Vec<V> {
+    let at = |t: f64| s.point(uv(t));
+    let mut cuts = super::query::marks_across(&at,[0.,1.],o);
+    cuts.extend(s.marks(k,[span[0].min(span[1]),span[0].max(span[1])]).into_iter().map(|x| (x-span[0])/(span[1]-span[0])));
+    super::query::between_marks([0.,1.],cuts,matches!(s,Surface::Defined(..)) || matches!(o,Surface::Defined(..))).into_iter().map(at).collect()
 }
 
 /// The sides a meeting's ridges are read over, in the order they are tried: first the one whose
