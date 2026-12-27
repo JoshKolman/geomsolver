@@ -275,6 +275,7 @@ struct Band {
 
 /// A wall's rim at a cut: its edge, whether the wall runs along it backward (`closing`'s second),
 /// and whether a cap has it, being neither vanished nor closed on another.
+#[derive(Clone)]
 struct Rimmed {
     edge: EdgeId,
     back: bool,
@@ -364,6 +365,25 @@ fn joints(loops: &[Vec<Wall>],tol: f64) -> Vec<usize> {
     at
 }
 
+/// Whether a family's last section is its first, place for place, `tol` how far they may stand
+/// apart — refused where it is the first turned round on itself: the two caps would lie on each
+/// other, and no wall runs on into itself.
+fn comes_back(loops: &[Vec<Wall>],tol: f64) -> Result<bool,KernelError> {
+    let [a,b] = loops[0][0].sheet.span();
+    let walls = || loops.iter().flatten();
+    if walls().all(|w| (0..=4).all(|i| distance(w.sheet.d1([i as f64/4.,a]).0,w.sheet.d1([i as f64/4.,b]).0) <= tol)) { return Ok(true) }
+    let first: Vec<V> = walls().map(|w| w.sheet.d1([0.,a]).0).collect();
+    let turned = walls().all(|w| {
+        if w.sheet.closed {
+            let [Some((c,z,r)),Some((d,y,q))] = [a,b].map(|s| circle(&w.sheet.numbers(s),1e-12)) else { return false };
+            return distance(c,d) <= tol && (r-q).abs() <= tol && r*norm(cross(unit(z),unit(y))) <= tol
+        }
+        first.iter().any(|&p| distance(p,w.sheet.d1([0.,b]).0) <= tol)
+    });
+    if turned { return Err(KernelError::failed("a face family's section comes back to where it started turned round on itself, so its ends do not join side to side")) }
+    Ok(false)
+}
+
 /// **The solid a face family's walls bound** (see the module): `loops` the section's loops, the
 /// outer first, each the walls of its edges in walk order; an edge's run at an end no longer than
 /// `vanish` (mm) is vanished there.
@@ -388,7 +408,8 @@ fn banded(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>,one: bool) -> Re
     // the bands between the creases and the joints, each wall's sheet over its pieces alone, and
     // where they begin and end
     let pieces = first.stations.spans.len();
-    let size = loops.iter().flatten().map(|w| distance(w.sheet.d1([0.,a]).0,w.sheet.d1([1.,b]).0)).fold(0.,f64::max);
+    // (and across to its middle: a round wall that comes back ends where it began)
+    let size = loops.iter().flatten().flat_map(|w| [b,mid].map(|s| distance(w.sheet.d1([0.,a]).0,w.sheet.d1([1.,s]).0))).fold(0.,f64::max);
     let tol = AGREE*size.max(f64::MIN_POSITIVE);
     let mut starts = creases(loops);
     // (a motion the statements say carries the whole leaves no joint to look for)
@@ -396,6 +417,14 @@ fn banded(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>,one: bool) -> Re
     starts.push(0);
     starts.sort_unstable();
     starts.dedup();
+    // come back to its first section it has no ends: the first cut is the last, and there is one
+    // between, that no face meet itself across its own rim
+    let round = comes_back(loops,super::tolerance(size))?;
+    if round && starts.len() == 1 {
+        if let [walls] = loops { return ring(walls).map(Some) }
+        if pieces == 1 { return Err(KernelError::failed("a hollow section that comes back to itself in one piece is not built yet")) }
+        starts.push(pieces/2);
+    }
     let bands: Vec<Band> = starts.iter().enumerate().map(|(i,&j0)| {
         let j1 = starts.get(i+1).copied().unwrap_or(pieces);
         if starts.len() == 1 {
@@ -430,7 +459,13 @@ fn banded(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>,one: bool) -> Re
         // and the side each closed on at an end
         let mut met: Vec<Vec<Option<usize>>> = Vec::with_capacity(cuts.len());
         for (e,&s) in cuts.iter().enumerate() {
-            let end = e == 0 || e+1 == cuts.len();
+            if round && e+1 == cuts.len() {
+                corner_ids.push(corner_ids[0].clone());
+                vanished.push(vanished[0].clone());
+                met.push(met[0].clone());
+                continue
+            }
+            let end = !round && (e == 0 || e+1 == cuts.len());
             vanished.push(walls.iter().map(|w| end && rim_length(&w.sheet,s) <= vanish).collect());
             met.push(if end { closing(walls,s,vanish,if e == 0 { "start" } else { "end" })? } else { vec![None;m] });
             let mut root: Vec<usize> = (0..m).collect();
@@ -481,6 +516,7 @@ fn banded(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>,one: bool) -> Re
         // each edge's rim where a band begins and where the last ends, vanished only at the ends
         let mut ends: Vec<Vec<Rimmed>> = Vec::with_capacity(cuts.len());
         for (e,&s) in cuts.iter().enumerate() {
+            if round && e+1 == cuts.len() { ends.push(ends[0].clone()); continue }
             let band = &bands[e.min(bands.len()-1)];
             let mut rim: Vec<Rimmed> = Vec::with_capacity(m);
             for k in 0..m {
@@ -496,12 +532,12 @@ fn banded(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>,one: bool) -> Re
                     let (curve,t) = rim_curve(&band.walls[li][k],s);
                     out.edge(EdgeCurve::Curve(curve),t,v)
                 };
-                rim.push(Rimmed {edge:id,back:false,capped:!vanished[e][k] && met[e][k].is_none()});
+                rim.push(Rimmed {edge:id,back:false,capped:!round && !vanished[e][k] && met[e][k].is_none()});
             }
             ends.push(rim);
         }
         // the walls that are one surface over every band, each a face
-        let ones: Vec<bool> = walls.iter().map(|w| one && bands.len() > 1 && {
+        let ones: Vec<bool> = walls.iter().map(|w| one && !round && bands.len() > 1 && {
             let size = distance(w.sheet.d1([0.,a]).0,w.sheet.d1([1.,b]).0).max(distance(w.sheet.d1([1.,a]).0,w.sheet.d1([0.,b]).0));
             analytic(&w.sheet,AGREE*size.max(f64::MIN_POSITIVE)).is_some()
         }).collect();
@@ -906,8 +942,10 @@ fn analytic(sheet: &Sheet,tol: f64) -> Option<Surface> {
         Run::Round => {
             let all: Vec<(V,V,f64)> = nodes.iter().map(|n| circle(n,1e-9)).collect::<Option<_>>()?;
             let (c0,z0,r0) = all[0];
-            let (c1,z1,_) = all[all.len()-1];
-            if norm(cross(z0,z1)) <= 1e-9 {
+            let (c1,_,_) = all[all.len()-1];
+            // (the plane nearest square to the first: a half turn's last is the first's own again)
+            let (cq,zq,_) = all.iter().copied().min_by(|a,b| dot(a.1,z0).abs().total_cmp(&dot(b.1,z0).abs()))?;
+            if norm(cross(z0,zq)) <= 1e-9 {
                 // coaxial: every centre on the axis, every plane square to it
                 let axis = crate::util::space::normalised(sub(c1,c0)).filter(|e| norm(cross(*e,z0)) <= 1e-9)?;
                 let h = |c: V| dot(sub(c,c0),axis);
@@ -923,15 +961,15 @@ fn analytic(sheet: &Sheet,tol: f64) -> Option<Surface> {
                 let half = slope.datan();
                 return Some(Surface::Cone(Frame::new(c0,axis,x),r0,half))
             }
-            // turned about one axis lying in every arc's plane: the line where the first and last
-            // planes meet, the centres all as far from it
-            let along = unit(cross(z0,z1));
-            // a point on both planes: solve z0·p = z0·c0, z1·p = z1·c1 with p in the plane spanned by z0, z1
-            let (d0,d1,k) = (dot(z0,c0),dot(z1,c1),dot(z0,z1));
+            // turned about one axis lying in every arc's plane: the line where the first plane and the
+            // one nearest square to it meet, the centres all as far from it
+            let along = unit(cross(z0,zq));
+            // a point on both planes: solve z0·p = z0·c0, zq·p = zq·cq with p in the plane spanned by z0, zq
+            let (d0,d1,k) = (dot(z0,c0),dot(zq,cq),dot(z0,zq));
             let det = 1.-k*k;
             if !(det.abs() > 1e-12) { return None }
             let (g0,g1) = ((d0-k*d1)/det,(d1-k*d0)/det);
-            let o = add(scale(z0,g0),scale(z1,g1));
+            let o = add(scale(z0,g0),scale(zq,g1));
             let o = add(o,scale(along,dot(sub(c0,o),along)));
             let big = distance(c0,o);
             if !(big > r0) { return None }
@@ -944,11 +982,15 @@ fn analytic(sheet: &Sheet,tol: f64) -> Option<Surface> {
 }
 
 /// A line edge turned about one axis — its ends each keeping their distance from the axis and
-/// their height along it, the axis the one the first, middle and last of one end's places circle
-/// — as the cylinder or the cone that turn sweeps.
+/// their height along it, the axis the one three of one end's places circle, as far apart as any —
+/// as the cylinder or the cone that turn sweeps.
 fn turned_line(nodes: &[Vec<f64>],tol: f64) -> Option<Surface> {
-    let (p0,pm,p1) = (v3(&nodes[0],0),v3(&nodes[nodes.len()/2],0),v3(&nodes[nodes.len()-1],0));
-    let (e1,e2) = (sub(pm,p0),sub(p1,p0));
+    let p0 = v3(&nodes[0],0);
+    let farthest = |by: &dyn Fn(V) -> f64| nodes.iter().map(|n| v3(n,0)).max_by(|&p,&q| by(p).total_cmp(&by(q)));
+    let p1 = farthest(&|p| distance(p,p0))?;
+    let e2 = sub(p1,p0);
+    let pm = farthest(&|p| norm(cross(sub(p,p0),e2)))?;
+    let e1 = sub(pm,p0);
     let z = cross(e1,e2);
     let zz = dot(z,z);
     if !(zz > 0.) { return None }

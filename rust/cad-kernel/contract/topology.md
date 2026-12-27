@@ -712,6 +712,20 @@ straights are cylinders and its bends tori, and a spline among them is the only 
 top), its rails still an edge a band; where such a wall does not stand on that surface after all,
 it is a face a band as any other.
 
+## A face family that comes back to its first section has no caps
+
+**Gate:** `family_rings::a_family_that_comes_back_to_its_first_section_has_no_caps`,
+`family_rings::a_section_that_comes_back_turned_is_refused_by_name`,
+`family_rings::a_half_turn_in_one_bend_is_a_torus`.
+
+Where the last section is the first, place for place (`comes_back`), the first cut is the last: no
+cap stands at either, and there is a cut between, every wall a face a band, that no face meet itself
+across its own rim; one loop with no cut of its own is `ring`'s. A round's torus is known from the
+first section and the one nearest square to it, so a half turn or a whole one is one. Its caps built, they lay on each other, a cut
+of no thickness through the ring, which a STEP file held as a solid. A section that comes back
+turned round on itself, a square by a side or a circle by its seam, is refused by name. (Held to
+OCCT's own rings by gcs-cli's `loft_oracle`.)
+
 ## A curve closing with no corner is drafted as the blend of its exact parallels, nothing fitted
 
 **Gate:** `drafted_curves::a_drafted_ellipse_is_its_parallels_ruled`,

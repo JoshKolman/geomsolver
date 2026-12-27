@@ -289,6 +289,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A lowered round or chamfer whose rolled pieces do not join its others says
   which it is, by its radius and where it stands, and that it is not built yet,
   before "two pieces joined at a section share no face there".
+- A face family whose last section is its first is a ring with no caps. Its
+  caps were built lying on each other, a cut of no thickness through the
+  solid. One whose section comes back turned is refused, saying so.
 
 ## [0.44.0] - 2026-12-26
 

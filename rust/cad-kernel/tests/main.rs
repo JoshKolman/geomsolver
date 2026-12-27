@@ -69,6 +69,7 @@ mod family_chain;
 mod family_hinges;
 mod family_nets;
 mod family_reflected;
+mod family_rings;
 mod family_rounds;
 mod far_from_origin;
 mod fillet_definition;
