@@ -581,7 +581,12 @@ pub(crate) fn enclosed_within(a: &Curve,ta: [f64;2],b: &Curve,tb: [f64;2],tol: T
             let (ds,dt) = ((a22*b1-a12*b2)/det,(a11*b2-a12*b1)/det);
             s += ds;
             t += dt;
-            if ds.abs() <= part::SETTLED*(1.+s.abs()) && dt.abs() <= part::SETTLED*(1.+t.abs()) { settled = Some((dp,dq)); break }
+            // (at rest where neither point moves by more than its own rounding: the difference of
+            // two points far from the origin is known no finer, and a step held to the parameter's
+            // came to rest there but by luck, and the crossing was left out)
+            let still = part::SETTLED*(1.+norm(p).max(norm(q)));
+            let rest = |d: f64,x: f64,v: V| d.abs() <= part::SETTLED*(1.+x.abs()) || d.abs()*norm(v) <= still;
+            if rest(ds,s,dp) && rest(dt,t,dq) { settled = Some((dp,dq)); break }
         }
         let Some((dp,dq)) = settled else { continue };
         let p = a.point(s);

@@ -1323,6 +1323,7 @@ such crests one with each other, and a thread's root meeting a point's cone in a
 ## An edge lying along a face crosses its edges where their enclosures say
 
 **Gate:** `sheet_rounds::splines_lying_in_a_face_cross_where_they_cross`,
+`sheet_rounds::splines_cross_wherever_they_are_carried`,
 `sheet_rounds::the_bezier_dome_block_rounded_along_one_top_edge`,
 `sheet_rounds::a_sheet_carried_on_is_the_same_sheet`.
 
@@ -1339,8 +1340,9 @@ their reach): where neither is a line or a conic, pairs of their stretches whose
 (`Enclosed`, a spline's poles restricted to the stretch; `Curve::bounds`, a span's whole hull, never
 shrank and the search gave up) stand apart by more than `8 tol` are dropped, the rest halved until
 each is a hundredth of its curve's box, and from each pair left Gauss–Newton on `a(s) − b(t)`
-settles the crossing; none where 4096 pairs read or 256 left, or where a root is shallower than
-`ssi::SHALLOW` — one curve running along the other (a face's edge and a round's cut of the same
+settles the crossing — at rest where a step moves neither point by more than its rounding, a part of
+the point's own size and not of the parameter's; none where 4096 pairs read or 256 left, or where a
+root is shallower than `ssi::SHALLOW` — one curve running along the other (a face's edge and a round's cut of the same
 sheet at the same cap, where Newton's method settles anywhere, and `meeting::crossings`, which
 `boolean::along_one_another` guards only where they run along each other whole, read a crossing
 every few hundredths) or touching it — which leaves the edge unsplit as before. So a flat root finds

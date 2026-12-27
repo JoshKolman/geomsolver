@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- Two spline edges crossing on a face away from the origin always cross. The
+  crossing was left out now and then, by the last digit of its coordinates,
+  and a Boolean of two rounds meeting on one wall was refused.
 - An assembly's component carries the uses it is within, one by one
   (`Component::uses`, each an `Occurrence`: its entity and its own name), and
   one its writer named only by its place in a tree (Open CASCADE's
