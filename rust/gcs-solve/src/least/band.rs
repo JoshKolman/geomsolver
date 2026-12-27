@@ -271,7 +271,7 @@ fn limit_below(sk: &Sketch, p: u32) -> Option<Verdict> {
         return None;
     }
     (0..=10).rev().find_map(|k| {
-        let y: Vec<f64> = y.iter().map(|x| x * 0.5f64.powi(k)).collect();
+        let y: Vec<f64> = y.iter().map(|x| x * 0.5f64.dpowi(k)).collect();
         halts(&pose.moved(&on, &y)?)
     })
 }

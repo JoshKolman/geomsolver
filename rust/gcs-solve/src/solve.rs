@@ -242,7 +242,7 @@ fn unless_collapsed(sk: &Sketch, mut res: SolveResult) -> SolveResult {
 fn unless_run_off(sk: &Sketch, mut res: SolveResult, began: f64) -> SolveResult {
     let (began, now) = (began.max(1.0), sk.extent());
     if res.success && now > RESIZE * began
-        && !(res.max_residual * (now / (RESIZE * began)).powi(2) <= SOLVED)
+        && !(res.max_residual * (now / (RESIZE * began)).dpowi(2) <= SOLVED)
     {
         res.success = false;
         res.status = RUN_OFF;

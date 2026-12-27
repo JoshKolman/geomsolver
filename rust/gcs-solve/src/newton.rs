@@ -228,7 +228,7 @@ pub(crate) fn refine(ata: &Ata, eps: f64, g: &[f64], p: &mut [f64]) {
 /// chasing directions the rows say nothing about.
 fn finish(sys: &System, eps: f64, r: &[f64], p: &mut [f64]) {
     let Some(ata) = sys.ata().filter(|_| eps.is_finite()) else { return };
-    let (bar, least) = ((FINISH_TOL * norm(r)).powi(2), NULL_REL / EPS_REL * eps);
+    let (bar, least) = ((FINISH_TOL * norm(r)).dpowi(2), NULL_REL / EPS_REL * eps);
     let mut whole = p.to_vec();
     let mut left = vec![0.0; r.len()];
     sys.j_mul_sparse(p, &mut left);
