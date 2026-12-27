@@ -1164,7 +1164,7 @@ pub(crate) fn through(a: &Surface,da: [[f64;2];2],b: &Surface,db: [[f64;2];2],se
 }
 
 /// **The sides of the box `d` of `s`'s parameters that lie in `o`**, each as a branch: a side whose
-/// 33 points, and its places between either surface's breaks (`side_places`), are all within
+/// 33 points, and its places between either surface's marks (`side_places`), are all within
 /// `ON_CURVE` of `o`, fitted through 65, or as many more as bring the fit within `ON_CURVE` of them
 /// all, touching where `o`'s normal is along `s`'s at every point, crossing otherwise. A periodic
 /// parameter's box spanning its period has no side that way.
@@ -1206,32 +1206,15 @@ pub(crate) fn box_sides_on(s: &Surface,d: [[f64;2];2],o: &Surface,tol: Tol) -> V
 }
 
 /// **Where a side of `s`'s box could leave `o` between even steps**: its parameter `k` running over
-/// `span`, its point at a part `t` of the way at `uv(t)`. The places a spline's marks are
-/// (`Curve::marks`), at three to a span, between the breaks of either surface it passes — `o`'s where
-/// the side's feet on it cross them, between two thirty-seconds — and, where a surface is defined by
-/// its feature and has no breaks to say its waves, each thirty-second neared from its start by halves
+/// `span`, its point at a part `t` of the way at `uv(t)`. Its places between the marks of either surface
+/// along it (`query::marks_across`, `Surface::marks`), three to a span, and, where `s` is defined by its
+/// feature and has no breaks to say its waves, each thirty-second neared from its start by halves
 /// (`Curve::places`).
 fn side_places(s: &Surface,k: usize,span: [f64;2],uv: &dyn Fn(f64) -> [f64;2],o: &Surface) -> Vec<V> {
-    const N: usize = 32;
-    let t = |i: usize| i as f64/N as f64;
-    let mut cuts: Vec<f64> = (0..=N).map(t).collect();
-    let wide = span[1]-span[0];
-    cuts.extend(s.breaks(k,[span[0].min(span[1]),span[0].max(span[1])]).into_iter().map(|x| (x-span[0])/wide));
-    let feet: Vec<[f64;2]> = (0..=N).map(|i| o.inverse(s.point(uv(t(i))))).collect();
-    let periods = o.periods();
-    for i in 0..N { for j in 0..2 {
-        let (a,mut b) = (feet[i][j],feet[i+1][j]);
-        if let Some(p) = periods[j] { b = super::geom::around(b,a-0.5*p,p) }
-        if a == b { continue }
-        cuts.extend(o.breaks(j,[a.min(b),a.max(b)]).into_iter().map(|x| t(i)+(x-a)/(b-a)/N as f64));
-    } }
-    cuts.retain(|x| (0. ..=1.).contains(x));
-    cuts.sort_by(f64::total_cmp); cuts.dedup();
-    let mut at: Vec<f64> = cuts.windows(2).flat_map(|w| (0..3).map(move |m| w[0]+(w[1]-w[0])*m as f64/3.)).collect();
-    if [s,o].iter().any(|s| matches!(s,Surface::Defined(..))) {
-        at.extend((0..N).flat_map(|i| (1..12).map(move |m| t(i)+t(1)/(1u32 << m) as f64)));
-    }
-    at.into_iter().map(|x| s.point(uv(x))).collect()
+    let at = |t: f64| s.point(uv(t));
+    let mut cuts = super::query::marks_across(&at,[0.,1.],o);
+    cuts.extend(s.marks(k,[span[0].min(span[1]),span[0].max(span[1])]).into_iter().map(|x| (x-span[0])/(span[1]-span[0])));
+    super::query::between_marks([0.,1.],cuts,matches!(s,Surface::Defined(..)) || matches!(o,Surface::Defined(..))).into_iter().map(at).collect()
 }
 
 /// The sides a meeting's ridges are read over, in the order they are tried: first the one whose

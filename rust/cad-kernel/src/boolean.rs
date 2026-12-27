@@ -2988,7 +2988,6 @@ impl<'a> Arrangement<'a> {
             let round = || sol.faces()[faces.f[k]].loops.iter().flatten().map(|co| (co.edge.index(),&sol.edges()[co.edge.index()]));
             if !round().any(|(_,e)| e.tol() > tol.length()) { return None }
             if self.located[faces.s[1-k]].face_place(faces.f[1-k],m) == Place::Out { return None }
-            let degree = super::query::degree(surfaces[1-k]).unwrap_or(2);
             // each such edge lying along the span, and what of the span it is
             let mut along: Vec<(usize,[f64;2])> = Vec::new();
             for (i,e) in round() {
@@ -2996,7 +2995,7 @@ impl<'a> Arrangement<'a> {
                 if e.tol() <= tol.length() || along.iter().any(|a| a.0 == i) { continue }
                 let [a,b] = e.v.map(|v| foot(sol.vertices()[v.index()].p).clamp(t[0],t[1]));
                 if same(a,b) { continue }
-                if ec.places(e.t,degree).into_iter().all(|u| {
+                if super::query::places_on(ec,e.t,surfaces[1-k]).all(|u| {
                     let p = ec.point(u);
                     if surfaces[1-k].implicit(p).abs() > tol.on_curve() { return false }
                     let at = foot(p);
@@ -3408,7 +3407,7 @@ impl<'a> Arrangement<'a> {
         // (`rim_rounds::a_reflex_corner_off_tangent_rounds_its_rim`)
         let along = &crossings.along_face;
         let lies_in = |s: &Surface,we: usize| match &self.edges[we] {
-            WEdge {curve:EdgeCurve::Curve(c),t,gap,..} => c.places(*t,super::query::degree(s).unwrap_or(2)).all(|u| {
+            WEdge {curve:EdgeCurve::Curve(c),t,gap,..} => super::query::places_on(c,*t,s).all(|u| {
                 let p = c.point(u);
                 distance(s.point(s.inverse(p)),p) <= tol.max(*gap).on_curve()
             }),
@@ -4180,8 +4179,7 @@ fn at_its_ends(meets: Meets,c: &Curve,t: [f64;2],surface: &Surface,by_face: &[Ve
         let past = (s+(s-end)).clamp(t[0],t[1]);
         surface.implicit(c.point(end))*surface.implicit(c.point(past)) < 0.
     };
-    let degree = super::query::degree(surface).unwrap_or(2);
-    let hugs = |a: f64,b: f64| c.places([a.min(b),a.max(b)],degree).all(|s| surface.implicit(c.point(s)).abs() <= reach);
+    let hugs = |a: f64,b: f64| super::query::places_on(c,[a.min(b),a.max(b)],surface).all(|s| surface.implicit(c.point(s)).abs() <= reach);
     let mut out: Vec<(f64,bool)> = Vec::with_capacity(roots.len());
     for (s,touch) in roots {
         let end = if s-t[0] <= t[1]-s { t[0] } else { t[1] };

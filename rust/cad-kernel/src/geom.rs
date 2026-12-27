@@ -2076,6 +2076,15 @@ impl Surface {
             _ => vec![],
         }
     }
+    /// Where, strictly inside `[a, b]` of parameter `k`, the surface's own marks say how it runs
+    /// (`Curve::marks`): its swept curve's, else its breaks.
+    pub(crate) fn marks(&self,k: usize,span: [f64;2]) -> Vec<f64> {
+        match (self,k) {
+            (Surface::Extrusion(_,c) | Surface::Tube(_,c,_),0) | (Surface::Revolution(_,c),1) => c.marks(span).into_iter().map(|m| m.0).collect(),
+            (Surface::Affine(m),k) => m.of.marks(k,span),
+            _ => self.breaks(k,span),
+        }
+    }
     /// **Where parameter `k` crosses a line the surface's curvature may jump across**: a net's
     /// knots, or a swept curve's, of multiplicity its degree less one or more
     /// (`nurbs::curvature_seams`). None read for any other surface.

@@ -1210,7 +1210,7 @@ where they called the trace and a march of their own beside it.
 
 **A side of a face's box of parameters lying in the other surface is a branch of their meeting**
 (#1154, `meeting::box_sides_on`), read in `marched` where the march is refused as shallow, before
-any ridge: a side of either box whose 33 points, and its places between either surface's breaks, are
+any ridge: a side of either box whose 33 points, and its places between either surface's marks, are
 within `ON_CURVE` of the other surface is laid as a branch through 65 (or as many more as bring its fit
 as near them), touching where the normals are along each other at nine of them, crossing
 otherwise (a periodic parameter spanning its period has no side). Where the march was refused on

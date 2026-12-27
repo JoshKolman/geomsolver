@@ -13,6 +13,7 @@ came from; what a case read before the rule held is in [history.md](history.md).
 `waves::a_wavy_edge_is_meshed_as_it_runs`, `waves::a_wavy_rim_is_written_as_it_runs`,
 `even_steps::a_wall_waving_across_an_edge_crosses_it`, `even_steps::a_rim_waving_about_a_bore_crosses_it`,
 `even_steps::a_curve_dipping_to_a_line_between_two_crossings_crosses_it_twice`,
+`even_steps::a_curve_dipping_to_a_plane_between_two_crossings_crosses_it_twice`,
 `even_steps::a_side_rippling_across_a_plane_does_not_lie_in_it`.
 
 **Even steps along a curve are no evidence of how it runs**: a rim of sixteen waves stands on one line at
@@ -25,7 +26,7 @@ an ellipse, whose chord stands off it in its middle until it is a whole turn. Wh
 whole of a stretch — that an edge lies on a face, or along a meeting, or that a curve never leaves a vertex
 — is read at even steps and then at every mark (`Curve::read_over`). That one curve lies along
 another is asked of **both** (`boolean`'s `marks_near`): either may be the one that waves, about an arc with no
-marks of its own. And that a side of a surface's box lies in another surface is read between the breaks of
+marks of its own. And that a side of a surface's box lies in another surface is read between the marks of
 either (`meeting::side_places`), the branch laid only where its fit comes as near the side. A loop's area says which way it turns by `topo::green_area`, never by a polygon of fixed
 steps.
 
