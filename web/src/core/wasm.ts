@@ -412,6 +412,7 @@ export interface Abi {
   gcs_drag_flip_list(d: number, out: number): number;
   gcs_radius_drag_new(h: number, kind: number, idx: number, r: number, method: number): number;
   gcs_radius_drag_move(d: number, h: number, r: number, out: number): number;
+  gcs_radius_drag_settle(d: number, h: number): void;
   gcs_radius_drag_end(d: number, h: number): void;
   gcs_radius_drag_free(d: number): void;
   gcs_turn_drag_new(h: number, body: number, len: number): number;
@@ -421,6 +422,7 @@ export interface Abi {
                       out: number): number;
   gcs_turn_drag_seen(d: number, h: number, az: number, el: number, across: number, down: number,
                      out: number): number;
+  gcs_turn_drag_settle(d: number, h: number): void;
   gcs_turn_drag_free(d: number): void;
   gcs_plan_drag_new(h: number, ps: number, point: number, x: number, y: number, guards: number,
                     nGuards: number, maxStepRel: number): number;
@@ -432,6 +434,7 @@ export interface Abi {
   gcs_plan_drag_flip_list(d: number, out: number): number;
   gcs_plan_drag_branches_json(d: number): number;
   gcs_plan_drag_guards(d: number, h: number, out: number): number;
+  gcs_plan_drag_settle(d: number, h: number): void;
   gcs_plan_drag_end(d: number, h: number): void;
   gcs_plan_drag_free(d: number): void;
   gcs_parameters_json(h: number): number;

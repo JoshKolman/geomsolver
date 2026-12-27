@@ -235,6 +235,13 @@ export class PlanDrag {
     });
   }
 
+  /** Let go: the drawing met in full where it stands, which a frame may have only read. */
+  settle(): void {
+    if (this.active) core().gcs_plan_drag_settle(this.handle, this.sketch.handle);
+    this.end();
+  }
+
+  /** Drop the drag. */
   end(): void {
     if (!this.active) return;
     this.active = false;

@@ -22,6 +22,10 @@ const LEVEL: f64 = 1e-4;
 const REACH: f64 = 1e-3;
 /// How many steps `L` may take to fall by what a bound is held to before it is left (`Slow`).
 const CREEPS: usize = 10;
+/// How far a step is trusted to begin with, of the extent.
+const NEAR: f64 = 0.05;
+/// A step that lowers `L` by this little, of the extent, is none.
+const STILL_FALLS: f64 = 1e-11;
 /// How far past its edge a bound is let be where a step ends, of the extent.
 const EDGE: f64 = 1e-10;
 
@@ -255,7 +259,7 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
         Some(met) => on = met,
         None => return Settled::none(cid, Verdict::Lost, sk),
     }
-    let mut trust = 0.05 * size;
+    let mut trust = NEAR * size;
     // the second order is read once the first alone no longer says how far to go
     let mut near = false;
     // whether the second order lets each place follow its curve, where the ones held are the
@@ -305,7 +309,7 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
                 }
             }
             let falls = -dot(&pose.g, &y) - 0.5 * bends.cost(&y);
-            if falls <= 1e-11 * size && !bends.held.is_empty() {
+            if falls <= STILL_FALLS * size && !bends.held.is_empty() {
                 break; // still
             }
             let next = pose.moved(&on, &y).and_then(|t| onto(t, p))
@@ -344,7 +348,7 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
         let Some(pose) = touches(&on).and_then(|t| Pose::read(&on, p, t)) else {
             return Settled::none(cid, Verdict::Lost, sk);
         };
-        let push = pose.within(0.05 * size, &Bends::NONE).1;
+        let push = pose.within(NEAR * size, &Bends::NONE).1;
         let still = slow || !bends.held.is_empty() && trust > 1e-9 * size;
         let Some(bends) = pose.bends(&on, p, pose.holding(&push), &push, true) else {
             return Settled::none(cid, Verdict::Lost, sk);
@@ -370,7 +374,7 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
             }
         }
         if let Some(there) = lower {
-            (on, trust) = (there, 0.05 * size);
+            (on, trust) = (there, NEAR * size);
             continue;
         }
         if let Some(c) = spent(sk, false) {
@@ -397,6 +401,25 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
         return Settled { closed, verdict, ..met };
     }
     Settled::none(cid, Verdict::Lost, sk)
+}
+
+/// **Whether `L` still stands where `sk` does**: every bound met, and its slope along the freedoms
+/// held up by the bounds it is on, so nothing lowers it to first order.  Asked of one pose near the
+/// one `L` was found least at; how it curves there is most of what asking would cost, and is read
+/// where the drag is let go (`least::let_go`).
+pub(super) fn stands(sk: &Sketch, p: u32) -> bool {
+    let on = pressed(sk, &[], None);
+    let size = on.extent().max(1.0);
+    let still = || {
+        let at = touches(&on)?;
+        if at.iter().any(|t| t.over > EDGE * size) || spent(&on, false).is_some() {
+            return Some(false);
+        }
+        let pose = Pose::read(&on, p, at)?;
+        let (y, _, _) = pose.within(NEAR * size, &Bends::NONE);
+        Some(-dot(&pose.g, &y) <= STILL_FALLS * size)
+    };
+    still().unwrap_or(false)
 }
 
 /// How `L` curves along the freedoms the touches `held` leave: the rate `d` along each of `along`.

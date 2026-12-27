@@ -198,6 +198,14 @@ impl TurnDrag {
         res
     }
 
+    /// The turn let go, the document met in full where it stands (`least::let_go`).
+    pub fn settle(&mut self, sk: &mut Sketch) {
+        if crate::least::let_go(&mut self.part.sketch) {
+            self.part.write_back(sk);
+        }
+        self.part.leasts_out(sk);
+    }
+
     /// Every free number carried set where the turn puts its start, then the hard rows polished.
     fn put(&mut self) -> SolveResult {
         let (start, r) = (&self.start, &self.turned);

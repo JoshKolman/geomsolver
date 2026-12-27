@@ -480,6 +480,15 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   `PullPolish`, `TurnDrag`; a frame with no least there goes back), a diagnosis of a drawing no solve
   has just left reads them there or not at all (`least::read`), and no plan's step carries them
   (`PlanSolver`, `PlanDrag` go numeric).
+  **A frame asks whether a least held along a curve still stands before it is found again** (#1761,
+  `least::all_stand`, `band::stands`): every bound met, and no slope along the freedoms but what the
+  bounds hold up, near a pose it was found least at.  A leg slid whole keeps the one it had, and
+  finding it afresh was nine tenths of a move.  A move asks once, where it ends.  **A drag let go is
+  met in full**, its second order too (`settle` on each drag, `least::let_go`): the page writes down
+  where the last frame left the drawing and does not solve it again.  A drag starts from what the
+  document's leasts came to and gives them back (`least::carry`).  Gates:
+  `dragged_parts::a_least_that_stands_is_not_found_again_until_the_drag_is_let_go`,
+  `a_least_a_frame_leaves_is_found_again`; `--example drag_moves` times a drag of every document.
   **The second order is differences of the rows' own Jacobian** along the freedoms (`Local::read`),
   taken over a step and over half of it and the step's own error taken out between the two; where
   the two orders disagree it is read again over a tenth and a hundredth of the step, a length about

@@ -120,7 +120,8 @@ pub fn example_names() -> Vec<String> {
     files.iter().map(|p| p.strip_prefix(&root).unwrap().to_string_lossy().to_string()).collect()
 }
 
-fn examples_root() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples") }
+/// Where the examples are.
+pub fn examples_root() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples") }
 
 /// The example at `name` under `rust/examples`, elaborated and not solved, its modules read as
 /// solventc reads them (beside the document, then in its ancestors up to the examples, then the
