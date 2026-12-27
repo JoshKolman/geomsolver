@@ -747,7 +747,17 @@ pub(super) fn pose_meeting(sheet: &dyn Rolled,surface: &Surface,within: ([f64;3]
     // all of a share within `lo` of the rim, none past `hi`, a smoothstep between
     let fall = |w: f64,lo: f64,hi: f64| { let x = ((w.abs()-lo)/(hi-lo)).clamp(0.,1.); 1.-x*x*(3.-2.*x) };
     let rate = |u: f64,v: f64| crate::util::space::dot(surface.gradient(at(u,v)),sheet.rate(u,v));
-    let rim = |u: f64| touch.map_or([0.;2],|(e,_)| [f(u,e),rate(u,e)]);
+    // (an end of the section on a cone's tip, where the face has no normal to read the rate by, read a
+    // millionth of the section inside: on the tip itself the sheet's whole side, the tip's path, was
+    // lost to the grid, and the branch crossing it ended a cell short of it, laid nowhere — the cone
+    // turned about a line square to its axis, in contact by its point, built 0.57 short in 23474, #1686)
+    let tips = crate::ssi::tips_of(surface);
+    let tipped = [0.,1.].map(|u| touch.is_some_and(|(e,_)| tips.iter().any(|t| distance(t.2,at(u,e)) <= tol)));
+    let rim = |u: f64| {
+        let u = if tipped[0] { u.max(1e-6) } else { u };
+        let u = if tipped[1] { u.min(1.-1e-6) } else { u };
+        touch.map_or([0.;2],|(e,_)| [f(u,e),rate(u,e)])
+    };
     // at `u` (the section's point there, `p`) and `v`, `F` less `share` of the rim's value and rate `c`
     // over `w`'s power, the series within its step
     let over = |u: f64,v: f64,[c0,c1]: [f64;2],share: f64| -> f64 {
