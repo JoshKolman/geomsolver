@@ -11,6 +11,20 @@ Solvent. Rust grows only three kinds of things:
   corner) and build it exactly. They never change what the family says, and the general
   evaluation gates each one.
 
+## L10: the Sweep and Loft tools (2026-12-26)
+
+**Verdict: a person sweeps and lofts by picking, and what is written is what the documents here say.**
+Two gestures of the workspace, each one splice the core writes (`edit::sweep`, `edit::loft`; the
+rules are [app.md](../contract/app.md)'s):
+- **Sweep** (`⇧W`): a section, then its path. The face is carried by a frame along the path, `p in f0
+  at(under: along.f) s`, over `std.stations.Along`: the section is an ordinary drawing in a plane of
+  its own, and need not stand on the path.
+- **Loft** (`⇧U`): two straight-sided sections, corner to corner, over `std.stations.Ruled`.
+
+Not done by them: a loft of curved sections (nothing in the language says which part of an arc goes
+with which part of a line, L8), one of more than two sections, one along a path, and a sweep whose
+section grows.
+
 ## L8: rails and correspondence (2026-10-15)
 
 **Verdict: two faces drawn apart are lofted by a library word, and finding 8 is closed by three
@@ -86,7 +100,7 @@ each with its named numbers and its closed form, and the app's examples list it 
 (*Lofts and sweeps*). `rust/gcs-core/tests/loft_examples.rs` holds each to its closed form off the
 exact B-rep to 1e-9. The L0 programs stay here as the record of how each was first written.
 
-Handed on: mixed kinds (a rational edge and kind dispatch); a face with holes walked loop by loop
+Mixed kinds, a line lofted to an arc, are 0.379's (`square_to_arcs.sv`). Handed on: a face with holes walked loop by loop
 (a hollow two-face loft); a `std.Loft` over several faces, which a walk of faces would give.
 
 ## L7: several sections, ruled or smooth (2026-10-15)
@@ -303,8 +317,9 @@ on every link while a contact pinned to `s` on the link stands at the fraction `
 The family steps the first leg from its drawn station, as before, and **every later leg from its
 first station, its part started where the last leg ended** (`carry_over`, entities paired by
 their names under the leg): the branch the drawing chose on the first link is carried round every
-joint, as one link's stations carry it along that link.  The walls are each one sheet over all
-the links, one name (`pipe.k`).  Nothing reads the chain in Rust beyond this split: the joints are
+joint, as one link's stations carry it along that link.  The walls are each one name
+over all the links (`pipe.k`), cut into a face a link where the motion changes: a cylinder each
+straight, a torus each bend.  Nothing reads the chain in Rust beyond this split: the joints are
 tangent because the chain says so, and the station is `std.stations.On`'s.
 
 **The frame is the one written.**  `std.stations.On`'s tangent line and plane were sign-free

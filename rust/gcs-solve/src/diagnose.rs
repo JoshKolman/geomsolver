@@ -168,6 +168,8 @@ pub struct Diagnosis {
     /// never enforced: a stationary point the solve reached is the drawing's, and the verdict says
     /// which kind it is.
     pub extrema: Vec<(u32, crate::variational::Extremum)>,
+    /// What each `least` statement came to (§9.13, #74), by its constraint.
+    pub leasts: Vec<crate::least::Settled>,
     /// The claims about **solids**, judged (§9.8).  Kept apart from the three lists above
     /// because the trichotomy does not apply: a solid claim compiles no row, so there is no rank
     /// for it to consume and *consuming* has no meaning.  It holds, it is refuted, or the
@@ -189,7 +191,8 @@ pub struct Diagnosis {
     pub conflicts: Option<Vec<u32>>,
     /// Each requirement out of reach of what drives it where the solve stopped (#510 P7), with
     /// why in the core's words (`Reach::text`): the conflict set, where there is one, and no
-    /// search was made for another (`System::stop_at`).
+    /// search was made for another (`System::stop_at`).  Or each relation held to a trace at a place
+    /// its motion does not come to, with where that stops (#1636, `solve::unreached`).
     pub out_of_reach: Vec<(u32, String)>,
     /// Those of `out_of_reach` that hold only where a distance or a radius the drawing finds is less
     /// than nothing (`negative`), rather than requirements.
@@ -441,6 +444,12 @@ pub fn violated_constraints(sk: &Sketch, sys: &mut System, tol: f64) -> Vec<u32>
             out.push(cid);
         }
     }
+    // one held to a trace past where its motion stops holds nothing, whatever its row reads there
+    for (c, _) in crate::solve::unreached(sk) {
+        if !soft.contains(&c) && !out.contains(&c) {
+            out.push(c);
+        }
+    }
     out
 }
 
@@ -528,6 +537,10 @@ pub fn diagnose(sk: &mut Sketch, opts: DiagnoseOptions) -> Diagnosis {
 /// each entity's state and the status — since the later ones read the earlier ones' answers, and
 /// several share `sys`, whose remembered poses each compile throws away.
 pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -> Diagnosis {
+    // a `least`'s rows are read where the drawing stands (#74)
+    if crate::least::read(sk) {
+        *sys = System::new(sk);
+    }
     // the caller hands us the System it solved with; dimensions may have been edited since, and
     // the residuals we are about to judge are read from the compiled constants
     sys.refresh_consts(sk);
@@ -641,6 +654,7 @@ pub fn diagnose_with(sk: &mut Sketch, sys: &mut System, opts: DiagnoseOptions) -
         orientations_violated: crate::solve::orientations_broken(sk),
         collapsed: crate::solve::collapsed(sk),
         extrema: crate::variational::extrema(sk),
+        leasts: sk.leasts.clone(),
         solid_claims,
         on_faces: if opts.solid_claims { crate::solid::on_face::judge(sk) } else { Vec::new() },
         under_params,
@@ -846,7 +860,8 @@ fn standing_warnings(sk: &Sketch, refusals: bool) -> Vec<String> {
 /// consistent and merely unsolved.
 #[derive(Default)]
 struct Reach {
-    /// The driven deflections out of reach, each with why (`unmet`).
+    /// The driven deflections out of reach, each with why (`unmet`), or the relations held to a
+    /// place no motion comes to (`solve::unreached`).
     out_of_reach: Vec<(u32, String)>,
     /// Those of `out_of_reach` met only by a length less than nothing (`negative`).
     negative: Vec<u32>,
@@ -881,6 +896,10 @@ struct Reach {
 fn reach(sk: &Sketch, sys: &mut System, violated: &[u32], tol: f64) -> Reach {
     let mut out = Reach::default();
     if violated.is_empty() {
+        return out;
+    }
+    out.out_of_reach = crate::solve::unreached(sk);
+    if !out.out_of_reach.is_empty() {
         return out;
     }
     let z = sys.z0(sk);
@@ -1204,6 +1223,8 @@ pub fn minimal_conflict_set(
         sk.set_x(x_start);
         let keep: BTreeSet<u32> = ids.iter().copied().collect();
         sk.keep_rows(|c| keep.contains(&c.id));
+        // a `least` is in no conflict: it takes what the rows leave, and what it came to stands
+        sk.constraints.retain(|c| c.kind != crate::constraints::CKind::Least);
         let mut sys = System::new(sk);
         sys.solve(sk, SolveOpts { method, max_iter, ..SolveOpts::default() });
         let z = sys.z0(sk);

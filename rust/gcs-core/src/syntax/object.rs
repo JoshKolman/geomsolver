@@ -35,7 +35,7 @@ impl Wire for Name {
 
 // Module indices are assigned when the linker consumes the definitions.
 crate::record!(Program { text, components, in_blocks, frames, preview, uses, words, interfaces, next_stmt; modules, written });
-crate::record!(CurveSpec { target, swept, domain, second, of });
+crate::record!(CurveSpec { target, swept, domain, second, ends, of });
 crate::record!(CurveOf { instance, point });
 crate::choice!(CurveTarget { Drawn(a0), Anon(a0, a1) });
 crate::record!(Component { name, formals, body, span, module, set, symmetric, number });
@@ -55,7 +55,7 @@ crate::choice!(Chained { No, Link, InPlace(a0), Prefix, Joint, Infix, Stuck, Mem
     Close });
 crate::choice!(Fall { Joint, Infix, Stuck, Close });
 crate::choice!(StmtKind { Decl(a0), Chain(a0), Relation(a0), Branch(a0), Instance(a0), Param(a0), Group(a0),
-    Block(a0), SolidRel(a0), ClaimOver(a0), Unit(a0), Set(a0), Minimize(a0),
+    Block(a0), SolidRel(a0), ClaimOver(a0), Unit(a0), Set(a0), Minimize(a0), Least(a0),
     Measured(a0), Scenario(a0), Beam(a0), ValueClaim(a0), Faces(a0) });
 crate::record!(NamedChain { annotations, name, links, closed });
 crate::record!(Minimize { curve, maximize, terms, span });
@@ -135,7 +135,7 @@ crate::record!(Relation { form, place, place_span, claim, witness, class, class_
     over, initially, within, name });
 crate::record!(Stretch { formal, from, to, span });
 crate::choice!(RelationForm { Written(a0), Canonical { kind, args, bound } });
-crate::choice!(Arg { Ref(a0), Num(a0), Int(a0), Bool(a0), Word(a0), Dim { text, span }, Seed { value, pinned
+crate::choice!(Arg { Ref(a0), Num(a0), Int(a0), Bool(a0), Word(a0), Dim { text, span }, Seed { value, pinned, dim
     }, SeedExpr { text, pinned, span }, Tie { name, seed, m, c, span } });
 crate::record!(Ref { root, path, span });
 crate::choice!(Seg { Field(a0), Index(a0), Member(a0), Faces(a0, a1) });

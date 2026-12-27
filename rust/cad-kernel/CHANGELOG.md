@@ -15,6 +15,19 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - An edge of one solid laid along a face of another states how far it stands
   off that face. Where that was more than the tolerance the solid was built
   and failed `Brep::check`.
+- `props::volume` and `props::area` are right where a face's section runs or
+  turns nearly all at once. Such a section was read by a set rule that stepped
+  over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
+  weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
+  themselves right. A solid of sharp rational splines measured before is worth
+  measuring again. A spline sheet as sharp between its knots is still stepped
+  over (contract/topology.md).
+- An assembly's component carries the uses it is within, one by one
+  (`Component::uses`, each an `Occurrence`: its entity and its own name), and
+  one its writer named only by its place in a tree (Open CASCADE's
+  `=>[0:1:1:2]`) is called by its product.
+- A ball wider than the hollow of a face it would touch is refused as
+  `Kind::Impossible`: no ball of that radius touches the face.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
@@ -135,6 +148,76 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   at 5° it took half a minute. The round wall of the plunge and the oblique
   one of the ramp meet in two plane sections, now given in closed form, as
   any two cylinders between the same two parallel planes are.
+- A plane touching a cylinder sheared far along its axis, as the side of a
+  bull-nose mill's plunge touches the wall of its ramp down 0.001°, touches it
+  in one line; the Boolean panicked, a vertex laid at 1e17.
+- A tool carried a hair off a wall is proven clear of it along its whole path
+  at once, however long and near the wall is.
+- A body whose edges a file left off their faces is cut across them: the
+  cut's lines end where the edge itself crosses, from as far as the edge was
+  measured off, and the pieces of a face cut there are held to add up to it.
+  A cut nearly along such an edge (a sine under 0.1) is refused by name.
+- A traced sheet whose envelope passes the blank in more than one patch
+  is given a sheet over each (`Fitted::patches`), laid by station and
+  instant, where the cut was refused: a ring rolled past a post cuts its
+  groove by one, and leaves the piece above it by another.
+- A plane touching a cylinder and leaning a hair off its axis touches it
+  along one line: their ellipse, some 1e11 long, was kept as a cut edge
+  beside the real one, and the cut refused.
+- A plane a hair off square to a cylinder's axis meets it in a circle, not
+  an ellipse of two equal half axes: such a rim's round is a torus again.
+- The nearest point of a cone, torus, revolution, extrusion or blend under
+  an affine map that is no similarity, and of such a map's image of an edge
+  with no closed form, is the nearest there is, to 1e-10 of its size: one
+  point in seven was given another, up to three times the solid's size
+  farther. A point off such a surface takes longer to read, tenths of a
+  millisecond where it took hundredths; one on it takes what it did.
+- An assembly read from STEP (`step_read::assembly`) stands every component
+  where the file does: a placement whose two axes are written the other way
+  round stood its part at the inverse place, one with no transformation
+  stood it twice, and a component of no solid was dropped without a word.
+  A placement written from the assembly to the part, and a shape mapped
+  more than once, are read; a component whose product has no shape in the
+  file, or that is stated by its quantity, is refused by name.
+- A tapered worm's thread swept part of a turn is built where a cut leaves
+  the face it meets between two of its points, and where a sliver of a wall
+  is buried by less than the tolerance: 3.1 radians, and the radian from 0.3,
+  were refused.
+- An edge on a plane two solids share crosses a face ending on that plane at
+  the face's rim, however far off the plane the edge was itself measured: a
+  groove's floor passed a pocket's upright edge by where that stood a
+  micrometre off the wall both were drawn on, and the cut was refused.
+- An edge whose ball touches past the end of a seam the edge crosses (a wall
+  and its corner's round, cut flat just short of the round of their rim) is
+  rounded, the ball rolled along the whole smooth edge on the faces it
+  touches: it was refused as larger than the wall can hold.
+- `Kind::Impossible`: a refusal that shows no such shape exists, said today of
+  a round whose ball is wider than its wall; one this kernel could not finish
+  is `Failed` still. **Breaking:** `Kind` and `KernelError` are
+  `#[non_exhaustive]`: a match on a kind needs an arm for the rest, a pattern
+  over an error's fields a `..`, and an error is made by `KernelError::new`.
+- `fillet::sheet_run` answers of a side in pieces of one surface too (a drum of
+  two flush lengths), not only of a sheet cut into faces: a caller that names
+  one piece is told the run built goes on along the others.
+- `taken_out` takes rounds out of a solid and closes the hole by the faces
+  round them alone, each run on until it meets the next: what `deleted`,
+  which meets every face run on with the round it is tangent to, mostly
+  refuses. Nets are run on too, rational ones among them. What does not
+  close is refused by name, and so is a result that crosses itself, leaves
+  a face no area, meets something of the solid on the way, or is the round
+  again.
+- A section carried along lines and arcs that meet tangent, a bent pipe, is
+  built on the plane, cylinder or torus each link is: it was one fitted sheet
+  over all of them, so a pipe of five links wrote a STEP file of 26,163
+  points, now 35, and no ball rolled at its ends. A wall one plane over the
+  whole path is one face; a link along a spline is the only one still fitted.
+- An edge closing round a loop that touches one seam of a wall and crosses
+  another (a pin's foot, or a hole's mouth, just reaching a wall's rounded
+  corner and running over its rounded rim) is rounded: it was refused as larger
+  than the faces round it can hold.
+- A solid with an edge that is one point in space and a bent curve in its face's
+  parameters is measured right: `props::volume`, and the area and moments,
+  left that curve out.
 
 ## [0.44.0] - 2026-12-26
 

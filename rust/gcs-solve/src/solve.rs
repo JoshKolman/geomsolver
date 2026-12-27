@@ -47,6 +47,10 @@ pub const NEGATIVE_RADIUS: i32 = 8;
 /// ran to (`unless_run_off`).
 pub const RUN_OFF: i32 = 9;
 
+/// A `SolveResult::status` of its own: every row holds, and a relation is held to a trace at a
+/// place its motion does not come to (`unreached`).
+pub const UNREACHED: i32 = 12;
+
 /// How many times a document solve that ends on a negative radius is solved on from there with its
 /// sign turned (`System::positive`).
 const TURNS: usize = 3;
@@ -68,13 +72,16 @@ pub fn radius_negative(sk: &Sketch) -> bool {
     !negative_radii(sk).is_empty()
 }
 
+/// The status of a solve that ended where no `least` the document states is met (§9.13, #74).
+pub const NOT_LEAST: i32 = 11;
+
 /// A `SolveResult::status` of its own: every row holds, and a limit along a parameter does not, or
 /// has no answer (§9.6, #74).
 pub const LIMIT_BROKEN: i32 = 10;
 
 /// How short, over the drawing's extent, a line a row reads by its direction may be and still be
 /// a line (`collapsed`): the solve's own relative tolerance, as a bound's.
-const COLLAPSE_TOL: f64 = 1e-6;
+pub(crate) const COLLAPSE_TOL: f64 = 1e-6;
 
 /// **The residual of a row, over its own units, within which a drawing is solved**
 /// (`SolveOpts::acceptance_tol`): so a point stands off a circle it is held on by as much as this of
@@ -172,8 +179,32 @@ fn at_cusps(sk: &Sketch) -> Vec<u32> {
         .collect()
 }
 
+/// **A place on a trace its motion does not come to** (#1636): each acting relation, by id, held to
+/// a point's trace past where the trace stops, carried there from where the drawing stands
+/// (`locus::carry`), with the place it asks for, where the motion stops and why.  Its row reads the
+/// linkage where it stopped, so the relation holds of a point the trace never passes.  A document
+/// solve ending there is a failed solve (`UNREACHED`), and the diagnosis names these
+/// (`Diagnosis::out_of_reach`).
+pub fn unreached(sk: &Sketch) -> Vec<(u32, String)> {
+    use crate::constraints::SpecKind;
+    let stopped = |c: &crate::constraints::Constraint| -> Option<String> {
+        let (at, over, stop) = if let Some((e, t)) = c.family_contact() {
+            let u = sk.params[t as usize].value;
+            (u, sk.curve_over(e.i()), sk.curve_halt(e.i(), u)?)
+        } else {
+            let (e, t) = c.contact_at(c.kind.contact_on(SpecKind::Traced))?;
+            let u = sk.params[t as usize].value;
+            (u, sk.traced.get(e.i())?.over.first()?.clone(), crate::traced::halt(sk, e.i(), u)?)
+        };
+        Some(format!("it asks for the place at {}, and the motion does not come there: {}",
+                     crate::follow::at_text(&over, at, sk.units), stop.text(&over, sk.units)))
+    };
+    sk.constraints.iter().filter(|c| c.acts()).filter_map(|c| Some((c.id, stopped(c)?))).collect()
+}
+
 /// `res` judged as a document's answer: one that holds every row with a line a row reads by its
-/// direction of no length is no solution (`collapsed`).
+/// direction of no length is no solution (`collapsed`), nor one with a relation held to a trace at a
+/// place it does not come to (`unreached`).
 fn unless_collapsed(sk: &Sketch, mut res: SolveResult) -> SolveResult {
     if res.success && !collapsed(sk).is_empty() {
         res.success = false;
@@ -183,6 +214,11 @@ fn unless_collapsed(sk: &Sketch, mut res: SolveResult) -> SolveResult {
         } else {
             "a tangency stands at a cusp of its curve, where the curve has no direction".to_string()
         };
+    }
+    if res.success && !unreached(sk).is_empty() {
+        res.success = false;
+        res.status = UNREACHED;
+        res.message = newton::status_message(UNREACHED).to_string();
     }
     res
 }
@@ -451,6 +487,18 @@ impl System {
         // that fails is tried again from there (`RECOVERIES`)
         self.rootless.clear();
         self.searched = 0;
+        // a `least` is met last, from where the other rows leave the drawing: its own are none
+        // until then (#74)
+        let least = opts.document() && crate::least::lowers(sk)
+            && !crate::least::kept(sk);
+        if least && !sk.leasts.is_empty() {
+            sk.leasts.clear();
+            *self = System::new(sk);
+        }
+        // a number bounds alone read stands where they hold once the rows do
+        if least && self.solve_unsteered(sk, opts).success && crate::least::raise(sk) {
+            *self = System::new(sk);
+        }
         let steers = opts.document()
             && (sk.constraints.iter().any(|c| c.bound.is_some()) || !sk.orientations.is_empty());
         let start = if opts.document() { sk.get_x() } else { Vec::new() };
@@ -516,6 +564,14 @@ impl System {
                     break;
                 }
             }
+        }
+        if least && res.success {
+            if !crate::least::settle(sk) {
+                res.success = false;
+                res.status = NOT_LEAST;
+                res.message = "no least of a number the drawing states is found".into();
+            }
+            *self = System::new(sk);
         }
         res
     }

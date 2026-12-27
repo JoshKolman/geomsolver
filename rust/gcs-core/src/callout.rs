@@ -83,6 +83,9 @@ macro_rules! undrawn {
             // a place along a run is a number of the contact's own, never a dimension drawn
             | CKind::PointAlongLine
             | CKind::PointAlongArc
+            // a sheet's own control points, which nobody wrote
+            | CKind::ArcPole
+            | CKind::LinePole
             | CKind::PointAlongLine3
             | CKind::PointAlongArc3
             | CKind::PointOnCurve
@@ -106,6 +109,7 @@ macro_rules! undrawn {
             // an energy states no number on the figure, nor does a touch
             | CKind::Stationary
             | CKind::CurveTouchesLine
+            | CKind::Least
             // a relation in space states a number of no one view, so it has no figure on one
             | CKind::Coincident3
             | CKind::Distance3

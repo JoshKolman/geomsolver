@@ -385,6 +385,7 @@ fn write_stmt(out: &mut String, k: &StmtKind) {
         StmtKind::Scenario(sc) => sc.write(out),
         StmtKind::Beam(b) => b.write(out),
         StmtKind::ValueClaim(c) => out.push_str(&format!("claim {}", c.text)),
+        StmtKind::Least(n) => out.push_str(&format!("least {}", n.text)),
         StmtKind::Minimize(m) => {
             write_ref(out, &m.curve);
             out.push_str(if m.maximize { " maximizes " } else { " minimizes " });
@@ -1577,7 +1578,7 @@ fn ordinate_text(kind: CKind, args: &[Option<Arg>]) -> Option<String> {
 /// (a seed).  A shared place is both — `t == s`, and where it starts.
 fn slot_text(name: &str, a: &Arg) -> (Option<String>, Option<String>) {
     let (pinned, v) = match a {
-        Arg::Seed { value, pinned } => (*pinned, num(*value)),
+        Arg::Seed { value, pinned, .. } => (*pinned, num(*value)),
         Arg::SeedExpr { text, pinned, .. } => (*pinned, text.clone()),
         // the unknown is seeded where it is declared, and a seed here would be a second (E040)
         Arg::Tie { .. } => return (Some(format!("{name} == {}", value_text(a))), None),

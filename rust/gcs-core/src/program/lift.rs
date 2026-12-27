@@ -126,6 +126,11 @@ pub fn to_program(sk: &Sketch) -> Program {
             along_curves.push((r, renamed(lift_relation(sk, c), &names)));
             continue;
         }
+        // a least is a statement of its own, of a number declared above (§9.13)
+        if let (CKind::Least, Some(CArg::Str(of))) = (c.kind, c.args.first()) {
+            p.push(StmtKind::Least(Name::new(names.get(of).unwrap_or(of))));
+            continue;
+        }
         p.push(StmtKind::Relation(renamed(lift_relation(sk, c), &names)));
         if matches!(c.kind, CKind::RunsOn | CKind::RunsOn3 | CKind::TangentArcsAt) {
             // the walk runs on through a joint alone, which is how these print
@@ -397,6 +402,7 @@ fn lift_curve(sk: &Sketch, i: usize) -> crate::syntax::CurveSpec {
             swept: Name::new(def.param.clone()),
             domain: (crate::syntax::num(cv.over.from), crate::syntax::num(cv.over.to)),
             second: None,
+            ends: Vec::new(),
             of: None,
         };
     }
@@ -437,6 +443,7 @@ fn lift_curve(sk: &Sketch, i: usize) -> crate::syntax::CurveSpec {
         swept: Name::new(def.param.clone()),
         domain: (crate::syntax::num(cv.over.from), crate::syntax::num(cv.over.to)),
         second: None,
+        ends: Vec::new(),
         of: None,
     }
 }
@@ -497,7 +504,7 @@ pub(crate) fn lift_gauge(name: &str, kind: EntKind, point: usize, held: &[(&str,
         held.iter().filter_map(|(m, _)| members.iter().position(|n| n == m)).collect();
     let value = |i: usize| {
         let v = held.iter().find(|(m, _)| *m == members[i]).map_or(0.0, |(_, v)| *v);
-        Arg::Seed { value: v, pinned: true }
+        Arg::seed(v, true)
     };
     let args = crate::syntax::said(kind, point, &given)
         .into_iter()
@@ -648,7 +655,7 @@ fn lift_arg(sk: &Sketch, kind: SpecKind, a: &CArg) -> Option<Arg> {
         // chose it, and a document that came back with it free would have degrees of freedom
         // nobody drew — or as the name it is shared under (`t == s`): `Sketch::owned_arg`
         CArg::Param(i) => return lift_arg(sk, kind, &sk.owned_arg(*i)),
-        CArg::Seed { value, pinned } => Arg::Seed { value: *value, pinned: *pinned },
+        CArg::Seed { value, pinned } => Arg::seed(*value, *pinned),
         CArg::Shared { name, seed, m, c } => {
             Arg::Tie { name: name.clone(), seed: *seed, m: *m, c: *c, span: Span::default() }
         }

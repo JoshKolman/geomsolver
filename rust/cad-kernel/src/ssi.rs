@@ -3362,32 +3362,51 @@ fn plane_quadric(pl: &Frame,rf: &Frame,c: &Curve,tol: Tol) -> Option<Vec<Curve>>
 /// (`plane_cylinder`): a thousandth, nothing beside what an edge is read on its faces to.
 const LINED: f64 = 1e-3;
 
+/// What an affine map makes of a cylinder and a plane it carries into space: a length along the
+/// cylinder's rulings `ruling` times as long, a distance off the plane `off` times as far; and the
+/// tolerance there.
+#[derive(Clone,Copy)]
+struct Under { ruling: f64,off: f64,tol: Tol }
+
 /// A plane `n·x = h` and a cylinder: lines where the plane runs along the axis (one where it
 /// touches), else an ellipse about where the axis pierces it, its minor axis the radius square to
 /// both.
-fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> {
+fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> { plane_cylinder_under(n,h,c,r,tol,None) }
+
+/// `plane_cylinder` of the preimages of a plane and a cylinder's image under `map`, `tol` the
+/// tolerance shrunk by the map's greatest stretch and the map's own beside it (`Under`): how long the
+/// ellipse is, and whether the plane touches, are asked of the two in space.
+fn plane_cylinder_under(n: V,h: f64,c: &Frame,r: f64,tol: Tol,under: Option<Under>) -> Vec<Curve> {
+    let Under {ruling,off,tol:space} = under.unwrap_or(Under {ruling:1.,off:1.,tol});
     let cos = dot(n,c.z);
     // (or so near it that the ellipse is longer than any vertex may stand (`part::FARTHEST`): its
     // parameter read a point of it to no nearer than millimetres, and its start, laid where no edge
     // crossed it, was a vertex 6e13 off, #3DBenchy's rim cut at 1.3e-12 of its sheer's axis)
-    let along = cos.abs() <= part::PARALLEL || r/cos.abs() > part::FARTHEST;
+    let long = r/cos.abs()*ruling;
+    let along = cos.abs() <= part::PARALLEL || long > part::FARTHEST;
     // (or so long that its parameter reads a point of it to no nearer than the tolerance, #948)
-    if along || f64::EPSILON*r/cos.abs() > tol.length() {
+    if along || f64::EPSILON*long > space.length() {
         let across = norm(cross(c.z,n));
         let dist = (h-dot(n,c.o))/across;
         let e = scale(sub(n,scale(c.z,cos)),1./across);
         let foot = add(c.o,scale(e,dist));
         let w = unit(cross(c.z,n));
         // (touching: by the gap, as for two cylinders)
-        match plane2::chord(dist,r,plane2::Touch::Gap(tol.on_curve())) {
+        match plane2::chord(dist,r,plane2::Touch::Gap(space.on_curve()/off)) {
             plane2::Chord::Miss if along => return vec![],
-            plane2::Chord::Touch if along => return vec![Curve::Line {p:foot,d:c.z}],
+            // (a plane leaning a hair touches along the ruling as one along the axis does, where
+            // with its lean over the part it stands within that gap of it from end to end: the
+            // ellipse, a tight turn some 1e11 off, is nothing of the part's. Kept, it was a cut
+            // edge of both faces beside the one they do share, and #3DBenchy's roof, its side 3e-12
+            // off its rim's round's axis, was refused)
+            plane2::Chord::Touch if along || (dist.abs()-r).abs()+cos.abs()/across*space.length()/part::PART/ruling <= space.on_curve()/off =>
+                return vec![Curve::Line {p:foot,d:c.z}],
             // each line leaning as the plane does and round the cylinder as the chord's end goes:
             // the ellipse's tangent, off it by the square of what the plane leans over the part,
             // which `tol` says the size of (`geom::tolerance`)
             plane2::Chord::Cross(half) => {
                 let slope = cos/across;
-                let over = slope*tol.length()/part::PART;
+                let over = slope*space.length()/part::PART/ruling;
                 if along || over*over*r*r/(2.*half.powi(3)) <= LINED*tol.length() {
                     let line = |s: f64| Curve::Line {p:add(foot,scale(w,s*half)),
                         d:unit(add(c.z,add(scale(e,-slope),scale(w,s*slope*dist/half))))};
@@ -3399,7 +3418,16 @@ fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> {
     }
     let centre = add(c.o,scale(c.z,(h-dot(n,c.o))/cos));
     let minor = cross(c.z,n);
-    if norm(minor) <= part::LENGTH_NOUGHT { return vec![Curve::Circle(Frame::new(centre,c.z,c.x),r)] }
+    let sine = norm(minor);
+    if sine <= part::LENGTH_NOUGHT { return vec![Curve::Circle(Frame::new(centre,c.z,c.x),r)] }
+    // (its half axes `r` and `r/cos` one number, apart by half the sine's square of `r`, under what
+    // a double holds `r` to: a circle, in the plane, and off the cylinder by no more than that. Read
+    // as an ellipse, a rim a solve left 1e-11 off square had its round rolled as a canal, fitted,
+    // where it is a torus: #3DBenchy's bow, refused)
+    if 0.5*sine*sine <= f64::EPSILON {
+        let z = scale(n,cos.signum());
+        return vec![Curve::Circle(Frame::new(centre,z,unit(sub(c.x,scale(z,dot(c.x,z))))),r)]
+    }
     let minor = unit(minor);
     let major = cross(minor,n);
     vec![Curve::Ellipse(Frame::new(centre,cross(major,minor),major),r/cos.abs(),r)]
@@ -3424,9 +3452,18 @@ fn pulled_back(a: &Surface,b: &Surface,tol: Tol,meet: bool) -> Option<Ssi> {
         let met = if meet && !bypassed { between_two_planes(a,b,tol) } else { None };
         return Some(met.map_or(Ssi::Traced,Ssi::Curves))
     }
+    let space = tol;
     let tol = tol.length()/m.stretch[1];
     if !meet { return Some(if same(&m.of,&back,tol) { Ssi::Same } else { Ssi::Traced }) }
-    Some(match intersect(&m.of,&back,tol) {
+    // (a plane and a cylinder's image: a shear along the axis, a ramp's of 0.001 degrees, stretches a
+    // ruling 57,000 times and not the plane's distance off it)
+    let bypassed = crate::util::bypass::current() & Recognised::PlaneCylinder.bit() != 0;
+    let met = match (&m.of,&back) {
+        (Surface::Cylinder(c,r),Surface::Plane(pl)) if !bypassed => Ssi::Curves(plane_cylinder_under(pl.z,dot(pl.z,pl.o),c,*r,Tol::new(tol),
+            Some(Under {ruling:norm(m.map.vector(c.z)),off:1./norm(m.map.normal(pl.z)),tol:space}))),
+        _ => intersect(&m.of,&back,tol),
+    };
+    Some(match met {
         Ssi::Curves(cs) => Ssi::Curves(cs.iter().map(|c| c.mapped(&m.map).0).collect()),
         met => met,
     })

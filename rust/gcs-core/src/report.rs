@@ -22,7 +22,9 @@ use crate::solve::SolveResult;
 use crate::witness::WitnessReport;
 
 mod faces;
+mod parts;
 pub use faces::{face_text, given_faces, given_faces_json, FaceRead};
+pub use parts::{given_parts, given_parts_json, part_text, PartRead};
 
 fn ids(v: &[u32]) -> Json {
     Json::Arr(v.iter().map(|&x| Json::Int(x as i64)).collect())
@@ -188,7 +190,7 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("boundsViolated", ids(&d.bounds_violated)),
         ("boundsActive", ids(&d.bounds_active)),
         // the limits along a parameter (#74): each place one has least room at
-        ("limits", Json::Arr(d.limits.iter().map(limit_json).collect())),
+        ("limits", Json::Arr(d.limits.iter().map(|l| limit_json(sk, l)).collect())),
         // each bound read along a curve (#74): what it measures where it is nearest to breaking,
         // where that is, and how many places of the curve were read
         (
@@ -224,6 +226,17 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
                     })
                     .collect(),
             ),
+        ),
+        // each `least`'s verdict (§9.13, #74): its constraint, whether it is met, whether it is told to
+        // be the least, and what is said
+        (
+            "leasts",
+            Json::Arr(d.leasts.iter().map(|s| {
+                let said = least_text(sk, s, &|r| Some(crate::model::entity_name(r)));
+                Json::Arr(vec![
+                    Json::Int(s.cid as i64), s.verdict.met().into(), s.verdict.told().into(), Json::Str(said),
+                ])
+            }).collect()),
         ),
         // the claims about solids, each with what was measured and how far the faceting could be
         // wrong — there is no `consuming` here, since a solid claim compiles no row to consume
@@ -269,12 +282,75 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("summary", diag_summary(d).into()),
         // what each declared parameter drives (#391 S4); how far the drawing is followed along
         // it is a march, asked of `parameter_text` and not of every diagnosis
-        ("parameters", Json::Arr(d.parameters.iter().map(|p| object([
-            ("name", p.name.as_str().into()),
-            ("readers", ids(&p.readers)),
-            ("dof", p.dof.map(|n| n as i64).into()),
-        ])).collect())),
+        ("parameters", Json::Arr(d.parameters.iter().map(|p| {
+            let mut o = object([
+                ("name", p.name.as_str().into()),
+                ("readers", ids(&p.readers)),
+                ("dof", p.dof.map(|n| n as i64).into()),
+            ]);
+            // both read with every other parameter where it is held as this one runs (#1548)
+            if !p.readers.is_empty() {
+                set_held(&mut o, &crate::follow::held_beside(sk, &p.name));
+            }
+            o
+        }).collect())),
     ])
+}
+
+/// **What a `least` came to** (§9.13, #74), in a reader's words: the number and where it is, what
+/// it stands on, or why there is none.
+pub fn least_text(
+    sk: &Sketch,
+    s: &crate::least::Settled,
+    name: &dyn Fn(EntRef) -> Option<String>,
+) -> String {
+    use crate::least::Verdict;
+    let of = crate::least::name_of(sk, s.cid);
+    let said = |id: u32| {
+        sk.constraint(id).map_or(String::new(), |c| crate::io::describe_with(c, None, name))
+    };
+    let at = crate::least::value(sk, s.cid)
+        .map_or(String::new(), |(v, d)| {
+            let v = crate::expr::reading(crate::constraints::SpecKind::Scalar, v);
+            d.number_text(v.parse().unwrap_or(0.0), sk.units)
+        });
+    let on = match s.held_by.iter().map(|&b| format!("`{}`", said(b))).collect::<Vec<_>>() {
+        v if v.is_empty() => String::new(),
+        v => format!(", held at {}", v.join(" and ")),
+    };
+    match &s.verdict {
+        Verdict::Least => format!("least {of}: {at}, least near where it is drawn{on}"),
+        Verdict::Degenerate => format!(
+            "least {of}: {at}{on}, but a freedom moves it by less than can be told: it may not be \
+             the least near where it is drawn"),
+        Verdict::Slow => format!(
+            "least {of}: {at}{on}, as low as is told: it still falls, by less in ten steps than a \
+             bound is held to, and the drawing keeps the freedom it falls by"),
+        Verdict::Unmoved => format!("least {of}: {at}, which nothing moves"),
+        Verdict::Falls(who) => {
+            let who = who.map(|p| EntRef::point(p as usize))
+                .map(|p| name(p).unwrap_or_else(|| crate::model::entity_name(p)))
+                .map_or(String::new(), |p| format!(" as {p} runs off"));
+            format!("no least {of}: it falls without end{who}")
+        }
+        Verdict::Vanishes => format!("no least {of}: nothing holds {of} up, it shrinks to nothing"),
+        Verdict::Nothing => format!("the least {of} is exactly nothing: state it 0"),
+        Verdict::Spent(c) => format!(
+            "no least {of}: nothing holds {of} up, it falls until `{}` comes to nothing", said(*c)),
+        Verdict::Shrinks(k) => {
+            let k = EntRef::new(crate::model::EntKind::Circle, *k as usize);
+            let k = name(k).unwrap_or_else(|| crate::model::entity_name(k));
+            format!("no least {of}: it falls until {k} has shrunk to nothing")
+        }
+        Verdict::Turns => format!("no least {of}: it falls until a stated orientation turns over"),
+        Verdict::Shared(other) => format!(
+            "no least {of}: `{}` moves by a freedom it takes, and two leasts must share none",
+            said(*other)),
+        Verdict::Unread(c) => format!(
+            "no least {of}: how `{}` curves is not surely known, so whether {of} is least is not \
+             told", said(*c)),
+        Verdict::Lost => format!("no least {of} is found from where it is drawn"),
+    }
 }
 
 /// **An orientation the document states, as a statement** (§9.6, #157): the record `key` of
@@ -295,15 +371,18 @@ pub fn orientation_text(
 }
 
 /// **How a drawing runs over its declared parameter `name`** (#391 S4), in a reader's words: how
-/// far it is followed (`follow::followed`) and, where the march stopped short, the singular
-/// instant it stopped at — or why it is not followed at all.
+/// far it is followed (`follow::followed`), what each other parameter the drawing reads was held at
+/// (`follow::held_beside`, #1548) and, where the march stopped short, the singular instant it
+/// stopped at — or why it is not followed at all.
 pub fn parameter_text(sk: &Sketch, name: &str) -> String {
     let followed = crate::follow::followed(sk, name);
     match followed.as_ref() {
         Err(why) => format!("{name}: not followed — {why}"),
         Ok(f) => {
             let at = |v: f64| crate::follow::reading(&f.over, v, sk.units);
-            let reach = format!("{name}: followed from {} to {}", at(f.over.from), at(f.reached()));
+            let held = crate::follow::held_text(&crate::follow::held_beside(sk, name));
+            let reach = format!("{name}: followed from {} to {}{held}", at(f.over.from),
+                                at(f.reached()));
             match &f.singular {
                 Some(s) => format!("{reach}, {}", s.text(&f.over, sk.units)),
                 None => reach,
@@ -910,7 +989,7 @@ pub fn measured_claim_text(units: crate::units::Units, c: &crate::program::Measu
     let (over, at) = c.swept.as_ref().map_or_else(Default::default, |s| {
         let at = value_text(units, &s.over, &s.at);
         let worst = if matches!(c.holds, Ok(true)) { ", its least room" } else { "" };
-        (format!("over {}: ", s.over),
+        (format!("over {}{}: ", s.over, crate::follow::held_text(&s.held)),
          (format!(" at {at}, read at {} places and refined", s.samples),
           format!(", read at {} places and refined{worst} at {at}", s.samples)))
     });
@@ -986,6 +1065,7 @@ pub fn measured_claims_json(units: crate::units::Units, claims: &[crate::program
         if let Some(s) = &c.swept {
             o.set("at", values_json(units, [(&s.over, &s.at)]));
             o.set("samples", s.samples.into());
+            set_held(&mut o, &s.held);
         }
         o
     }).collect())
@@ -1029,7 +1109,8 @@ pub fn value_claims_json(units: crate::units::Units, claims: &[crate::flatten::V
 
 /// **The parameters a drawing declares** (#398 L), for a timeline: each by name, what it is and
 /// the interval it runs over, its ends in the units a person reads (degrees for an angle) and as
-/// read.  No march: that is `parameter_json`'s, asked of one parameter.
+/// read, and whether the drawing itself reads it (`follow::runs`), so that there is something to
+/// play.  No march: that is `parameter_json`'s, asked of one parameter.
 pub fn parameters_json(sk: &Sketch) -> Json {
     Json::Arr(sk.parameters.values().map(|p| {
         let at = |v: f64| Json::from(crate::follow::reading(p, v, sk.units));
@@ -1040,8 +1121,22 @@ pub fn parameters_json(sk: &Sketch) -> Json {
             ("to", p.to.into()),
             ("fromText", at(p.from)),
             ("toText", at(p.to)),
+            ("read", crate::follow::runs(sk, &p.name).into()),
         ])
     }).collect())
+}
+
+/// **What was held while another parameter ran** (`follow::held_beside`, #1548), as every report
+/// over a parameter carries it: `held`, each by `name`, with where it stood `at` and that as `text`,
+/// and `run` true of one a body runs over whole.  Not there where nothing was held.
+fn set_held(o: &mut Json, held: &[crate::follow::Held]) {
+    if held.is_empty() { return }
+    o.set("held", Json::Arr(held.iter().map(|h| object([
+        ("name", h.name.as_str().into()),
+        ("at", h.at.into()),
+        ("text", h.text.as_str().into()),
+        ("run", h.run.into()),
+    ])).collect()));
 }
 
 /// **How a drawing runs over its declared parameter `name`** (#398 L), for a timeline: followed
@@ -1068,7 +1163,7 @@ pub fn parameter_json(sk: &Sketch, name: &str) -> Json {
                 }.into()),
                 ("text", s.text(&f.over, sk.units).into()),
             ]));
-            object([
+            let mut o = object([
                 ("name", name.into()),
                 ("followed", true.into()),
                 ("from", f.over.from.into()),
@@ -1076,7 +1171,9 @@ pub fn parameter_json(sk: &Sketch, name: &str) -> Json {
                 ("reachedText", at(f.reached())),
                 ("singular", singular),
                 ("text", text.into()),
-            ])
+            ]);
+            set_held(&mut o, &crate::follow::held_beside(sk, name));
+            o
         }
     }
 }
@@ -1847,6 +1944,9 @@ pub fn outline_json(e: &crate::program::Elaborated, sk: &Sketch) -> Json {
         if n.part {
             o.set("part", Json::Bool(true));
         }
+        if n.station {
+            o.set("station", Json::Bool(true));
+        }
         if let Some(f) = n.places {
             o.set("places", ent_json(f));
         }
@@ -2278,15 +2378,28 @@ pub fn unbuilt_text(sk: &crate::model::Sketch, i: usize, u: &crate::solid::Unbui
     crate::vocab::public_words(&format!("`{}` is drawn from {from}, {u}", sk.solid_name(i)))
 }
 
+/// **A solid drawn without a round that is refused** (#961): what a picture of solid `i` says where
+/// it is drawn as the part without its refused rounds (`solid::without::refused`), with why — one
+/// that cannot exist told from one not built yet, whose field would be no more than a look at it.
+pub fn without_text(sk: &crate::model::Sketch, i: usize, u: &crate::solid::Unbuilt) -> String {
+    let what = if u.impossible { "a round or a chamfer that cannot exist" } else { "a round or a chamfer" };
+    crate::vocab::public_words(&format!("`{}` is drawn without {what}, {u}", sk.solid_name(i)))
+}
+
 /// **A solid measured off a mesh, said** (`--where`): one with no exact build (`unbuilt_text`) has
 /// its volume and its areas read off the facets it is drawn by, where every other's are its exact
-/// build's; `None` for one of those, and for one not evaluated.
+/// build's, and, where the field the mesh is of is searched with no proof that every pass of a tool
+/// is met (`solid::unproven_sweep`), that; `None` for one of those, and for one not evaluated.
 pub fn off_a_mesh_text(sk: &Sketch, i: usize) -> Option<String> {
     let solid = sk.built_solid(i, crate::solid::ApproximationPolicy::Report)?.ok()?;
     solid.unbuilt()?;
     Some(crate::vocab::public_words(&format!(
-        "the volume and the areas of `{}` are read off a mesh of it, near and not exact",
-        sk.solid_name(i))))
+        "the volume and the areas of `{}` are read off a mesh of it, near and not exact{}",
+        sk.solid_name(i), match crate::solid::unproven_sweep(sk, i) {
+            Some(s) => format!("; and a pass of the tool of `{}` too brief for the search of its roll \
+                                to meet is not ruled out", sk.solid_name(s)),
+            None => String::new(),
+        })))
 }
 
 /// **What writes a solid whose exact export was refused** (#904 A15): where solid `i`'s boundary
@@ -2348,7 +2461,7 @@ pub fn solid_claim_text(v: &crate::diagnose::SolidVerdict) -> String {
             ""
         };
         text += &format!(
-            ", sampling {} poses ({} failed), {} in [{}{}, {}{}], {} valid",
+            ", sampling {} poses ({} failed), {} in [{}{}, {}{}]{}, {} valid",
             v.samples(),
             v.failures().count(),
             sw.name(),
@@ -2356,6 +2469,7 @@ pub fn solid_claim_text(v: &crate::diagnose::SolidVerdict) -> String {
             unit,
             crate::syntax::num(sw.to()),
             unit,
+            crate::follow::held_text(v.held()),
             v.valid_samples().count()
         );
         if let Some(p) = v.worst() {
@@ -2603,7 +2717,8 @@ pub fn interference_text(sk: &crate::model::Sketch, found: &crate::clear::Interf
 /// they do.  How deep they come to be, and at how many samples, is the report's to say.
 pub fn interference_first_text(sk: &crate::model::Sketch, over: &crate::model::Running,
                                w: &crate::clear::Worst, site: Site) -> String {
-    format!("interference over {}: {} {} at {} = {}, the first sample they do", over.name,
+    let held = crate::follow::held_text(&crate::follow::held_beside(sk, &over.name));
+    format!("interference over {}{held}: {} {} at {} = {}, the first sample they do", over.name,
         meeting_pair(sk, &w.meeting, site), meeting_depth(sk, &w.meeting), over.name,
         crate::follow::reading(over, w.at, sk.units))
 }
@@ -2650,8 +2765,9 @@ pub fn interference_over_text(sk: &crate::model::Sketch, found: &crate::clear::S
     -> Vec<String> {
     let over = &found.over;
     let value = |v: f64| crate::follow::reading(over, v, sk.units);
-    let mut lines = vec![format!("interference over {} in ({}, {}), sampled at {}: {}", over.name,
-        value(over.from), value(over.to), found.samples, interference_head(found.solids.len(),
+    let held = crate::follow::held_text(&crate::follow::held_beside(sk, &over.name));
+    let mut lines = vec![format!("interference over {} in ({}, {}){held}, sampled at {}: {}",
+        over.name, value(over.from), value(over.to), found.samples, interference_head(found.solids.len(),
             found.pairs(), found.near, found.overlapping.len(), found.undecided.len(),
             found.claimed, 0))];
     lines.extend(interference_over_rows(sk, found, site).into_iter().map(Row::text));
@@ -2766,7 +2882,7 @@ pub fn interference_over_json(sk: &crate::model::Sketch, found: &crate::clear::S
         }
         o
     };
-    object([
+    let mut o = object([
         ("over", found.over.name.as_str().into()),
         ("from", Json::Num(found.over.from)),
         ("to", Json::Num(found.over.to)),
@@ -2787,7 +2903,9 @@ pub fn interference_over_json(sk: &crate::model::Sketch, found: &crate::clear::S
             ("at", Json::Num(*t)),
             ("reason", why.as_str().into()),
         ])).collect())),
-    ])
+    ]);
+    set_held(&mut o, &crate::follow::held_beside(sk, &found.over.name));
+    o
 }
 
 fn nearest_json(n: &crate::clear::Nearest) -> Json {
@@ -2932,6 +3050,7 @@ pub fn solid_claim_json(v: &crate::diagnose::SolidVerdict) -> Json {
                 ("attempted", Json::Int(v.samples() as i64)),
             ]),
         );
+        set_held(&mut o, v.held());
     }
     if let Some(w) = v.worst() {
         o.set("worst", Json::Num(w));
@@ -2942,7 +3061,7 @@ pub fn solid_claim_json(v: &crate::diagnose::SolidVerdict) -> Json {
 /// A limit along a parameter (#74) as JSON: its constraint, what it runs over, whether it holds,
 /// and each place it has least room at — a length in the document's unit, an angle in radians, as
 /// a constraint's number is — whether it is touched there; or why it has no answer.
-fn limit_json(l: &crate::limits::Limited) -> Json {
+fn limit_json(sk: &Sketch, l: &crate::limits::Limited) -> Json {
     let mut o = object([
         ("id", Json::Int(l.id as i64)),
         ("over", Json::Str(l.over.name.clone())),
@@ -2959,6 +3078,7 @@ fn limit_json(l: &crate::limits::Limited) -> Json {
         ])).collect())),
         Err(why) => o.set("unanswered", Json::Str(why.clone())),
     }
+    set_held(&mut o, &crate::follow::held_beside(sk, &l.over.name));
     o
 }
 
@@ -2982,7 +3102,8 @@ pub fn limits_text(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> String) -> 
             Some(p) => format!("{} = {}", l.over.name, crate::follow::reading(p, t, sk.units)),
             None => format!("{} = {t}", l.over.name),
         };
-        let (what, over) = (said(l.id), &l.over.name);
+        let held = crate::follow::held_text(&crate::follow::held_beside(sk, &l.over.name));
+        let (what, over) = (said(l.id), format!("{}{held}", l.over.name));
         let line = match (&l.places, l.worst()) {
             (Err(why), _) => format!("limit has no answer over {over}: {what}: {why}"),
             (_, Some(w)) if !l.holds() => {

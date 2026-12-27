@@ -294,3 +294,32 @@ fn axes_crossing_at_a_tenth_of_a_degree_are_read_crossing() {
         }
     }
 }
+
+/// **A plane touching an oblique cylinder touches it along one ruling, however far the cylinder is
+/// sheared** (#931): the flat side a bull-nose mill's plunge leaves, on the round wall of a ramp down
+/// 1° to 0.0003°, the plane off the wall's rulings by rounding
+/// and off the wall by a hair, within the tolerance and past what the shear shrinks it to. The preimages' ellipse, under
+/// `part::FARTHEST` long, was stretched by the shear past it, and a vertex laid at its start, 1e17
+/// off. A plane cutting into the wall meets it in two lines, on both.
+#[test]
+fn a_plane_touching_an_oblique_cylinder_touches_it_in_one_line() {
+    for deg in [1.,0.1,0.01,0.001,0.0003_f64] {
+        let wall = leant([1.,2.,-4.],3.,[1./deg.to_radians().tan(),0.]);
+        for turn in [0.,1e-17,-1e-17,4e-17,2e-16,-1e-15] {
+            for (deep,lines) in [(0.,1),(1e-9,1),(-1e-9,1),(1.,2)] {
+                let side = Surface::Plane(Frame::about([1.,5.-deep,-4.],[turn,1.,0.]));
+                let what = format!("{deg}°, turned {turn:e}, {deep} deep");
+                let Ssi::Curves(met) = intersect(&side,&wall,1e-7) else { panic!("{what}: not in closed form") };
+                assert_eq!(met.len(),lines,"{what}: {met:?}");
+                for c in &met {
+                    for x in [-50.,-1.,0.,1.,50.] {
+                        let p = c.point(c.inverse([1.+x,5.-deep,-4.+x*deg.to_radians().tan()]));
+                        assert!((p[0]-1.-x).abs() < 30.,"{what}: {p:?}");
+                        let off = side.implicit(p).abs().max(wall.implicit(p).abs());
+                        assert!(off <= 1e-8,"{what}: {p:?} is {off:e} off");
+                    }
+                }
+            }
+        }
+    }
+}
