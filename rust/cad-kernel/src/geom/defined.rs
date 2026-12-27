@@ -92,6 +92,10 @@ pub trait CurveDefinition: Same+Debug+Send+Sync+std::panic::RefUnwindSafe+std::p
     /// The parameter of its point nearest `p`, refined from `t`, where it refines a foot from a
     /// hint; none by default, and its surface's foot is then read whole.
     fn refined(&self,_p: V,_t: f64) -> Option<f64> { None }
+    /// The parameter of the point nearest `p` over the stretch `t` alone, where it is kept enclosed for
+    /// a search of it; none by default, and the stretch is searched as any curve's is
+    /// (`topo::nearest_on`).
+    fn inverse_over(&self,_t: [f64;2],_p: V) -> Option<f64> { None }
     /// The plane it lies in, where it lies in one; none by default, and a meeting that would carry
     /// it in its plane is traced.
     fn flat(&self) -> Option<Frame> { None }

@@ -930,15 +930,16 @@ impl ScrewedLine {
 /// `−2 sin²`), so the curve runs through that point as smoothly as anywhere.
 #[derive(Clone,Debug,PartialEq)]
 pub struct SheetCut { pub blend: Arc<Blend>,pub n: V,pub h: f64,pub held: Vec<f64>,line: ScrewedLine,speed: f64,
-    /// Its parts a search of its nearest point begins from (`SheetCut::inverse`).
-    tiles: crate::util::kept::Kept<Tiles<1>> }
+    /// Its parts a search of its nearest point begins from (`SheetCut::inverse`), and those of the
+    /// first stretch of it one is asked over, an edge's (`inverse_over`).
+    tiles: crate::util::kept::Kept<Tiles<1>>,stretch: crate::util::kept::Kept<([f64;2],Tiles<1>)> }
 
 impl SheetCut {
     /// The cut of `blend`'s sheet by the plane `n·x = h`, holding the rulings at `held`; `None`
     /// where the sheet is no screwed line's.
     pub fn new(blend: Arc<Blend>,n: V,h: f64,held: Vec<f64>) -> Option<SheetCut> {
         let line = blend.screwed_line()?;
-        let mut cut = SheetCut {blend,n,h,held,line,speed:0.,tiles:Default::default()};
+        let mut cut = SheetCut {blend,n,h,held,line,speed:0.,tiles:Default::default(),stretch:Default::default()};
         cut.speed = cut.patch_speed();
         Some(cut)
     }
@@ -1032,12 +1033,18 @@ impl SheetCut {
     }
     /// The curve moved by `m`.
     pub(crate) fn moved(&self,m: &Rigid) -> SheetCut { self.on(self.blend.moved(m),m) }
+    /// Its point nearest `p` over `t`, begun from the nearer end, `tiles` that stretch's.
+    fn nearest_of(&self,[a,b]: [f64;2],p: V,tiles: &Tiles<1>) -> f64 {
+        let far = |t: f64| { let d = crate::util::space::distance(self.point(t),p); if d.is_finite() { d } else { f64::MAX } };
+        let (da,db) = (far(a),far(b));
+        nearest(self,p,if da <= db { ([a],da) } else { ([b],db) },tiles,self.blend.reach_kept()).at[0]
+    }
     /// The curve on its sheet's image `blend` under `m`: its plane and held rulings carried with it.
     fn on(&self,blend: Blend,m: &Rigid) -> SheetCut {
         let n = m.vector(self.n);
         let blend = Arc::new(blend);
         SheetCut {line:blend.screwed_line().expect("a screwed line moved is one"),blend,n,h:dot(n,m.point(scale(self.n,self.h))),held:self.held.clone(),
-            speed:self.speed,tiles:Default::default()}
+            speed:self.speed,tiles:Default::default(),stretch:Default::default()}
     }
 }
 
@@ -1164,11 +1171,13 @@ impl CurveDefinition for SheetCut {
     /// Newton's method from the sheet's own `v` at the point alone rested on another of the turns a
     /// cut runs through, or ran off where the cut does.
     fn inverse(&self,p: V) -> f64 {
-        let size = self.blend.reach_kept();
-        let tiles = self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],size));
-        let far = |t: f64| { let d = crate::util::space::distance(self.point(t),p); if d.is_finite() { d } else { f64::MAX } };
-        let (a,b) = (far(0.),far(1.));
-        nearest(self,p,if a <= b { ([0.],a) } else { ([1.],b) },tiles,size).at[0]
+        self.nearest_of([0.,1.],p,self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],self.blend.reach_kept())))
+    }
+    // (an edge's foot is asked for thousands of times over the one stretch, and a point whose whole
+    // cut's foot stands past it was read against the stretch enclosed anew each time)
+    fn inverse_over(&self,t: [f64;2],p: V) -> Option<f64> {
+        let (of,tiles) = self.stretch.get(|| (t,Tiles::of(self,vec![[t]],self.blend.reach_kept())));
+        (*of == t).then(|| self.nearest_of(t,p,tiles))
     }
     fn moved(&self,m: &Rigid) -> Curve { SheetCut::moved(self,m).curve() }
     fn reflected(&self,m: &Rigid) -> Result<Curve,crate::KernelError> {
