@@ -997,6 +997,26 @@ fn a_bound_on_what_stands_on_the_part_holds() {
     assert!((of(&sk, "L") - 5.0).abs() < 1e-6, "{}", of(&sk, "L"));
 }
 
+/// **A distance is read as no negative number, whatever its bound states** (#1783): `L` far above
+/// what it bounds is lowered in growing steps, and one that takes it past nothing breaks the bound:
+/// 12 mm was read as -12 there, under -8.5, and no least was found.
+#[test]
+fn a_slack_hint_is_not_lowered_past_nothing() {
+    for hint in [13, 30, 300] {
+        let text = doc("", "\
+  o := point hint((0, 0))
+  fix((0, 0)) o
+  q := point hint((12, 1))
+  o distance(<= L) q
+  o distance(>= 3) q
+  r := point hint((22, 1))
+  q distance(10, along: u) r
+  q distance(0, along: v) r").replace("L: Length hint(30)", &format!("L: Length hint({hint})"));
+        let (sk, _) = solved(&text);
+        assert!((of(&sk, "L") - 3.0).abs() < 1e-6, "{hint}: {}", of(&sk, "L"));
+    }
+}
+
 /// **A drawing too wide to be tried again answers as before** (#904 A2, #1783, `DENSE_BACK`): where
 /// `L` depends on every one of three hundred and twenty points, more unknowns than a step may read
 /// densely, it ends where the first solve does, the bound broken and no least found.
