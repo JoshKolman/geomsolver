@@ -2,6 +2,7 @@
 //! and of the core's suite (`bench_documents`), which elaborates each, so one the language has moved
 //! on from fails a test and not the next person to time something.
 
+use gcs_core::fmath::Det;
 pub const CONTACT: &str = include_str!("../../../../examples/spiral_bevel/contact.sv");
 pub const BORES: &str = include_str!("../../../../examples/rounds/bores.sv");
 pub const CONROD: &str = include_str!("../../../../examples/engine/conrod.sv");
@@ -120,10 +121,10 @@ pub fn ridden(traced: bool, stated: bool) -> String {
 /// The crank pin, the rocker pin and the coupler's point of the linkage at crank angle `t`.
 pub fn pose(t: f64) -> [(f64, f64); 3] {
     let (r, l, k, g, a, h) = (10.0, 35.0, 25.0, 40.0, 17.5, 12.0);
-    let (sin, cos) = t.to_radians().sin_cos();
+    let (sin, cos) = t.to_radians().dsin_cos();
     let b = (r * cos, r * sin);
     let (dx, dy): (f64, f64) = (g - b.0, -b.1);
-    let d = dx.hypot(dy);
+    let d = dx.dhypot(dy);
     let x = (l * l - k * k + d * d) / (2.0 * d);
     let y = f64::sqrt(l * l - x * x);
     let c = (b.0 + (x * dx - y * dy) / d, b.1 + (x * dy + y * dx) / d);
@@ -169,7 +170,7 @@ param t: Angle over (0deg, 360deg)
 in std.front {{
   o := fix((0, 0)) point
   q := point hint((40, 0))
-  o level(up) q
+  o level(v) q
   {width}
 ")
 }

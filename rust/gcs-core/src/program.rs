@@ -47,6 +47,7 @@ mod beams;
 mod bends;
 mod bound;
 mod mirrors;
+mod no_run;
 mod set_uses;
 mod source_map;
 mod refused;
@@ -213,7 +214,9 @@ fn solids_said(sk: &crate::model::Sketch, map: &SourceMap, p: &Program, warned: 
     let again = at_solve::read_again(sk, map);
     // and a round or a chamfer whose faces meet in no edge there (#962): never at a statement
     // those have said
-    diags.extend(at_solve::unmade(sk, map, &again));
+    diags.extend(at_solve::unmade(sk, map, &place, &again));
+    // and a surface run on past its own end where a round of it is taken off (#993)
+    diags.extend(at_solve::run_on(sk, map, &place));
     // and a point asked of a solid's faces that is on none of them (#993)
     diags.extend(at_solve::off_every_face(sk, map, &again));
     diags.extend(again);
@@ -353,10 +356,39 @@ pub fn elaborate(p: &Program) -> Elaborated {
 /// across edits. Every pass still starts with its own names, spans, bindings and diagnostics.
 pub fn elaborate_with(p: &Program, incremental: Option<std::rc::Rc<crate::solid::Incremental>>)
     -> Elaborated {
+    // a part's numbers are its own file's (#61, [0.383])
+    if let Some(q) = crate::own_units::said(p) {
+        return crate::own_units::of(p, elaborate_written(&q, incremental));
+    }
+    elaborate_written(p, incremental)
+}
+
+/// `elaborate_with`, of a program each of whose numbers says whose it is.
+fn elaborate_written(p: &Program, incremental: Option<std::rc::Rc<crate::solid::Incremental>>)
+    -> Elaborated {
     // a call of a function of numbers is the expression it stands for (#825)
-    let Some(out) = crate::numbers::written_out(p) else { return elaborate_calls(p, incremental) };
-    let e = elaborate_calls(&out.program, incremental);
-    out.of(p, e)
+    let mut e = match crate::numbers::written_out(p) {
+        Some(out) => {
+            let e = elaborate_calls(&out.program, incremental);
+            out.of(p, e)
+        }
+        None => elaborate_calls(p, incremental),
+    };
+    unnamed_dropped(&mut e.diags);
+    e
+}
+
+/// **A missing entity only the elaborator named is no error of its own** (#1723): a face refused
+/// in its own words is looked for by the solid made of it, whose name for it, `#a801`, is
+/// nowhere in the document.  Dropped where another error says what is wrong; alone, it is kept.
+fn unnamed_dropped(diags: &mut Vec<Diag>) {
+    let unnamed = |d: &Diag| {
+        d.code == Code::E101
+            && d.message.split_once("no such entity: `").is_some_and(|(_, n)| crate::syntax::hidden(n))
+    };
+    if diags.iter().any(|d| d.severity() == Severity::Error && !unnamed(d)) {
+        diags.retain(|d| !unnamed(d));
+    }
 }
 
 /// `elaborate_with`, of a program no function of numbers is called in.

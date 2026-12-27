@@ -255,6 +255,7 @@ fn link_from(
             Some(c) if c.name.is_none() => comps.pop().unwrap_or_default(),
             _ => Component::default(),
         };
+        let unit = crate::own_units::file(&name, &root.body, mp.preview);
         // A preview is only the file's own setup, including its units, params and dimensions.
         // Keep ordinary module params, but never export numbers from the preview into callers.
         if let Some(preview) = mp.preview {
@@ -298,7 +299,7 @@ fn link_from(
         prog.frames.extend(mp.frames);
         let previewed = mp.preview.is_some();
         prog.modules.push(Module {
-            name, text, base, via, root, uses: mp.uses, previewed, given: None,
+            name, text, base, via, root, uses: mp.uses, previewed, given: None, unit,
         });
     }
     localize(prog, &mut diags);
@@ -362,6 +363,7 @@ fn push_given(prog: &mut Program, name: String, via: Span, given: Arc<Given>) {
         uses: Vec::new(),
         previewed: false,
         given: Some(given),
+        unit: None,
     });
 }
 

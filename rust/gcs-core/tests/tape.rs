@@ -225,6 +225,27 @@ fn the_generic_walker_reads_a_tape_as_the_other_two_do() {
     }
 }
 
+/// **A whole power at nothing is its products there**: `x²` curves at its foot as anywhere, `x³`
+/// turns there, and `x` said as a power still slopes — by each of the three walkers.  The second
+/// derivative of a square was read as none on the axis itself, and a ray along it called least past
+/// its antipode (#1792).
+#[test]
+fn a_whole_power_at_nothing_differentiates_as_its_products() {
+    let mut s = Scratch::new();
+    for (power, product) in [
+        ("a ^ 1", "a"), ("a ^ 2", "a * a"), ("a ^ 3", "a * a * a"), ("a ^ 4", "a * a * a * a"),
+        ("(a + b) ^ 2", "(a + b) * (a + b)"), ("1 / (1 + b ^ 2 + a ^ 2)", "1 / (1 + b * b + a * a)"),
+    ] {
+        let (p, q) = (tape(power, &["a", "b"]), tape(product, &["a", "b"]));
+        let x = [0.0, 0.0];
+        assert_eq!(at(&p, &x), at(&q, &x), "{power}: the first order");
+        let (sp, sq) = (p.eval_series(&x, &mut s), q.eval_series(&x, &mut s));
+        assert_eq!((sp.c, sp.g), (sq.c, sq.g), "{power}: the series");
+        let along = |t: &Tape| gcs_core::tape::derivatives_along(&t.flat, &x, &[1.0, 0.5]).unwrap();
+        assert_eq!(along(&p), along(&q), "{power}: along a direction");
+    }
+}
+
 /// The gradient in a variable the expression does not read is zero, not noise.
 #[test]
 fn an_unread_variable_has_no_gradient() {

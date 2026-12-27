@@ -41,7 +41,7 @@ impl Walk<'_> {
             };
             let Some(OpArg::Slot { arg, .. }) = w.args.iter_mut()
                 .find(|a| matches!(a, OpArg::Slot { key, .. } if key.text == "t")) else { continue };
-            let Arg::Seed { value, pinned: true, dim } = arg else { continue };
+            let Arg::Seed { value, pinned: true, dim, .. } = arg else { continue };
             let (chain, n) = (ref_text(&w.ops[c]), chains[&ref_text(&w.ops[c])].len());
             // one with a unit is no place on a link either, and is said where the link reads it
             if dim.is_scalar() && !(0.0..=n as f64).contains(value) {

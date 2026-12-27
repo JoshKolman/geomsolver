@@ -26,8 +26,8 @@ fn slot(width: f64, seed: f64, word: &str) -> String {
         plate_f := face(a, b, c, d, -> close)\n\
         p0 := point\n  p1 := point\n  p2 := point hint((10, {seed}))\n  p3 := point hint((-10, {seed}))\n\
         fix((-10, 0)) p0\n  fix((10, 0)) p1\n\
-        p1 distance({width}, along: up) p2\n  p0 distance({width}, along: up) p3\n\
-        p1 distance(0, along: right) p2\n  p0 distance(0, along: right) p3\n\
+        p1 distance({width}, along: v) p2\n  p0 distance({width}, along: v) p3\n\
+        p1 distance(0, along: u) p2\n  p0 distance(0, along: u) p3\n\
         (e0 := line(p0, p1)) -> (k1 := round(r: 1.5mm)) (e1 := line(p1, p2)) -> \
         (k2 := round(r: 1.5mm)) (e2 := line(p2, p3)) -> (k3 := round(r: 1.5mm)) \
         (e3 := line(p3, p0)) -> (k0 := round(r: 1.5mm)) close\n\

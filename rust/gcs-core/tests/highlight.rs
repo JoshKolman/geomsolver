@@ -312,17 +312,17 @@ fn an_energy_is_coloured() {
 #[test]
 fn a_relation_word_is_coloured_where_defined_and_used() {
     let src = "\
-a horizontal b := a level(up) b
+a horizontal b := a level(v) b
 b right_of(d) a := {
-  a distance(d, along: right) b
+  a distance(d, along: u) b
 }
-flat(d) l := l distance(d, along: up) l
+flat(d) l := l distance(d, along: v) l
 p right_of(d: 5) q
 flat l
 ";
     assert_eq!(tint_of(src, "horizontal b"), Some(Tint::Def));
     assert_eq!(tint_of(src, "b :="), None, "an operand is not what the statement declares");
-    assert_eq!(tint_of(src, "level(up)"), Some(Tint::Relation));
+    assert_eq!(tint_of(src, "level(v)"), Some(Tint::Relation));
     assert_eq!(tint_of(src, "right_of(d) a"), Some(Tint::Def));
     assert_eq!(tint_of(src, "a := {"), None);
     assert_eq!(tint_of(src, "flat(d) l :="), Some(Tint::Def));

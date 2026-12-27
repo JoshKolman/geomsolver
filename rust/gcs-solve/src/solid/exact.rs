@@ -263,7 +263,7 @@ fn nodes(sk: &Sketch, si: usize, recipe: &Recipe, origin: [f64; 3],
         let stratum = match &n.node {
             Node::Body(body) if id == recipe.root => {
                 root = Some(body);
-                (!(body.on_late.is_empty() && body.cut_late.is_empty())).then(|| (body, vec![si]))
+                (!body.is_written()).then(|| (body, vec![si]))
             }
             Node::Lowered(l) => l.stratum.as_ref().map(|body| (body, super::faces::bodies_read(sk, id as usize))),
             _ => None,

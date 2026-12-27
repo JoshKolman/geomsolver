@@ -581,8 +581,8 @@ pub fn with_tables(flat: &[f64], tables: &[(usize, Vec<f64>)]) -> Vec<f64> {
 /// **A frame the drawing moves, in the plane, at the roll `t`** (degrees, a jet): its table,
 /// `[φ_now, o_x, o_y, n, (t, w, z, c_x, c_y)…]` — the turn now, the origin now, and at each node
 /// the parameter, the quaternion's scalar and its part along the plane's normal (from the first
-/// station's frame) and the origin — fitted by the cubic through the four nodes about `t`, as
-/// `motion::Track` fits it: `X = R(φ(t) − φ_now)(T − o) + c(t)`, `φ = 2 atan2(z, w)`.
+/// station's frame) and the origin — fitted by the polynomial through the nodes about `t`, as
+/// `motion::Track` fits it (`window`): `X = R(φ(t) − φ_now)(T − o) + c(t)`, `φ = 2 atan2(z, w)`.
 fn table(data: &[f64], t: Jet) -> Option<(Jet, [Jet; 2])> {
     let (phi_now, ox, oy) = (*data.first()?, *data.get(1)?, *data.get(2)?);
     let n = *data.get(3)? as usize;

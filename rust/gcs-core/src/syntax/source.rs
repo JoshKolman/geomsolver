@@ -63,7 +63,7 @@ pub struct Program {
     /// name resolves to is the host's business (`modules::link`): the core takes text and has
     /// no filesystem.
     pub uses: Vec<Use>,
-    /// The relation words defined at the top of a file (`a horizontal b := a level(up) b`, §9.9):
+    /// The relation words defined at the top of a file (`a horizontal b := a level(v) b`, §9.9):
     /// the document's own, then each module's once `modules::link` has run, each saying which
     /// file it was written in.
     pub words: Vec<WordDef>,
@@ -77,6 +77,8 @@ pub struct Program {
     /// The numbers of a file each function's call, written out (#825), reads by a name of that
     /// file (`crate::numbers::Written`).  Empty but in the program `numbers::written_out` makes.
     pub(crate) written: crate::numbers::Written,
+    /// Whose each file's plain numbers are, in the program `own_units::said` makes.
+    pub(crate) homes: crate::own_units::Homes,
     pub(super) next_stmt: u32,
 }
 
@@ -116,6 +118,9 @@ pub struct Module {
     /// file gave is here, shared with every program linked from it, and its file's text is the
     /// host's.
     pub given: Option<std::sync::Arc<crate::modules::Given>>,
+    /// The unit the file's plain numbers are in (`own_units::file`); `None` for a given module,
+    /// and a file of `std` that names none.
+    pub unit: Option<String>,
 }
 
 impl Program {
@@ -131,6 +136,7 @@ impl Program {
             interfaces: Vec::new(),
             modules: Vec::new(),
             written: Default::default(),
+            homes: Default::default(),
             next_stmt: 0,
         }
     }

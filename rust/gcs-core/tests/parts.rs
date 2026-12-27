@@ -168,7 +168,7 @@ component Apex(a: point, b: point) {
     m := point hint((3, 4))
     m distance(5mm) a
     m distance(5mm) b
-    m distance(5mm, along: up) a
+    m distance(5mm, along: v) a
   }
 }
 in std.front {
@@ -193,27 +193,27 @@ fn a_row_too_many_is_said_once_and_the_others_named() {
     a{k} := point hint((0, 0))
     a{k} coincident std.origin
     b{k} := point hint((1, 0))
-    a{k} distance(1mm, along: right) b{k}
-    b{k} level(up) a{k}
+    a{k} distance(1mm, along: u) b{k}
+    b{k} level(v) a{k}
     c{k} := point hint((1, 1))
-    b{k} distance(1mm, along: up) c{k}
-    c{k} level(right) b{k}
+    b{k} distance(1mm, along: v) c{k}
+    c{k} level(u) b{k}
     e{k} := point hint((0, 1))
-    e{k} level(up) c{k}
-    e{k} level(right) a{k}
-    a{k} distance(1mm, along: up) e{k}
+    e{k} level(v) c{k}
+    e{k} level(u) a{k}
+    a{k} distance(1mm, along: v) e{k}
 ");
     let src = |body: &str| format!("unit mm\nuse std\ncomponent Sq() {{\n  in std.front {{\n{body}  }}\n}}\n\
         s := Sq()\nt := Sq()\n");
     let one = errors(&src(&square("")));
     assert_eq!(one.len(), 1, "{one:?}");
     let (code, shown, message) = &one[0];
-    assert_eq!((code.as_str(), shown.as_str()), ("E109", "a distance(1mm, along: up) e"), "{message}");
+    assert_eq!((code.as_str(), shown.as_str()), ("E109", "a distance(1mm, along: v) e"), "{message}");
     assert!(message.contains("may be any that place the same: `a coincident std.origin`, ")
-        && message.ends_with("`e level(up) c` and 1 more"), "{message}");
+        && message.ends_with("`e level(v) c` and 1 more"), "{message}");
     let two = errors(&src(&(square("") + &square("2"))));
     let at: Vec<&str> = two.iter().map(|(_, shown, _)| shown.as_str()).collect();
-    assert_eq!(at, ["a distance(1mm, along: up) e", "a2 distance(1mm, along: up) e2"], "{two:?}");
+    assert_eq!(at, ["a distance(1mm, along: v) e", "a2 distance(1mm, along: v) e2"], "{two:?}");
 }
 
 /// **Arcs that close on themselves say nothing twice** (#1688): a circle drawn as arcs has one row
@@ -231,7 +231,7 @@ fn a_circle_closed_out_of_arcs_is_drawn_inside_a_component() {
 {body}  }}\n}}\nd := Disc()\n");
     let level = "    horizontal l\n";
     let last = "    k1 := arc(o, b1, b0)\n";
-    let quarter = "    b2 := point hint((0mm, -10mm))\n    o level(right) b2
+    let quarter = "    b2 := point hint((0mm, -10mm))\n    o level(u) b2
     k1 := arc(o, b1, b2)\n    k2 := arc(o, b2, b0)\n";
     // corners held on a circle too, the arcs then saying what the circle does
     let held = format!("    c := circle(center: o)\n    b0 coincident c\n    b1 coincident c\n{last}");
@@ -269,7 +269,7 @@ fn a_circle_closed_out_of_arcs_is_drawn_inside_a_component() {
 #[test]
 fn a_ring_of_arcs_closes_across_components_and_not_over_what_is_given() {
     let half = "unit mm\nuse std\ncomponent Half(o: point, a: point) {\n  in o.plane {
-    b := point hint((-10mm, 1mm))\n    b level(up) o\n    k := arc(o, a, b)\n  }\n}
+    b := point hint((-10mm, 1mm))\n    b level(v) o\n    k := arc(o, a, b)\n  }\n}
 component Disc() {\n  in std.front {\n    o := fix((0mm, 0mm)) point
     a := fix((10mm, 0mm)) point\n  }\n  h := Half(o, a)
   in std.front {\n    k := arc(o, h.b, a)\n  }\n}\n";
@@ -325,7 +325,7 @@ fn part_is_refused_and_stays_a_name() {
 unit mm
 use std
 use std.place (horizontal)
-a above(d) b := a distance(d, along: up) b
+a above(d) b := a distance(d, along: v) b
 in std.front {
   part := point hint((0, 5))
   q := point
@@ -540,8 +540,8 @@ in std.front {{
   a := point hint((0, 0))
   a coincident std.front.origin
   b := point hint((1, 0))
-  a distance(1m, along: right) b
-  b level(up) a
+  a distance(1m, along: u) b
+  b level(v) a
   c := point hint((0.5, -0.8))
   a distance(1m) c
   b distance(1m) c
@@ -553,7 +553,7 @@ in std.front {{
     assert_eq!(said[0].0, "c := point hint((0.5, -0.8))");
     assert!(said[0].1.contains("which root `c` takes") && said[0].1.contains("2 poses"),
         "{}", said[0].1);
-    for stated in ["ccw(a, c, b)", "a distance(>= 0, along: down) c"] {
+    for stated in ["ccw(a, c, b)", "a distance(<= 0, along: v) c"] {
         let said = triangle(stated);
         assert!(said.is_empty(), "{stated}: {said:#?}");
     }
@@ -570,16 +570,16 @@ in std.front {
   a := point
   fix((0, 0)) a
   one := point hint((3, 4))
-  a distance(3mm, along: right) one
-  a distance(4mm, along: up) one
+  a distance(3mm, along: u) one
+  a distance(4mm, along: v) one
   two := point hint((5, 0))
-  a level(up) two
+  a level(v) two
   a distance(5mm) two
   repeat 3 as i {
     q := point
     fix((10 * i, 20)) q
     r := point hint((10 * i + 3, 20))
-    q level(up) r
+    q level(v) r
     q distance(3mm) r
   }
 }
@@ -599,8 +599,8 @@ use std
 component Above(c: point) {
   in c.plane {
     m := point hint((3, 5))
-    c distance(1mm, along: up) m
-    c distance(0mm, along: right) m
+    c distance(1mm, along: v) m
+    c distance(0mm, along: u) m
   }
 }
 in std.front {
@@ -609,7 +609,7 @@ in std.front {
   q := point
   fix((6, 4.5)) q
   c := point hint((3, 4))
-  a distance(3mm, along: right) c
+  a distance(3mm, along: u) c
   up := Above(c)
   near := line(q, c)
   far := line(q, up.m)
@@ -855,8 +855,7 @@ in std.side {
             &e.sketch, &e.map, e.sketch.constraint(id).unwrap(), ids, &name)).collect()
     };
     assert_eq!((d.dof, d.implied.len()), (0, 1), "{d:?}");
-    assert_eq!(said(&d.implied), ["std.side.origin level(up) q, of q right_of(d: 30mm) \
-                                  std.side.origin"]);
+    assert_eq!(said(&d.implied), ["q level(v) std.side, of q right_of(d: 30mm) std.side.origin"]);
     // both of the word's rows named, it is the word that is said
     let whole: Vec<u32> = e.sketch.user_constraints().iter()
         .filter(|c| e.map.word_of(c.id).is_some())

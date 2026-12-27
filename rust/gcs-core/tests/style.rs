@@ -138,16 +138,23 @@ fn copy_and_paste_carry_classes() {
     assert!(dst.lines[0].class.has("construction"));
 }
 
-/// The one key JSON reads and never writes: an export from before there were classes still opens.
+/// The flag from before there were classes is refused by name (#76), not passed over: a line or a
+/// curve that carries it would open without what it said.  The class of that name is read, and the
+/// role a statement carries is a table of its own.
 #[test]
-fn an_old_export_still_loads() {
-    let src = r#"{"version":1,"points":[{"x":0,"y":0},{"x":10,"y":0}],
-                  "lines":[{"p1":0,"p2":1,"construction":true}],"constraints":[]}"#;
-    let sk = gcs_core::io::loads(src).expect("an old export loads");
+fn an_entity_with_the_old_construction_key_is_refused() {
+    let file = |line: &str| format!(r#"{{"version":1,"points":[{{"x":0,"y":0}},{{"x":10,"y":0}}],
+        "lines":[{{"p1":0,"p2":1{line}}}],"constraints":[]}}"#);
+    for old in [r#","construction":true"#, r#","construction":true,"class":["heavy"]"#] {
+        let why = gcs_core::io::loads(&file(old)).err().expect("refused");
+        assert!(why.contains("`construction`") && why.contains("\"class\""), "{why}");
+    }
+    let sk = gcs_core::io::loads(&file(r#","class":["construction"]"#)).expect("the class loads");
     assert_eq!(sk.lines[0].class, Classes::one("construction"));
-    let out = gcs_core::io::dumps(&sk, None);
-    assert!(!out.contains("\"construction\":"), "the old key is never written back: {out}");
-    assert!(out.contains("\"class\""));
+    let role = file("").replace(r#""constraints""#,
+        r#""roles":[{"entity":["line",0],"construction":true}],"constraints""#);
+    let sk = gcs_core::io::loads(&role).expect("the role loads");
+    assert!(sk.roles[&EntRef::new(EntKind::Line, 0)].construction);
 }
 
 /// A model holds no presentation (§13): each of a drawing's statements is refused where it stands,

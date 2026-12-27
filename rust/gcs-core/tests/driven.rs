@@ -300,3 +300,19 @@ fn the_librarys_reach_and_bracket_are_their_closed_forms() {
     let h = unknown(&sk, "h");
     assert!((h - want).abs() <= 1e-9 * want, "bracket: {h} against {want}");
 }
+
+/// **A drive refused is what is wrong, once** (#1723): a frame made of a material with a wrong
+/// unit has no deflection to drive, and the unknown its sections read is not said to be
+/// determined by nothing beside it, at each number of the section that reads it.
+#[test]
+fn an_unknown_whose_drive_is_refused_is_not_said_too() {
+    let src = include_str!("../../examples/portal_frame.sv");
+    assert!(src.contains("210GPa"));
+    let (p, errs, _) = gcs_core::library::parse_linked(&src.replacen("210GPa", "210mm", 1));
+    assert!(errs.is_empty(), "{errs:?}");
+    let e = elaborate(&p);
+    let said: Vec<_> = e.errors().map(|d| (d.code.as_str(), d.message.as_str())).collect();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].0 == "E103" && said[0].1.contains("`E`"), "{said:?}");
+    assert!(said[1].1.contains("cannot drive the drawing"), "{said:?}");
+}

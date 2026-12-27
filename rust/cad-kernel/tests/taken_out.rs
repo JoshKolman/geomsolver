@@ -94,6 +94,53 @@ fn a_nets_round_comes_out() {
     comes_back("a bent bar", &b, 1, &rolled([10., 2.25, 6.], 1.));
 }
 
+/// The profile whose side from (40, 5) to (42, 30) is a spline standing upright where an arc of 5
+/// ends: an edge of the round the arc is, as a file gives it.
+fn beside_a_round() -> Profile {
+    let line = |a: [f64; 2], b: [f64; 2]| ProfileEdge::Line { a: [a[0], a[1], 0.], b: [b[0], b[1], 0.] };
+    let side = BSpline::new(3, vec![0., 0., 0., 0., 1., 1., 1., 1.], vec![[40., 5., 0.], [40., 12., 0.], [44., 22., 0.], [42., 30., 0.]]).unwrap();
+    let frame = cad_kernel::geom::Frame::new([35., 5., 0.], [0., 0., 1.], [1., 0., 0.]);
+    let arc = ProfileEdge::Arc { frame, r: 5., span: Some([-std::f64::consts::FRAC_PI_2, 0.]) };
+    Profile { names: vec![], origin: [0.; 3], normal: [0., 0., 1.], loops: vec![vec![line([0., 0.], [35., 0.]), arc,
+        ProfileEdge::Spline(Arc::new(side)), line([42., 30.], [0., 30.]), line([0., 30.], [0., 0.])]] }
+}
+
+/// The faces of `out` on a surface that `b`'s of the same name is not.
+fn run_on(b: &Brep, out: &Brep) -> usize {
+    out.faces().iter().filter(|f| b.faces().iter().any(|g| g.name == f.name && g.surface != f.surface)).count()
+}
+
+/// **A spline that ends where a round begins is run on itself**: straight on at its end here, so the
+/// corner is the square one, and points of it past the spline's old end are read in the solid.
+#[test]
+fn a_swept_splines_own_curve_is_run_on() {
+    let mut b = prism(&beside_a_round(), 0., 20.).unwrap();
+    b.rename_faces(|i, n| *n = format!("wall {i}").into());
+    let tol = tolerance(b.size());
+    let c = 5. * (1. - 0.5f64.sqrt());
+    let on = [40. - c, c, 10.];
+    let out = taken_out(&b, &through(&b, &[on]), tol).unwrap();
+    let (v, w) = (volume(&out), volume(&b) + 25. * (1. - std::f64::consts::FRAC_PI_4) * 20.);
+    assert!((v - w).abs() <= 1e-9 * w, "{v} against {w}");
+    assert_eq!(run_on(&b, &out), 1);
+    let place = cad_kernel::query::Located::new(&out, tol);
+    for p in [[39.8, 0.3, 10.], [39.85, 4.4, 4.], on] { assert_eq!(place.solid_place(p), cad_kernel::query::Place::In, "{p:?}") }
+}
+
+/// A face that ends within its own surface keeps it: the bent bar's side, and both its flat ends.
+#[test]
+fn a_face_not_run_on_keeps_its_surface() {
+    let mut b = prism(&beside_a_round(), 0., 20.).unwrap();
+    b.rename_faces(|i, n| *n = format!("wall {i}").into());
+    let tol = tolerance(b.size());
+    // the edge the spline's far end makes with the end wall, rounded: the side is cut shorter
+    let round = rolled([42., 30., 10.], 1.)(&b, tol);
+    let gone = new_faces(&round);
+    let out = taken_out(&round, &gone, tol).unwrap();
+    assert!((volume(&out) - volume(&b)).abs() < 1e-7 * volume(&b), "{} {}", volume(&out), volume(&b));
+    assert_eq!(run_on(&b, &out), 0);
+}
+
 /// **What does not close is refused by name**: a box's top (its sides never meet), a ball's one face,
 /// a face that is not there.
 #[test]
@@ -122,4 +169,24 @@ fn a_round_with_something_standing_over_it_is_refused() {
     assert_eq!(gone.len(), 1);
     let e = taken_out(&b, &gone, tol).unwrap_err();
     assert!(e.msg.contains("partly in the solid"), "{e}");
+}
+
+/// A recipe's body takes the rounds a point of each names out of what its written terms make, before
+/// what reads its faces is applied, and by the same names; a point on no face is refused.
+#[test]
+fn a_recipes_body_takes_its_rounds_out_of_its_written_terms() {
+    use cad_kernel::recipe::{node, Body, Node};
+    use std::collections::BTreeMap;
+    let b = block([0.; 3], [20., 14., 10.]).unwrap();
+    let round = straight(|p| p[1] < 1e-9 && p[2] > 10. - 1e-9, 2.)(&b, tolerance(b.size()));
+    let gone = (0..round.faces().len()).find(|&f| matches!(round.faces()[f].surface, Surface::Cylinder(..))).unwrap();
+    let on = cad_kernel::query::face_points(&round, &[gone]).unwrap()[0].unwrap();
+    // a bar across the corner given back, cut once it is
+    let bar = block([-1., -1., 9.], [21., 1., 11.]).unwrap();
+    let built = BTreeMap::from([(1, round.clone()), (2, bar)]);
+    let of = |taken_out: Vec<V>, cut_late: Vec<i64>| node(&Node::Body(Body { stock: 1, taken_out, cut_late, ..Default::default() }), &built);
+    assert!((volume(&of(vec![], vec![]).unwrap()) - volume(&round)).abs() < 1e-9);
+    assert!((volume(&of(vec![on], vec![]).unwrap()) - 2800.).abs() < 1e-7);
+    assert!((volume(&of(vec![on], vec![2]).unwrap()) - 2780.).abs() < 1e-7);
+    assert!(of(vec![[10., 0., 10.]], vec![]).unwrap_err().msg.contains("no face through"));
 }

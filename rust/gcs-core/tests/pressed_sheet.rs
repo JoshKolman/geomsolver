@@ -154,17 +154,26 @@ fn a_gusset_holds_the_metal_between_its_faces() {
     assert!((bent - PLATE - PI / 2.0 * T * T * 40.0 * 0.06).abs() <= 1e-8 * PLATE, "{bent}");
 }
 
-/// The roundest foot a gusset claims it can have is built, at any size and turn of its bend.
+/// The roundest foot a gusset claims it can have is built, at any size and turn of its bend, and a
+/// foot fills what its ball leaves.
 #[test]
 fn a_gusset_as_round_at_its_foot_as_it_claims_is_built() {
+    let at = |angle: i32, r: f64, die: String| volume(&with(GUSSET, &[
+        ("angle: 90deg, r: 3mm", &format!("angle: {angle}deg, r: {r}mm")),
+        ("depth: 8mm, width: 8mm, punch: 1mm, die: 1mm",
+         &format!("depth: 10mm, width: 10mm, punch: 1mm, die: {die}"))]), "rib.body");
+    let mut got = 0.0;
     for r in [1.0, 3.0, 5.0] {
         for angle in [60, 90, 120] {
-            volume(&with(GUSSET, &[
-                ("angle: 90deg, r: 3mm", &format!("angle: {angle}deg, r: {r}mm")),
-                ("depth: 8mm, width: 8mm, punch: 1mm, die: 1mm",
-                 &format!("depth: 10mm, width: 10mm, punch: 1mm, die: {}mm", 0.8 * r))]), "rib.body");
+            got = at(angle, r, format!("{}mm", 0.95 * r));
         }
     }
+    // (#1771: the last of them, whose ball's nearest centre was missed, and one whose leaning sides
+    // cross the bend's seam off its edge's section; what each fills beyond a foot of 0.5 was worked as
+    // an integral along its ball's path, without the solids, and is as built to 4e-6)
+    assert!((got - 4996.27158).abs() <= 1e-4, "{got}");
+    let got = at(120, 5.0, "1.5mm, side: 10deg".into());
+    assert!((got - 4878.11746).abs() <= 1e-4, "{got}");
 }
 
 /// What a gusset cannot be is refuted in its own numbers: too narrow to keep a flat between its
@@ -177,6 +186,7 @@ fn a_gusset_that_cannot_be_pressed_is_refuted() {
                              ("width: 8mm", "width: 5mm", "rib.width = 5 mm"),
                              ("depth: 8mm", "depth: 2mm", "rib.depth = 2 mm"),
                              ("die: 1mm", "die: 0mm", "rib.die = 0 mm"),
+                             ("die: 1mm", "die: 2.9mm", "rib.die = 2.9 mm"),
                              ("die: 1mm", "die: 3mm", "rib.die = 3 mm"),
                              ("die: 1mm,", "die: 1mm, side: -5deg,", "rib.side = -5 deg")] {
         let e = read(&with(GUSSET, &[(was, now)]));

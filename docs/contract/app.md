@@ -100,10 +100,11 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   - A rebuild that removes nothing keeps every entity where it was, every stated constraint
     and every picture, in every document of the corpus
     (`a_rebuild_that_removes_nothing_keeps_everything`).  What a removal takes with it reaches
-    the removed entity through `Sketch::children`, or through one of the three things the walk
-    reads that `children` does not list — a face's plane, a curve's trim, a region term's set
-    probe (`what_a_removal_takes_is_what_depends_on_it`); `copy` and `Part` walk `children`
-    alone, so closing one of those is a change to `children`.
+    the removed entity through `Sketch::children`, or through one of the four things the walk
+    reads that `children` does not list — a face's plane, a curve's trim, a laid rail's panel and
+    home, a region term's set probe (`what_a_removal_takes_is_what_depends_on_it`); `copy` walks
+    `children` alone, so closing one of those is a change to `children`, and a `Part` walks
+    `graft::Made`, which lists the third (solver.md).
   - **Copying the model never mints a row** (#831): the walk copies entities and their fields —
     every field of a `Chart`, an `ArcE` and a `CircleE` named with no `..`, so a new one stops the
     build until it is decided — and each number held as the source holds it (a point held in one
@@ -625,7 +626,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   ink, weight and dash (`paint.ts` asks `styleNamed`, holding no callout ink).  Never by position
   in a list, entity index, type-and-arguments selector or minted id — each fails silently or
   collides.  A placement goes with its dimension (`Sketch::remove`; in the source, the splice).
-  `io::from_json` *reads* the old position-keyed `placements` table and never writes one.
+  A table of them keyed by position, from before that, is refused by name ([0.393], #76;
+  `order::a_table_of_placements_keyed_by_position_is_refused`).
   The stated number comes from `io::dimension_text`; a bare number is read through `expr::reading`
   (`READING_SIG`, six digits) for the callout, `arg_text` and `describe`, since `syntax::num` is
   the *source* printer.  A literal naming its unit (`60deg`) is drawn as written with no second
@@ -905,6 +907,32 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   diagnostics in the program panel, each at its statement; taken down when the drawing or its pose
   changes, till the new answer comes.  A warning of the solved drawing belongs in
   `program.rs`'s `warnings`, which both front ends read.  Gate: `solved-warnings.test.ts`.
+- **What conflicts in a drawing that does not solve** is looked for by a worker
+  (`app/conflict-search.ts`), which searches to the end as `solventc` does: seconds on a large
+  drawing, so no edit waits on it. The page's diagnosis is made without (`behind`,
+  `Diagnosis.searching`) and says that it is being looked for; the worker names the statements it
+  found by where they are in the text (`Document.said`), since a constraint's id is one reading's (a
+  figure's own rows by where the figure is; a stated turn by its three points, which every reading
+  numbers alike), and the page reads its drawing again with them (`found`), so the status, the
+  colours and the words are still one diagnosis of the core's (`diagnose_found`, solver.md). Asked
+  where the claims are (`readBehind`) and only where the diagnosis calls for it. **A search cannot
+  be asked to end**, so a worker in one is let go where the drawing moves on, and the next search
+  makes another. With no workers the page's own diagnosis searches. The footer says it is looking
+  for as long as it is. Gate: `conflict-search.test.ts`.
+- **A drag whose moves are slow is made in a worker** (`app/drags-behind.ts`, #1761;
+  `app/drag-work.ts` its other half): a move, its curves traced again with it, is to hold the page for no
+  more than `HOLD_S`, 50 ms, and only the first slow one of a drawing that opened quickly does.  A
+  drawing any of whose moves took longer has its drags made there; till
+  one has moved, what the drawing took to read and solve says which it is, and the slowest move of a
+  drag says it from then on, either way.  The worker reads such a drawing ahead of the press
+  (`readBehind`) and takes hold of the same thing at the page's own pose, branches and meshes, so
+  its drag is the core's one drag.  Only the last place the pointer came to is asked for; each answer
+  is the pose, and **the chords of its curves** (`Sketch::take_curve_polyline`), which the page would
+  trace again to draw.  Let go, the gesture stays (`Gesture.landing`) until the worker has settled
+  it, and only then is it written down; whatever is done before that, a press or a key anywhere,
+  commits it first where it was last shown (`landNow`), which solved.  A worker that dies leaves the
+  drag there, and the page makes the next.  With no workers the page makes them all.  Gate:
+  `drags-behind.test.ts`.
 - **The timeline** (#398 L, [0.146]; `app/timeline.ts`, `SketchView.instant`, `showInstant`):
   a row per declared parameter the drawing itself reads — in a relation or a placement's value
   (`follow::runs`, `SketchView.played`) — in the viewport's lower left: one only a solid is built

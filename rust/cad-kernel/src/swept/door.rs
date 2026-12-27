@@ -24,6 +24,8 @@
 //!    the Boolean, the union judged against the whole path (#880 K1, `closed::united`);
 //! 4. **the contact's road**, a constant twist whose tool the closed class refuses as `Curved` or
 //!    `Folded` (`contacts::candidates`, trimmed by membership, `trim`);
+//!    But a tool with a face on a fitted surface, under a slide, by its own boundary taken apart at
+//!    its silhouette where that runs along its edges alone (`lifted`), before the contact's road;
 //! 5. **a motion keeping a plane**: a prism by its section's planar sweep (`planar_solid`), an
 //!    upright tool of revolution by its sections' discs (`upright`);
 //! 6. **any other rigid motion** (K2): a convex solid of revolution by its contact's sheet

@@ -211,6 +211,10 @@ body's deflection against their differences, `bodies::` every solid case's claim
 references, `frames::a_tool_riding_its_frame_is_placed_and_swept_as_under_it` and
 `iterative::cg_over_the_corners_agrees_with_the_factor`.
 
+A document is held as somebody editing it leaves it, too:
+`dragged_parts::a_line_taken_out_leaves_a_drawing_that_drags` takes three lines in turn out of each
+of the sampled quarter, and up to twenty-four out of every document in the slow tier.
+
 Time a test alone (`--exact <name> --test-threads=1`) before deciding.  A module whose tests
 share a fixture shows each of them slow alone and quick in the suite (`envelope::paired`'s ten
 each take 14 s alone, the fixture's cost, and 6–12 s in the suite): demoting one of them saves

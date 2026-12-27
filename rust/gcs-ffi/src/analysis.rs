@@ -17,8 +17,8 @@ fn diagnose_options(v: &Json) -> DiagnoseOptions {
             o.conflicts = Some(x.as_bool());
         }
     }
-    if let Some(x) = v.get("brief") {
-        o.brief = x.as_bool();
+    if let Some(x) = v.get("behind") {
+        o.behind = x.as_bool();
     }
     if let Some(x) = v.get("witness") {
         o.witness = x.as_bool();
@@ -39,6 +39,42 @@ fn diagnose_options(v: &Json) -> DiagnoseOptions {
         o.refusals = x.as_bool();
     }
     o
+}
+
+/// The diagnosis as `v` asks for it, `found` in it the conflict a search made elsewhere named
+/// (`diagnose_found`), or null where none was made: `{ "rows": ids, "turns": points, "outOfReach":
+/// [[id, words]], "negative": ids }`, each turn's three points as `conflictTurns` says them, `rows`
+/// null where there was no search and the last two as the diagnosis that made it says them.
+fn diagnosed(s: &mut Sketch, sys: &mut System, v: &Json) -> Json {
+    let list = |of: &Json, name: &str| match of.get(name) {
+        Some(Json::Arr(items)) => items.clone(),
+        _ => Vec::new(),
+    };
+    let ids = |f: &Json, name: &str| -> Vec<u32> {
+        list(f, name).iter().map(|i| i.as_i64() as u32).collect()
+    };
+    let conflict = |f: &Json| diagnose::Conflict {
+        rows: ids(f, "rows"),
+        turns: list(f, "turns").iter().filter_map(|t| {
+            let Json::Arr(points) = t else { return None };
+            let points: Vec<usize> = points.iter().map(|p| p.as_i64() as usize).collect();
+            let is = |k: &&String| report::turn_points(s, k).is_some_and(|p| p[..] == points[..]);
+            s.orientations.keys().find(is).cloned()
+        }).collect(),
+    };
+    let found = v.get("found").filter(|f| matches!(f, Json::Obj(_))).map(|f| diagnose::Searched {
+        conflict: matches!(f.get("rows"), Some(Json::Arr(_))).then(|| conflict(f)),
+        out_of_reach: list(f, "outOfReach").iter().filter_map(|r| match r {
+            Json::Arr(r) => match &r[..] {
+                [id, Json::Str(why)] => Some((id.as_i64() as u32, why.clone())),
+                _ => None,
+            },
+            _ => None,
+        }).collect(),
+        negative: ids(f, "negative"),
+    });
+    let d = diagnose::diagnose_found(s, sys, diagnose_options(v), found.as_ref());
+    report::diagnosis_json(s, &d)
 }
 
 /* -- claims about solids and over faces, judged a step at a time ------------- */
@@ -188,9 +224,7 @@ pub unsafe extern "C" fn gcs_diagnose_json(
 ) -> *mut u8 {
     json_out(move || {
         let s = sk(h);
-        let o = diagnose_options(&as_json(opts, opts_len));
-        let d = diagnose::diagnose(s, o);
-        report::diagnosis_json(s, &d)
+        diagnosed(s, &mut System::new(s), &as_json(opts, opts_len))
     })
 }
 
@@ -203,10 +237,7 @@ pub unsafe extern "C" fn gcs_diagnose_with_json(
     opts_len: usize,
 ) -> *mut u8 {
     json_out(move || {
-        let s = sk(h);
-        let o = diagnose_options(&as_json(opts, opts_len));
-        let d = diagnose::diagnose_with(s, &mut *sys, o);
-        report::diagnosis_json(s, &d)
+        diagnosed(sk(h), &mut *sys, &as_json(opts, opts_len))
     })
 }
 

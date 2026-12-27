@@ -55,14 +55,14 @@ component Words() {
   in std.front {
     o := fix((1, 2)) point
     a := point hint((4, 5))
-    o distance(3, along: right) a
-    a level(up) o
+    o distance(3, along: u) a
+    a level(v) o
     b := point hint((-4, 5))
-    o distance(3, along: left) b
-    o distance(2, along: up) b
+    o distance(-3, along: u) b
+    o distance(2, along: v) b
     c := point hint((4, -5))
-    o distance(3, along: down) c
-    c level(right) o
+    o distance(-3, along: v) c
+    c level(u) o
     e := point hint((4, 7))
     o distance(4, along: u) e
     o distance(5, along: v) e
@@ -187,11 +187,11 @@ a stepped(d, dir) b := {{
 in std.front {{
   p := fix((0, 0)) point
   q := point hint((4, 5))
-  p stepped(d: 3, dir: right) q
+  p stepped(d: 3, dir: u) q
   p distance(8, along: v) q
 }}
 ");
-    for name in ["right", "edge"] {
+    for name in ["u", "right", "edge"] {
         let e = solved(&src(name));
         let q = e.sketch.world_point(crate::common::ent(&e, "q").i());
         assert!((q[0] - 3.0).abs() < 1e-9 && (q[2] - 8.0).abs() < 1e-9, "{name}: {q:?}");
@@ -343,7 +343,7 @@ fn an_argument_of_any_kind_is_what_it_names() {
     // component's point `b` stands
     let cases: [(&str, String, String, [f64; 3]); 8] = [
         ("point", "  b := point hint((31mm, 41mm)) in std.top\n  \
-                   x distance(3mm, along: right) b\n  x distance(4mm, along: up) b\n".into(),
+                   x distance(3mm, along: u) b\n  x distance(4mm, along: v) b\n".into(),
          "in std.top {\n  N := fix((30, 40)) point\n}\n".into(), [33.0, 44.0, 0.0]),
         ("Length", "  b := point hint((4mm, 4mm, 1mm))\n  \
                     a distance(x, along: std.z) b\n".to_string() + away,

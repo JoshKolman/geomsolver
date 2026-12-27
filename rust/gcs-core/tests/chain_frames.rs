@@ -168,7 +168,7 @@ component Track(home: Scalar) {
     b1 := point hint((35mm, 30mm))
     k1 := line(a0, a1)
     bend := arc(center: c, start: a1, end: a2) hint(r: 15)
-    c level(up) a2
+    c level(v) a2
     k2 := line(a2, b1)
     vertical k2
     length(15mm) k2

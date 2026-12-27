@@ -194,12 +194,6 @@ fn all_constraints(seed: u32) -> Sketch {
         worded(Constraint::ordinate(pc_o, qe, pc_u, 1.5), "u"),
         worded(Constraint::ordinate(pc_o, s3, pc_v, -0.5), "v"),
         worded(Constraint::level(pc_o, qe, pc_v), "v"),
-        {
-            // the run said the other way, `along: left`
-            let mut c = Constraint::ordinate(pe, cpbe, pa_u, 2.5);
-            c.args[4] = Arg::Str("left".into());
-            c
-        },
         Constraint::coincident(pe, qe),
         Constraint::distance(pe, qe, 3.0),
         Constraint::new(CKind::Midpoint, vec![e(pe), e(le1)]),
@@ -402,9 +396,9 @@ fn all_constraints(seed: u32) -> Sketch {
         // the turn about an axis or a line, from a line or an axis or a line drawn in a plane, and
         // the sided perpendicular, a quarter of it (#558)
         Constraint::new(CKind::AngleAbout,
-            vec![e(me1), e(axis_b), e(axis_a), Arg::Num(0.7), Arg::Str(String::new())]),
+            vec![e(me1), e(axis_b), e(axis_a), Arg::Num(0.7)]),
         Constraint::new(CKind::AngleAbout,
-            vec![e(fold_line), e(me2), e(me1), Arg::Num(2.5), Arg::Str("cw".into())]),
+            vec![e(fold_line), e(me2), e(me1), Arg::Num(-2.5)]),
         Constraint::new(CKind::PerpendicularAbout,
             vec![e(axis_a), e(me1), e(axis_b), Arg::Str("ccw".into())]),
         Constraint::new(CKind::PerpendicularAbout,

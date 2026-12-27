@@ -711,6 +711,7 @@ fn distance<'m>(t: &'m Measuring, p: &str) -> Option<&'m Ref> {
 /// `θ` as written, where `text` is the one call `tan(θ)` — read off the expression's tree, its
 /// argument the text within the call's parentheses.
 fn tangent_of(text: &str) -> Option<String> {
+    let text = &crate::expr::unhomed(text);
     let crate::expr::Ast::Call(name, args) = crate::expr::parse(text).ok()?.body else {
         return None;
     };

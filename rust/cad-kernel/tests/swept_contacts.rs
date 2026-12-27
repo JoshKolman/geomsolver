@@ -248,6 +248,26 @@ fn a_contact_carried_back_through_its_start_pose_is_arranged_with_it() {
     if let Err(e) = arrangement(&[&cands[8],start],TOL) { panic!("the stretch through the start pose arranged with it: {e}") }
 }
 
+/// **A path two sections share at their ends is placed on the ends, whichever way the last digits
+/// fall** (`contacts::shared_paths`): the leaning torus's four stretches end on their double point's
+/// path, and carried over a roll begun a few degrees apart each two are given it exactly there. It
+/// was given where the search closed: at one roll in six, 1e-12 to 6e-11 beside the end, by which
+/// neither the rail nor the end was known for what it is.
+#[test]
+fn a_path_shared_at_two_sections_ends_is_given_on_the_ends() {
+    use cad_kernel::blend::Iso;
+    use cad_kernel::swept::contacts::candidates;
+    use cad_kernel::trajectory::Trajectory;
+    let path = Trajectory::Twist(rod_screw());
+    for back in [0.,5.,7.,8.,12.] {
+        let roll = [(-108f64-back).to_radians(),(348f64-back).to_radians()];
+        let (_,given) = candidates(&leaning_torus(),&path,roll,TOL).unwrap();
+        let at: Vec<f64> = given.iter().flat_map(|g| &g.curves).filter_map(|c| c.defined::<Iso>().map(|i| i.u)).collect();
+        let beside: Vec<f64> = at.iter().copied().filter(|&u| u != 0. && u != 1. && (u <= 1e-9 || u >= 1.-1e-9)).collect();
+        assert!(beside.is_empty() && at.iter().any(|&u| u == 0. || u == 1.),"rolled {back}° back, paths beside an end: {beside:?}");
+    }
+}
+
 /// **Every two sheets of one carry are given the paths they share** (#880 Q1b, `contacts::candidates`'s
 /// `shared_paths`): two sheets a screw sweeps from two curves meet only along whole helices of it,
 /// where the curves cross — or touch — in its invariants, so each pair's meeting is given and not
@@ -599,6 +619,99 @@ fn cone_spun_case() -> Case {
     let w = [c,0.,s];
     let tool = cad_kernel::build::cone(cad_kernel::util::space::scale(w,-2.),w,0.,7.*25f64.to_radians().tan(),7.).unwrap();
     Case {what:"the spun cone",blank:None,tool,path:turn_about_z(),roll:[0.,150f64.to_radians()],bar:0.002,volume:288.49505,known:1e-5}
+}
+
+/// A cone of base radius 12 at the origin and radius `top` at 30 along y, turned 40° about the upright
+/// line through (60, 0, 0), square to its own axis (#1686), alone or cut from `blank`. Apart from the
+/// build: at `(ρ, z)` the circle about the line is in the cone where a quartic in the half angle's
+/// tangent says, between its roots and the two ends' planes; the arcs it holds swept on by the turn,
+/// the measure of their union times `ρ` integrated over `ρ` and `z` by adaptive Gauss–Kronrod.
+fn cone_turned_case(what: &'static str,top: f64,blank: Option<Brep>,volume: f64) -> Case {
+    let tool = cad_kernel::build::cone([0.;3],[0.,1.,0.],12.,top,30.).unwrap();
+    let path = cad_kernel::trajectory::Trajectory::Twist(Screw {origin:[60.,0.,0.],axis:[0.,0.,1.],ratio:1.,advance:0.});
+    Case {what,blank,tool,path,roll:[0.,40f64.to_radians()],bar:0.01,volume,known:1e-3}
+}
+
+/// The frustum of `cone_turned_case`, 24369.0916 swept.
+fn frustum_turned_case() -> Case { cone_turned_case("the turned frustum",2.,None,24369.0916) }
+
+/// The frustum cut from a block that holds the sweep but for its height, `|z| ≤ 6`: 15764.6829 of the
+/// sweep stands there.
+fn frustum_cutting_case() -> Case {
+    let block = prism(&crate::swept_rings::polygon(&[[-15.,-50.,-6.],[35.,-50.,-6.],[35.,35.,-6.],[-15.,35.,-6.]]),0.,12.).unwrap();
+    cone_turned_case("the frustum turned through a block",2.,Some(block),51000.-15764.6829)
+}
+
+/// The cone of `cone_turned_case` with a point, in contact by its point.
+fn pointed_turned_case() -> Case { cone_turned_case("the turned cone with a point",0.,None,23474.104236) }
+
+/// **A cone turned about a line square to its own axis** (#1686): its contact, `cos u (ρ sin α − y cos α)
+/// = 60 sin α`, opens round from its small end's rim and folds twice inside the side, once either
+/// side of the plane both axes are square to; each fold is a corner of the sheets either side of it
+/// (`folded`), the part between them buried. Its base, in a plane through the turn's axis, turns its
+/// rim into a whole tube, in two halves.
+#[test]
+fn a_cone_turned_about_a_line_square_to_its_axis_is_swept_through_the_front_door() {
+    cut_within(&frustum_turned_case(),TOL,|b| TOL*crate::brep::total_area(b));
+}
+
+/// **The same cone cutting a block** (#1686).
+#[test]
+fn a_cone_turned_about_a_line_square_to_its_axis_cuts_a_block_through_the_front_door() {
+    cut_within(&frustum_cutting_case(),TOL,|b| TOL*crate::brep::total_area(b));
+}
+
+/// **A barrel turned so** (#1686), the frustum's side an arc of radius 60 between its two rims, a
+/// torus's: built as the cone is, its volume apart from the build's own.
+#[test]
+fn a_barrel_turned_about_a_line_square_to_its_axis_is_swept_through_the_front_door() {
+    use cad_kernel::build::{Profile,ProfileEdge};
+    let (a,b) = ([12.,0.,0.],[2.,30.,0.]);
+    let half = 250f64.sqrt();
+    let h = (3600.-half*half).sqrt()/(2.*half);
+    let centre = [7.-30.*h,15.-10.*h,0.];
+    let angle = |p: V| (p[1]-centre[1]).atan2(p[0]-centre[0]);
+    let side = ProfileEdge::Arc {frame:cad_kernel::geom::Frame::new(centre,[0.,0.,1.],[1.,0.,0.]),r:60.,span:Some([angle(a),angle(b)])};
+    let line = |a: V,b: V| ProfileEdge::Line {a,b};
+    let (o,c) = ([0.;3],[0.,30.,0.]);
+    let tool = revolve(&Profile {names:vec![],origin:o,normal:[0.,0.,1.],loops:vec![vec![line(o,a),side,line(b,c),line(c,o)]]},
+        o,[0.,1.,0.],std::f64::consts::TAU).unwrap();
+    cut_within(&Case {what:"the turned barrel",tool,volume:26553.963437,..frustum_turned_case()},TOL,|b| TOL*crate::brep::total_area(b));
+}
+
+/// **A cone turned past where it began** (#1686) is refused still, at a point on it: where no point of
+/// its contact stood at the middle of its span, the refusal's place was not a number.
+#[test]
+fn a_cone_turned_past_its_start_is_refused_at_a_point_on_it() {
+    let case = Case {roll:[0.,400f64.to_radians()],..frustum_turned_case()};
+    match cad_kernel::swept::closed::closed(&case.tool,&case.path,case.roll,case.bar,TOL) {
+        Err(cad_kernel::swept::closed::Unbuilt::Curved {at}) => assert!((at[0].hypot(at[2])-(12.-at[1]/3.)).abs() <= 1e-6 && (0.0..=30.).contains(&at[1]),"{at:?}"),
+        other => panic!("{:?}",other.map(|b| b.faces().len())),
+    }
+}
+
+/// **A cone with a point, turned so** (#1686): its contact runs from its point round to it again, one
+/// piece with two ends and not a loop, its corner the point's; and no node of the grid is read on
+/// the point, where a rounding of it off the parameters' side gave a normal of either sign and a
+/// stub of contact beside it 3e-6 long.
+#[test]
+fn a_cone_in_contact_by_its_point_is_swept_through_the_front_door() {
+    cut_within(&pointed_turned_case(),TOL,|b| TOL*crate::brep::total_area(b));
+    // (nearer the turn's axis and farther, a shorter roll and a longer, against volumes apart from the
+    // build: at 90 the sheets pass inside the end pose, and at the others beside its tip)
+    let tool = cad_kernel::build::cone([0.;3],[0.,1.,0.],12.,0.,30.).unwrap();
+    for (from,roll,volume) in [(40.,40f64,17195.4572462),(90.,40.,32948.3540963),(60.,10.,9261.8738981),(60.,150.,75585.6154734)] {
+        let path = cad_kernel::trajectory::Trajectory::Twist(Screw {origin:[from,0.,0.],axis:[0.,0.,1.],ratio:1.,advance:0.});
+        let cut = cad_kernel::swept::closed::closed(&tool,&path,[0.,roll.to_radians()],0.01,TOL).unwrap_or_else(|e| panic!("{from}, {roll}°: {e:?}"));
+        let built = cad_kernel::props::volume(&cut);
+        assert!((built-volume).abs() <= 1e-3,"{from}, {roll}°: {built}, not {volume}");
+    }
+}
+
+/// **The three at the kernel's own tolerance** (`geom::tolerance`).
+#[test]
+fn the_turned_cones_are_cut_at_the_kernels_own_tolerance() {
+    for case in [frustum_turned_case(),frustum_cutting_case(),pointed_turned_case()] { cut_within_its_area(&case) }
 }
 
 /// The rod of brep-bench's screwed-through-rod cases: radius 5 about z from 0 to 20.

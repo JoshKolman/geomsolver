@@ -288,11 +288,16 @@ numbers do (`brep::family`'s `analytic`); built as the family and the end half b
 **B1** the path never stops and turns nowhere tighter than the radius; **B2** it comes back within
 the diameter (and the points' spacing) of itself nowhere half a turn of a circle of the radius
 along it from (`canal::refusal`).  **A path that closes on itself** (`brep::canal::ring`,
-an offset's tube about a closed edge) is a ring with no end: the frame carried round comes back
+an offset's tube about a closed edge; and a ball's sweep whose path ends where it set out, heading as it
+set out, `canal::closes`, #1752 — a coupler curve over the crank's whole turn; one back at a corner is
+refused by B2) is a ring with no end: the frame carried round comes back
 turned about the tangent by the path's holonomy (none on a plane), unwound evenly along the roll —
 the disc is round, so the same tube — its last station its first to the bit, B2 read the shorter
 way round; built by `brep::family::ring`, two faces on one sheet whose `s` runs round its interval
-(`Sheet::ring_period`, so a foot past the seam is read across it, never held at the end).  The
+(`Sheet::ring_period`, so a foot past the seam is read across it, never held at the end).  A chain
+of slides and turns that closes is its pieces' walls sewn last to first (`build::chain_closes`), where
+the disc comes back as it stood: a closed chain out of a plane brings it back turned about its path,
+and stays refused.  The
 kernel refuses by `Row` (B1 `Curvature`, B2 `Return`) and
 what it saw (`Seen`: where the path stops, the radius it turns on, how near it comes back), with a
 point of the path and how many points it read; `solid::canal` says that as the rows always said it
@@ -306,8 +311,27 @@ and each half ball is a ball turned about an axis leaning off the path (`half_ba
 not split. `swept_groove.sv`, `swept_spring.sv`, `solid_generating_sweep.sv`,
 `solid_sweeps/path.sv`; `tests/canal.rs` (Pappus, to 1e-9) and `tests/ball_paths.rs` (a slide's
 capsule, a spline in space, a roll's trochoid, an arc's torus, B1 and B2, each length integrated
-apart) are the gate. Field-path tests sweep a cylinder along its axis instead
+apart) are the gate, and of the ring the kernel's `canal_chains::a_ball_round_a_closed_path_is_a_ring`
+and `a_ball_round_an_ellipse_is_a_ring`, and `followed_frames::a_coupler_curves_groove_closes_on_itself`. Field-path tests sweep a cylinder along its axis instead
 (`solid_sweep.rs::slid`).
+
+**A body on fitted faces is slid by its own boundary** (#993, the kernel's `swept::lifted`): a tool with a
+face on a surface no candidate of the closed class is drawn from (a file's B-spline, an extruded spline),
+under a slide, swept whole. The kernel asks the road where the closed class reads no candidate of the
+tool, before the contact's road: each face is proved to **lead** (`n · D ≥ 0` all over), to **trail** or
+to run **along** the slide, by intervals over its parameters (`looks`), and one whose silhouette crosses it is
+refused by name; leading faces are carried, trailing ones stay, a face along the slide is drawn out
+along it, and a wall stands over each edge between a leading face and a trailing one. Nothing is
+intersected, so an edge a file left loose meets nothing new. That boundary is the sweep's exactly where
+no trailing face stands ahead of a leading one within the slide (its winding number about a point is
+the tool's and one more for each leading face passed): read on the tool's mesh, made finer until each
+gap is within the slide or not (`room`), and refused by name with the place where one is. Then judged,
+as every road is. Where this road refuses, the contact's is asked, and where that refuses too this one's
+reason is said, a file's face by its body (`closed_class::said`). A normal back from square by what
+carries the face back within the tolerance over the tool's size is square. `swept_lifted.rs` (the kernel's: volumes against the leading faces' vector area
+off the sheet's polynomials, straight and leaning, bored and bossed, a slot closed and not, edges tens
+of tolerances loose, a sheet that turns over) and `given_bodies::a_given_body_on_fitted_faces_is_slid`
+are the gate.
 
 **A motion's sweep is a set** (#737 P4, [0.199], [sets.md](sets.md)): `solid({ p | some t in (a,
 b): p in tool at(under: m, seen_from: g) t })` ([0.205], lowered to `p inside(under: m,
@@ -1341,8 +1365,24 @@ stand within a tenth of the tolerance of the rim. Two sheets about one axis meet
 arrangement reads in closed form: the turn's givens are the sheets' closed-form meetings less the
 circles both sections end on (shared rails). **A section is cut where its meridian image folds back
 and where it crosses the axis** (`folds`, `folded`): each side its own sheet, the axis point settled
-onto the surface along the axis and the end `Singular`; an end on the axis does not move, its rail a
-degenerate edge, and a pose meeting's branch from one pole to another meets nothing. **A part is
+onto the surface along the axis and the end `Singular`. **A face's contact is cut at its folds
+themselves** (#1686): the roots of `F″` along it, where the motion runs along the contact, each solved
+on the face with `n · v = 0` and put in as a point of the piece (`piece_folds`, `fold_at`). Read off
+the image of the piece's points, a fold two of them stood evenly either side of was lost, and one
+found was cut at the point nearest it, its sheet running round the cusp and back along itself: the
+frustum turned 40° about a line square to its axis, whose contact folds twice, was refused, its rim's
+curve 1.3e-3 off
+(`swept_contacts::a_cone_turned_about_a_line_square_to_its_axis_is_swept_through_the_front_door`).
+**A cone's tip has no normal, and none is read there** (#1686): no node of the contact's grid stands
+on it, a contact from it round to it again is a piece with two ends and no loop, and a sheet's meeting
+with a posed face reads its rate along a section's end on it a millionth of the section inside
+(`pose_meeting`). Read on it, the grid gave a contact 3e-6 long beside the tip and the sweep was
+refused; closed there, the same; and the meeting lost the sheet's whole side along the tip's path, the
+branch crossing it laid nowhere and the solid built 0.57 short in 23,474
+(`swept_contacts::a_cone_in_contact_by_its_point_is_swept_through_the_front_door`).
+**A rim in contact all round that folds nowhere is cut in two**, where it starts and half way round:
+the frustum's base rim, in a plane through the axis, turned into a face over a torus's whole tube,
+whose pieces did not close. An end on the axis does not move, its rail a degenerate edge, and a pose meeting's branch from one pole to another meets nothing. **A part is
 buried where its path dips into the tool on both sides** (`buried`): read at seven inner points to
 second order — the face's normal curvature along the motion against the motion's own — where the
 greatest of the faces' signed distances at the point moved a step either way falls below a
@@ -1388,6 +1428,29 @@ branch leaves the face (`query::Located::face_place` read along it, the crossing
 and an end within the root of the tolerance of a corner of the sheet is put on the corner. Read
 whole, a branch ran on over the face's surface past its rim, where nothing of the tool stands. With these the contact's road also builds
 the screwed bull-nose (`swept_patches`) to the volume worked apart.
+
+**A branch reaching the rim keeps its root there** (`pose_meeting`, #243): along the rim `h` is its
+rate's differences over a hundred-thousandth of the roll, and against a face of no closed form (a
+twisted wall, its foot walked to) their rounding is 1e-6 to 1e-4, which the test telling a root from a
+jump took for a jump. There a root is told by its reach: `h`'s change falls as its two sides near, and
+a jump's does not. Refused it, the branch stopped in the last row of cells, short of the sheet's edge,
+and nothing was cut along it (`swept_ducts::a_twisted_duct_turned_off_its_end_is_built`, its volume
+against a sum that shares no code with the kernel).
+
+**An edge's sheet reads `h` by the rim on its own side of it** (`pose_meeting`, #243): the series `h` is
+within a hundred-thousandth of the roll takes its slope by a one-sided difference where the rim is an
+edge of the tool. The face ends there, and past its end its distance is another function, so a
+difference across the rim was the slope of neither side and gave `h` a root of its own beside the rim,
+where a branch leaving by the rim's corner ended (`swept_ducts::a_duct_whose_contact_folds_between_two_samples_is_built`).
+
+**A turned contact is cut at its own folds** (`contacts::folded`, #243): each root of the second rate
+along it (`piece_folds`), its point put in the piece and settled onto the contact, so the sheet ends at
+its cusp and the meeting that reaches the rim there meets its corner. Read off the image's steps, a fold
+standing evenly between two samples was not seen (the image slows to nothing there, and a step under
+the tolerance says no way), and one seen was cut at the sample beside it; the image's turn (`folds`)
+is read where the surface gives no second rate and along an edge's fan, short steps passed over
+(`swept_ducts::a_duct_whose_contact_folds_between_two_samples_is_built`). A fold at a piece's end cuts nothing more off it: a contact crossing itself is in
+branches ending at the crossing, each of which folds there (`rings_all_round::what_a_turn_about_an_axis_the_tools_meets_is_built_by_the_contacts_road`).
 
 **Free-form faces (#880 Q1b S6).** A face's contact is read numerically on any surface, so S6 is
 what the faces' shapes leave to the road's later steps. **A piece ending on the face's boundary ends
@@ -2474,7 +2537,9 @@ body's swept cuts are: to the fabrication tolerance in a file, and to the drawin
 it is put on, bounds or is the stock of reads that solid (`export::compose`), and the page's builder
 builds it in one stage. What the door refuses is said in the closed class's words. Not built: a sweep
 of a sweep, a sweep mirrored, and what the door refuses (a cone turned about a line square to its
-axis, for one). Gate: `tests/swept_alone.rs`, a box and a pyramid swung at their slices' closed forms.
+axis, for one). Gate: `tests/swept_alone.rs`, a box and a pyramid swung at their slices' closed forms;
+`solid_sweep::a_sweep_of_a_cut_body_is_built`, whose tool is a body: the sweep is built from its recipe,
+never asked of the drawing (`Sketch::exact_solid`), which asks this build for it.
 
 **A drawing's sweeps are nodes of its recipe** (#1068 G4, #699 D). The lowering
 (`solid::cad::recipe_static`) writes a body's cuts by sweeps into the body's own graph
@@ -2630,6 +2695,21 @@ which starts a sweep of its own, and an arc that comes back over itself alone is
 closing on itself is measured the shorter way round, and stays a ring
 (`swept_over_itself::an_arc_whose_end_comes_back_over_its_start_cuts_what_it_passes_over`, held to
 the arc's closed form; `swept_over_itself::a_smooth_path_over_itself_is_its_moves_cut_one_at_a_time`).
+
+**An arc no wider than the tool is the tool at either end and its clipped section turned between**
+(`pieces::tight`, #931): turned about a line along its axis that passes through it, `a` from that axis,
+the tool's disc of radius `ρ` at a height that misses the line sweeps a ring's sector between two
+discs; one that holds the line stands about it as a star at every place, its farthest point each way
+round `a + ρ` opposite the line, so between the two ends the arc of that radius bounds the sweep, and
+past them the nearer end's disc. So the sweep is exactly three solids, cut one after another: the
+tool where the arc starts (left out where the move before holds it), its section on the axis's side of
+the line turned about it, and the tool where it ends. A whole turn is that section's ring. Read by its
+contact, which jumps where the disc first holds the line, the arc was refused `Curved` for any mill
+with a round to its corner
+(`swept_over_itself::an_arc_no_wider_than_the_tool_cuts_what_it_passes_over`, held to the area swept at
+each height; `swept_over_itself::a_path_round_corners_no_wider_than_the_tool_is_its_moves_cut_one_at_a_time`).
+An arc wider than the tool by less than 1e-5 leaves a pin thinner than the tolerance reads, and is
+refused.
 
 **A ball-end mill's run at a slant** (`swept::raster`, the pieces' road's sweep of slides at a slant
 one after another; brep-bench's `cnc/ball-end-surface-raster`, 944 moves whose one arrangement ran
@@ -5503,8 +5583,21 @@ there are at most `PATCHES` to a cut. Refused by name: a patch on two faces of t
 roll ends in the blank, one whose edge does not leave it. The blank is split by all the sheets at
 once, whole and not by the sector, and none may be left with an edge in it (`sector::loose`): a sheet
 3.6 µm short of the blank's rim parted nothing, and the cell with both sides in it was judged by a
-few points. A piece under the split's floor (`contracts::LEAST_CELL`) is still refused.
+few points. A piece under the split's floor is still refused.
 (`contact_trace::a_second_patch_of_contacts_has_a_sheet_of_its_own`.)
+
+**A small cell of the geometry's own, shown to be so, is no sliver** (#904 A1). The split's floor
+(`contracts::LEAST_CELL`, 0.001 mm³) is there because two sheets that ought to be one surface, or to
+touch, part a cell between them that is nothing but their two fits. A second cut that runs out inside
+the first's face parts a small cell too, and that one is the drawing's: the tip relief of the 13/27
+pinion leaves its inner flank halfway along it, and takes 5.6e-4 mm³ past the cut there, a wedge 5 mm
+long and 13 µm thick. What tells the two apart is how thick the cell is, never how large: two fits of
+one surface stand no further apart than their two bars. So a cell under the floor passes where the
+field reads it removed, two different sweeps bound it (not two placements of one), and it is thicker
+somewhere (`query::thickest`) than twice the fit's bar (`contracts::cells`). Every other is refused as
+before, a kept one always: the cell removed is what a cut the drawing states took, and a crumb kept
+is a piece of the part that nothing states. A build held to no tolerance has no bar to show it
+by, and refuses it. (`export_contracts::a_small_cell_passes_only_as_a_wedge_two_sweeps_leave`.)
 
 **The reach is read finer where it finds nothing, and its walk is the short way round (#699):** a
 blank small beside the cutter can stand between the grid's contacts, so where none is in it the grid is
@@ -6375,12 +6468,30 @@ whole period is where the motion takes the section onto itself (`Setting::alike`
 symmetry counted, the star's 540° at 4:6), and a roll that is neither one nor clear of the blank at
 both ends is refused naming the period. `brep::sweep::subtraction` builds each
 counter-clockwise loop and the clockwise ones within it as a profile (each stretch a cubic B-spline
-fitted through its exact points within `FIT_MM` or the tolerance's fit, a ring split at its middle)
+fitted through its exact points within `FIT_MM` or the tolerance's fit, a ring fitted whole and parted
+at its middle; one that is a circle's arc is that arc, below)
 carried through its slab, a hair past the blank where the slab ends at its face, and cuts it from
 the blank at every placement; a drafted slab (#607) is read at `STATIONS` heights and lofted
 (`build::lofted`, a B-spline surface a stretch, cubic along it and across the stations) through
 every other one, held to the ones between within the fit's bar, its loops matched station for
-station (`SweptRegion::matching`). Admission reads its stations within the box grown by each of
+station (`SweptRegion::matching`). **A stretch bounding two slabs at the height they meet at is one
+curve in both their cutters** (`Found::cutters`, #993): fitted through the same points by as many
+spans, the more either slab asks for. Fitted by each for itself the two stood up to the fit's bar off
+each other, a thousand tolerances, and the second cut had a ring of slivers to part
+(`swept_dispatch::two_slabs_cutters_meet_in_one_curve`). **A stretch that is a circle's arc is laid
+as that arc, not fitted** (`region::Round`, #880): on a circle at 49 of its points to 1e-9 of its
+size, it is a circle's edge in an upright slab, and in a drafted one, where at every station it is
+an arc about one centre through one turn with its radius straight in the height, the cone's side as
+a rational surface; where the other slab has the shared stretch otherwise, both are fitted. A
+fitted circle wobbles about the true one, and one running along the blank's own rim crossed it all
+round, 69 faces for six, or was refused (`planar_subtraction::a_foot_that_sweeps_along_the_rim_keeps_it`).
+**An arc the box cuts runs on past the box to one angle at every height** (`region::rounds`, #880): the
+box about the blank cuts the circles of a leaning side each at an angle of its own, so from cut to cut
+the side is no cone from one angle to another, and fitted it crossed the rim it ran along ("a plane's
+pieces do not close"). Taken to the farthest angle it is the cone's; the box's side beside it then runs
+from the arc's new end, held at every station to stand outside the box and to cross neither arc, else
+the stretch is fitted as before. What is added is where there is no blank, and an end at a corner of
+the region's own stays where it is (`planar_subtraction::a_leaning_foot_along_a_trimmed_rim_keeps_it`). Admission reads its stations within the box grown by each of
 `GROWN` in turn until they are alike (#612): the box's sides lie outside the blank, so a change of
 shape only where they cut the region is the box's — the measured handle's hub ring, narrowing
 with the draft, crosses them 48 mm about the wheel's centre. A change in every box is the blank's

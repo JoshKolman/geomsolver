@@ -334,17 +334,17 @@ use std
 component Sq(x: Length) {{
   in std.front {{
     a := point hint((x, 0mm))
-    std.origin distance(x, along: right) a
-    std.origin distance(0mm, along: up) a
+    std.origin distance(x, along: u) a
+    std.origin distance(0mm, along: v) a
     b := point hint((x + 1mm, 0mm))
-    a distance(1mm, along: right) b
-    b level(up) a
+    a distance(1mm, along: u) b
+    b level(v) a
     c := point hint((x + 1mm, 1mm))
     {height}
-    c level(right) b
+    c level(u) b
     e := point hint((x, 1mm))
-    e level(up) c
-    e level(right) a
+    e level(v) c
+    e level(u) a
   }}
 }}
 component G() {{
@@ -356,7 +356,7 @@ g := G()
 ");
     // 240 unknowns, factored whole; 400, past the limit
     for n in [30, 50] {
-        let cs = classes(&doc(n, "b distance(1mm, along: up) c"));
+        let cs = classes(&doc(n, "b distance(1mm, along: v) c"));
         let a = named(&cs, "G").analysis.as_ref().unwrap();
         assert_eq!((a.unknowns, a.rank_here, a.rank), (8 * n, 8 * n, 8 * n), "{n} squares");
         assert!(a.freedoms.is_empty(), "{n} squares: {:?}", a.freedoms);

@@ -28,6 +28,7 @@
 //! through its points posed (`Fold::curve`), each span halved at the fold's own point midway while
 //! the cubic stands off it by more than a quarter of the tolerance — its image on the wall the
 //! points' `(u, s)`.
+use crate::util::fmath::Det;
 use crate::family::{Across,Sheet};
 use crate::geom::{Curve,Uv};
 use crate::jets::{self,Coef,S};
@@ -160,7 +161,7 @@ impl Folding<'_> {
     /// The fold's tangent at `z`, square to `F″`'s gradient, unit, turned along `way`.
     fn tangent(&self,z: Uv,way: Uv) -> Option<Uv> {
         let g = self.gradient(z)?;
-        let l = g[0].hypot(g[1]);
+        let l = g[0].dhypot(g[1]);
         if !(l > 0.) { return None }
         let t = [-g[1]/l,g[0]/l];
         Some(if t[0]*way[0]+t[1]*way[1] < 0. { [-t[0],-t[1]] } else { t })
@@ -255,7 +256,7 @@ impl Folding<'_> {
             let d = [b[0]-a[0],b[1]-a[1]];
             let l = d[0]*d[0]+d[1]*d[1];
             let f = if l > 0. { (((z[0]-a[0])*d[0]+(z[1]-a[1])*d[1])/l).clamp(0.,1.) } else { 0. };
-            (a[0]+d[0]*f-z[0]).hypot(a[1]+d[1]*f-z[1])
+            (a[0]+d[0]*f-z[0]).dhypot(a[1]+d[1]*f-z[1])
         };
         let Some(i) = (0..if fold.closed { n } else { n-1 }).min_by(|&i,&j| away(i).total_cmp(&away(j))) else { return fold };
         if away(i) > FEATURE { return fold }

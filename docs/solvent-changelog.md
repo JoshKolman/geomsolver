@@ -4,12 +4,69 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.398] Swept shapes certified** (#1738). A claim between solids at the drawn pose is certified also
+where one is what a tool sweeps, turned about one axis, slid along one or screwed, or is cut by it. A
+sweep on any other motion, or of a tool that is not itself read, says so after `not certified:`. A
+claim over a motion, `claim … over t in (a, b)`, is sampled as it was. No verdict and no spelling
+changes.
+
+**[0.397] A meshing's `lag` is an angle, and an interval's ends are what the place is** (#61).
+`Q coincident(t == 0deg, lag == 3mm) contact` was read as a lag of 3 degrees, and
+`p coincident(t in (0, 5mm)) l` as up to five lengths of the line. Both are E103 now, as `t == 5mm`
+is ([0.380]), and so is a length for the roll a flank is touched at (`hint(t1: 3mm)`). A plain number
+is what it was.
+
+**[0.395] Which way along is the number's sign** (#76). `along: right`, `left`, `up` and `down`,
+the same four words in `level(…)`, and `sense:` beside an angle's number said a sign a second time:
+`distance(-5, along: left)` ran right, and `angle(-30deg, sense: cw)` turned counter-clockwise. They
+are E040, each naming the statement to write. `distance(d, along: right)` is `distance(d, along: u)`,
+`left` is `distance(-d, along: u)`, `up` and `down` the same along `v`; `level(up)` is `level(v)` and
+`level(right)` is `level(u)`; `angle(30deg, sense: cw)` is `angle(-30deg)`, about an axis too. The
+words are free: `up := axis` may stand in `along: up` and `level(up)`. `side:` of a line stays, a
+distance from one being a magnitude, and so does `sense:` where no number has a sign:
+`arc(sense: cw)`, `perpendicular(sense: cw)`, `l1 angle(l3, l4, sense: cw) l2`.
+`port` and `ellipse` are names as any other, and the seed spellings of 0.6 (`hint at (0, 0)`,
+`at (0, 0)`) are refused as any clause the language has not.
+
+**[0.394] Rounds are taken off: `walls sharp rounds`** (#993). A word of `std.rounds`. The body the
+faces are of, without the rounds listed: the walls either side of each run on until they meet, so the
+corner a round took off its edge is given back and what it filled of a foot is taken away. A body a
+file gives has its round laid at another radius by the two statements it takes, `walls sharp blend`
+and `tip.side round(r: 14mm) tip.nose` over `tip := solid(part)`. What each word means is a set
+written in Solvent, and an exact build is made of it for as many rounds as are taken off one body. A
+wall whose surface stops where its round began, as a file's spline does, is run on along its tangent,
+and that is said every time (N081). A round that goes on into a face not listed, one whose walls do
+not meet, and a second term reading the same faces are refused by name.
+
+**[0.393] What the JSON of a sketch read and never wrote is refused** (#76). Three forms from before
+the ones in use, each refused by name with what is written now:
+
+- `"construction": true` on an entity, which was read as the class: `"class": ["construction"]`. The
+  role `construction` a statement carries, in the `roles` table, is as it was;
+- a `placements` table keyed by a constraint's place in the list: a callout's place is in its
+  constraint, `"place": [t, r]`;
+- a number where a relation's argument is a word, `-1` for a side: `"right"`, and `1` is `"left"`.
+
+No spelling of the language changes.
+
 **[0.392] What a call written in place gives stands still** (#1728). In `some s: p in Station(fold,
 wide: 20mm - 5mm * s, s: s).sec at s` the `s` of `wide:` was read once, where the document's own `s`
 stands, so the taper was not built and nothing said so; so was a line the parameter moves. Both are
 E103, saying to write the law inside `Station` or to name the station, `st := Station(…, s: s)`, and
 sweep `st.sec`, which built what was meant and still does. A traced call that reads the number it
 runs, where the document has another of the name, is refused alike.
+
+**[0.391] A point stated by its coordinates starts there** (#1723). A point nothing seeds, stated by
+both its coordinates in the plane it is drawn in (`p coords(du: 20, dv: 5) P`, `on_u`, `on_v`),
+starts at them. It started where it was made and was moved there by the solve, which could carry a
+hinted point drawn over it to another root: `twist_drill/wheel.sv` with its round at 2.8 mm solved
+with the round's centre on the wrong side of its ends. No spelling changes; a drawing with several
+solutions may come to another of them.
+
+**[0.390] A sweep of a sweep is built exactly** (#1548), where the kernel builds each of the two: the
+tool of the outer is the solid the inner is built as. So the workspace draws it and a body it cuts,
+its volume and size are the solid's, and a STEP file holds it. It was read from its field alone, and a
+STEP file of it was refused. A sweep of a body with a sweep among its terms still is.
 
 **[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
 punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or
@@ -25,6 +82,19 @@ is added.
 line, is the cubic between its two ends, along `u` at the first and `v` at the last, and straight out
 of an end given neither: a chain of one link, which could not be written and was refused ("`l` is
 not one"). In a plane and in space alike. No spelling changes.
+
+**[0.387] What holds of a curve's points may be claimed** (#1669). `claim every q in path: q
+distance(<= 2mm) l` and `claim some q in path: …` ask of the drawing there is what the same
+statement without `claim` ([0.350]) moves it to keep. They were refused (E001, E040). The verdict is
+of the whole curve and no sample of it: the curve and the bound are enclosed over stretches that
+cover it, rounding included. It holds where every stretch keeps the bound; it is refuted by a place
+that breaks it, named with what it measures there and how far past its edge; and it is **not
+proved**, which is no pass, where neither is shown, with the place and the reason. Lines, arcs,
+circles, splines, computed curves and the traces of points held by plain relations are read so. A
+curve that states a rate, an envelope, a free curve and a panel's edge laid flat are not yet, and
+say so. A bound a curve only just keeps holds to the tolerance a stated one is held to. An
+`every` or a `some` written on the line after a claim was taken for one of the claim's, and is read
+by itself now.
 
 **[0.386] `cw(a, b, c)` is written `ccw(b, a, c)`** (#76). The two said one thing: `c` to the right
 of the ray from `a` to `b` is to its left from `b` to `a`. `cw` is refused where it is written, with
@@ -48,6 +118,22 @@ naming some other statement), and drawn at the top level: the last arc's ends sa
 What a declaration builds and the others imply at every pose is no fact too many now. Nor does it
 place anything: a corner left free to run round the circle was hidden by it, and is E108 now. A
 statement that repeats what others written say is E109 as before, and is the one named. (#1688)
+
+**[0.383] A part's file keeps its own unit** (#61). A bare number in a file a document uses was read
+in the document's unit, so a bar drawn 10 wide in millimetres was 10 inches wide in a drawing in
+inches, and the file's own `unit` line said nothing. It is read now in the unit of the file it is
+written in: its `unit` line, the one in its `preview` where that is the only one, else millimetres.
+A number handed across a call is in the caller's. A file of `std` that names no unit takes its
+caller's, as before.
+
+A bare number of a file in another unit is refused where it is taken for a length,
+`distance(2 * dims.bore)` (E103, naming the number and its line): write its unit, `bore := 10mm`. As
+a count, a ratio, a `Scalar` or in a condition it is what it was, and so is any number between files
+of one unit. A document whose files are all of one unit reads as it did; a part that relied on a
+drawing in inches wants a `unit in` line.
+
+An area is refused as a distance (E103) in a set's body and at an interval's high end too,
+`{ q | o distance(<= 3mm * 1mm) q }`, `distance(in: (0mm, 3mm * 1mm))`, as it is in a row.
 
 **[0.382] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
 theorems of `n := 0`: a claim's strict comparison was read as its closed one, `>=` and `<=`. Two

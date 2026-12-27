@@ -20,13 +20,13 @@ use std.motion (turns)
 component Drag(o: point, a: Length, u: Scalar) {
   q := point
   p := point hint((0, 30))
-  q level(up) o
-  o distance(a * u, along: right) q
+  q level(v) o
+  o distance(a * u, along: u) q
   string := line(p, q)
   length(a) string
   rate(p over u) parallel string
   initially {
-    p level(right) o
+    p level(u) o
   }
 }
 
@@ -159,8 +159,8 @@ component Clothoid(start: point, heading: line, A: Length, s: Length) {
 }
 component Plot(o: point, x: line, A: Length, s: Length) {
   q := point hint((1, 1))
-  o distance(s, along: right) q
-  o distance(z, along: up) q
+  o distance(s, along: u) q
+  o distance(z, along: v) q
   z := 1000mm * c.k
   c := Bending(o, x, k: s / A^2, s: s)
 }
@@ -230,8 +230,8 @@ component Chain(start: point, c: Length, v: Length, s: Length) {
   p := point
   q := point
   tl := line(p, q)
-  p distance(c, along: right) q
-  p distance(v + s, along: up) q
+  p distance(c, along: u) q
+  p distance(v + s, along: v) q
   rate(p over s) parallel tl
   rate(p over s) distance(1, along: tl)
   initially {
@@ -542,9 +542,9 @@ use std.motion (turns)
 component Round(o: point, u: Scalar) {
   p := point hint((0, 30))
   o distance(30mm) p
-  rate(p over u) distance(1, along: right)
+  rate(p over u) distance(1, along: u)
   initially {
-    p level(right) o
+    p level(u) o
   }
 }
 
@@ -613,7 +613,7 @@ component Towed(g: path, a: Length, u: Scalar) {
   bar := line(p, q)
   length(a) bar
   rate(p over u) parallel bar
-  initially { p level(right) q }
+  initially { p level(u) q }
 }
 in std.front {
   o := point

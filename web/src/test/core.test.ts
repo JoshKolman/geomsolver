@@ -1035,18 +1035,13 @@ test('a claimed callout takes the dimension rule and then its own', () => {
   styled.dispose();
 });
 
-test('an old export with "construction": true still loads', () => {
-  // JSON is the export format, not the document: the key is read and never written
-  const sk = io.loads(JSON.stringify({
+test('an entity with the old "construction" key is refused by name', () => {
+  assert.throws(() => io.loads(JSON.stringify({
     version: 1,
     points: [{ x: 0, y: 0 }, { x: 10, y: 0 }],
     lines: [{ p1: 0, p2: 1, construction: true }],
     constraints: [],
-  }));
-  assert.deepEqual(sk.lines[0].classes, ['construction']);
-  assert.deepEqual(sk.lines[0].style.dash, [7, 4]);
-  assert.ok(!dumps(sk).includes('"construction":'), 'and is never written back');
-  sk.dispose();
+  })), /`construction`/);
 });
 
 test('describe reads the spec', () => {
@@ -1743,6 +1738,46 @@ test('a least is met, said in the core\'s words, and kept by a drag', () => {
   sk.dispose();
 });
 
+test("a claim of a curve's points comes with its verdict and its place", () => {
+  const head = 'unit mm\nuse std\nin std.front {\n  a := fix((0, 0)) point\n  b := fix((40, 0)) point\n'
+    + '  l := line(a, b)\n}\n';
+  const told = (claim: string) => {
+    const doc = Document.read(`${head}${claim}\n`);
+    assert.ok(solve(doc.sketch).success);
+    const d = diagnose(doc.sketch);
+    assert.equal(d.claimsAlong.length, 1);
+    return { d, c: d.claimsAlong[0] };
+  };
+  const held = told('claim every q in l: q distance(<= 41mm) a');
+  assert.equal(held.c.holds, true);
+  assert.deepEqual(held.d.claimsTheorem, [held.c.constraint]);
+  const broken = told('claim every q in l: q distance(<= 39mm) a');
+  assert.equal(broken.c.holds, false);
+  assert.deepEqual(broken.d.claimsViolated, [broken.c.constraint]);
+  assert.ok(Math.abs(broken.c.past! - 1) < 1e-6 && Math.abs(broken.c.point![0] - 40) < 1e-6);
+});
+
+test('a drag of a least along a curve is met in full where it is let go', async () => {
+  const { readFileSync } = await import('node:fs');
+  const at = new URL('../../../rust/examples/generation/flattest_stride.sv', import.meta.url);
+  const doc = Document.read(readFileSync(at, 'utf8').replace('  fix((0, 0)) axle\n', ''));
+  const sk = doc.sketch;
+  assert.ok(solve(sk).success);
+  const [eps, was] = [() => diagnose(sk).leasts[0], diagnose(sk).leasts[0]];
+  assert.ok(was.told);
+  const axle = doc.map.entities.find((e) => e.name === 'axle')!;
+  const p = sk.points[axle.index];
+  const drag = new PlanDrag(sk, p, p.x.value, p.y.value);
+  const [x, y] = [p.x.value + 3, p.y.value - 2];
+  assert.ok(drag.move(x, y).success);
+  drag.settle();
+  assert.ok(Math.hypot(p.x.value - x, p.y.value - y) < 1e-5);
+  assert.equal(eps().text, was.text);
+  assert.ok(eps().told);
+  drag.settle();                                    // once: a second is nothing
+  sk.dispose();
+});
+
 test('a claim reads as one, and a claimed dimension is drawn as a reference dimension', () => {
   // what the app puts in a constraint row and on a callout comes from the core, so both
   // bindings say the same thing about a claim and neither has a rule of its own
@@ -2000,14 +2035,14 @@ test('two points can be levelled without a line between them', () => {
   drawnInFront(sk, a, b, c);
   a.x.fixed = true;
   a.y.fixed = true;
-  // level along the view's `up`, `a level(up) b`, and along its `right`, `a level(right) c`; the
+  // level along the view's `v`, `a level(v) b`, and along its `u`, `a level(u) c`; the
   // core reads the axis off the view the two are drawn in
-  sk.add(new C.Level(a, b, null, 'up'), new C.Level(a, c, null, 'right'));
+  sk.add(new C.Level(a, b, null, 'v'), new C.Level(a, c, null, 'u'));
   assert.ok(solve(sk).success);
   assert.ok(Math.abs(b.y.value - a.y.value) < 1e-9);
   assert.ok(Math.abs(c.x.value - a.x.value) < 1e-9);
   // and it is the same statement either way round, so a duplicate is caught
-  assert.ok(C.sameConstraint(new C.Level(a, b, null, 'up'), new C.Level(b, a, null, 'up')));
+  assert.ok(C.sameConstraint(new C.Level(a, b, null, 'v'), new C.Level(b, a, null, 'v')));
   sk.dispose();
 });
 

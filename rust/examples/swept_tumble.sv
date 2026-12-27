@@ -20,7 +20,7 @@ in std.front {
   fix((3, 3)) tb
   private taxis := line(ta, tb)
   private tc := point hint((3mm + ring, 2))
-  tc distance(ring, along: right) ta
+  tc distance(ring, along: u) ta
   tc distance(2mm, along: v) std.front
   private section_c := circle(center: tc) hint(r: tube)
   radius(tube) section_c

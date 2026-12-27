@@ -228,7 +228,7 @@ l1 := line(p0, p1) in std.front
 p1 coincident v0
 {}
 ", if plane_first { "v0 perpendicular l1" } else { "l1 perpendicular v0" });
-    for (held, plane_first) in [("p1 level(right) p0", true), ("fix((48, 15)) p1", false)] {
+    for (held, plane_first) in [("p1 level(u) p0", true), ("fix((48, 15)) p1", false)] {
         let e = read(&doc(held, plane_first));
         let mut sk = e.sketch.clone();
         assert!(solve(&mut sk, SolveOpts::default()).success, "{held}");
@@ -794,7 +794,7 @@ fn a_word_with_no_meaning_in_space_is_refused_across_planes() {
     refused_as("a distance(5, along: u) s", "E062", "no meaning in space", "a distance(5, along: u) s");
     // an angle stated as another is a relation of the plane's turns, and has none in space
     refused_as("la angle(la, lb) lb", "E062", "no meaning in space", "la angle(la, lb) lb");
-    refused_as("la angle(60deg, sense: cw) lb", "E040", "unsigned", "sense");
+    refused_as("la angle(-60deg) lb", "E040", "unsigned", "-60deg");
     refused_as("a distance(5, side: left) lb", "E040", "magnitude", "side");
     // an unsigned angle cannot say which way two lines run alike
     refused_as("la angle(0deg) lb", "E040", "parallel", "0deg");

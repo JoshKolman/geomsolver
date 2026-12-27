@@ -20,7 +20,7 @@
 //! * **Branch chosen**: locally determined, and no second root the stated choices admit was found.
 //!   A heuristic, and said to be one: a root not found is not shown absent.
 //! * **Reads the world**, beside any of those: a row that reads its plane's own axes (`horizontal`,
-//!   `level(up)`, `along: u`), a seed in coordinates or by a bearing, a coordinate read (`p.x`) or
+//!   `level(v)`, `along: u`), a seed in coordinates or by a bearing, a coordinate read (`p.x`) or
 //!   a `fix` at coordinates — what would answer differently were its operands turned, found from
 //!   the text and the rows rather than by moving anything.
 //!
@@ -31,6 +31,7 @@
 //! the document's scale rather than the instance's own, and part by part past `NUMERIC_MAX`
 //! free columns (#1056).
 
+use crate::fmath::Det;
 use crate::constraints::{CKind, Constraint, OrdinateForm};
 use crate::json::{self, Json};
 use crate::model::{Chart, EntKind, EntRef, Sketch};
@@ -159,7 +160,7 @@ impl Analysis {
 /// plane, the operands held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reads {
-    /// A row over its plane's own axes: `horizontal`, `level(up)`, `along: u`.
+    /// A row over its plane's own axes: `horizontal`, `level(v)`, `along: u`.
     Axes,
     /// A `fix` holding a point or an axis of its own at coordinates.
     Held,
@@ -573,7 +574,7 @@ fn analyse(
             Some((k, crate::decompose::branch_key_points(k)?, *sk.orientations.get(k)?))
         })
         .collect();
-    a.stated = choices.len() + rows.iter().filter(|c| c.bound.is_some()).count();
+    a.stated = choices.len() + rows.iter().filter(|c| c.bound.is_some() && !c.claim).count();
     if a.rank == a.unknowns && a.unknowns > 0 && a.unknowns <= SEARCHED {
         let admits = |s: &Sketch| crate::solve::bounds_hold(s)
             && choices.iter().all(|&(_, t, v)| {
@@ -697,7 +698,7 @@ fn moving(
     let Some((free, m)) = null else { return Vec::new() };
     let mut weight: BTreeMap<String, f64> = BTreeMap::new();
     for (c, &p) in free.iter().enumerate() {
-        let w: f64 = (0..m.cols).map(|k| m.at(c, k).powi(2)).sum();
+        let w: f64 = (0..m.cols).map(|k| m.at(c, k).dpowi(2)).sum();
         if w <= 1e-6 {
             continue;
         }

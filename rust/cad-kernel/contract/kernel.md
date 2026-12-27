@@ -162,6 +162,21 @@ Booleans, on two threads or one after the other in either order, are the same bi
 Only `util`, the numerical ground, holds a `static` or a thread-local: the context, the meter, the
 warm starts and the parallel map's marks of its own workers.
 
+## Every elementary function is the crate's own, never the platform's
+
+**Gate:** `fmath::the_trigonometric_functions_are_within_two_ulps`,
+`fmath::the_hyperbolic_functions_are_within_three_ulps`; and, that no other is called, no test:
+test.yml's solver job, which runs make platform-math.
+
+`f64::sin` and its kin are the platform's: the C library picks their code by the processor (glibc's
+for one with FMA and one without differ in the last digit of some hundreds of arguments in a
+million), and a wasm build has another's. So a sine, a power, a `hypot` is `util::fmath`'s (`x.dsin()`,
+by the trait `Det`), the same bits everywhere, `powi` too, whose precision Rust leaves open.
+`sqrt`, `mul_add`, `floor` and the four operations are exact by IEEE and stay the language's. The
+gate is clippy's `disallowed-methods` (`rust/clippy.toml`), which reads types: an interval's or a
+jet's own `sin_cos` is not one of them. An enclosure that takes one of these widens it by a part in
+1e12, far past the two units in the last place they are good to.
+
 ## A solid is the same bits on a machine of any number of cores
 
 **Gate:** `any_cores::a_run_of_traced_booleans_is_the_same_on_any_number_of_cores`,
@@ -172,9 +187,8 @@ warm starts and the parallel map's marks of its own workers.
 How many threads there are decides how fast an answer comes, never which: work read ahead because
 there was a core for it is dropped where one thread would not have asked it, its refusal too, and
 shares are joined in the order of the work, not of the threads. No clock is read but to be told. A
-test asks what a machine of `n` cores answers by `util::par::as_if`. The digits of the platform's
-own `sin` and `acos`, where the kernel still calls them, are another matter: the C library picks
-their code by the processor.
+test asks what a machine of `n` cores answers by `util::par::as_if`. (That a sine is the same on any
+processor is the rule above.)
 
 ## Work asked of the cores from a worker of theirs is done on that worker
 

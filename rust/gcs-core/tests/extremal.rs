@@ -40,7 +40,7 @@ fn off(lag: &Lagrangian, sh: &shoot::Shape, y: impl Fn(f64) -> f64) -> f64 {
 fn a_rope_hangs_as_the_catenary() {
     let l = lag("p.y", false);
     for (d, len) in [(100.0, 150.0), (20.0, 150.0)] {
-        let ends = Ends { a: [0.0, 0.0], b: [d, 0.0], len, lines: vec![], turns: None };
+        let ends = Ends { a: [0.0, 0.0], b: [d, 0.0], len, lines: vec![], turns: None, free: false };
         let sh = shoot::solve(&l, &ends, &[], None).expect("a shape");
         let e = off(&l, &sh, catenary(d, len));
         assert!(e < 1e-9, "chord {d}: off the catenary by {e}");
@@ -67,7 +67,7 @@ fn bisect(mut lo: f64, mut hi: f64, f: impl Fn(f64) -> f64) -> f64 {
 #[test]
 fn didos_strip_is_the_circular_arc() {
     let l = lag("(p.x * t.y - p.y * t.x) / 2", true);
-    let ends = Ends { a: [0.0, 0.0], b: [100.0, 0.0], len: 130.0, lines: vec![], turns: None };
+    let ends = Ends { a: [0.0, 0.0], b: [100.0, 0.0], len: 130.0, lines: vec![], turns: None, free: false };
     let sh = shoot::solve(&l, &ends, &[], None).expect("a shape");
     let alpha = bisect(1e-6, std::f64::consts::PI - 1e-9, |a| a.sin() / a - 100.0 / 130.0);
     let r = 65.0 / alpha;
@@ -89,7 +89,7 @@ fn didos_strip_is_the_circular_arc() {
 #[test]
 fn the_arch_is_the_catenary_turned_over() {
     let l = lag("p.y", true);
-    let ends = Ends { a: [0.0, 0.0], b: [100.0, 0.0], len: 150.0, lines: vec![], turns: None };
+    let ends = Ends { a: [0.0, 0.0], b: [100.0, 0.0], len: 150.0, lines: vec![], turns: None, free: false };
     let sh = shoot::solve(&l, &ends, &[], None).expect("a shape");
     let cat = catenary(100.0, 150.0);
     let e = off(&l, &sh, |x| -cat(x));
@@ -112,7 +112,7 @@ fn catenary_through(p: [f64; 2], q: [f64; 2], len: f64) -> impl Fn(f64) -> f64 {
 #[test]
 fn a_peg_makes_a_corner_of_two_catenaries() {
     let l = lag("p.y", false);
-    let ends = Ends { a: [0.0, 0.0], b: [100.0, 0.0], len: 150.0, lines: vec![], turns: None };
+    let ends = Ends { a: [0.0, 0.0], b: [100.0, 0.0], len: 150.0, lines: vec![], turns: None, free: false };
     let peg = [50.0, -40.0];
     let sh = shoot::solve(&l, &ends, &[Stop::Peg(peg)], None).expect("a shape");
     assert!((sh.places[1] - 75.0).abs() < 1e-9, "the peg halves the rope: {}", sh.places[1]);
@@ -143,7 +143,7 @@ fn a_great_circle_is_a_minimum_short_of_the_antipode_and_a_saddle_past_it() {
     let mut verdicts = Vec::new();
     for deg in (10..=70).step_by(5) {
         let sweep = (deg as f64).to_radians();
-        let ends = Ends { a: on(pa), b: on(pa + sweep), len: rho * sweep, lines: vec![], turns: None };
+        let ends = Ends { a: on(pa), b: on(pa + sweep), len: rho * sweep, lines: vec![], turns: None, free: false };
         let next = shoot::solve(&l, &ends, &[], sh.as_ref()).unwrap_or_else(|| panic!("a shape at {deg}°"));
         let e = (0..=100)
             .map(|i| {
@@ -168,7 +168,7 @@ fn a_great_circle_is_a_minimum_short_of_the_antipode_and_a_saddle_past_it() {
 fn the_shapes_derivatives_are_its_differences() {
     let l = lag("p.y", false);
     for pegs in [vec![], vec![Stop::Peg([45.0, -40.0])]] {
-        let ends = Ends { a: [0.0, 0.0], b: [100.0, 5.0], len: 150.0, lines: vec![], turns: None };
+        let ends = Ends { a: [0.0, 0.0], b: [100.0, 5.0], len: 150.0, lines: vec![], turns: None, free: false };
         let sh = shoot::solve(&l, &ends, &pegs, None).expect("a shape");
         for u in [0.13, 0.6] {
             let at = shoot::at(&l, &sh, u, true).unwrap();
@@ -204,7 +204,7 @@ fn the_shapes_derivatives_are_its_differences() {
 #[test]
 fn a_taut_curve_differentiates_as_the_segment() {
     let mut k = Vec::new();
-    extremal::write(&lag("p.y", false), &[], 0, &mut k);
+    extremal::write(&lag("p.y", false), &[], 0, false, &mut k);
     let taut = |b: [f64; 2]| [1.0, 2.0, b[0], b[1], (b[0] - 1.0).hypot(b[1] - 2.0)];
     let (b, u, h) = ([31.0, 42.0], 0.3, 1e-4);
     let f = extremal::kernel_frame(&k, u, &taut(b), 3);
@@ -227,4 +227,122 @@ fn a_taut_curve_differentiates_as_the_segment() {
     }
     assert_eq!(f.val.d2, [0.0, 0.0]);
     assert_eq!((f.val.dx[5], f.val.dy[5]), (0.0, 0.0));
+}
+
+/* -- a length the curve finds (#1792) --------------------------------------------------------- */
+
+/// Ends whose curve's length is its own to find.
+fn found(a: [f64; 2], b: [f64; 2]) -> Ends {
+    Ends { a, b, len: 0.0, lines: vec![], turns: None, free: false }.freed()
+}
+
+const LENS: &str = "2 / (1 + p.x^2 + p.y^2)";
+
+/// **A ray through the centre of the lens is the straight line between its ends**, wherever they
+/// stand on it, and a neighbour's a hair off it the circle it is: the sphere's great circles, a line
+/// among them.  Its length is found with it, though no curve between those ends is shorter.  It is
+/// a minimum short of the antipode (`−p/|p|²`), degenerate at it and a saddle past it, whichever way
+/// the line lies, along an axis too.
+#[test]
+fn a_straight_ray_finds_its_length_and_its_verdict() {
+    let l = lag(LENS, false);
+    for way in [[1.0, 0.0], [0.0, 1.0], [0.8, 0.6], [-0.28, 0.96]] {
+        for (from, to, want) in [
+            (0.0, 1.0, Extremum::Minimum),
+            (0.0, 30.0, Extremum::Minimum),
+            (-0.5, 0.4, Extremum::Minimum),
+            (0.5, 3.0, Extremum::Minimum),
+            (-0.5, 1.9, Extremum::Minimum),
+            (-0.5, 2.0, Extremum::Degenerate),
+            (-0.5, 2.1, Extremum::Saddle),
+            (-1.0, 9.0, Extremum::Saddle),
+        ] {
+            let at = |r: f64| way.map(|w| r * w);
+            let sh = shoot::solve(&l, &found(at(from), at(to)), &[], None)
+                .unwrap_or_else(|| panic!("a ray from {from} to {to} along {way:?}"));
+            assert!((sh.len() - (to - from)).abs() < 1e-12 * (to - from), "{}", sh.len());
+            for i in 0..=100 {
+                let u = i as f64 / 100.0;
+                let z = shoot::position(&l, &sh, u).unwrap();
+                let on = at(from + u * (to - from));
+                let off = (z[0] - on[0]).hypot(z[1] - on[1]);
+                assert!(off < 1e-10 * (to - from), "off the line by {off}");
+            }
+            let got = extremal::verdict(&l, &sh, true, [false; 2]);
+            assert_eq!(got, want, "from {from} to {to} along {way:?}");
+        }
+    }
+    // a hair off the line: the circle through both ends and `a`'s antipode
+    for off in [1e-9, 1e-6, 1e-3, 1e-1] {
+        let (a, b) = ([-0.5, 0.0], [0.5, off]);
+        let sh = shoot::solve(&l, &found(a, b), &[], None).expect("a ray");
+        // `|c|² + 1 = ρ²`: `2c·p = |p|² − 1` at each end, the centre `(0.75, y)`
+        let y = (b[0] * b[0] + b[1] * b[1] - 1.0 - 2.0 * 0.75 * b[0]) / (2.0 * b[1]);
+        let rho = (1.0 + 0.75 * 0.75 + y * y).sqrt();
+        let chord = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let arc = 2.0 * rho * (chord / (2.0 * rho)).asin();
+        assert!((sh.len() - arc).abs() < 1e-11, "{off}: {} against {arc}", sh.len());
+        assert_eq!(extremal::verdict(&l, &sh, true, [false; 2]), Extremum::Minimum);
+    }
+}
+
+/// The length a curve finds is the one at which the curve of that stated length has `H = 0`, and
+/// the two are one curve with one verdict, through a peg as between two ends.
+#[test]
+fn a_found_length_is_where_the_stated_ones_energy_is_stationary() {
+    let l = lag("1 + p.y^2 / 4", false);
+    for stops in [vec![], vec![Stop::Peg([1.0, 1.6])]] {
+        let ends = found([0.0, 1.0], [2.0, 1.5]);
+        let sh = shoot::solve(&l, &ends, &stops, None).expect("a curve");
+        let held = Ends { len: sh.len(), free: false, ..ends.clone() };
+        let same = shoot::solve(&l, &held, &stops, None).expect("the same curve");
+        let h = shoot::at(&l, &same, 1.0, false).unwrap().point.h;
+        assert!(h.abs() < 1e-8, "{stops:?}: H = {h}");
+        for i in 0..=50 {
+            let u = i as f64 / 50.0;
+            let (p, q) = (shoot::position(&l, &sh, u).unwrap(), shoot::position(&l, &same, u).unwrap());
+            assert!((p[0] - q[0]).hypot(p[1] - q[1]) < 1e-8, "{stops:?} at {u}: {p:?} against {q:?}");
+        }
+        let judged = [&sh, &same].map(|s| extremal::verdict(&l, s, true, [false; 2]));
+        assert_eq!(judged[0], judged[1], "{stops:?}");
+    }
+}
+
+/// The derivatives of a curve that finds its length — its state's and its length's over its ends,
+/// the lines it touches and `u` — are its differences, where it is straight as where it bends.
+#[test]
+fn a_found_lengths_derivatives_are_its_differences() {
+    let (lens, slab) = (lag(LENS, false), lag("1 + p.y^2 / 4", false));
+    let line = vec![[-1.0, -0.3, 3.0, -0.2]];
+    for (l, ends, stops) in [
+        (&lens, found([0.0, 0.0], [0.8, 0.6]), vec![]),
+        (&lens, found([-0.5, 0.0], [0.7, 0.0]), vec![]),
+        (&lens, found([-0.5, 0.1], [0.7, 0.6]), vec![]),
+        (&slab, found([0.0, 1.0], [2.0, 1.5]), vec![Stop::Peg([1.0, 1.6])]),
+        (&slab, Ends { lines: line, ..found([0.0, 1.0], [2.0, 1.5]) }, vec![Stop::Slide(0)]),
+    ] {
+        let sh = shoot::solve(l, &ends, &stops, None).expect("a curve");
+        let o = ends.outer();
+        for u in [0.13, 0.62, 1.0] {
+            let at = shoot::at(l, &sh, u, true).unwrap();
+            for c in 0..o.len() {
+                let h = 1e-5;
+                let by = |sign: f64| {
+                    let mut oo = o.clone();
+                    oo[c] += sign * h;
+                    let ends = Ends::of(&oo, ends.lines.len()).freed();
+                    let s = shoot::solve(l, &ends, &stops, Some(&sh)).unwrap();
+                    (shoot::at(l, &s, u, false).unwrap().z, s.len())
+                };
+                let ((p, lp), (m, lm)) = (by(1.0), by(-1.0));
+                let close = |what: &str, got: f64, fd: f64| {
+                    assert!((got - fd).abs() <= 1e-6 * (1.0 + fd.abs()), "{what} / o{c}: {got}, {fd}");
+                };
+                for i in 0..4 {
+                    close("z", at.dz[i * at.stride + 1 + c], (p[i] - m[i]) / (2.0 * h));
+                }
+                close("the length", sh.len_in(c), (lp - lm) / (2.0 * h));
+            }
+        }
+    }
 }

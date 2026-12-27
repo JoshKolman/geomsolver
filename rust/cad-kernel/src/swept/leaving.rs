@@ -23,6 +23,7 @@
 //! wherever `c ≠ 0` and `(a, b)` are coordinates of the fan, though each pair of the three curves,
 //! solved for by themselves, is singular: all three run one way in space, the wall's map being of
 //! rank one on its fold.
+use crate::util::fmath::Det;
 use crate::topo::EdgeCurve;
 use crate::trajectory::{Trajectory,Twist};
 use crate::util::space::{add,distance,dot,normalised,scale,sub};
@@ -141,7 +142,7 @@ impl Leaving {
         let [ax,bx] = by[0]?;
         let [a_s,b_s] = by[1]?;
         let det = ax*b_s-a_s*bx;
-        let size = |p: f64,q: f64| p.hypot(q*span);
+        let size = |p: f64,q: f64| p.dhypot(q*span);
         if !(det.abs()*span > REGULAR*size(ax,a_s)*size(bx,b_s)) || !(c.abs() > 0.) || !c.is_finite() { return None }
         let by = [[b_s/det,-bx/det],[-a_s/det,ax/det]];
         let pose = path.pose(z[1]).ok()?;

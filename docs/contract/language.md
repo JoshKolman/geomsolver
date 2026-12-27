@@ -14,7 +14,13 @@ V-twin is `rust/examples/vtwin/` (shared modules in `components/`). `.svd` shows
 `.sv` the model canvas; `app/program.ts` keeps each file's source across switches; the `file` URL
 parameter keeps the selected file. Every parsed file has an anonymous root; component definitions
 are not instances. A file-level `preview { … }` adds root statements when opened as a model (also
-via `.svd`) and is omitted entirely on `use` (units and params included). Each V-twin part's setup
+via `.svd`) and is omitted entirely on `use` (params included).  **Its `unit` is the file's where
+the file names none outside it** ([0.383], `own_units::file`): a part is the size used that it is
+opened (`a_part_is_the_size_used_that_it_is_opened`); a file with a line of its own is in that,
+and one with neither in millimetres.  **A file of `std` that names no unit has none**: a file of
+definitions that carries no length of its own takes its caller's.  That is kept to `std`: what a
+file of a user's means by a plain number does not turn on who uses it
+(`std_takes_its_callers_unit_where_it_names_none`). Each V-twin part's setup
 is its component's `preview` block (the plate's in `vtwin/components/frame.sv`); only the assembly
 has a top-level `.sv`. Each of the engine's part files (`engine/*.sv` but its table) previews its
 part about the world's origin as `engine.sv` places it, solid included (`tests/engine.rs`).
@@ -37,8 +43,8 @@ module names its own bare.
 `component_id` is program-wide identity (keys `CurveDef`s). `Walk::used_params` qualifies module
 numbers (`module_params` keeps the module's own); groups register under their path.
 
-**Relation words (§9.9, #94):** `a horizontal b := a level(up) b`, `flat(d) l := …`, `a above(d)
-b := b distance(d, along: up) a` at a file's top level (`syntax::WordDef`, `Program::words`,
+**Relation words (§9.9, #94):** `a horizontal b := a level(v) b`, `flat(d) l := …`, `a above(d)
+b := b distance(d, along: v) a` at a file's top level (`syntax::WordDef`, `Program::words`,
 parsed by `parser/definitions.rs`: `word_definition_ahead`, `defined_prefix_ahead` before a call,
 `word_args` keeping labelled texts). The flattener applies a use (`flatten/words.rs`,
 `Walk::apply_word`, over `flatten/apply.rs`, #103): params by label (E004/E040) — but a word of
@@ -84,7 +90,7 @@ no `Constraint` holds one** (#108), so a row met without its source — a grafte
 `constraints::builtin_word` — names twice E001) is asked of
 every definition (`program/words.rs`) and blocks its expansion. A body is one relation or several
 with their declarations (#103); none is defined in a body. `horizontal`/`vertical` between points
-live in `rust/lib/std/place.sv`; the printer writes `level(up)` (`print::ordinate_text`).
+live in `rust/lib/std/place.sv`; the printer writes `level(v)` (`print::ordinate_text`).
 `tests/relation_words.rs` is the gate. E071 is a component defined twice in one file, the document's
 own included (a value twice is E001). `std.front` needs the document's own `use std` — a
 definition's body, its file's ([0.167]). A drawn callout drops a module path
@@ -706,6 +712,12 @@ judged over the compiled structure of those rows (`System::structure`,
   — a lift only where nothing else built is — and a plane's says to build it over axes of its own
   held to what they run along (#819).
 
+  **A line held at one point is said by its two ends, once** (#1800, `program/no_run.rs`): E061, at
+  the statement that reads its direction, or, where only a module's statements do, at the line the
+  document drew. A seed's direction with no length because it was stepped `along:` such a line is
+  that line's fault, and is not said beside it
+  (`loft_examples::a_path_with_a_link_of_no_length_is_said_by_its_points`).
+
   **Two rows of the language's own are counted only where the statements leave open what they
   find** ([0.271], `parts::stands_over`): a placed instance's frame held square (`Chart::square`),
   which `part.std.top aligned std.top` states already, and the third row of a control point of a
@@ -1142,6 +1154,14 @@ before ports 0.9 s to 0.4 s.
   is no one place and starts nothing there. Gates: `guarantees::a_station_faces_the_way_its_curve_runs_in_any_order`,
   `edit_datums::sketching_on_a_splines_loft_end_stays_where_it_is_clicked`,
   `seeds::a_point_stated_on_a_path_starts_there`, `seeds::a_station_on_an_arc_faces_out_from_its_centre`.
+- **A point nothing seeds, stated by both its coordinates, starts there** ([0.391], #1723: `p
+  coords(du: 20, dv: 5) P`, `on_u`, `on_v`, drawn in `P`; `entities::stated_in_frames`, from the
+  rows of `OrdinateForm::CoordU`/`CoordV`), the numbers known, before what is placed on a path is.
+  Scattered, it came to its place in the solve and carried with it what is drawn over it: the drill's
+  wheel, its round 2.8 mm, solved with the round's centre on the other side of its ends, 0.34 mm up
+  where it is hinted at 3.55, and was reported solved. One coordinate, a bound, or a number the
+  drawing finds starts nothing there. Gates: `seeds::a_point_stated_by_its_coordinates_starts_there`,
+  `twist_drill::the_wheels_round_keeps_its_centre_whatever_its_radius`.
 - **Every seed is written in one `hint(…)` clause, and nothing else is** (Solvent §4.3, §6.4): `p :=
   point hint((0, 0))`, `c := circle(center: o) hint(r: 25)`, `point_on_spline(p, s) hint(t:
   0.4)`.  Keys in any order, an omitted coordinate is 0 — an omitted *radius* is computed from the
@@ -1150,7 +1170,7 @@ before ports 0.9 s to 0.4 s.
   thing is made of; the `hint(…)` is where the solve begins.**  §4.3's rule is lexical: *a number
   inside a `hint(…)` is a seed, and every other number is not*.  The four retired spellings (`at (0,
   0)`, `hint at (0, 0)`, a scalar in a constructor arg, and `hint at REF [bearing (…)]`) do **not**
-  parse, and each errors saying where the number belongs.
+  parse, and no message names them ([0.395], #76).
   **A place is two keys of the same clause** (issue #47, item 2): `point b hint(at: orbit, bearing:
   u + f.angle)`, `point p hint(at: pin)`. `hint_body` reads `at:` as a reference (`Hint::place`),
   and the declaration's trailer loop is the one table that takes it, into `Decl::seed_at` (an
@@ -1416,7 +1436,7 @@ before ports 0.9 s to 0.4 s.
 - **`port` is retired** (issue #47, item 1).  Everything an instance makes is reached by its dotted
   name (`five.s[0].p1`).  The **computed point** is `p := point(x: xexpr, y: yexpr)`
   (`Decl::computed`), refused on the sheet by the flattener and compiled to two tapes when traced.
-  The parser keeps the word in `OPENERS` only to refuse it.  Aliasing is untouched: it is argument
+  `port` and `ellipse` are names like any other ([0.395], #76).  Aliasing is untouched: it is argument
   passing (`bind_instance`).
 - **A class stands on a relation and on an instance, and `display: none` hides** (Solvent §13.2).
   `Relation::class` is parsed in both trailing-clause loops (a chain's and a lone relation's, before
@@ -1499,8 +1519,9 @@ before ports 0.9 s to 0.4 s.
   parser, as an unknown property is.  A model's parser refuses `style`, `view`, `section` and
   `dimensions` once each, stepping over the braces (`drawings_own`,
   `style::a_drawings_statement_is_refused_in_a_model`).  `Sketch::style_epoch` is bumped by the
-  one write path (`set_class`, `set_sheet`) so a binding may cache against it.  JSON writes `"class"` and **reads `"construction": true`**
-  and never writes it.
+  one write path (`set_class`, `set_sheet`) so a binding may cache against it.  JSON writes and
+  reads `"class"`; an entity with a `"construction"` key, from before there were classes, is refused
+  by name ([0.393], #76; `style::an_entity_with_the_old_construction_key_is_refused`).
 
 - **A chain is a named traversal** (§6.6; issue #49, item 3). `profile := line -> … -> close`
   records a `NamedChain` beside the usual desugared declarations and constraints. The flattener
