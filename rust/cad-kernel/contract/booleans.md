@@ -744,8 +744,25 @@ plane and a plane) coincide along it"). A crossing past a rim on any other surfa
 plane meets the rim as two edges in one plane meet, and is no rim's for being near one. CADGenBench 238 has an
 edge measured 5 µm off, its end on the shared plane and 0.08 µm short of a wall both solids have, beside a
 corner of its own: drawn onto the rim that end was a second corner there, and the union was refused ("a
-extrusion's pieces do not close"). An edge ending as far *past* such a wall is
-refused still (`loose_edges::a_loose_edge_ending_past_a_shared_wall_is_refused`).
+extrusion's pieces do not close"). An edge ending as far *past* such a wall is the next section's.
+
+## An edge ending past what its own corner stands on crosses it at that corner
+
+**Gate:** `loose_edges::a_loose_edge_ending_past_a_shared_wall_crosses_it_at_its_corner`,
+`loose_edges::a_loose_edge_ending_short_of_a_shared_wall_is_not_drawn_onto_its_rim`.
+
+**Where a loose edge's curve ends off its vertex, that vertex is on the face or the edge it crosses, and the
+crossing is no farther from the curve's end than the end is from the vertex, over the sine the two cross at,
+the crossing is the vertex** (`Arrangement::past_its_end`, #1755). The curve leaves its corner on one side of
+the wall and its end stands on the other, so it comes back over the wall on its way out: the corner again, not
+a second one. The sine is taken down to `LEANING`, as every reach for a loose edge is. It is read for a
+crossing of a face and for a crossing of two edges along one face, of whichever edge the end is; an edge
+ending within a tolerance of its vertices is crossed as it was.
+
+Two slabs sharing a plane and a front wall, the lower's edge in that plane loose and ending 0.08 µm past the
+wall, were refused ("a plane's pieces do not close"): the end's crossing stood beside the corner the wall's
+rim already had there. So was one ending beside its corner along the wall. The rule covers an edge ending
+short of the wall as well; the section before this one's reach stands for a crossing that is no end's.
 
 ## A corner on the same three walls is one corner, though none is one plane of two operands
 

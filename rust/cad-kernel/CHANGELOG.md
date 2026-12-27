@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- Two solids sharing a plane and a wall are joined where an edge a file left
+  loose, in that plane, ends just past the wall or beside its corner. They
+  were refused: "a plane's pieces do not close".
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
