@@ -1,7 +1,8 @@
 # Offsets and local edits
 
 Part of [the kernel's contract](README.md): a solid grown, shrunk, shelled or thickened, faces
-drafted, faces deleted. Read it when you touch `offset`, `draft`, `defeature`. Each rule is a
+drafted, faces deleted, rounds taken out. Read it when you touch `offset`, `draft`, `defeature`,
+`taken_out`. Each rule is a
 heading that states it; its **Gate** names the tests that hold it, by module and name — in this
 crate's `tests/` unless said to be in the solver's suite, which is geomsolver's
 `rust/gcs-core/tests`. An issue number (#n) says where a rule came from; what a case read before the
@@ -11,7 +12,10 @@ rule held is in [history.md](history.md).
 
 **Gate:** `defeature::a_convex_rounds_gap_is_taken_in`,
 `defeature::a_concave_rounds_gap_is_given_up`, `defeature::a_hole_and_a_boss_close_over`,
-`defeature::a_face_nothing_closes_over_is_refused`, `defeature::a_cones_foot_round_closes_to_its_apex`.
+`defeature::a_face_nothing_closes_over_is_refused`, `defeature::a_cones_foot_round_closes_to_its_apex`,
+`defeature::a_shaft_is_not_given_up_with_its_domes`,
+`defeature::a_solid_whose_sides_are_not_told_apart_is_refused`,
+`defeature::a_crown_is_given_up_and_no_more_though_an_edge_is_loose`.
 
 **Faces deleted are a gap their neighbours close** (`brep::defeature::deleted`; brep-bench's `edit/`
 delete cases).  The faces sharing an edge with a deleted face are each run on as a sheet of its own
@@ -27,7 +31,11 @@ no face the solid keeps that is not round them.  The result is the solid's cells
 turned over, so a gap outside it (a round on a convex edge, a hole, a flat) is taken in and one
 inside it (a round in a concave corner, a boss) given up; nothing is classified by shape.  A deleted
 face left between a cell kept and one not closes no gap, and is refused naming it (a box's top: its
-sides run on and never meet). Each sheet's pieces are read as pieces of its first face, and the
+sides run on and never meet). **Every face not asked for is still there, or the edit is refused**: a
+face kept that would go whole is named (a shaft through a flange, its domed ends deleted, is bounded
+by its side and the domes alone, and was given up from inside the flange), and so is a face whose
+two sides the arrangement does not tell apart, inside and out — else the selection is another solid,
+valid, and nothing says so. Each sheet's pieces are read as pieces of its first face, and the
 faces on its exact surface as one (`boolean::selection_by`, the complex left as it was), so the
 selection's healing joins a face to its run-on piece (a top over a round's corner, a side over a
 notch's mouth, a cone over a groove) and the result has the faces it had before the feature; where a
@@ -41,6 +49,34 @@ is a box of twelve edges and eight corners, each corner of three
 `tests/defeature.rs` (a convex round and a concave one, a hole, a boss, a ball's flat, an L-block's
 step, a notch parting a side, a whole cone's foot round, a box's top refused) is the gate, and brep-bench's 47 delete cases its
 corpus.
+
+## Rounds taken out are a hole the faces round them close, and nothing is met with the rounds
+
+**Gate:** `taken_out::a_boxs_rounds_come_out`,
+`taken_out::a_concave_round_and_a_boss_foots_come_out`,
+`taken_out::a_round_between_two_pipes_comes_out`, `taken_out::a_nets_round_comes_out`,
+`taken_out::what_does_not_close_is_refused`,
+`taken_out::a_round_with_something_standing_over_it_is_refused`.
+
+A round is tangent to the faces it lies between, so an arrangement (`defeature::deleted`) meets each
+of those, run on, with the round along a touch, which no meeting reads well. `taken_out::taken_out`
+leaves the faces taken out **out**: the hole is a ring of **sides**, one for each face round it, and
+between two of them a **spoke**, the edge that ran up to the hole, runs on along its two faces'
+meeting. A side closes where its two spokes meet, and one spoke, its neighbours' meeting, goes on
+from there, until two sides are left. The nearest closing goes first; a spoke that came to another
+face sooner does not close; a spoke is met going through a face before one touching it. Two faces
+tangent along their edge are followed where their normals stand level, their points saying nothing of
+where they touch. A hole that is a band is cut across, and a net round it is run on tangentially
+past its edges (`Net::run_past`; a rational one by its homogeneous poles).
+
+**It gives the solid asked for or refuses by name**: beside `Brep::check`, refused are a face's
+boundary that crosses itself (`sound`), a face left no area, faces run on that are the
+rounds again (a neighbour that is the same round covers the hole and changes nothing), and new faces
+standing partly in the solid and partly out of it by more than a fiftieth of the deeper.
+
+**Not closed**: a neighbour that is itself a round kept as a net (a file's), run on as a net, leaves
+the wall it was tangent to within a hundredth of the hole, and there is no meeting to follow. Take
+its whole chain out together, or it is refused ("meet too nearly flat", "do not close").
 
 ## Faces drafted are the wedges they sweep
 
@@ -105,9 +141,9 @@ moved, a cylinder's, a sphere's or a torus's radius grown, a cone stood `h sin �
 axis with its radius there grown by `h cos α` (its radius at the origin less than nothing where the
 origin falls past the moved apex; STEP places it at its apex, `step::cone_written`), a sheet's
 offset (`Surface::Offset`, `S + h N` read exactly over the sheet's own parameters, though it has no
-closed form), a spline swept along a line read as its sheet — and `Surface::offset` makes no such
-promise (a cone's keeps its frame and shifts `v`; an ellipse swept along a line is read over its
-rational spline's parameter, and its face is refused).  So the face moved to `h` is the face on that
+closed form), a spline or an ellipse swept along a line or turned about an axis its profile's
+parallel swept or turned (below) — and `Surface::offset` makes no such promise (a cone's keeps its
+frame and shifts `v`; an ellipse swept along a line is read over its rational spline's parameter).  So the face moved to `h` is the face on that
 surface with its own pcurves (`offset::moved_face`), each edge the edge's curve carried along the
 normal at its foot with its parameter kept (`parallel::Parallel`, a `Curve::Defined`: `q + (P − B)`
 at the foot, so it stands exactly `h` off `q`; its rate by Weingarten's partials; its foot and the
@@ -503,6 +539,59 @@ nothing. Opening the band (shrunk, then grown back) is not built yet: the interp
 leaves a concave crease whose round is swept to its own centre, and the periodic one's offset of a
 net met by a moved edge near its seam is read too roughly to settle.
 
+## A surface swept from a plane profile is moved by moving its profile
+
+**Gate:** `profile_offsets::an_ellipse_extruded_and_cut_aslant_is_grown`,
+`profile_offsets::a_spline_turned_and_cut_aslant_is_grown`,
+`profile_offsets::a_spline_turned_is_grown_and_shrunk`,
+`profile_offsets::a_turned_spline_is_hollowed_open_at_either_end`,
+`profile_offsets::a_turned_spline_with_no_normal_on_its_axis_is_refused`,
+`brep_offset::a_surface_moved_along_its_normal_keeps_its_parameters`.
+
+**A surface swept from a plane profile is moved by moving its profile** (#1030,
+`plane_parallel::PlaneParallel`): the normal of a curve swept along a line, or turned about an axis
+in its plane, lies in the profile's plane, so the surface moved `d` along it is the profile's
+parallel `C + d n`, `n = C' × w / |C'|`, swept or turned the same way, over the same parameters —
+one rule whatever the profile (a spline, rational or not, an ellipse, or a parallel already, whose
+distances add, back to the curve itself at nothing). The parallel is a curve defined by its own
+form, exact, never fitted; its point and rate are enclosed from the profile's first and second
+rates, held span by span (`plane_parallel::turning`), and an edge carried along such a surface's
+normal from the profile's normal over the stretch its box can reach (`parallel::profile_normal`).
+A turned face bounded by its parameter lines is the section between two such parallels and the
+normals at their ends, turned; any other is carried between its moved copies. Refused: where the
+face turns tighter than it is moved (`offset::unfolded`), and where its meridian comes to the axis
+aslant, a point with no normal. A wall whose moved face stops short of an opening is not run on to
+it: the rim's tube holds what is within the distance of the rim, as the distance set asks.
+
+**A curve touching such a surface is read as a run** (`query::Profiled::run`): a rim's tube ends on
+the wall's moved face at a tangent, a double root whose boxes were more than any search may read. A
+run is one meeting: a crossing where the curve stands on opposite sides of the surface either side
+of it, a touch where it does not (`query::settled`).
+
+## A moved corner and edge step from the sheet where its offset is laid
+
+**Gate:** `brep_offset::an_ellipsoid_cut_aslant_is_thickened`,
+`brep_offset::a_foot_is_the_sheets_own_whatever_was_asked_before_it`,
+`brep_offset::a_foot_on_a_sheets_continuation_is_kept_across_the_sheet`.
+
+**A moved corner and edge step from the sheet where its offset is laid** (#1030, `parallel::ground`):
+an offset `S + d N` is read past the sheet's domain on its continuation, so the step from the sheet
+to it, `P(u, v) − B(u, v)`, reads the sheet there too, never held at its edge. An ellipsoid cut
+aslant has its cut's highest point at the end of its net, its foot a conic farther on, and the edge
+moved from it stood six units off its corner in a solid returned as good.
+
+**A foot on a rational sheet is its own before its continuation's** (`geom::offset_jet`): the end
+spans carried on are whole conics that come round again to the points the sheet holds, the normal
+turned over past a pole, so a foot found past the domain gives way to the sheet's own where the two
+are one point, whatever was asked before. Only there: a round carried on past its end may cross the
+sheet elsewhere, whose foot is as near and another place, and the walk along the round keeps the
+round's (3DBenchy's hull with its well's foot rounded 1.3 mm was refused by the other rule).
+
+**A sweep returned with no Boolean after it is held to `Brep::check`** (`offset::sound`): a Boolean
+checks what it returns, so whatever `grown`, `shrunk`, `hollow`, `shelled` and a sheet of several
+pieces build is checked already; a `normal_sweep`, and a sheet thickened as one piece, are checked
+as they are returned, and refused where they fail.
+
 ## A face's sweep along its normal is exact, and a face it cannot carry is refused, never approximated
 
 **Gate:** `brep_offset::a_box_grown_is_steiners_volume_and_sharp_its_moved_faces_box`,
@@ -513,14 +602,15 @@ net met by a moved edge near its seam is read too roughly to settle.
 **A sweep** is exact: a plane's the prism of its loops (an arc's frame turned to the profile's
 normal); a cylinder's, cone's, sphere's or torus's bounded by its own parameter lines the section
 between its meridian and its moved copies, turned through its span (a whole tube's the tube of the
-far radius less the near one's, each cut at the axis).  Past a surface's axis the section stands on
+far radius less the near one's, each cut at the axis); a turned curve's so bounded the section
+between its meridian's parallels.  Past a surface's axis the section stands on
 the far side of it: for a sweep in its own right that part mirrored and turned half a turn on is
 added (a bend thickened past its radius); for an offset's piece it is cut away
 (`Reach::cut_at_axis`), since a point there is nearer the surface on the axis's far side and not
 this face's.  Any other face of those kinds is carried between its moved copies (above), and so is a
-spline sheet's and a spline extrusion's; a surface whose offset keeps no parameters of its own (an
-ellipse swept along a line, its face not bounded by its parameter lines) or is not read (a curve
-turned, a blend, a family's wall, an image) is refused naming the face and a point on it — never
+spline sheet's, and that of a spline or an ellipse swept along a line or turned; a surface whose
+offset over its own parameters is not read (any other curve swept or turned, a blend, a family's
+wall, an image) is refused naming the face and a point on it — never
 approximated.  A known limit of the Booleans, not a rule of offsets: a meeting through a sphere's
 pole is read less exactly than one clear of it (a pole near a corner ball's kept boundary put a
 grown tetrahedron 9e-7 off), so a corner's ball is built with its poles along the corner's mean

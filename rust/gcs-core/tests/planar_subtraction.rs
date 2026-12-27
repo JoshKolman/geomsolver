@@ -316,9 +316,9 @@ component StarOutline(top: plane, s: StarSizes) {{
       next_side tangent(at: p1) fillet
       next_side tangent(at: p2) next_tip_half
       ccw(p1, p2, tip_c)
-      cw(p1, p2, fillet_c)
+      ccw(p2, p1, fillet_c)
       ccw(p3, p4, next.tip_c)
-      cw(p3, p4, fillet_c)
+      ccw(p4, p3, fillet_c)
     }}
     hub distance(s.span / 2 - s.tip_r, along: u) tip_c[0]
     hub level(v) tip_c[0]
@@ -439,9 +439,9 @@ fn the_field_reads_a_drafted_plus() {
 }
 
 /// **A sweep the field cannot read is said at its statement** (#588): a solved document whose
-/// swept tool is a loft with fitted walls — a square twisted as it rises, read by no field — says so
-/// where the sweep is, and what is built on it follows from it.  Every wall of a pyramid is a plane,
-/// and the sweep reads it (#243).
+/// swept tool holds sweeps as deep as the field reads them (three, #1548) says so where the sweep is.
+/// A loft is a tool the field reads, whether every wall is a plane (a pyramid) or fitted (a square
+/// twisted as it rises, #243), and so is a sweep, and a sweep of one.
 #[test]
 fn a_sweep_the_field_cannot_read_is_said_at_its_statement() {
     let flat = "\
@@ -487,10 +487,16 @@ component Twisting(g: line, sec: face, o: point, x: point, s: Scalar) {
     assert!(diags.is_empty(), "{diags:#?}");
     let twisted = flat.replace("std.stations.Apex(base, tip).f", "Twisting(stem, base, std.origin, a1).f");
     assert_ne!(twisted, flat);
-    let (e, diags) = read(&twisted);
+    let (_, diags) = read(&twisted);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let again = |solid: &str,of: &str| format!("{solid} := solid({{ p | some t in (0deg, 40deg): p in {of} at(under: turn) t }})\n");
+    let thrice = format!("{flat}{}{}",again("second","space"),again("third","second"));
+    let (_, diags) = read(&thrice);
+    assert!(diags.is_empty(), "{diags:#?}");
+    let (e, diags) = read(&format!("{thrice}{}",again("fourth","third")));
     let [d] = &diags[..] else { panic!("{diags:#?}") };
-    assert_eq!((d.code, d.at(e.text()).0), (Code::E080, 25), "{d:?}");
-    assert!(d.message.starts_with("`space` sweeps `pyramid`, whose material the field does not read"), "{d:?}");
+    assert_eq!((d.code, d.at(e.text()).0), (Code::E080, (thrice.lines().count() + 1) as _), "{d:?}");
+    assert!(d.message.contains("3 deep at most, and this is 4"), "{d:?}");
 }
 
 /// #613's pinion: 12 teeth of module 0.8, its tooth spaces cut by one tooth of the basic rack (its
@@ -858,4 +864,63 @@ fn a_flanks_prism_meets_the_tip_and_the_chamfers_in_closed_form() {
         .map(|s| s.split_once(",(").unwrap().1.split_once(')').unwrap().0.split(',').count()).max().unwrap();
     assert!(most <= 40, "a curve of {most} poles");
     export::stl(&e.sketch, gear, &exact, None, &say()).unwrap_or_else(|r| panic!("the STL refused at {:?}: {}", r.stage, r.message));
+}
+
+/// A turned hub on the stem, its outline's corners (radius, height) given up the stem from its foot
+/// to its top at 0, rolled a whole period and cut from the wheel.
+fn hubbed(corners: &[[f64; 2]]) -> String {
+    let n = corners.len();
+    let mut s = String::from("in std.front {\n");
+    for (i, [r, z]) in corners.iter().enumerate() {
+        s += &format!("  h{i} := point hint(({r}, {z}))\n  h{i} coords(du: {r}mm, dv: {z}mm) std.front\n");
+    }
+    for i in 0..n { s += &format!("  j{i} := line(h{i}, h{})\n", (i + 1) % n); }
+    s += "}\n";
+    let sides: Vec<String> = (0..n).map(|i| format!("j{i}")).collect();
+    s += &format!("star := solid(std.solids.Revolution(face({}), about: j{}))", sides.join(", "), n - 1);
+    wheel(&s, PERIOD)
+}
+
+/// **A chamfer is cut as it leans, whatever it runs into** (#880): a hub of radius 12 on the stem,
+/// chamfered at its foot or its top, its chamfer running into its straight side with no cap between
+/// them. Over the period it leaves the wheel, at each height, the disc its own radius there clears,
+/// so the wheel is discs and frusta. Split at the tool's caps alone, the slab had its section read
+/// once, at its middle: the hub chamfered at its top was cut straight, 362 mm³ too much.
+#[test]
+fn a_chamfer_that_runs_into_a_straight_side_is_cut_as_it_leans() {
+    let disc = |r: f64, h: f64| PI * r * r * h;
+    let frustum = |a: f64, b: f64, h: f64| PI * h * (a * a + a * b + b * b) / 3.;
+    let foot = vec![[0., -7.], [11., -7.], [12., -5.], [12., 0.], [0., 0.]];
+    let top = vec![[0., -10.], [12., -10.], [12., -4.], [11., -3.], [11., 0.], [0., 0.]];
+    for (what, corners, want) in [("foot", foot, disc(40., 1.) + frustum(39., 38., 2.) + disc(38., 3.)),
+                                  ("top", top, disc(38., 4.) + frustum(38., 39., 1.) + disc(39., 1.))] {
+        let v = cut(&hubbed(&corners), None);
+        assert!((v - want).abs() < 1e-6 * want, "chamfered at its {what}: {v} against {want}");
+    }
+}
+
+/// **A point ending in the wheel reaches it** (#880): the tip is no cap, and the slab from the
+/// wheel's face past it had its section read below the tip, where there is none, and the sweep
+/// refused as reaching the blank nowhere (E0). Its region begins partway up the point, so it is the
+/// drafted slab's shape that is refused.
+#[test]
+fn a_point_ending_in_the_wheel_is_refused_for_its_shape_not_its_reach() {
+    let (e, w) = solved(&hubbed(&[[0., -5.], [12., -3.], [12., 0.], [0., 0.]]));
+    match admit_body(&e.sketch, w, &Options::default()) {
+        Err(Error::Refused(r)) => assert_eq!(r.condition, Condition::Slabs, "{r}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// **A point under a cap is not lost** (#880): a hub whose point ends in the wheel, its tip at −5,
+/// widens to 14 at the cap it steps in from at −3. The slab from the wheel's far face to that cap
+/// had its section read below the tip, where there is none, and was left out: the hub was cut as if
+/// it had no point, 278 mm³ too little. Its region begins partway up the point, so it is refused.
+#[test]
+fn a_point_under_a_cap_is_not_left_out() {
+    let (e, w) = solved(&hubbed(&[[0., -5.], [14., -3.], [11., -3.], [11., 0.], [0., 0.]]));
+    match admit_body(&e.sketch, w, &Options::default()) {
+        Err(Error::Refused(r)) => assert_eq!(r.condition, Condition::Slabs, "{r}"),
+        other => panic!("{other:?}"),
+    }
 }

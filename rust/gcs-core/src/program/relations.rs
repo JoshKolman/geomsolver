@@ -379,6 +379,9 @@ pub(super) fn constrain(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u3
 fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
     // a point a frame carries (#383): its `under:` and `seen_from:` read as the one motion node
     // the carried point's slot names
+    if super::ranging::member(cx, r, st) {
+        return None;
+    }
     if let Some(carried) = carried_motion(cx, r, st) {
         return carried.and_then(|r| settled(cx, &r, st));
     }
@@ -532,6 +535,9 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
     };
     let r = arcs_run_on(cx, r, st);
     let ckind = r.kind;
+    if beside_an_arc(cx, &r.args, st) {
+        return None;
+    }
     // a gauge is applied, not added: it holds parameters or records a root choice, and there
     // is no constraint for the map to know it by.  A claim on one is refused below the way any
     // unclaimable kind is, so it is checked first.
@@ -603,6 +609,9 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
         }
     }
     c.bound = bound.map(|(b, _)| b);
+    if let Some(over) = r.over {
+        c.over = Some(super::solids::stretch(cx, over, st)?);
+    }
     c.class = r.class.clone();
     c.written = written(&r.args, r.kind.spec(), st, cx.doc)
         .or_else(|| called(&r.args, r.kind.spec()));
@@ -1189,6 +1198,16 @@ fn arguments(
             (_, _, Arg::Dim { .. }) if ckind.roll_slot() == Some(i) => &SpecKind::Angle,
             _ => kind,
         };
+        if let Arg::Seed { dim, .. } = a {
+            // a traced curve's `u` may be written `t`, as a spline's is
+            let t = r.written.and_then(|w| w.key_span("t")).filter(|_| *name == "u");
+            let want = crate::constraints::place_dim(sk, ckind, i, &args);
+            let what = if t.is_some() { "t" } else { name };
+            if let Some(Err(m)) = want.map(|w| dim.require(w, what)) {
+                cx.diags.push(Diag::within(Code::E103, t.unwrap_or_else(|| where_(a)), st.id, m));
+                return None;
+            }
+        }
         let read = match (ckind, a) {
             (CKind::CurvePlace, Arg::Dim { text, .. }) => place_number(sk, text),
             _ => to_arg(sk, res, *kind, a),
@@ -1604,8 +1623,12 @@ fn derivative(
 /// The constraint added, its id returned — but a bound a set put on a region solid's probe is a
 /// term of the solid, never a row (§6.21), and an offset a set put on its number (F4) one too.
 fn region_or_row(
-    cx: &mut Elab<'_>, r: &ResolvedRelation<'_>, st: &Stmt, c: Constraint, term_name: String,
+    cx: &mut Elab<'_>, r: &ResolvedRelation<'_>, st: &Stmt, mut c: Constraint, term_name: String,
 ) -> Option<u32> {
+    if let Err(message) = super::ranging::range(cx, &mut c) {
+        cx.diags.push(Diag::on(Code::E040, st, message));
+        return None;
+    }
     let grow = match r.written.and_then(|w| w.grow()) {
         None => None,
         Some((text, span)) => {
@@ -2161,6 +2184,22 @@ pub(super) fn repeated(
     }
 }
 
+/// Whether a relation reads a curve of the sheet between an arc and another edge (0.379), refused:
+/// its weights are the arc's angle's, and no row takes their derivative.
+fn beside_an_arc(cx: &mut Elab<'_>, args: &[Option<Arg>], st: &Stmt) -> bool {
+    let read = args.iter().flatten().find_map(|a| {
+        let Arg::Ref(o) = a else { return None };
+        let e = cx.res.entity(&cx.sk, o)?;
+        (e.kind == EntKind::Spline && cx.sk.splines[e.i()].beside.is_some()).then_some(o.span)
+    });
+    let Some(span) = read else { return false };
+    cx.diags.push(Diag::within(Code::E040, span, st.id, "this is a curve of the sheet between an \
+        arc and another edge, its weights read off the arc's angle, and no relation reads such a \
+        curve yet: state it of the two edges, or of a point on one of the sheet's rails \
+        (`q coincident skin.r0`)".to_string()));
+    true
+}
+
 /// `v`, the argument in slot `i`, with an arc's end named as the model draws the arc: `at: start`
 /// is the point the arc was *written* starting at, as `k.start` is (`resolve::follow`), and an arc
 /// in space a named chain walks from its end is drawn from there (`Sketch::walked_back`), so its
@@ -2258,7 +2297,7 @@ pub(super) fn to_arg(sk: &Sketch, res: &Resolver, kind: SpecKind, a: &Arg) -> Re
             }
         }
         (k, Arg::Num(v)) if k.is_dimension() => CArg::Num(expr::to_arg_units(k, *v)),
-        (SpecKind::Param, Arg::Seed { value, pinned }) => {
+        (SpecKind::Param, Arg::Seed { value, pinned, .. }) => {
             CArg::Seed { value: *value, pinned: *pinned }
         }
         // expansion turns one of these into a `Seed`; one that reaches here was written outside
@@ -2295,6 +2334,7 @@ impl Relation {
             class: &self.class,
             bound: self.form.bound(),
             worded: self.word.is_some(),
+            over: self.over.as_deref(),
         })
     }
 }

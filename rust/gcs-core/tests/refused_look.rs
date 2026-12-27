@@ -162,6 +162,8 @@ fn a_solid_whose_round_is_refused_is_drawn_in_bounded_time() {
     let e = solved(&slotted_bracket(true));
     let i = ent(&e, "bracket.body").i();
     let ahead = e.sketch.field_meshed_ahead(i).expect("the field is to be meshed");
+    // a fill the kernel could not finish is never said to be impossible
+    assert!(!ahead.impossible, "{ahead}");
     let (clock, cpu) = (std::time::Instant::now(), thread_seconds());
     let solid = e.sketch.evaluated_solid(i, ApproximationPolicy::Mesh).expect("drawn from its field");
     // the thread's own time where the system keeps it, so a loaded machine is not read as a slow
@@ -375,4 +377,157 @@ fn a_crease_that_comes_to_nothing_is_not_walked_back() {
         }
     }
     assert!(reached >= 1, "no crease followed to its end");
+}
+
+/// **A part is drawn without the round that is refused** (#961): the slotted bracket's fill, which the
+/// kernel cannot finish, and a pocket's floor rounded wider than its corners, which cannot exist, each
+/// left out and everything else built exactly — the volume that of the same document without the
+/// round.  The drawing's own solid is refused as before, so nothing that measures or exports it reads
+/// the part drawn; and a part whose rounds are all built has nothing to leave out.
+#[test]
+fn a_part_is_drawn_without_the_round_that_is_refused() {
+    let volume = |sk: &gcs_core::model::Sketch, i: usize| {
+        let say = gcs_core::brep::sweep::Say { stage: &|_: &str| {}, mark: &|_| {} };
+        gcs_core::brep::props::volume(&gcs_core::brep::export::exact(sk, i, None, None, &say).expect("built").solid)
+    };
+    let corner = include_str!("../../examples/rounds/corner.sv");
+    let over = corner.replace("\nr := 5mm", "\nr := 6mm");
+    let square = corner.replace("plate.pocket.far round(r: r) plate.pocket", "");
+    assert!(square.len() < corner.len() && over != corner);
+    for (src, bare, name) in [(slotted_bracket(true), slotted_bracket(false), "bracket.body"), (over, square, "plate")] {
+        let (e, bare) = (solved(&src), solved(&bare));
+        let i = ent(&e, name).i();
+        let (without, left) = gcs_core::solid::without::refused(&e.sketch, i).unwrap_or_else(|| panic!("{name}"));
+        assert!(!left.is_empty());
+        let (v, plain) = (volume(&without, i), volume(&bare.sketch, ent(&bare, name).i()));
+        assert!((v - plain).abs() < 1e-9 * plain, "{name}: {v} against {plain}");
+        let say = gcs_core::brep::sweep::Say { stage: &|_: &str| {}, mark: &|_| {} };
+        assert!(gcs_core::brep::export::exact(&e.sketch, i, None, None, &say).is_err(), "{name}");
+    }
+    let e = solved(corner);
+    assert!(gcs_core::solid::without::refused(&e.sketch, ent(&e, "plate").i()).is_none());
+}
+
+/// **The part a host drew without a refused round is only drawn** (#961): where a page builds every
+/// object elsewhere, `Builder::without_refused` builds a refused plate without its round, and once
+/// supplied beside the refusal the solid is drawn and picked as that — while its evaluation, which
+/// a measure, a claim and an export read, is refused in the same words still.  It is taken only of
+/// a solid that is refused, and an edit of the drawing drops it with the refusal.
+#[test]
+fn a_part_without_its_refused_round_is_drawn_and_never_measured() {
+    use gcs_core::brep::export::Builder;
+    let corner = include_str!("../../examples/rounds/corner.sv");
+    let mut e = solved(&corner.replace("\nr := 5mm", "\nr := 6mm"));
+    let i = ent(&e, "plate").i();
+    let mut builder = Builder::without_refused(&e.sketch, i).expect("its round is left out");
+    while !builder.step().expect("the rest is built") {}
+    let display = builder.display().unwrap().clone();
+    e.sketch.supply_objects(true);
+    assert_eq!(e.sketch.object_jobs().iter().map(|j| j.solid).collect::<Vec<_>>(), [i]);
+    assert!(e.sketch.draw_without(i, display.clone()).is_err(), "not refused yet");
+    e.sketch.refuse_object(i, "no such round").unwrap();
+    let mesh = ApproximationPolicy::Mesh;
+    assert!(e.sketch.drawn_solid(i, mesh).is_err(), "nothing to draw yet");
+    e.sketch.draw_without(i, display).unwrap();
+    // drawn: the plate less its pocket square-floored, within what the mesh's chords leave
+    let v = e.sketch.drawn_solid(i, mesh).expect("drawn").volume();
+    let exact = 192000.0 - 10.0 * (2400.0 - 25.0 * (4.0 - std::f64::consts::PI));
+    assert!((v - exact).abs() < 20.0, "{v} against {exact}");
+    assert_eq!(gcs_core::overview::unbuilt(&e.sketch), [(i, "no such round".to_string())]);
+    for policy in [mesh, ApproximationPolicy::Report] {
+        assert_eq!(e.sketch.evaluated_solid(i, policy).err().as_deref(), Some("no such round"));
+    }
+    // the drawing moved on: neither the refusal nor the part drawn is of it
+    let p = e.sketch.params.iter().position(|p| (p.value - 60.0).abs() < 1e-9).expect("the plate's width");
+    let mut x = e.sketch.get_x();
+    x[p] += 1.0;
+    e.sketch.set_x(&x);
+    assert!(e.sketch.drawn_solid(i, mesh).is_err());
+}
+
+/// The post 14 high on an arc of radius 5 closed by three sides, under a lid tilted 20° whose rim is
+/// rounded to the post's own radius: `cli::refused_post`'s, the kernel's refusal.
+const TILTED: &str = "unit mm
+use std
+use std.solids (cut, union, common)
+use std.rounds (round)
+in std.top {
+  o := point
+  fix((0, 0)) o
+  a := point
+  fix((3, -4)) a
+  b := point
+  fix((3, 4)) b
+  side := arc(center: o, start: b, end: a) hint(r: 5)
+  c := point
+  fix((4.5, -2)) c
+  d := point
+  fix((4.5, 2)) d
+  lower := line(a, c)
+  flat := line(c, d)
+  upper := line(d, b)
+}
+post := solid(std.solids.Prism(face(side, lower, flat, upper), from: 0mm, to: 14mm))
+drum := solid(post)
+across := axis hint(dir: (0, 1, 0))
+across parallel std.y
+u := axis hint(dir: (0.94, 0, -0.34))
+u perpendicular across
+u angle(20deg, about: std.y) std.x
+slant := plane(u: u, v: across)
+fix(origin == (0mm, 0mm, 10mm)) slant
+in slant {
+  p := point
+  q := point
+  r := point
+  s := point
+  fix((-20, -20)) p
+  fix((20, -20)) q
+  fix((20, 20)) r
+  fix((-20, 20)) s
+  (pq := line(p, q)) -> (qr := line(q, r)) -> (rs := line(r, s)) -> (sp := line(s, p)) -> close
+}
+lid := solid(std.solids.Prism(face(pq, qr, rs, sp), from: 0mm, to: 30mm))
+lid cut drum
+drum.lid round(r: 5mm) drum.post.side
+";
+
+/// **A meeting that comes back within what cuts it is read there too** (#1731): the lid's plane and
+/// the post's cylinder meet round an ellipse, which leaves the two sides the rim ends on and comes
+/// back within them where the post is cut flat, nearer the axis than the rim is.  A step from a
+/// point by the axis found that stretch or missed it, and the round's `distance(p, crease) <=
+/// distance(p, meeting)` jumped by a quarter: blades of what the round takes stood a hundredth
+/// thick, and once the field was read finely enough to see them nothing meshed.  A body's field
+/// changes no faster than the way gone.
+#[test]
+fn a_meeting_that_comes_back_within_its_cut_is_read_there() {
+    let e = solved(TILTED);
+    let i = ent(&e, "drum").i();
+    let field = MaterialField::read(&e.sketch, i, 1e-10).unwrap();
+    for (x, z) in [(0.65, 9.9), (0.8, 9.9), (0.3, 9.9), (1.5, 10.), (0.65, 10.1), (2.5, 10.)] {
+        let read: Vec<f64> = (-400..=400).map(|k| {
+            let p = [x, 5e-4 * k as f64, z];
+            field.query(p, &mut Query::at(p)).value
+        }).collect();
+        for (k, w) in read.windows(2).enumerate() {
+            assert!((w[1] - w[0]).abs() < 5e-4 * 1.001, "at ({x}, {}, {z}): {} then {}",
+                5e-4 * (k as f64 - 400.), w[0], w[1]);
+        }
+    }
+}
+
+/// And meshed, the same body is a closed surface: it was refused as no manifold, the mesher at work
+/// on blades of the field's own.
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, a body meshed from a field that searches: make test-slow")]
+fn a_meeting_that_comes_back_within_its_cut_leaves_a_body_that_meshes() {
+    let e = solved(TILTED);
+    let i = ent(&e, "drum").i();
+    assert!(e.sketch.field_meshed_ahead(i).is_some());
+    let surface = FieldMesher::new(&e.sketch, i).unwrap().finish().unwrap();
+    let mut edges = std::collections::BTreeMap::new();
+    for t in &surface.triangles {
+        for k in 0..3 { *edges.entry((t[k], t[(k + 1) % 3])).or_insert(0) += 1; }
+    }
+    assert!(edges.iter().all(|(&(a, b), &n)| n == 1 && edges.get(&(b, a)) == Some(&1)), "not closed");
 }

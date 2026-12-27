@@ -184,9 +184,15 @@ pub enum K {
     // how far apart two points are, a number the drawing finds: a length, never less than nothing
     DistanceFound,
     Distance3Found,
+    // a line touching a circle on no side said, in a plane and in space: the start says which
+    TangentLineCircleMagnitude,
+    TangentLineCircle3Magnitude,
+    // the inner control points an arc, and a line beside one, are rational cubics over (0.379)
+    ArcPole,
+    LinePole,
 }
 
-pub const N_KERNELS: usize = 123;
+pub const N_KERNELS: usize = 127;
 
 #[derive(Clone, Copy)]
 pub struct Kernel {
@@ -235,6 +241,8 @@ pub enum KernelKey {
     /// A free curve's length stationary under its energy (`H = 0`, #144), by the energy's first
     /// statement.
     Stationary(u32),
+    /// The rows of a `least` where it is met (#74), by its statement.
+    Least(u32),
     /// A contact with an envelope in space (#283), at its block's widths: `fk` the
     /// `envelope::held::Contact`.
     Envelope { fk: u8, n_par: usize, n_const: usize },
@@ -1005,29 +1013,56 @@ fn radius_jac(n: usize, _v: &[f64], _k: &[f64], j: &mut [f64]) {
 
 /* -- tangency -------------------------------------------------------------- */
 
+/// The signed gap from the line through a,b to c, positive to its left, from
+/// (ax,ay,bx,by,cx,cy,r), and its gradient in those columns (the radius's is nil).
+#[inline]
+fn line_centre_gap(v: &[f64]) -> (f64, [f64; 7]) {
+    let (dx, dy) = (v[2] - v[0], v[3] - v[1]);
+    let (wx, wy) = (v[4] - v[0], v[5] - v[1]);
+    let l = line_len(dx, dy);
+    let c = dx * wy - dy * wx;
+    let dc = [dy - wy, wx - dx, wy, -wx, -dy, dx, 0.0];
+    let dl = [-dx / l, -dy / l, dx / l, dy / l, 0.0, 0.0, 0.0];
+    let mut g = [0.0; 7];
+    ratio_jac(&dc, &dl, l, c, &mut g);
+    (c / l, g)
+}
+
 /// (ax,ay,bx,by,cx,cy,r), K = (side): cross(b-a, c-a)/|b-a| - side*r
 fn tangent_line_circle_res(n: usize, v: &[f64], k: &[f64], r: &mut [f64]) {
     for i in 0..n {
         let o = 7 * i;
-        let (dx, dy) = (v[o + 2] - v[o], v[o + 3] - v[o + 1]);
-        let (wx, wy) = (v[o + 4] - v[o], v[o + 5] - v[o + 1]);
-        let l = line_len(dx, dy);
-        let c = dx * wy - dy * wx;
-        r[i] = c / l - k[i] * v[o + 6];
+        r[i] = line_centre_gap(&v[o..]).0 - k[i] * v[o + 6];
     }
 }
 
 fn tangent_line_circle_jac(n: usize, v: &[f64], k: &[f64], j: &mut [f64]) {
     for i in 0..n {
         let o = 7 * i;
-        let (dx, dy) = (v[o + 2] - v[o], v[o + 3] - v[o + 1]);
-        let (wx, wy) = (v[o + 4] - v[o], v[o + 5] - v[o + 1]);
-        let l = line_len(dx, dy);
-        let c = dx * wy - dy * wx;
-        let dc = [dy - wy, wx - dx, wy, -wx, -dy, dx, 0.0];
-        let dl = [-dx / l, -dy / l, dx / l, dy / l, 0.0, 0.0, 0.0];
-        ratio_jac(&dc, &dl, l, c, &mut j[o..o + 7]);
+        j[o..o + 7].copy_from_slice(&line_centre_gap(&v[o..]).1);
         j[o + 6] = -k[i]; // the radius column is not part of the ratio
+    }
+}
+
+/// (ax,ay,bx,by,cx,cy,r): |gap| - r, the tangency that names no side — the magnitude form, as
+/// `point_line_magnitude` is a distance's: a circle on either side touches, the start says which,
+/// and no negative radius does.
+fn tangent_line_circle_magnitude_res(n: usize, v: &[f64], _k: &[f64], r: &mut [f64]) {
+    for i in 0..n {
+        let o = 7 * i;
+        r[i] = line_centre_gap(&v[o..]).0.abs() - v[o + 6];
+    }
+}
+
+fn tangent_line_circle_magnitude_jac(n: usize, v: &[f64], _k: &[f64], j: &mut [f64]) {
+    for i in 0..n {
+        let o = 7 * i;
+        let (gap, d) = line_centre_gap(&v[o..]);
+        let s = side_of(gap);
+        for (x, d) in j[o..o + 7].iter_mut().zip(d) {
+            *x = s * d;
+        }
+        j[o + 6] = -1.0;
     }
 }
 
@@ -2968,8 +3003,8 @@ pub(crate) trait Num:
     fn scaled(self, k: f64) -> Self {
         self * Self::cst(k)
     }
-    /// Whether it carries derivatives at all: a plain number does not, so what is read over one
-    /// may skip working them out (a traced flank's frame, #326).
+    /// Whether it carries a derivative: a plain number has none, nor has a `Dual` held still, so
+    /// what is read over one may skip working them out (a traced flank's frame, #326).
     fn moves(self) -> bool {
         true
     }
@@ -3000,6 +3035,9 @@ impl<const N: usize> Num for Dual<N> {
             g[k] = (x.v * y.g[k] - y.v * x.g[k]) / q;
         }
         Dual { v: y.v.datan2(x.v), g }
+    }
+    fn moves(self) -> bool {
+        self.g.iter().any(|&g| g != 0.0)
     }
 }
 
@@ -3469,6 +3507,39 @@ fn point_along_arc_rows<T: Row>(v: &[T], k: &[f64]) -> [T; 2] {
     [v[0] - (v[2] + x), v[1] - (v[3] + y)]
 }
 
+/* -- a line and an arc over one basis (#243, [0.379]) -------------------------------------------
+ *
+ * An arc turning `2h` is the rational cubic of weights `1, c/3, c/3, 1`, `c = 1 + 2 cos h`, its
+ * inner control points `κ` radii along the tangents at its ends, `κ = 2 sin h / c`: its rational
+ * quadratic raised a degree, and finite at half a turn, where the quadratic's middle point is not.
+ * A straight run over the same weights has its own at `λ` and `1 − λ` along it, `λ = cos h / c`.
+ * Both run out at `c = 0`, a turn of 240°, and `λ` is behind the line's end past 180°
+ * (`curve::Beside::refusal`). */
+
+/// `κ` and `λ` of the arc whose centre, start and end are `v`'s six columns.
+fn pole_places<T: Row>(v: &[T]) -> [T; 2] {
+    let (sn, cs) = (arc_bearings(v).1 * T::cst(0.5)).sin_cos();
+    let c = T::cst(1.0) + T::cst(2.0) * cs;
+    [T::cst(2.0) * sn / c, cs / c]
+}
+
+/// Columns of `arc_pole`: (p, c, s, e), K = (end) — the control point, then the arc's centre,
+/// start and end: `p − (s + κ (s − c)⊥)`, or with `end` at 1 `p − (e − κ (e − c)⊥)`.  Degree 1.
+fn arc_pole_rows<T: Row>(v: &[T], k: &[f64]) -> [T; 2] {
+    let [far, _] = pole_places(&v[2..8]);
+    let (q, far) = if k[0] != 0.0 { (6, T::cst(0.0) - far) } else { (4, far) };
+    let (x, y) = (v[q] - v[2], v[q + 1] - v[3]);
+    [v[0] - (v[q] - far * y), v[1] - (v[q + 1] + far * x)]
+}
+
+/// Columns of `line_pole`: (p, a, b, c, s, e) — the control point, the line's end it is next to
+/// and its other, then the arc's centre, start and end as drawn in the arc's own plane:
+/// `p − (a + λ (b − a))`.  Degree 1.
+fn line_pole_rows<T: Row>(v: &[T], _k: &[f64]) -> [T; 2] {
+    let [_, far] = pole_places(&v[6..12]);
+    [0, 1].map(|c| v[c] - (v[2 + c] + far * (v[4 + c] - v[2 + c])))
+}
+
 fn point_along_line_2<T: Row>(v: &[T], k: &[f64]) -> [T; 2] {
     point_along_line_rows::<T, 2>(v, k)
 }
@@ -3554,11 +3625,25 @@ fn runs_on_rows<T: Row>(v: &[T], k: &[f64]) -> [T; 1] {
 /// radius from the line, on the side `side` names looking down `n̂` — `tangent_line_circle` in the
 /// round's own plane, wherever the line's ends are drawn.  Degree 1.
 fn tangent_line_circle3_rows<T: Row>(v: &[T], k: &[f64]) -> [T; 3] {
+    let ([a, b], gap) = line_round_gap(v);
+    [a, b, gap - v[9] * T::cst(k[0])]
+}
+
+/// Columns of `tangent_line_circle3_magnitude`: `tangent_line_circle3`'s with no side named, the
+/// centre a radius from the line on whichever side it stands.  Degree 1.
+fn tangent_line_circle3_magnitude_rows<T: Row>(v: &[T], _k: &[f64]) -> [T; 3] {
+    let ([a, b], gap) = line_round_gap(v);
+    [a, b, gap.magnitude() - v[9]]
+}
+
+/// How far each end of the line is off the round's plane, and the signed gap in it from the line to
+/// the round's centre, over `tangent_line_circle3`'s columns.
+fn line_round_gap<T: Row>(v: &[T]) -> ([T; 2], T) {
     let (a, b, c) = (vec3(v, 0), vec3(v, 3), vec3(v, 6));
     let (_, _, n) = frame(vec3(v, 10), vec3(v, 13));
     let d = vsub(b, a);
     let gap = vdot(vcross(d, vsub(c, a)), n) / vlen(d, MIN_LINE_LEN);
-    [vdot(n, vsub(a, c)), vdot(n, vsub(b, c)), gap - v[9] * T::cst(k[0])]
+    ([vdot(n, vsub(a, c)), vdot(n, vsub(b, c))], gap)
 }
 
 /// Columns of `developed_length`: (f, g), the home ruling's ends drawn in the plane a
@@ -4282,6 +4367,10 @@ pub static KERNELS: [Kernel; N_KERNELS] = [
     num_kernel!("runs_on", runs_on_rows, n_res: 1, n_par: 8, degree: 1, n_const: 1),
     Kernel { name: "distance_found", n_res: 1, n_par: 5, degree: 1, n_const: 2, res: distance_found_res, jac: distance_found_jac, const_jac: None, form: Some(Form::Rows(taylor::distance_found::<Jet>, Some(taylor::distance_found::<Ranged>))) },
     Kernel { name: "distance3_found", n_res: 1, n_par: 7, degree: 1, n_const: 2, res: distance3_found_res, jac: distance3_found_jac, const_jac: None, form: num_form!(distance3_found_rows) },
+    Kernel { name: "tangent_line_circle_magnitude", n_res: 1, n_par: 7, degree: 1, n_const: 0, res: tangent_line_circle_magnitude_res, jac: tangent_line_circle_magnitude_jac, const_jac: None, form: Some(Form::Rows(taylor::tangent_line_circle_magnitude::<Jet>, Some(taylor::tangent_line_circle_magnitude::<Ranged>))) },
+    num_kernel!("tangent_line_circle3_magnitude", tangent_line_circle3_magnitude_rows, n_res: 3, n_par: 16, degree: 1, n_const: 0),
+    num_kernel!("arc_pole", arc_pole_rows, n_res: 2, n_par: 8, degree: 1, n_const: 1),
+    num_kernel!("line_pole", line_pole_rows, n_res: 2, n_par: 12, degree: 1, n_const: 0),
 ];
 
 /// One row of a kernel: residual and Jacobian for a single constraint's local values.  The

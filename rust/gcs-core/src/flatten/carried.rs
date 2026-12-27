@@ -156,7 +156,7 @@ fn written(word: &str, fixity: crate::constraints::Fixity, ops: Vec<Ref>, args: 
         along: None,
         used: None,
         space: false,
-        initially: false,
+        over: None, initially: false,
         within: Vec::new(),
         name: None,
     }
@@ -184,7 +184,7 @@ fn frame(st: &Stmt, d: &Decl) -> Vec<Stmt> {
         out.push(stmt(StmtKind::Decl(p)));
         let place = OpArg::Vector {
             key: None,
-            parts: xy.iter().map(|&value| Arg::Seed { value, pinned: true }).collect(),
+            parts: xy.iter().map(|&value| Arg::seed(value, true)).collect(),
             span: at,
         };
         out.push(stmt(StmtKind::Relation(written("fix", Prefix, vec![local(k)], vec![place], at))));

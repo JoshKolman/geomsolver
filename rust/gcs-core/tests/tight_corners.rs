@@ -98,7 +98,7 @@ fn treated(outline: &[[f64; 2]], corners: &[f64], r: f64, flat: bool) -> (f64, f
 fn regions_refused(src: &str) -> Vec<String> {
     let e = solved(src);
     (0..e.sketch.solids.len()).filter_map(|i| match gcs_core::solid::lowering::lowered(&e.sketch, i) {
-        Some(Err(why)) => Some(why),
+        Some(Err(e)) => Some(e.why),
         _ => None,
     }).collect()
 }
@@ -128,7 +128,11 @@ fn the_corner_example_is_its_closed_form() {
     assert_eq!(kinds(&b), [("cylinder", 8), ("plane", 11), ("sphere", 4)].into());
     let under = src.replace("\nr := 5mm", "\nr := 4mm");
     close(props::volume(&exported(&solved(&under), "plate")), tray_volume(&RECT, &[5.0; 4], 4.0, false));
-    let why = refusal(&solved(&src.replace("\nr := 5mm", "\nr := 6mm")), "plate");
+    let over = solved(&src.replace("\nr := 5mm", "\nr := 6mm"));
+    let why = refusal(&over, "plate");
+    // what is drawn of it is of no shape there is (#961)
+    let ahead = over.sketch.field_meshed_ahead(ent(&over, "plate").i()).expect("not built");
+    assert!(ahead.impossible, "{ahead}");
     assert!(why.contains("past `pocket.sw`, of radius 5mm where the round runs and tighter than the ball"), "{why}");
 }
 
@@ -288,7 +292,10 @@ fn a_round_pockets_floor_and_a_round_boss_rounded_to_their_radius() {
     }
     for (r, said) in [(5.0001, "5.0001mm"), (6.0, "6mm")] {
         for boss in [false, true] {
-            let why = refusal(&solved(&round(boss, r)), "plate");
+            let e = solved(&round(boss, r));
+            let why = refusal(&e, "plate");
+            // no ball stands there: no shape there is (#961)
+            assert!(e.sketch.field_meshed_ahead(ent(&e, "plate").i()).expect("not built").impossible, "{why}");
             assert!(why.contains(&format!("its ball, of radius {said}, is wider than the circle it rolls round, of \
                 radius 5mm where the round runs: no ball of that radius stands on the round's side of `hole.rim` at \
                 all")), "{why}");

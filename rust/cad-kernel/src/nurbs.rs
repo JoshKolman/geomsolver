@@ -1334,8 +1334,8 @@ pub(crate) struct NetKept {
     bend_bounds: [crate::util::kept::Kept<f64>;2],
     /// The plane its poles last asked of lay in, by the bar (`Net::plane`).
     plane: crate::util::kept::Held<u64,Option<super::geom::Frame>,2>,
-    /// It run on past each edge along its tangents (`geom::run_on_net`): the sheet a ball rolls on
-    /// past its patch.
+    /// It run on past each edge along its tangents, and round itself where it closes
+    /// (`geom::run_on_kept`): the sheet a ball rolls on past its patch.
     pub(crate) run_on: crate::util::kept::Kept<Option<std::sync::Arc<Net>>>,
     /// The number a thread's last feet on it are kept by (`util::warm`).
     pub(crate) own: crate::util::warm::Own,
@@ -1649,7 +1649,10 @@ impl Net {
     }
     /// Join consecutive polynomial contact bands along v, translating
     /// the second by the returned offset. Give their common rim one
-    /// basis by knot insertion along u. The convex hull property bounds
+    /// basis by knot insertion along u, a knot of `next` a rounding off
+    /// one of `self`'s being that knot (two fits' averages of one set of
+    /// sites, summed apart: both put in, the join had spans of no length).
+    /// The convex hull property bounds
     /// the displacement everywhere by half the greatest pole mismatch.
     pub(crate) fn joined_v(&self,next: &Net,tol: f64) -> Option<(Net,f64)> {
         if self.du != next.du || self.dv != next.dv || self.domain()[0] != next.domain()[0] ||
@@ -1666,7 +1669,11 @@ impl Net {
             }
             (knots,poles)
         };
-        let ((u,mut poles),(other,rows)) = (refine(self,next),refine(next,self));
+        let hair = part::ROUNDED*self.domain()[0].iter().fold(0f64,|m,x| m.max(x.abs()));
+        let mut on = next.clone();
+        for k in &mut on.uknots { if let Some(&t) = self.uknots.iter().find(|&&t| (t-*k).abs() <= hair) { *k = t } }
+        on.forget();
+        let ((u,mut poles),(other,rows)) = (refine(self,&on),refine(&on,self));
         if u != other { return None }
         for (row,tail) in poles.iter_mut().zip(rows) {
             let p = row.last_mut()?;
@@ -1771,6 +1778,44 @@ impl Net {
         }
         debug_assert_eq!(net.uknots.len(),net.poles.len()+p+1,"{n}");
         Some(net)
+    }
+    /// `run_on`, a rational net's too: its homogeneous poles carried on along their rate across the
+    /// edge, each line across a straight one in space and tangent to the sheet, over the old domain the
+    /// same surface. Where a weight falls that way it is carried on only until it has lost four fifths
+    /// of itself, so the span may be shorter than `by`. None for a net not clamped at that edge.
+    pub(crate) fn run_past(&self,k: usize,high: bool,by: f64) -> Option<Net> {
+        let Some(w) = &self.weights else { return self.run_on(k,high,by) };
+        if k == 1 {
+            fn turned<T: Copy>(r: &[Vec<T>]) -> Vec<Vec<T>> { (0..r[0].len()).map(|j| r.iter().map(|r| r[j]).collect()).collect() }
+            let back = |n: &Net| Net::of(n.dv,n.du,n.vknots.clone(),n.uknots.clone(),turned(&n.poles),n.weights.as_ref().map(|w| turned(w)));
+            return back(self).run_past(0,high,by).map(|n| back(&n))
+        }
+        let (p,n) = (self.du,self.poles.len());
+        let [a,z] = self.domain()[0];
+        let end = if high { z } else { a };
+        if p == 0 || !(by > 0.) || self.uknots.iter().filter(|&&t| t == end).count() < p+1 { return None }
+        // the edge's row of homogeneous poles and their rate outward, from the row next it
+        let (e,i) = if high { (n-1,n-2) } else { (0,1) };
+        let span = if high { self.uknots[n]-self.uknots[n-1] } else { self.uknots[p+1]-self.uknots[p] };
+        if !(span > 0.) { return None }
+        let row = |r: usize| -> Vec<[f64;4]> { (0..self.poles[r].len()).map(|j| { let (q,w) = (self.poles[r][j],w[r][j]); [q[0]*w,q[1]*w,q[2]*w,w] }).collect() };
+        let (last,next) = (row(e),row(i));
+        let rate: Vec<[f64;4]> = last.iter().zip(&next).map(|(l,m)| std::array::from_fn(|c| (l[c]-m[c])*p as f64/span)).collect();
+        let by = last.iter().zip(&rate).filter(|(_,r)| r[3] < 0.).map(|(l,r)| 0.8*l[3]/-r[3]).fold(by,f64::min);
+        let step = |s: f64| -> (Vec<V>,Vec<f64>) {
+            last.iter().zip(&rate).map(|(l,r)| { let h: [f64;4] = std::array::from_fn(|c| l[c]+s*r[c]); ([h[0]/h[3],h[1]/h[3],h[2]/h[3]],h[3]) }).unzip()
+        };
+        let more: Vec<(Vec<V>,Vec<f64>)> = (1..=p).map(|i| step(by*i as f64/p as f64)).collect();
+        let (mut knots,mut poles,mut weights) = (self.uknots.clone(),self.poles.clone(),w.clone());
+        if high {
+            knots.pop();
+            knots.extend(std::iter::repeat_n(z+by,p+1));
+            for (q,w) in more { poles.push(q); weights.push(w); }
+        } else {
+            knots.splice(0..1,std::iter::repeat_n(a-by,p+1));
+            for (q,w) in more { poles.insert(0,q); weights.insert(0,w); }
+        }
+        Some(Net::of(p,self.dv,knots,self.vknots.clone(),poles,Some(weights)))
     }
     /// The poles whose basis reaches `[u0, u1] × [v0, v1]` (clamped into the domain): their hull
     /// holds the surface there.
@@ -2312,7 +2357,13 @@ fn span_index(b: &BSpline) -> &SpanIndex {
 /// points (`blossom`: the hull its surface lies in, close about it, where the net's own poles reach
 /// over five spans each way), in a bounding-volume hierarchy a ray is read through (`general`), a
 /// point is placed near (`Located::solid_place`) and a foot is sought in (`geom::net_inverse`).
-pub(crate) struct NetIndex { pub spans: Vec<[[f64;2];2]>,pub boxes: Vec<crate::util::bvh::Bounds<3>>,pub tree: crate::util::bvh::Bvh<3> }
+/// `ways`: each way's spans, the knot each starts at and its Bézier points' weights over the poles
+/// reaching it (`blossom_weights`), the span of the `i`th of u and the `j`th of v the
+/// `i · ways[1].len() + j`th of `spans`.
+pub(crate) struct NetIndex {
+    pub spans: Vec<[[f64;2];2]>,pub boxes: Vec<crate::util::bvh::Bounds<3>>,pub tree: crate::util::bvh::Bvh<3>,
+    pub ways: [Vec<(usize,Vec<Vec<f64>>)>;2],
+}
 
 /// **The index of `net`'s spans**, built once for the net and kept in it (`NetKept`). A net asked
 /// for on several threads at once is indexed once, the others waiting for it: an edge's crossings
@@ -2382,7 +2433,8 @@ fn indexed(net: &crate::nurbs::Net) -> NetIndex {
     let out: Vec<[[f64;2];2]> = us.iter().flat_map(|&(su,_)| vs.iter().map(move |&(sv,_)| [su,sv])).collect();
     let bounds: Vec<crate::util::bvh::Bounds<3>> = boxed.into_iter().flatten().collect();
     let tree = crate::util::bvh::Bvh::new(bounds.iter().copied());
-    NetIndex {spans:out,tree,boxes:bounds}
+    let kept = |spans: &[([f64;2],usize)],w: Vec<Vec<Vec<f64>>>| spans.iter().map(|s| s.1).zip(w).collect();
+    NetIndex {spans:out,tree,boxes:bounds,ways:[kept(&us,wu),kept(&vs,wv)]}
 }
 
 /// `f(0), …, f(n − 1)` in order, read on every core where `apart` — whether or not the caller is one

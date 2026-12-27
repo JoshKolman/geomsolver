@@ -299,6 +299,12 @@ impl BSpline {
     }
 }
 
+/// Whether more than `WIDE + 1` of the spans `first ..= last` are not empty: a knot repeated leaves
+/// empty spans between.
+fn many(knots: &[f64],first: usize,last: usize) -> bool {
+    last-first > WIDE && (first..=last).filter(|&s| knots[s] < knots[s+1]).nth(WIDE+1).is_some()
+}
+
 /// Recent position and derivative hulls of one net. The inclusive pole rectangle and
 /// both clamping flags determine every input to `hulled` on this net. In particular, the
 /// parameter endpoints *within* a span do not enter the calculation.
@@ -325,9 +331,11 @@ impl Net {
         let (vfirst,vlast) = (span(self.dv,&self.vknots,nv,vclamp(v[0]))-self.dv,span(self.dv,&self.vknots,nv,vclamp(v[1])));
         // a box over many spans either way, of a net not rational: the hull of its poles, and of
         // its difference nets' (`hulled`), which hold its point and partials there as de Boor's
-        // steps would, at a fraction of the cost
+        // steps would, at a fraction of the cost. The spans are counted, never the knots between:
+        // a quintic wall's knots stand five times over, and counted by them a box a hair wide
+        // across one was held by the hull of both its patches, which no halving narrows (#1633)
         let past = (u[0] < self.uknots[self.du] || u[1] > self.uknots[nu],v[0] < self.vknots[self.dv] || v[1] > self.vknots[nv]);
-        if self.weights.is_none() && (last-first > self.du+WIDE || vlast-vfirst > self.dv+WIDE) {
+        if self.weights.is_none() && (many(&self.uknots,first+self.du,last) || many(&self.vknots,vfirst+self.dv,vlast)) {
             let rect = [[first,last],[vfirst,vlast]];
             let scan = || self.hulled(rect[0],rect[1],past.0,past.1);
             // Skip short scans. Keep the largest rectangles separately so subdivision into
@@ -1367,6 +1375,61 @@ impl Enclosed<2> for Surface {
     }
 }
 
+/// **A curve's second rate over a stretch it is smooth on**, `e` what `enclose` reads there: a line's
+/// nought, a conic's and a spline's in closed form, any other's by its series (`jets::curve`) where
+/// it has one.
+pub(crate) fn curve_second(c: &Curve,t: [f64;2],e: &Patch<1>) -> Option<I3> {
+    match c {
+        Curve::Line {..} => Some(c3([0.;3])),
+        Curve::Circle(f,_) | Curve::Ellipse(f,..) => Some(sub3(c3(f.o),e.at)),
+        Curve::BSpline(b) => b.acceleration(t,e.at,e.d[0]),
+        Curve::Affine(_) | Curve::Traced(_) | Curve::Defined(_) => {
+            let x = crate::jets::curve::<Iv>(c,crate::jets::J::var(0,iv(t)))?;
+            Some(x.map(|x| x.c[4].times(2.)))
+        }
+    }
+}
+
+/// **A surface's second partials `[S_uu, S_uv, S_vv]` over a box it is smooth on**, enclosed: in
+/// closed form where its point is a curve's carried — the quadrics, the torus, an extrusion, a
+/// revolution, a blend — any other's by its series (`jets::surface`), a dozen times the work;
+/// `None` where it has neither.
+pub(crate) fn surface_second(s: &Surface,[u,v]: [[f64;2];2]) -> Option<[I3;3]> {
+    let zero = Iv::point(0.);
+    // `(q₀, q₁, q₂)` in the frame turned by `u`: its rates by `u` the quarter turns of it
+    let turned = |f: &Frame,(q,d,dd): (I3,I3,I3)| {
+        let (sn,cs) = iv(u).sin_cos();
+        let turn = |q: I3| [q[0]*cs-q[1]*sn,q[0]*sn+q[1]*cs,q[2]];
+        let (r,rd) = (turn(q),turn(d));
+        [frame_dir(f,[-r[0],-r[1],zero]),frame_dir(f,[-rd[1],rd[0],zero]),frame_dir(f,turn(dd))]
+    };
+    match s {
+        Surface::Cone(f,r,a) => {
+            use crate::util::fmath::Det;
+            let sa = Iv::point(a.dsin());
+            Some(turned(f,([Iv::point(*r)+iv(v)*sa,zero,zero],[sa,zero,zero],[zero;3])))
+        }
+        Surface::Torus(f,big,r) => {
+            let (sv,cv) = iv(v).sin_cos();
+            let r = Iv::point(*r);
+            Some(turned(f,([Iv::point(*big)+r*cv,zero,zero],[-(r*sv),zero,zero],[-(r*cv),zero,-(r*sv)])))
+        }
+        Surface::Extrusion(_,c) => Some([curve_second(c,u,&c.enclose([u]))?,[zero;3],[zero;3]]),
+        Surface::Revolution(f,c) => {
+            let e = c.enclose([v]);
+            let dd = curve_second(c,v,&e)?;
+            Some(turned(f,(frame_local(f,e.at),frame_dir_local(f,e.d[0]),frame_dir_local(f,dd))))
+        }
+        Surface::BSpline(_,n) => n.second_partials(u,v,&n.enclose([u,v])),
+        Surface::Defined(_,d) if d.of::<Blend>().is_some() => d.of::<Blend>().unwrap().second_over([u,v]),
+        _ => {
+            use crate::jets::J;
+            let x = crate::jets::surface::<Iv>(s,J::var(0,iv(u)),J::var(1,iv(v)))?;
+            Some([(4,2.),(5,1.),(7,2.)].map(|(i,k)| x.map(|x| x.c[i].times(k))))
+        }
+    }
+}
+
 /// **A tube about a conic over a box** (`Surface::Tube`): the conic `(a cos u, b sin u)` on the
 /// frame `h`, the tube's plane's normal `σ z` (`σ` ±1), its normal in the plane `σ (b cos u, a sin
 /// u) / L` with `L = √(a² sin² u + b² cos² u)` the conic's speed, and that normal's rate by the
@@ -1520,6 +1583,68 @@ impl Enclosed<2> for Blend {
     }
 }
 
+impl Blend {
+    /// `S_uu`, `S_uv`, `S_vv` over a box, enclosed: the sections' point `P = (1 − v) A + v B` carried,
+    /// `ω` the carry's turn and `c` its centre — `carry_v(P_uu)`, `carry_v(P_uv) + ω × carry_v(P_u)`
+    /// and `2 ω × carry_v(P_v) + ω × (ω × (S − c))` (`P_vv` nought, the advance even).
+    fn second_over(&self,[u,v]: [[f64;2];2]) -> Option<[I3;3]> {
+        let (uv,vv,one) = (iv(u),iv(v),Iv::point(1.));
+        let edge = |c: &Curve,t: [f64;2]| -> Option<(Patch<1>,I3,Iv)> {
+            let dt = Iv::point(t[1])-Iv::point(t[0]);
+            let over = (Iv::point(t[0])+uv*dt).bounds()?;
+            let e = c.enclose([over]);
+            Some((e,curve_second(c,over,&e)?,dt))
+        };
+        let ((a,aa,da),(b,bb,db)) = (edge(&self.a,self.ta)?,edge(&self.b,self.tb)?);
+        let puu = add3(scale3(aa,da*da*(one-vv)),scale3(bb,db*db*vv));
+        let pu = add3(scale3(a.d[0],da*(one-vv)),scale3(b.d[0],db*vv));
+        let puv = sub3(scale3(b.d[0],db),scale3(a.d[0],da));
+        let pv = sub3(b.at,a.at);
+        let carried = Carried::new(&self.carry,vv);
+        let Carry::Screw {center,axis,angle,..} = self.carry else { return Some([puu,puv,c3([0.;3])]) };
+        let turn = |d: I3| scale3(cross3(c3(axis),d),Iv::point(angle));
+        let about = turn(carried.dir(add3(a.at,sub3(scale3(pv,vv),c3(center)))));
+        Some([carried.dir(puu),add3(carried.dir(puv),turn(carried.dir(pu))),add3(scale3(turn(carried.dir(pv)),Iv::point(2.)),turn(about))])
+    }
+
+    /// **Its second partials `S_uu`, `S_uv`, `S_vv` over a box**, where its edges are lines, circles or
+    /// a spline's one span: with `p` the point between the edges and `ω` the carry's turn a unit of
+    /// `v`, `C p_uu`, `C p_uv + ω × C p_u` and `2 ω × C p_v + ω × (ω × (S − o))`.
+    pub(crate) fn second_partials(&self,[u,v]: [[f64;2];2]) -> Option<[I3;3]> {
+        let (uv,vv) = (iv(u),iv(v));
+        // each edge's point, rate and rate's rate a unit of `u`
+        let edge = |c: &Curve,t: [f64;2]| -> Option<[I3;3]> {
+            let (t0,dt) = (Iv::point(t[0]),Iv::point(t[1])-Iv::point(t[0]));
+            let over = (t0+uv*dt).bounds()?;
+            let e = c.enclose([over]);
+            let second = match c {
+                Curve::Line {..} => [Iv::point(0.);3],
+                Curve::Circle(f,_) => sub3(c3(f.o),e.at),
+                Curve::BSpline(b) if b.knots.partition_point(|&k| k <= over[0]) == b.knots.partition_point(|&k| k < over[1]) =>
+                    b.acceleration(over,e.at,e.d[0])?,
+                _ => return None,
+            };
+            e.proved.then_some([e.at,scale3(e.d[0],dt),scale3(second,dt.square())])
+        };
+        let ([a,au,auu],[b,bu,buu]) = (edge(&self.a,self.ta)?,edge(&self.b,self.tb)?);
+        let one = Iv::point(1.);
+        let mix = |a: I3,b: I3| add3(scale3(a,one-vv),scale3(b,vv));
+        let carried = Carried::new(&self.carry,vv);
+        let (puu,puv) = (carried.dir(mix(auu,buu)),carried.dir(sub3(bu,au)));
+        let (pu,pv) = (carried.dir(mix(au,bu)),carried.dir(sub3(b,a)));
+        let out = match self.carry {
+            Carry::Line {..} => [puu,puv,[Iv::point(0.);3]],
+            Carry::Screw {center,axis,angle,..} => {
+                let turned = |x: I3| scale3(cross3(c3(axis),x),Iv::point(angle));
+                // (the arm from the axis: the point turned, its rise along the axis turning nothing)
+                let arm = carried.dir(sub3(mix(a,b),c3(center)));
+                [puu,add3(puv,turned(pu)),add3(scale3(turned(pv),Iv::point(2.)),turned(turned(arm)))]
+            }
+        };
+        out.iter().flatten().all(|x| x.0.is_some()).then_some(out)
+    }
+}
+
 /// Interval data for one piece of a ruled sheet, independent of the
 /// ruling fraction. Only the last affine step depends on u. Keep the
 /// station interval, its derivatives and its centre together so a hit
@@ -1633,6 +1758,44 @@ impl crate::family::Sheet {
             out = Some(match out { None => p,Some(h) => h.hull(p) });
         }
         out.unwrap_or(Patch::ANY)
+    }
+}
+
+impl crate::family::Sheet {
+    /// **Its second partials `S_uu`, `S_us`, `S_ss` over a box within one piece of its stations**,
+    /// where its edge is a line or a round: the piece's polynomials' second rates by Horner's rule,
+    /// and the edge's form differenced with them. `None` over a joint, or for any other edge.
+    pub(crate) fn second_partials(&self,[u,s]: [[f64;2];2]) -> Option<[I3;3]> {
+        use crate::family::Run;
+        let j = self.stations.spans.iter().position(|sp| sp[0] <= s[0] && s[1] <= sp[1])?;
+        if !matches!(self.run,Run::Line | Run::Round) { return None }
+        let sp = self.stations.spans[j];
+        let (mid,half) = (Iv::point(0.5)*(Iv::point(sp[0])+Iv::point(sp[1])),Iv::point(0.5)*(Iv::point(sp[1])-Iv::point(sp[0])));
+        let t = (iv(s)-mid)/half;
+        // each number, its rate and its rate's
+        let read = |order: usize,scale: Iv| -> Vec<Iv> { self.coefficients(j).iter().map(|a| {
+            let fall = |k: usize| (0..order).map(|i| (k-i) as f64).product::<f64>();
+            (order..6).rev().fold(Iv::point(0.),|acc,k| acc*t+a[k].times(fall(k)))/scale
+        }).collect() };
+        let (n,dn,ddn) = (read(0,Iv::point(1.)),read(1,half),read(2,half*half));
+        let v3 = |n: &[Iv],i: usize| -> I3 { [n[i],n[i+1],n[i+2]] };
+        let (u,nought) = (iv(u),[Iv::point(0.);3]);
+        let out = if matches!(self.run,Run::Line) {
+            let (da,db,dda,ddb) = (v3(&dn,0),v3(&dn,3),v3(&ddn,0),v3(&ddn,3));
+            [nought,sub3(db,da),add3(dda,scale3(sub3(ddb,dda),u))]
+        } else {
+            let (w,dw,ddw) = (n[9],dn[9],ddn[9]);
+            let (sn,cs) = (u*w).sin_cos();
+            // the radius vectors read along the round and square to it, as they stand and as they move
+            let radial = |n: &[Iv]| add3(scale3(v3(n,3),cs),scale3(v3(n,6),sn));
+            let along = |n: &[Iv]| add3(scale3(v3(n,3),-sn),scale3(v3(n,6),cs));
+            let turned = u*dw;
+            [scale3(radial(&n),-w.square()),
+             add3(scale3(along(&n),dw),scale3(sub3(along(&dn),scale3(radial(&n),turned)),w)),
+             add3(add3(v3(&ddn,0),radial(&ddn)),add3(scale3(along(&dn),turned.times(2.)),
+                sub3(scale3(along(&n),u*ddw),scale3(radial(&n),turned.square()))))]
+        };
+        out.iter().flatten().all(|x| x.0.is_some()).then_some(out)
     }
 }
 

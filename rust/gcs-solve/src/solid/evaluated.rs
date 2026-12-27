@@ -111,13 +111,18 @@ pub struct Unbuilt {
     pub from: DrawnFrom,
     pub why: String,
     pub more: usize,
+    /// Whether `why` shows that no such shape exists (`lowering::Refusal`): what is drawn is then of
+    /// no shape there is, where else it is a look at one the core could not finish (#961).
+    pub impossible: bool,
 }
 
 impl Unbuilt {
-    /// The first of `reasons` and how many follow it; `None` where there is none to give.
-    fn of(from: DrawnFrom, reasons: Vec<String>) -> Option<Unbuilt> {
+    /// The first of `reasons` that shows no such shape exists, else the first, and how many others
+    /// there are; `None` where there is none to give.
+    fn of(from: DrawnFrom, mut reasons: Vec<super::lowering::Refusal>) -> Option<Unbuilt> {
         let more = reasons.len().checked_sub(1)?;
-        Some(Unbuilt { from, why: reasons.into_iter().next()?, more })
+        let said = reasons.swap_remove(reasons.iter().position(|r| r.impossible).unwrap_or(0));
+        Some(Unbuilt { from, why: said.why, more, impossible: said.impossible })
     }
 }
 
@@ -183,6 +188,8 @@ struct Shape {
     /// An exact solid's B-rep, and the B-rep face each facet is of: where a traced silhouette's
     /// points are put back on their surface.
     exact: Option<(std::rc::Rc<super::Exact>, Vec<u32>)>,
+    /// Each face's path and exact area, of a B-rep's mesh supplied without the B-rep.
+    areas: Vec<(String, f64)>,
     edges: OnceCell<Vec<Edge>>,
     mesh: OnceCell<mesh::Mesh>,
     ray_indices: OnceCell<Vec<RayIndex>>,
@@ -265,6 +272,7 @@ impl Shape {
             surface: self.surface,
             corner_normals: self.corner_normals.clone(),
             exact: self.exact.as_ref().map(|(x, of)| (std::rc::Rc::new(x.renamed(re)), of.clone())),
+            areas: self.areas.iter().map(|(f, a)| (re.name(f), *a)).collect(),
             unbuilt: self.unbuilt.clone(),
             inked: self.inked.clone(),
             edges: kept(self.edges.get().map(|e| e.iter()
@@ -364,7 +372,7 @@ impl EvaluatedSolid {
             }
         };
         let why = why.filter(|_| !super::sheet::is_band(sk, si))
-            .map(|why| Unbuilt { from: DrawnFrom::Facets, why, more: 0 });
+            .map(|why| Unbuilt { from: DrawnFrom::Facets, why, more: 0, impossible: false });
         let origin = WorldPoint(frame_origin(sk, si, unit));
         let csg = resolve_at(sk, si, unit, origin.0);
         let mut terms = vec![&csg.term];
@@ -444,6 +452,7 @@ impl EvaluatedSolid {
             surface: Surface::Csg,
             corner_normals: Vec::new(),
             exact: None,
+            areas: Vec::new(),
             inked: None,
             edges: OnceCell::new(),
             mesh: OnceCell::new(),
@@ -471,6 +480,14 @@ impl EvaluatedSolid {
         }
         let operands = validate_at(sk, si, REPORT_UNIT).ok()?;
         Unbuilt::of(DrawnFrom::Field, super::field_only_reasons(sk, &operands))
+    }
+
+    /// Solid `si` without its refused rounds, as a host built it (`Sketch::draw_without`, #961).
+    pub(crate) fn without_refused(sk: &Sketch, si: usize, surface: &FieldSurface) -> Result<Self, String> {
+        let exact = surface.exact.as_ref().ok_or("a part without its refused rounds is an exact build")?;
+        super::field_mesh::exact_checked(&surface.vertices, &surface.triangles, exact)?;
+        Self::from_exact_surface(sk, si, ApproximationPolicy::Mesh, mesh_unit(sk, si), surface, exact,
+            super::operands_reached(sk, si)?, false)
     }
 
     /// A swept solid's boundary is its material field's surface, whatever approximation is asked
@@ -572,6 +589,7 @@ impl EvaluatedSolid {
             surface: Surface::Brep { volume, stale: false },
             corner_normals,
             exact: Some((exact.clone(), brep_faces)),
+            areas: Vec::new(),
             inked: Some(std::rc::Rc::new(inked)),
             edges: OnceCell::new(),
             mesh: OnceCell::new(),
@@ -639,6 +657,7 @@ impl EvaluatedSolid {
             surface: Surface::Field { provisional: surface.provisional },
             corner_normals: Vec::new(),
             exact: None,
+            areas: Vec::new(),
             inked: None,
             edges: OnceCell::new(),
             mesh: OnceCell::new(),
@@ -688,6 +707,8 @@ impl EvaluatedSolid {
         if kept.is_empty() && !surface.triangles.is_empty() { return Err(format!("`{name}`: its exact surface has no area")); }
         // one face index a path, as `from_brep` keeps them; a surface naming none, one path
         let whole = format!("{}.surface", sk.solids[si].name);
+        let areas: Vec<(String, f64)> = exact.areas.iter().enumerate()
+            .map(|(f, a)| (exact.names.get(f).unwrap_or(&whole).clone(), *a)).collect();
         let mut faces: Vec<String> = Vec::new();
         let index: Vec<usize> = (0..exact.smooth.len()).map(|f| {
             let path = exact.names.get(f).cloned().unwrap_or_else(|| whole.clone());
@@ -743,6 +764,7 @@ impl EvaluatedSolid {
             surface: Surface::Brep { volume: exact.volume, stale },
             corner_normals,
             exact: None,
+            areas,
             inked: Some(std::rc::Rc::new(inked)),
             edges: OnceCell::new(),
             mesh: OnceCell::new(),
@@ -1000,15 +1022,24 @@ impl EvaluatedSolid {
             _ => mesh::volume(self.boundary()),
         }
     }
-    /// The area of the solid's boundary: its exact B-rep's faces where it has one (as `volume`
-    /// reads its exact volume), else its facets'.
+    /// The area of the solid's boundary: its faces' (`face_areas`).
     pub fn area(&self) -> f64 {
+        self.face_areas().iter().map(|(_, a)| a).sum()
+    }
+    /// **Each face's area, by the path the boundary names it by**: read from the exact B-rep, or
+    /// from what the build it was supplied from measured (`ExactFaces::areas`), as `volume` is; a
+    /// solid with no exact build (`unbuilt`) its facets'.  A face in pieces is one entry a piece.
+    pub fn face_areas(&self) -> Vec<(String, f64)> {
         match &self.shape.exact {
             Some((x, _)) => {
-                let b = &x.brep;
-                b.faces().iter().map(|f| crate::brep::props::area(b, f)).sum::<f64>() / (x.mm * x.mm)
+                let (b, square) = (&x.brep, x.mm * x.mm);
+                crate::par::indices(b.faces().len(), |i| {
+                    let f = &b.faces()[i];
+                    (f.name.joined(), crate::brep::props::area(b, f) / square)
+                })
             }
-            None => mesh::area(self.boundary()),
+            None if matches!(self.shape.surface, Surface::Brep { .. }) => self.shape.areas.clone(),
+            None => self.boundary().iter().map(|p| (p.path.clone(), p.area())).collect(),
         }
     }
     /// **The edges a view draws, looking along `-eye`** (the solid's own coordinates): every

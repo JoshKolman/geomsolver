@@ -4,6 +4,215 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.392] What a call written in place gives stands still** (#1728). In `some s: p in Station(fold,
+wide: 20mm - 5mm * s, s: s).sec at s` the `s` of `wide:` was read once, where the document's own `s`
+stands, so the taper was not built and nothing said so; so was a line the parameter moves. Both are
+E103, saying to write the law inside `Station` or to name the station, `st := Station(…, s: s)`, and
+sweep `st.sec`, which built what was meant and still does. A traced call that reads the number it
+runs, where the document has another of the name, is refused alike.
+
+**[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
+punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or
+with `down: 1` down, and `std.sheet.Gusset(one.body, one, at: p, depth: 8mm, width: 8mm, punch: 1mm,
+die: 1mm, of: steel)` a rib across the inside of the bend `one`, at `p` of its fold, `depth` measured
+from the sharp inside corner square to its sloping face. `body` is all of the blank with it pressed
+in, and with `bent: 0` the blank as it is. The sheet keeps its own thickness. Each claims what it
+needs: whole sheet all round it, and numbers that can be pressed. A bead is straight and on flat
+sheet; one that turns, crosses another or runs through a bend is not in the library yet. No syntax
+is added.
+
+**[0.388] A spline runs through one line.** `k := spline(through: l, start: u, end: v)`, l a named
+line, is the cubic between its two ends, along `u` at the first and `v` at the last, and straight out
+of an end given neither: a chain of one link, which could not be written and was refused ("`l` is
+not one"). In a plane and in space alike. No spelling changes.
+
+**[0.386] `cw(a, b, c)` is written `ccw(b, a, c)`** (#76). The two said one thing: `c` to the right
+of the ray from `a` to `b` is to its left from `b` to `a`. `cw` is refused where it is written, with
+the line to write in the document's own points (`` `cw` is retired (#76): write `ccw(b, a, c)` ``), and
+nothing prints or offers it. What a document solves to is unchanged. `sense: cw`, of an arc, an angle
+or a quarter turn, stays: there it says which way, and has no other spelling.
+
+**[0.385] A face with a spline in it is carried by a map** (#1717). `sec := prof mapped(o -> a, x ->
+b) in n` was refused, E080, where a spline bounds `prof`. The image of a spline under an affine map
+is the spline of its control points' images, with the same knots and weights: so it is carried,
+weighted or not, by two pairs, mirrored, or by three. A curve is still refused.
+
+An edge drawn against the loop is carried too, a line or an arc as well as a spline: the image's
+corners were read as if every edge ran on round it, so a solid of the image was refused ("has no
+length"). And a face holding a spline through a chain's corners, or over a point named after it, is
+one a block walks: it was refused as "written with both corners and edges".
+
+**[0.384] A circle may be closed out of arcs in a component.** Drawn as arcs that close on
+themselves, or as arcs between points held on a circle, it was refused inside a component (E109,
+naming some other statement), and drawn at the top level: the last arc's ends say what the others do.
+What a declaration builds and the others imply at every pose is no fact too many now. Nor does it
+place anything: a corner left free to run round the circle was hidden by it, and is E108 now. A
+statement that repeats what others written say is E109 as before, and is the one named. (#1688)
+
+**[0.382] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
+theorems of `n := 0`: a claim's strict comparison was read as its closed one, `>=` and `<=`. Two
+sides within 1e-9 of each other are one number, as before, and `<`, `>` and `!=` do not hold of
+them, of values or of measurements: `claim n > 0` is refuted there, and `not (teeth < 12)` holds of
+12. So `std.keys`' own claim, `d > s.over and d <= s.upto`, which held of a shaft on a row's lower
+limit, refuses it: the row below is that shaft's. No spelling changes; a claim whose sides are equal
+may change its verdict.
+
+**[0.381] A set that says a prism or a revolution is read as one however it is written** (#744).
+Each of these built the word's own solid, and yet a sketch on its faces was refused (E040), and an
+envelope of `surface(S, e)` (E061). They are read now as `std.solids.Prism` and
+`std.solids.Revolution` are:
+
+- a set over another set: `{ p | p in std.solids.Prism(…) }`, `{ p | p in w }`, a family of one's own
+  over a library word, `std.solids.Through` kept to a slab;
+- a set written by hand in a component (`solid(k.w)`), and one over a component's set
+  (`{ p | p in k.w }`);
+- a number the set names itself (`lo := -t`), and both ends said at once
+  (`p distance(in: (a, b), along: n) f`);
+- ordinates along a world axis square to the section's plane, as `std.solids.Between` says them;
+- a turn under a frame that turns about a line (`under: turn`), and one about a component's line
+  (`under: k.l`). A component's own face turned about a line, `some t in (a, b): p in k.f at(under:
+  ax) t`, was refused outright (E080) and is the revolution it says. The angle may be
+  called anything: only `some t` was read.
+
+The gesture that sizes a solid rewrites a set written by hand where it stands. A set known to be a
+prism only once the drawing is solved is still refused a sketch, and now says that. No spelling and
+no solid changes.
+
+**[0.380] A plain number is asked for, and a unit refused** (#61). What [0.377] did for a coordinate,
+for the other numbers that were read with their unit dropped, each now E103:
+
+- a contact's place, pinned or seeded: along a line, an arc or a spline `t` is a plain number, so
+  `p coincident(t == 5mm) l` is refused; along a curve it is what the curve runs over, an angle for
+  one traced over an angle, and under a motion an angle;
+- the interval a trace runs over, `trace(Lap(o, u: 0deg).p over u in (0mm, 9mm))` where `u` is an
+  angle, as a parameter's was already;
+- a count, `repeat 3mm` and `ring 3deg about o`, and an index, `p[1mm]`;
+- an angle for a direction's component, `fix(dir == (1deg, 0, 0)) ax`. A length there is still read.
+
+And a number a word does not read was dropped, `l equal(2) m` being `l equal m` and `l parallel(5mm)
+m` being `l parallel m`. It is E040, "`equal` states no number", as `coincident` already said. So was a second number, `a distance(10, 20)
+b` being `a distance(10) b`: it is E040 at the second. A bare number is read as before.
+
+**[0.379] A sheet between a line and an arc, and a loft of a square to a circle** (#243). `skin :=
+spline(ea, eb)` takes a line or an arc for either item, where it was E103: both edges are written over
+the weights of the arc's own cubic, so `skin at s` is the arc at one end, the line at the other, and
+between them the curve whose control points run straight from one's to the other's.
+`std.stations.Ruled(square, round, s:)` is written over it, so a face of lines is lofted to a face of
+arcs, `round` being the circle drawn as four. The weights follow the arc's angle as the solve finds
+it. A line pairs with an arc of 180° at most and an arc with an arc of the same angle, under 240°;
+the two edges' planes are parallel. What is none of these is E080, saying which; a whole circle is
+refused with its cure, as many arcs as the other face has edges. A relation on the curve read of
+such a sheet is E040 for now. A loft between faces of lines is what it was, leaning or not.
+
+A point a block holds on a straight rail of a sheet, `q coincident skin.r0`, in the plane the sheet
+is read in, is the control point of the curve read there: one point, where a second was drawn.
+
+**[0.378] A sweep may be swept** (#1548). `solid({ p | some t in (a, b): p in x at(under: m) t })` takes
+for `x` a solid that is itself such a sweep, or a body with one among its terms: a pin moved along
+one way and that along another is the pocket it clears, and an arm's forearm turned about its elbow
+and that about its shoulder is all the space the arm reaches. It was E080. No new spelling. Three
+sweeps deep at most. It is read from its field, as any sweep no exact build is made of is: its
+volume and size are off a mesh and said to be, a claim about it is judged, and a STEP file of it, or
+of a body it cuts, is refused by name.
+
+**[0.377] A number given to a coordinate is checked** (#61). A dimension's number was held to what its
+slot is, `a distance(15deg) b` being E103, and a coordinate's was not: `fix(y == 15deg) p`, `fix(x ==
+5mm * 2mm) p`, `hint((15deg, 0))` and `hint(r: 15deg)` were read as so many millimetres. Each is now
+E103, "`y` is Length, and this is Angle". So are the numbers of a place, `hint(at: P, x: …, y: …)`
+lengths, `by:` between two points a plain number, `turn:` and `bearing:` angles. A bare number is
+read as before, and a direction's components are as long as they like, `fix(dir == (0, 0, 2)) ax`.
+
+A seed that reads an axis's direction (`ax.z * 30mm`) reads a plain number, no longer a length. A
+document that put an angle or an area in a coordinate says what it means: `fix(x == phi / 1deg * 1mm)`.
+
+**[0.376] A marched body's drawn points may tie its moved ones** (#1637). A body traced over two
+formals was refused, E103, where the relations held one of its points by more than would place it.
+Such a point now moves with the ones it is held to: a contact kept on a surface by a normal drawn at
+it, square to the sliding there. With it the line of contact of two gears on skew shafts is marched
+in phase as a stated rate, as it was on parallel and on meeting ones: `rates/skew_contact.sv`, a
+worm and a wheel with flat flanks, and `spiral_bevel/formate_contact.sv`, the pinion of `formate.sv`
+from its contact alone. And a marched surface is refused where it folds also when a step of the
+march comes down past the fold, which went unnoticed: the surface beyond, the other way round, was
+taken for its own. Any other document that solved says what it said.
+
+**[0.375] A point of anything is read at an instant.** `std.origin at(along: std.z) 5mm` is the point
+5 mm up from the origin, and so are a plane's origin, a line's end and a point reached through an
+instance (`std.top.origin`, `l.p1`, `post.spine.p1`) slid, or read `at(under: m) t`. Each was E040,
+"`in` names a plane": only a point declared by name was read as one.
+
+**[0.374] A chain drawn in a component is a path there too.** `std.stations.Along(route, up: std.z)`
+on a named chain of lines and arcs was refused ("no such entity: `run`") wherever the chain is drawn
+inside a component: used there, handed from there to another, or read from outside as `run.route`.
+Each now rides the chain as one drawn in the file is ridden.
+
+**[0.373] A line handed over is itself, whatever it is called.** A line or an axis the drawing names
+`right`, `left`, `up`, `down`, `u`, `v` or `n`, given to a component, a set or a relation word that
+measures along it (`along: l`, `level(l)`, l its formal), was read there as the direction word: a
+distance along a leaning line `up` was held upright, and the drawing reported solved, and
+`std.sets.HalfSpace(p, up, d: 0mm)` was refused (E062). It is the line. A component's own line or
+axis so named may also be slid along, `x at(along: up) d`, where it was E040. No spelling changes;
+a drawing that handed over a line so named may move, to where it says.
+
+**[0.372] A face is carried along a path** (#243). `bar := solid({ p | some s: p in f0 at(under:
+along.f) s })`, `f0` a face of the drawing, `along := std.stations.Along(route, up: std.z)` and `param
+s` the path's own number, is what `f0` sweeps carried from where it is drawn, as `p in SOLID at(under:
+along.f) s` has been of a solid: it was E040. The section stays where it was drawn, on the path or off
+it, with its holes, and may itself read `s`. Under a turn or a slide the interval is written in place,
+`some t in (a, b)`, as before.
+
+**[0.371] A loft's side is read along any path in one plane, and over a chain** (#1576). A point
+goes on the side of a face family, and a plane touches it, in three cases that were refused:
+
+- along a weighted spline, where a plane was E061;
+- where the section's frame is carried along its path by a rate, `std.stations.On` and `Minimal`
+  round a bend, where both were E040. The path lies in one plane and `up` is square to it: the
+  frame then keeps level, and is known at each station;
+- on a family run over a named chain, `boundary(pipe.bc.side)`, where every face was E040. A point
+  is on the link it starts nearest, and a plane on its point's. `start` and `end` are the chain's
+  two ends.
+
+Along a path that twists out of one plane, or with an `up` that leans in it, how far the frame has
+turned is integrated from where the family stands, and the side stays refused (E040), saying so.
+
+**A side is the one it is named.** The station drawn for a point on a side could settle facing the
+other way, and the point was then on the side across the section, `da` for `bc`, with no word said.
+It now faces as the family's own does. It starts at the place on the path nearest the point, so the
+point moves out to the side and no longer along it.
+**[0.370] The least of a number** (#74). `least L` states that no freedom of the drawing makes the
+declared number `L` smaller, near where it is drawn (§9.13): the shortest ladder over a wall is
+`param L: Length`, `length(L) ladder`, `least L`. It takes the freedoms `L` depends on, so the drawing
+is held where `L` is least and a drag or a claim finds it there. A bound still only rules out: it is
+`least` that moves, and the bound is where it stops. A bound may read a number `least` settles, which
+was E040 where no equation read it; so may one at every point of a curve, and a limit along a
+parameter: `every q in path: ground distance(<= eps, along: std.z) q` and `least eps` is the flattest
+path the drawing's free numbers give. Where there is no least the solve fails and says why; where nothing
+moves the number, W125.
+
+**[0.369] Limits along a parameter move the drawing's numbers** (#74). `over t { m distance(>= 3mm,
+along: std.z) guard }` requires the bound at every instant of `param t: Angle over (…)`, and the
+numbers the document leaves free (`param h: Length hint(40mm)`) move, the least that does it, until
+it holds. The report says where along `t` it is only just met; one that cannot be met fails the
+solve and names the worst place, how far short it is, and what stands against it. It adds no
+equation, so the freedoms it leaves are counted as before. A bound outside such a block still only
+chooses a root, and `claim over t { … }` still only judges.
+
+**[0.368] A STEP file of several parts gives each by name** (#1610). `use gearbox` where `gearbox.step`
+holds an assembly names the set of all its parts, `gearbox`, each where the file stands it, and each
+part within it: `gearbox.housing`, through an assembly in the assembly `gearbox.input.gear`, and of
+several alike `gearbox.bolt[0]` on, in the file's order, `gearbox.bolt` being the set of those. Loose
+solids are parts too, `gearbox[0]` on where the file names none apart. A name is the file's made one
+the language can write (`M6 x 20` is `M6_x_20`, `side` is `side_`). `--where gearbox` lists every part
+with the file's own name for it, its volume and its centre. Through 0.367 such a file was E072. A file of
+one solid is as it was; there is no new notation, and a part's own axes are not yet a frame.
+
+**[0.367] A swept claim over a measurement finds its worst place, and a window passes the start of a
+turn** (#74). `claim over t { distance(toe, ground) <= 2mm }` was read at 37 places and said the worst
+of those; a hump between two of them was missed, and the claim said to hold. It is now read at those
+and wherever the drawing was followed to, and then closed in on about each low point: `refuted at t =
+90 deg, read at 206 places and refined`. That is still a reading and no proof. A claim about solids is
+judged at 37 poses as before. And where the parameter runs one whole turn a claim's window may pass
+its start, `claim over t in (290deg, 410deg)` or `(-70deg, 50deg)`, which was E103; a drawing that
+does not come round (a wheel geared two to one) has no answer past the end, and says so.
 **[0.366] Solids bounded by cones certified.** A claim between solids is certified also where a bound
 of a set is a cone, or a distance from one (`q not in { r | r distance(<= 2mm) { s | s not in cone } }`).
 No verdict changes (#61).
@@ -30,15 +239,42 @@ said:
   was, so what was held to the trace further along solved to the wrong place.
 - A point pinned at the parameter itself, `m coincident(t == t) g`, was read as standing still.
 
-**A drawing with no solution is no longer solved by running off.** Tried again after it failed, a
-solve could run a point out until what it missed by was small beside how far out it was: 1.5 mm at
-1.65 km, and *solved*. How far it may run is now measured from where that try began.
+**A drawing with no solution is no longer solved by running off.** A solve could run a point out
+until what it missed by was small beside how far out it was: 1.5 mm at 1.65 km, and *solved*. One that
+ends far wider than it began is now judged over the size it began at.
+
+**[0.363] A claim over a file's body may be undecided** (#993). `claim volume(<= 4559.24 * 1mm^3) part`,
+`part` a body a STEP file gives or a solid made from one, is judged with the gaps between the file's
+faces closed, and says beside the number what they can hide: `4559.26 mm^3 ± 0.053 mm^3 <= 4559.24 mm^3:
+claimed, undecided within what the gaps between its faces can hide`. Nearer its bound than that it is
+neither kept nor refuted, and `--json` gives its `holds` as null; further off it is judged as before.
+Through 0.362 the gaps were left open, the number was up to 0.5% off, and it was said to be exact
+(`± 0`). A solid drawn in Solvent has faces that meet as nearly as is read, and its claims are
+judged as they were.
 
 **[0.362] Features level with one another certified.** A claim between solids is certified also where
 two features of one run on into one another: a rib level with the plate it is united to, an arm as
 wide as the boss it leaves, a block standing out over another's edge. A turned face that reaches its
 axis is proved square to what stands on it. An axis is proved where it stands also where it meets
 another line (`a distance(0mm) b`) or runs between points of a frame. No verdict changes (#61).
+
+**[0.361] A line touches a circle on either side, unless one is said.** `l tangent k` is
+`|gap| = r`, as a distance from a line is a magnitude: both sides are solutions, and the circle
+stays on the one it starts on. It meant `side: left`, unsaid and unwarned. **A drawing that relied
+on that**: with the circle started on the left of `l`, nothing changes. Started on the right, it was
+drawn across to the left, or came to a negative radius where its centre could not cross; it is now
+solved on the right, where it was drawn. To have the left whatever the start, write
+`l tangent(side: left) k`, which means what it did. In space the side was read off the drawing once
+and kept; it is the start's there too.
+
+**[0.360] A radius the drawing finds is never negative.** A circle through a point, or two that
+touch, hold as well at a radius of −r, and a solve could end there and say *solved*: with `k` through
+a fixed point and `k tangent j`, 13 of 60 starting radii did, and in 12 one circle stood inside the
+other where they were to touch from outside. A radius that comes out negative now has its sign
+turned; where the drawing holds so, that is all that changes, and else it is solved on from there.
+**A drawing met only by a negative radius no longer solves**: `l tangent(side: left) k` with `k`
+about a fixed point on the right of `l` gave a radius of −9mm, and is a conflict that names the
+tangency, "the solve meets it only with a radius of -9mm, and no radius is negative".
 
 **[0.359] `square` has one answer.** `P square(up: d) l` stands `P` with its `v` the way `d` runs and
 its normal the way `l` does. It held both only as lines, so a plane that started turned over stayed
@@ -49,6 +285,18 @@ one is a set of points bounded by planes and cylinders (`solid({ q | q in Cylind
 or a copy turned about a line or slid along one (`pin at(under: ax) 60deg`). Where a number stands is
 proved from the equations that place it alone, so a claim in a drawing of any size may be. No
 verdict changes (#61).
+
+**[0.357] A part cut flat and bent.** `std.sheet`: `std.sheet.Bend(blank, fold, left, right, angle:
+90deg, r: 3mm, of: steel)` is `blank` bent about the line `fold` between its edges `left` and
+`right`, its `body` the whole blank with that bend in it, given to the next bend; with `bent: 0` it
+is the blank, the flat pattern. The bends nearest what stays are made first, and one on what another
+has bent is made on that bend's `flange`, its line the pattern's, `std.sheet.Carried(fold, one)`, or
+drawn there. All past the line goes with it, or as far as `reach`. The part's finished sizes are distances from `near_corner` and
+`far_corner`, and the flat length follows. It claims that the strip it bends is whole sheet, that
+nothing is torn, and that no flange passes through the part. A library module: no syntax is added
+(#1552). W113 is no longer said of a point carried by a motion (`a coincident b at(under: g) 0deg`),
+which has no form in the plane. A body holding a bend, a
+thread or a loft is mirrored, `body mirrored(side)`, where it was refused.
 
 **[0.356] A plane touches a side over a spline, what a spline sweeps, and a drafted round side**
 (#162). `v tangent(at: v.origin) boundary(boss.s.side)`, beside `v.origin in boundary(boss.s.side)`,
@@ -94,6 +342,15 @@ built exactly. Two links that meet at an angle are refused by name, with the pla
 chain given to `Along` was four errors from inside the library. **A line given to `Along` is run
 along**: a solid swept under such a frame stood still, and a face drawn in it was refused, the line
 taken for a turn's axis (#880).
+
+**[0.350] A bound at every point of a curve, or at some** (#74, part). `every q in path: q
+distance(<= 4mm) g` keeps the whole of a drawn curve, or of a trace, within 4 mm of `g`, and `some q
+in path: …` one point of it: `q` stands for the curve's points and is no unknown, and the bound is any
+that takes a point. It is a bound, so it adds no equation and takes no freedom, and it drives: a
+drawing that breaks it is moved, along the freedom its equations leave, to the nearest one found
+that keeps it, and the solve fails where none is found. A curve is read at 240 places and closed on
+between them, and the report says so. Through 0.349 `every` outside a claim was E001, and `some`
+outside a set. `minimizes` over a path is not in this.
 
 **[0.349] A claim about solids certified.** `solventc` says of a claim between two solids how much
 nearer than was measured they may come, proved: `claim pin clear(2mm) rod — holds, certified to

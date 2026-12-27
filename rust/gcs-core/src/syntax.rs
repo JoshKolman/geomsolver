@@ -33,7 +33,8 @@ pub use scenario::{Item, ItemKind, LoadText, RequirementText, Scenario};
 pub use symbols::{symbols, Occurrence, Symbol, SymbolKind, Symbols};
 pub use source::{line_col, Module, Name, Program, StmtId, SynErr, Use, MAX_STMTS, MAX_TEXT};
 pub use words::{equal_kind, is_name, is_word, reserved_word};
-pub use written::{Lowered, OpArg, RateOf, Written, ARG_RATES, WITHIN};
+pub use written::{Binds, Lowered, OpArg, RateOf, Written, ARG_RATES, WITHIN};
+pub(crate) use written::{bind, bound_key, bound_name, unbound};
 pub use crate::vocab::{camel, num, one_of, snake, BodyWord, Cmp, Span};
 
 use crate::constraints::{CKind, Fixity};
@@ -55,6 +56,9 @@ pub struct CurveSpec {
     /// A second formal that runs, and its interval: `over (phi in (a, b), s in (c, d))` — a
     /// surface traced in space (#326 R5).  `None` for a curve.
     pub second: Option<(Name, (String, String))>,
+    /// What the intervals' ends worked out to, the first formal's two and then the second's: held
+    /// to what each formal is where that is known (`CurveSpec::runs`).  Empty as written.
+    pub ends: Vec<crate::units::Dim>,
     /// What the flattener resolved the target to — `None` until it has, or when it could not.
     pub of: Option<CurveOf>,
 }
@@ -502,6 +506,8 @@ pub enum StmtKind {
     /// `rope minimizes integral(p.y over p)` — an energy over a curve (#121): the curve takes
     /// the shape that makes it stationary.
     Minimize(Minimize),
+    /// `least L`: the declared unknown `L` is as small as the drawing lets it be (§9.13, #74).
+    Least(Name),
     /// `distance(p, f1) + distance(p, f2) <= 10mm` — a bound on an expression of measurements
     /// (§6.21, #183 F3), see `Measured`.
     Measured(Measured),
@@ -533,7 +539,7 @@ impl StmtKind {
             StmtKind::Relation(_) | StmtKind::Branch(_) | StmtKind::Block(_)
             | StmtKind::SolidRel(_) | StmtKind::ClaimOver(_) | StmtKind::Unit(_)
             | StmtKind::Minimize(_) | StmtKind::Measured(_) | StmtKind::Scenario(_)
-            | StmtKind::ValueClaim(_) => None,
+            | StmtKind::ValueClaim(_) | StmtKind::Least(_) => None,
         }
     }
 }
@@ -574,9 +580,13 @@ pub struct Integral {
     pub span: Span,
 }
 
-/// `claim over NAME in (a, b) { … }`.
+/// `claim over NAME in (a, b) { … }`, or `over NAME in (a, b) { … }`, whose bounds the drawing's
+/// free numbers move to meet (#74).
 #[derive(Clone, Debug)]
 pub struct ClaimOver {
+    /// Whether `claim` was written: its body is judged.  `over t { … }` without it states limits,
+    /// each a relation carrying the stretch (`Relation::over`), and the block is walked away.
+    pub claimed: bool,
     pub formal: Ref,
     /// The frame the motion is seen from, `claim over m seen_from g in (a, b) { … }` (#383).
     pub seen_from: Option<Ref>,
@@ -589,6 +599,16 @@ pub struct ClaimOver {
     /// The claims over measurements in the body, by their places in
     /// `Expansion::measured_claims`: the flattener's, which takes them out of `body`.
     pub measured: Vec<u32>,
+    pub span: Span,
+}
+
+/// **The stretch a bound is a limit all along** (§9.6, #74): `over t { m distance(>= 3mm) g }`,
+/// over a declared parameter's own interval or the part of it written.
+#[derive(Clone, Debug)]
+pub struct Stretch {
+    pub formal: Ref,
+    pub from: Arg,
+    pub to: Arg,
     pub span: Span,
 }
 
@@ -1916,6 +1936,9 @@ pub struct Relation {
     /// space, so the relation is the one in space wherever its operands are drawn
     /// (`program::reading::in_space`).
     pub space: bool,
+    /// Written in an `over t { … }` block (#74): its bound is a limit all along the stretch.  Set
+    /// by the flattener, which walks the block away.
+    pub over: Option<Box<Stretch>>,
     /// Written inside `initially { … }` (#339 D2, D3): a row of a body's home alone — a traced
     /// body's or a face family's.  Stamped by the parser, which hoists the block's relations.
     pub initially: bool,
@@ -1952,6 +1975,7 @@ impl Relation {
             along: None,
             used: None,
             space: false,
+            over: None,
             initially: false,
             within: Vec::new(),
             name: None,
@@ -2040,10 +2064,13 @@ pub enum Arg {
         span: Span,
     },
     /// A named constraint slot. Pins (`t == 0.4`) constrain the solution; values
-    /// inside `hint(…)` only seed it. Selectors such as `end: start` use `Named`.
+    /// inside `hint(…)` only seed it. Selectors such as `end: start` use `Named`.  `dim` is what
+    /// the text worked out to, held against what the slot takes where that is known
+    /// (`constraints::place_dim`); a bare number, and one the program made, is scalar.
     Seed {
         value: f64,
         pinned: bool,
+        dim: crate::units::Dim,
     },
     /// The same, written over the parameters in scope — `u = u0` inside a component.  Worked out
     /// during expansion and a plain `Seed` from then on.
@@ -2204,10 +2231,26 @@ pub struct Branch {
     pub value: i32,
 }
 
+impl CurveSpec {
+    /// Whether the ends of the interval `name` runs over are what it is, `dim`: a bare number, or
+    /// one of its own kind.
+    pub fn runs(&self, name: &Name, dim: crate::units::Dim) -> Result<(), String> {
+        let at = 2 * usize::from(self.swept.text != name.text);
+        self.ends.iter().skip(at).take(2).try_for_each(|d| d.require(dim, &name.text))
+    }
+}
+
+impl Arg {
+    /// A seed or a pin that is a number and no more: bare, or worked out by the program itself.
+    pub fn seed(value: f64, pinned: bool) -> Arg {
+        Arg::Seed { value, pinned, dim: crate::units::Dim::SCALAR }
+    }
+}
+
 /// Preserve a seed as a literal or expression, with its span and pin status.
 fn seed_arg(value: Option<f64>, text: String, span: Span, pinned: bool) -> Arg {
     match value {
-        Some(value) => Arg::Seed { value, pinned },
+        Some(value) => Arg::seed(value, pinned),
         None => Arg::SeedExpr { text, pinned, span },
     }
 }

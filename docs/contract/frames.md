@@ -82,8 +82,8 @@ unknown.  `tests/turn_about_a_line.rs` holds a point
 carried under a line (and seen from another) to the turn's closed form and to a frame that
 `turns(1)` it, and a solid placed, swept and a face's patch swept under a line to the same under
 the frame, adding no frame and no free unknown to the drawing either way (the patch's set under a
-line says a revolution about it, #744, so it is that sweep and makes no region point; under the
-frame it makes one, fixed where the region is built).
+line, or under a frame held to turn about one, says a revolution about it, #744, so it is that
+sweep and makes no region point).
 
 **A line named `along:` is the slide along it, by a length** ([0.313], #1056): `x at(along: l) d`,
 what `at(under:)` reads at an instant — a solid, a frame, a point — read under the slide along `l`,
@@ -95,7 +95,9 @@ length is its degree (`Sweep::Placed::along`), a carried point's is written as t
 carry) and read back as the length wherever the row is said (`syntax::slide_length`).  A number of
 another dimension is E103 (`motions::slid`); `along:` beside `under:` or `seen_from:` is E001; and
 `x` is slid from where it is drawn, whatever it rides on, as `x in f` is.  A row read under a line,
-turned or slid, calls the motion by the line's name (`SourceMap::read_as`).  `tests/slid_along.rs`
+turned or slid, calls the motion by the line's name (`SourceMap::read_as`).  What a
+reading makes is its source's kind, a point of anything a point (`l.p1`, `std.origin`, a frame's own:
+`Walk::part_kind`; `slid_along::a_point_of_anything_is_slid`).  `tests/slid_along.rs`
 is the gate.
 
 `under:` names the frame of an operand that rides on none: naming one for a tool drawn riding is

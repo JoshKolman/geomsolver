@@ -262,7 +262,9 @@ export function flipBranch(): void {
     // the side is a word now (`left`, `right`, §9.2) — the core's vocabulary, read off the
     // registry rather than restated here, so a flip is "the other one it takes"
     const words = C.wordsFor(c, 'side');
-    c.setValue('side', words.find((w) => w !== c.side) ?? words[0]);
+    // one that names no side is on the side it is drawn on
+    const now = c.side || C.drawnSide(c);
+    c.setValue('side', words.find((w) => w !== now) ?? words[0]);
     view.afterEdit();
     toast(`flipped the tangency side of ${io.describe(c, view.doc)}`);
     return;
@@ -350,6 +352,10 @@ export async function showDiagnosis(): Promise<void> {
   if (d.conflicts?.length) {
     lines.push('Conflict — remove one of:', ...d.conflicts.map((c) => `   ✗ ${io.describe(c, view.doc)}`), '');
   }
+  if (d.undrawable.length) {
+    lines.push('Conflict — cannot be drawn:',
+               ...d.undrawable.map((u) => `   ✗ ${view.doc.nameOf(u.figure) ?? u.figure.name}: ${u.text}`), '');
+  }
   if (d.over.length) {
     lines.push(`Structurally redundant block (${d.nRedundant} equation(s) too many):`,
                ...d.over.map((c) => `   • ${io.describe(c, view.doc)}`), '');
@@ -398,6 +404,8 @@ export async function showDiagnosis(): Promise<void> {
     }
     lines.push('');
   }
+  // each `least`, as `solventc` says it
+  if (d.leasts.length) lines.push(...d.leasts.map((x) => x.text), '');
   // each load scenario's words and its requirements' answers, as `solventc` says them
   for (const s of view.scenarios) lines.push(...s.words, ...s.answers.map((a) => a.text), '');
   lines.push(...d.warnings);

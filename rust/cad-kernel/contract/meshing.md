@@ -15,7 +15,7 @@ parameter — a swept curve's, a cylinder's or a cone's `v`, a sheet one linear 
 triangulated with that parameter's scale shrunk (`STRAIGHT`), so its triangles join neighbouring
 rulings across the face and only the curved way is refined; every triangle is still held to the bar
 in space. An edge's samples are its chords within the bar at their middles, their quarter points and
-every knot they span (one inflection at most a cubic's span), not a cut at every knot: a fitted
+every mark they span (`Curve::marks`, [geometry.md](geometry.md)), not a cut at every knot: a fitted
 curve of hundreds of spans is sampled as finely as it bends.
 
 ## The mesher is a constrained Delaunay triangulation refined for sag and for a facet turned from its surface
@@ -115,6 +115,15 @@ chords those facets stand on halved, and the faces are meshed again with the edg
 `TURNED_ROUNDS` times (`closed_characteristics::the_drum_screwed_bores_its_helical_groove`, its STL
 agreeing with the field).
 
+## A sector's two sides are halved together
+
+**Gate:** `mesh_sides::a_sectors_sides_are_halved_together`.
+
+A pattern's sector is sampled again as any solid is: a chord asked of either of its sides is halved
+on both, the far side's new sample the near one's turned, so neighbouring copies still meet sample
+for sample. Left as they were first sampled, a hypoid's twelve-tooth pinion was refused for one
+facet a tooth facing against its surface (#904 A1).
+
 ## A boundary chord that sags across its face is halved
 
 **Gate:** `swept_tube::the_crossed_members_combine`.
@@ -202,7 +211,9 @@ bounded apart** (`facets::Rim`, `facets/rim.rs`): drawing the stretch of the loo
 crosses the strip, so any convex set of the parameters that holds both holds it. The one read is a
 parallelogram on the chord, its two triangles held to the mesh as a facet's is. Where the edge runs is
 proved: a line or a curve in the parameters by its own enclosure, an edge inverted onto its surface by
-the curve's rate over the surface's partials, about a foot, in a box it is shown not to leave. A piece
+the curve's rate over the surface's partials, about a foot, in a box it is shown not to leave: a
+first guess, each parameter of it doubled until it holds what the two give, and one that does left as
+it is, for the other's answer is as loose as it is wide. A piece
 with no enclosure is halved, five times at most, and then the strip has no bound and names the curve
 or the surface: an edge through a pole of its surface, where it has no rate, is one.
 `Strays::most` is the greatest over facets, dropped facets and strips: how far any point of the

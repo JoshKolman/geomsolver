@@ -57,7 +57,8 @@ oracles' questions of a solid:
   its surface's kind (`solvent_cad_face_kind`) and its surface on an even grid over that box
   with no trim test (`solvent_cad_surface_grid`).
 - `cells.cpp` samples a solid's interior (a sliver along rays between its faces), asks whether
-  points are in it, and reads its tolerances and volume.
+  points are in it, and reads its tolerances and volume (`solvent_cad_plain_volume` by the
+  rules a program opening a file asks for).
 - `boundary.cpp` reads the actual topology of a constructed solid, Boolean edges included:
   rows of edge, both incident faces and seam/pole flags, and per edge a position, unit tangent,
   two outward material normals, their incidence discrepancies in mm and the signed dihedral
@@ -78,4 +79,4 @@ cargo test --manifest-path rust/Cargo.toml -p gcs-cli --features occt --test fil
 torus, the gear cutters' edges against their independent source field, and a sliver cell's
 interior samples; `native_measure` reads turned parts' STEP and STL exports
 against their exact surfaces (`solventc --measure`), and the same STL offset 20 µm as 20 µm;
-`brep_oracle`, `fillet_oracle` and `mirror_oracle` hold the core's kernel to OCCT's solids.
+`brep_oracle`, `fillet_oracle`, `mirror_oracle` and `loft_oracle` hold the core's kernel to OCCT's solids.

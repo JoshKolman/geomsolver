@@ -62,6 +62,10 @@ const FACETED: usize = 8192;
 /// interval: the limit's error goes as its cube.
 const LIMIT_GAP: f64 = 1e-4;
 
+/// How far a sample of a station may be off its neighbour's plane, of the section's size, and be on
+/// the line the one turns into the other about: what the stations' solves leave.
+const HINGED: f64 = 1e-9;
+
 /// One edge of a loop as the family walks it: the edge, the end it is entered by, and its wall.
 #[derive(Clone, Copy, Debug)]
 struct Walked {
@@ -312,7 +316,7 @@ fn stepping(sk: &Sketch, si: usize, unit: f64) -> Result<Rc<Stepping>, String> {
         return Err(super::UNEVALUATED.into());
     }
     let def = &sk.solids[si].def;
-    let SolidDef::Family { station, over, .. } = def else {
+    let SolidDef::Family { station, over, under, .. } = def else {
         return Err("not a face family".into());
     };
     let (a, b) = over.pair();
@@ -322,7 +326,7 @@ fn stepping(sk: &Sketch, si: usize, unit: f64) -> Result<Rc<Stepping>, String> {
     let tol = crate::curve::flatness(unit);
     let alone = def.legs().len() == 1;
     let mut parts: Vec<LegPart> =
-        def.legs().iter().map(|l| leg_part(sk, station, l, alone, tol)).collect::<Result<_, _>>()?;
+        def.legs().iter().map(|l| leg_part(sk, (station, *under), l, alone, tol)).collect::<Result<_, _>>()?;
     let key = stepping_key(def, unit, &parts);
     let slot = (si, unit.to_bits());
     // its own slot's first, then any other's: a pass that draws more solids before it moves its
@@ -404,7 +408,7 @@ fn stepping_key(def: &SolidDef, unit: f64, parts: &[LegPart]) -> String {
     let mut key = format!("{unit:?}|{over:?}|");
     for (k, (lp, leg)) in parts.iter().zip(def.legs()).enumerate() {
         let rd = &lp.rd;
-        let along = rd.along.as_ref().map(|a| (&a.motion, a.frame, &a.home));
+        let along = rd.along.as_ref().map(|a| (&a.motion, &a.drawn_in));
         let twins: Vec<_> = twins(def).get(k.wrapping_sub(1)).map_or(Vec::new(), |pairs| {
             let before = &parts[k - 1].part;
             pairs.iter().map(|&(a, b)| (before.entity_in(a), lp.part.entity_in(b))).collect()
@@ -632,10 +636,13 @@ struct Reading {
 /// in the frame (its chart where the part stands there) and carried to the frame's pose,
 /// `M(s) · C_home · C(s)⁻¹`, so a frame that stands still in the part and one the station moves
 /// are read alike.
+///
+/// **A face carried under one from where it is drawn** (`p in F at(under: m) s`, #243) rides on no
+/// frame: what the part draws stands where the drawing does, and `M(s)` alone carries it.
 struct Along {
     motion: crate::motion::Family,
-    frame: usize,
-    home: crate::motion::Pose,
+    /// The frame it is drawn in, in the part, and its chart as the drawing has it.
+    drawn_in: Option<(usize, crate::motion::Pose)>,
 }
 
 /// A plane's basis carried by the pose `m`.
@@ -683,8 +690,11 @@ impl Reading {
     /// (#398 C): `M(s) · C_home · C(s)⁻¹` as one pose — `None` for a face that rides on none.
     fn carried(&self, sk: &Sketch, s: f64) -> Result<Option<crate::motion::Pose>, String> {
         let Some(a) = &self.along else { return Ok(None) };
-        let here = crate::motion::chart_pose(sk, a.frame).inverse();
-        Ok(Some(here.then(a.home).then(a.motion.pose_at(s)?)))
+        let at = a.motion.pose_at(s)?;
+        Ok(Some(match a.drawn_in {
+            Some((f, home)) => crate::motion::chart_pose(sk, f).inverse().then(home).then(at),
+            None => at,
+        }))
     }
 
     /// Each edge's count raised to what the part, where it stands, needs of it.
@@ -748,7 +758,9 @@ impl Reading {
         use crate::follow::{self, Still};
         let known = self.still.borrow_mut().take();
         let none = Still::default();
-        let sys = follow::settle(sk, self.held, s, &self.outer,
+        let outer: Vec<u32> =
+            self.outer.iter().filter_map(|n| sk.free_vars.get(n).copied()).collect();
+        let sys = follow::settle(sk, self.held, s, &outer,
                                  known.as_ref().map_or(&none, |(_, still)| still));
         // a row found reading the running number after all is a reader from here on
         let missed = known.as_ref().map(|(_, still)| still.missed.take()).unwrap_or_default();
@@ -1007,7 +1019,7 @@ struct LegPart {
 /// The part leg `leg` of family `si` is solved over, and what the family reads of it, stepped at
 /// the flatness `tol`.  `alone` where it is the family's one leg: a frame that cannot turn there is
 /// solved, not integrated (`rated::rested`), which a chain's leg, whose frame is carried on, is not.
-fn leg_part(sk: &Sketch, station: &[EntRef], leg: &Leg, alone: bool, tol: f64)
+fn leg_part(sk: &Sketch, (station, under): (&[EntRef], Option<u32>), leg: &Leg, alone: bool, tol: f64)
     -> Result<LegPart, String> {
     // a declared parameter the drawing itself runs over (#398 B) stands under no instance
     let prefix = leg.held.contains('.').then(|| crate::model::station_prefix(leg.held))
@@ -1026,14 +1038,18 @@ fn leg_part(sk: &Sketch, station: &[EntRef], leg: &Leg, alone: bool, tol: f64)
                     only a station integrated from its home has one".into());
     }
     // a face drawn in a frame along a path stands where the frame does (#398 C)
-    let along = match along_of(sk, leg.face as usize) {
-        Some((f, m)) => Some(Along {
+    let along = match (under, along_of(sk, leg.face as usize)) {
+        // carried by one from where it is drawn, or drawn in one
+        (Some(m), _) => {
+            Some(Along { motion: crate::motion::Family::read(sk, m as usize)?, drawn_in: None })
+        }
+        (None, Some((f, m))) => Some(Along {
             motion: crate::motion::Family::read(sk, m)?,
-            frame: part.entity_in(EntRef::frame(f))
+            drawn_in: Some((part.entity_in(EntRef::frame(f))
                 .ok_or("the face's frame is not in its part")?.i(),
-            home: crate::motion::chart_pose(sk, f),
+                crate::motion::chart_pose(sk, f))),
         }),
-        None => None,
+        (None, None) => None,
     };
     let rd = Reading { face: pf, held, loops, outer, tol, span: leg.to - leg.from, rated,
                        flow: Default::default(), along,
@@ -1375,28 +1391,54 @@ impl Family {
         Ok(())
     }
 
-    /// The swept volume may not cross itself: each station wholly ahead of the one before, on the
-    /// side the family moves to — and which side that is, read at the middle.
+    /// Per loop, per sample, whether it is on the line each station turns into the next about, at
+    /// every station: it sweeps nothing there, and is ahead of nothing.
+    fn hinged(&self) -> Vec<Vec<bool>> {
+        let first = &self.stations[0].world;
+        let size = first.iter().flatten().map(|&p| norm(sub(p, first[0][0]))).fold(0.0, f64::max);
+        let on = |b: &Basis, p: V| dot(b.normal(), sub(p, b.o)).abs() <= HINGED * size;
+        first.iter().enumerate().map(|(l, ring)| (0..ring.len()).map(|i| {
+            self.stations.windows(2).all(|w| {
+                on(&w[0].basis, w[1].world[l][i]) && on(&w[1].basis, w[0].world[l][i])
+            })
+        }).collect()).collect()
+    }
+
+    /// The swept volume may not cross itself: each station wholly ahead of the one before, but for
+    /// what is on the line it turns about (`hinged`), on the side the family moves to — and which
+    /// side that is, read at the middle.
     fn ahead(&mut self) -> Result<(), String> {
         let n = self.stations.len();
         let (tol, gap) = (self.tol, self.near());
         let mid = (n / 2).min(n - 2);
         let (b, next) = (&self.stations[mid].basis, &self.stations[mid + 1]);
         let pts: Vec<&V> = next.world.iter().flatten().collect();
-        let ahead = pts.iter().map(|&&p| dot(b.normal(), sub(p, b.o))).sum::<f64>()
-            / pts.len().max(1) as f64;
+        let off: Vec<f64> = pts.iter().map(|&&p| dot(b.normal(), sub(p, b.o))).collect();
+        let ahead = off.iter().sum::<f64>() / off.len().max(1) as f64;
         if ahead.abs() <= tol {
+            if off.iter().any(|&d| d > tol) && off.iter().any(|&d| d < -tol) {
+                let (a, b) = (num(self.stations[mid].s), num(next.s));
+                return Err(format!("the swept volume crosses itself between the stations at {a} \
+                                    and {b}: the line its section turns about runs through the \
+                                    section, so one side of it is swept on and the other back"));
+            }
             return Err("its section does not move off its own plane: a face family sweeps a solid \
                         only where its stations stand one behind the next".into());
         }
         self.forward = ahead > 0.0;
         let sign = if self.forward { 1.0 } else { -1.0 };
+        let hinged = self.hinged();
+        let moving = |st: &Station| -> Vec<V> {
+            st.world.iter().zip(&hinged).flat_map(|(ring, hinged)| {
+                ring.iter().zip(hinged).filter(|(_, on)| !**on).map(|(&p, _)| p)
+            }).collect()
+        };
         for k in 0..n - 1 {
             let (here, next) = (&self.stations[k], &self.stations[k + 1]);
             let (nh, nn) = (here.basis.normal(), next.basis.normal());
-            let behind = next.world.iter().flatten()
+            let behind = moving(next).iter()
                 .any(|&p| sign * dot(nh, sub(p, here.basis.o)) <= gap)
-                || here.world.iter().flatten()
+                || moving(here).iter()
                     .any(|&p| sign * dot(nn, sub(p, next.basis.o)) >= -gap);
             if behind {
                 let (a, b) = (num(here.s), num(next.s));
@@ -1508,14 +1550,17 @@ impl Family {
             pts: facets[i].pts.clone(),
             n: facets[i].n,
             path: String::new(),
-            prim: 0,
+            prim: i,
             smooth: facets[i].smooth,
         }).collect();
-        let welded = crate::mesh::weld(&pieces);
-        debug_assert_eq!(welded.len(), at_ends.len());
-        for (&i, piece) in at_ends.iter().zip(welded) {
-            facets[i].pts = piece.pts;
+        // (a sliver the weld folds back on itself encloses nothing, and is not among them)
+        for &i in &at_ends {
+            facets[i].pts.clear();
         }
+        for piece in crate::mesh::weld(&pieces) {
+            facets[piece.prim].pts = piece.pts;
+        }
+        facets.retain(|f| !f.pts.is_empty());
         finish(facets, faces, name)
     }
 }
@@ -1553,6 +1598,9 @@ fn runs(sk: &Sketch, rd: &Reading) -> Result<Runs, String> {
         EntKind::Circle => (Run::Round, true),
         EntKind::Arc => (Run::Round, false),
         EntKind::Spline => {
+            if let Some(why) = sk.beside_refused(w.edge.i()) {
+                return Err(why);
+            }
             let sp = &sk.splines[w.edge.i()];
             let (knots, weights) = (sp.knots.clone(), sp.weights.clone());
             (Run::Spline { degree: crate::curve::DEGREE, knots, weights }, false)
@@ -1651,9 +1699,131 @@ struct Piece {
     nodes: Vec<Node>,
 }
 
+/// How near a piece's end a place on a spline stands at a knot to be there, as a fraction of the
+/// spline's domain: the knot the piece was ended at, to the solve's own rounding.
+const AT_KNOT: f64 = 1e-9;
+
+/// **A place on a spline the stations run along**: the spline's inner knots, and where the place is
+/// read.
+struct Place {
+    /// The knots between the spline's ends, each once, and how long its domain is.
+    knots: Vec<f64>,
+    long: f64,
+    at: Stands,
+}
+
+/// Where a place on a spline is read: a statement's own number (`Constraint::curve_contact`), or
+/// the `row`th spline a traced body holds a point on, read at the statement's place on the body
+/// (`traced::on_spline`) — a pole of a sheet's row at a height, `skin at v`.
+enum Stands {
+    Own(u32),
+    Traced { body: usize, place: [u32; 2], row: usize },
+}
+
+impl Place {
+    /// Every place the part's statements hold a point at, on a spline of more than one span.
+    fn all(sk: &Sketch) -> Vec<Place> {
+        let on = |knots: &[f64], at: Stands| {
+            let d = crate::curve::DEGREE;
+            let (a, b) = (knots[d], knots[knots.len() - 1 - d]);
+            let mut knots: Vec<f64> = knots.iter().copied().filter(|&k| k > a && k < b).collect();
+            knots.dedup();
+            (!knots.is_empty()).then_some(Place { knots, long: b - a, at })
+        };
+        sk.constraints.iter().flat_map(|c| {
+            if let Some((i, t)) = c.curve_contact() {
+                return on(&sk.splines[i].knots, Stands::Own(t)).into_iter().collect::<Vec<_>>();
+            }
+            let Some((body, place)) = c.traced_place() else { return Vec::new() };
+            crate::traced::spline_knots(sk, body).into_iter().enumerate()
+                .filter_map(|(row, knots)| on(&knots, Stands::Traced { body, place, row }))
+                .collect()
+        }).collect()
+    }
+
+    /// Where it stands as the part does: no number where its body does not solve there.
+    fn read(&self, sk: &Sketch) -> f64 {
+        let value = |p: u32| sk.params[p as usize].value;
+        match self.at {
+            Stands::Own(t) => value(t),
+            Stands::Traced { body, place, row } => {
+                crate::traced::on_spline(sk, body, place.map(value), row).unwrap_or(f64::NAN)
+            }
+        }
+    }
+}
+
+/// **The first knot a place passes over `nodes`**, `on` where each place stands at each: the place,
+/// the knot, and the first of the two nodes it is passed between.  One the piece starts or ends at
+/// is none it passes.
+fn passed(places: &[Place], on: &[Vec<f64>]) -> Option<(usize, f64, usize)> {
+    let mut out: Option<(f64, usize, f64, usize)> = None;
+    for (i, place) in places.iter().enumerate() {
+        let at = |j: usize| on[j][i];
+        for &k in &place.knots {
+            if [at(0), at(on.len() - 1)].iter().any(|t| (t - k).abs() <= AT_KNOT * place.long) {
+                continue;
+            }
+            let Some(j) = (1..on.len()).find(|&j| (at(j - 1) - k) * (at(j) - k) < 0.0) else {
+                continue;
+            };
+            // how far along the nodes, by the line between the two
+            let along = j as f64 + (k - at(j - 1)) / (at(j) - at(j - 1));
+            if out.is_none_or(|o| along < o.0) {
+                out = Some((along, i, k, j - 1));
+            }
+        }
+    }
+    out.map(|(_, i, k, j)| (i, k, j))
+}
+
+/// The running number at which `place` stands at the knot `k`, between the stations solved at `a`
+/// and `b`, where it stands at `at`, either side of it: by the false position, an end kept twice
+/// weighed by half.  None where a station between them does not solve.
+fn at_knot(sk: &mut Sketch, rd: &Reading, place: &Place, k: f64, (a, b): (&Node, &Node),
+           at: [f64; 2]) -> Option<f64> {
+    let (mut lo, mut hi) = ((a.s, at[0] - k), (b.s, at[1] - k));
+    let (up, mut s) = (hi.1 > 0.0, a.s);
+    let mut side = 0;
+    // (a bracket within one piece is down to its rounding in some ten)
+    for _ in 0..64 {
+        let next = (lo.0 * hi.1 - hi.0 * lo.1) / (hi.1 - lo.1);
+        if !next.is_finite() || (next - s).abs() <= f64::EPSILON * rd.span {
+            break;
+        }
+        s = next;
+        put(sk, &a.x);
+        carry(sk, (a.s, &a.x), (b.s, &b.x), s);
+        rd.settle(sk, s).ok()?;
+        let off = place.read(sk) - k;
+        if !off.is_finite() {
+            return None;
+        }
+        if off == 0.0 {
+            break;
+        }
+        if (off > 0.0) == up {
+            hi = (s, off);
+            if side == 1 { lo.1 *= 0.5 }
+            side = 1;
+        } else {
+            lo = (s, off);
+            if side == -1 { hi.1 *= 0.5 }
+            side = -1;
+        }
+    }
+    Some(s)
+}
+
 /// The pieces from the node the part stands at (`start`) on to the end `to`, each as long as its
 /// polynomials stay within `tol` of a station solved between its nodes; an end that will not solve
 /// read as its limit (the last piece's nodes stop `LIMIT_GAP` short of it).
+///
+/// **A piece ends where a place on a spline passes a knot** (`passed`): the stations are smooth to
+/// either side of it and no polynomial runs over it.  Left to the check alone, a piece lay across
+/// it wherever the lengths before it had come to, themselves read off misses down in the rounding:
+/// a drawing moved by a few parts in `1e15` moved the wall there within its bar still, and the
+/// wall's offset, which reads its slope, by `9e-7` mm (#1633).
 fn pieces(sk: &mut Sketch, rd: &Reading, runs: &Runs, start: Node, to: f64, tol: f64)
     -> Result<Vec<Piece>, String> {
     use crate::brep::family::NODES;
@@ -1664,16 +1834,24 @@ fn pieces(sk: &mut Sketch, rd: &Reading, runs: &Runs, start: Node, to: f64, tol:
     // the node before `here`, so each solve starts where the two carry it
     let mut before: Option<Node> = None;
     let mut out = Vec::new();
+    // the places on splines the stations run along, and where each stands at `here`
+    let places = Place::all(sk);
+    put(sk, &here.x);
+    let mut here_on: Vec<f64> = places.iter().map(|p| p.read(sk)).collect();
+    // where the next piece ends at the latest: a knot found ahead (`passed`)
+    let mut knot: Option<f64> = None;
     while (to - here.s) * dir > rd.span * 1e-12 {
-        let left = (to - here.s) * dir;
+        let stop = knot.unwrap_or(to);
+        let left = (stop - here.s) * dir;
         let step = h.min(left);
-        let end = if step >= left { to } else { here.s + dir * step };
+        let end = if step >= left { stop } else { here.s + dir * step };
         let mut limit = false;
         let kept = 'tries: loop {
             // the nodes, the last stopping short of an end read as its limit
             let reach = if limit { end - dir * rd.span * LIMIT_GAP } else { end };
             let at = NODES.map(|t| here.s + (reach - here.s) * (t + 1.0) / 2.0);
             let mut nodes = vec![here.clone()];
+            let mut on = vec![here_on.clone()];
             for (i, &s) in at.iter().enumerate().skip(1) {
                 let last = nodes.last().unwrap();
                 put(sk, &last.x);
@@ -1681,11 +1859,24 @@ fn pieces(sk: &mut Sketch, rd: &Reading, runs: &Runs, start: Node, to: f64, tol:
                     carry(sk, (a.s, &a.x), (last.s, &last.x), s);
                 }
                 match rd.settle(sk, s) {
-                    Ok(_) => nodes.push(Node { s, x: sk.get_x(), numbers: numbers(sk, rd, s)? }),
+                    Ok(_) => {
+                        nodes.push(Node { s, x: sk.get_x(), numbers: numbers(sk, rd, s)? });
+                        on.push(places.iter().map(|p| p.read(sk)).collect());
+                    }
                     // an end that will not solve is read as its limit
                     Err(_) if i == 5 && end == to && !limit => { limit = true; continue 'tries; }
                     Err(_) if step > finest && !limit => { h = step / 2.0; break 'tries None; }
                     Err(why) => return Err(format!("the station at {} {why}", num(s))),
+                }
+            }
+            if let Some((i, k, j)) = passed(&places, &on) {
+                let (between, at) = ((&nodes[j], &nodes[j + 1]), [on[j][i], on[j + 1][i]]);
+                if let Some(s) = at_knot(sk, rd, &places[i], k, between, at) {
+                    // (one no nearer than the piece's own ends moves neither)
+                    if (s - here.s) * dir > rd.span * 1e-12 && (end - s) * dir > rd.span * 1e-12 {
+                        knot = Some(s);
+                        break 'tries None;
+                    }
                 }
             }
             // a station solved between the last two nodes, held to the polynomials
@@ -1714,10 +1905,14 @@ fn pieces(sk: &mut Sketch, rd: &Reading, runs: &Runs, start: Node, to: f64, tol:
                                     walls' polynomials miss a station between them by {}",
                                    num(here.s), num(end), num(miss)));
             }
-            h = (step * grow.clamp(0.5, 2.0)).clamp(finest, longest);
+            // (a piece cut short at a knot says nothing against the length the next is tried at)
+            let short = if Some(end) == knot { h } else { finest };
+            h = (step * grow.clamp(0.5, 2.0)).clamp(short, longest);
+            here_on = on.pop().unwrap();
             break 'tries Some(Piece { span: [here.s, end], nodes });
         };
         let Some(piece) = kept else { continue };
+        if Some(piece.span[1]) == knot { knot = None }
         // past an end read as its limit, nothing is left to run
         if piece.span[1] == to {
             out.push(piece);
@@ -1749,18 +1944,18 @@ pub(crate) fn walls(sk: &Sketch, si: usize) -> Result<Walls, String> {
 /// rate its frame has not already at rest (`rated::rested`), rather than solved at every station.
 pub fn integrated(sk: &Sketch, si: usize) -> Result<Vec<bool>, String> {
     let def = &sk.solids[si].def;
-    let SolidDef::Family { station, .. } = def else {
+    let SolidDef::Family { station, under, .. } = def else {
         return Err("not a face family".into());
     };
     let legs = def.legs();
-    legs.iter().map(|l| Ok(leg_part(sk, station, l, legs.len() == 1, 1.0)?.rd.rated.is_some()))
+    legs.iter().map(|l| Ok(leg_part(sk, (station, *under), l, legs.len() == 1, 1.0)?.rd.rated.is_some()))
         .collect()
 }
 
 /// `walls` over the family stepped, `fam`, but for the carry.
 fn stepped_walls(sk: &Sketch, si: usize, fam: &Family) -> Result<Walls, String> {
     let def = &sk.solids[si].def;
-    let SolidDef::Family { station, .. } = def else {
+    let SolidDef::Family { station, under, .. } = def else {
         return Err("not a face family".into());
     };
     // each leg run in pieces, the legs one after the next in the family's running number — one
@@ -1772,7 +1967,7 @@ fn stepped_walls(sk: &Sketch, si: usize, fam: &Family) -> Result<Walls, String> 
     let mut before: Option<LegPart> = None;
     let alone = def.legs().len() == 1;
     for (k, leg) in def.legs().into_iter().enumerate() {
-        let mut lp = leg_part(sk, station, &leg, alone, fam.tol)?;
+        let mut lp = leg_part(sk, (station, *under), &leg, alone, fam.tol)?;
         let carried = before.is_some();
         if let Some(b) = &before {
             carry_over(b, &mut lp, &pairs[k - 1]);

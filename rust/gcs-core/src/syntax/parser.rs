@@ -65,6 +65,8 @@ struct P<'a> {
     limits: ParseLimits,
     statements: usize,
     exhausted: bool,
+    /// How many points statements bind along curves so far (#74, `syntax::bound_key`).
+    bound: u32,
     t: Vec<(Tok, Span)>,
     i: usize,
     errs: Vec<SynErr>,
@@ -153,6 +155,7 @@ pub(crate) fn reference_at(text: &str, at: usize) -> Option<Ref> {
         limits: ParseLimits::default(),
         statements: 0,
         exhausted: false,
+        bound: 0,
         t: lexed.toks,
         i: 0,
         errs: Vec::new(),
@@ -249,6 +252,7 @@ fn parse_at(src: &str, base: usize, first_id: u32, limits: ParseLimits) -> (Prog
         },
         statements: 0,
         exhausted: false,
+        bound: 0,
         t: low.toks,
         i: 0,
         errs,
@@ -751,6 +755,30 @@ impl<'a> P<'a> {
             _ => false,
         };
         self.raw_until(stop, "expected an expression")
+    }
+
+    /// Whether a call from token `i` is all there is of the statement: `length(l)`, and no operand
+    /// after it for a relation to read.
+    fn measured_whole(&self, i: usize) -> bool {
+        let at = |k: usize| self.t.get(k).map(|(t, _)| t);
+        if !matches!((at(i), at(i + 1)), (Some(Tok::Ident(_)), Some(Tok::P('(')))) {
+            return false;
+        }
+        let mut open = 0;
+        for k in i + 1.. {
+            match at(k) {
+                Some(Tok::P('(')) => open += 1,
+                Some(Tok::P(')')) => {
+                    open -= 1;
+                    if open == 0 {
+                        return matches!(at(k + 1), None | Some(Tok::Nl) | Some(Tok::P(';' | '}')));
+                    }
+                }
+                None => return false,
+                _ => {}
+            }
+        }
+        false
     }
 
     /// Whether the statement being read stands at the top of the document, or in its

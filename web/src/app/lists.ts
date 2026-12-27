@@ -147,8 +147,15 @@ function refreshBanner(): void {
     // an object that does not evaluate is left out of the box, and this is where the page says
     // why, in the core's words — after the constraints, which may be what put it there
     const gone = unbuilt(view.sketch);
-    if (!gone.length) return;
-    bannerText.textContent = `⚠ Not drawn — ${gone.map((u) => u.reason).join('; ')}`;
+    // and so is a `least` that is not told to be one, still falling where it was left or not found
+    // (#74): the drawing holds, and its number is not what the statement asks for
+    const left = d?.leasts.filter((x) => !x.told) ?? [];
+    if (!gone.length && !left.length) return;
+    const said = (what: string, of: typeof gone): string[] =>
+      of.length ? [`${what} — ${of.map((u) => u.reason).join('; ')}`] : [];
+    bannerText.textContent = `⚠ ${[...left.map((x) => x.text),
+      ...said('Drawn without a refused round or chamfer', gone.filter((u) => u.without)),
+      ...said('Not drawn', gone.filter((u) => !u.without))].join('. ')}`;
     banner.className = 'unbuilt';
     bannerSelect.hidden = true;
     return;
@@ -158,6 +165,8 @@ function refreshBanner(): void {
     // a requirement out of reach is said with why, in the core's words: nothing to remove
     bannerText.textContent = d.outOfReach.length
       ? `⚠ ${d.outOfReach.map((r) => `${io.describe(r.constraint, view.doc)}: ${r.text}`).join('; ')}`
+      : d.undrawable.length
+      ? `⚠ ${d.undrawable.map((u) => `${view.doc.nameOf(u.figure) ?? u.figure.name}: ${u.text}`).join('; ')}`
       : d.conflicts?.length
       ? `⚠ Conflicting constraints — remove one of: ${d.conflicts.map((c) => io.describe(c, view.doc)).join(', ')}`
       : `⚠ ${d.violated.length} constraint(s) cannot be satisfied`;

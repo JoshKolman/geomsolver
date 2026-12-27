@@ -31,6 +31,7 @@
 #[doc(hidden)] pub mod geom;
 #[doc(hidden)] pub mod blend;
 #[doc(hidden)] pub mod affine;
+mod nearest;
 #[doc(hidden)] pub mod mesh;
 #[doc(hidden)] pub mod facets;
 #[doc(hidden)] pub mod apart;
@@ -75,12 +76,15 @@ mod creased;
 #[doc(hidden)] pub mod canal;
 #[doc(hidden)] pub mod offset;
 #[doc(hidden)] pub mod defeature;
+#[doc(hidden)] pub mod taken_out;
+#[doc(hidden)] pub mod sound;
 #[doc(hidden)] pub mod draft;
 #[doc(hidden)] pub mod turned;
 #[doc(hidden)] pub mod slid;
 #[doc(hidden)] pub mod trochoid;
 #[doc(hidden)] pub mod chained;
 pub(crate) mod parallel;
+pub(crate) mod plane_parallel;
 pub(crate) mod traced;
 #[doc(hidden)] pub mod zero_set;
 
@@ -112,6 +116,7 @@ pub(crate) mod traced;
 #[doc(inline)] pub use boolean::{combined_known,glued,split,Known,Op};
 #[doc(inline)] pub use sew::sewn;
 #[doc(inline)] pub use defeature::deleted;
+#[doc(inline)] pub use taken_out::taken_out;
 // rounds and chamfers
 #[doc(inline)] pub use rounds::rounded;
 #[doc(inline)] pub use fillet::{corner,corner_at,flat_along,joined,roll,roll_varying_creased,Corner,Rolled};
@@ -119,7 +124,7 @@ pub(crate) mod traced;
 #[doc(inline)] pub use offset::{grown,normal_sweep,sheet_of,shelled,shrunk,thickened,Join,Side};
 // measures, queries and the mesh
 #[doc(inline)] pub use props::{area,volume};
-#[doc(inline)] pub use query::{Located,Place};
+#[doc(inline)] pub use query::{Distances,Feature,Located,Nearest,Place};
 #[doc(inline)] pub use mesh::{mesh,mesh_faces,Mesh};
 // motions a sweep follows
 #[doc(inline)] pub use trajectory::{Along,Guide,Motion,Pace,Path,Piece,Pieces,Pose,Screw,Stretch,

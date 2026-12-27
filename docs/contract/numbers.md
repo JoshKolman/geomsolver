@@ -73,6 +73,26 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   value's, and a power after feet and inches, two units, is refused.
   `tests/expr.rs`'s `a_power_after_a_unit_is_the_units` and `tests/measured.rs`'s
   `a_volume_is_written_as_the_report_reads_it` are the gate.  `Aff` carries the dimension beside the value.
+  **A number an entity owns is checked wherever it is given** ([0.377]): `program::member_takes`
+  holds a member to what it is (a coordinate, a radius and a joint's advance a length, its ratio a
+  plain number, a direction's components no angle), and a `fix` (`fixed_number`), a `hint`
+  settled in the flattener (`settle_seed`) and one read off geometry (`program::entities`'s
+  `seed_eval`, a place's `by:`, `turn:` and `bearing:` with it; along a path `by:` is of the
+  path's own run, and asked nothing) all ask it, as a slot does, by `Dim::require`.
+  `tests/units.rs`'s `a_coordinate_given_is_checked_against_what_it_is` is the gate.
+  **So is a contact's place, a trace's interval (`CurveSpec::runs`), a count and an index**
+  ([0.380]): a settled seed keeps what its text
+  was (`syntax::Arg::Seed`'s `dim`), and `constraints::place_dim` says what the slot takes — what a
+  curve or a traced curve runs over, a plain number along a line, an arc or a spline, an angle under
+  a motion — on the sheet, in a trace and in a traced body alike.  A number written for a word whose
+  kind has no slot for one, and a second for one that has, is E040 (`Written::assemble`), never
+  dropped.  The gate is
+  `a_plain_number_is_asked_for_and_a_unit_refused`.
+  **A document's unit names its bare numbers and nothing more** (#61 §3): with each length carrying
+  its unit, the library's documents say and solve to the same under `unit mm` and `unit in`
+  (`tests/unit_law.rs`).  A drawing with a freedom left may rest elsewhere, since a step weighs a
+  length against a direction; one of parts in other files is not held to it, a module's bare numbers
+  being read in the unit of the document using it.
   **A traced body's numbers are checked alike.**  They are tapes, which carry no dimension, and
   their names have no value yet, so each is asked what it is before it is compiled:
   `expr::dimension`, `eval`'s rules over dimensions alone, its names as the component declares
@@ -147,7 +167,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   comparison past the first reference) is judged in the walk where it stands, once per prefix
   (`Walk::claims_judged`), by `flatten::values::claimed`: `when`'s rules for what a name may be
   (E101, E040 for an unknown or a value over one, E103, E107) and `expr::judge_in`, each
-  comparison by `Cmp::keeps` (10⁻⁹ of the larger side) rather than `Cmp::holds`.  The verdict is
+  comparison by `Cmp::keeps` (10⁻⁹ of the larger side) rather than `Cmp::holds`: two sides that
+  near are one number, of which `==`, `<=` and `>=` hold and `<`, `>` and `!=` do not ([0.382],
+  `tests/values.rs`'s `a_strict_comparison_does_not_hold_of_one_number`).  The verdict is
   a `flatten::ValueClaimed` in `Elaborated::value_claims`, theorem or refuted, never consuming;
   a refused one is a diagnostic and no verdict.  `tests/values.rs` is the gate.
 - **A claim over measurements is judged after the solve** (#940, [0.218]).  `claim length(post)
@@ -205,15 +227,32 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   body every statement is a claim (`P::in_claims`), so a comparison there is a value claim with or
   without the word, and the walk records it as a lone one's `MeasuredClaim`
   (`Walk::swept_measurement`), its place kept in `ClaimOver::measured`; `solid_claims`, which reads
-  the sweep, hands it back for `MeasuredClaim::over`.  `judge_measured` then reads the drawing at
-  each of the poses a swept claim about solids takes (`diagnose::at_samples`: stood along a
-  declared parameter, solved again over an unknown) and reports the worst: refuted before
-  unanswered before held, then the least room (`expr::rooms`, `expr::room`), each comparison's over
-  the most it comes to at any sample.  **Nothing in the body is dropped**: what is neither this nor
-  a claim about solids is E040 (`claims::unswept`), and so is a measurement over a frame's roll,
-  which moves no geometry.  `tests/claim.rs`'s `a_swept_claim_judges_what_the_drawing_measures`,
+  the sweep, hands it back for `MeasuredClaim::over`. `judge_measured` then reads the drawing along
+  the sweep (`diagnose::Along`: stood along a declared parameter, solved again over an unknown) and
+  reports the worst: refuted before unanswered before held, then the least room (`expr::rooms`,
+  `expr::room`), each comparison's over the most it comes to at any sample. **Nothing in the body is
+  dropped**: what is neither this nor a claim about solids is E040 (`claims::unswept`), and so is a
+  measurement over a frame's roll, which moves no geometry. `tests/claim.rs`'s
+  `a_swept_claim_judges_what_the_drawing_measures`,
   `a_swept_measurement_is_solved_at_each_sample_of_an_unknown` and
   `a_swept_claim_refuses_what_it_does_not_judge` are the gates.
+- **The worst place is looked for between the samples** (#74, [0.367]).  The samples are a swept
+  solid claim's 37 and every station of the march (`follow::stations_in`), which stand closer where
+  the drawing turns faster and cost no solve; about each with less room than its neighbours
+  `claimed::closer` finds the least by Brent's method.  **It is a reading and is said as one**,
+  "read at N places and refined": nothing encloses a solved drawing over a stretch of its
+  parameter, so nothing here is a bound
+  (`a_swept_claim_finds_the_worst_place_between_its_samples`).  Claims about solids keep their 37
+  poses, each a solid evaluated.
+- **A swept claim's window may pass the start of a whole turn** (#74, [0.367]): of a parameter that
+  runs 360° (`follow::whole_turn`), a window a turn long at most, for claims over measurements and
+  about solids alike.  An instant outside the interval is the same angle within it (`follow::turned`)
+  only where the drawing comes round (`comes_round`): every number of it the same at both ends, an
+  angle by whole turns, and every placement whose value reads the parameter back in its pose.
+  Otherwise the drawing is not had there, and why is said.  The report gives the instant as the
+  window runs, 410° and not 50°
+  (`a_swept_claims_window_passes_the_start_of_a_whole_turn`,
+  `a_claims_window_about_the_start_of_a_turn_reads_the_solids_placed_there`).
 - **The customary units are SI's definitions** (#940, [0.218]): `lb`, `lbf`, `kip`, `ftlbf`,
   `inlbf`, `psi`, `ksi`, `psf`, `mph` and `kph` are rows of `units::UNITS` like any other, the
   pound 0.45359237 kg and a pound-force that under 9.80665 m/s², read back in SI

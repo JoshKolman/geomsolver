@@ -29,7 +29,9 @@ fn shelf() -> BTreeMap<&'static str, String> {
     m.insert("vendor.bracket", DRILLED.to_string());
     m.insert("inch", INCH.to_string());
     m.insert("void", VOID.to_string());
-    m.insert("assembly", ASSEMBLY.to_string());
+    // an assembly one of whose parts is stated by its quantity, and so not placed: refused
+    m.insert("assembly", ASSEMBLY.replace("NEXT_ASSEMBLY_USAGE_OCCURRENCE('2'",
+                                          "QUANTIFIED_ASSEMBLY_COMPONENT_USAGE('2'"));
     m.insert("shell", SHELL.to_string());
     m.insert("named", NAMED.to_string());
     m.insert("bom", format!("\u{feff}  \n{DRILLED}"));
@@ -89,7 +91,7 @@ fn a_given_module_holds_its_file_beside_it() {
     let g = m.given.as_ref().expect("a given module");
     assert!(m.text.is_empty() && m.root.body.is_empty() && m.uses.is_empty());
     assert_eq!((g.digest, g.len), (modules::digest(DRILLED), DRILLED.len()));
-    assert!(g.body.is_ok(), "{:?}", g.body);
+    assert!(g.body().is_ok(), "{:?}", g.body());
     // the file's text is the host's: the program keeps none of it
     assert_eq!(p.module_text("bracket"), None);
     let s = p.module_named("std").unwrap();
@@ -349,25 +351,6 @@ fn read_with(src: &str, more: &[(&str, &str)]) -> (Elaborated, Vec<Diag>) {
     let e = elaborate(&prog);
     diags.extend(e.diags.iter().cloned());
     (e, diags)
-}
-
-/// Two solids in one product's shape: the drilled block, and the void file's cube beside it
-/// (its outer shell renumbered into the block's file), written by hand.
-const TWO: &str = include_str!("../../cad-kernel/tests/step_file/two_solids_ap214.step");
-
-/// **A file that gives several solids is refused at the `use`, saying how many** (E072): the
-/// reader does give two, and the document reading the name hears one diagnostic, at the `use`.
-#[test]
-fn a_file_of_several_solids_is_refused_saying_how_many() {
-    let solids = gcs_core::brep::step_read::read(TWO).unwrap_or_else(|r| panic!("{r}"));
-    assert_eq!(solids.len(), 2);
-    let src = "unit mm\nuse two\npart := solid(two)\nset := solid({ p | p in two })\n";
-    let (e, diags) = read_with(src, &[("two", TWO)]);
-    assert_eq!(diags.len(), 1, "{diags:?}");
-    let d = &diags[0];
-    assert_eq!((d.code, d.span.lo), (Code::E072, src.find("use two").unwrap() as u32), "{d:?}");
-    assert_eq!(d.message, "`two`: the file gives 2 solids, and a given body is one solid");
-    assert!(!e.ok());
 }
 
 /// The volume and world box of the solid the document calls `name`, in the document's unit.
@@ -760,6 +743,42 @@ fn the_librarys_case_drills_a_bought_block() {
     assert!(close(volume(&e, "block"), want), "{} against {want}", volume(&e, "block"));
     let (holds, _) = judged(&src.replace("21400 * 1mm^3", "21300 * 1mm^3"));
     assert_eq!(holds, Some(false));
+}
+
+/// **A claim nearer than a file's gaps hide is undecided** (#993): the drilled block's bore written
+/// a hundredth of a millimetre narrow beside its circles, its faces do not meet. Its volume is the
+/// block less the bore as its wall is written, with what the gap can hide beside it; a bound
+/// further from it than that is kept or refuted, and one within it neither.
+#[test]
+fn a_claim_nearer_than_a_files_gaps_hide_is_undecided() {
+    let at = DRILLED.find("CYLINDRICAL_SURFACE(").unwrap();
+    let end = at + DRILLED[at..].find(");").unwrap();
+    let r = at + DRILLED[at..end].rfind(',').unwrap() + 1;
+    let parted = format!("{}5.99{}", &DRILLED[..r], &DRILLED[end..]);
+    let want = 40.0 * 30.0 * 20.0 - PI * 5.99 * 5.99 * 20.0;
+    let read = |text: &str, claim: &str| {
+        let src = format!("unit mm\nuse bracket\nuse std.measures (volume)\n\
+                           part := solid(bracket)\nclaim volume({claim}) part\n");
+        let (prog, diags) = linked_with(&src, &|m| (m == "bracket").then(|| text.to_string()));
+        assert!(diags.is_empty(), "{diags:?}");
+        let e = solving(elaborate(&prog));
+        gcs_core::report::measure_answers(&e.sketch, &e.measures).remove(0)
+    };
+    let bound = |v: f64| format!("<= {v:.6} * 1mm^3");
+    let a = read(&parted, &bound(want + 1.0));
+    let (v, off) = (a.value.unwrap(), a.error.unwrap());
+    assert!((v - want).abs() <= 1e-9 * want, "{v} against {want}");
+    assert!(off > 1e-3 && off < 0.1, "± {off}");
+    assert!(a.holds == Some(true) && a.text.ends_with("claimed, kept"), "{}", a.text);
+    assert_eq!(read(&parted, &bound(want - 1.0)).holds, Some(false));
+    for near in [0.5 * off, -0.5 * off] {
+        let a = read(&parted, &bound(want + near));
+        assert!(a.holds.is_none() && a.text.contains("claimed, undecided"), "{}", a.text);
+    }
+    // the file as it was written: exact, and judged to its rounding
+    let whole = 40.0 * 30.0 * 20.0 - PI * 36.0 * 20.0;
+    let a = read(DRILLED, &bound(whole + 1e-3));
+    assert!(a.error == Some(0.0) && a.holds == Some(true), "{}", a.text);
 }
 
 /// **The library's case of a file's body changed** (`rust/examples/given/altered_block.sv`): the

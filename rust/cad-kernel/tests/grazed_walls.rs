@@ -150,8 +150,8 @@ fn a_wall_grazed_as_a_drawing_to_four_decimals_leaves_it_is_cut() { every_turn(4
 /// as far as a vertex reaches): the turns still refused, by name.
 #[test]
 fn a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut() {
-    turned(1..90,5,false,&[("coax",&[9,38,52]),("side",&[5,19,22,68,71,85]),("tan2",&[5,57,61,71,77])]);
-    turned(1..90,5,true,&[("coax",&[31,38,52]),("side",&[7,31,32,58,59,83]),("tan2",&[19,32,58])]);
+    turned(1..90,5,false,&[("coax",&[9,38,52]),("tan2",&[57,71,77])]);
+    turned(1..90,5,true,&[("coax",&[31,38,52]),("side",&[31,59])]);
 }
 #[test]
 fn a_wall_grazed_as_a_drawing_to_six_decimals_leaves_it_is_cut() { every_turn(6,false); every_turn(6,true) }
@@ -209,4 +209,76 @@ fn two_corners_a_merged_ones_gap_apart_stay_two() {
     let want = volume(&a)+volume(&b)+volume(&far);
     assert!((volume(&all)-want).abs() < 1e-9*want,"{} of {want}",volume(&all));
     assert_eq!(all.vertices().len(),two.vertices().len()+far.vertices().len());
+}
+
+/// **A pocket's corner off the groove's wall that its clip is one plane with, in the drawings where it
+/// stands past the reach the two are read as one at**: the corner cuts the wall's foot, is one corner
+/// with the wall's own, and the edge between is one edge, not two a micrometre apart.
+#[test]
+fn a_corner_on_a_plane_two_solids_share_is_one_corner() {
+    let want = 120000.-10.*(360.+18.*PI)-4.*720.;
+    for turn in [7,32,58,83] {
+        let v = plate("side",&Drawn {turn:(turn as f64).to_radians(),decimals:5,solved:true},0.,[[24.,80.],[24.,-20.]]).unwrap_or_else(|e| panic!("{e}"));
+        assert!((v-want).abs() < 0.03,"{turn} degrees: {v}, not {want}");
+    }
+}
+
+/// **The pocket's other corner, whose upright edge the groove's floor crosses just past its own rim**: the
+/// edge lies on the plane the floor ends on, measured farther off it than a vertex reaches, so the two
+/// meet on the rim. Passed by, the floor's rim ran on uncut and two walls lay on one plane beside it.
+#[test]
+fn an_edge_on_a_shared_plane_crosses_a_face_ending_there_on_its_rim() {
+    let want = 120000.-10.*(360.+18.*PI)-4.*720.;
+    for turn in [5,19,22,68,71,85] {
+        let v = plate("side",&Drawn {turn:(turn as f64).to_radians(),decimals:5,solved:false},0.,[[24.,80.],[24.,-20.]]).unwrap_or_else(|e| panic!("{e}"));
+        assert!((v-want).abs() < 0.03,"{turn} degrees: {v}, not {want}");
+    }
+}
+
+/// **A corner two solids place a micrometre or two apart on the same three walls is one corner**, though no
+/// wall of theirs is one plane: a groove's round end all but tangent to a pocket's side, both cut by the
+/// pocket's flat end and the groove's floor; and the edges up from it, along the side and along the round, one.
+#[test]
+fn a_corner_on_the_same_three_walls_is_one_corner() {
+    let want = 120000.-10.*(360.+18.*PI)-4.*(216.+18.*PI);
+    for (solved,turns) in [(false,&[5,61][..]),(true,&[19,32,58])] { for &turn in turns {
+        let v = plate("tan2",&Drawn {turn:(turn as f64).to_radians(),decimals:5,solved},0.,[[30.,42.],[30.,90.]]).unwrap_or_else(|e| panic!("{e}"));
+        assert!((v-want).abs() < 0.03,"{turn} degrees: {v}, not {want}");
+    } }
+}
+
+/// **A line crossing a round wall in and out again is at two corners, however near**: a floor, a flat side
+/// cutting just into a round one, and that. The same three walls at one corner, placed apart, have one; and
+/// where the side is all but tangent to the round one the three do not say.
+#[test]
+fn a_line_in_and_out_of_a_round_wall_is_at_two_corners() {
+    use cad_kernel::geom::Surface;
+    use cad_kernel::ssi::cross_once;
+    let floor = Surface::Plane(Frame::new([0.;3],[0.,0.,1.],[1.,0.,0.]));
+    let round = Surface::Cylinder(Frame::new([0.;3],[0.,0.,1.],[1.,0.,0.]),1e-3);
+    for chord in [1e-3,1e-4,5e-5] {
+        let y = (1e-6-0.25*chord*chord as f64).sqrt();
+        let side = Surface::Plane(Frame::new([0.,y,0.],[0.,1.,0.],[1.,0.,0.]));
+        let (p,q) = ([-0.5*chord,y,0.],[0.5*chord,y,0.]);
+        for three in [[&floor,&side,&round],[&round,&floor,&side],[&side,&floor,&round]] {
+            assert_eq!(cross_once(three,p,q),Some(false),"{chord}");
+            assert_eq!(cross_once(three,p,[p[0]+1e-7,p[1]-1e-7,1e-7]),Some(true),"{chord}");
+        }
+    }
+    let grazing = Surface::Plane(Frame::new([0.,1e-3,0.],[0.,1.,0.],[1.,0.,0.]));
+    assert_eq!(cross_once([&floor,&grazing,&round],[-1e-6,1e-3,0.],[1e-6,1e-3,0.]),None);
+}
+
+/// **A circle's two halves are two edges, though they stand between the same two corners on the same two
+/// surfaces**, one of them a plane two solids share: a disc on a disc, each rim in halves, on one another
+/// and one within the other.
+#[test]
+fn a_circles_two_halves_on_a_shared_plane_stay_two() {
+    let disc = |r: f64,z: [f64;2]| lifted(vec![arc([0.,0.],[r,0.],[-r,0.]),arc([0.,0.],[-r,0.],[r,0.])],z);
+    for (r,ops) in [(5.,[Op::Union,Op::Cut]),(3.,[Op::Union,Op::Cut])] { for op in ops {
+        let (below,on) = (disc(5.,[0.,2.]),disc(r,[2.,3.]));
+        let got = volume(&combined_written(&below,None,&on,op,0.).unwrap_or_else(|e| panic!("{r} {op:?}: {e}")).0);
+        let want = 50.*PI+if op == Op::Union { PI*r*r } else { 0. };
+        assert!((got-want).abs() < 1e-9*want,"{r} {op:?}: {got}, not {want}");
+    } }
 }

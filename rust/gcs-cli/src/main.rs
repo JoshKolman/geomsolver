@@ -146,9 +146,10 @@ diagnosed, and the report says where it stands.
                         core's, or occt as --kernel says, where the build has it), its exact build
                         held to the tolerance, a body with swept cuts included, refused where it is
                         not built; mesh writes the solid as the workspace draws it, a body read by
-                        its material field from the field, said so; refine meshes the material
-                        field by the core's Delaunay refinement, checked by the field-agreement
-                        probe
+                        its material field from the field, said so, and promises no tolerance (none
+                        is measured, and --tolerance does not hold it); refine meshes the
+                        material field by the core's Delaunay refinement, checked by the
+                        field-agreement probe
     --gltf PATH         write a solid as binary glTF: every face a named node
     --png PATH          draw what the workspace shows as a PNG (a part file: its preview), each
                         object shaded in its instance's colour, depth-buffered, with its creases
@@ -1001,6 +1002,13 @@ fn headline(s: &Source, outcome: &str) {
     }
 }
 
+/// What a refused document's own numbers fail of what is claimed of them, which is often why: a bend's
+/// `claim r > 0mm` beside the solid no such bend has.
+fn refuted(e: &Elaborated) -> Vec<String> {
+    e.value_claims.iter().filter(|c| !c.holds)
+        .map(|c| report::value_claim_text(e.sketch.units, c)).collect()
+}
+
 fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json>) {
     let elaborating = || progress::Work::elaborate(&s.name);
     let (prog, errs, mut e, solution) = progress::during(elaborating, || read_model(s, opts));
@@ -1033,6 +1041,7 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
     if !errs.is_empty() || !e.ok() {
         if !opts.json {
             headline(s, "did not elaborate");
+            for line in refuted(&e) { println!("  {line}"); }
         }
         return (1, opts.json.then(|| {
             doc_json(s, &errs, None, None, &e, &[], Json::Null, Json::Null, &opts.wanted)
@@ -1108,6 +1117,9 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
     }
     if !opts.json {
         for d in &invalid { say(s, d.span.lo, severity(d.severity()), d.code.as_str(), &d.message); }
+        if failed {
+            for line in refuted(&e) { println!("{}: {line}", s.name); }
+        }
     }
     e.diags.extend(invalid);
     if failed {
@@ -1187,6 +1199,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             for s in gcs_core::report::set_texts(&sk, &|r| e.map.said(r)) {
                 println!("  {s}");
             }
+            // each bound read along a curve (#74), and that it is sampled
+            for s in gcs_core::report::ranged_texts(&sk, &e.map) {
+                println!("  {s}");
+            }
             // each declared parameter: what reads it, and how far the drawing runs over it (#391)
             for p in d.parameters.iter().filter(|p| !p.readers.is_empty()) {
                 report_set(&sk, &e.map, &format!("driven by {}", p.name), &p.readers);
@@ -1196,6 +1212,11 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             // one to remove
             if d.out_of_reach.is_empty() {
                 report_set(&sk, &e.map, "conflict", d.conflicts.as_deref().unwrap_or(&[]));
+            }
+            // nor one of a figure's own rows, which no statement is: the figure, with why
+            for &f in &d.undrawable {
+                let name = e.map.said(f).unwrap_or_else(|| gcs_core::model::entity_name(f));
+                println!("  conflict: {name}: {}", gcs_core::diagnose::undrawable_text(&sk, f));
             }
             for (id, why) in &d.out_of_reach {
                 if let Some(c) = sk.constraint(*id) {
@@ -1217,6 +1238,13 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             report_set(&sk, &e.map, "claim refuted", &d.claims_violated);
             report_set(&sk, &e.map, "claim independent", &d.claims_consuming);
             report_set(&sk, &e.map, "bound broken", &d.bounds_violated);
+            // each limit along a parameter, and where it is only just met (#74)
+            let said = |id: u32| sk.constraint(id).map_or(String::new(), |c| {
+                io::describe_with(c, e.map.word_of(c.id), &|r| e.map.said(r))
+            });
+            for line in gcs_core::report::limits_text(&sk, d, &said) {
+                println!("  {line}");
+            }
             // each orientation the document states that the solution breaks (#157)
             for k in &d.orientations_violated {
                 let name = |r| e.map.said(r);
@@ -1235,6 +1263,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                     println!("  {}: {}", v.name(),
                              io::describe_with(c, e.map.word_of(c.id), &|r| e.map.said(r)));
                 }
+            }
+            // what each `least` came to (§9.13, #74)
+            for s in &d.leasts {
+                println!("  {}", gcs_core::report::least_text(&sk, s, &|r| e.map.said(r)));
             }
             // the claims about solids, in the core's own words: what was asked, what was
             // measured, and — for one the faceting cannot decide — that it could not
@@ -1289,7 +1321,8 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             let values = values_wanted(&e, std::slice::from_ref(q));
             let unanswered = rows.is_empty() && values.is_empty();
             let refused = refused_where(&sk, &e, q, unanswered);
-            if unanswered && refused.is_empty() {
+            let parts = report::given_parts(&e.program, sk.units, &|n| under(n, q));
+            if unanswered && refused.is_empty() && parts.is_empty() {
                 println!("  where {q}: {}", report::nothing_named(&e.map, q));
             }
             unmeasured |= !refused.is_empty();
@@ -1302,11 +1335,16 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                 // shown, and converted by nothing: it is already in the units of the drawing
                 println!("  {n} = {}", expr::reading(SpecKind::Scalar, v));
             }
+            for note in off_a_mesh(&sk, &e.map, std::slice::from_ref(q)) {
+                println!("  note: {note}");
+            }
             // a body a file gives has no face a path names: each by what it is (#993 stage 3)
             for (n, faces) in faces_wanted(&sk, &e.map, std::slice::from_ref(q)) {
                 println!("  {n}: {} face{} the file gives", faces.len(), if faces.len() == 1 { "" } else { "s" });
                 for f in &faces { println!("    {}", report::face_text(f)); }
             }
+            // each part of a file of several solids, by the name it is read by (#1610)
+            for p in &parts { println!("  {}", report::part_text(p)); }
             // and a number the document names, in the unit it reads in (#596)
             for (n, v) in values {
                 println!("  {}", report::value_text(sk.units, n, v));
@@ -1584,6 +1622,12 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             if !faces.is_empty() {
                 doc.set("givenFaces", report::given_faces_json(&faces));
             }
+            // and each part of a file of several solids (#1610)
+            let parts = report::given_parts(&e.program, sk.units,
+                                            &|n| opts.wanted.iter().any(|q| under(n, q)));
+            if !parts.is_empty() {
+                doc.set("givenParts", report::given_parts_json(&parts));
+            }
             if let Some(Ok(parts)) = &cut {
                 doc.set("cutList", gcs_core::stock::json(&sk, parts));
             }
@@ -1596,8 +1640,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             if let Some(found) = interference.take() {
                 doc.set("interference", found);
             }
-            if let Some(note) = &none_built {
-                doc.set("notes", Json::Arr(vec![Json::Str(note.clone())]));
+            let notes: Vec<Json> = none_built.iter().cloned()
+                .chain(off_a_mesh(&sk, &e.map, &opts.wanted)).map(Json::Str).collect();
+            if !notes.is_empty() {
+                doc.set("notes", Json::Arr(notes));
             }
             // the claims `solidClaims` leaves out, so an empty list is not read as none stated
             if opts.no_check && d.is_some() && unjudged > 0 {
@@ -1874,6 +1920,16 @@ fn wanted(
     let own = all.iter().filter(|(n, _)| names.iter().any(|q| under(n, q))).cloned();
     let rows: std::collections::BTreeMap<String, f64> = named.chain(own).collect();
     rows.into_iter().collect()
+}
+
+/// Each solid `names` measures, by the rule `wanted` reads it by, whose measures are a mesh's and
+/// not an exact build's, said so (`report::off_a_mesh_text`): asked after they are read.
+fn off_a_mesh(sk: &Sketch, map: &gcs_core::program::SourceMap, names: &[String]) -> Vec<String> {
+    let through: Vec<String> = names.iter().flat_map(|q| map.read_through(q)).map(|(_, to)| to).collect();
+    (0..sk.solids.len())
+        .filter(|&i| names.iter().chain(&through)
+            .any(|q| solid_under(sk, i, q) || under(q, &sk.solids[i].name) || under(q, &sk.solid_name(i))))
+        .filter_map(|i| report::off_a_mesh_text(sk, i)).collect()
 }
 
 /// The faces a file gave of each solid `names` asks for whole (`report::given_faces`): by its name
