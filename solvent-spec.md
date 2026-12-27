@@ -242,6 +242,10 @@ unit mm
 
 **Storing the document's unit costs an implementation nothing for lengths**, because a well-formed kernel is homogeneous in length: scale every length in a sketch by a constant and no residual, no tolerance and no rank moves. **Angles are the exception, and it is not a choice**: `cos θ` is not homogeneous, and there is no consistent unit it works in other than radians. So an angle is stored in radians and converted at the text seam, which is exactly where it converts anyway; what units remove is not the conversion but the *guess*.
 
+**[0.383] A file's unit is its own.** A bare number is one of the unit of the file it is written in, whatever the unit of the document using that file: the file's `unit` line, or **[0.93]** millimetres. Where the only `unit` line stands in the file's `preview` (§8.5), it is the file's, so a part is the size used that it is opened; a line outside the preview rules over one within it. So a formal's default and a slot of a component's body are in the unit of the component's file, and an argument at a call in the unit of the caller's. A standard library file that names no unit has none of its own: it is definitions that carry no length, and its bare numbers are its caller's.
+
+A dimensionless expression that holds a bare number of a file in another unit **MUST be refused** (E103) where a context takes the whole for a length, or for any power of one: `distance(2 * dims.bore)`, `bore := 10` in a file in millimetres and the document in inches. Nothing says which of the two units was meant. The diagnostic names the bare number and where it is written. The expression is taken as it stands wherever a plain number is asked for (a count, a ratio, a `Scalar`, a condition), and a unit within it that makes it a length by itself settles it: `dims.teeth * 2mm` is one. Two files in the same unit are as one.
+
 Where a document may be copied into another, a paste between documents in different units **SHOULD convert**: a figure is the same figure in either, and two inches is 50.8 millimetres.
 
 #### 3.3.3 `pi` and `tau`

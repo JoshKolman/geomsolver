@@ -125,6 +125,15 @@ pub const ARG_RATES: usize = 2;
 /// a bound written `coincident(in: (a, b))` is never read as one.
 pub const WITHIN: &str = "#within";
 
+/// The members a vector's components fill, `x` or the key's `dir.x`, at where it is written.
+fn members(key: &Option<Name>, at: Span) -> impl Iterator<Item = Name> {
+    let span = key.as_ref().map_or(at, |k| k.span);
+    ["x", "y", "z"].map(|c| match key {
+        Some(k) => Name { text: format!("{}.{c}", k.text), span },
+        None => Name { text: c.to_string(), span },
+    }).into_iter()
+}
+
 impl Written {
     /// Where the operand `RateOf::op` names is: `Ok` an operand's index, `Err` the index in
     /// `args` of an entity in the parentheses.
@@ -352,17 +361,18 @@ impl Written {
     fn fills(a: &OpArg) -> Vec<(Name, &Arg)> {
         match a {
             OpArg::Slot { key, arg } => vec![(key.clone(), arg)],
-            OpArg::Vector { key, parts, span } => {
-                let span = key.as_ref().map_or(*span, |k| k.span);
-                let member = |c: &str| match key {
-                    Some(k) => format!("{}.{c}", k.text),
-                    None => c.to_string(),
-                };
-                let names = ["x", "y", "z"].map(member);
-                names.into_iter().zip(parts).map(|(text, arg)| (Name { text, span }, arg)).collect()
-            }
+            OpArg::Vector { key, parts, span } => members(key, *span).zip(parts).collect(),
             _ => Vec::new(),
         }
+    }
+
+    /// `slots`, to be written.
+    pub fn slots_mut(&mut self) -> impl Iterator<Item = (Name, &mut Arg)> + '_ {
+        self.args.iter_mut().flat_map(|a| match a {
+            OpArg::Slot { key, arg } => vec![(key.clone(), arg)],
+            OpArg::Vector { key, parts, span } => members(key, *span).zip(parts).collect(),
+            _ => Vec::new(),
+        })
     }
 
     /// Assemble arguments in registry order, rejecting unknown slot and selector names.

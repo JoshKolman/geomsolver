@@ -163,7 +163,7 @@ fn rate_in(ast: &Ast, var: &str) -> Option<f64> {
     match ast {
         Ast::Var(_) => Some(1.0),
         Ast::Neg(a) => Some(-rate_in(a, var)?),
-        Ast::As(_, _, a) => rate_in(a, var),
+        Ast::As(_, _, a) | Ast::Of(_, _, a) => rate_in(a, var),
         Ast::Bin(Op::Add, a, b) => Some(rate_in(a, var)? + rate_in(b, var)?),
         Ast::Bin(Op::Sub, a, b) => Some(rate_in(a, var)? - rate_in(b, var)?),
         Ast::Bin(Op::Mul, a, b) if a.deps().contains(var) => Some(rate_in(a, var)? * number(b)?),
@@ -232,11 +232,19 @@ impl Values<'_> {
                 return None;
             }
         };
-        if a.dim == want {
-            return Some(text);
-        }
         if a.dim.fits(want) {
-            return Some(format!("({text}) * 1{}", self.unit(want)));
+            let kept = match crate::own_units::kept(self.sk, &text, want) {
+                Ok(t) => t,
+                Err(m) => {
+                    self.fail(f, Code::E103, format!("`{own}`: {m}"));
+                    return None;
+                }
+            };
+            // one said a length in its own file's unit is one now
+            return Some(match a.dim == want || kept != crate::expr::unhomed(&text) {
+                true => kept,
+                false => format!("({kept}) * 1{}", self.unit(want)),
+            });
         }
         let why = match a.dim.require(want, crate::constraints::JOINT_VALUE) {
             _ if slides && a.dim == Dim::ANGLE => format!("`{own}`: `{f}` slides, and its value is \

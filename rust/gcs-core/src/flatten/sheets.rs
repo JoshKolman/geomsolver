@@ -548,7 +548,7 @@ impl Walk<'_> {
                 continue;
             }
             // a column already read at this roll where this curve is drawn: its point
-            let key = (made.columns[j].clone(), roll.clone(), r.prefix.clone(),
+            let key = (made.columns[j].clone(), crate::expr::bare(&roll), r.prefix.clone(),
                        format!("{:?}", r.d.membership));
             if let Some(shared) = self.sheet_points.get(&key) {
                 let shared = Ref::dotted(shared, at);

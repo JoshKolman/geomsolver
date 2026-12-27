@@ -77,6 +77,8 @@ pub struct Program {
     /// The numbers of a file each function's call, written out (#825), reads by a name of that
     /// file (`crate::numbers::Written`).  Empty but in the program `numbers::written_out` makes.
     pub(crate) written: crate::numbers::Written,
+    /// Whose each file's plain numbers are, in the program `own_units::said` makes.
+    pub(crate) homes: crate::own_units::Homes,
     pub(super) next_stmt: u32,
 }
 
@@ -116,6 +118,9 @@ pub struct Module {
     /// file gave is here, shared with every program linked from it, and its file's text is the
     /// host's.
     pub given: Option<std::sync::Arc<crate::modules::Given>>,
+    /// The unit the file's plain numbers are in (`own_units::file`); `None` for a given module,
+    /// and a file of `std` that names none.
+    pub unit: Option<String>,
 }
 
 impl Program {
@@ -131,6 +136,7 @@ impl Program {
             interfaces: Vec::new(),
             modules: Vec::new(),
             written: Default::default(),
+            homes: Default::default(),
             next_stmt: 0,
         }
     }

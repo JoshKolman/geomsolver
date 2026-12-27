@@ -113,6 +113,8 @@ fn read(sk: &Sketch, res: &Resolver, m: &crate::syntax::Measured) -> Result<Meas
     let dim = agree(ld, rd).ok_or_else(|| (Some(m.span), format!(
         "its sides are of two dimensions: `{}` is {} and `{}` is {}", m.lhs.text(), ld.name(),
         m.rhs.text(), rd.name())))?;
+    let bring = |a: Ast, d: Dim| brought(sk, a, d, dim).map_err(|e| (Some(m.span), e));
+    let (lhs, rhs) = (bring(lhs, ld)?, bring(rhs, rd)?);
     let Reader { integrals, unknowns, .. } = r;
     drawn(sk, &integrals, m.claim).map_err(|e| (Some(m.span), e))?;
     if integrals.len() + unknowns.len() > crate::tape::MAX_VARS {
@@ -165,13 +167,36 @@ fn agree(a: Dim, b: Dim) -> Option<Dim> {
     }
 }
 
+/// `a`, of dimension `d`, where one of `want` is read: a plain number is that much of the unit of
+/// the file it stands in ([0.383]).
+fn brought(sk: &Sketch, a: Ast, d: Dim, want: Dim) -> Result<Ast, String> {
+    match d.is_scalar() && !want.is_scalar() {
+        true => a.brought(want, &|n| sk.declared.get(n).map(|d| d.dim)),
+        false => Ok(a),
+    }
+}
+
+/// `x op y`, a plain number beside one of a dimension as `brought` brings it.
+fn combined(sk: &Sketch, op: Op, (x, dx): (Ast, Dim), (y, dy): (Ast, Dim), text: &str)
+    -> Result<(Ast, Dim), Refused>
+{
+    let said = |e: String| (None, format!("`{text}`: {e}"));
+    let d = binary(op, dx, dy, &y).map_err(said)?;
+    let (x, y) = match op {
+        Op::Add | Op::Sub => (brought(sk, x, dx, d).map_err(said)?,
+                              brought(sk, y, dy, d).map_err(said)?),
+        _ => (x, y),
+    };
+    Ok((Ast::Bin(op, Box::new(x), Box::new(y)), d))
+}
+
 /// An expression's dimension, its names the drawing's declared unknowns.
 fn dim_of(sk: &Sketch, a: &Ast) -> Result<Dim, String> {
     Ok(match a {
         Ast::Num(_, d) => *d,
         Ast::Var(n) => sk.declared.get(n).map(|d| d.dim)
             .ok_or_else(|| format!("`{n}` is no number of the drawing"))?,
-        Ast::Neg(x) => dim_of(sk, x)?,
+        Ast::Neg(x) | Ast::Of(_, _, x) => dim_of(sk, x)?,
         Ast::As(want, what, x) => {
             dim_of(sk, x)?.require(*want, what)?;
             *want
@@ -208,7 +233,7 @@ fn constant(a: &Ast) -> Option<f64> {
     match a {
         Ast::Num(v, d) if d.is_scalar() => Some(*v),
         Ast::Neg(x) => Some(-constant(x)?),
-        Ast::As(_, _, x) => constant(x),
+        Ast::As(_, _, x) | Ast::Of(_, _, x) => constant(x),
         Ast::Bin(op, x, y) => {
             let (x, y) = (constant(x)?, constant(y)?);
             Some(match op {
@@ -269,11 +294,7 @@ impl Reader<'_> {
                 Ok((Ast::Neg(Box::new(a)), d))
             }
             Measuring::Bin(op, a, b) => {
-                let (x, dx) = self.side(a)?;
-                let (y, dy) = self.side(b)?;
-                let d = binary(*op, dx, dy, &y)
-                    .map_err(|e| (None, format!("`{}`: {e}", m.text())))?;
-                Ok((Ast::Bin(*op, Box::new(x), Box::new(y)), d))
+                combined(self.sk, *op, self.side(a)?, self.side(b)?, &m.text())
             }
             Measuring::Call(f, args) => {
                 let mut asts = Vec::new();
@@ -371,7 +392,8 @@ impl Reader<'_> {
             Measuring::Bin(Op::Pow, a, b)
                 if matches!(&**a, Measuring::Measure(x) if x.measure == Measure::Distance
                             && x.along.is_none())
-                    && matches!(&**b, Measuring::Number { text, .. } if text.trim() == "2") =>
+                    && matches!(&**b, Measuring::Number { text, .. }
+                        if crate::expr::bare(text) == "2") =>
             {
                 let Measuring::Measure(x) = &**a else { unreachable!("a distance") };
                 self.measurement(x, var, reads, true)
@@ -381,11 +403,8 @@ impl Reader<'_> {
                 Ok((Ast::Neg(Box::new(a)), d))
             }
             Measuring::Bin(op, a, b) => {
-                let (x, dx) = self.body(a, var, reads)?;
-                let (y, dy) = self.body(b, var, reads)?;
-                let d = binary(*op, dx, dy, &y)
-                    .map_err(|e| (None, format!("`{}`: {e}", m.text())))?;
-                Ok((Ast::Bin(*op, Box::new(x), Box::new(y)), d))
+                let (x, y) = (self.body(a, var, reads)?, self.body(b, var, reads)?);
+                combined(self.sk, *op, x, y, &m.text())
             }
             Measuring::Call(f, args) => {
                 let mut asts = Vec::new();

@@ -200,7 +200,7 @@ fn ease(sk: &mut Sketch, res: &Resolver, e: &crate::syntax::EaseSpec)
         let v = crate::flatten::value_read(text,&BTreeMap::new(),&sk.declared,sk.units)
             .map_err(|e| format!("a meshing's {what} curvature: {e}"))?;
         let per_length = crate::units::Dim::SCALAR.div(crate::units::Dim::LENGTH);
-        v.dim.require(per_length,&format!("a meshing's {what} curvature"))?;
+        let v = v.taken(per_length,&format!("a meshing's {what} curvature"))?;
         let free = v.free.clone().filter(|_| v.m != 0.0).map(|n| (n,v.m));
         Ok(crate::model::TermNumber {c:v.c,free})
     };

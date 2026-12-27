@@ -610,6 +610,13 @@ c distance(1' 6 3/16") d            // one literal: spaces separate the parts, a
 - **Without a `unit` line** the document is in millimetres, exactly as under `unit mm`: a suffix
   converts (`2in` is 50.8) and a geometry read is a length. The line is only written back where
   the document had one.
+- **A part's file is in its own unit** (0.383): its plain numbers are in the unit its `unit` line
+  names (one in its `preview` counts where it is the only one), or in millimetres, whatever the
+  drawing using it is in. `bore: Length := 10` of a file in millimetres is 10 mm in a drawing in
+  inches; `Bar(w: 2)` written there is 2 in, a number being in the unit of the file it is written
+  in. A plain number read from a file in another unit is a count or a ratio and never a length:
+  `distance(2 * dims.bore)` is refused (E103), naming the number, until one of the two has its
+  unit, `bore := 10mm`. `std` files that name no unit take their caller's.
 - A name takes its dimension from its value's unit, not its use: `w := 80` used as a length does
   not make `w` a length; `w := 80mm` does, as does a formal declared `Length`.
 - `3/16"` is three sixteenths of an inch: a whole number over a whole number, written tight with
@@ -1496,7 +1503,8 @@ q raised(d: 12mm, along: std.z) p                // q 12 up from p, on the axis 
 
 **Previews.** A component file may end with one `preview { … }` holding sample datums, values and
 an instance. Opening the file (directly or via a `.svd`) adds those statements; `use` omits the
-whole block, units and params included. Imports resolve beside the opened file, then its ancestors,
+whole block, params included; its `unit` is still the file's where the file has no other (1.6).
+Imports resolve beside the opened file, then its ancestors,
 so a component file opens with the same `use` paths it has in the assembly:
 
 ```sv part

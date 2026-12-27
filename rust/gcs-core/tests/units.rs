@@ -986,3 +986,33 @@ fn a_plain_number_is_asked_for_and_a_unit_refused() {
         assert_eq!(coded(&doc(line)), Vec::<String>::new(), "{line}");
     }
 }
+
+/// An area is no distance, in a row, at an interval's either end and in a set's body.
+#[test]
+fn a_set_and_an_interval_take_a_length_as_a_row_does() {
+    let drawn = |row: &str, of_set: &str| format!("unit mm\nuse std\nuse std.sets\n\
+        o := fix((0, 0, 0)) point\np := fix((0, 0, 9)) point\nax := line(o, p)\n\
+        in std.front {{\n  a := fix((0, 0)) point\n  b := point hint((5, 5))\n  a {row} b\n}}\n\
+        c := {{ q | q in std.sets.Cylinder(ax, r: 5mm)\n  o distance(>= 0mm, along: std.z) q\n  \
+        o {of_set} q }}\ns := solid(c)\n");
+    let fine = ("distance(in: (0, 9mm), along: right)", "distance(<= 3, along: std.z)");
+    let codes = |(row, of_set): (&str, &str)| {
+        let (p, errs) = parse(&drawn(row, of_set));
+        assert!(errs.is_empty(), "{errs:?}");
+        elaborate(&p).diags.iter()
+            .map(|d| format!("{} {}", d.code.as_str(), d.message)).collect::<Vec<_>>()
+    };
+    assert_eq!(codes(fine), Vec::<String>::new());
+    for row in ["distance(3mm * 1mm)", "distance(in: (0mm, 3mm * 1mm), along: right)",
+                "distance(in: (3mm * 1mm, 9mm), along: right)"] {
+        let said = codes((row, fine.1));
+        assert!(matches!(&said[..], [m] if m.starts_with("E103") && m.contains("Length^2")),
+                "{row}: {said:?}");
+    }
+    for of_set in ["distance(<= 3mm * 1mm, along: std.z)",
+                   "distance(in: (0mm, 3mm * 1mm), along: std.z)", "distance(<= 3mm * 1mm)"] {
+        let said = codes((fine.0, of_set));
+        assert!(said.iter().any(|m| m.starts_with("E103") && m.contains("Length^2")),
+                "{of_set}: {said:?}");
+    }
+}
