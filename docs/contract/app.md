@@ -100,10 +100,11 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   - A rebuild that removes nothing keeps every entity where it was, every stated constraint
     and every picture, in every document of the corpus
     (`a_rebuild_that_removes_nothing_keeps_everything`).  What a removal takes with it reaches
-    the removed entity through `Sketch::children`, or through one of the three things the walk
-    reads that `children` does not list — a face's plane, a curve's trim, a region term's set
-    probe (`what_a_removal_takes_is_what_depends_on_it`); `copy` and `Part` walk `children`
-    alone, so closing one of those is a change to `children`.
+    the removed entity through `Sketch::children`, or through one of the four things the walk
+    reads that `children` does not list — a face's plane, a curve's trim, a laid rail's panel and
+    home, a region term's set probe (`what_a_removal_takes_is_what_depends_on_it`); `copy` walks
+    `children` alone, so closing one of those is a change to `children`, and a `Part` walks
+    `graft::Made`, which lists the third (solver.md).
   - **Copying the model never mints a row** (#831): the walk copies entities and their fields —
     every field of a `Chart`, an `ArcE` and a `CircleE` named with no `..`, so a new one stops the
     build until it is decided — and each number held as the source holds it (a point held in one
@@ -905,6 +906,16 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   diagnostics in the program panel, each at its statement; taken down when the drawing or its pose
   changes, till the new answer comes.  A warning of the solved drawing belongs in
   `program.rs`'s `warnings`, which both front ends read.  Gate: `solved-warnings.test.ts`.
+- **What conflicts in a drawing that does not solve** is looked for by a worker
+  (`app/conflict-search.ts`), which searches to the end as `solventc` does: seconds on a large
+  drawing, so no edit waits on it.  The page's diagnosis is made without (`behind`,
+  `Diagnosis.searching`) and says that it is being looked for; the worker names the statements it
+  found by where they are in the text (`Document.said`), since a constraint's id is one reading's (a figure's own rows by where
+  the figure is; a stated turn by its three points, which every reading numbers alike), and the page reads its drawing again with them (`found`), so the status, the colours and the words
+  are still one diagnosis of the core's (`diagnose_found`, solver.md).  Asked where the claims are
+  (`readBehind`) and only where the diagnosis calls for it.  **A search cannot be asked to end**, so a
+  worker in one is let go where the drawing moves on, and the next search makes another.  With no
+  workers the page's own diagnosis searches.  Gate: `conflict-search.test.ts`.
 - **The timeline** (#398 L, [0.146]; `app/timeline.ts`, `SketchView.instant`, `showInstant`):
   a row per declared parameter the drawing itself reads — in a relation or a placement's value
   (`follow::runs`, `SketchView.played`) — in the viewport's lower left: one only a solid is built

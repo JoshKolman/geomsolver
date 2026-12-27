@@ -17,8 +17,8 @@ fn diagnose_options(v: &Json) -> DiagnoseOptions {
             o.conflicts = Some(x.as_bool());
         }
     }
-    if let Some(x) = v.get("brief") {
-        o.brief = x.as_bool();
+    if let Some(x) = v.get("behind") {
+        o.behind = x.as_bool();
     }
     if let Some(x) = v.get("witness") {
         o.witness = x.as_bool();
@@ -39,6 +39,27 @@ fn diagnose_options(v: &Json) -> DiagnoseOptions {
         o.refusals = x.as_bool();
     }
     o
+}
+
+/// The diagnosis as `v` asks for it, `found` in it the conflict a search made elsewhere named
+/// (`diagnose_found`): `{ "rows": ids, "turns": points }`, each turn's three points as `conflictTurns`
+/// says them, or null where none was made.
+fn diagnosed(s: &mut Sketch, sys: &mut System, v: &Json) -> Json {
+    let list = |of: &Json, name: &str| match of.get(name) {
+        Some(Json::Arr(items)) => items.clone(),
+        _ => Vec::new(),
+    };
+    let found = v.get("found").filter(|f| matches!(f, Json::Obj(_))).map(|f| diagnose::Conflict {
+        rows: list(f, "rows").iter().map(|i| i.as_i64() as u32).collect(),
+        turns: list(f, "turns").iter().filter_map(|t| {
+            let Json::Arr(points) = t else { return None };
+            let points: Vec<usize> = points.iter().map(|p| p.as_i64() as usize).collect();
+            let is = |k: &&String| report::turn_points(s, k).is_some_and(|p| p[..] == points[..]);
+            s.orientations.keys().find(is).cloned()
+        }).collect(),
+    });
+    let d = diagnose::diagnose_found(s, sys, diagnose_options(v), found.as_ref());
+    report::diagnosis_json(s, &d)
 }
 
 /* -- claims about solids and over faces, judged a step at a time ------------- */
@@ -188,9 +209,7 @@ pub unsafe extern "C" fn gcs_diagnose_json(
 ) -> *mut u8 {
     json_out(move || {
         let s = sk(h);
-        let o = diagnose_options(&as_json(opts, opts_len));
-        let d = diagnose::diagnose(s, o);
-        report::diagnosis_json(s, &d)
+        diagnosed(s, &mut System::new(s), &as_json(opts, opts_len))
     })
 }
 
@@ -203,10 +222,7 @@ pub unsafe extern "C" fn gcs_diagnose_with_json(
     opts_len: usize,
 ) -> *mut u8 {
     json_out(move || {
-        let s = sk(h);
-        let o = diagnose_options(&as_json(opts, opts_len));
-        let d = diagnose::diagnose_with(s, &mut *sys, o);
-        report::diagnosis_json(s, &d)
+        diagnosed(sk(h), &mut *sys, &as_json(opts, opts_len))
     })
 }
 

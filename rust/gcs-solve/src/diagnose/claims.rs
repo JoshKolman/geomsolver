@@ -25,6 +25,8 @@ pub(super) struct Claims {
     pub theorem: Vec<u32>,
     pub violated: Vec<u32>,
     pub consuming: Vec<u32>,
+    /// Those of a curve's points, each as it came to, filed above too where it is told.
+    pub along: Vec<crate::solve::ranged::proved::Judged>,
 }
 
 /// Whether a claim's row holds (§9.7): the rule `violated_constraints` states against a compiled
@@ -61,14 +63,30 @@ pub(super) fn judge(
     }
     plain(sk, sys, tol, numeric, &mut out);
     blocks(sk, sys, tol, numeric, &mut out);
+    along(sk, &mut out);
     out
 }
 
+/// The claims of every point of a curve, or of some (#1669): a bound adds no rank, so one that is
+/// proved is a theorem, and one that is not told is in no list but its own.
+fn along(sk: &Sketch, out: &mut Claims) {
+    use crate::solve::ranged::proved::{self, Outcome};
+    out.along = proved::judge(sk);
+    for j in &out.along {
+        match j.outcome {
+            Outcome::Holds => out.theorem.push(j.id),
+            Outcome::Broken => out.violated.push(j.id),
+            Outcome::Open(_) => {}
+        }
+    }
+}
+
 /// The claims stated one at a time.  A claim with witnesses of its own is judged by its block
-/// (`blocks`).
+/// (`blocks`), and one of a curve's points by the curve (`along`).
 fn plain(sk: &Sketch, sys: &mut System, tol: f64, numeric: bool, out: &mut Claims) {
     let claims: Vec<&Constraint> =
-        sk.constraints.iter().filter(|c| c.claim && c.witness.is_none()).collect();
+        sk.constraints.iter()
+            .filter(|c| c.claim && c.witness.is_none() && c.ranged.is_none()).collect();
     if claims.is_empty() {
         return;
     }

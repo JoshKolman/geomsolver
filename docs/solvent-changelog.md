@@ -11,6 +11,13 @@ E103, saying to write the law inside `Station` or to name the station, `st := St
 sweep `st.sec`, which built what was meant and still does. A traced call that reads the number it
 runs, where the document has another of the name, is refused alike.
 
+**[0.391] A point stated by its coordinates starts there** (#1723). A point nothing seeds, stated by
+both its coordinates in the plane it is drawn in (`p coords(du: 20, dv: 5) P`, `on_u`, `on_v`),
+starts at them. It started where it was made and was moved there by the solve, which could carry a
+hinted point drawn over it to another root: `twist_drill/wheel.sv` with its round at 2.8 mm solved
+with the round's centre on the wrong side of its ends. No spelling changes; a drawing with several
+solutions may come to another of them.
+
 **[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
 punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or
 with `down: 1` down, and `std.sheet.Gusset(one.body, one, at: p, depth: 8mm, width: 8mm, punch: 1mm,
@@ -25,6 +32,19 @@ is added.
 line, is the cubic between its two ends, along `u` at the first and `v` at the last, and straight out
 of an end given neither: a chain of one link, which could not be written and was refused ("`l` is
 not one"). In a plane and in space alike. No spelling changes.
+
+**[0.387] What holds of a curve's points may be claimed** (#1669). `claim every q in path: q
+distance(<= 2mm) l` and `claim some q in path: …` ask of the drawing there is what the same
+statement without `claim` ([0.350]) moves it to keep. They were refused (E001, E040). The verdict is
+of the whole curve and no sample of it: the curve and the bound are enclosed over stretches that
+cover it, rounding included. It holds where every stretch keeps the bound; it is refuted by a place
+that breaks it, named with what it measures there and how far past its edge; and it is **not
+proved**, which is no pass, where neither is shown, with the place and the reason. Lines, arcs,
+circles, splines, computed curves and the traces of points held by plain relations are read so. A
+curve that states a rate, an envelope, a free curve and a panel's edge laid flat are not yet, and
+say so. A bound a curve only just keeps holds to the tolerance a stated one is held to. An
+`every` or a `some` written on the line after a claim was taken for one of the claim's, and is read
+by itself now.
 
 **[0.386] `cw(a, b, c)` is written `ccw(b, a, c)`** (#76). The two said one thing: `c` to the right
 of the ray from `a` to `b` is to its left from `b` to `a`. `cw` is refused where it is written, with
