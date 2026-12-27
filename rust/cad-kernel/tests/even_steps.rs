@@ -11,9 +11,9 @@ use cad_kernel::trochoid::{Term,Trochoid};
 use std::f64::consts::PI;
 use std::sync::Arc;
 
-/// **A meeting that waves across an edge does not run along it** (`boolean`'s `run_along`): a block 8 long
-/// under a wall of whole waves about its edge, on the edge at every sixteenth of the way where there are
-/// eight of them, or sixteen.
+/// **A meeting that waves across an edge does not run along it** (`boolean`'s `run_along`): a block
+/// 8 long under a wall of whole waves about its edge, on the edge at every sixteenth of the way
+/// where there are eight of them, or sixteen.
 #[test]
 fn a_wall_waving_across_an_edge_crosses_it() {
     for waves in [7,8,16,24,64] {
@@ -38,7 +38,8 @@ fn a_wall_waving_across_an_edge_crosses_it() {
 }
 
 /// **An edge that waves about a meeting does not run along it** (`run_along`, and `on_known`'s
-/// `lies_along`, asked of the edge as of the meeting): a plate whose rim waves about a circle, on it at every sixteenth of a turn, bored to that circle.
+/// `lies_along`, asked of the edge as of the meeting): a plate whose rim waves about a circle, on
+/// it at every sixteenth of a turn, bored to that circle.
 #[test]
 fn a_rim_waving_about_a_bore_crosses_it() {
     for waves in [7,8,16,24] {
@@ -64,8 +65,9 @@ fn a_rim_waving_about_a_bore_crosses_it() {
     }
 }
 
-/// **Two crossings with dips between them are two** (`query`'s `tangential`): a curve crossing a line at 0
-/// and at 1 and standing 0.01 off it between, but for a dip to within the tolerance at every eighth.
+/// **Two crossings with dips between them are two** (`query`'s `tangential`): a curve crossing a
+/// line at 0 and at 1 and standing 0.01 off it between, but for a dip to within the tolerance at
+/// every eighth.
 #[test]
 fn a_curve_dipping_to_a_line_between_two_crossings_crosses_it_twice() {
     let (high,dip) = (0.01,5e-7);
@@ -88,8 +90,8 @@ fn a_curve_dipping_to_a_line_between_two_crossings_crosses_it_twice() {
 }
 
 /// **A sheet's side that ripples across a face is not a line of their meeting** (`meeting`'s
-/// `box_sides_on`): a block whose top ripples about one height by less than a march can follow, its front
-/// side on that height at every thirty-second, cut there.
+/// `box_sides_on`): a block whose top ripples about one height by less than a march can follow, its
+/// front side on that height at every thirty-second, cut there.
 #[test]
 fn a_side_rippling_across_a_plane_does_not_lie_in_it() {
     for waves in [31,32,33] {
