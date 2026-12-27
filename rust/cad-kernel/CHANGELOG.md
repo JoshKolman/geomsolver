@@ -8,6 +8,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A curve that waves about another, or across a surface, and stands on it at
+  every even step it is asked at, is read where it leaves it: a wall waving
+  across a block's edge, a rim waving about a bore and a sheet's side rippling
+  across a plane were refused, and of two crossings of a line by a curve dipping
+  to it between them (`query::crossings_in`) one was lost.
 - A body is cut through its own seam where a file left that off the faces either
   side of it, a mirrored part in its plane of symmetry: the seam is the cut's
   line there, and edges ending off a vertex on the cut meet it at the vertex.

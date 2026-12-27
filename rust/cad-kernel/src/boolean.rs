@@ -4323,7 +4323,16 @@ fn on_known(c: &Curve,t: [f64;2],speed: f64,curves: &[Curve],touches: &[V],given
     let lies_along = |g: &Curve| {
         let [g0,g1] = domain(g);
         // (a line, a circle or an ellipse is where quadrics meet; any other, read as closely)
-        c.places(t,2).all(|s| { let p = c.point(s); distance(g.point(g.inverse(p).clamp(g0,g1)),p) <= reach })
+        if !c.places(t,2).all(|s| { let p = c.point(s); distance(g.point(g.inverse(p).clamp(g0,g1)),p) <= reach }) { return false }
+        // (and the meeting between the edge's feet as near the edge: an arc's sixteenths stand on a
+        // meeting that waves about it)
+        let mut feet = [0.;17];
+        for k in 0..=16 {
+            let s = g.inverse(c.point(t[0]+(t[1]-t[0])*k as f64/16.));
+            feet[k] = match g.period() { Some(period) if k > 0 => around(s,feet[k-1]-0.5*period,period),_ => s.clamp(g0,g1) };
+        }
+        let span = feet.iter().fold([f64::INFINITY,f64::NEG_INFINITY],|[a,b],&x| [a.min(x),b.max(x)]);
+        marks_near(g,span,c,t,reach)
     };
     if curves.iter().any(lies_along) { return Meets::Along }
     // (a touch where the run is longer than the step a crossing's touch is read across, below)
@@ -4577,9 +4586,21 @@ fn with_crossings(mut roots: Vec<(f64,bool)>,exact: &[(f64,bool)],speed: f64,tol
     roots
 }
 
+/// Whether every mark of `a` over `span` (`Curve::marks`) is within `reach` of `b` over `over` — of a closed
+/// `b`, wherever about its period: what says a curve on another at even steps lies along it between them.
+fn marks_near(a: &Curve,span: [f64;2],b: &Curve,over: [f64;2],reach: f64) -> bool {
+    a.marks(span).into_iter().all(|(_,p)| {
+        let s = b.inverse(p);
+        let s = if b.period().is_some() { s } else { s.clamp(over[0].min(over[1]),over[0].max(over[1])) };
+        distance(b.point(s),p) <= reach
+    })
+}
+
 /// **The stretches of the edge `c` over `t` a meeting `g` over `domain` runs along** (`on_known`):
-/// where `g` lies along the edge all its length — its ends and fifteen points between each within
-/// `reach` of the edge, their feet running one way along it — the stretch between its ends' feet,
+/// where `g` lies along the edge all its length — its ends, fifteen points between and its marks
+/// (`Curve::marks`: a wave crossing the edge at every sixteenth does not run along it) each within
+/// `reach` of the edge, their feet running one way along it, and the edge's marks between those feet
+/// as near `g` — the stretch between its ends' feet,
 /// within `t` (a closed edge's, about its period: one stretch past its seam is two). `None` where it
 /// does not, or its stretch is no longer than `least` (a touch's span, `on_known`: a meeting there
 /// is a crossing).
@@ -4602,6 +4623,7 @@ fn run_along(c: &Curve,t: [f64;2],speed: f64,g: &Curve,[g0,g1]: [f64;2],reach: f
     if !feet.windows(2).all(|w| if rising { w[1] >= w[0] } else { w[1] <= w[0] }) { return None }
     let (lo,width) = (feet[0].min(feet[16]),(feet[16]-feet[0]).abs());
     if !(width*speed > least) { return None }
+    if !marks_near(g,[g0.min(g1),g0.max(g1)],c,t,reach) || !marks_near(c,[lo,lo+width],g,[g0,g1],reach) { return None }
     // (about a period, the stretch laid from the edge's start, and a turn back where it runs past
     // the edge's end round onto its start)
     let (lo,shifts): (f64,&[f64]) = match period { Some(p) => (around(lo,t[0],p),&[-p,0.]),None => (lo,&[0.]) };

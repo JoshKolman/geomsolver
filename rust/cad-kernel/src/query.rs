@@ -595,7 +595,8 @@ pub(crate) fn enclosed_within(a: &Curve,ta: [f64;2],b: &Curve,tb: [f64;2],tol: T
 /// within the tolerance of the carrier over a stretch the square root of the tolerance times its
 /// curvature long, and its roots on the carrier's plane are several points of that one stretch (a
 /// fillet's trace on a wall arriving where the fillet lies tangent to a face the wall meets). Roots
-/// joined by a stretch of `other` that never leaves the carrier are one, taken at `other`'s end
+/// joined by a stretch of `other` that never leaves the carrier (`Curve::read_over`: one dipping to it
+/// at even steps leaves it between them) are one, taken at `other`'s end
 /// where one of them is there (the vertex that end already is), else nearest the carrier.
 fn tangential(carrier: &Curve,other: &Curve,over: [f64;2],mut found: Vec<(f64,V)>,tol: Tol) -> Vec<(f64,V)> {
     if found.len() < 2 { return found }
@@ -613,7 +614,7 @@ fn tangential(carrier: &Curve,other: &Curve,over: [f64;2],mut found: Vec<(f64,V)
     };
     for &(t,q) in &found[1..] {
         let last = cluster.last().unwrap().0;
-        let hugging = (1..8).all(|j| off(other.point(last+(t-last)*j as f64/8.)) <= tol.on_curve());
+        let hugging = other.read_over([last,t],8).all(|q| off(q) <= tol.on_curve());
         if !hugging { flush(&mut cluster,&mut out); }
         cluster.push((t,q));
     }
