@@ -8,6 +8,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `boolean::combined_written` refused is asked once more, to a quarter of the
+  tolerance, unless an operand is a loose one: two walls
+  from under one to a few micrometres apart, nearer than one step told apart and
+  farther than another, were refused as "a plane's pieces do not close". What
+  builds at the first asking is as it was; a refusal takes longer to say.
 - An assembly's component carries the uses it is within, one by one
   (`Component::uses`, each an `Occurrence`: its entity and its own name), and
   one its writer named only by its place in a tree (Open CASCADE's

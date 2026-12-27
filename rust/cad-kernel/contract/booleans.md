@@ -767,23 +767,38 @@ A groove's round end drawn tangent to a pocket's side, both cut by the pocket's 
 floor, had its corner laid twice, 1.2 to 1.7 µm apart at reaches of 1.0 to 1.3, and the cut was refused
 (`tan2` at 5 and 61 degrees as written; 19, 32 and 58, solved).
 
-## The near-tangent drawings still refused
+## A written Boolean refused is asked again to a finer tolerance
 
-**Gate:** `grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`, which lists the eleven at
-five decimals; none for the two at six.
+**Gate:** `grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`, the same at six decimals, and
+at seven, where a groove drawn exactly tangent to a pocket touches itself still.
 
-Of the 2,848 drawings of #976 (`grazed_walls`' four, each whole degree from 1 to 89, at four to seven
-decimals, as written and solved) thirteen are refused.
+**A Boolean a body's statement writes, refused, is asked once more at a quarter of its
+tolerance** (`boolean::combined_written`, `FINER`, #1785). Two walls standing from under one to a few micrometres
+apart are about as far apart as the reaches the steps read them by (eight tolerances are 1.0 to 1.3 µm on a
+plate 100 mm wide), so one step takes them for one wall and another for two, and the pieces do not fit. At a
+quarter every reach is well under the gap, so all read two walls. The numbers a drawing gives are exact, so it
+means the gap it leaves.
 
-- **`side` at 31 and 59 degrees, solved.** The groove's wall stands 0.94 µm from the pocket's clip at one end of
-  the space they share and 1.28 at the other, at a reach of 1.25: past it somewhere, so two planes, and a strip
-  between them. Later steps still join the strip's corners at its narrow end, by distance. Tried: told in six
-  places that the two are two, the strip's outline closes and its shells do not. Not a rule of one place.
-- **`tan2` at 57, 71 and 77 degrees, as written.** At 57 and 71 the groove's round end stands 6.9 and 6.4 µm
-  clear of the pocket's side; at 77 the two solids' round walls overlap by 1.12 µm. Cause not established.
-- **`coax` at 9, 38 and 52 degrees as written and 31, 38 and 52 solved; and at 8 and 82 to six decimals, as
-  written.** Two round walls on axes 0.8 to 5.4 µm apart, with flat walls all but tangent to either at the same
-  place (measured of the six at five decimals). Cause not established.
+- **Only what is refused.** A Boolean that builds is never asked again, so none moves, a step of a body that
+  built loosely included.
+- **Only a boundary that did not come together** (`Kind::Failed`, `Kind::Open`). A solid touching itself to the
+  tolerance (`Kind::NotManifold`) touches itself; no shape at all (`Impossible`) and a budget spent (`Stopped`)
+  are answers.
+- **Only where no operand is looser than this kernel's own joining leaves one**: every edge and vertex within
+  twice the coarse reach of what it bounds. An edge says how far off it stands and is read by that at any
+  tolerance (the pocket of `tan2` at 57 and 71 has one 1.3 and 1.4 µm off, from the step before), but a file's loose
+  body is not read finer than it was made. Nor is one whose caller's own `floor` is over the size's tolerance.
+- **What is built is checked to the finer tolerance**, and the refusal said is the first one's.
+- **Not the kernel's own Booleans** (a round's fill, a sweep's pieces: `combined`, `combined_known`), which read a
+  refusal as another road to take.
+
+Of the 2,848 drawings of #976 (`grazed_walls`' four, each whole degree from 1 to 89, at four to seven decimals, as
+written and solved) thirteen were refused before and two are now: `tan2` at 57 and 71 degrees to five decimals, as
+written. Each drawing cut holds what its own rounded lines and arcs do to 3.4e-4 mm³ of 114,000, worked out with no
+solid built. In the two the step before is what gives the gap away: the pocket's flat end is cut within 1.3 and 1.4 µm of
+the ends of its round one, the two are joined, and the pocket's edges stand that far off its flat face. The
+groove is refused beside them at every tolerance from twice to a sixteenth of the size's. Both are cut where the
+pocket's own steps are made at a half of the tolerance or finer.
 
 ## A closed meeting lying within a vertex's reach all round is that vertex
 

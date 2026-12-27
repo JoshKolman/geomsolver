@@ -102,14 +102,15 @@ fn step(of: &str,a: &Brep,b: &Brep,op: Op) -> Result<Brep,String> {
 
 /// The plate with its pocket, clipped flat `off` its end's centre, and its groove from `g[0]` to
 /// `g[1]`: its volume.
-fn plate(of: &str,d: &Drawn,off: f64,g: [P;2]) -> Result<f64,String> {
+fn plate(of: &str,d: &Drawn,off: f64,g: [P;2]) -> Result<f64,String> { Ok(volume(&grooved(of,d,off,g)?)) }
+fn grooved(of: &str,d: &Drawn,off: f64,g: [P;2]) -> Result<Brep,String> {
     let of = &format!("{of} at {:.0} degrees to {} decimals{}",d.turn.to_degrees(),d.decimals,if d.solved { ", solved" } else { "" });
     let whole = d.polygon([[0.,0.],[100.,0.],[100.,60.],[0.,60.]],[0.,20.]);
     let x = 30.+off;
     let clip = d.polygon([[x,-20.],[120.,-20.],[120.,80.],[x,80.]],[-5.,25.]);
     let pocket = step(&format!("{of}, clipped"),&d.obround([30.,30.],[60.,30.],[10.,21.]),&clip,Op::Common)?;
     let part = step(&format!("{of}, pocketed"),&whole,&pocket,Op::Cut)?;
-    Ok(volume(&step(&format!("{of}, grooved"),&part,&d.obround(g[0],g[1],[16.,21.]),Op::Cut)?))
+    step(&format!("{of}, grooved"),&part,&d.obround(g[0],g[1],[16.,21.]),Op::Cut)
 }
 
 /// **The drawings of `c5.py`** (#976's generator): the groove's end on the pocket's end's own circle and
@@ -150,13 +151,20 @@ fn a_wall_grazed_as_a_drawing_to_four_decimals_leaves_it_is_cut() { every_turn(4
 /// as far as a vertex reaches): the turns still refused, by name.
 #[test]
 fn a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut() {
-    turned(1..90,5,false,&[("coax",&[9,38,52]),("tan2",&[57,71,77])]);
-    turned(1..90,5,true,&[("coax",&[31,38,52]),("side",&[31,59])]);
+    turned(1..90,5,false,&[("tan2",&[57,71])]);
+    turned(1..90,5,true,&[]);
 }
 #[test]
-fn a_wall_grazed_as_a_drawing_to_six_decimals_leaves_it_is_cut() { every_turn(6,false); every_turn(6,true) }
+fn a_wall_grazed_as_a_drawing_to_six_decimals_leaves_it_is_cut() { every_turn(6,false); every_turn(6,true); turned([8,82].into_iter(),6,false,&[]) }
 #[test]
-fn a_wall_grazed_as_a_drawing_to_seven_decimals_leaves_it_is_cut() { every_turn(7,false); every_turn(7,true) }
+fn a_wall_grazed_as_a_drawing_to_seven_decimals_leaves_it_is_cut() {
+    every_turn(7,false);
+    every_turn(7,true);
+    // (drawn so exactly, the groove's end truly touches the pocket's side: the solid says so still, and is
+    // exported to no file)
+    let b = grooved("tan2",&Drawn {turn:30f64.to_radians(),decimals:7,solved:false},0.,[[30.,42.],[30.,90.]]).unwrap();
+    assert_eq!(b.self_touching(1e-9*b.size()).len(),1);
+}
 
 /// **The issue's own four documents**, at their turns and to five decimals.
 #[test]
