@@ -4890,8 +4890,9 @@ refuses too), each its volume cadrs's to 1e-6.
 **Several pinches, and the swallowtail points beside them** (#880, #1729; gated in `swept_tumbles` by the
 tests over `random_ring`): 120 rings drawn over the whole of the family's ranges (the torus's place,
 its tube 0.15 to 0.6, the two turns), each build held to the exact sweep's volume read with no kernel
-and meshed. 56 built before these rules and 73 with them, no build lost, the seventeen new within
-7.9e-7 of that volume (one ring, 52, not among them: some six minutes, refused before them).
+and meshed. 68 build, and mesh vertices of each were read against the moving torus by separate code:
+none has a flap (#1804). Of 73 first counted here on volumes alone, seven had one: two are built
+without it now, five refused (ring 52 is not among the 119: some six minutes, refused before).
 - **Each instant touching a meridian whole is a pinch of its own** (`Tube::pinches`,
   `Chart::Collar(k)`): its collar, `ρ₀` and rim by the rule above, and the wider `ρ₀` halved while two
   rims' reaches meet; refused by name at the tolerance.
@@ -4916,7 +4917,7 @@ and meshed. 56 built before these rules and 73 with them, no build lost, the sev
   volume; its mesh did not close.
 - **An edge its builder gives twice is sewn as one** before any edge is cut at a vertex (`sew`).
 
-**Not yet**: 46 of the 119 are refused, the commonest a sheet's fold (five), a switch's crossing not
+**Not yet**: 51 of the 119 are refused, the commonest a sheet's fold (five), a switch's crossing not
 on the trim's partner (four), a trim ending beside a corner its partner no end pose (four), a
 switch's rim crossing not settled (four) and a cut both of whose ways cross (four).
 

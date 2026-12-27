@@ -56,10 +56,11 @@ fn the_forward_member_moved_farther_builds() { held_to(forward_moved(0.025),14,1
 
 /// **The reverse member with its torus moved 0.08 along `x`, its hub as far, and its observer's
 /// heading 19.3°, built**: a double curve was not joined to its swallowtail point, until it was
-/// followed on toward it (`a_double_curve_is_followed_to_where_its_normal_form_holds`).
+/// followed on toward it (`a_double_curve_is_followed_to_where_its_normal_form_holds`). First built with
+/// a flap 3.9e-4 inside the sweep, 14 faces, it is caught (`faces::held`) and built again without it.
 #[test]
 fn a_double_curve_joined_nearer_its_swallowtail_point() {
-    held_to(Tumble {centre:[3.08,0.,2.],hub:2.08,heading:19.3,..Tumble::crossed(-1.)},14,13.768085);
+    held_to(Tumble {centre:[3.08,0.,2.],hub:2.08,heading:19.3,..Tumble::crossed(-1.)},15,13.768085);
 }
 
 /// **The forward member seen from 0.6 off its axis, not 0.7071, rolled on to 109°, built**: its trims
@@ -485,16 +486,6 @@ fn the_fuzzed_tumbles_are_built_right_or_refused_by_name() {
     }
     eprintln!("the fuzzed tumbles: {built} built, {refused} refused");
     assert!(built >= 12,"{built} built, fewer than the 12 the fuzz read");
-}
-
-/// **#880's random rings**: ring `seed` of a family drawn over the whole of its ranges — the torus's
-/// centre, the hub, the tube (0.15 to 0.6), the two turns' ratio and the observer's lean, heading,
-/// height and sense — over ±90°. The tests below name the ring each cause was found on.
-fn random_ring(seed: u64) -> Tumble {
-    let mut s = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xABCDEF;
-    let mut u = |lo: f64,hi: f64| { s ^= s << 13; s ^= s >> 7; s ^= s << 17; lo+(hi-lo)*((s >> 11) as f64/(1u64 << 53) as f64) };
-    Tumble {centre:[u(2.,4.),u(-0.5,0.5),u(1.,3.)],hub:u(1.,3.),tube:u(0.15,0.6),ratio:u(0.2,1.),lean:u(20.,70.),
-        heading:u(0.,50.),height:u(0.3,1.2),observer:if u(0.,1.) < 0.5 { 1. } else { -1. },roll:[-90.,90.]}
 }
 
 /// Random ring `seed` built and held to the exact sweep (`held_to`).

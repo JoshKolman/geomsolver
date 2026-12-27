@@ -253,7 +253,7 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A whole torus swept by two turns is built in more places: where two or more
   instants touch one of its meridians whole, and where its boundary folds
   through a swallowtail point beside one or inside the solid. Of 119 random
-  such sweeps 73 build, where 56 did; the rest are refused by name.
+  such sweeps 68 build; the rest are refused by name.
 - Two faces handed the same spline edge are sewn along it as given, however
   short it is beside another edge.
 - A point on the offset of a B-spline sheet is read there where another part of
