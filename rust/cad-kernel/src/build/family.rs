@@ -421,8 +421,10 @@ fn banded(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>,one: bool) -> Re
     // between, that no face meet itself across its own rim
     let round = comes_back(loops,super::tolerance(size))?;
     if round && starts.len() == 1 {
-        if let [walls] = loops { return ring(walls).map(Some) }
-        if pieces == 1 { return Err(KernelError::failed("a hollow section that comes back to itself in one piece is not built yet")) }
+        // (a side or a corner that stands still is the bands' to build: it sweeps no wall, no rail)
+        let stills = |w: &[Wall]| w.iter().any(|w| stands(w,tol)) || !hinged(w,tol).is_empty();
+        if let [walls] = loops { if !stills(walls) { return ring(walls).map(Some) } }
+        if pieces == 1 { return Err(KernelError::failed("a section that comes back to itself in one piece, hollow or about a place of its own that stands still, is not built yet")) }
         starts.push(pieces/2);
     }
     let bands: Vec<Band> = starts.iter().enumerate().map(|(i,&j0)| {
@@ -594,7 +596,8 @@ fn banded(loops: &[Vec<Wall>],vanish: f64,stated: Option<Carry>,one: bool) -> Re
         let last = ends.pop().unwrap_or_default();
         let first = ends.swap_remove(0);
         rims.push([(0,first),(1,last)].map(|(e,rim)| rim.iter().enumerate().flat_map(|(k,x)| match on_hinge(k) {
-            Some(h) if h.first == k => h.caps[e].clone(),
+            // (none on a ring, which has no caps for the line to be an edge of)
+            Some(h) if h.first == k && !round => h.caps[e].clone(),
             Some(_) => vec![],
             None => if x.capped { vec![(x.edge,false)] } else { vec![] },
         }).collect()));

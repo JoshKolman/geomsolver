@@ -668,8 +668,9 @@ Before, the pattern refused a side so crossed.
 
 **Gate:** `family_hinges::a_strip_turned_about_its_own_side_is_a_sector`,
 `family_hinges::a_strip_that_narrows_as_it_turns_is_its_integral`,
-`family_hinges::a_divided_side_and_a_corner_alone`, `family_hinges::an_end_that_slides_back`; in the
-solver's suite `face_family::a_strip_turned_about_its_own_side_sweeps_no_wall_there`,
+`family_hinges::a_divided_side_and_a_corner_alone`, `family_hinges::an_end_that_slides_back`,
+`family_hinges::a_whole_turn_about_its_own_side_has_no_caps`; in the solver's suite
+`face_family::a_strip_turned_about_its_own_side_sweeps_no_wall_there`,
 `face_family::a_strip_turned_about_its_own_side_joins_what_it_bends`.
 
 A straight edge of a face family's section whose two ends stay on one line at every node (`hinged`),
@@ -683,6 +684,9 @@ still is a vertex, a degenerate edge of the wall beside it; so is a corner alone
 for each of its two walls. An end that turns back inside a band is refused, naming the edge; where a
 band ends, the wall meets itself along the line, and is built. What such a wall narrows to is a
 degenerate edge, so it is lowered to a plane or stays on its sheet.
+
+A whole turn comes back to its first section, and has no caps (below): the line is then an edge of
+nothing, but where an end slides along it, and a cylinder's axis is none of its edges.
 
 ## A face family is built in bands, cut at its creases and where its motion changes
 

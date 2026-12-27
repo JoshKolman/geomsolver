@@ -105,3 +105,25 @@ fn an_end_that_slides_back() {
     let why = strip(3.).err().map(|e| e.msg).unwrap_or_default();
     assert!(why.contains("`e0` slides back"),"{why}");
 }
+
+/// A whole turn comes back to its first section and has no caps, and what stood on the line — a side,
+/// one in two, one whose end slides out and in again, a corner alone — is no edge between any: a
+/// cylinder's axis is none of its edges.
+#[test]
+fn a_whole_turn_about_its_own_side_has_no_caps() {
+    use std::f64::consts::TAU;
+    type Section = fn(f64) -> Vec<[f64;2]>;
+    let cases: [(&str,Section,f64);4] = [
+        ("a side",|_| vec![[0.,0.],[20.,0.],[20.,2.],[0.,2.]],40.*TAU),
+        ("a side in two",|_| vec![[0.,0.],[7.,0.],[20.,0.],[20.,2.],[0.,2.]],40.*TAU),
+        ("an end out and in",|s| { let z = 20.+8.*s*(1.-s); vec![[0.,0.],[z,0.],[z,2.],[0.,2.]] },(20.+8./6.)*2.*TAU),
+        ("a corner",|_| vec![[0.,0.],[3.,3.],[-3.,3.]],9.*2.*TAU),
+    ];
+    for (what,section,want) in cases {
+        for turn in [TAU,-TAU] {
+            let b = turned(turn,16,&section).unwrap_or_else(|e| panic!("{what}: {}",e.msg));
+            assert!(b.faces().iter().all(|f| !["start","end"].contains(&&*f.name.joined())),"{what}");
+            holds(&b,b.faces().len(),want,what);
+        }
+    }
+}
