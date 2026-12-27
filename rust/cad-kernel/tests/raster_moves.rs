@@ -163,48 +163,51 @@ fn cornered(tip: V,c: f64) -> Brep {
     revolve(&Profile {origin:tip,normal:[0.,1.,0.],loops:vec![edges],names:vec![]},tip,[0.,0.,1.],TAU).unwrap()
 }
 
-/// What that mill takes plunged 4 deep, down a slope `k` over 20 and up again, from its path alone: the
-/// depth at each point of the plan is the most, over where the mill has stood, of how deep its tip was
-/// less how high its end stands there, integrated over the slot's outline.
-fn ramped(c: f64,k: f64) -> f64 {
+/// What that mill takes plunged 4 deep, down a slope `k` over 20 and up again over 20 more, turned by
+/// `turn` in plan between, from its path alone: the depth at each point of the plan is the most, over
+/// where the mill has stood, of how deep its tip was less how high its end stands there. The path is its
+/// own mirror image in the corner's bisector, and on the first leg's side of that the first leg cuts the
+/// deeper (each point of the second stands as deep as its image, and farther): twice the first leg's,
+/// integrated up to the bisector, `x < 20 − y tan(turn / 2)`.
+fn ramped(c: f64,k: f64,turn: f64) -> f64 {
     let end = |q: f64| { let e = q-(3.-c); if e > 0. { c-(c*c-e*e).max(0.).sqrt() } else { 0. } };
     let depth = |x: f64,y: f64| -> f64 {
-        // (along either leg the mill's end is convex over the plan: one greatest depth, by thirds)
-        let leg = |x: f64| {
-            let reach = (9.-y*y).max(0.).sqrt();
-            let (mut a,mut b) = ((x-reach).max(0.),(x+reach).min(20.));
-            if a > b { return 0. }
-            let at = |u: f64| 4.+k*u-end((x-u).hypot(y).min(3.));
-            for _ in 0..80 { let (m,n) = (a+(b-a)/3.,b-(b-a)/3.); if at(m) < at(n) { a = m } else { b = n } }
-            at(a).max(at(b))
-        };
-        leg(x).max(leg(40.-x))
+        // (the depth cut from each place along the leg is concave in it: one greatest, by thirds)
+        let reach = (9.-y*y).max(0.).sqrt();
+        let (mut a,mut b) = ((x-reach).max(0.),(x+reach).min(20.));
+        if a > b { return 0. }
+        let at = |u: f64| 4.+k*u-end((x-u).hypot(y).min(3.));
+        for _ in 0..80 { let (m,n) = (a+(b-a)/3.,b-(b-a)/3.); if at(m) < at(n) { a = m } else { b = n } }
+        at(a).max(at(b))
     };
     let rule = gauss_legendre(12);
-    let split = (1.-c/3.).asin();
+    let (flat,met,lean) = ((1.-c/3.).asin(),(0.5*turn).cos().asin(),(0.5*turn).tan());
+    // (across by the sine of an angle, split where the flat of the end meets its round and where the
+    // bisector leaves the slot; along by the same round either end)
+    let mut across = vec![-FRAC_PI_2,-met,-flat,0.,flat,FRAC_PI_2];
+    across.sort_by(f64::total_cmp);
     let mut sum = 0.;
-    // (across by the sine of an angle, split where the flat of the end meets its round; along by the
-    // same at the two round ends, the middle split where the legs meet and a radius either side)
-    for (f0,f1) in [(0.,split),(split,FRAC_PI_2)] {
-        sum += composite(&rule,f0,f1,8,&|f: f64| {
-            let (y,w) = (3.*f.sin(),3.*f.cos());
-            let cap = |s: f64| w*s.cos()*depth(-w*s.sin(),y);
-            let kink = if y < 3.-c && w > 0. { (((3.-c)*(3.-c)-y*y).sqrt()/w).min(1.).asin() } else { 0. };
-            let mut line = 2.*(composite(&rule,0.,kink,6,&cap)+composite(&rule,kink,FRAC_PI_2,6,&cap));
-            for (a,b) in [(0.,17.),(17.,20.),(20.,23.),(23.,40.)] { line += composite(&rule,a,b,6,&|x| depth(x,y)) }
-            2.*w*line
-        });
-    }
-    sum
+    for f in across.windows(2) { sum += composite(&rule,f[0],f[1],8,&|f: f64| {
+        let (y,w) = (3.*f.sin(),3.*f.cos());
+        let kink = if y.abs() < 3.-c && w > 0. { (((3.-c)*(3.-c)-y*y).sqrt()/w).min(1.).asin() } else { 0. };
+        let round = |to: f64,at: &dyn Fn(f64) -> f64| composite(&rule,0.,kink.min(to),6,at)+composite(&rule,kink.min(to),to,6,at);
+        let mut line = round(FRAC_PI_2,&|s| w*s.cos()*depth(-w*s.sin(),y));
+        let past = -y*lean;
+        line += composite(&rule,0.,17.,6,&|x| depth(x,y));
+        line += composite(&rule,17.,20.+past.min(0.),12,&|x| depth(x,y));
+        if past > 0. { line += round(if past < w { (past/w).asin() } else { FRAC_PI_2 },&|s| w*s.cos()*depth(20.+w*s.sin(),y)) }
+        w*line
+    }) }
+    2.*sum
 }
 
-/// The mill of rim `c` run down and up a ramp of `deg`, its moves one after another: whether it was cut,
+/// The mill of rim `c` run down a ramp of `deg` and up another, turned by `turn` in plan, its moves one after another: whether it was cut,
 /// and then to the volume its path takes, sound; else refused, and not by a panic.
-fn ramp_cut_right(c: f64,deg: f64) -> bool {
+fn ramp_cut_right(c: f64,deg: f64,turn: f64) -> bool {
     let blank = stock();
     let tol = tolerance(blank.size());
     let k = deg.to_radians().tan();
-    let tips = [[20.,20.,5.],[20.,20.,-4.],[40.,20.,-4.-20.*k],[60.,20.,-4.]];
+    let tips = [[20.,20.,5.],[20.,20.,-4.],[40.,20.,-4.-20.*k],[40.+20.*turn.cos(),20.+20.*turn.sin(),-4.]];
     let mut left = blank;
     for w in tips.windows(2) {
         let d = sub(w[1],w[0]);
@@ -213,9 +216,9 @@ fn ramp_cut_right(c: f64,deg: f64) -> bool {
             at:Pose {r:[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]],p:[0.;3]}};
         match cut_from(&left,&cornered(w[0],c),&path,[0.,l],0.03,tol) { Ok(b) => left = b,Err(_) => return false }
     }
-    left.check(tol).unwrap_or_else(|e| panic!("corner {c}, {deg}°: {e}"));
-    let (v,want) = (160000.-volume(&left),ramped(c,k));
-    assert!((v-want).abs() <= 1e-4,"corner {c}, {deg}°: {v} cut away against {want}");
+    left.check(tol).unwrap_or_else(|e| panic!("corner {c}, {deg}°, turned {turn}: {e}"));
+    let (v,want) = (160000.-volume(&left),ramped(c,k,turn));
+    assert!((v-want).abs() <= 1e-4,"corner {c}, {deg}°, turned {turn}: {v} cut away against {want}");
     true
 }
 
@@ -224,7 +227,13 @@ fn ramp_cut_right(c: f64,deg: f64) -> bool {
 /// end, and `volume` gathered the face along it by a rule that stepped over the turn: 0.02 off at 2°, 1.3
 /// at 0.5° and 26 at 0.1°, of 1,100, the solid itself right.
 #[test]
-fn a_bull_nose_mills_shallow_ramp_is_measured_right() { for deg in [5.,2.,0.5] { assert!(ramp_cut_right(1.,deg),"{deg}°") } }
+fn a_bull_nose_mills_shallow_ramp_is_measured_right() { for deg in [5.,2.,0.5] { assert!(ramp_cut_right(1.,deg,0.),"{deg}°") } }
+
+/// **And round a corner in plan**, by all three mills.
+#[test]
+fn a_ramp_turning_a_corner_in_plan_is_cut_right() {
+    for turn in [0.6,FRAC_PI_2] { for c in [0.,1.,3.] { assert!(ramp_cut_right(c,5.,turn),"corner {c}, turned {turn}") } }
+}
 
 /// **A ramp of any slope is cut right or refused by name** (#931), by a flat end mill, a bull-nose of
 /// corner radius 1 and a ball: at 0.001° the bull-nose's panicked, a vertex laid at 1e17 where the
@@ -233,6 +242,6 @@ fn a_bull_nose_mills_shallow_ramp_is_measured_right() { for deg in [5.,2.,0.5] {
 #[cfg_attr(not(feature = "slow"),ignore = "slow tier, about 25 min: ramps down to 0.0003 degrees by three mills")]
 fn a_ramp_of_any_slope_is_cut_right_or_refused_by_name() {
     for deg in [0.2,0.1,0.03,0.01,0.003,0.001,0.0003] {
-        for c in [0.,1.,3.] { assert!(ramp_cut_right(c,deg) || c < 3.,"a ball's ramp of {deg}° refused") }
+        for c in [0.,1.,3.] { assert!(ramp_cut_right(c,deg,0.) || c < 3.,"a ball's ramp of {deg}° refused") }
     }
 }
