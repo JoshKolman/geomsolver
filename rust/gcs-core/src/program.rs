@@ -47,6 +47,7 @@ mod beams;
 mod bends;
 mod bound;
 mod mirrors;
+mod no_run;
 mod set_uses;
 mod source_map;
 mod refused;

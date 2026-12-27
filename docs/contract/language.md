@@ -706,6 +706,12 @@ judged over the compiled structure of those rows (`System::structure`,
   — a lift only where nothing else built is — and a plane's says to build it over axes of its own
   held to what they run along (#819).
 
+  **A line held at one point is said by its two ends, once** (#1800, `program/no_run.rs`): E061, at
+  the statement that reads its direction, or, where only a module's statements do, at the line the
+  document drew. A seed's direction with no length because it was stepped `along:` such a line is
+  that line's fault, and is not said beside it
+  (`loft_examples::a_path_with_a_link_of_no_length_is_said_by_its_points`).
+
   **Two rows of the language's own are counted only where the statements leave open what they
   find** ([0.271], `parts::stands_over`): a placed instance's frame held square (`Chart::square`),
   which `part.std.top aligned std.top` states already, and the third row of a control point of a

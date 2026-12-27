@@ -126,6 +126,16 @@ fn a_line_held_at_one_point_is_refused() {
     assert!(e.errors().any(|d| d.message.contains("has no length in space")), "{:?}", e.diags);
 }
 
+/// One with no name is said by its ends (#1800), where the relation is written.
+#[test]
+fn an_unnamed_line_held_at_one_point_is_said_by_its_ends() {
+    let src = "unit mm\nuse std\nin std.front {\n  p := point\n  fix((0, 0)) p\n  q := point\n  \
+        fix((0, 0)) q\n}\nt := axis hint(dir: (0, 0, 1))\nt parallel line(p, q)\n";
+    let e = crate::common::linked::build(src);
+    let said: Vec<_> = e.errors().map(|d| d.message.as_str()).collect();
+    assert_eq!(said, ["the line from `p` to `q` has no length in space: `p` and `q` stand at one point"]);
+}
+
 /// **A point seeded on the one it is set off starts apart from it** (#1056): `hint(at: a)` puts it
 /// where the square of its distance from `a` is least and the row pulls neither way, so a
 /// distance stated from `a`, alone or beside a line it is on, was a conflict; and so was a circle

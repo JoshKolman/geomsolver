@@ -613,6 +613,28 @@ fn validate_rate(sk: &Sketch, kind: CKind, args: &[Arg], name: &dyn Fn(EntRef) -
     Ok(())
 }
 
+/// **The line of `c` that has no direction**: one held where it stands, both its ends at one place.
+/// Another's ends stand where they were seeded, and whether they come apart is the solve's to say
+/// (#1056).
+pub fn no_run(sk: &Sketch, c: &Constraint) -> Option<EntRef> {
+    c.entities().into_iter().filter(|e| e.kind == EntKind::Line).find(|&l| held_at_one(sk, l))
+}
+
+/// What is said of such a line, called `name`.
+pub fn no_run_text(name: &str) -> String {
+    format!("{name} has no length in space")
+}
+
+/// Whether line `l` is held where it stands with both its ends at one place.
+pub fn held_at_one(sk: &Sketch, l: EntRef) -> bool {
+    let ends = [sk.lines[l.i()].p1, sk.lines[l.i()].p2].map(|p| p as usize);
+    let held =
+        |p: usize| sk.point_held(p) && sk.plane_of(p).is_none_or(|v| sk.plane_fixed(v));
+    let [a, b] = ends.map(|p| sk.world_point(p));
+    ends.into_iter().all(held)
+        && crate::space::norm(crate::space::sub(b, a)) <= kernels::MIN_LINE_LEN
+}
+
 /// What a kind refuses once its arguments are all in — the checks that need the sketch, which
 /// the type check on the spec cannot make.  One rule for the elaborator, the document readers,
 /// the FFI and the Rust constructors alike; `name` is what the caller calls an entity.
@@ -783,22 +805,11 @@ pub fn validate(
                     return Err("a distance in space is a magnitude, and is never negative".into());
                 }
             }
-            // a line in space needs a direction, and two of them a common perpendicular.  Asked of
-            // one held where it stands: another's ends stand where they were seeded, and whether
-            // they come apart is the solve's to say (#1056)
+            // a line in space needs a direction, and two of them a common perpendicular
             let lines: Vec<EntRef> =
                 c.entities().into_iter().filter(|e| e.kind == EntKind::Line).collect();
-            for &l in &lines {
-                let ln = &sk.lines[l.i()];
-                let ends = [ln.p1, ln.p2].map(|p| p as usize);
-                let held = |p: usize| sk.point_held(p)
-                    && sk.plane_of(p).is_none_or(|v| sk.plane_fixed(v));
-                let [a, b] = ends.map(|p| sk.world_point(p));
-                if ends.into_iter().all(held)
-                    && crate::space::norm(crate::space::sub(b, a)) <= kernels::MIN_LINE_LEN
-                {
-                    return Err(format!("{} has no length in space", name(l)));
-                }
+            if let Some(l) = no_run(sk, &c) {
+                return Err(no_run_text(&name(l)));
             }
             // a view's own points are on it by construction: the row would be identically zero
             let own = |e: EntRef| {
