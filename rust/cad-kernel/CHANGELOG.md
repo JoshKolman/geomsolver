@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A thread swept in mesh (`swept::strips`) is no longer refused, or left to
+  luck, where a sharp edge's own sheet is cut by the wall beside it: the cut
+  ends where the wall folds. It ended anywhere along the edge, by the rounding.
 - How deep a sweep buries a point (`swept::member::Swept::deepest`, `buried`)
   is read at the tool's nearest point throughout. It was read on from the part
   of a curved tool the point was last beside: a point a coil passes over was
