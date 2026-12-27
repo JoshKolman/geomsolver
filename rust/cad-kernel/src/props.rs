@@ -105,6 +105,55 @@ fn unseen(knots: &[f64],at: &dyn Fn(f64) -> (V,V)) -> Vec<f64> {
     cuts
 }
 
+/// The places of an edge on a rational spline that `unseen` cuts it at, between its `breaks`: where it
+/// runs in a hair of its span.
+fn edge_unseen(e: &super::topo::Edge,breaks: &[f64]) -> Vec<f64> {
+    let EdgeCurve::Curve(q @ Curve::BSpline(n)) = &e.curve else { return Vec::new() };
+    if !n.is_rational() || !(e.t[1] > e.t[0]) { return Vec::new() }
+    let mut knots = vec![e.t[0]];
+    knots.extend(breaks.iter().copied().filter(|&t| t > e.t[0] && t < e.t[1]));
+    knots.push(e.t[1]);
+    knots.sort_by(f64::total_cmp);
+    unseen(&knots,&|t| q.d1(t))
+}
+
+/// How far one weight of a net stands over another before its spans are asked for what a rule steps over
+/// in them: a round's stand within two of each other, and ten nodes read a span of five to 1e-12.
+const UNEVEN: f64 = 4.;
+
+/// **A rational net cut where its spans hide a sharp turn** (#1770), once a net and kept in it: a knot
+/// more wherever `unseen` cuts one of its lines — at each knot across and midway between — the same
+/// surface point for point, so its cells (`by_cells`) are each what the rules can read. None for a net
+/// with nothing to cut, a polynomial one (its rates, and its flux, are what a rule reads exactly) and
+/// one whose weights stand near each other.
+fn cut_where_sharp(net: &Net) -> Option<&std::sync::Arc<Net>> {
+    let weights = net.weights.as_ref()?;
+    net.kept().cut.get(|| {
+        let (lo,hi) = weights.iter().flatten().fold((f64::INFINITY,0f64),|(l,h),w| (l.min(w.abs()),h.max(w.abs())));
+        if hi <= UNEVEN*lo { return None }
+        let domain = net.domain();
+        let knots: [Vec<f64>;2] = std::array::from_fn(|k| {
+            let mut x = vec![domain[k][0]]; x.extend(net.breaks(k,domain[k])); x.push(domain[k][1]); x
+        });
+        let cuts: [Vec<f64>;2] = std::array::from_fn(|k| {
+            let across = &knots[1-k];
+            let lines = across.iter().copied().chain(across.windows(2).map(|w| 0.5*(w[0]+w[1])));
+            let mut cuts: Vec<f64> = lines.flat_map(|l| unseen(&knots[k],&|w| {
+                let (x,su,sv) = if k == 0 { net.d1(w,l) } else { net.d1(l,w) };
+                (x,[su,sv][k])
+            })).collect();
+            cuts.sort_by(f64::total_cmp);
+            cuts.dedup();
+            cuts
+        });
+        if cuts.iter().all(|c| c.is_empty()) { return None }
+        let cut = net.knotted(&cuts[0],&cuts[1]);
+        // (cut once: what is left in it, past the cuts `unseen` makes, is read as it stands)
+        cut.kept().cut.get(|| None);
+        Some(std::sync::Arc::new(cut))
+    }).as_ref()
+}
+
 /// **Where a stretch must be cut for the ten-point rule to read it** (`sharp` in `integrated`): `[a, b]` halved
 /// where the rule and its Kronrod extension part by more than `within`, on pieces of the length the set
 /// rule takes. Each cut is of the sharpest piece left, `CUTS` at most, and no piece's error is chased
@@ -1412,6 +1461,7 @@ fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>]
                 let xs = knotted(a,z);
                 breaks.extend(xs[1..xs.len()-1].iter().map(|x| e.t[0]+x*span));
             } else { breaks.extend(crossings(c,e,s,b.vertices(),uvs,what.absolute())) }
+            breaks.extend(edge_unseen(e,&breaks));
             breaks.sort_by(f64::total_cmp);
             breaks.dedup();
             let mut cuts = vec![e.t[0]];
@@ -1491,6 +1541,14 @@ fn read_whole(c: &Curve,what: What) -> bool {
 
 /// `terms`, of what `what` integrates.
 fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
+    // (a net whose spans hide a sharp turn is read as the same surface with those spans cut)
+    if let Surface::BSpline(_,n) | Surface::Offset(_,n,_) = &f.surface { if let Some(cut) = cut_where_sharp(n) {
+        let surface = match &f.surface {
+            Surface::Offset(frame,_,d) => Surface::Offset(*frame,cut.clone(),*d),
+            s => Surface::BSpline(*s.frame(),cut.clone()),
+        };
+        return integrated(b,&Face {surface,..f.clone()},what)
+    } }
     {
         let mut out: Vec<Vec<(f64,f64)>> = Vec::new();
         let s = &f.surface;
@@ -1722,14 +1780,7 @@ fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
                 // where the edge's curve or its curve in the face's parameters may jump in a derivative
                 let mut breaks = if let EdgeCurve::Curve(c) = &e.curve { c.breaks(e.t) } else { vec![] };
                 if let Pcurve::Curve(p) = &c.pcurve { breaks.extend(p.breaks(e.t)); }
-                // (a rational spline's stretches it runs in a hair of its span, `unseen`)
-                if let EdgeCurve::Curve(q @ Curve::BSpline(n)) = &e.curve { if n.is_rational() {
-                    let mut knots = vec![e.t[0]];
-                    knots.extend(breaks.iter().copied().filter(|&t| t > e.t[0] && t < e.t[1]));
-                    knots.push(e.t[1]);
-                    knots.sort_by(f64::total_cmp);
-                    if e.t[1] > e.t[0] { breaks.extend(unseen(&knots,&|t| q.d1(t))) }
-                } }
+                breaks.extend(edge_unseen(e,&breaks));
                 breaks.extend(crossings(c,e,s,b.vertices(),uvs,what.absolute()));
                 breaks.sort_by(f64::total_cmp);
                 breaks.dedup();

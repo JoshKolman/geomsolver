@@ -13,8 +13,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
   weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
   themselves right. A solid of sharp rational splines measured before is worth
-  measuring again. A spline sheet as sharp between its knots is still stepped
-  over (contract/topology.md).
+  measuring again.
+- A rational spline sheet's face as sharp between its knots, and a sheet
+  standing off one, are measured right too: a prism's side given so was 30% off
+  at weight 1,000, 9e-4 at 100 and 1.1e-5 at 30.
 - An assembly's component carries the uses it is within, one by one
   (`Component::uses`, each an `Occurrence`: its entity and its own name), and
   one its writer named only by its place in a tree (Open CASCADE's
