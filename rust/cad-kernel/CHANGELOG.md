@@ -18,6 +18,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - The meeting of the sheet an edge sweeps with a wall that ends on that edge
   starts on the edge: it could start 3e-4 mm off it, with the tool placed
   square to the axes, and the sweep was refused.
+- A twisted duct turned a little about an axis is built, a turn of 5 degrees
+  as one of 40: a sheet's meeting with the wall it leaves missed the corner it
+  starts at and swung a tenth of a millimetre aside.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:

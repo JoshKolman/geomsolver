@@ -721,7 +721,7 @@ pub(super) fn pose_meeting(sheet: &dyn Rolled,surface: &Surface,within: ([f64;3]
     // into the rate: on the leaning torus, whose carry moves a point a tenth of a millimetre in that
     // step past a tube of radius 2, 2.7e-5 for its own 1e-8, and the branch beside the rim stood 4e-8
     // off the tool. **A branch is settled on `F` less a share of `c₀ + c₁ w`** over `w`'s power: all
-    // of it within a step of the rim, where that is `h`; none past four steps, where its zero set is
+    // of it within a step of the rim, where that is `h`; none past `clear`, where its zero set is
     // `F`'s; and between, a share falling smoothly, one zero set carried from the one into the other.
     // Settled on `h` within the step and on `F` past it, a branch had its points between two curves
     // that part at the step's edge by the rim's value and rate over `w²` and `h`'s slope, past a tenth
@@ -729,6 +729,15 @@ pub(super) fn pose_meeting(sheet: &dyn Rolled,surface: &Surface,within: ([f64;3]
     // (`fitted`: two of the leaning torus's branches, the build twice as long)
     const STEP: f64 = 1e-3;
     const SERIES: f64 = 1e-5;
+    let length = |p: &dyn Fn(f64) -> V| (0..32).map(|k| distance(p(k as f64/32.),p((k+1) as f64/32.))).sum::<f64>();
+    let (lu,lv) = (length(&|u| at(u,0.5)),length(&|v| at(0.5,v)));
+    // (**the share falls to none over a thirtieth of the section's length along the carry**, and never
+    // within less than four steps: what the rim's value `c₀` moves the zero set by is `c₀` over `w²`
+    // and `h`'s slope, so let go within a few steps of the rim it threw the branch a tenth of a
+    // millimetre aside there, the section's fit 5e-8 off, over a turn of 5 degrees. Held far, it
+    // carries the branch off the tool instead: over a quarter of the length a slid ring's swallowtail
+    // was 1.8e-4 over its volume. Between a hundredth and a tenth of it both are built)
+    let clear = (0.03*lu/lv.max(1e-300)).clamp(4.*STEP,0.25);
     // all of a share within `lo` of the rim, none past `hi`, a smoothstep between
     let fall = |w: f64,lo: f64,hi: f64| { let x = ((w.abs()-lo)/(hi-lo)).clamp(0.,1.); 1.-x*x*(3.-2.*x) };
     let rate = |u: f64,v: f64| crate::util::space::dot(surface.gradient(at(u,v)),sheet.rate(u,v));
@@ -759,12 +768,10 @@ pub(super) fn pose_meeting(sheet: &dyn Rolled,surface: &Surface,within: ([f64;3]
     };
     let h = |u: f64,v: f64| over(u,v,rim(u),1.);
     let k = |u: f64,v: f64| {
-        let share = touch.map_or(0.,|(e,_)| fall(v-e,STEP,4.*STEP));
+        let share = touch.map_or(0.,|(e,_)| fall(v-e,STEP,clear));
         over(u,v,if share > 0. { rim(u) } else { [0.;2] },share)
     };
     // the grid: as many cells each way as its sides' lengths in space ask, 64 at least
-    let length = |p: &dyn Fn(f64) -> V| (0..32).map(|k| distance(p(k as f64/32.),p((k+1) as f64/32.))).sum::<f64>();
-    let (lu,lv) = (length(&|u| at(u,0.5)),length(&|v| at(0.5,v)));
     let n = [(lu,lv),(lv,lu)].map(|(x,y)| 64usize.max((64.*x/y.max(1e-300)).min(256.) as usize));
     let node = |i: usize,j: usize| -> Uv { [i as f64/n[0] as f64,j as f64/n[1] as f64] };
     // (read only where the face is, its box grown by two cells: a sheet screwed whole turns past a
