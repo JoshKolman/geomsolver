@@ -505,6 +505,16 @@ from each of its uses, was read beside neither and out of the face: a block bore
 refused, its bore's rim read off its wall. Farther than a quarter period round from every use of
 the seam, the winding of the loops, which run along both, decides.
 
+## Near an edge in space is not near it on a wall folded nearly flat
+
+**Gate:** `raster_moves::an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over`.
+
+**A point is read by the side of the edge nearest it only where the way to it in the face's parameters
+stays by the point** (`Located::face_place`, #931): on a sheet, and on a round surface's image, that
+edge may stand on the other leaf of a fold, and there the winding of the loops decides. The oblique
+wall a mill's rim makes, fed 0.1° down, is 6 mm across and 0.01 thick. An ellipse on its one leaf was
+read inside a face on its other by the rim a hundredth away, and the face's pieces did not close.
+
 ## A face is held on every branch of its surface's periods its loops reach
 
 **Gate:** `many_turns::a_wall_of_more_than_a_turn_is_read_all_the_way_round`,

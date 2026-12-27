@@ -380,6 +380,13 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A plane touching a cylinder sheared far along its axis, as the side of a
   bull-nose mill's plunge touches the wall of its ramp down 0.001°, touches it
   in one line; the Boolean panicked, a vertex laid at 1e17.
+- Two moves of a mill a tenth of a degree apart are cut one after the other: a
+  ball-end mill turning that little between two level slides, and a flat end
+  mill fed that gently down and up again, were refused at 0.12° and under
+  ("pieces do not close").
+- An edge of one solid laid along a face of another states how far it stands
+  off that face. Where that was more than the tolerance the solid was built
+  and failed `Brep::check`.
 
 ## [0.44.0] - 2026-12-26
 

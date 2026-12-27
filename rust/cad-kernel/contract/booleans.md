@@ -1154,7 +1154,8 @@ close".
 
 ## An edge of a face read as one surface with another lies off that other as far as the two stand apart
 
-**Gate:** `grazed_walls::the_four_drawings_of_the_issue_are_cut`.
+**Gate:** `grazed_walls::the_four_drawings_of_the_issue_are_cut`; an edge laid along another's face,
+`raster_moves::a_ball_mill_turning_a_tenth_of_a_degree_is_cut_move_by_move`.
 
 **Where an edge of one face bounds a piece of another face taken for one surface with it, how far it
 stands off that other face is measured, and the edge says so** (`off_shared`, #976). Two faces within
@@ -1164,6 +1165,11 @@ plane its pocket was clipped by was that plane, the pocket's corner bounded the 
 it, and the solid failed its own check. The measure is of the geometry, taken at nine places along the
 edge, and none past the edge's own gap and that reach together is recorded: an edge farther off than
 the rule allows still fails the check.
+
+**An edge laid along another solid's face is measured alike** (`Crossings::along_face`, #931), whatever
+that face's surface: it is laid where it stands within the same reach. Two slides of a mill turning by
+0.03° leave the line the second's wall parts from its tool's by 4e-7 off the first's wall, three
+tolerances, and it parts that wall in two.
 
 ## Two fits of one shallow meeting are one edge as far as its faces can tell them apart
 

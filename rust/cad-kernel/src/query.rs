@@ -3466,7 +3466,10 @@ impl<'a> Located<'a> {
             // Reject the shortcut if the straight UV path starts away
             // from that ball or has already left it at halfway
             // (lean/TrimLocality.lean). Keep the query's own UV branch.
-            if f.surface.sheet() && !self.seams[fi].contains(&c.edge) {
+            // (an image of a round surface folds as a sheet does: the wall an upright mill's rim
+            // makes down a tenth of a degree is 6 mm across and a hundredth thick, #931)
+            let folds = f.surface.sheet() || matches!(f.surface,Surface::Affine(_));
+            if folds && !self.seams[fi].contains(&c.edge) {
                 let w = unwrap(uv,hint,periods);
                 let (x,su,sv) = f.surface.d1(hint);
                 let tangent = add(scale(su,w[0]-hint[0]),scale(sv,w[1]-hint[1]));

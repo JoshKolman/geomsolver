@@ -2108,13 +2108,14 @@ fn crossed_cylinders(a: &Surface,b: &Surface,tol: Tol) -> Option<Vec<Curve>> {
 }
 
 /// The feet of the common normal of two cylinders' axes (frames `f` and `g`, leaning apart): how
-/// far along each axis, from its frame's origin, it stands.
+/// far along each axis, from its frame's origin, it stands. Read by the axes' cross product, whose
+/// square is the lean's: `1 - cos²`, a difference of ones, kept ten digits fewer than the lean has at
+/// a tenth of a degree, and axes that cross were read a nanometre apart.
 fn axes_feet(f: &Frame,g: &Frame) -> [f64;2] {
     let (za,zb) = (unit(f.z),unit(g.z));
-    let w = sub(g.o,f.o);
-    let (k,d1,d2) = (dot(za,zb),dot(za,w),dot(zb,w));
-    let den = 1.-k*k;
-    [(d1-k*d2)/den,(k*d1-d2)/den]
+    let (w,n) = (sub(g.o,f.o),cross(za,zb));
+    let den = dot(n,n);
+    [dot(cross(w,zb),n)/den,dot(cross(w,za),n)/den]
 }
 
 /// `crossed_cylinders`' loops: the graph of the meeting of cylinder `a` (frame `f`, radius `r`) with
