@@ -609,4 +609,10 @@ fn a_ball_rolls_round_a_loft_of_whole_circles() {
     let bored = combined(&b,&bore,Op::Cut,0.).unwrap();
     let refused = roll(&bored,[0.75+77f64.sqrt(),2.,6.],0.5,tol).err().expect("a round is built over the loft's seam").to_string();
     assert!(refused.contains("the line where a face closing on itself is joined to itself"),"{refused}");
+    // (and one drilled clear of that line, in the last of the loft's turn before it, is rounded)
+    let d = 0.5f64.sqrt();
+    let bored = combined(&b,&bar(Frame {o:[0.75,0.,6.],x:[d,d,0.],y:[0.,0.,1.],z:[d,-d,0.]},2.,[4.,30.]),Op::Cut,0.).unwrap();
+    let t = 0.25*d+(676./9.-0.03125f64).sqrt();
+    let rolled = roll(&bored,[0.75+t*d,-t*d,8.],0.5,tol).unwrap();
+    combined(&bored,&rolled.piece,Op::Cut,0.).unwrap().check(10.*tol).unwrap();
 }

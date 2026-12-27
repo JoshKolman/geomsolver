@@ -4419,16 +4419,16 @@ fn closed_loop(b: &Brep,es: &[usize],s: &Surface) -> Result<Loop,KernelError> {
         pts.extend(run);
     }
     let turn = { let s0 = start.unwrap(); let e = prev.unwrap(); [e[0]-s0[0],e[1]-s0[1]] };
-    // (a walk round a sheet closing on itself, moved by whole turns to begin its domain: it is read
-    // nowhere past it)
+    // (a walk round a sheet closing on itself, moved by whole turns into its domain, which it is read
+    // nowhere past: its least `u` in the domain's one turn, not the nearest to its start)
     if let (Surface::BSpline(_,net),Some(p)) = (s,periods[0]) {
         let low = pts.iter().map(|q| q[0]).fold(f64::INFINITY,f64::min);
-        let d = ((net.domain()[0][0]-low)/p).round()*p;
+        let ([lo,hi],off) = (net.domain()[0],1e-6*p);
+        let d = -((low-lo+off)/p).floor()*p;
         if d != 0. {
             for q in &mut pts { q[0] += d }
             for c in &mut coedges { if let Pcurve::Inverse {a,b} = &mut c.pcurve { a[0] += d; b[0] += d; } }
         }
-        let ([lo,hi],off) = (net.domain()[0],1e-6*p);
         if turn[0].abs() < 0.5*p && pts.iter().any(|q| q[0] < lo-off || q[0] > hi+off) {
             return Err(KernelError::failed("the round runs over the line where a face closing on itself is joined to itself, and is cut \
                 there on no line of its own: only one going round the face, from a vertex on that line, is built yet"))
