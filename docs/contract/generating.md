@@ -4852,9 +4852,9 @@ and meshed. 56 built before these rules and 73 with them, no build lost, the sev
   volume; its mesh did not close.
 - **An edge its builder gives twice is sewn as one** before any edge is cut at a vertex (`sew`).
 
-**Not yet**: 46 of the 119 are refused, the commonest a sheet's fold (five), a curve fitted short
-(five), a trim ending beside a corner its partner no end pose (four), a switch's rim crossing not
-settled (four) and a cut both of whose ways cross (four).
+**Not yet**: 46 of the 119 are refused, the commonest a sheet's fold (five), a switch's crossing not
+on the trim's partner (four), a trim ending beside a corner its partner no end pose (four), a
+switch's rim crossing not settled (four) and a cut both of whose ways cross (four).
 
 **The tube road's membership, and its charts in patches** (`tube::membership`, step 2 of
 `docs/tube-trims-by-membership.md`; beside the present road, which reads none of it yet): a chart's
