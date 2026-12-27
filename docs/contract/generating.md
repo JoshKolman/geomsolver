@@ -1873,9 +1873,11 @@ other within the tolerance: beside its fold a wall's two rates run nearly one wa
 its rail was counted 1e-5. Of the marks one vertex is, a curve is cut at the one where it crosses
 the side of a face, if its image on that face is read by the foot (`at_side`): past the side the foot
 is the side's own point, and from 0 to 5 a cut's image stood 2.5e-6 off its edge there.
-(`swept_folds::thread::the_strip_road_closes_from_…`, slow tier; 1.51 to 3.81 and 0.23 to 3.75,
-which end within 0.05 of the instant a fold crosses its rail, it refuses by name: the wall's cut by
-the face posed there is not seeded)
+(`swept_folds::thread::a_fans_cut_starts_on_the_rail_it_leaves` holds the shorter step, and
+`the_strip_road_closes_where_a_sliver_is_barely_buried`, slow tier, `past_rim`; the rolls named above
+were built once each and are gated by no test of their own. 1.51 to 3.81 and 0.23 to 3.75, which end
+within 0.05 of the instant a fold crosses its rail, it refuses by name: the wall's cut by the face
+posed there is not seeded)
 
 **One contact is not a wall's meeting with itself** (`cuts::one_contact`, #1121). About a contact
 the tool's distance from the point goes as `bδ²/2`, so where `b` is small a second instant some way

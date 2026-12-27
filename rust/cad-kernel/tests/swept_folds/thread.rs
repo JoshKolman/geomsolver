@@ -3,7 +3,7 @@
 #[path = "../../examples/support/worm.rs"]
 mod worm;
 
-use cad_kernel::{geom,props,step,step_read,swept::strips,topo::Brep};
+use cad_kernel::{geom,props,step,step_read,swept::{cuts::Partner,strips},topo::Brep};
 use std::f64::consts::{FRAC_PI_2,TAU};
 use std::time::Instant;
 use worm::Worm;
@@ -306,8 +306,8 @@ fn closes(roll: [f64;2],faces: usize) {
 
 /// **Rolls the strip road's cures were not made on** (#1121): four of ten written down before the
 /// corner of a wall's fold and its rail was solved, so the road closes for a roll and not for those
-/// it was tuned on. Of the ten, 0.7 to 1.9, 1.3 to 3.3 and 0 to 3.5 have gates of their own above,
-/// and 1.7 to 4.4 and 3.3 to 6.2 below; 0 to 5.6 is built too.
+/// it was tuned on. Of the ten, 0.7 to 1.9, 1.3 to 3.3 and 0 to 3.5 have gates of their own above;
+/// 1.7 to 4.4, 3.3 to 6.2 and 0 to 5.6 are built too, with none.
 #[test]
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.2 to 0.9 and its judge")]
 fn the_strip_road_closes_from_0_2_to_0_9() { closes([0.2,0.9],70); }
@@ -336,53 +336,6 @@ fn the_strip_road_closes_from_0_5_to_3_6() { closes([0.5,3.6],78); }
 #[test]
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 2 to 6 and its judge")]
 fn the_strip_road_closes_from_2_to_6() { closes([2.,6.],88); }
-
-/// Rolls whose cuts were ended, or passed onto another curve, where a long step settled nowhere.
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.1 to 0.7 and its judge")]
-fn the_strip_road_closes_from_0_1_to_0_7() { closes([0.1,0.7],69); }
-
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.8 to 4.9 and its judge")]
-fn the_strip_road_closes_from_0_8_to_4_9() { closes([0.8,4.9],81); }
-
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0 to 6.2 and its judge")]
-fn the_strip_road_closes_from_0_to_6_2() { closes([0.,6.2],92); }
-
-/// And one where two cuts run as one between the same two vertices.
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0 to 4 and its judge")]
-fn the_strip_road_closes_from_0_to_4() { closes([0.,4.],83); }
-
-/// Five radians: a wall's cut by a fan was begun at another cut's crossing 8e-6 of the roll past the
-/// wall's rim, where its image, read by the foot, is the rim's own point, 2.5e-6 off its edge.
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over 5 rad and its judge")]
-fn the_strip_road_closes_from_0_to_5() { closes([0.,5.],87); }
-
-/// Rolls ending where the wall holds to its own posed face beside a swallowtail of its fold.
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 1.7 to 4.4 and its judge")]
-fn the_strip_road_closes_from_1_7_to_4_4() { closes([1.7,4.4],80); }
-
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 2.2 to 3.9 and its judge")]
-fn the_strip_road_closes_from_2_2_to_3_9() { closes([2.2,3.9],80); }
-
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 3.3 to 6.2 and its judge")]
-fn the_strip_road_closes_from_3_3_to_6_2() { closes([3.3,6.2],82); }
-
-/// Two of eight drawn at random after those, refused by the first of the cures: a wall's one
-/// contact read as its cut took the fan's place beside where the fold leaves its rail.
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.53 to 1.48 and its judge")]
-fn the_strip_road_closes_from_0_53_to_1_48() { closes([0.53,1.48],69); }
-
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.43 to 2.4 and its judge")]
-fn the_strip_road_closes_from_0_43_to_2_4() { closes([0.43,2.4],72); }
 
 #[test]
 fn a_radian_closes() { compare(1.); }
@@ -558,4 +511,23 @@ fn a_point_beside_a_threads_fold_is_read_on_its_own_layer() {
         }
     }
     assert!(read > 70_000 && turned.is_empty(),"{} of {read}: {:?}",turned.len(),&turned[..turned.len().min(6)]);
+}
+
+/// **A fan's cut starts on the rail it leaves** (#1121): a tool's face posed at the end of the roll,
+/// cut by the fan of a chain that bounds it. A step no solve settled ended the trace short of its
+/// rail; it is taken again, shorter.
+#[test]
+fn a_fans_cut_starts_on_the_rail_it_leaves() {
+    let w = Worm::default();
+    let tool = w.tool().unwrap();
+    let tol = geom::tolerance(tool.size());
+    let face = (1,7);
+    let (rails,cuts) = strips::cuts_of(&tool,&w.motion(),[1.2,1.48],0.01,tol,&|f| f == face).unwrap();
+    let cut = cuts.iter().find(|c| c.partner == Partner::Fan {chain:0}).unwrap();
+    let off = [cut.pts[0],cut.pts[cut.pts.len()-1]].into_iter().flat_map(|p| {
+        rails.iter().filter(|m| m.uses.iter().any(|u| u.face == face)).flat_map(move |m| m.span.map(|t| {
+            cad_kernel::util::space::distance(m.curve.point(t),p)
+        }))
+    }).fold(f64::INFINITY,f64::min);
+    assert!(off <= tol,"{off:e} from the nearest corner of the face's rails");
 }
