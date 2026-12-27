@@ -1407,13 +1407,17 @@ fn finish(mut cx: Elab<'_>, flat: &Flat<'_>) -> Elaborated {
     cx.sk.beams = super::beams::beams(&cx.sk, &cx.res, &flat.body, &mut cx.diags);
     cx.res.beams = cx.sk.beams.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect();
     // what a beam or a solid is made of, stated of the drawing (#510): read once the beams are
+    let before = cx.diags.len();
     let measures = super::measures::measures(&mut cx.sk, &cx.res, &mut cx.map, &flat.stating,
                                              &mut cx.diags);
     let mut scenarios = super::scenarios::scenarios(&cx.sk, &cx.res, &flat.body, &mut cx.diags);
     // a driving deflection of a frame is a row (#510 S1), and the unknowns its sections read
     // are then bound: one a section reads that nothing binds is said
     super::scenarios::drive(&mut cx.sk, &mut cx.map, &flat.body, &mut scenarios, &mut cx.diags);
-    super::beams::sized(&cx.sk, &flat.body, &mut cx.diags);
+    // — unless a row that would bind one was refused, which is what is wrong (#1723)
+    if !cx.diags[before..].iter().any(|d| d.code == Code::E040) {
+        super::beams::sized(&cx.sk, &flat.body, &mut cx.diags);
+    }
     // each solid a closed instance made, stamped with its binding (#566), any made since included
     super::bound::stamp(&mut cx.sk, &cx.res, &flat.expansion.instances, &flat.expansion.rings);
     // a claim over measurements names geometry that has the measure it asks (#940)

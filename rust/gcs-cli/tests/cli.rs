@@ -3506,3 +3506,31 @@ fn two_step_files_are_compared() {
     assert_eq!(said(&["--diff",&old,&new,"--lint"]).0,Some(64));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// **No report names what only the program named** (#1723): a face refused in its own words is no
+/// missing `#a801` too, a part the document names nowhere is said by what it is, and a solid made
+/// for another, not built, by the solids that are named.
+#[test]
+fn a_report_names_nothing_the_document_does_not() {
+    let dir = std::env::temp_dir().join(format!("solventc-named-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, src, was, to, says) in [
+        ("tooth", include_str!("../../examples/solid_tooth.sv"), "N := 40", "N := 20",
+         "`u0`: comes to NaN"),
+        ("pyramid", include_str!("../../examples/lofts/pyramid.sv"), "over (0, 1)", "over (0, 2)",
+         "part unmet: an instance of `std.stations.Apex`"),
+        ("enclosure", include_str!("../../examples/shells/enclosure.sv"),
+         "fix((8, 0)) p0", "fix((4, 0)) p0",
+         "`walled[0]`: `enclosure`'s faces"),
+    ] {
+        assert!(src.contains(was), "{name}");
+        let path = dir.join(format!("{name}.sv"));
+        std::fs::write(&path, src.replacen(was, to, 1)).unwrap();
+        let out = run(&["--no-progress", path.to_str().unwrap()]);
+        let said = format!("{}{}", String::from_utf8_lossy(&out.stdout),
+                           String::from_utf8_lossy(&out.stderr));
+        assert!(said.contains(says), "{name}: {said}");
+        assert!(!said.contains("`#"), "{name}: {said}");
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}

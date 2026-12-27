@@ -354,9 +354,28 @@ pub fn elaborate(p: &Program) -> Elaborated {
 pub fn elaborate_with(p: &Program, incremental: Option<std::rc::Rc<crate::solid::Incremental>>)
     -> Elaborated {
     // a call of a function of numbers is the expression it stands for (#825)
-    let Some(out) = crate::numbers::written_out(p) else { return elaborate_calls(p, incremental) };
-    let e = elaborate_calls(&out.program, incremental);
-    out.of(p, e)
+    let mut e = match crate::numbers::written_out(p) {
+        Some(out) => {
+            let e = elaborate_calls(&out.program, incremental);
+            out.of(p, e)
+        }
+        None => elaborate_calls(p, incremental),
+    };
+    unnamed_dropped(&mut e.diags);
+    e
+}
+
+/// **A missing entity only the elaborator named is no error of its own** (#1723): a face refused
+/// in its own words is looked for by the solid made of it, whose name for it, `#a801`, is
+/// nowhere in the document.  Dropped where another error says what is wrong; alone, it is kept.
+fn unnamed_dropped(diags: &mut Vec<Diag>) {
+    let unnamed = |d: &Diag| {
+        d.code == Code::E101
+            && d.message.split_once("no such entity: `").is_some_and(|(_, n)| crate::syntax::hidden(n))
+    };
+    if diags.iter().any(|d| d.severity() == Severity::Error && !unnamed(d)) {
+        diags.retain(|d| !unnamed(d));
+    }
 }
 
 /// `elaborate_with`, of a program no function of numbers is called in.
