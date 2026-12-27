@@ -117,7 +117,7 @@ pub enum Code {
     /// two planes lying on one another, each with geometry drawn in it: one plane in space
     /// (§6.7, `docs/planes-plan.md`)
     W113,
-    /// a free curve whose length nothing holds and no length makes its energy stationary in: it
+    /// a free curve whose length nothing holds and none was found that its energy is stationary in: it
     /// has no shape to settle on (§9.10)
     W114,
     /// a declaration in two frames with axes at once, nested `in` blocks (#383): the inner one

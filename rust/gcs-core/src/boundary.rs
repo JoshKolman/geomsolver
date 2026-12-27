@@ -20,7 +20,7 @@
 //! * **Branch chosen**: locally determined, and no second root the stated choices admit was found.
 //!   A heuristic, and said to be one: a root not found is not shown absent.
 //! * **Reads the world**, beside any of those: a row that reads its plane's own axes (`horizontal`,
-//!   `level(up)`, `along: u`), a seed in coordinates or by a bearing, a coordinate read (`p.x`) or
+//!   `level(v)`, `along: u`), a seed in coordinates or by a bearing, a coordinate read (`p.x`) or
 //!   a `fix` at coordinates — what would answer differently were its operands turned, found from
 //!   the text and the rows rather than by moving anything.
 //!
@@ -160,7 +160,7 @@ impl Analysis {
 /// plane, the operands held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reads {
-    /// A row over its plane's own axes: `horizontal`, `level(up)`, `along: u`.
+    /// A row over its plane's own axes: `horizontal`, `level(v)`, `along: u`.
     Axes,
     /// A `fix` holding a point or an axis of its own at coordinates.
     Held,

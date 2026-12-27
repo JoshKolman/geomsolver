@@ -231,7 +231,7 @@ impl Tape {
                     None => return Err(format!("`{name}` is not something this curve can read")),
                 },
             },
-            Ast::As(_, _, a) => self.walk(a, index)?,
+            Ast::As(_, _, a) | Ast::Of(_, _, a) => self.walk(a, index)?,
             Ast::Neg(a) => {
                 let x = self.walk(a, index)?;
                 self.push(Op::Neg(x))?
@@ -499,6 +499,20 @@ impl Tape {
     }
 }
 
+/// `a^p` and its first three derivatives in `a`, the falling factorials `p (p−1) … (p−k+1)
+/// a^(p−k)`.  At a zero base the `p`th derivative of a whole power is its factorial and the ones
+/// past it are none (`x²` curves at its foot as anywhere); one that would be unbounded is read as
+/// none, as `eval_flat` keeps it.
+fn powers(a: f64, p: f64) -> [f64; 4] {
+    let mut d = [a.dpowf(p); 4];
+    let mut fall = 1.0;
+    for k in 1..4 {
+        fall *= p - (k - 1) as f64;
+        d[k] = if a == 0.0 && p < k as f64 { 0.0 } else { fall * a.dpowf(p - k as f64) };
+    }
+    d
+}
+
 /// `eval_flat`, carried to third order in the first variable — the second walker over the
 /// instructions, and deliberately so: each op's rule here is the *Taylor* rule, which contains
 /// the first-order one, and `tests/tape.rs` holds the two to each other.
@@ -530,17 +544,8 @@ pub fn eval_series_flat(flat: &[f64], n_vars: usize, x: &[f64], s: &mut Scratch)
         } else if w[0] == code::POW {
             let (base, ex) = (get(a), get(b));
             if ex.is_constant(n) {
-                // a fixed power: a one-argument function of the base, the falling factorials
-                // `p (p−1) … (p−k+1) a^(p−k)`; a constant exponent over a zero base is finite,
-                // as `eval_flat` keeps it
-                let (v, p) = (base.c[0], ex.c[0]);
-                let mut d = [v.dpowf(p); 4];
-                let mut fall = 1.0;
-                for k in 1..4 {
-                    fall *= p - (k - 1) as f64;
-                    d[k] = if v == 0.0 && p - k as f64 <= 0.0 { 0.0 } else { fall * v.dpowf(p - k as f64) };
-                }
-                base.apply(d, n)
+                // a fixed power: a one-argument function of the base
+                base.apply(powers(base.c[0], ex.c[0]), n)
             } else {
                 // a varying exponent: exp(b ln a), each a one-argument rule
                 let e = base.apply(call1_series(Fn1::Ln, base.c[0]), n).mul(&ex, n);
@@ -627,7 +632,7 @@ pub fn eval_flat(flat: &[f64], n_vars: usize, x: &[f64], s: &mut Scratch) -> Val
             let val = av.dpowf(bv);
             // d(a^b) = a^b (b' ln a + b a'/a); the second term is written a^(b-1) b a' so a
             // constant exponent over a zero base is finite rather than a logarithm of one
-            let p1 = if av == 0.0 { 0.0 } else { av.dpowf(bv - 1.0) * bv };
+            let p1 = if av == 0.0 && bv < 1.0 { 0.0 } else { av.dpowf(bv - 1.0) * bv };
             let l = if av > 0.0 { val * av.dln() } else { 0.0 };
             (val, zip(&ad, &bd, n, |p, q| p1 * p + l * q))
         } else if w[0] == code::CALL1 {
@@ -833,20 +838,14 @@ pub(crate) fn eval_num<T: TapeNum>(flat: &[f64], x: &[T]) -> Option<T> {
             get(w[1])? / get(w[2])?
         } else if w[0] == code::POW {
             let (base, ex) = (get(w[1])?, get(w[2])?);
-            // a fixed power: the falling factorials, as `eval_series_flat` reads one; the
-            // exponent's own derivative is not carried, so one that moves is refused
-            let (a, p) = (base.val(), ex.val());
-            let mut d = [a.dpowf(p); 4];
-            let mut fall = 1.0;
-            for k in 1..4 {
-                fall *= p - (k - 1) as f64;
-                d[k] = if a == 0.0 && p - k as f64 <= 0.0 { 0.0 } else { fall * a.dpowf(p - k as f64) };
-            }
+            // a fixed power, as `eval_series_flat` reads one; the exponent's own derivative is not
+            // carried, so one that moves is refused
+            let p = ex.val();
             let moves = (ex - T::cst(p)).val() != 0.0;
             if moves {
                 return None;
             }
-            base.apply1(d)
+            base.apply1(powers(base.val(), p))
         } else if w[0] == code::CALL1 {
             let a = get(w[1])?;
             a.apply1(call1_series(fn1_of(w[2]), a.val()))

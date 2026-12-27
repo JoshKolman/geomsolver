@@ -18,7 +18,7 @@ component FrameBank(o: point, ref: line, alpha: Angle) {
   piv := point hint((o.x + H * sin(alpha), o.y + H * cos(alpha)))
   ax := line(o, piv)
   o distance(H) piv
-  ref angle(alpha, sense: cw) ax
+  ref angle(-alpha) ax
   bolt := circle(center: piv) hint(r: studclr / 2)
   radius(studclr / 2) bolt
   ip := components.parts.At(piv, dx: a * sin(alpha - beta), dy: a * cos(alpha - beta))
@@ -38,9 +38,9 @@ component FrameBank(o: point, ref: line, alpha: Angle) {
   piv distance(>= 0, along: ax) s1
   rad_i := line(o, ip.p)
   rad_e := line(o, ep.p)
-  claim ref angle(alpha, sense: cw) ax
-  claim ref angle(alpha - port_bearing, sense: cw) rad_i
-  claim ref angle(alpha + port_bearing, sense: cw) rad_e
+  claim ref angle(-alpha) ax
+  claim ref angle(port_bearing - alpha) rad_i
+  claim ref angle(-alpha - port_bearing) rad_e
   claim o distance(H) piv
   claim piv distance(a) ip.p
   claim o distance(rpl) ip.p

@@ -641,7 +641,7 @@ component Rot(dims: group) {
     radius(dims.r) c
     repeat dims.n as i { p := point hint((i * 1mm, 0)) }
     q := point hint((dims.r, 0))
-    std.origin distance(dims.r, along: right) q
+    std.origin distance(dims.r, along: u) q
     when dims.r > 3mm { z := point }
     body := solid(std.solids.Prism(face(c), from: 0, to: dims.r))
   }

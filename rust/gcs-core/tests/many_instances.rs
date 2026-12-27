@@ -117,8 +117,8 @@ in std.front {{
         } else {
             // off the plate before it in the row, or the one below it in the column
             let (prev, gap, way) = match i % cols {
-                0 => (i - cols, h + 20.0, "up"),
-                _ => (i - 1, w + 20.0, "right"),
+                0 => (i - cols, h + 20.0, "v"),
+                _ => (i - 1, w + 20.0, "u"),
             };
             writeln!(out, "  a{prev} distance({gap}) a{i}\n  a{prev} level({way}) a{i}").unwrap();
         }

@@ -166,9 +166,8 @@ impl Constraint {
         }
         match self.kind {
             CKind::Distance => vec![self.args[2].num()],
-            // signed from the first point to the second, and which way is the word: `along: left`
-            // is the minus a drawing used to write (§9.2)
-            CKind::Ordinate => vec![self.side().unwrap_or(1.0) * self.args[3].num()],
+            // signed from the first point to the second (§9.2)
+            CKind::Ordinate => vec![self.args[3].num()],
             // the line kernels a level reads along its view's axes take no number; the others a
             // zero
             CKind::Level => match self.form() {
@@ -190,9 +189,8 @@ impl Constraint {
             CKind::ParallelDistance | CKind::PointLineDistance => {
                 vec![self.side().unwrap_or(1.0) * self.args[2].num()]
             }
-            // an angle is directed, so `sense: cw` turns the number it states rather than the
-            // reader having to write the minus (§9.4)
-            CKind::Angle => vec![self.sense() * self.args[2].num()],
+            // directed, by its sign (§9.4)
+            CKind::Angle => vec![self.args[2].num()],
             // the quarter turn `angle`'s kernel reads, where a sense says which (#497)
             CKind::Perpendicular => {
                 self.side().map(|s| vec![s * std::f64::consts::FRAC_PI_2]).unwrap_or_default()
@@ -264,7 +262,7 @@ impl Constraint {
             CKind::Angle3 => vec![self.args[2].num()],
             // the turn about the axis, `sense: cw` turning it as in the plane, and the sided
             // perpendicular's a quarter (#558)
-            CKind::AngleAbout => vec![self.sense() * self.args[3].num()],
+            CKind::AngleAbout => vec![self.args[3].num()],
             CKind::PerpendicularAbout => vec![self.sense() * std::f64::consts::FRAC_PI_2],
             // two directions across a line as its hidden points stand now — the first line of a
             // parallel, the line a point is on — refreshed with every `refresh_consts`, so they

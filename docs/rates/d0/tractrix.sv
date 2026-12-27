@@ -17,8 +17,8 @@ use std
 component Drag(o: point, a: Length, u: Scalar) {
   q := point
   p := point hint((0, 30))
-  q level(up) o
-  o distance(a * u, along: right) q        // the string's end runs along the line
+  q level(v) o
+  o distance(a * u, along: u) q            // the string's end runs along the line
   string := line(p, q)
   length(a) string
   rate(p over u) parallel string            // dragged: p moves only along the string
@@ -27,7 +27,7 @@ component Drag(o: point, a: Length, u: Scalar) {
 component Dragged(o: point, a: Length, u: Scalar) {
   d := Drag(o, a: a, u: u)
   initially {
-    o distance(a, along: up) d.p            // at the home alone: the string square to the line
+    o distance(a, along: v) d.p             // at the home alone: the string square to the line
   }
 }
 
@@ -35,7 +35,7 @@ in std.front {
   o := point
   fix((0mm, 0mm)) o
   drag := Drag(o, a: 30mm, u: 0)
-  o distance(30mm, along: up) drag.p
+  o distance(30mm, along: v) drag.p
 }
 tractrix := trace(drag.p over u in (0, 3))
 written := trace(Dragged(o, a: 30mm).d.p over u in (-3, 3))     // from the home at the call's 0, both ways

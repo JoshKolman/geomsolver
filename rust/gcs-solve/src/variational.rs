@@ -20,8 +20,9 @@
 //! - **Its length**: the curve's own unknown (`CurveE::length`).  Held by a `length` row it is
 //!   that; determined by the rest of the drawing — a placed point the curve passes, a held line
 //!   it touches — it is solved for (`own_held`); left free by everything, it is wherever the
-//!   energy is stationary in it — transversality, `H = 0` at the end, the row the energy's first
-//!   statement carries.
+//!   energy is stationary in it — transversality, `H = 0` at the end — which its problem finds with
+//!   its shape (`extremal::Ends::free`), and the energy's first statement carries the row that
+//!   says so.
 //! - **Its directions**, of a curve whose energy reads its curvature (#136, `extremal/bend.rs`): two
 //!   more numbers of its own (`CurveE::turns`), each held where the drawing determines it, by
 //!   the same question as its length, else where the energy is stationary in it — no moment.
@@ -64,8 +65,7 @@ pub fn unbound(text: &str, units: crate::units::Units, space: bool) -> Option<&'
     }
 }
 
-/// The power of length an integrand carries — `p.y` is one, a length's integrand none — so the
-/// transversality row is of that degree.  The point is a length and the integrand is
+/// The power of length an integrand carries — `p.y` is one, a length's integrand none.  The point is a length and the integrand is
 /// dimension-checked, refused where it mixes dimensions or is an angle; any power of length is
 /// an energy (a speed `sqrt(h - p.y)`, a slowness `1 / sqrt(h - p.y)`, a hyperbolic weight
 /// `1 / p.y`, a curvature's square), and the row's tolerance takes the nearest whole one, none
@@ -127,8 +127,9 @@ pub struct Energy {
     /// (`Sketch::free_indices`) — kept out of the solve, never marked held, so nothing a copy or
     /// a save reads changes.
     pub held: Vec<u32>,
-    /// Nothing in the drawing holds its length: it is where the energy is stationary in it, the
-    /// transversality row the energy's first statement carries.
+    /// Nothing in the drawing holds its length: it is where the energy is stationary in it, found
+    /// with the curve's shape (`extremal::Ends::free`), and the energy's first statement carries
+    /// the row that says so.
     pub free_len: bool,
     /// That length, where the energy has one (`stationary_length`, at the pose it was settled at).
     pub stationary: Option<f64>,
@@ -138,7 +139,6 @@ pub struct Energy {
     pub unsettled: bool,
     /// The number a row holding its length states, if one does.
     pub stated: Option<f64>,
-    pub degree: u32,
     /// Its integrand reads the curvature (#136), so its ends' directions are its own numbers
     /// (`CurveE::turns`): which of them the drawing leaves free, each where the energy is
     /// stationary in it — no moment there — and the power of length the integrand carries.
@@ -192,7 +192,6 @@ impl Sketch {
             let Arg::Str(text) = &c.args[2] else { continue };
             en.members.push(c.id);
             en.maximize = maximizes(c);
-            en.degree = c.args[3].num() as u32;
             if let Ok(p) = crate::expr::parse_in(text, self.units) {
                 en.bends |= p.body.deps().contains(CURVATURE);
                 en.power = power(&p.body).unwrap_or(0.0);
@@ -331,9 +330,6 @@ impl Sketch {
                 }
             };
             self.curves[i].def = def as u32;
-            if let Some(t) = en.hung {
-                self.traced[t as usize].body = crate::traced::Body::hung(self.extremal_lagrangian(i));
-            }
             self.curves[i].pegs = en.pegs.iter().map(|&(_, p)| p).collect();
             self.curves[i].slides = en.slides.iter().map(|&(_, l)| l).collect();
             let bends = self.extremal_lagrangian(i).is_some_and(|l| l.bends());
@@ -363,8 +359,21 @@ impl Sketch {
                 .collect();
         }
         self.variational = energies.into_values().collect();
+        self.settle_hung();
         self.settle_free_lengths();
+        self.settle_hung();
         faults
+    }
+
+    /// The curves in space read by their contacts as their problems now stand, whether each finds
+    /// its length among them.
+    fn settle_hung(&mut self) {
+        for k in 0..self.variational.len() {
+            let (i, hung) = (self.variational[k].curve, self.variational[k].hung);
+            if let Some(t) = hung {
+                self.traced[t as usize].body = crate::traced::Body::hung(self.hung_consts(i));
+            }
+        }
     }
 
     /// The parameters the drawing places without its free curves: those no motion its rows leave
@@ -440,6 +449,7 @@ impl Sketch {
                 }
             }
         }
+        self.settle_hung();
         // one that bends has no shape in directions read off ends since placed elsewhere
         for &k in &bent {
             let (i, stated) = (self.variational[k].curve, self.variational[k].stated);
@@ -484,13 +494,10 @@ impl Sketch {
             if h.last() == Some(&true) {
                 continue;
             }
-            match self.stationary_length(self.variational[k].curve) {
-                Some(len) => {
-                    self.variational[k].free_len = true;
-                    self.variational[k].stationary = Some(len);
-                }
-                None => self.variational[k].unsettled = true,
-            }
+            self.variational[k].free_len = true;
+            let len = self.stationary_length(self.variational[k].curve);
+            let e = &mut self.variational[k];
+            (e.free_len, e.stationary, e.unsettled) = (len.is_some(), len, len.is_none());
         }
     }
 
@@ -573,9 +580,7 @@ impl Sketch {
     /// once each energy is known (`program::variational::settle`):
     ///
     /// - a length a row states, at its number;
-    /// - a length nothing holds, where the energy is stationary in it (`H = 0` at the end,
-    ///   `stationary_length`).  Near the chord the curve is taut and `H` steep, and under it no
-    ///   curve is that short, so a Newton step from a guess is no seed;
+    /// - a length nothing holds, where the energy is stationary in it (`stationary_length`);
     /// - a length the drawing determines (`own_held`), a gentle sag over the path, for the
     ///   solve to find;
     /// - a contact's place along a free curve that had no place to start (the curve had no shape
@@ -623,7 +628,9 @@ impl Sketch {
             let (Some(turns), Some(lag)) = (self.curves[i].turns, self.extremal_lagrangian(i)) else {
                 continue;
             };
-            let Some((at, _)) = bend::relaxed(lag, &self.extremal_ends(i), free) else { continue };
+            let ends = self.extremal_ends(i);
+            let found = crate::extremal::bounded(lag, || bend::relaxed(lag, &ends, free));
+            let Some((at, _)) = found else { continue };
             for (p, v) in turns.into_iter().zip(at.turns.into_iter().flatten()) {
                 self.params[p as usize].value = v;
             }
@@ -716,43 +723,25 @@ impl Sketch {
         })
     }
 
-    /// The length at which free curve `i`'s energy is stationary in it (`H = 0` at its end):
-    /// bracketed walking up from just over the chord (through its pegs), the slack doubling, then
-    /// by Illinois' regula falsi (`roots::bracketed_root`).
+    /// The length at which free curve `i`'s energy is stationary in it (`H = 0` at its end): what
+    /// its own problem finds (`extremal::Ends::free`), and of one that bends bracketed over the
+    /// lengths past its chord (`extremal::shoot::bracketed`).
     fn stationary_length(&self, i: usize) -> Option<f64> {
-        let k = self.extremal_consts(i)?;
-        let at = self.extremal_ends(i);
-        let chord = self.chord_through(i)?;
-        let hung = self.hung(i).map(|_| (self.hung_columns(i), self.hung_consts(i).unwrap_or_default()));
-        let free = self.energy_of(i).map_or([false; 2], |e| e.free_turns);
-        let h_at = |len: f64| -> Option<f64> {
-            if let Some((mut o, k)) = hung.clone() {
-                o[space::OUTER - 1] = len;
-                let (lag, s) = space::shape_for(&k, &o)?;
-                return Some(space::at(&lag, &o, &s, 1.0, false)?.h).filter(|h| h.is_finite());
-            }
-            let ends = crate::extremal::Ends { len, ..at.clone() };
-            if let (Some(own), Some(lag)) = (ends.turns, self.extremal_lagrangian(i)) {
-                let arc = bend::least(lag, &ends);
-                let turns = Some(std::array::from_fn(|i| if free[i] { arc[i] } else { own[i] }));
-                let (e, b) = bend::relaxed(lag, &Ends { turns, ..ends }, free)?;
-                return Some(bend::at(lag, &e, &b, 1.0, false)?.point.h);
-            }
-            let (lag, sh) = crate::extremal::shape_for(&k, &ends)?;
-            Some(crate::extremal::shoot::at(&lag, &sh, 1.0, false)?.point.h)
-        };
-        let mut lo: Option<(f64, f64)> = None;
-        for n in 0..24 {
-            let len = chord * (1.0 + 1e-3 * 2f64.dpowi(n));
-            let Some(h) = h_at(len) else { continue };
-            match lo {
-                Some((a, ha)) if h.signum() != ha.signum() => {
-                    return Some(crate::roots::bracketed_root(h_at, a, ha, len, h, 1e-12 * chord));
-                }
-                _ => lo = Some((len, h)),
-            }
+        if self.hung(i).is_some() {
+            return self.hung_shape(i).map(|(_, o, s)| s.len(&o));
         }
-        None
+        let at = self.extremal_ends(i);
+        let Some(own) = at.turns else { return self.curve_shape(i).map(|(_, sh)| sh.len()) };
+        let lag = self.extremal_lagrangian(i)?;
+        let free = self.energy_of(i).map_or([false; 2], |e| e.free_turns);
+        let chord = self.chord_through(i)?;
+        crate::extremal::bounded(lag, || crate::extremal::shoot::bracketed(chord, |len| {
+            let ends = Ends { len, ..at.clone() };
+            let arc = bend::least(lag, &ends);
+            let turns = Some(std::array::from_fn(|i| if free[i] { arc[i] } else { own[i] }));
+            let (e, b) = bend::relaxed(lag, &Ends { turns, ..ends }, free)?;
+            Some(bend::at(lag, &e, &b, 1.0, false)?.point.h)
+        }))
     }
 
     /// The places of the pegs some free curve's problem has absorbed (`Energy::held`).
@@ -793,7 +782,7 @@ fn still(m: &crate::linalg::Mat) -> Option<Vec<bool>> {
 
 /* -- the length's stationarity ------------------------------------------------------------ */
 
-/// The energy constraint `cid`'s rows, where it leads its energy: one, `H = 0` at the end, where
+/// The energy constraint `cid`'s rows, where it leads its energy: one, the length its problem finds, where
 /// its curve's length nothing holds, and one, no moment, at each end of a curve that bends which
 /// nothing holds the direction of; none otherwise.
 pub fn rows(sk: &Sketch, cid: u32) -> usize {
@@ -828,12 +817,11 @@ pub fn pack(sk: &Sketch, cid: u32) -> Vec<f64> {
     k
 }
 
-/// Its kernel: `H` at the curve's end over `[a, b, L, lines…]`, of the integrand's degree.
+/// Its kernel: the length over `[a, b, L, lines…]` less the one its problem finds.
 pub fn kernel(sk: &Sketch, cid: u32) -> Kernel {
     let curve = sk.constraint(cid).map(|c| c.args[0].ent().i());
-    let degree = curve.and_then(|i| sk.energy_of(i)).map_or(1, |e| e.degree);
     if let Some(k) = curve.filter(|&i| sk.hung(i).is_some()).and_then(|i| sk.hung_consts(i)) {
-        return Kernel { name: "transversal3", n_res: 1, n_par: space::OUTER, n_const: k.len(), degree,
+        return Kernel { name: "transversal3", n_res: 1, n_par: space::OUTER, n_const: k.len(), degree: 1,
                         res: space::transversal_res, jac: space::transversal_jac, const_jac: None,
                         form: None };
     }
@@ -857,7 +845,7 @@ pub fn kernel(sk: &Sketch, cid: u32) -> Kernel {
         n_res: 1,
         n_par: curve.map_or(5, |i| sk.entity_params(EntRef::new(EntKind::Curve, i)).len()),
         n_const,
-        degree,
+        degree: 1,
         res: crate::extremal::transversal_res,
         jac: crate::extremal::transversal_jac,
         const_jac: None,
@@ -916,9 +904,8 @@ pub fn extrema(sk: &Sketch) -> Vec<(u32, Extremum)> {
             continue;
         }
         let v = match (e.hung, sk.curve_shape(e.curve)) {
-            (Some(_), _) => sk.hung_shape(e.curve).map_or(Extremum::Unsolved, |(lag, o, s)| {
-                space::verdict(&lag, &o, &s, e.free_len)
-            }),
+            (Some(_), _) => sk.hung_shape(e.curve)
+                .map_or(Extremum::Unsolved, |(lag, _, s)| space::verdict(&lag, &s)),
             (_, Some((lag, sh))) => crate::extremal::verdict(&lag, &sh, e.free_len, e.free_turns),
             _ if endless(sk, e) => Extremum::NoLeast,
             _ => Extremum::Unsolved,
@@ -955,4 +942,4 @@ pub fn asked(sk: &Sketch, cid: u32) -> Extremum {
 
 // Object file schema.
 crate::record!(Energy { curve, members, maximize, pegs, slides, held, free_len, stationary, unsettled, stated,
-    degree, bends, free_turns, power, hung });
+    bends, free_turns, power, hung });

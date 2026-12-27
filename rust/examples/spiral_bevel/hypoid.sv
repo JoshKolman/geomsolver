@@ -221,7 +221,7 @@ component ToothTrace(P: plane, gear: Gear, spiral_angle: Angle, cutter_radius: L
   heading := line(gear.M, H)
   to_heading := line(gear.O, H)
   gear.M distance(cutter_radius) C
-  gear.generator angle(90deg - spiral_angle, sense: cw) normal
+  gear.generator angle(spiral_angle - 90deg) normal
   heading perpendicular normal
   to_heading parallel normal
 }

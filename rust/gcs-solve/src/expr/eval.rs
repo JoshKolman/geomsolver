@@ -2,6 +2,7 @@
 
 #[allow(unused_imports)]
 use crate::fmath::Det;
+use super::home::{joined, Whose};
 use super::{Ast, Cmp, Cond, ExprError, Measure, Op, CONSTANTS};
 use crate::constraints::SpecKind;
 use crate::units::Dim;
@@ -46,17 +47,19 @@ pub struct Aff {
     /// a second walk: the dimension of `a * b` is a fact about the same two operands the number
     /// came from, and two walks would be two answers the moment one of them was edited.
     pub dim: Dim,
+    /// The files a plain number is from, where the drawing's name more than one unit (`home`).
+    pub(super) home: Whose,
 }
 
 impl Aff {
     pub fn num(v: f64) -> Aff {
-        Aff { free: None, m: 0.0, c: v, dim: Dim::SCALAR }
+        Aff { free: None, m: 0.0, c: v, dim: Dim::SCALAR, home: None }
     }
 
     /// A number that says what it is: a literal with a unit on it, or a value whose dimension
     /// something else declared.
     pub fn of_dim(v: f64, dim: Dim) -> Aff {
-        Aff { free: None, m: 0.0, c: v, dim }
+        Aff { free: None, m: 0.0, c: v, dim, home: None }
     }
 
     fn of(name: &str) -> Aff {
@@ -65,13 +68,14 @@ impl Aff {
 
     /// A free name of this dimension: the unknown a declared number stands for.
     pub fn free(name: impl Into<String>, dim: Dim) -> Aff {
-        Aff { free: Some(name.into()), m: 1.0, c: 0.0, dim }
+        Aff { free: Some(name.into()), m: 1.0, c: 0.0, dim, home: None }
     }
 
     /// This and `k` times `o` (`-1` subtracts), one affine form in this one's dimension, or why
     /// not: two free names.  Whether the two agree is the caller's to ask.
     pub fn plus(&self, o: &Aff, k: f64) -> Result<Aff, String> {
-        Ok(Aff { free: together(self, o)?, m: self.m + k * o.m, c: self.c + k * o.c, dim: self.dim })
+        Ok(Aff { free: together(self, o)?, m: self.m + k * o.m, c: self.c + k * o.c, dim: self.dim,
+                 home: joined(&self.home, &o.home, self.dim) })
     }
 
     /// This times a plain number.
@@ -83,6 +87,9 @@ impl Aff {
     /// do to a number that arrived bare.
     pub fn as_dim(mut self, dim: Dim) -> Aff {
         self.dim = dim;
+        if !dim.is_scalar() {
+            self.home = None;
+        }
         self
     }
 
@@ -327,18 +334,18 @@ fn ev(
         Ast::Var(name) => match CONSTANTS.iter().find(|&&(n, _, _)| n == name) {
             Some(&(_, v, d)) => Aff::of_dim(v, d),
             None => match env.value(name) {
-                Some(a) => a,
+                Some(a) => a.named(),
                 None => Aff::of(name),
             },
         },
         Ast::As(dim, what, a) => {
             let x = ev(a, env, ms)?;
-            x.dim.require(*dim, what).map_err(ExprError::dimension)?;
-            x.as_dim(*dim)
+            x.taken(*dim, what).map_err(ExprError::dimension)?
         }
+        Ast::Of(h, says, a) => ev(a, env, ms)?.stands(h, *says, a),
         Ast::Neg(a) => {
             let x = ev(a, env, ms)?;
-            Aff { free: x.free, m: -x.m, c: -x.c, dim: x.dim }
+            Aff { m: -x.m, c: -x.c, ..x }
         }
         Ast::Bin(op, a, b) => {
             let (x, y) = (ev(a, env, ms)?, ev(b, env, ms)?);
@@ -351,26 +358,30 @@ fn ev(
                     m: x.m + y.m,
                     c: x.c + y.c,
                     dim: sum(&x, &y, "+")?,
+                    home: joined(&x.home, &y.home, x.dim),
                 },
                 Op::Sub => Aff {
                     free: together(&x, &y)?,
                     m: x.m - y.m,
                     c: x.c - y.c,
                     dim: sum(&x, &y, "-")?,
+                    home: joined(&x.home, &y.home, x.dim),
                 },
                 // `*` and `/` derive: the exponents add and subtract, and nothing can disagree
                 Op::Mul => {
                     let dim = x.dim.mul(y.dim);
+                    let home = joined(&x.home, &y.home, dim);
                     match (x.number(), y.number()) {
-                        (Some(k), _) => Aff { free: y.free, m: k * y.m, c: k * y.c, dim },
-                        (_, Some(k)) => Aff { free: x.free, m: k * x.m, c: k * x.c, dim },
+                        (Some(k), _) => Aff { free: y.free, m: k * y.m, c: k * y.c, dim, home },
+                        (_, Some(k)) => Aff { free: x.free, m: k * x.m, c: k * x.c, dim, home },
                         _ => return Err(free_pair_of(&x, &y).into()),
                     }
                 }
                 Op::Div => {
                     let dim = x.dim.div(y.dim);
+                    let home = joined(&x.home, &y.home, dim);
                     match y.number() {
-                        Some(k) => Aff { free: x.free, m: x.m / k, c: x.c / k, dim },
+                        Some(k) => Aff { free: x.free, m: x.m / k, c: x.c / k, dim, home },
                         None => return Err(not_affine(y.free.as_deref().unwrap_or("")).into()),
                     }
                 }
@@ -383,7 +394,7 @@ fn ev(
                             )));
                         }
                         let dim = powered(x.dim, q).map_err(ExprError::dimension)?;
-                        Aff::of_dim(p.dpowf(q), dim)
+                        Aff { home: joined(&x.home, &y.home, dim), ..Aff::of_dim(p.dpowf(q), dim) }
                     }
                     _ => return Err(free_pair_of(&x, &y).into()),
                 },
@@ -392,9 +403,11 @@ fn ev(
         Ast::Call(name, args) => {
             let mut vals = Vec::with_capacity(args.len());
             let mut dims = Vec::with_capacity(args.len());
+            let mut home = None;
             for a in args {
                 let v = ev(a, env, ms)?;
                 dims.push(v.dim);
+                home = joined(&home, &v.home, Dim::SCALAR);
                 match v.number() {
                     // a whole number read off a solve stands within its tolerance of one
                     Some(n) if ms.is_some() && matches!(name.as_str(), "floor" | "ceil") => {
@@ -404,7 +417,8 @@ fn ev(
                     None => return Err(not_affine(v.free.as_deref().unwrap_or("")).into()),
                 }
             }
-            Aff::of_dim(call(name, &vals), signature(name, &dims).map_err(ExprError::dimension)?)
+            let dim = signature(name, &dims).map_err(ExprError::dimension)?;
+            Aff { home: home.filter(|_| dim.is_scalar()), ..Aff::of_dim(call(name, &vals), dim) }
         }
         Ast::Measure(m, args) => match ms {
             Some(f) => f(*m, args)?,
@@ -436,7 +450,8 @@ fn ev(
                     y.dim.name()
                 ))
             })?;
-            Aff { dim, ..if holds { x } else { y } }
+            let home = joined(&x.home, &y.home, dim);
+            Aff { dim, home, ..if holds { x } else { y } }
         }
     })
 }
@@ -477,7 +492,7 @@ pub fn dimension(ast: &Ast, of: &dyn Fn(&str) -> Option<Dim>) -> Result<Option<D
             }
             Some(*want)
         }
-        Ast::Neg(a) => dimension(a, of)?,
+        Ast::Neg(a) | Ast::Of(_, _, a) => dimension(a, of)?,
         Ast::Bin(Op::Pow, a, b) => {
             let (x, y) = (dimension(a, of)?, dimension(b, of)?);
             if let Some(d) = y.filter(|d| !d.is_scalar()) {
@@ -612,4 +627,4 @@ pub fn reading(kind: SpecKind, v: f64) -> String {
 }
 
 // Object file schema.
-crate::record!(Aff { free, m, c, dim });
+crate::record!(Aff { free, m, c, dim, home });

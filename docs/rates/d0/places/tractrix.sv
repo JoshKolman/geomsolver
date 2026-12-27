@@ -18,8 +18,8 @@ u1 := 1.2
 component Drag(o: point, a: Length, u: Scalar) {
   q := point
   p := point hint((0, 30))
-  q level(up) o
-  o distance(a * u, along: right) q
+  q level(v) o
+  o distance(a * u, along: u) q
   string := line(p, q)
   length(a) string
 }
@@ -34,13 +34,13 @@ in std.front {
 
   // the home: the drawn instance, and what holds there alone
   home := Drag(o, a: a, u: 0)
-  o distance(a, along: up) home.p
+  o distance(a, along: v) home.p
 
   // the place u1, on the closed form
   p := point hint((14, 16))
   q := point hint((36, 0))
-  q level(up) o
-  o distance(a * u1, along: right) q
+  q level(v) o
+  o distance(a * u1, along: u) q
   string := line(p, q)
   p coincident(t == u1) tr
   k := point hint((20, 10))

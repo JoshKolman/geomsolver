@@ -786,14 +786,22 @@ pub(crate) const PROBE: f64 = 1e-4;
 /// says its own reach.
 pub fn halt(flat: &[f64], outer: &[f64], anchor: Anchor, s: &mut Scratch)
     -> Option<crate::follow::Singular> {
+    halted(flat, outer, anchor, s).map(|(stop, _)| stop)
+}
+
+/// `halt`, with the block's unknowns as they stand where it stops.
+pub(crate) fn halted(flat: &[f64], outer: &[f64], anchor: Anchor, s: &mut Scratch)
+    -> Option<(crate::follow::Singular, Vec<f64>)> {
     use crate::follow::Kind;
     let v = prepare(flat, outer, s)?;
     if !v.rates.is_empty() || cold_start(&v, s, outer, anchor).is_err() {
         return None;
     }
     let at = carry(&v, s, outer, anchor.u, outer[0], MARCH).err()?;
+    let stood = s.xv[v.n_outer..v.n_outer + v.n_q].to_vec();
     refresh(&v, s, at + PROBE * (outer[0] - anchor.u), outer);
-    Some(crate::follow::Singular { at, kind: if newton(&v, s) { Kind::Branch } else { Kind::Limit } })
+    let kind = if newton(&v, s) { Kind::Branch } else { Kind::Limit };
+    Some((crate::follow::Singular { at, kind }, stood))
 }
 
 /// Evaluate the locus at `outer = [u, θ…, values…]`: solve the block, then the implicit function

@@ -15,7 +15,7 @@
 use crate::fmath::Det;
 use crate::linalg::{absmax, dot, lu_solve, min_norm_lstsq, norm, Mat};
 use crate::sparse::Ata;
-use crate::system::{System, DENSE_MAX};
+use crate::system::{System, DENSE_MAX, RANK_TOL};
 
 const EPS_REL: f64 = 1e-12;
 /// How far the regularisation may hold a document solve's step back — `ε‖d‖` against `‖g‖`, the
@@ -23,6 +23,16 @@ const EPS_REL: f64 = 1e-12;
 /// take it there.
 const REFINE_TOL: f64 = 1e-6;
 const REFINE_MAX: usize = 32;
+/// When a DogLeg is creeping: its last whole step did what its model said, to within `AS_SAID` of
+/// it, and left more than `CREEP` of the error where it was.  Only a regularised step does both.
+const AS_SAID: f64 = 0.25;
+const CREEP: f64 = 0.25;
+/// What of `‖r‖` a correction of a creeping solve's step (`finish`) must still take off, how many
+/// there may be, and the least `λ` a direction of JᵀJ counts with, of its largest diagonal: the
+/// diagnosis's rank tolerance, squared, under which J is short of rank there.
+const FINISH_TOL: f64 = 1e-6;
+const FINISH_MAX: usize = 8;
+const NULL_REL: f64 = RANK_TOL * RANK_TOL;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Method {
@@ -82,6 +92,8 @@ struct JacCtx {
     dense: bool,
     /// Whether the sparse step is refined (`refine`): a document's solve, not a drag's frame.
     refine: bool,
+    /// Whether the last step crept (`TrustRegion::crept`), so that the next is finished.
+    crept: bool,
     m: usize,
     n: usize,
     j: Mat,
@@ -126,6 +138,9 @@ impl JacCtx {
         let eps = normal_step(sys.ata_mut(), &values, g, p);
         if self.refine {
             refine(sys.ata_mut(), eps, g, p);
+            if self.crept {
+                finish(sys, eps, r, p);
+            }
         }
     }
 }
@@ -195,6 +210,55 @@ pub(crate) fn refine(ata: &Ata, eps: f64, g: &[f64], p: &mut [f64]) {
     }
 }
 
+/// **A creeping solve's step, finished**: conjugate gradients on `J p ≈ −r` from the step in hand,
+/// the factor of `JᵀJ + εI` their preconditioner.  A direction whose `λ` is far under `ε` is taken
+/// `λ / ε` of the way a step, and `refine` neither sees it, in a gradient where it is under the
+/// rounding of the rest, nor could finish it: it takes `ε / λ` rounds.  Here the residual is
+/// `r + J p`, which has the direction whole, and the eigenvalues are `λ / (λ + ε)`, one but in the
+/// directions `ε` holds back, so a correction each or so is enough however small `λ` is
+/// (`meshing_problem.sv`, `λ` about `ε / 800`, 4% of the way a step: #1751).
+///
+/// Only where the solve creeps (`TrustRegion::crept`).  Elsewhere `ε` is a damping the drawing
+/// needs: one column at a seed's near-singular place makes `ε` larger than every other column's
+/// scale, and the whole Gauss–Newton step is then a leap out of its linear reach.
+///
+/// One `ε` holds back in a direction or two settles in as many corrections and a few for rounding
+/// (three to seven over the library).  A step that comes to a direction J is short of rank in
+/// (`NULL_REL`), or does not settle in `FINISH_MAX`, is left as it was: the corrections are then
+/// chasing directions the rows say nothing about.
+fn finish(sys: &System, eps: f64, r: &[f64], p: &mut [f64]) {
+    let Some(ata) = sys.ata().filter(|_| eps.is_finite()) else { return };
+    let (bar, least) = ((FINISH_TOL * norm(r)).dpowi(2), NULL_REL / EPS_REL * eps);
+    let mut whole = p.to_vec();
+    let mut left = vec![0.0; r.len()];
+    sys.j_mul_sparse(p, &mut left);
+    left.iter_mut().zip(r).for_each(|(l, r)| *l = -r - *l);
+    let (mut s, mut d) = (vec![0.0; p.len()], vec![0.0; p.len()]);
+    let mut jd = vec![0.0; r.len()];
+    let mut was = 0.0;
+    for _ in 0..FINISH_MAX {
+        sys.jt_mul_sparse(&left, &mut s);
+        let mut c = s.clone();
+        ata.resolve(&mut c);
+        let gain = dot(&s, &c);
+        if !(gain > bar) {
+            p.copy_from_slice(&whole);
+            return;
+        }
+        let beta = if was > 0.0 { gain / was } else { 0.0 };
+        d.iter_mut().zip(&c).for_each(|(d, c)| *d = c + beta * *d);
+        sys.j_mul_sparse(&d, &mut jd);
+        let bend = dot(&jd, &jd);
+        if !(bend > least * dot(&d, &d)) {
+            return;
+        }
+        let step = gain / bend;
+        whole.iter_mut().zip(&d).for_each(|(p, d)| *p += step * d);
+        left.iter_mut().zip(&jd).for_each(|(l, j)| *l -= step * j);
+        was = gain;
+    }
+}
+
 /// What DogLeg needs of a system, so the trust-region loop is written once.
 ///
 /// Two quite different things are minimised by it: the sketch's compiled `System` (sparse or
@@ -215,6 +279,9 @@ pub trait TrustRegion {
     fn j_mul(&mut self, v: &[f64], out: &mut [f64]);
     /// p <- the Gauss–Newton step solving J p ≈ −r (minimum norm where the path reports a rank).
     fn gn_step(&mut self, r: &[f64], g: &[f64], p: &mut [f64]);
+    /// Told after each iteration whether its step crept: a whole Gauss–Newton step that did what
+    /// the model said and left most of the error.  The default has nothing to do about it.
+    fn crept(&mut self, _yes: bool) {}
     /// Restrict a proposed step to a known domain before evaluating it. The default has
     /// no bounds. Implementations must not increase the step norm; convergence still
     /// requires the original residuals, including at a domain boundary.
@@ -545,7 +612,8 @@ pub fn dogleg<T: TrustRegion + ?Sized>(
         }
         t.gn_step(&r[..m], &g, &mut p_gn);
         let gn_norm = norm(&p_gn);
-        if gn_norm <= delta {
+        let whole = gn_norm <= delta;
+        if whole {
             p.copy_from_slice(&p_gn);
         } else {
             t.j_mul(&g, &mut tmp);
@@ -602,6 +670,7 @@ pub fn dogleg<T: TrustRegion + ?Sized>(
         } else {
             -1.0
         };
+        t.crept(whole && (rho - 1.0).abs() < AS_SAID && f_new > CREEP * f);
         if rho > 0.0 {
             z.copy_from_slice(&z_new);
             r[..m].copy_from_slice(&r_new[..m]);
@@ -657,6 +726,9 @@ impl TrustRegion for SysTr<'_> {
     }
     fn gn_step(&mut self, r: &[f64], g: &[f64], p: &mut [f64]) {
         self.c.gn_step(self.sys, r, g, p);
+    }
+    fn crept(&mut self, yes: bool) {
+        self.c.crept = yes;
     }
     fn rank(&self) -> i32 {
         self.c.rank
@@ -821,8 +893,8 @@ pub fn solve_system(
     }
     let dense = dense.unwrap_or(sys.n_free <= DENSE_MAX);
     let max_nfev = if max_nfev <= 0 { 4 * max_iter } else { max_nfev };
-    let mut ctx =
-        JacCtx { dense, refine, m: sys.n_res, n: sys.n_free, j: Mat::zeros(0, 0), rank: -1 };
+    let (m, n) = (sys.n_res, sys.n_free);
+    let mut ctx = JacCtx { dense, refine, crept: false, m, n, j: Mat::zeros(0, 0), rank: -1 };
     let mut r = sys.residuals(z);
     let info = if method == Method::Lm {
         lm_core(sys, &mut ctx, z, &mut r, ftol, xtol, gtol, max_iter, max_nfev)

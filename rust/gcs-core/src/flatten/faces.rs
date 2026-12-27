@@ -820,7 +820,8 @@ impl Walk<'_> {
         let body = match face.as_str() {
             "near" | "far" => {
                 // which end is nearer the viewer is the ordinates', where both are numbers here
-                let (lo, hi) = match (crate::expr::literal(&from), crate::expr::literal(&to)) {
+                let end = |t: &str| crate::expr::literal(&crate::expr::unhomed(t));
+                let (lo, hi) = match (end(&from), end(&to)) {
                     (Some(a), Some(b)) if a > b => (to, from),
                     _ => (from, to),
                 };

@@ -122,6 +122,14 @@ pub unsafe extern "C" fn gcs_radius_drag_move(
     })
 }
 
+/// The drag ended, and the drawing met in full where it is let go; `gcs_radius_drag_end` drops one.
+#[no_mangle]
+pub unsafe extern "C" fn gcs_radius_drag_settle(d: *mut RadiusDrag, h: *mut Sketch) {
+    guard((), move || {
+        (*d).settle(sk(h));
+    })
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn gcs_radius_drag_end(d: *mut RadiusDrag, h: *mut Sketch) {
     guard((), move || {
@@ -198,6 +206,14 @@ pub unsafe extern "C" fn gcs_turn_drag_seen(
         let r = (*d).turn_seen(sk(h), (az, el), across, down);
         write_result(&r, out);
         out_str(r.message)
+    })
+}
+
+/// The turn let go, and the drawing met in full where it stands.
+#[no_mangle]
+pub unsafe extern "C" fn gcs_turn_drag_settle(d: *mut TurnDrag, h: *mut Sketch) {
+    guard((), move || {
+        (*d).settle(sk(h));
     })
 }
 
@@ -334,6 +350,14 @@ pub unsafe extern "C" fn gcs_plan_drag_guards(
             *out.add(3 * i + 2) = t.2 as i32;
         }
         g.len() as i32
+    })
+}
+
+/// The drag ended, and the drawing met in full where it is let go; `gcs_plan_drag_end` drops one.
+#[no_mangle]
+pub unsafe extern "C" fn gcs_plan_drag_settle(d: *mut PlanDragH, h: *mut Sketch) {
+    guard((), move || {
+        (*d).d.settle(sk(h));
     })
 }
 

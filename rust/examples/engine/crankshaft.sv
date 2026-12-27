@@ -45,7 +45,7 @@ component Throw(o: point, ax: line, theta: Angle, shape: group) {
   pin := point hint((o.x + R * sin(theta), o.y + R * cos(theta)))
   arm := line(o, pin)
   o distance(R) pin
-  ax angle(theta, sense: cw) arm
+  ax angle(-theta) arm
   kp := circle(center: pin) hint(r: rp)
   radius(rp) kp
   // the eye: the arc of the far side, between the two flank tangents
@@ -347,7 +347,7 @@ component Crankshaft(o: point, ax: line, o_s: point, theta: Angle) {
                                      o.y + rbc * cos(theta + 30deg + k * 60deg)))
       o distance(rbc) bc
       construction spoke := line(o, bc)
-      t1.arm angle(30deg + k * 60deg, sense: cw) spoke
+      t1.arm angle(-30deg - k * 60deg) spoke
       construction bolt := circle(center: bc) hint(r: rbolt)
       radius(rbolt) bolt
     }

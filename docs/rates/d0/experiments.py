@@ -52,7 +52,7 @@ def stiffness(f, t, y, span):
 report = {}
 
 # --- E1. tractrix ------------------------------------------------------------------------------
-# Body: q level(up) o; o distance(a·u, along: right) q; length(a) string; rate(p over u) parallel
+# Body: q level(v) o; o distance(a·u, along: u) q; length(a) string; rate(p over u) parallel
 # string.  Unknown rates (p′, q′); four rows, rank 4 everywhere, the cusp at the home included.
 a = 30.0
 
@@ -61,7 +61,7 @@ def tractrix(u, y):
     p, q = y[:2], y[2:]
     d = q - p
     A = np.array([
-        [0, 0, 0, 1],                    # q level(up) o, differentiated
+        [0, 0, 0, 1],                    # q level(v) o, differentiated
         [0, 0, 1, 0],                    # q.x = a·u, differentiated
         [-d[0], -d[1], d[0], d[1]],      # |q − p| = a, differentiated
         [d[1], -d[0], 0, 0],             # p′ × (q − p) = 0: the rate row

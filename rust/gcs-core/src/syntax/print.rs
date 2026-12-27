@@ -1524,7 +1524,7 @@ fn rate_text(kind: CKind, args: &[Option<Arg>]) -> Option<String> {
 /// **An ordinate and its zero, as a document writes them** (`docs/ordinate-plan.md`): the
 /// direction in the word that named it or as the reference it is, a plane's own word against the
 /// plane its first point is the origin of (`q distance(d, along: u) P`), and a level in its
-/// own word (`a level(up) b`) — the standard library's `a horizontal b` is a word a file must
+/// own word (`a level(v) b`) — the standard library's `a horizontal b` is a word a file must
 /// import, and a constraint written with it is described by it (`SourceMap::word_of`).  The form is
 /// the core's and is never written.  `None` for every other kind.
 fn ordinate_text(kind: CKind, args: &[Option<Arg>]) -> Option<String> {

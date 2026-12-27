@@ -15,6 +15,7 @@
 use crate::fmath::Det;
 use super::*;
 use crate::linalg::{orthonormalize, rank_and_nullspace};
+use crate::model::EntKind;
 use crate::solve::ranged::{freedoms, gradients, least_step, overs, peaks, places, touches, Touch};
 
 /// A curvature this small, times the drawing's extent, is none, by the differences taken here.
@@ -23,6 +24,10 @@ const LEVEL: f64 = 1e-4;
 const REACH: f64 = 1e-3;
 /// How many steps `L` may take to fall by what a bound is held to before it is left (`Slow`).
 const CREEPS: usize = 10;
+/// How far a step is trusted to begin with, of the extent.
+const NEAR: f64 = 0.05;
+/// A step that lowers `L` by this little, of the extent, is none.
+const STILL_FALLS: f64 = 1e-11;
 /// How far past its edge a bound is let be where a step ends, of the extent.
 const EDGE: f64 = 1e-10;
 
@@ -244,8 +249,77 @@ fn onto(mut on: Sketch, p: u32) -> Option<Sketch> {
     None
 }
 
-/// `L` lowered to its least from where `sk` stands, every bound met there.
+/// `L` lowered to its least from where `sk` stands, every bound met there.  Where the search is lost
+/// at the limit of a motion a bound is read along, that is what is said (`Verdict::Halts`).
 pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
+    let mut to = lowered(sk, cid, p, dim);
+    if to.verdict == Verdict::Lost {
+        to.verdict = limit_below(sk, p).unwrap_or(Verdict::Lost);
+    }
+    to
+}
+
+/// How far below where a search is lost a motion's limit is looked for, in the drawing's size.
+const BELOW: f64 = 1e-3;
+
+/// The limit a motion comes to a little farther the way `L` falls from where `sk` stands.
+fn limit_below(sk: &Sketch, p: u32) -> Option<Verdict> {
+    let on = pressed(sk, &[], None);
+    let pose = Pose::read(&on, p, places(&on)?.0)?;
+    let y = pose.within(BELOW * sk.extent().max(1.0), &Bends::NONE).0;
+    if dot(&pose.g, &y) >= 0.0 {
+        return None;
+    }
+    (0..=10).rev().find_map(|k| {
+        let y: Vec<f64> = y.iter().map(|x| x * 0.5f64.dpowi(k)).collect();
+        halts(&pose.moved(&on, &y)?)
+    })
+}
+
+/// The curve a bound of `on` is read along whose motion stops short, and what comes into line there.
+fn halts(on: &Sketch) -> Option<Verdict> {
+    let curves = on.constraints.iter().filter_map(|c| c.ranged).map(|r| r.on)
+        .filter(|e| e.kind == EntKind::Curve);
+    curves.into_iter().find_map(|e| {
+        let (at, there) = on.curve_halted(e.i())?;
+        let moved: Vec<u32> = on.curves[e.i()].pose.iter()
+            .filter(|(p, _)| p.kind == EntKind::Point).map(|(p, _)| p.idx).collect();
+        Some(Verdict::Halts { on: e.idx, at, bars: in_line(&there, &moved) })
+    })
+}
+
+/// How far off one line two may stand, by the sine between them, where a motion stops that came as
+/// near its limit as a march comes.
+const IN_LINE: f64 = 1e-2;
+
+/// The two drawn lines from one of the points `moved` that stand nearest to one line in `sk`, where
+/// any stand as near as `IN_LINE`: where a motion stops, the two that hold that point.
+fn in_line(sk: &Sketch, moved: &[u32]) -> Option<[u32; 2]> {
+    let at = |p: u32| sk.point_xy(p as usize);
+    let mut best: Option<(f64, [u32; 2])> = None;
+    for &m in moved {
+        let ways: Vec<(u32, u32)> = sk.lines.iter().enumerate().filter_map(|(k, l)| {
+            let far = if l.p1 == m { l.p2 } else if l.p2 == m { l.p1 } else { return None };
+            Some((k as u32, far))
+        }).collect();
+        let run = |far: u32| {
+            let ((x, y), (a, b)) = (at(m), at(far));
+            [a - x, b - y]
+        };
+        for (n, &(j, a)) in ways.iter().enumerate() {
+            for &(k, b) in &ways[n + 1..] {
+                let (u, v) = (run(a), run(b));
+                let sine = (u[0] * v[1] - u[1] * v[0]).abs() / (norm(&u) * norm(&v));
+                if a != b && sine < best.map_or(IN_LINE, |b| b.0) {
+                    best = Some((sine, [j, k]));
+                }
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
+fn lowered(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
     let first = sk.get_x();
     let size = sk.extent().max(1.0);
     let turned = orientations_hold(sk);
@@ -256,7 +330,7 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
         Some(met) => on = met,
         None => return Settled::none(cid, Verdict::Lost, sk),
     }
-    let mut trust = 0.05 * size;
+    let mut trust = NEAR * size;
     // the second order is read once the first alone no longer says how far to go
     let mut near = false;
     // whether the second order lets each place follow its curve, where the ones held are the
@@ -306,7 +380,7 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
                 }
             }
             let falls = -dot(&pose.g, &y) - 0.5 * bends.cost(&y);
-            if falls <= 1e-11 * size && !bends.held.is_empty() {
+            if falls <= STILL_FALLS * size && !bends.held.is_empty() {
                 break; // still
             }
             let next = pose.moved(&on, &y).and_then(|t| onto(t, p))
@@ -345,7 +419,7 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
         let Some(pose) = touches(&on).and_then(|t| Pose::read(&on, p, t)) else {
             return Settled::none(cid, Verdict::Lost, sk);
         };
-        let push = pose.within(0.05 * size, &Bends::NONE).1;
+        let push = pose.within(NEAR * size, &Bends::NONE).1;
         let still = slow || !bends.held.is_empty() && trust > 1e-9 * size;
         let Some(bends) = pose.bends(&on, p, pose.holding(&push), &push, true) else {
             return Settled::none(cid, Verdict::Lost, sk);
@@ -371,7 +445,7 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
             }
         }
         if let Some(there) = lower {
-            (on, trust) = (there, 0.05 * size);
+            (on, trust) = (there, NEAR * size);
             continue;
         }
         if let Some(c) = spent(sk, false) {
@@ -398,6 +472,25 @@ pub(super) fn lower(sk: &mut Sketch, cid: u32, p: u32, dim: Dim) -> Settled {
         return Settled { closed, verdict, ..met };
     }
     Settled::none(cid, Verdict::Lost, sk)
+}
+
+/// **Whether `L` still stands where `sk` does**: every bound met, and its slope along the freedoms
+/// held up by the bounds it is on, so nothing lowers it to first order.  Asked of one pose near the
+/// one `L` was found least at; how it curves there is most of what asking would cost, and is read
+/// where the drag is let go (`least::let_go`).
+pub(super) fn stands(sk: &Sketch, p: u32) -> bool {
+    let on = pressed(sk, &[], None);
+    let size = on.extent().max(1.0);
+    let still = || {
+        let at = touches(&on)?;
+        if at.iter().any(|t| t.over > EDGE * size) || spent(&on, false).is_some() {
+            return Some(false);
+        }
+        let pose = Pose::read(&on, p, at)?;
+        let (y, _, _) = pose.within(NEAR * size, &Bends::NONE);
+        Some(-dot(&pose.g, &y) <= STILL_FALLS * size)
+    };
+    still().unwrap_or(false)
 }
 
 /// How `L` curves along the freedoms the touches `held` leave: the rate `d` along each of `along`.

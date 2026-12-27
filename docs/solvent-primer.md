@@ -323,10 +323,10 @@ horizontal line1
 radius(25) circle1
 length(6) line1
 fix((0, 0)) p1
-fix(r == 25) c
+fix(r == 25) c                       // held at 25 with no dimension drawn; radius(25) is one
 length(40) arc1
 
-point1 level(up) point2
+point1 level(v) point2
 point1 distance(80) point2
 point1 symmetry(line1) point2
 l1 angle(30) l2
@@ -347,7 +347,7 @@ whichever is written first (`l tangent g` is `g tangent l`).
 | `equal` | infix | two lines (length) or two circles/arcs (radius) |
 | `curvature` | infix | spline or curve and a circle/arc: the osculating circle there |
 | `horizontal`, `vertical` | prefix | a line. Between two points they are `std.place`'s words (1.9): `use std.place (horizontal)`, then `a horizontal b` |
-| `level(dir)` | infix | two points with the same ordinate along `dir` (an axis, a line, or `up`/`right`), so with no step between them that way: `level(up)` is one height, and `level(right)` one straight above the other; a point and a plane with `u`/`v`. `distance(0, along: …)` is the same row with a number of zero, a dimension |
+| `level(dir)` | infix | two points with the same ordinate along `dir` (an axis, a line, or `u`/`v`), so with no step between them that way: `level(v)` is one height, and `level(u)` one straight above the other; a point and a plane with `u`/`v`. `distance(0, along: …)` is the same row with a number of zero, a dimension |
 | `angle` | infix | two lines, directed (below); in space, an axis and a line or axis, unsigned — or, with `about: a`, directed about axis `a` (below). `l1 angle(l3, l4) l2` equates two angles |
 | `radius` | prefix | a circle or arc |
 | `mass`, `volume` | prefix | **`std.measures`'s** (`use std.measures (mass, volume)`): a beam, a line a beam is drawn on, or a solid — what it is made of (`mass(10kg) arm`, `volume(42 * 1cm^3) web`, `claim mass(<= 1kg) plank`), the drawing's, never a scenario's (see *Frames* below) |
@@ -362,19 +362,19 @@ whichever is written first (`l tangent g` is `g tangent l`).
 | `fix` | prefix | an entity's own numbers, whole or by member (1.4) |
 | `ccw(a, b, c)` | call | `c` left of ray `a → b`, and `ccw(b, a, c)` right of it: a root choice, no equation, held as a bound is (1.11) |
 
-#### Which way: directions are words
+#### Which way: a side is a word, a run or an angle is signed
 
 | written | means |
 |---|---|
 | `p distance(12) ax` | 12 from line `ax`, **either side**; the seed picks |
 | `p distance(12, side: left) ax` | left of `ax`'s direction `p1 → p2`; `right` likewise |
 | `l1 distance(6, side: left) l2` | `l2`'s `p1` lies left of `l1` |
-| `a distance(60, along: u) b` | `b.x − a.x = 60`, the run along the view's `u`; `along: v` is the rise, along its `v` (world z in `std.front`); `right`, `up`, … say it as a word |
-| `a distance(60, along: t) b` | `(b − a)·t̂ = 60` along axis or line `t`; one called `up`, `right` or another of these words is E040 there, in a file or in a component, a formal too: name it otherwise |
-| `a level(t) b` | no step along `t` between them; `std.place`'s `a horizontal b` is `a level(up) b`, one height, and `a vertical b` is `a level(right) b`, one straight above the other |
+| `a distance(60, along: u) b` | `b.x − a.x = 60`, the run along the view's `u`; `along: v` is the rise, along its `v` (world z in `std.front`); the other way is the minus, `distance(-60, along: u)` |
+| `a distance(60, along: t) b` | `(b − a)·t̂ = 60` along axis or line `t`, which may be called `up` or `left`; one called `u`, `v` or `n` is E040 there, in a file or in a component, a formal too: name it otherwise |
+| `a level(t) b` | no step along `t` between them; `std.place`'s `a horizontal b` is `a level(v) b`, one height, and `a vertical b` is `a level(u) b`, one straight above the other |
 | `l1 angle(30) l2` | 30° **counter-clockwise** from `l1`'s direction to `l2`'s, about the plane's normal |
 | `d1 angle(30deg, about: a) d2` | 30° about axis `a`, right handed, from `d1`'s shadow on the plane square to `a` to `d2`'s: lines or axes, in space; in a plane `a` may only be `P.normal` (E040) |
-| `l1 angle(30, sense: cw) l2` | 30° clockwise: `angle(-30)` said openly |
+| `l1 angle(-30) l2` | 30° clockwise |
 | `l1 angle(l3, l4) l2` | angle `l1 → l2` equals angle `l3 → l4` |
 | `l1 angle(l3, l4, sense: cw) l2` | it equals the **mirror image** of `l3 → l4` |
 | `l1 coincident l2` | both on one endless line, wherever along it and whichever way each runs |
@@ -610,6 +610,13 @@ c distance(1' 6 3/16") d            // one literal: spaces separate the parts, a
 - **Without a `unit` line** the document is in millimetres, exactly as under `unit mm`: a suffix
   converts (`2in` is 50.8) and a geometry read is a length. The line is only written back where
   the document had one.
+- **A part's file is in its own unit** (0.383): its plain numbers are in the unit its `unit` line
+  names (one in its `preview` counts where it is the only one), or in millimetres, whatever the
+  drawing using it is in. `bore: Length := 10` of a file in millimetres is 10 mm in a drawing in
+  inches; `Bar(w: 2)` written there is 2 in, a number being in the unit of the file it is written
+  in. A plain number read from a file in another unit is a count or a ratio and never a length:
+  `distance(2 * dims.bore)` is refused (E103), naming the number, until one of the two has its
+  unit, `bore := 10mm`. `std` files that name no unit take their caller's.
 - A name takes its dimension from its value's unit, not its use: `w := 80` used as a length does
   not make `w` a length; `w := 80mm` does, as does a formal declared `Length`.
 - `3/16"` is three sixteenths of an inch: a whole number over a whole number, written tight with
@@ -1447,8 +1454,8 @@ worked case: a dimension module, a parts module and one module per part.
 `:=`, and one relation or several in braces with the geometry they need:
 
 ```sv
-a horizontal b := a level(up) b                  // std.place
-a above(d) b := b distance(d, along: up) a       // r above(7) q: r stands 7 above q
+a horizontal b := a level(v) b                   // std.place
+a above(d) b := b distance(d, along: v) a        // r above(7) q: r stands 7 above q
 l1 flush(d) l2 := {                              // parallel, and d apart
   l1 parallel l2
   l2.p1 distance(d) l1
@@ -1496,7 +1503,8 @@ q raised(d: 12mm, along: std.z) p                // q 12 up from p, on the axis 
 
 **Previews.** A component file may end with one `preview { … }` holding sample datums, values and
 an instance. Opening the file (directly or via a `.svd`) adds those statements; `use` omits the
-whole block, units and params included. Imports resolve beside the opened file, then its ancestors,
+whole block, params included; its `unit` is still the file's where the file has no other (1.6).
+Imports resolve beside the opened file, then its ancestors,
 so a component file opens with the same `use` paths it has in the assembly:
 
 ```sv part
@@ -1893,7 +1901,9 @@ is written to no file; without `claim`, `score in body.far` does both.
 **A claim between solids that holds is certified where it can be** (0.349): `claim pin clear(2mm) rod
 — holds, certified to 0.0011mm, measured 18` says that where the drawing's equations hold exactly the
 two come nearer than was measured by no more than that, proved. It covers extrusions, whole turns,
-sets bounded by planes, cylinders and cones, and placed copies of them (0.358), cut and united; of anything else the line ends `not certified:` and why, and the claim holds as it did.
+sets bounded by planes, cylinders and cones, and placed copies of them (0.358), cut and united, and what such a solid
+sweeps about or along one axis (0.398); of anything else the line ends `not certified:` and why, and the
+claim holds as it did.
 
 **A clearance below none is a press fit** (0.299): `claim bush clear(-0.03mm) eye` holds where no
 point of `bush` is more than 0.03 deep in `eye`, and so where they only touch or stand apart; a bolt
@@ -1907,9 +1917,9 @@ listed. Contact and clearance need no claim: neither is listed.
 meant, which a seed could only pick by where it started.
 
 ```sv part
-a distance(>= 0, along: up) p          // p at or above a
+a distance(>= 0, along: v) p           // p at or above a
 p distance(<= 6) q                     // within 6 of q
-a distance(in: (1, 9), along: up) p
+a distance(in: (1, 9), along: v) p
 foot distance(<= 0, along: n) P        // behind plane P along its normal; `>= 0` in front
 ```
 
@@ -1933,8 +1943,8 @@ in std.front {
   foot := point hint((3.6, 0))
   top := point hint((0, 3.6))
   ladder := line(foot, top)
-  corner distance(0, along: up) foot
-  top distance(0, along: right) corner
+  corner distance(0, along: v) foot
+  top distance(0, along: u) corner
   coping coincident ladder
   length(L) ladder
 }
@@ -1954,7 +1964,8 @@ many free numbers may be left `as low as is told`, still falling by less than a 
 and keeps that freedom. Say what else is wanted of the drawing: the least of one number gives up all
 that nothing states, the step a leg takes too. Where there is none the solve fails and says which
 way: `it falls without end as b runs off`, `nothing holds L up, it shrinks to nothing`, `the least L
-is exactly nothing: state it 0`. Where the rest settles `L` already, W125. Two in one drawing must
+is exactly nothing: state it 0`, or that `L` falls until a traced path would stop short, with where
+along it and the two bars that come into one line there. Where the rest settles `L` already, W125. Two in one drawing must
 share no freedom. For the greatest of a number there is no word.
 
 **A bound at every point of a curve, or at some** (0.350):
@@ -2429,7 +2440,7 @@ corners rounded — `tooth := { p | p not in inner; p in outer; p in back; p not
 std.rounds.Rounded(beyond, above, r: …); p in std.rounds.Rounded(outer, above, r: …) }` — is a
 revolution, and `solid(tooth)` swept under a generating motion cuts a member exactly. A region has
 no tip line for `length(>= d) tip`: draw the land's ends on the tip, the flanks through them, and
-bound the land between them (`eb distance(>= 0.01mm, along: left) ea`), which picks the root as
+bound the land between them (`eb distance(<= -0.01mm, along: u) ea`), which picks the root as
 the drawn section's bound did. Where the flanks go through points the drawing already places (the
 hypoid's pitch points, `spiral_bevel/hypoid.sv`), the land has no root to choose and needs no
 bound; a round's radius may read an unknown of the drawing (`r: 0.3 * mn`).
@@ -4685,7 +4696,7 @@ mean the model is fully constrained: read the diagnosis — parameter and equati
 A redundancy among pure relations (a fourth `perpendicular` round a rectangle) is a theorem, listed
 `implied:`, never an error. Where one of the rows a word states is the redundant one, that row is
 named, of its word: a point drawn `in P, Q` and set `right_of` one on both is level with it already
-(`implied: o level(up) q, of q right_of(d: 30mm) o`), and the distance still places it.
+(`implied: o level(v) q, of q right_of(d: 30mm) o`), and the distance still places it.
 
 **`--where NAME`** prints the numbers under a name: a point's (`hinge.x`), an instance's
 (`--where t0`), a plane's (`--where std.side`), a solid's measurements (`--where body`), or one

@@ -31,9 +31,9 @@ in std.front {
   // the source and the target, each a station along the mirror and a height above it
   s := point hint((10, 40))
   t := point hint((90, 20))
-  m1 distance(10, along: right) s
+  m1 distance(10, along: u) s
   s distance(40, side: left) m
-  m1 distance(90, along: right) t
+  m1 distance(90, along: u) t
   t distance(20, side: left) m
 
   // the axis, and the one statement that places where it strikes

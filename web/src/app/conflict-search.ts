@@ -29,12 +29,17 @@ export interface ConflictJob {
   settled: boolean;
 }
 
-/** What the worker hands back: the conflict's constraints as the text says them (`Document.said`) and
- *  the turns in it by their points, whose numbers are the text's; none where it found no conflict; or
- *  why there is no answer. */
+/** What the worker hands back: what the search came to (`FoundConflict`), its constraints as the text
+ *  says them (`Document.said`) and its turns by their points, whose numbers are the text's; or why there
+ *  is no answer. */
 export interface ConflictFrame {
   id: number;
-  found?: { rows: string[]; turns: FoundConflict['turns'] };
+  found?: {
+    rows: string[] | null;
+    turns: FoundConflict['turns'];
+    outOfReach?: [string, string][];
+    negative?: string[];
+  };
   error?: string;
 }
 
@@ -124,11 +129,14 @@ export class ConflictSearch {
     this.busy = false;
     if (f.error !== undefined || !f.found) return this.fail(f.error ?? 'no answer');
     const ids = new Map([...doc.said()].map(([id, said]) => [said, id]));
-    const rows = f.found.rows.map((said) => ids.get(said));
-    if (rows.some((id) => id === undefined)) {
+    const { rows, turns, outOfReach = [], negative = [] } = f.found;
+    if ([...rows ?? [], ...outOfReach.map(([said]) => said), ...negative].some((s) => !ids.has(s))) {
       return this.fail('the worker\'s drawing does not state what the page\'s does');
     }
-    this.found = { rows: rows as number[], turns: f.found.turns };
+    const id = (said: string): number => ids.get(said)!;
+    this.found = { rows: rows?.map(id) ?? null, turns,
+                   outOfReach: outOfReach.map(([said, why]) => [id(said), why]),
+                   negative: negative.map(id) };
     this.told(this.found, this.of.x);
   }
 }

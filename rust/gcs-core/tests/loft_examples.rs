@@ -120,6 +120,26 @@ fn the_bottle_is_its_frusta_and_its_rails_integral() {
     holds(&e, "smooth", smooth);
 }
 
+/// **A path with a link of no length is refused once, by its own points** (#1800): not by a line of
+/// the station's or a number of the model's, and at the link drawn, not at the library's `use`.
+#[test]
+fn a_path_with_a_link_of_no_length_is_said_by_its_points() {
+    let src = include_str!("../../examples/lofts/bottle.sv");
+    for (was, now, drawn, ends) in [
+        ("rise := 60mm", "rise := 90mm", "line(waist, top)", ["waist", "top"]),
+        ("rise := 60mm", "rise := 0mm", "line(base, waist)", ["base", "waist"]),
+    ] {
+        let src = src.replace(was, now);
+        let e = crate::common::linked::build(&src);
+        let errors: Vec<_> = e.errors().collect();
+        let [d] = errors[..] else { panic!("{now}: {errors:?}") };
+        assert_eq!(d.code, gcs_core::program::Code::E061);
+        assert_eq!(&src[d.span.lo as usize..d.span.hi as usize], drawn, "{now}");
+        assert!(ends.iter().all(|p| d.message.contains(&format!("`{p}`"))), "{}", d.message);
+        assert!(!d.message.contains('#') && !d.message.contains("std."), "{}", d.message);
+    }
+}
+
 /// **`squares.sv`**: three squares on four rails with no guide are two prismatoids.
 #[test]
 fn the_squares_with_no_guide_are_prismatoids() {

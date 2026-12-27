@@ -1,7 +1,7 @@
 use gcs_core::constraints::{Arg, CKind, Constraint, SpecKind};
 use gcs_core::diagnose::{
-    diagnose, diagnose_found, distance_rigidity, minimal_conflict_set, summary, DiagnoseOptions, State,
-    Conflict,
+    diagnose, diagnose_found, distance_rigidity, minimal_conflict_set, summary, Conflict, DiagnoseOptions,
+    Searched, State,
 };
 use gcs_core::examples;
 use gcs_core::model::{EntRef, Sketch};
@@ -403,11 +403,31 @@ fn a_search_left_to_another_is_read_with_the_rest() {
         }
         assert!(d.conflicts.is_none() && summary(&d).contains("still being looked for"), "{}", summary(&d));
         let mut sys = System::new(&mut sk);
-        let found = Conflict { rows: asked.conflicts.clone().unwrap_or_default(), turns: Vec::new() };
+        let conflict = asked.conflicts.clone().map(|rows| Conflict { rows, turns: Vec::new() });
+        let found = Searched { conflict, ..Searched::default() };
         let d = diagnose_found(&mut sk, &mut sys, opts, Some(&found));
         assert!(!d.searching);
         assert_eq!(told(&d), told(&asked));
     }
+}
+
+/// **Nothing of the search is solved where it is left to another** (#1787): neither the scratch solve
+/// that says whether the drawing is merely unsolved, nor those that ask for a length below nothing.
+/// Both took a page 27 s on one drawing.  What the search came to brings their verdicts back (a
+/// length's: `found_distance::a_length_met_only_below_nothing_is_said`).
+#[test]
+fn what_says_whether_to_search_is_left_with_the_search() {
+    // consistent, and stood off its answer: only a solve says so
+    let (mut sk, _) = chain(6, 45.0);
+    let whole = DiagnoseOptions::default();
+    let opts = DiagnoseOptions { behind: true, ..whole };
+    let asked = diagnose(&mut sk, whole);
+    assert_eq!((asked.status, asked.conflicts.is_none()), (State::Unsolved, true));
+    let d = diagnose(&mut sk, opts);
+    assert!(d.searching && d.conflicts.is_none(), "{}", summary(&d));
+    let mut sys = System::new(&mut sk);
+    let d = diagnose_found(&mut sk, &mut sys, opts, Some(&Searched::default()));
+    assert_eq!((d.searching, summary(&d)), (false, summary(&asked)));
 }
 
 /// **A trial that runs out of steps still closing proves nothing**: a chain that does reach, given
@@ -585,11 +605,11 @@ fn what_is_met_only_at_infinity_is_a_conflict() {
 #[test]
 fn a_rope_that_hangs_nowhere_is_named() {
     let src = include_str!("../../examples/sag.sv");
-    let (status, mut said) = blamed(src, "a distance(100mm, along: right) b", "a distance(50mm, along: right) b");
+    let (status, mut said) = blamed(src, "a distance(100mm, along: u) b", "a distance(50mm, along: u) b");
     said.sort();
     assert_eq!(status, State::Conflict);
-    assert_eq!(said, ["a distance(30mm, along: down) low", "a distance(50mm, along: right) b",
-                      "a distance(50mm, along: right) low", "a horizontal b", "low coincident rope"]);
+    assert_eq!(said, ["a distance(-30mm, along: v) low", "a distance(50mm, along: u) b",
+                      "a distance(50mm, along: u) low", "a horizontal b", "low coincident rope"]);
 }
 
 /// **An energy with no least is what conflicts, and is said to have none** (#1763): one that only rises
@@ -1329,5 +1349,26 @@ fn a_short_rod_beside_a_double_root_hides_nothing() {
             assert_eq!((d.dof, d.shaky, d.over.len()), (2, 1, 0), "{r} beside `{beside}`: {}",
                        gcs_core::diagnose::summary(&d));
         }
+    }
+}
+
+/// **What is broken is said, where it is no equation** (#1723): a drawing whose equations hold and
+/// whose bound along a curve, or whose stated orientation, does not is unsolved for that, and its
+/// summary said that every constraint reads as holding.
+#[test]
+fn an_unsolved_drawing_says_what_is_broken() {
+    for (src, was, to, what) in [
+        (include_str!("../../examples/generation/level_stride.sv"),
+         "band := 0.25mm", "band := 0.2mm", "1 bound(s) do not"),
+        (include_str!("../../examples/peaucellier_rail.sv"),
+         "crank := 40", "crank := 20", "2 stated orientation(s) do not"),
+        (include_str!("../../examples/lofts/square_to_circle.sv"),
+         "over (0, 1)", "over (0, 2)", "constraint(s) hold only of a figure that is degenerate"),
+    ] {
+        assert!(src.contains(was), "{was}");
+        let (_, d) = told(&src.replacen(was, to, 1));
+        let said = gcs_core::diagnose::summary(&d);
+        assert_eq!(d.status, State::Unsolved, "{said}");
+        assert!(said.contains(what) && !said.contains("reads as holding"), "{said}");
     }
 }

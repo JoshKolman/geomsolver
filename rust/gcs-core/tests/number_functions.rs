@@ -196,8 +196,8 @@ fn a_call_stands_in_a_word_and_a_set() {
 #[test]
 fn a_trace_reads_a_function() {
     let doc = |y: &str, f: &str| drawing(&format!("{f}\
-        component At(o: point, t: Length) {{\n  p := point hint((3, 0))\n  o distance(t, along: right) p\n  \
-        o distance({y}, along: up) p\n}}\n"), "fix((0, 0)) o\n")
+        component At(o: point, t: Length) {{\n  p := point hint((3, 0))\n  o distance(t, along: u) p\n  \
+        o distance({y}, along: v) p\n}}\n"), "fix((0, 0)) o\n")
         + "k := trace(At(o).p over t in (-10mm, 10mm))\n";
     let called = read(&doc("bowl(t)", "component bowl(x: Length) := x * x / 20mm\n"));
     let by_hand = read(&doc("t * t / 20mm", ""));
@@ -258,7 +258,7 @@ fn a_fault_is_said_once() {
     let two = said_of(&drawing("param c: Length hint(3mm)\n\
         component f(x: Length) := x + c\n\
         component Bar(o: point, c: Scalar) {\n  p := point hint((3, 0))\n  \
-        o distance(f(1mm), along: right) p\n}\n", "fix((0, 0)) o\nb := Bar(o, c: 1)\n"));
+        o distance(f(1mm), along: u) p\n}\n", "fix((0, 0)) o\nb := Bar(o, c: 1)\n"));
     assert!(two.iter().any(|m| m.contains("`c` is an unknown of the drawing")), "{two:?}");
     assert!(two.iter().all(|m| !m.contains('#')), "{two:?}");
 }

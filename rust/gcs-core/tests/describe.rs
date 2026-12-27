@@ -303,12 +303,12 @@ use std
     assert!(list[0].contains("distance(13.3333mm)"), "{}", list[0]);
 }
 
-/// Which way is drawn, not printed: a distance stated `side: right` of a line, or a run stated
-/// `along: left`, is labelled with its magnitude, the figure standing where the word puts it.
-/// Only a directed angle keeps its minus, since its arc sweeps that way (`refusals.rs`).  The
+/// A side is drawn, not printed: a distance stated `side: right` of a line is labelled with its
+/// magnitude, the figure standing where the word puts it.  A run and a directed angle are signed
+/// and keep their minus (`refusals.rs`).  The
 /// side used to reach the angle's negation, so a flange's radii read `-15`.
 #[test]
-fn a_side_or_a_way_is_drawn_and_not_printed_as_a_sign() {
+fn a_side_is_drawn_and_not_printed_as_a_sign() {
     let e = read(
         "\
 unit mm
@@ -325,11 +325,11 @@ use std
          p distance(15, side: right) ax
          p distance(r, side: right) ax
          p distance(15, side: left) ax
-         o distance(60, along: left) q
+         o distance(-60, along: u) q
          }
 ",
     );
-    assert_eq!(dims(&e.sketch), ["15", "r", "15", "60"]);
+    assert_eq!(dims(&e.sketch), ["15", "r", "15", "-60"]);
 }
 
 /// **A report names a copy as a reference writes it, and a line by its length** (#940): a
