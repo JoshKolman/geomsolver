@@ -4,6 +4,17 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.393] What the JSON of a sketch read and never wrote is refused** (#76). Three forms from before
+the ones in use, each refused by name with what is written now:
+
+- `"construction": true` on an entity, which was read as the class: `"class": ["construction"]`. The
+  role `construction` a statement carries, in the `roles` table, is as it was;
+- a `placements` table keyed by a constraint's place in the list: a callout's place is in its
+  constraint, `"place": [t, r]`;
+- a number where a relation's argument is a word, `-1` for a side: `"right"`, and `1` is `"left"`.
+
+No spelling of the language changes.
+
 **[0.392] What a call written in place gives stands still** (#1728). In `some s: p in Station(fold,
 wide: 20mm - 5mm * s, s: s).sec at s` the `s` of `wide:` was read once, where the document's own `s`
 stands, so the taper was not built and nothing said so; so was a line the parameter moves. Both are

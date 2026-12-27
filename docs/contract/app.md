@@ -626,7 +626,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   ink, weight and dash (`paint.ts` asks `styleNamed`, holding no callout ink).  Never by position
   in a list, entity index, type-and-arguments selector or minted id — each fails silently or
   collides.  A placement goes with its dimension (`Sketch::remove`; in the source, the splice).
-  `io::from_json` *reads* the old position-keyed `placements` table and never writes one.
+  A table of them keyed by position, from before that, is refused by name ([0.393], #76;
+  `order::a_table_of_placements_keyed_by_position_is_refused`).
   The stated number comes from `io::dimension_text`; a bare number is read through `expr::reading`
   (`READING_SIG`, six digits) for the callout, `arg_text` and `describe`, since `syntax::num` is
   the *source* printer.  A literal naming its unit (`60deg`) is drawn as written with no second

@@ -889,3 +889,22 @@ fn a_documents_structure_survives_its_json() {
         assert_eq!(crate::common::freedoms(&back), crate::common::freedoms(&sk), "{built}");
     }
 }
+
+/// **A word is not read off a number** (#76): which side a distance is measured to was a sign
+/// before it was a word, and a file that still says `-1` is refused with the word it meant.
+#[test]
+fn a_number_where_a_word_goes_is_refused() {
+    let file = |ty: &str, args: &str| format!(r#"{{"points":[{{"x":0,"y":0}},{{"x":10,"y":0}},
+        {{"x":3,"y":4}},{{"x":9,"y":5}}],"lines":[{{"p1":0,"p2":1}},{{"p1":2,"p2":3}}],
+        "constraints":[{{"type":"{ty}","args":[{args}]}}]}}"#);
+    let from_line = |side: &str| gcs_core::io::loads(&file("PointLineDistance",
+        &format!(r#"["point",2],["line",0],4,{side}"#)));
+    for (number, word) in [("-1", "right"), ("1", "left"), ("-1.0", "right")] {
+        let why = from_line(number).err().expect("refused");
+        assert!(why.contains("`side` is a word") && why.contains(&format!("\"{word}\"")), "{why}");
+        assert!(from_line(&format!("\"{word}\"")).is_ok(), "{word}");
+    }
+    // a word that was never a sign says only that it is a word
+    let why = gcs_core::io::loads(&file("Parallel", r#"["line",0],["line",1],1"#)).err().unwrap();
+    assert!(why.contains("`sense` is a word, not a number") && !why.contains("meant"), "{why}");
+}

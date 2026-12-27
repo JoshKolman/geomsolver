@@ -1035,18 +1035,13 @@ test('a claimed callout takes the dimension rule and then its own', () => {
   styled.dispose();
 });
 
-test('an old export with "construction": true still loads', () => {
-  // JSON is the export format, not the document: the key is read and never written
-  const sk = io.loads(JSON.stringify({
+test('an entity with the old "construction" key is refused by name', () => {
+  assert.throws(() => io.loads(JSON.stringify({
     version: 1,
     points: [{ x: 0, y: 0 }, { x: 10, y: 0 }],
     lines: [{ p1: 0, p2: 1, construction: true }],
     constraints: [],
-  }));
-  assert.deepEqual(sk.lines[0].classes, ['construction']);
-  assert.deepEqual(sk.lines[0].style.dash, [7, 4]);
-  assert.ok(!dumps(sk).includes('"construction":'), 'and is never written back');
-  sk.dispose();
+  })), /`construction`/);
 });
 
 test('describe reads the spec', () => {
