@@ -350,6 +350,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A solid with an edge that is one point in space and a bent curve in its face's
   parameters is measured right: `props::volume`, and the area and moments,
   left that curve out.
+- A solid on fitted faces is swept along a line, where each of its faces looks
+  along the slide, against it or square to it all over: its boundary is taken
+  apart at its silhouette and closed by walls along the slide, with nothing
+  intersected. It was refused, or left to a road that did not build it. A face
+  the silhouette crosses, and a gap the slide would close, are refused by name.
 
 ## [0.44.0] - 2026-12-26
 

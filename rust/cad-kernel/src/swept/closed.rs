@@ -709,6 +709,11 @@ fn build(tool: &Brep,path: &Trajectory,roll: [f64;2],bar: f64,tol: f64) -> Resul
         if let Some(result) = super::envelope::topology::turned(tool,s,roll,tol) { return Ok(result) }
     }
     match build_by(tool,path,roll,bar,tol,None,None) {
+        // **a tool on fitted surfaces under a slide** (#993): its own boundary taken apart at its
+        // silhouette, where that runs along its edges alone (`lifted`), judged; else the contact's
+        // road, and where that refuses too, what stopped this one
+        Err(Unbuilt::Curved {..}) if path.screw().is_some_and(|s| s.is_slide()) && super::lifted::asked(tool) =>
+            slid_whole(tool,path,roll,bar,tol).or_else(|why| contacts_within(tool,path,roll,bar,tol,None).map_err(|_| why)),
         // **a tool the closed class does not read, or whose sheet folds, under a constant twist**
         // (#880 Q1b, T1): its faces' contact carried over the roll and the end poses, trimmed by
         // membership (`contacts`, `trim`), which keeps of a folded sheet what bounds the sweep — or
@@ -721,6 +726,21 @@ fn build(tool: &Brep,path: &Trajectory,roll: [f64;2],bar: f64,tol: f64) -> Resul
         }),
         built => built,
     }
+}
+
+/// `lifted::lifted` of `tool` from where `path` stands it at the roll's start to where it stands it at the
+/// end, judged against the sweep's definition as every road is.
+fn slid_whole(tool: &Brep,path: &Trajectory,[a,b]: [f64;2],bar: f64,tol: f64) -> Result<Brep,Unbuilt> {
+    let pose = |s: f64| path.pose(s).map_err(|e| Unbuilt::failed(format!("{e:?}")));
+    let (first,last) = (pose(a)?,pose(b)?);
+    let placed = tool.moved(&crate::geom::Rigid {r:first.r,t:first.p});
+    let by = sub(last.point([0.;3]),first.point([0.;3]));
+    let out = super::lifted::lifted(&placed,by,bar,tol)?;
+    let solid = super::member::Solid::new(tool,bar,1.)?;
+    let corners = { let (lo,hi) = out.bounds(); corners_of((lo,hi)) };
+    let (domain,..) = cube_holding(&corners,tol)?;
+    judge(&out,&Swept::new(&solid,path,[a,b]),&domain,None,&[],tol)?;
+    Ok(out)
 }
 
 /// **The one arrangement's answer** (the rule `Arrangement`, #1068): `blank` less the sweep in one

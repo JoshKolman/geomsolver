@@ -315,6 +315,24 @@ apart) are the gate, and of the ring the kernel's `canal_chains::a_ball_round_a_
 and `a_ball_round_an_ellipse_is_a_ring`, and `followed_frames::a_coupler_curves_groove_closes_on_itself`. Field-path tests sweep a cylinder along its axis instead
 (`solid_sweep.rs::slid`).
 
+**A body on fitted faces is slid by its own boundary** (#993, the kernel's `swept::lifted`): a tool with a
+face on a surface no candidate of the closed class is drawn from (a file's B-spline, an extruded spline),
+under a slide, swept whole. The kernel asks the road where the closed class reads no candidate of the
+tool, before the contact's road: each face is proved to **lead** (`n · D ≥ 0` all over), to **trail** or
+to run **along** the slide, by intervals over its parameters (`looks`), and one whose silhouette crosses it is
+refused by name; leading faces are carried, trailing ones stay, a face along the slide is drawn out
+along it, and a wall stands over each edge between a leading face and a trailing one. Nothing is
+intersected, so an edge a file left loose meets nothing new. That boundary is the sweep's exactly where
+no trailing face stands ahead of a leading one within the slide (its winding number about a point is
+the tool's and one more for each leading face passed): read on the tool's mesh, made finer until each
+gap is within the slide or not (`room`), and refused by name with the place where one is. Then judged,
+as every road is. Where this road refuses, the contact's is asked, and where that refuses too this one's
+reason is said, a file's face by its body (`closed_class::said`). A normal back from square by what
+carries the face back within the tolerance over the tool's size is square. `swept_lifted.rs` (the kernel's: volumes against the leading faces' vector area
+off the sheet's polynomials, straight and leaning, bored and bossed, a slot closed and not, edges tens
+of tolerances loose, a sheet that turns over) and `given_bodies::a_given_body_on_fitted_faces_is_slid`
+are the gate.
+
 **A motion's sweep is a set** (#737 P4, [0.199], [sets.md](sets.md)): `solid({ p | some t in (a,
 b): p in tool at(under: m, seen_from: g) t })` ([0.205], lowered to `p inside(under: m,
 seen_from: g, over t in (a, b)) tool`) — what the solid `tool` occupies under `m` at some roll

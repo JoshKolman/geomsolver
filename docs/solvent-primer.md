@@ -3067,6 +3067,13 @@ the module's whole path (`use vendor.bracket` gives `vendor.bracket`, from
   turns against the face's sense (…): the face's normal points into the material its edges bound it
   on ``, refused, not healed. Nothing is said of what is made of it; a statement's own faults still
   are.
+- **On free-form faces it is swept along a line.** A file's body with a B-spline face, carried by a slide,
+  `tall := solid({ p | some t in (0deg, 2.5deg): p in bracket at(under: lift) t })` after
+  `lift slides(360mm) std.z`, is built exactly, and is then cut as any solid. Every face has to look along
+  the slide, against it or square to it all over. One that turns over within itself is refused when the
+  solid is built: `` a face of `bracket` looks along the slide in one place and against it in another: its
+  silhouette crosses the face … ``, with the place; so is a slot the slide would close. The sweep holds the
+  body it started as, so make the part of the sweep alone.
 - **What you export is read back.** `--step` writes nothing the kernel's reader would refuse at
   your next `use` of it: `the STEP file does not read back: the kernel's reader refuses it: …`.
 - **Its faces have no names you can write.** `--where bracket` says each by what it is — its
