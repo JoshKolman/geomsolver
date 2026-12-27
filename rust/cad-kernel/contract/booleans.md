@@ -1168,6 +1168,24 @@ other stood from it, as any merged edge does. (Benchy's `band` held the meeting 
 cylinder, crossing at 5°, as two fits 8.3 tolerances apart along the cylinder, each under one off both faces. They were laid as two
 edges, and the cut was refused in one order of its statements and not in another, #1350.)
 
+## Two crossings either side of a saddle are the touch between them
+
+**Gate:** `pokes::a_rings_inner_side_a_few_tolerances_through_a_cubes_walls_is_cut`.
+
+**Two crossings either side of a saddle are the touch between them** (#711, `boolean::at_a_saddle`).
+Two surfaces that touch at a saddle a few tolerances through, within the reach a touch is found in, are
+traced as meeting there: their branches cross at that point. An edge of one passing it crosses the
+other a little to either side, and no traced curve runs through either crossing. A ring's inner side
+five tolerances through a wall had its seam cut 7e-4 above the touch and below it, and was refused, "a
+torus's pieces do not close". Where the edge stands within `ON_CURVE` tolerances of the surface all the
+way between the two crossings, and the touch lies on it between them, they are read as the touch. Only
+a saddle's: round a touch the two rest on one another at, what they meet along is a curve of its own,
+which the edge crosses. And only where the two surfaces' meeting is traced: one known in closed form
+says itself where the edge crosses it.
+
+**Not yet**: a ring 12 tolerances through a cube's edge is refused, "two of its cells joined round an
+edge".
+
 ## A touch run reaching an edge's own end is that end
 
 **Gate:** `threads::a_thread_is_cut_through_its_axis_however_many_turns_it_has`, for what is no such run.

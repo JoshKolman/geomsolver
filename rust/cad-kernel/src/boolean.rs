@@ -2326,6 +2326,11 @@ impl<'a> Arrangement<'a> {
             // (taken to its end at the arrangement's own tolerance, whatever the edge's: every other
             // edge crossing the same surfaces there is read at that, `at_its_ends`)
             let meets = at_its_ends(meets,c,e.t,surface,by_face,fine);
+            // (where no meeting of the two is known, it is traced, and through where they touch)
+            let meets = if known.is_some() { meets } else {
+                let own: Vec<&Surface> = bounded[s][i].iter().map(|&h| &solids[s].faces()[h].surface).collect();
+                at_a_saddle(meets,c,&own,surface,fine)
+            };
             (meets,started.elapsed().as_secs_f64())
         });
         // (how many were read and what they cost all told, said before any is acted on: a refusal
@@ -4189,6 +4194,40 @@ fn at_its_ends(meets: Meets,c: &Curve,t: [f64;2],surface: &Surface,by_face: &[Ve
             else if distance(c.point(s),c.point(end)) > tol.clear() && !on_each(end) && on_each(s) && crosses(end,s) { (s,false) }
             else { (end,true) };
         if !out.iter().any(|r| r.0 == s) { out.push((s,touch)) }
+    }
+    Meets::At(out)
+}
+
+/// **Two crossings either side of a saddle are the touch between them** (#711): where a surface of
+/// the edge's own touches `surface` at a saddle — within the reach a touch is found in, a few
+/// tolerances through — their meeting is traced through that point, its branches crossing there.
+/// The edge, passing it, crosses `surface` a little to either side, the square root of that depth
+/// times its curvature off, where no traced curve runs (a ring's inner side five tolerances through
+/// a wall: its seam circle crossed the wall 7e-4 above the touch and below, each a vertex on no
+/// curve, and the ring's pieces did not close). Two crossings next to one another, the edge within
+/// `ON_CURVE` tolerances of `surface` all the way between, and such a touch on it there, are read as
+/// that touch. A touch the two only rest on one another at is no saddle: what they meet along round
+/// it is a curve of its own, and the edge crosses that.
+fn at_a_saddle(meets: Meets,c: &Curve,own: &[&Surface],surface: &Surface,tol: Tol) -> Meets {
+    let Meets::At(mut roots) = meets else { return meets };
+    let reach = tol.on_curve();
+    roots.sort_by(|a,b| a.0.total_cmp(&b.0));
+    let saddle = |a: f64,b: f64| {
+        if !(0..=16).all(|k| surface.implicit(c.point(a+(b-a)*k as f64/16.)).abs() <= reach) { return None }
+        own.iter().find_map(|own| {
+            let p = super::ssi::touch_near(own,surface,c.point(0.5*(a+b)),tol)?;
+            if super::ssi::touch(own,surface,p)?.branches.is_empty() { return None }
+            let x = c.inverse(p);
+            let x = c.period().map_or(x,|period| around(x,a,period));
+            (a < x && x < b && distance(c.point(x),p) <= reach).then_some(x)
+        })
+    };
+    let mut out: Vec<(f64,bool)> = Vec::with_capacity(roots.len());
+    for (s,touch) in roots {
+        match out.last().filter(|last| !last.1 && !touch).and_then(|last| saddle(last.0,s)) {
+            Some(x) => { out.pop(); out.push((x,true)); }
+            None => out.push((s,touch)),
+        }
     }
     Meets::At(out)
 }
