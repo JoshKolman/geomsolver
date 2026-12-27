@@ -106,6 +106,12 @@ pub(super) fn developments(cx: &mut Elab<'_>, developed: &[DevelopedInfo],
             .filter(|e| e.kind == EntKind::Point);
         let (Some(f), Some(g)) = (point(cx, &format!("{}f", dv.prefix)),
                                   point(cx, &format!("{}g", dv.prefix))) else { continue };
+        // its rails are curves of a plane: with none, its ends are points in space, which no laid
+        // rail runs between
+        if [f, g].iter().any(|p| cx.sk.plane_of(p.i()).is_none()) {
+            at(cx, "a development is laid flat in a plane: write it `in` one".to_string());
+            continue;
+        }
         let Some(s) = point(cx, &dv.home) else {
             at(cx, format!("`{}` is no point to lay a panel from", crate::program::public_path(&dv.home)));
             continue;

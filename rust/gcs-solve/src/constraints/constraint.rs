@@ -636,6 +636,8 @@ impl Constraint {
             CKind::PointOnCurve if sk.is_peg(self.id) => 0,
             // the foot of an axis whose place nothing says (`Sketch::rows_by` asks it of many)
             CKind::AxisFoot => sk.axis_placed(self.args[0].ent().i()) as usize,
+            // a round in space whose plane the drawing lost has no columns to read
+            _ if self.round_unplaced(sk) => 0,
             _ => self.n_residuals(),
         }
     }

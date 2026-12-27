@@ -891,7 +891,9 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
         // degree of freedom no equation mentions, so the flag is dropped rather than honoured
         nc.claim = c.get("claim").map(|v| v.as_bool()).unwrap_or(false) && kind.claimable();
         // and a bound on a kind no reading steers along is dropped, as such a claim is
-        if let Some(b) = c.get("bound").filter(|_| kind.boundable() && !nc.claim) {
+        // — but of a curve's points, which is asked as it is stated (#1669)
+        let along = c.get("ranged").is_some();
+        if let Some(b) = c.get("bound").filter(|_| kind.boundable() && (!nc.claim || along)) {
             if let Some(cmp) = b.get("cmp").and_then(|v| crate::syntax::Cmp::of(v.as_str())) {
                 let hi = b.get("hi").map(|v| v.as_f64());
                 nc.bound = Some(crate::constraints::Bound { cmp, hi });
@@ -1253,13 +1255,18 @@ pub fn describe_with(
     word: Option<&WordUse>,
     name: &dyn Fn(EntRef) -> Option<String>,
 ) -> String {
-    // read along a curve (#74), it is said of the curve's points
-    let of = c.ranged.map_or_else(String::new, |r| {
-        let called = |e| name(e).unwrap_or_else(|| entity_name(e));
-        format!("{} {} in {}: ", if r.every { "every" } else { "some" }, called(r.point),
-                called(r.on))
-    });
-    crate::vocab::public_words(&format!("{of}{}", described(c, word, name)))
+    // read along a curve (#74), it is said of the curve's points, claimed or stated
+    let said = match c.ranged {
+        None => described(c, word, name),
+        Some(r) => {
+            let called = |e| name(e).unwrap_or_else(|| entity_name(e));
+            let stated = Constraint { claim: false, ..c.clone() };
+            format!("{}{} {} in {}: {}", if c.claim { "claim " } else { "" },
+                    if r.every { "every" } else { "some" }, called(r.point), called(r.on),
+                    described(&stated, word, name))
+        }
+    };
+    crate::vocab::public_words(&said)
 }
 
 fn described(

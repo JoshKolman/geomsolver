@@ -3,6 +3,7 @@
  * is one thing the user did, so each is one undo entry, one solve and one diagnosis, and each
  * says what came of it. */
 import type { Clip } from '../core/program.js';
+import { conflictSaid } from '../core/diagnose.js';
 import * as io from '../core/io.js';
 import * as dim from '../core/callout.js';
 import { Constraint, sameConstraint } from '../core/constraints.js';
@@ -85,9 +86,10 @@ export function reportAdded(v: SketchView, cs: Constraint[], skipped: number,
   // a remark rather than a warning: the sketch is consistent and nothing needs doing
   const newlyImplied = (d?.implied ?? []).filter((k) => !impliedBefore.has(k));
   const why = st === 'conflict' && d?.conflicts?.length
-    ? ` — CONFLICT, remove one of: ${d.conflicts.map((k) => io.describe(k, v.doc)).join(', ')}`
+    ? ` — CONFLICT, remove one of: ${conflictSaid(d, v.doc).join(', ')}`
     : st === 'over' ? ' — redundant (consistent) with existing constraints'
-    : res && !res.settled ? ' — solver did NOT converge'
+    : res && !res.settled
+    ? ` — solver did NOT converge${d?.searching ? '; looking for what conflicts' : ''}`
     : newlyImplied.length
     ? ` — consistent; ${newlyImplied.map((k) => io.describe(k, v.doc)).join(', ')} now follow from the rest`
     : '';

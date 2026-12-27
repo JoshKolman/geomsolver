@@ -198,7 +198,11 @@ x := Thread()
     assert!(field.value([-10.0, 0.0, 6.0]) < 0.0);
     assert!(field.value([-10.0, 0.0, 4.0]) > 0.0);
     assert!(field.value([-10.0, 0.0, 6.0 + 4.0]) < 0.0);
-    assert!(field.value([10.0, 0.0, 13.0]) > 0.0);
+    // it ends on the square 12 up: on its boundary at the square's top, and out above it by the
+    // height over it, leaned by the flight's own rise
+    assert!(field.value([10.0, 0.0, 13.0]).abs() < 1e-12);
+    let above = field.value([10.0, 0.0, 13.5]);
+    assert!(above > 0.45 && above <= 0.5, "{above}");
     // a square as tall as the pitch, carried more than a turn, would meet itself: refused
     let e = solved(&src.replace("SIZE", "4mm"));
     let i = ent(&e, "x.thread").i();
