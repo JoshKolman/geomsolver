@@ -4887,10 +4887,16 @@ refused at the sewing before, builds too: `moved_a_hair_is_built`).
 
 **The tube road's solid is held to the sweep's boundary before it is returned**
 (`tube::faces::held`, gated by
-`swept_tumbles::a_tube_road_build_keeping_a_sheet_inside_is_caught_and_built_again`): each face read
-at the points of a 4 × 4 grid over its parameters that lie in it, and at each the tool's least depth
-over the roll (sampled 512 times, each least refined by golden sections) within a hair of nought —
-`1e-4` of the solid's size, or 64 tolerances — else the build is refused there (`Unbuilt::Wrong`).
+`swept_tumbles::a_tube_road_build_keeping_a_sheet_inside_is_caught_and_built_again` and
+`a_flap_folded_inside_the_solid_is_caught`): each face read at a grid of its points, a row to a
+feature of the tube, **and along the sheets' cuspidal edges**, and at each the tool's least depth over
+the roll (sampled 512 times, each least refined by golden sections) within two tolerances of nought,
+else the build is refused there (`Unbuilt::Wrong`). A sheet beside its cuspidal edge lies inside the
+sweep, so a sheet kept folded keeps that edge in a face, and a flap past the bar is found there however narrow
+(#1804). **Neither a volume nor a coarse grid shows a flap**: its two sides pass nearly the same flux,
+and a 4 × 4 grid held to `1e-4` of the solid's size passed five of 56 random rings with flaps 2.6e-4
+to 4.9e-3 deep. The arrangement's roads are held by `closed::judge`, which reads no fold and is as
+coarse as that grid was.
 The tumble seen from its own axis was built with its folded sheet 0.15 inside the solid, every check
 of its own passed and its volume 7e-4 off cadrs's: its sheet `+` folds from the roll's end back to
 it, and the pocket beside the fold (covered by the end pose on one side, by an instant near its own

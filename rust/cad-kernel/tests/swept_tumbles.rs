@@ -341,6 +341,64 @@ fn the_thick_near_orthogonal_tumble_is_built_by_the_tube_road() {
     built(near_orthogonal(0.16),12,27.0249151256,27.0249145939);
 }
 
+/// Random ring `seed` of the 119 #1729 counts: a tumble drawn within brep-bench's ranges, over a half turn.
+fn random_ring(seed: u64) -> Tumble {
+    let mut s = seed.wrapping_mul(0x9E3779B97F4A7C15)^0xABCDEF;
+    let mut u = |lo: f64,hi: f64| { s ^= s<<13; s ^= s>>7; s ^= s<<17; lo+(hi-lo)*((s>>11) as f64/(1u64<<53) as f64) };
+    Tumble {centre:[u(2.,4.),u(-0.5,0.5),u(1.,3.)],hub:u(1.,3.),tube:u(0.15,0.6),ratio:u(0.2,1.),lean:u(20.,70.),
+        heading:u(0.,50.),height:u(0.3,1.2),observer:if u(0.,1.)<0.5 {1.} else {-1.},roll:[-90.,90.]}
+}
+
+/// Random ring `seed` as the tube road first builds it: its own checks passed, and refused by the
+/// moving tool's depth at its faces (`faces::held`), a face at least `deep` inside the sweep.
+fn flap_caught(seed: u64,deep: f64) {
+    use cad_kernel::swept::closed::Unbuilt;
+    use cad_kernel::swept::tube::{Tube,faces};
+    let (tool,path,roll,tol) = random_ring(seed).sweep();
+    let ring = cad_kernel::swept::rings::Ring::read(&tool).unwrap();
+    let tube = Tube::pinched(&ring,&path,roll,tol,0.25*ring.thickness).unwrap();
+    let wrong = faces::solid(&tube,tol).unwrap();
+    wrong.check(tol).unwrap();
+    let Err(Unbuilt::Wrong {at,held:true}) = faces::held(&tube,&wrong,tol) else { panic!("ring {seed}'s flap passed") };
+    // (read again here, at 20 000 instants of the roll)
+    let least = (0..=20_000).filter_map(|k| tube.depth_at(at,roll[0]+(roll[1]-roll[0])*k as f64/2e4)).map(|d| d.0).fold(f64::INFINITY,f64::min);
+    assert!(least <= -deep,"ring {seed}: {least:e} at {at:?}");
+}
+
+/// **A flap folded inside the solid is refused, however thin** (#1804): six rings the tube road built
+/// with part of a sheet inside the sweep, `check` passed. The volume does not show one, its two sides
+/// passing nearly the same flux (ring 51's is 4.9e-3 deep and moves it 2.8e-6), and a 4 × 4 grid a face
+/// held to `1e-4` of the solid's size passed all six. The sheets' cuspidal edges, read against the
+/// moving tool, catch each.
+#[test]
+fn a_flap_folded_inside_the_solid_is_caught() {
+    for (seed,deep) in [(51,4e-3),(59,1e-3),(80,3e-4),(31,1e-4),(71,7e-5),(19,1.5e-5)] { flap_caught(seed,deep) }
+}
+
+/// **Two of them are built again right** (`Tube::completed`): every face held (`ring` returns no other
+/// solid), and the volumes read with no kernel met to 2e-6. The volume alone would not do: ring 51's
+/// with its flap was as near.
+#[test]
+fn a_flap_caught_is_built_again_without_it() {
+    for (seed,faces,reference) in [(51,9,58.467572),(31,9,14.555930)] {
+        let t = random_ring(seed);
+        let b = t.ring().unwrap();
+        b.check(t.tube/50_000.).unwrap();
+        let v = cad_kernel::props::volume(&b);
+        assert_eq!(b.faces().len(),faces);
+        assert!((v-reference).abs() <= 2e-6,"ring {seed}: the volume {v}, the reference {reference}");
+    }
+}
+
+/// **And the rest refused, no wrong solid returned**.
+#[test]
+fn a_flap_not_built_again_is_refused() { for seed in [59,80] { assert!(random_ring(seed).ring().is_err(),"ring {seed}") } }
+
+/// `a_flap_not_built_again_is_refused`'s two whose second build takes the longest.
+#[test]
+#[cfg_attr(not(feature = "slow"),ignore = "slow tier, two rings built twice each, ~30 s")]
+fn a_slow_flap_not_built_again_is_refused() { for seed in [19,71] { assert!(random_ring(seed).ring().is_err(),"ring {seed}") } }
+
 /// **A tube road's build that keeps a sheet inside the solid is caught, and built again right**
 /// (`tube::faces::held`, `Tube::completed`): the tumble seen from its own axis, read by the tube road
 /// alone — its sheet `+` folds from the roll's end back to it, and a pocket beside the fold (covered

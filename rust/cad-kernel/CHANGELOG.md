@@ -8,6 +8,13 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A torus swept by two turns is no longer returned with part of a face folded
+  inside the solid. Of 119 random such sweeps 56 were built, and five of them
+  held such a flap, 2.6e-4 to 4.9e-3 deep where the tolerance is about 1e-5
+  (0.44.0 builds the same five): `check` passed them, and their volumes were
+  right to 2e-6. Two are now built rightly, and the other three refused, with
+  one more whose flap was four tolerances deep. Such a sweep's faces are read
+  against the moving torus along their folds before it is returned.
 - An assembly's component carries the uses it is within, one by one
   (`Component::uses`, each an `Occurrence`: its entity and its own name), and
   one its writer named only by its place in a tree (Open CASCADE's
