@@ -1216,8 +1216,8 @@ impl Shape<2> for Blend {
         };
         let room = 64.*f64::EPSILON*(norm(p)+need+far+self.reach_kept());
         let least = self.reach_kept()/32.;
-        let wide = |x: &crate::enclose::I3| x.iter().map(|x| (x.hi()-x.lo()).powi(2)).sum::<f64>().sqrt();
-        let run = |x: &[[f64;2];3]| x.iter().map(|x| (x[1]-x[0]).powi(2)).sum::<f64>().sqrt();
+        let wide = |x: &crate::enclose::I3| x.iter().map(|x| (x.hi()-x.lo()).dpowi(2)).sum::<f64>().sqrt();
+        let run = |x: &[[f64;2];3]| x.iter().map(|x| (x[1]-x[0]).dpowi(2)).sum::<f64>().sqrt();
         let back = |v: [f64;2],kept: Option<&Stretch>| {
             let read = || crate::enclose::middle_turn(&self.carry,v);
             crate::enclose::carried_back(&self.carry,v,kept.map_or_else(read,|s| *s.turn.get(read)),p)
