@@ -198,6 +198,54 @@ fn a_smooth_loft_is_its_quadrature() {
     near(volume(&e, "bottle").unwrap(), want, 1e-9, "the bottle");
 }
 
+/// The ends of the pieces the walls of the family `name` are fitted in, each wall's alike.
+fn piece_ends(e: &Elaborated, name: &str) -> Vec<f64> {
+    use gcs_core::brep::family::Sheet;
+    let x = e.sketch.exact_solid(index(e, name)).unwrap();
+    let mut out: Vec<Vec<f64>> = x.brep.faces().iter()
+        .filter_map(|f| f.surface.defined::<Sheet>())
+        .map(|w| w.stations.spans.iter().flatten().copied().collect())
+        .collect();
+    out.dedup();
+    assert_eq!(out.len(), 1, "the walls' pieces are not one family's: {out:?}");
+    out.remove(0)
+}
+
+/// **A wall's pieces end where the section passes a knot of the spline it runs along** (#1633): the
+/// stations are smooth to either side of it and no polynomial runs over it, and a piece left to the
+/// check alone lay across it wherever its rounding put it.  The bottle's rim passes the rail's one
+/// inner knot at the shoulder, a number its own statements solve for; a section of a sheet at a
+/// height passes the sheet's at the height itself.
+#[test]
+fn a_walls_pieces_end_at_the_knots_its_section_passes() {
+    let ends_at = |e: &Elaborated, name: &str, knots: &[f64]| {
+        let ends = piece_ends(e, name);
+        for k in knots {
+            let off = ends.iter().map(|s| (s - k).abs()).fold(f64::INFINITY, f64::min);
+            assert!(off < 1e-12, "`{name}`: no piece ends at {k}, the nearest {off:.1e} off: {ends:?}");
+        }
+        ends.len() / 2
+    };
+    ends_at(&family(BOTTLE), "bottle", &[60.0 / 90.0]);
+    let sheet = "unit mm\nuse std\nuse std.place (aligned)\n\
+        rows := [{z: 0mm, a: 5mm}, {z: 7mm, a: 8mm}, {z: 14mm, a: 7mm}, {z: 20mm, a: 6mm},\n\
+          {z: 26mm, a: 9mm}, {z: 30mm, a: 7mm}]\n\
+        repeat row in rows {\n\
+          repeat p in [{x: 0mm, up: 0mm}, {x: 8mm, up: 3mm}, {x: 16mm, up: 4mm}, {x: 24mm, up: 0mm}] {\n\
+            pole := fix((p.x, row.a + p.up, row.z)) point }\n\
+          line_at := spline(pole)\n\
+        }\n\
+        skin := spline(line_at) knots [0, 0, 0, 0, 0.3388552646, 0.6698607583, 1, 1, 1, 1]\n\
+        param v: Scalar over (0, 1)\n\
+        lv := plane\nlv aligned std.top\nlv.origin coincident(t == v) skin.r0\n\
+        in lv {\n  rail := skin at v\n  chord := line(rail.k0, rail.k3)\n\
+          within := face(rail, chord)\n}\n\
+        body := solid({ p | some v: p in within at v })\n";
+    // (three spans of a cubic sheet: a piece longer than a span is the only thing that cuts one)
+    let pieces = ends_at(&family(sheet), "body", &[0.3388552646, 0.6698607583]);
+    assert!(pieces <= 8, "the sheet's section runs in {pieces} pieces");
+}
+
 /// **Walls are named by the section's edges** under its instance (finding 12): the reducer's
 /// outer loop's sides as the face names them, its hole's by the loop they came from, all under
 /// the section's path `sec`; the caps are `start` and `end`.  A name never depends on position.
@@ -783,11 +831,105 @@ fn a_loft_carried_by_a_turn_sweeps_what_its_prism_does() {
     assert!(within > 40 && within < read / 2, "{within} of {read} within");
 }
 
-/// A wall with no closed foot is no material field, and the refusal names what it lies on.
+/// Whether `[x, y, z]` stands within the twisted duct's square, 20 across and up the guide from the
+/// origin to `y = 40`, its sides level there and turned `turn` in all.
+fn in_twist(turn: f64, [x, y, z]: [f64; 3]) -> bool {
+    let (sin, cos) = (turn * y / 40.0).sin_cos();
+    (0.0..=40.0).contains(&y) && (z * sin - x * cos).abs() <= 10.0 && (x * sin + z * cos).abs() <= 10.0
+}
+
+/// **A loft with twisted walls has its material too** (#243): the distance to the nearest point of
+/// its walls, which is no closed form, is proved over them (`cad_kernel::Distances`). A quarter turn
+/// and three turns and a half are inside where their turned square is, a point on the axis stands
+/// its 10 mm from the walls and one past an end stands off the end; and over a box the field holds
+/// every value read in it.
 #[test]
-fn a_twisted_lofts_material_is_refused_by_its_walls() {
+fn a_twisted_lofts_material_is_the_distance_from_its_walls() {
     let e = family(TWISTED);
-    let i = e.sketch.solids.iter().position(|s| matches!(s.def, SolidDef::Family { .. })).unwrap();
-    let m = gcs_core::solid::MaterialField::read(&e.sketch, i, 1e-10).unwrap_err();
-    assert!(m.contains("the face family has a face on a") && m.contains("no closed form"), "{m}");
+    for (name, turn) in [("duct", PI / 2.0), ("auger", 7.0 * PI)] {
+        let field = gcs_core::solid::MaterialField::read(&e.sketch, index(&e, name), 1e-10)
+            .unwrap_or_else(|m| panic!("{name}: {m}"));
+        let mut within = 0;
+        for k in 0..400 {
+            let [a, b, c] = [0.8191725134, 0.6710436067, 0.5497004779].map(|g: f64| (0.5 + g * k as f64).fract());
+            let at = [32.0 * a - 16.0, 46.0 * c - 3.0, 32.0 * b - 16.0];
+            let v = field.value(at);
+            assert_eq!(v < 0.0, in_twist(turn, at), "{name} at {at:?}: {v}");
+            within += usize::from(v < 0.0);
+        }
+        assert!(within > 100, "{name}: {within} within");
+        // (a wall's middle line lies 10 from the axis at every height, and no nearer point is on it)
+        for (at, want) in [([0.0, 20.0, 0.0], -10.0), ([0.0, 3.0, 0.0], -3.0), ([1.0, 44.0, -2.0], 4.0)] {
+            assert!((field.value(at) - want).abs() < 1e-6, "{name} at {at:?}: {}", field.value(at));
+        }
+    }
+}
+
+/// **And is a tool a motion carries**: the twisted duct swung 40° about an axis beside it is where
+/// some turn of it is, read off its square's own closed form turn by turn.
+#[test]
+fn a_twisted_loft_carried_by_a_turn_sweeps_where_it_goes() {
+    let e = family(&format!("{TWISTED}\
+        use std.solids\nparam turned: Angle over (0deg, 40deg)\n\
+        in std.front {{\n  sc := point hint((60mm, 0mm))\n  fix((60mm, 0mm)) sc\n  \
+        scc := point hint((60mm, 5mm))\n  fix((60mm, 5mm)) scc\n  axle := line(sc, scc)\n}}\n\
+        swung := solid({{ p | some turned: p in duct at(under: axle) turned }})\n"));
+    let field = gcs_core::solid::MaterialField::read(&e.sketch, index(&e, "swung"), 1e-10)
+        .unwrap_or_else(|m| panic!("{m}"));
+    // (the axle stands up at `x = 60, y = 0`: `at` turned back about it, a point outside by less than
+    // the turns are apart left unjudged)
+    let back = |[x, y, z]: [f64; 3], turn: f64| {
+        let (sin, cos) = turn.sin_cos();
+        let (dx, dy) = (x - 60.0, y);
+        [60.0 + dx * cos + dy * sin, dy * cos - dx * sin, z]
+    };
+    const TURNS: usize = 800;
+    let (mut within, mut read) = (0, 0);
+    for k in 0..200 {
+        let [a, b, c] = [0.8191725134, 0.6710436067, 0.5497004779].map(|g: f64| (0.5 + g * k as f64).fract());
+        let at = [80.0 * a - 20.0, 90.0 * b - 45.0, 32.0 * c - 16.0];
+        let v = field.value(at);
+        if v.abs() < 0.1 {
+            continue;
+        }
+        let some = (0..=TURNS).any(|i| in_twist(PI / 2.0, back(at, (40f64).to_radians() * i as f64 / TURNS as f64)));
+        assert_eq!(v < 0.0, some, "{at:?}: {v}");
+        within += usize::from(v < 0.0);
+        read += 1;
+    }
+    assert!(within > 40 && read > 150, "{within} of {read} within");
+}
+
+/// **Every loft drawn has its material**: each solid of `docs/lofts/l0` — a square run into a circle, a
+/// bottle, a spring, a thread, a blade — is read as a field, and which side of it a point stands is what
+/// a ray through its exact boundary says.
+#[test]
+fn every_loft_drawn_is_read_as_a_field() {
+    use gcs_core::brep::{Located, Place};
+    let mut read = 0;
+    let mut files: Vec<_> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/lofts/l0")).unwrap()
+        .map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "sv")).collect();
+    files.sort();
+    for f in files {
+        let e = family(&std::fs::read_to_string(&f).unwrap());
+        for i in 0..e.sketch.solids.len() {
+            let name = format!("{} of {}", e.sketch.solid_name(i), f.display());
+            let field = gcs_core::solid::MaterialField::read(&e.sketch, i, 1e-10).unwrap_or_else(|m| panic!("{name}: {m}"));
+            let x = e.sketch.exact_solid(i).unwrap_or_else(|m| panic!("{name}: {m}"));
+            let at = Located::new(&x.brep, 1e-7);
+            let (lo, hi) = x.brep.bounds();
+            let mut within = 0;
+            for k in 0..120 {
+                let g = [0.8191725134, 0.6710436067, 0.5497004779].map(|g: f64| (0.5 + g * k as f64).fract());
+                let p: [f64; 3] = std::array::from_fn(|j| lo[j] + (hi[j] - lo[j]) * (1.1 * g[j] - 0.05));
+                let v = field.value(p);
+                let side = at.solid_place(p);
+                assert!(v.abs() < 1e-6 || side == Place::On || (v < 0.0) == (side == Place::In), "{name} at {p:?}: {v}, {side:?}");
+                within += usize::from(v < 0.0);
+            }
+            assert!(within > 0, "{name}: no point within");
+            read += 1;
+        }
+    }
+    assert!(read >= 11, "{read} read");
 }

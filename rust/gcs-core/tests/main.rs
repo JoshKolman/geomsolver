@@ -400,6 +400,7 @@ mod strata;
 mod style;
 mod sundial;
 mod surface_contact;
+mod swept_alone;
 mod sweep_tool;
 mod swept_closed;
 mod swept_planar_solid;
