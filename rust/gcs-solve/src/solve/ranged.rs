@@ -14,6 +14,8 @@
 //! places the instants it has least room at.  One list of places (`Touch`), a bound's own, a
 //! curve's and an instant's alike, so none is met by breaking another.
 
+pub mod proved;
+
 use crate::constraints::{Constraint, Ranged};
 use crate::linalg::{self, dot, norm, Mat};
 use crate::model::{EntKind, EntRef, Sketch};
@@ -586,7 +588,8 @@ impl Measure {
 /// Whether the drawing states a bound met by moving what it is read along: along a curve, or a limit
 /// along a parameter.
 pub(crate) fn stated(sk: &Sketch) -> bool {
-    sk.constraints.iter().any(|c| c.bound.is_some() && (c.ranged.is_some() || c.over.is_some()))
+    sk.constraints.iter()
+        .any(|c| c.bound.is_some() && !c.claim && (c.ranged.is_some() || c.over.is_some()))
 }
 
 /// Whether every bound of the drawing holds, its limits along a parameter too.
