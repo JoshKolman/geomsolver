@@ -302,8 +302,11 @@ read on the family, and then its piece as touching the family along no face of e
 each a polynomial along the family (`family::round_net`): one net over one angle, no less than the
 arc's sweep at any station.  Where the sweep runs with the family the wall is a part of that net and
 its edge a curve on it, its parameters carried there by the angle they stand at
-(`family::round_angle`, `nurbs::arc_parameter`).  A wall closed on itself, and one whose sweep turns
-from one way to the other, is left as it is, and a ball on it refused by name.
+(`family::round_angle`, `nurbs::arc_parameter`).  A wall closed on itself (a loft of whole circles)
+is one net the last row of whose poles is its first, bit for bit, so that it closes
+(`Net::closes_u`) and a ball goes round it ([rounds.md](rounds.md), a sheet that closes on itself).
+A wall whose sweep turns from one way to the other is left as it is, and a ball on it refused by
+name.
 
 ## A crease along a curve no closed form carries a tube along is the ball carried along it
 

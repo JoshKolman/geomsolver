@@ -1604,12 +1604,11 @@ fn bernstein_row(w: &Sheet,of: &dyn Fn(&[f64]) -> V) -> Vec<V> {
 /// edge's sweep at any station (`ranges`, held to a turn): where the sweep runs along the family the
 /// wall is a part of the net, its edge a curve on it, and the net the same circles gone on. With
 /// `Θ`; the point the wall has at `(u, s)` is the net's at the angle `u |Δ(s)|` (`round_angle`,
-/// `nurbs::arc_parameter`). None for any other edge, a wall closed on itself (its net is a sheet with
-/// two ends there, and no ball is rolled across them yet), a sweep that turns from one way to the
-/// other, or a net that misses the wall at a piece's middle by `EXACT` of its size.
+/// `nurbs::arc_parameter`). A wall closed on itself is a net closed so, its last row its first
+/// (`Net::closes_u`). None for any other edge, a sweep that turns from one way to the other, or a net
+/// that misses the wall at a piece's middle by `EXACT` of its size.
 pub(crate) fn round_net(w: &Sheet) -> Option<(crate::nurbs::Net,f64)> {
     let Run::Round = w.run else { return None };
-    if w.closed { return None }
     let sweeps = || w.nodes.iter().map(|n| n[9]);
     let way = sweeps().next()?.signum();
     if sweeps().any(|d| d*way <= 0.) { return None }
@@ -1620,10 +1619,12 @@ pub(crate) fn round_net(w: &Sheet) -> Option<(crate::nurbs::Net,f64)> {
         (if way > 0. { hi } else { -lo }).min(turn)
     };
     let unit = crate::nurbs::arc(&Frame::WORLD,1.,[0.,theta]);
-    let poles: Vec<Vec<V>> = unit.poles.iter().map(|p| {
+    let mut poles: Vec<Vec<V>> = unit.poles.iter().map(|p| {
         let (x,y) = (p[0],way*p[1]);
         bernstein_row(w,&|n| add(v3(n,0),add(scale(v3(n,3),x),scale(v3(n,6),y))))
     }).collect();
+    // (a whole turn ends where it began, to the last bit: one seam)
+    if w.closed { let first = poles[0].clone(); *poles.last_mut()? = first }
     let rows = poles[0].len();
     let weights = unit.weights.as_ref()?.iter().map(|&k| vec![k;rows]).collect();
     let net = crate::nurbs::Net::of(2,5,unit.knots.clone(),piece_knots(&w.stations),poles,Some(weights));

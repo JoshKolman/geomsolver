@@ -232,3 +232,42 @@ fn walls_meet_along_their_rails_beside_an_arc_shrunk_to_a_point() {
     }
     assert!(read > 0, "no wall was read on its own parameters");
 }
+
+/// **`leaning_post.sv`** (#243): the post alone is a frustum, and of its foot's fillet and its top's
+/// round, which have no closed form, what a ball leaves is read: every point of either stands its
+/// radius from a centre as far from the wall, its circles read in closed form, and from the plane.
+#[test]
+fn the_leaning_posts_ends_are_a_balls_rolled_round_them() {
+    use gcs_core::space::{add, scale};
+    let e = determined(include_str!("../../examples/lofts/leaning_post.sv"));
+    holds(&e, "post", 4.0 * PI * (100.0 + 80.0 + 64.0));
+    let stand = crate::common::rounds::exact(&e, "stand");
+    stand.check(1e-9 * stand.size()).unwrap_or_else(|k| panic!("{}", k.msg));
+    // the least distance from the wall's circles, each about `(1.5 s, 0, 12 s)`
+    let off = |p: [f64; 3]| {
+        let at = |s: f64| ((p[0] - 1.5 * s).hypot(p[1]) - 10.0 + 2.0 * s).hypot(p[2] - 12.0 * s);
+        let (mut a, mut z) = (0.0, 1.0);
+        for _ in 0..200 {
+            let (l, m) = (a + (z - a) / 3.0, z - (z - a) / 3.0);
+            if at(l) < at(m) { z = m } else { a = l }
+        }
+        at(0.5 * (a + z))
+    };
+    let m = gcs_core::brep::mesh::mesh(&stand, 1e-2, 0.2).unwrap();
+    let mut read = [0usize; 2];
+    for (t, &fi) in m.tris.iter().zip(&m.of) {
+        let f = &stand.faces()[fi as usize];
+        if !f.name.to_string().ends_with("round") { continue }
+        for q in t.map(|k| m.pts[k as usize]) {
+            // (the foot's ball stands outside the post, over the plate; the top's within it)
+            let foot = q[2] < 6.0;
+            let r = if foot { 0.8 } else { 0.5 };
+            let c = add(q, scale(f.outward(q).unwrap(), if foot { r } else { -r }));
+            read[usize::from(foot)] += 1;
+            let plane = if foot { c[2] } else { 12.0 - c[2] };
+            let wall = off(c);
+            assert!((wall - r).abs() < 1e-6 && (plane - r).abs() < 1e-6, "{q:?}: {wall}, {plane}");
+        }
+    }
+    assert!(read.iter().all(|&n| n > 200), "{read:?}");
+}

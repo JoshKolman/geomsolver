@@ -449,6 +449,17 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A ball rolls past the end of a rational sheet on the sheet run on along its
   tangents, as past any other's, and such a sheet cuts a piece off: past an
   arc's end the piece was laid up to 0.2 mm off the wall.
+- A ball rolls on a face family's wall over an arc (a loft of arcs, a turbine
+  blade's airfoil): the wall is put on its own exact rational net, as one over a
+  line or a spline was.
+- A ball rolls, and a flat is cut, round a face family's wall closed on itself (a
+  loft of whole circles: its rim, its foot on a plate or a drum) and round any
+  B-spline sheet that closes on itself with no crease: the sheet goes round as a
+  cylinder does, cut along the line it is joined to itself. A round crossing that
+  line without going round the sheet is refused by name.
+- A flat against a sheet is cut on the sheet run on along its tangents wherever
+  a leg stands past its edge, not only at the run's ends: a rim whose wall leans
+  in and bends along it had a flat 1e-6 off its fit, and was refused.
 
 ## [0.44.0] - 2026-12-26
 
