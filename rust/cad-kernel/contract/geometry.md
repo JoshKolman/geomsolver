@@ -106,7 +106,8 @@ begin from and no more.
   partials (`enclose::surface_second`, `curve_second`) — and halved otherwise, to 1e-10 of the
   image's size. The parts a search begins from are cut once and kept with the image, each with what
   it encloses (`nearest::Tiles`); what is kept is the image's alone, never what a point asked, so a
-  foot is the same whatever was asked before it. Where a whole curve of the image is as near, to a
+  foot is the same whatever was asked before it. They are found through a tree, and none is begun from
+  that stands farther than another's far corner (`Tiles::near`). Where a whole curve of the image is as near, to a
   rounding, the search still ends, proved, in some quarter of a second. A trace's enclosure is measured where it is not proved, and a tube about a spline has
   none: the first is as good as its measure, the second is read at a grid's places, and the build's
   profile counts either (`a foot not proved the nearest`).
@@ -122,7 +123,8 @@ answers from its hint alone.
 `blend_feet::a_point_between_two_near_arms_is_read_on_the_nearer`,
 `blend_feet::a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points`,
 `burial::a_point_passing_a_coils_turns_is_read_on_the_turn_it_is_nearest`,
-`swept_closed::a_balls_pipe_is_inverted_off_its_spine`.
+`swept_closed::a_balls_pipe_is_inverted_off_its_spine`,
+`enclosures::a_point_carried_back_over_a_stretch_is_boxed`.
 
 **A swept section's foot is the nearest there is** (`blend::Blend::inverse`, #699). Its searches settle
 on a foot (`Blend::foot`) — from the last one, the turns that face the point, or a grid — that is the
@@ -133,7 +135,9 @@ ball's pipe is read off its spine instead, exactly.
 * **The stretches a coil passes near a point in are told for its whole section at once**
   (`Shape::near`): a box of a coil's patch is as long as the stretch it is carried, one of its section
   as wide as the section, so the point is carried back along the screw and held to the section's own
-  boxes, kept with the patch, before any curve is read.
+  boxes, kept with the patch, before any curve is read. Its box carried back over a stretch is read in
+  closed form, in floats with a margin past their rounding (`enclose::carried_back`): some hundreds are
+  read a point, and by intervals' turns they were three parts in four of the search.
 * **A part whose two rates run nearly one way is judged across its valley** (`nearest::valley`): a
   section a few degrees off the way its screw carries it was halved a thousand times a point, its
   distance convex by less than its rates' enclosures told.
