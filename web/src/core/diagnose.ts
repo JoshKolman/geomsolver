@@ -5,6 +5,7 @@
  * All of it runs in the core; this module presents the report. */
 import { Constraint } from './constraints.js';
 import { Param, Point, Primitive, Sketch, fromWire } from './model.js';
+import type { Document } from './program.js';
 import { System } from './system.js';
 import { WitnessReport, reportFrom } from './witness.js';
 import { core, takeJson, withJson } from './wasm.js';
@@ -40,6 +41,10 @@ export interface Diagnosis {
   claimsTheorem: Constraint[];     /* `claim ...` statements: hold, and add no rank */
   claimsViolated: Constraint[];    /* do not hold at this solution */
   claimsConsuming: Constraint[];   /* hold only by the pose; enforcing one would take a DOF */
+  /* each claim of a curve's points (#1669), in the lists above too where it is told: `holds` null
+   * where it is not, and why; the place it is told by, or not told at, in space */
+  claimsAlong: { constraint: Constraint; holds: boolean | null; why: string | null;
+                 reading: number | null; past: number | null; point: number[] | null }[];
   /* each `k minimizes`/`k maximizes` term: what its stationary curve is, and whether that is what the
    * statement asked for */
   extrema: { constraint: Constraint; verdict: string; asked: boolean }[];
@@ -54,9 +59,13 @@ export interface Diagnosis {
   redundantDistances: Constraint[];
   violated: Constraint[];
   conflicts: Constraint[] | null;  /* minimal conflict set */
+  conflictTurns: [Point, Point, Point][];  /* and the stated turns (`ccw`) in it (#1763) */
+  searching: boolean;              /* a conflict search is called for and left to a worker */
   /* each requirement out of reach of what drives it where the solve stopped, and why in the
    * core's words: the conflict set, where there is one (#510 P7) */
   outOfReach: { constraint: Constraint; text: string }[];
+  /** Those of `outOfReach` met only by a length below nothing. */
+  negative: Constraint[];
   /* each figure the drawing holds where it cannot be drawn, and why in the core's words: a
    * conflict of its own rows, with no statement to remove (#1723) */
   undrawable: { figure: Primitive; text: string }[];
@@ -70,8 +79,25 @@ export interface Diagnosis {
   summary: string;
 }
 
+/** Every statement of the conflict found, as the document says it. */
+export function conflictSaid(d: Diagnosis, doc: Document): string[] {
+  const name = (p: Point): string => doc.nameOf(p) ?? p.name;
+  return [...(d.conflicts ?? []).map((c) => c.describe(doc)),
+          ...d.conflictTurns.map((t) => `ccw(${t.map(name).join(', ')})`)];
+}
+
 export function summary(d: Diagnosis): string {
   return d.summary;
+}
+
+/** What a search for a conflict came to: its constraints by id, null where the drawing solved after all
+ *  or something of it is out of reach and there was no search; the turns stated in it by their points;
+ *  and what is out of reach by id, each with why, `negative` those met only by a length below nothing. */
+export interface FoundConflict {
+  rows: number[] | null;
+  turns: [number, number, number][];
+  outOfReach?: [number, string][];
+  negative?: number[];
 }
 
 export interface DiagnoseOptions {
@@ -79,9 +105,12 @@ export interface DiagnoseOptions {
   /** undefined: run the numeric cross-check only below `numericMax`.  true/false: force it. */
   numeric?: boolean;
   conflicts?: boolean | null;
-  /** Whether the search for a conflict stops at what an edit may wait for, and the summary says so
-   *  where it did (a page's, which searches on its own thread).  A report searches on. */
-  brief?: boolean;
+  /** Whether a search for a conflict is left out and only said to be called for (`searching`): a
+   *  page's, made in a worker (`conflict-search.ts`). */
+  behind?: boolean;
+  /** What such a search found, empty where there is no conflict: read with the rest, and no search
+   *  made. */
+  found?: FoundConflict | null;
   witness?: boolean;
   tol?: number;
   numericMax?: number;
@@ -112,6 +141,9 @@ interface RawDiagnosis {
   claimsTheorem: number[];
   claimsViolated: number[];
   claimsConsuming: number[];
+  claimsAlong: { constraint: number; holds: boolean | null; why: string | null;
+                 reading: number | null; past: number | null; at: number | null;
+                 point: number[] | null }[];
   extrema: [number, string, boolean][];
   leasts: [number, boolean, boolean, string][];
   underParams: number[];
@@ -122,7 +154,10 @@ interface RawDiagnosis {
   redundantDistances: number[];
   violated: number[];
   conflicts: number[] | null;
+  conflictTurns: [number, number, number][];
+  searching: boolean;
   outOfReach: [number, string][];
+  negative: number[];
   undrawable: [string, number, string][];
   warnings: string[];
   witness: Parameters<typeof reportFrom>[1] | null;
@@ -158,6 +193,10 @@ function fromRaw(sk: Sketch, d: RawDiagnosis): Diagnosis {
     claimsTheorem: cons(d.claimsTheorem),
     claimsViolated: cons(d.claimsViolated),
     claimsConsuming: cons(d.claimsConsuming),
+    claimsAlong: d.claimsAlong.flatMap(({ constraint: id, holds, why, reading, past, point }) => {
+      const c = sk.constraintById(id);
+      return c ? [{ constraint: c, holds, why, reading, past, point }] : [];
+    }),
     extrema: d.extrema.flatMap(([id, verdict, asked]) => {
       const c = sk.constraintById(id);
       return c ? [{ constraint: c, verdict, asked }] : [];
@@ -179,10 +218,13 @@ function fromRaw(sk: Sketch, d: RawDiagnosis): Diagnosis {
     redundantDistances: cons(d.redundantDistances),
     violated: cons(d.violated),
     conflicts: d.conflicts === null ? null : cons(d.conflicts),
+    conflictTurns: d.conflictTurns.map(([a, b, c]) => [sk.points[a], sk.points[b], sk.points[c]]),
+    searching: d.searching,
     outOfReach: d.outOfReach.flatMap(([id, text]) => {
       const c = sk.constraintById(id);
       return c ? [{ constraint: c, text }] : [];
     }),
+    negative: cons(d.negative),
     undrawable: d.undrawable.flatMap(([k, i, text]) => {
       const figure = ents.get(`${fromWire(k)}:${i}`);
       return figure ? [{ figure, text }] : [];
@@ -208,7 +250,8 @@ export function diagnose(sketch: Sketch, opts: DiagnoseOptions = {}): Diagnosis 
   const payload = {
     numeric: opts.numeric ?? null,
     conflicts: opts.conflicts ?? null,
-    brief: opts.brief ?? false,
+    behind: opts.behind ?? false,
+    found: opts.found ?? null,
     witness: opts.witness ?? false,
     tol: opts.tol ?? 1e-6,
     numericMax: opts.numericMax ?? NUMERIC_MAX,

@@ -1,6 +1,7 @@
 /* The banner and the status line: everything the shell says about the sketch rather than draws
  * of it.  The status line says in words what is picked — the answer to "what have I got hold
  * of". */
+import { conflictSaid } from '../core/diagnose.js';
 import * as io from '../core/io.js';
 import {
   Arc, Axis, Circle, Curve, Line, Plane, Point, Primitive, Spline, Traced, angleBetween,
@@ -130,6 +131,8 @@ export function refreshStatus(): void {
   // left is simply every free parameter — there are no equations for one to be spent on
   const state = conflict ? '⚠ CONFLICT'
       : unsolved ? `⚠ NOT CONVERGED${r ? `  max|r|=${r.maxResidual.toExponential(1)}` : ''}`
+          // a worker's search takes seconds on a large drawing, and says so while it runs
+          + (d?.searching && !view.staleDiagnosis ? ' — looking for what conflicts…' : '')
       : `DOF ${d ? d.dof : view.sketch.freeIndices().length}`;
   stats(state);
   refreshMeasure();
@@ -168,7 +171,7 @@ function refreshBanner(): void {
       : d.undrawable.length
       ? `⚠ ${d.undrawable.map((u) => `${view.doc.nameOf(u.figure) ?? u.figure.name}: ${u.text}`).join('; ')}`
       : d.conflicts?.length
-      ? `⚠ Conflicting constraints — remove one of: ${d.conflicts.map((c) => io.describe(c, view.doc)).join(', ')}`
+      ? `⚠ Conflicting constraints — remove one of: ${conflictSaid(d, view.doc).join(', ')}`
       : `⚠ ${d.violated.length} constraint(s) cannot be satisfied`;
     banner.className = 'conflict';
   } else {
@@ -185,7 +188,8 @@ bannerSelect.addEventListener('click', () => {
   const culprits = d.conflicts?.length ? d.conflicts : d.over;
   // the banner names a *set*, so show all of it — but the focus stays on the one constraint
   // Delete would remove, rather than on the geometry the set happens to touch
-  const lit = expand(new Set(culprits.flatMap((c) => c.entities())));
+  const turns = d.conflicts?.length ? d.conflictTurns.flat() : [];
+  const lit = expand(new Set([...culprits.flatMap((c) => c.entities()), ...turns]));
   focusConstraint(culprits[0] ?? null, lit);
   refresh();
   view.draw();

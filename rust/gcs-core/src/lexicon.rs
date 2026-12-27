@@ -12,7 +12,7 @@
 //!   constraint those pairs settle to, read the way `syntax::operator_text` prints it;
 //! * a **component**'s slots are its formals, typed as written; and
 //! * a **relation word** a module defines (`b right_of(d) a`) takes what its body hands its
-//!   operands and parameters to: `a level(up) b` makes `a` and `b` points.
+//!   operands and parameters to: `a level(v) b` makes `a` and `b` points.
 //!
 //! `statement` is the inverse: a word and what fills its slots, written as the statement a person
 //! would write.  `edit::write_word` appends it, imports what it needs and holds it to the
@@ -209,8 +209,8 @@ const DOCS: &[(&str, &str)] = &[
     ("tangent", "Two things touch. Order carries meaning: an arc tangent to a line is at the arc's end."),
     ("equal", "Two lines the same length, or two circles or arcs the same radius."),
     ("curvature", "A circle osculates a curve where they touch."),
-    ("level", "Two points with no step between them along a direction: level(up) is the same \
-               height, level(right) one straight above the other."),
+    ("level", "Two points with no step between them along a direction: level(v) is the same \
+               height, level(u) one straight above the other."),
     ("angle", "Directed, counter-clockwise from the first line to the second; or one angle equal \
                to another."),
     ("midpoint", "A point halfway along a line."),
@@ -323,7 +323,7 @@ fn shape(k: CKind, word: &str) -> Shape {
         } else if sk.takes_ref() {
             s.ents.push((name, sk, i));
         } else if word == "level" && name == "along" {
-            // `a level(up) b`: the direction stands bare, as a third entity would
+            // `a level(v) b`: the direction stands bare, as a third entity would
             s.ents.push((name, sk, i));
         } else if sk.is_param() {
             s.labelled.push((name, Vec::new(), words, Some("Scalar"), true));

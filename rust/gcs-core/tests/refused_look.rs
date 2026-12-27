@@ -116,6 +116,29 @@ fn a_refused_round_is_said_not_built_without_its_field_meshed() {
     assert!(*of == i && why.why.contains("of radius 8mm") && why.why.contains("tighter than the ball"), "{}", why.why);
 }
 
+/// **A file of a part whose round cannot exist ends at once with the reason** (#1731): a rod's end
+/// rounded wider than the rod meshed its field for over a minute, and gave no file.  Nothing is
+/// evaluated for it, counted and not timed; and a round only not built is still written.
+#[test]
+fn a_part_whose_round_cannot_exist_is_written_to_no_file() {
+    let rod = solved("unit mm\nuse std\nuse std.solids\nuse std.rounds (round)\nin std.top {\n  o := point\n  \
+        fix((0, 0)) o\n  c := circle(center: o)\n  radius(5mm) c\n}\n\
+        rod := solid(std.solids.Prism(face(c), from: 0mm, to: 20mm))\npart := solid(rod)\n\
+        part.rod.near round(r: 7mm) part.rod.c\n");
+    let (sk, i, policy) = (&rod.sketch, ent(&rod, "part").i(), ApproximationPolicy::Mesh);
+    let why = sk.field_meshed_ahead(i).unwrap();
+    assert!(why.impossible, "{why}");
+    for refused in [gcs_core::gltf::checked_glb(sk, &[i], policy).map(|_| ()), sk.evaluated_for_file(i, policy).map(|_| ())] {
+        let said = refused.unwrap_err();
+        assert!(said.starts_with("`part` is not written: no such shape exists, not built: "), "{said}");
+        assert!(sk.built_solid(i, policy).is_none(), "nothing was evaluated for it");
+    }
+    let tilted = solved(TILTED);
+    let i = ent(&tilted, "drum").i();
+    let why = tilted.sketch.field_meshed_ahead(i).unwrap();
+    assert!(!why.impossible, "{why}");
+}
+
 /// A mesher reads a field that searches from its adaptive distance field: within the cells' reach
 /// of the exact value everywhere, its sign wherever the surface is farther than a cell, and the
 /// same field read exactly by anything else.  One read in closed form — the post alone, a prism —

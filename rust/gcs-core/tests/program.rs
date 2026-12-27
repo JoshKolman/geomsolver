@@ -200,7 +200,7 @@ fn every_constraint_name_survives_the_case_round_trip() {
 }
 
 /// **A type states at most one number**, which is what lets it be written bare in the
-/// parentheses (`distance(80)`, `angle(30, sense: cw)`) with everything else labelled, and what
+/// parentheses (`distance(80)`, `angle(-30)`) with everything else labelled, and what
 /// lets `dimension_text` and `set_dimension` say "the dimension" without saying which.  It used
 /// to be *the last* argument as well, until a selector had to follow it in spec order — a slot
 /// appended where an older document's JSON would not miss it (issue #48, item 4).  A future type

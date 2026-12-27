@@ -675,9 +675,6 @@ impl<'a> P<'a> {
                 }
                 self.i += 1;
                 material = Some(self.refr()?);
-            } else if self.peek_word("hint") || self.peek_word("at") {
-                self.retired_seed(kind, &name);
-                return None;
             } else {
                 break;
             }
@@ -942,25 +939,6 @@ impl<'a> P<'a> {
             return None;
         }
         Some(Membership::written_on(r, also, Span::new(lo, self.prev_hi())))
-    }
-
-    /// A retired seed spelling, `hint at …` or `at (…)` after a declaration: refused, saying
-    /// what to write.
-    fn retired_seed(&mut self, kind: EntKind, name: &DeclName) {
-        // the retired spellings — `hint at (0, 0)` and a bare `at (0, 0)` for a pair of
-        // coordinates, `hint at REF [bearing (…)]` for a place (#47.2) — are what every
-        // document said until the clause took them in, so the reader most likely to meet
-        // an error here is the one holding one of them
-        let head = decl_head(kind, name);
-        let place = self.peek_word("hint")
-            && self.word_at(self.i + 1) == Some("at")
-            && self.t.get(self.i + 2).map(|(t, _)| t) != Some(&Tok::P('('));
-        let m = if place {
-            format!("a place is keyed now: `{head} hint(at: REF, bearing: …)`")
-        } else {
-            format!("a coordinate seed is keyed now: `{head} hint((…, …))`")
-        };
-        self.fail(&m);
     }
 
     /// Which way, after a `sense:` label: a word, never a sign (§9.2) — a revolution's turn, an

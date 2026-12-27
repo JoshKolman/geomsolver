@@ -372,15 +372,28 @@ export class Curve extends Styled {
   /** The curve as a polyline, laid out by the core.  Asked once for the count, then once for
    *  the points — the same buffer-size-then-retry a control polygon uses. */
   polyline(): [number, number][] {
+    const v = this.traced(), out: [number, number][] = [];
+    for (let i = 0; i < v.length; i += 2) out.push([v[i], v[i + 1]]);
+    return out;
+  }
+
+  /** The polyline's coordinates, x and y in turn. */
+  traced(): Float64Array {
     const c = core();
     const n = c.gcs_curve_polyline(this.sketch.handle, this.index, 0, 0);
-    if (n <= 0) return [];
+    if (n <= 0) return new Float64Array();
     return withBuf(2 * n, 8, (b) => {
       c.gcs_curve_polyline(this.sketch.handle, this.index, b.ptr, n);
-      const v = b.f64;
-      const out: [number, number][] = [];
-      for (let i = 0; i < n; i++) out.push([v[2 * i], v[2 * i + 1]]);
-      return out;
+      return b.f64.slice(0, 2 * n);
+    });
+  }
+
+  /** Take the polyline a worker's reading of this drawing traced at this very pose: tracing it can
+   *  cost more than the solve that moved it. */
+  take(traced: Float64Array): void {
+    withBuf(Math.max(traced.length, 1), 8, (b) => {
+      b.set(traced);
+      core().gcs_curve_take_polyline(this.sketch.handle, this.index, b.ptr, traced.length / 2);
     });
   }
 }

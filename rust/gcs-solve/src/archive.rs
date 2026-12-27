@@ -148,6 +148,7 @@ macro_rules! tuple {
             }
             fn get(r: &mut Reader<'_>) -> Option<Self> { Some(($(r.read::<$name>()?,)+)) }
             fn each(&mut self, f: &mut dyn FnMut(&mut dyn Any)) where Self: 'static {
+                f(self);
                 $(self.$i.each(f);)+
             }
         }

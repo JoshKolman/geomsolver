@@ -105,8 +105,8 @@ in std.front {
 
   hole := circle hint(r: 5)
   radius(8mm) hole
-  a distance(w / 2, along: right) hole.center
-  a distance(w / 4, along: up) hole.center
+  a distance(w / 2, along: u) hole.center
+  a distance(w / 4, along: v) hole.center
 }
 
 plate := solid(outline, depth: 10mm)

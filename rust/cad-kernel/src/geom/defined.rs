@@ -95,6 +95,7 @@ pub trait CurveDefinition: Same+Debug+Send+Sync+std::panic::RefUnwindSafe+std::p
     /// The parameter of the point nearest `p` over the stretch `t` alone, where it is kept enclosed for
     /// a search of it; none by default, and the stretch is searched as any curve's is
     /// (`topo::nearest_on`).
+    #[doc(hidden)]
     fn inverse_over(&self,_t: [f64;2],_p: V) -> Option<f64> { None }
     /// The plane it lies in, where it lies in one; none by default, and a meeting that would carry
     /// it in its plane is traced.
@@ -213,7 +214,8 @@ pub trait SurfaceDefinition: Same+Debug+Send+Sync+std::panic::RefUnwindSafe+std:
     /// Its image under `a` over its own parameters, where it is one of its own kind; none by
     /// default, and the image is wrapped (`Surface::Affine`) or, under a scaling, refused.
     fn mapped(&self,_a: &Affine) -> Option<DefinedSurface> { None }
-    /// What stands `d` off it along its normal, exactly, on its frame `f` (`Surface::parallel`), and
+    /// What stands `d` off it along its normal, exactly and over its own parameters, on its frame `f`
+    /// (`Surface::parallel`, `Surface::normal_moved`), and
     /// whether it has one (`Surface::has_parallel`); none by default.
     fn parallel(&self,_f: &Frame,_d: f64) -> Option<Surface> { None }
     /// Whether `parallel` answers.

@@ -41,6 +41,7 @@
 //!   stand.  Solved, it made the drawing's order not square, which read every station's rank whole
 //!   and set nothing aside.
 
+use crate::fmath::Det;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -414,9 +415,9 @@ impl Scrub {
             sketch.set_x(&s.x);
             (s.at, seen(&sketch, p, eye))
         }).collect();
-        let reach = track.iter().map(|(_, q)| q[0].hypot(q[1])).fold(0.0, f64::max);
+        let reach = track.iter().map(|(_, q)| q[0].dhypot(q[1])).fold(0.0, f64::max);
         let moves = track.windows(2).any(|w| {
-            (w[1].1[0] - w[0].1[0]).hypot(w[1].1[1] - w[0].1[1]) > 1e-9 * (1.0 + reach)
+            (w[1].1[0] - w[0].1[0]).dhypot(w[1].1[1] - w[0].1[1]) > 1e-9 * (1.0 + reach)
         });
         if track.len() < 2 || !moves {
             return Err(format!("it does not move as `{name}` runs"));
@@ -425,7 +426,7 @@ impl Scrub {
         let at = track.partition_point(|s| s.0 <= shown).clamp(1, track.len() - 1) - 1;
         let (a, b) = (track[0].1, track[track.len() - 1].1);
         let round = whole_turn(&f.over) && f.singular.is_none()
-            && (a[0] - b[0]).hypot(a[1] - b[1]) <= 1e-6 * (1.0 + reach);
+            && (a[0] - b[0]).dhypot(a[1] - b[1]) <= 1e-6 * (1.0 + reach);
         Ok(Scrub { name: name.to_string(), track, at, round })
     }
 
@@ -442,7 +443,7 @@ impl Scrub {
             } else {
                 0.0
             };
-            (x - a[0] - w * dx).hypot(y - a[1] - w * dy)
+            (x - a[0] - w * dx).dhypot(y - a[1] - w * dy)
         };
         let step = |k: usize, up: bool| -> Option<usize> {
             match (up, self.round) {
@@ -511,7 +512,7 @@ impl Scrub {
         };
         let far = |t: f64| {
             let q = at(t)[0];
-            (q[0] - x).hypot(q[1] - y)
+            (q[0] - x).dhypot(q[1] - y)
         };
         // Newton's from the nearest of the ends and the middle, kept to the segment
         let mut t = [ta, 0.5 * (ta + tb), tb].into_iter()
@@ -661,7 +662,7 @@ fn march(mut sk: Sketch, over: &Running, held: u32, still: &Still, outer: &[u32]
         .map(|(i, p)| if p.fixed || i == held as usize { 0.0 } else { p.scale })
         .collect();
     let apart = |x: &[f64], y: &[f64]| -> f64 {
-        x.iter().zip(y).zip(&weights).map(|((a, b), w)| (w * (a - b)).powi(2)).sum::<f64>().sqrt()
+        x.iter().zip(y).zip(&weights).map(|((a, b), w)| (w * (a - b)).dpowi(2)).sum::<f64>().sqrt()
     };
     let mut sign = jac.sign;
     let mut trail = vec![Station { at: over.from, x: sk.get_x() }];
@@ -824,7 +825,7 @@ fn reads(sk: &Sketch, text: &str, name: &str) -> bool {
 }
 
 /// The parameter's value as a reader reads it: `t = 30deg`.
-pub(crate) fn at_text(over: &Running, v: f64, units: Units) -> String {
+pub fn at_text(over: &Running, v: f64, units: Units) -> String {
     format!("{} = {}", over.name, reading(over, v, units))
 }
 

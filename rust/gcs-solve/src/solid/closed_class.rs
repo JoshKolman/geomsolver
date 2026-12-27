@@ -65,6 +65,13 @@ pub fn said(unbuilt: Unbuilt,tool: &str) -> Failure {
             stage, on a {what}"),Some(at)),
         Unbuilt::Wrong {at,held} => (Condition::Settled,format!("the built solid {} a point the sweep's definition {}: refused, \
             not returned wrong",if held { "holds" } else { "leaves out" },if held { "leaves out" } else { "holds" }),Some(at)),
-        Unbuilt::Failed(m) => (Condition::Settled,format!("the kernel could not build it: {m}"),None),
+        // (a face it names said as a reader is told it: a file's has no name to write, so the place is
+        // what says which, #993)
+        Unbuilt::Failed(e) => {
+            let words: String = e.to_string().split('`').enumerate()
+                .map(|(i,w)| if i%2 == 1 { crate::vocab::face_quoted(w) } else { w.to_string() }).collect();
+            let at = match e.witness { Some(crate::brep::Witness::Point(p)) => Some(p),_ => None };
+            (Condition::Settled,format!("the kernel could not build it: {words}"),at)
+        }
     }
 }

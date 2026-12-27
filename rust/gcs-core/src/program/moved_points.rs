@@ -242,6 +242,7 @@ pub(super) fn tie(cx: &mut Elab<'_>, c: &Carry, traced: usize, st: &Statement) {
 /// The roll `text` states, an instant of the parameter `over`, as the trace's own: its number, or
 /// the unknown it is written over (`at(under: f) θ`), which every contact so stated shares.
 fn roll(sk: &Sketch, text: &str, over: &str, span: Span) -> Result<Arg, String> {
+    let text = &crate::expr::unhomed(text);
     let said = |m: String| format!("`{}`: {m}", text.trim());
     let ast = crate::expr::parse_in(text.trim(), sk.units).map_err(said)?.body;
     let names = crate::expr::declared_reads(&ast, |_| false, &sk.declared);

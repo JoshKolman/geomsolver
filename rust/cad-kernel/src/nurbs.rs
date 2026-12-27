@@ -1335,6 +1335,8 @@ pub(crate) struct NetKept {
     pub(crate) joints: [crate::util::kept::Kept<Vec<f64>>;2],
     /// Those of them its normal turns enough at for a meeting to turn a corner on (`creased::bends`).
     pub(crate) bends: [crate::util::kept::Kept<Vec<f64>>;2],
+    /// It cut where it runs unseen by a rule's nodes, if it does (`props::cut_where_sharp`).
+    pub(crate) cut: crate::util::kept::Kept<Option<std::sync::Arc<Net>>>,
     /// The points its edges' rows collapse to (`Net::collapsed`).
     collapsed: crate::util::kept::Kept<[[Option<V>;2];2]>,
     /// How far its rate along `u` and `v` turns (`Net::bend_bound`).
@@ -1721,6 +1723,23 @@ impl Net {
         let poles = (0..cols[0].len()).map(|i| cols.iter().map(|c| c[i]).collect()).collect();
         Net::of(self.du,self.dv,uknots,vknots,poles,None)
     }
+    /// The same surface, point for point at the same parameters, with a knot more at each of `us` along
+    /// `u` and `vs` along `v` (Boehm): each within its domain and no knot of it.
+    pub(crate) fn knotted(&self,us: &[f64],vs: &[f64]) -> Net {
+        let mut rows: Vec<Vec<[f64;4]>> = self.poles.iter().enumerate().map(|(i,r)| r.iter().enumerate().map(|(j,p)| {
+            let w = self.weights.as_ref().map_or(1.,|w| w[i][j]);
+            [w*p[0],w*p[1],w*p[2],w]
+        }).collect()).collect();
+        let turned = |m: &[Vec<[f64;4]>]| -> Vec<Vec<[f64;4]>> { (0..m[0].len()).map(|j| m.iter().map(|r| r[j]).collect()).collect() };
+        let (mut uknots,mut vknots) = (self.uknots.clone(),self.vknots.clone());
+        for &t in us { insert(&mut uknots,&mut rows,self.du,t) }
+        let mut cols = turned(&rows);
+        for &t in vs { insert(&mut vknots,&mut cols,self.dv,t) }
+        let rows = turned(&cols);
+        let poles = rows.iter().map(|r| r.iter().map(|q| [q[0]/q[3],q[1]/q[3],q[2]/q[3]]).collect()).collect();
+        let weights = self.weights.as_ref().map(|_| rows.iter().map(|r| r.iter().map(|q| q[3]).collect()).collect());
+        Net::of(self.du,self.dv,uknots,vknots,poles,weights)
+    }
     /// The surface carried on past its domain by its own polynomials (`extend`): `by` along `u` (`k`
     /// 0) or `v` (`k` 1), past the end (`high`) or before the start. The same surface over the old
     /// domain. None for a rational net.
@@ -1833,9 +1852,12 @@ impl Net {
         self.poles[i0..=i1].iter().flat_map(move |row| row[j0..=j1].iter().copied())
     }
     /// **The knots inside the domain across which the sheet's curvature may jump**, along `u` (`k` 0)
-    /// or `v` (1): `curvature_seams` of its knots that way.
-    pub(crate) fn curvature_seams(&self,k: usize) -> Vec<f64> {
-        if k == 0 { curvature_seams(&self.uknots,self.du) } else { curvature_seams(&self.vknots,self.dv) }
+    /// or `v` (1).
+    pub(crate) fn curvature_seams(&self,k: usize) -> Vec<f64> { self.jumps(k,2) }
+    /// The knots inside the domain across which the sheet's `order`th derivative may jump, along
+    /// `u` (`k` 0) or `v` (1).
+    pub(crate) fn jumps(&self,k: usize,order: usize) -> Vec<f64> {
+        if k == 0 { jumps(&self.uknots,self.du,order) } else { jumps(&self.vknots,self.dv,order) }
     }
     /// **The knots inside the domain at which the sheet is no more than continuous**, along `u`
     /// (`k` 0) or `v` (1): each one `degree` times or more, where the sheet's derivative across them
@@ -1891,15 +1913,16 @@ impl Net {
     }
 }
 
-/// The distinct knots strictly inside a clamped domain of multiplicity at least the degree less
-/// one: where a spline has less than two continuous derivatives. None below degree two.
-pub(crate) fn curvature_seams(knots: &[f64],d: usize) -> Vec<f64> {
+/// The distinct knots strictly inside a clamped domain of degree `d` across which the `order`th
+/// derivative may jump: of multiplicity more than the degree less `order` (the second, a spline's
+/// curvature; the third, its offset's). None below degree two.
+pub(crate) fn jumps(knots: &[f64],d: usize,order: usize) -> Vec<f64> {
     if d < 2 { return Vec::new() }
     let (lo,hi) = (knots[d],knots[knots.len()-1-d]);
     let mut out: Vec<f64> = Vec::new();
     for &k in &knots[d+1..knots.len()-1-d] {
         if k <= lo || k >= hi || out.last() == Some(&k) { continue }
-        if knots.iter().filter(|&&x| x == k).count()+1 >= d { out.push(k); }
+        if knots.iter().filter(|&&x| x == k).count()+order > d { out.push(k); }
     }
     out
 }

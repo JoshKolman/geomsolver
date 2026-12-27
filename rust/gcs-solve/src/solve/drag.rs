@@ -32,6 +32,23 @@ pub struct PullPolish {
     pub target: u32,
     pub method: Method,
     pub active: bool,
+    /// Whether a frame may turn what some row's constants are read off (`moves_what_is_read`).
+    posed: bool,
+    /// The pose the drawing's `least`s were last asked at, where a step since has left them unasked.
+    asked: Option<Vec<f64>>,
+}
+
+/// Whether the drawing has a row whose constants are read off a pose that may move: one of
+/// `CKind::reads_pose` with a free number, any on a rail laid flat, which is read off its panel, or
+/// any on a curve weighed by an arc beside it.
+/// A plane held where it stands has only rows of the first kind whose numbers are all held.
+fn moves_what_is_read(sk: &Sketch) -> bool {
+    let laid = |d: &crate::model::CurveDef| matches!(d.body, crate::model::CurveBody::Developed(_));
+    let weighed = |s: &crate::model::SplineE| s.beside.is_some();
+    sk.curve_defs.iter().any(laid) || sk.splines.iter().any(weighed) || sk.constraints.iter().any(|c| {
+        c.kind.reads_pose() && c.states_rows()
+            && c.params(sk).iter().any(|&p| !sk.params[p as usize].fixed)
+    })
 }
 
 /// A drag's two systems have to stay in step, so neither re-homes on its own: `pull` rebuilding
@@ -54,13 +71,28 @@ pub(super) const NO_REHOME: SolveOpts = SolveOpts {
 const PULL_ITER: i32 = 4; // the pull is a soft compromise; polish makes it exact
 pub(super) const POLISH_ITER: i32 = 20;
 
+/// **A frame that does not solve leaves the drawing where the last one did**: whether `sk`, put back
+/// to where the frame began, holds `polish`'s rows, `r` then saying so.  A drawing that held nowhere
+/// has no such place, and is left where its solve got to, which may be nearer.
+pub(super) fn stood(polish: &mut System, sk: &Sketch, tol: f64, r: &mut SolveResult) -> bool {
+    polish.refresh_consts(sk);
+    let z = polish.z0(sk);
+    let off = polish.max_relative_residual(&z);
+    if off < tol {
+        (r.success, r.max_residual) = (true, off);
+        r.message = "held where it last solved".to_string();
+    }
+    off < tol
+}
+
 impl PullPolish {
     pub fn new(sk: &mut Sketch, target: Constraint, method: Method) -> PullPolish {
         crate::least::read(sk); // a part of a drawing carries none of its rows (#74)
         let polish = System::new(sk);
+        let posed = moves_what_is_read(sk);
         let id = sk.add(target);
         let pull = System::new(sk);
-        PullPolish { polish, pull, target: id, method, active: true }
+        PullPolish { polish, pull, target: id, method, active: true, posed, asked: None }
     }
 
     /// Rebuild both systems around the target that is already in the sketch — `polish` has to
@@ -73,33 +105,105 @@ impl PullPolish {
         self.pull = System::new(sk);
     }
 
-    /// Put every contact back on the curve, and rebuild the pair if one has moved to another
+    /// Put every contact back on its curve, and rebuild the pair if one has moved to another
     /// span — the one place a drag ever re-analyses anything, and only for the drags that touch
     /// a curve.  `polish` is the authority on which spans were compiled: it is the system built
-    /// from the hard constraints alone.
-    fn rehome(&mut self, sk: &mut Sketch) {
+    /// from the hard constraints alone.  The contacts that had run off an end are returned.
+    fn rehome(&mut self, sk: &mut Sketch) -> Vec<u32> {
         if self.polish.spans().is_empty() {
-            return;
+            return Vec::new();
         }
-        curve::clamp_contacts(sk);
+        let off = curve::clamp_contacts(sk);
         if curve::contact_spans(sk) != *self.polish.spans() {
             self.recompile(sk);
         }
+        off
+    }
+
+    /// The hard rows made exact with the contacts `ends` held where they stand: one that ran off
+    /// its curve's end and was brought back walks straight off it again left free
+    /// (`System::solve_rehomed`).
+    fn polish_held(&mut self, sk: &mut Sketch, ends: &[u32], opts: SolveOpts) -> SolveResult {
+        if ends.is_empty() {
+            return self.polish.solve(sk, opts);
+        }
+        ends.iter().for_each(|&t| sk.params[t as usize].fixed = true);
+        self.recompile(sk);
+        let r = self.polish.solve(sk, opts);
+        ends.iter().for_each(|&t| sk.params[t as usize].fixed = false);
+        self.recompile(sk);
+        r
     }
 
     /// One frame: push the target's new value in, pull, then make the hard ones exact.
     pub fn pull_polish(&mut self, sk: &mut Sketch) -> SolveResult {
-        let was = sk.get_x();
-        self.pull.update_consts(sk, self.target);
-        self.pull.solve(sk, SolveOpts { method: self.method, max_iter: PULL_ITER, ..PAIRED });
-        let r =
-            self.polish.solve(sk, SolveOpts { method: self.method, max_iter: POLISH_ITER, ..PAIRED });
+        let r = self.framed(sk);
+        self.ask(sk);
+        r
+    }
+
+    /// Each `least` where the last frame ended (`least::follow`).
+    fn ask(&mut self, sk: &mut Sketch) {
         // a `least`'s rows are the drawing's where it stood: taken again where the frame ends
-        if crate::least::follow(sk, &was) {
+        if self.asked.take().is_some_and(|was| crate::least::follow(sk, &was)) {
             self.recompile(sk);
         }
-        self.rehome(sk);
+    }
+
+    /// A frame whose `least`s are held by the rows they have, and not yet asked for (`ask`).
+    fn framed(&mut self, sk: &mut Sketch) -> SolveResult {
+        let was = sk.get_x();
+        self.asked.get_or_insert_with(|| was.clone());
+        self.pull.update_consts(sk, self.target);
+        if self.posed {
+            self.pull.refresh_consts(sk);
+        }
+        self.pull.solve(sk, SolveOpts { method: self.method, max_iter: PULL_ITER, ..PAIRED });
+        let opts = SolveOpts { method: self.method, max_iter: POLISH_ITER, ..PAIRED };
+        if self.posed {
+            self.polish.refresh_consts(sk);
+        }
+        let mut r = self.polish.solve(sk, opts);
+        // The frame holds where the rows, read again where it ends, say it does: a rail laid flat
+        // follows its panel as the panel is dragged (#645), and a contact that ran into the next
+        // span of its curve is on that span and not on the last one's polynomial carried past its
+        // end.  As a document solve settles one (`System::solve_signed`), and one that does not
+        // settle is no drawing.
+        for left in (0..=super::REFRAMES).rev() {
+            let ends = self.rehome(sk);
+            if !r.success || !(self.posed || !self.polish.spans().is_empty()) {
+                break;
+            }
+            self.polish.refresh_consts(sk);
+            let z = self.polish.z0(sk);
+            let off = self.polish.max_relative_residual(&z);
+            if off < opts.acceptance_tol {
+                break;
+            }
+            if left == 0 {
+                (r.success, r.max_residual) = (false, off);
+                r.message = "the frame did not settle".to_string();
+                break;
+            }
+            r = self.polish_held(sk, &ends, opts);
+        }
+        if !r.success {
+            let left = sk.get_x();
+            sk.set_x(&was);
+            self.rehome(sk);
+            if !stood(&mut self.polish, sk, opts.acceptance_tol, &mut r) {
+                sk.set_x(&left);
+                self.rehome(sk);
+            }
+        }
         r
+    }
+
+    /// The drag let go where it stands: what its last frame read rather than found is met in full
+    /// (`least::let_go`).
+    fn settle(&mut self, sk: &mut Sketch) {
+        self.end(sk);
+        crate::least::let_go(sk);
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {
@@ -209,10 +313,14 @@ impl Drag {
         }
     }
 
-    fn step(&mut self, sk: &mut Sketch, x: f64, y: f64) -> SolveResult {
+    fn aim(&self, sk: &mut Sketch, x: f64, y: f64) {
         if let Some(c) = sk.constraint_mut(self.pp.target) {
             c.set_target(x, y);
         }
+    }
+
+    fn step(&mut self, sk: &mut Sketch, x: f64, y: f64) -> SolveResult {
+        self.aim(sk, x, y);
         self.pp.pull_polish(sk)
     }
 
@@ -257,7 +365,8 @@ impl Drag {
         let mut budget = 12; // cap the sub-steps a single frame may spend
         let (px, py) = self.at(sk);
         self.last_good = sk.get_x();
-        let mut res = self.step(sk, px, py);
+        self.aim(sk, px, py);
+        let mut res = self.pp.framed(sk);
         for (tx, ty) in increments(px, py, x, y, self.max_step) {
             res = self.step(sk, tx, ty);
             if !self.guards.is_empty() && !self.flipped(sk).is_empty() {
@@ -272,11 +381,18 @@ impl Drag {
             }
             self.last_good = sk.get_x();
         }
+        self.pp.ask(sk);
         if self.flips.len() > n_flips {
             res.message =
                 format!("order-type flip in {} triangle(s)", self.flips.len() - n_flips);
         }
         res
+    }
+
+    /// The drag ended, and the drawing left where it is let go (`PullPolish::settle`).
+    pub fn settle(&mut self, sk: &mut Sketch) {
+        self.pp.settle(sk);
+        self.end(sk);
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {
@@ -319,6 +435,11 @@ impl RadiusDrag {
             c.set_num("r", v);
         }
         self.pp.pull_polish(sk)
+    }
+
+    /// The drag ended, and the drawing left where it is let go (`PullPolish::settle`).
+    pub fn settle(&mut self, sk: &mut Sketch) {
+        self.pp.settle(sk)
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {

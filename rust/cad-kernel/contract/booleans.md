@@ -348,6 +348,20 @@ edge**, in the plane across it (`complex::standing`), not where a step in its ow
 that runs along the edge too, by the square of the step and by no two surfaces alike, and at a
 hundredth of the radius put the ball outside its cylinder.
 
+## An edge's faces are read no farther in than a quarter of the radius it bends in
+
+**Gate:** `pokes::a_ball_a_few_tolerances_through_a_cubes_faces_is_cut`.
+
+**An edge's faces are read no farther in than a quarter of the radius it bends in** (#711,
+`complex::room`: the circle through its points a quarter, a half and three quarters along). Two
+surfaces meeting in a ring meet again across it. A ball two tolerances through a plane leaves it in a
+ring 1e-4 of its radius across, and read a hundredth of that radius in the two were past the ring's
+far side, in the other order. Neither the sixty-four tolerances the nearest step is nor the least
+radius of the faces says how small a ring is.
+
+**Not yet**: a cone's tip 5 to 8 tolerances through a plane is refused, "a cone's pieces do not
+close": near enough the plane to touch it, too far from the ring to be a point of it.
+
 ## Two ways in that a step in turns the other way round are one way where they stood apart within the tolerance
 
 **Gate:**
@@ -359,7 +373,10 @@ than that reach** (#942, `complex::turned_back`): `g` apart at the edge and `h` 
 step `s` in, their curvatures `2 (g − h) / s` apart across it bring them back across one another
 having stood apart in the edge's order by `g² s / 4 (g − h)` at most, and within `ON_CURVE`
 tolerances, the reach an edge along the one is an edge along the other at (#976), that
-order is none the complex holds — they are ordered as a run of tangent ways, a step in, however far
+order is none the complex holds (`h` is `g` and what the step turned it by, the least way round:
+a wall's two sides, half a turn apart and a rounding more a step in, have not turned back on one
+another, `bored_block_grown::a_bore_grown_by_about_its_radius_is_measured_either_side_of_the_horn`)
+— they are ordered as a run of tangent ways, a step in, however far
 apart they leave the edge.
 `arrangement::a_sheet_tangent_to_a_face_at_the_tolerance_is_ordered_round_its_rim_by_a_step_in` (a
 quadratic sheet leaning 2e-4 under a plane at its rim, the wedge under it a cell) and
@@ -613,6 +630,30 @@ sought afresh: beside the point a sheet narrows to the two differ. The loose edg
 once its loops are closed along their poles, which seats their pcurves' ends anew. Either left out, a body
 built right was returned and failed `check` by 7e-12 of a gap of 5.4e-3.
 
+## A loose seam lying in the cut is the cut's line there
+
+**Gate:** `loose_seams::a_body_is_cut_through_a_loose_seam_in_the_plane_of_the_cut`,
+`loose_seams::two_loose_seams_side_by_side_are_not_both_the_cuts_line`,
+`loose_seams::a_cut_beside_a_loose_seam_is_right_or_refused`.
+
+A body mirrored in the plane it is cut by has its own edges there. Left off the faces either side, such an
+edge lies on the plane and its faces' lines with the plane do not lie on it, and laid beside it they are
+slivers no walk tells from it.
+
+- **A span of a meeting is the loose edges lying along it** (`span_along_loose`), whatever the meeting's
+  curve: each on the other operand's surface itself, within the tolerance, and off the span by no more
+  than its own gap puts it there (`loose_reach`), one after another over all the span. It is asked before
+  the span is read against the faces: off the edge by the gap, it is outside the face where the edge
+  stands in.
+- **An edge off that surface by more than the tolerance is no such edge**, however near: it crosses the
+  surface or stands clear of it, and what lies between is there. Nor are two edges side by side over any of
+  the span: a step's foot and head each bound their own face, and each is that face's line.
+- **A loose edge crossing a surface within its gap of its own vertex on that surface crosses it there**
+  (`at_loose_vertex`). Each edge a file ends at a vertex ends off it by its own gap, and a cut through the
+  vertex met every one of them at a corner of its own, up to 0.006 from it (CADGenBench 209).
+
+A seam that wavers across the plane by more than its gap is cut where it does, or refused by name.
+
 ## The pieces of a face cut at a loose edge add up to it
 
 **Gate:** `loose_edges::a_block_with_a_loose_edge_is_cut_across_it`, whose cuts all pass it.
@@ -770,8 +811,25 @@ plane and a plane) coincide along it"). A crossing past a rim on any other surfa
 plane meets the rim as two edges in one plane meet, and is no rim's for being near one. CADGenBench 238 has an
 edge measured 5 µm off, its end on the shared plane and 0.08 µm short of a wall both solids have, beside a
 corner of its own: drawn onto the rim that end was a second corner there, and the union was refused ("a
-extrusion's pieces do not close"). An edge ending as far *past* such a wall is
-refused still (`loose_edges::a_loose_edge_ending_past_a_shared_wall_is_refused`).
+extrusion's pieces do not close"). An edge ending as far *past* such a wall is the next section's.
+
+## An edge ending past what its own corner stands on crosses it at that corner
+
+**Gate:** `loose_edges::a_loose_edge_ending_past_a_shared_wall_crosses_it_at_its_corner`,
+`loose_edges::a_loose_edge_ending_short_of_a_shared_wall_is_not_drawn_onto_its_rim`.
+
+**Where a loose edge's curve ends off its vertex, that vertex is on the face or the edge it crosses, and the
+crossing is no farther from the curve's end than the end is from the vertex, over the sine the two cross at,
+the crossing is the vertex** (`Arrangement::past_its_end`, #1755). The curve leaves its corner on one side of
+the wall and its end stands on the other, so it comes back over the wall on its way out: the corner again, not
+a second one. The sine is taken down to `LEANING`, as every reach for a loose edge is. It is read for a
+crossing of a face and for a crossing of two edges along one face, of whichever edge the end is; an edge
+ending within a tolerance of its vertices is crossed as it was.
+
+Two slabs sharing a plane and a front wall, the lower's edge in that plane loose and ending 0.08 µm past the
+wall, were refused ("a plane's pieces do not close"): the end's crossing stood beside the corner the wall's
+rim already had there. So was one ending beside its corner along the wall. The rule covers an edge ending
+short of the wall as well; the section before this one's reach stands for a crossing that is no end's.
 
 ## A corner on the same three walls is one corner, though none is one plane of two operands
 
@@ -789,6 +847,9 @@ off, are one corner where the three cross steeply at both and turn the same way 
 may cross a round wall twice as near, in and out: there the three normals turn opposite ways, and the corners
 stay two, those on a plane two operands share as well. Two of one operand's own are its own two, however near.
 Steeply is `ssi::SHALLOW`: nearer tangent than that, being on all three says little of where.
+Both stand on all three, within `ON_CURVE` tolerances: a loose edge's own vertex is cut into a meeting from
+as far as its gap, 5e-3 in `loose_seams::a_cut_beside_a_loose_seam_is_right_or_refused`, and was joined to
+the place a cut that far beside it crosses the edge; the cut was refused.
 
 Two pieces between the same two vertices are then one edge, one running beside the other all along it over
 the other's own stretch (`merged`):
@@ -802,23 +863,38 @@ A groove's round end drawn tangent to a pocket's side, both cut by the pocket's 
 floor, had its corner laid twice, 1.2 to 1.7 µm apart at reaches of 1.0 to 1.3, and the cut was refused
 (`tan2` at 5 and 61 degrees as written; 19, 32 and 58, solved).
 
-## The near-tangent drawings still refused
+## A written Boolean refused is asked again to a finer tolerance
 
-**Gate:** `grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`, which lists the eleven at
-five decimals; none for the two at six.
+**Gate:** `grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`, the same at six decimals, and
+at seven, where a groove drawn exactly tangent to a pocket touches itself still.
 
-Of the 2,848 drawings of #976 (`grazed_walls`' four, each whole degree from 1 to 89, at four to seven
-decimals, as written and solved) thirteen are refused.
+**A Boolean a body's statement writes, refused, is asked once more at a quarter of its
+tolerance** (`boolean::combined_written`, `FINER`, #1785). Two walls standing from under one to a few micrometres
+apart are about as far apart as the reaches the steps read them by (eight tolerances are 1.0 to 1.3 µm on a
+plate 100 mm wide), so one step takes them for one wall and another for two, and the pieces do not fit. At a
+quarter every reach is well under the gap, so all read two walls. The numbers a drawing gives are exact, so it
+means the gap it leaves.
 
-- **`side` at 31 and 59 degrees, solved.** The groove's wall stands 0.94 µm from the pocket's clip at one end of
-  the space they share and 1.28 at the other, at a reach of 1.25: past it somewhere, so two planes, and a strip
-  between them. Later steps still join the strip's corners at its narrow end, by distance. Tried: told in six
-  places that the two are two, the strip's outline closes and its shells do not. Not a rule of one place.
-- **`tan2` at 57, 71 and 77 degrees, as written.** At 57 and 71 the groove's round end stands 6.9 and 6.4 µm
-  clear of the pocket's side; at 77 the two solids' round walls overlap by 1.12 µm. Cause not established.
-- **`coax` at 9, 38 and 52 degrees as written and 31, 38 and 52 solved; and at 8 and 82 to six decimals, as
-  written.** Two round walls on axes 0.8 to 5.4 µm apart, with flat walls all but tangent to either at the same
-  place (measured of the six at five decimals). Cause not established.
+- **Only what is refused.** A Boolean that builds is never asked again, so none moves, a step of a body that
+  built loosely included.
+- **Only a boundary that did not come together** (`Kind::Failed`, `Kind::Open`). A solid touching itself to the
+  tolerance (`Kind::NotManifold`) touches itself; no shape at all (`Impossible`) and a budget spent (`Stopped`)
+  are answers.
+- **Only where no operand is looser than this kernel's own joining leaves one**: every edge and vertex within
+  twice the coarse reach of what it bounds. An edge says how far off it stands and is read by that at any
+  tolerance (the pocket of `tan2` at 57 and 71 has one 1.3 and 1.4 µm off, from the step before), but a file's loose
+  body is not read finer than it was made. Nor is one whose caller's own `floor` is over the size's tolerance.
+- **What is built is checked to the finer tolerance**, and the refusal said is the first one's.
+- **Not the kernel's own Booleans** (a round's fill, a sweep's pieces: `combined`, `combined_known`), which read a
+  refusal as another road to take.
+
+Of the 2,848 drawings of #976 (`grazed_walls`' four, each whole degree from 1 to 89, at four to seven decimals, as
+written and solved) thirteen were refused before and two are now: `tan2` at 57 and 71 degrees to five decimals, as
+written. Each drawing cut holds what its own rounded lines and arcs do to 3.4e-4 mm³ of 114,000, worked out with no
+solid built. In the two the step before is what gives the gap away: the pocket's flat end is cut within 1.3 and 1.4 µm of
+the ends of its round one, the two are joined, and the pocket's edges stand that far off its flat face. The
+groove is refused beside them at every tolerance from twice to a sixteenth of the size's. Both are cut where the
+pocket's own steps are made at a half of the tolerance or finer.
 
 ## A closed meeting lying within a vertex's reach all round is that vertex
 
@@ -1093,7 +1169,8 @@ close".
 
 ## An edge of a face read as one surface with another lies off that other as far as the two stand apart
 
-**Gate:** `grazed_walls::the_four_drawings_of_the_issue_are_cut`.
+**Gate:** `grazed_walls::the_four_drawings_of_the_issue_are_cut`; an edge laid along another's face,
+`raster_moves::a_ball_mill_turning_a_tenth_of_a_degree_is_cut_move_by_move`.
 
 **Where an edge of one face bounds a piece of another face taken for one surface with it, how far it
 stands off that other face is measured, and the edge says so** (`off_shared`, #976). Two faces within
@@ -1103,6 +1180,11 @@ plane its pocket was clipped by was that plane, the pocket's corner bounded the 
 it, and the solid failed its own check. The measure is of the geometry, taken at nine places along the
 edge, and none past the edge's own gap and that reach together is recorded: an edge farther off than
 the rule allows still fails the check.
+
+**An edge laid along another solid's face is measured alike** (`Crossings::along_face`, #931), whatever
+that face's surface: it is laid where it stands within the same reach. Two slides of a mill turning by
+0.03° leave the line the second's wall parts from its tool's by 4e-7 off the first's wall, three
+tolerances, and it parts that wall in two.
 
 ## Two fits of one shallow meeting are one edge as far as its faces can tell them apart
 
@@ -1124,14 +1206,41 @@ other stood from it, as any merged edge does. (Benchy's `band` held the meeting 
 cylinder, crossing at 5°, as two fits 8.3 tolerances apart along the cylinder, each under one off both faces. They were laid as two
 edges, and the cut was refused in one order of its statements and not in another, #1350.)
 
+## Two crossings either side of a saddle are the touch between them
+
+**Gate:** `pokes::a_rings_inner_side_a_few_tolerances_through_a_cubes_walls_is_cut`.
+
+**Two crossings either side of a saddle are the touch between them** (#711, `boolean::at_a_saddle`).
+Two surfaces that touch at a saddle a few tolerances through, within the reach a touch is found in, are
+traced as meeting there: their branches cross at that point. An edge of one passing it crosses the
+other a little to either side, and no traced curve runs through either crossing. A ring's inner side
+five tolerances through a wall had its seam cut 7e-4 above the touch and below it, and was refused, "a
+torus's pieces do not close". Where the edge stands within `ON_CURVE` tolerances of the surface all the
+way between the two crossings, and the touch lies on it between them, they are read as the touch. Only
+a saddle's: round a touch the two rest on one another at, what they meet along is a curve of its own,
+which the edge crosses. And only where the two surfaces' meeting is traced: one known in closed form
+says itself where the edge crosses it.
+
+**Not yet**: a ring 12 tolerances through a cube's edge is refused, "two of its cells joined round an
+edge".
+
 ## A touch run reaching an edge's own end is that end
 
-**Gate:** none yet.
+**Gate:** `threads::a_thread_is_cut_through_its_axis_however_many_turns_it_has`, for what is no such run.
 
 **A touch run reaching an edge's own end is that end** (`at_its_ends`): a root the edge reaches from
 its nearer end within `ON_CURVE` tolerances of the surface all the way is read there, a touch (a
 swept sheet's rail leaves the pose it starts on tangent to it, and the run's far end was read as a
 vertex of its own).
+
+Whether an edge lies on a surface or a known meeting all the way is read at places the curve itself says
+are enough (`Curve::places`), here, before any search (`query::along`), and where it is asked of an edge
+beside a meeting. A spline's each span is a polynomial of its degree `p` over its weight, so it meets an
+algebraic surface of degree `n` in at most `p n` points or lies on it, and is read at one more, and at the whole's
+sixteenths too (within a reach of the surface at a few places, a curve may leave it between them; and a
+surface with no degree says nothing). Even steps along the whole are one place of a helix's turn at some number of turns: a
+thread of sixteen, or sixty-four, cut through its axis from where it starts was taken to lie in the plane,
+or lost the crossing sixteen turns from its end (CADGenBench 238 in its middle plane).
 
 ## A Boolean is the selection with no other road, and the arrangement holds what the pairwise Boolean never met
 

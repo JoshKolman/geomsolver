@@ -1,6 +1,7 @@
 //! What the core reads off the geometry for a constraint: seeds, inferred arguments,
 //! validation and scales.
 
+use crate::fmath::Det;
 use super::*;
 
 /// Where a hidden unknown starts when the caller leaves it out — the `Param` counterpart of
@@ -446,11 +447,14 @@ fn shared_on_one_curve(
     }
 }
 
-/// What a place along `along` is: what a curve runs over, a bare fraction of a run, a bare
-/// parameter of a spline.
-fn along_dim(sk: &Sketch, along: EntRef) -> crate::units::Dim {
+/// What a place along `along` is: what a curve runs over, one traced in space too, a bare fraction
+/// of a run, a bare parameter of a spline, the roll of an envelope or a meshing.
+pub fn along_dim(sk: &Sketch, along: EntRef) -> crate::units::Dim {
     match along.kind {
         EntKind::Curve if sk.curves[along.i()].length.is_none() => sk.curves[along.i()].over.dim,
+        EntKind::Traced => sk.traced[along.i()].over.first()
+            .map_or(crate::units::Dim::SCALAR, |r| r.dim),
+        EntKind::Envelope | EntKind::Meshing => crate::units::Dim::ANGLE,
         _ => crate::units::Dim::SCALAR,
     }
 }
@@ -468,8 +472,10 @@ pub fn place_dim(sk: &Sketch, kind: CKind, i: usize, args: &[Arg]) -> Option<cra
     if let Some((e, _)) = kind.place_on().filter(|&(_, t)| t == i) {
         return Some(along_dim(sk, args[e].ent()));
     }
+    // (a meshing's phase and its gear's lag, and the roll each flank is touched at)
     let rolls = kind.roll_slot() == Some(i)
-        || name == "t" && (kind.envelope_contact().is_some() || kind.meshing_contact().is_some());
+        || name == "t" && kind.envelope_contact().is_some()
+        || ["t", "lag", "t1", "t2"].contains(&name) && kind.meshing_contact().is_some();
     rolls.then_some(crate::units::Dim::ANGLE)
 }
 
@@ -613,6 +619,28 @@ fn validate_rate(sk: &Sketch, kind: CKind, args: &[Arg], name: &dyn Fn(EntRef) -
     Ok(())
 }
 
+/// **The line of `c` that has no direction**: one held where it stands, both its ends at one place.
+/// Another's ends stand where they were seeded, and whether they come apart is the solve's to say
+/// (#1056).
+pub fn no_run(sk: &Sketch, c: &Constraint) -> Option<EntRef> {
+    c.entities().into_iter().filter(|e| e.kind == EntKind::Line).find(|&l| held_at_one(sk, l))
+}
+
+/// What is said of such a line, called `name`.
+pub fn no_run_text(name: &str) -> String {
+    format!("{name} has no length in space")
+}
+
+/// Whether line `l` is held where it stands with both its ends at one place.
+pub fn held_at_one(sk: &Sketch, l: EntRef) -> bool {
+    let ends = [sk.lines[l.i()].p1, sk.lines[l.i()].p2].map(|p| p as usize);
+    let held =
+        |p: usize| sk.point_held(p) && sk.plane_of(p).is_none_or(|v| sk.plane_fixed(v));
+    let [a, b] = ends.map(|p| sk.world_point(p));
+    ends.into_iter().all(held)
+        && crate::space::norm(crate::space::sub(b, a)) <= kernels::MIN_LINE_LEN
+}
+
 /// What a kind refuses once its arguments are all in — the checks that need the sketch, which
 /// the type check on the spec cannot make.  One rule for the elaborator, the document readers,
 /// the FFI and the Rust constructors alike; `name` is what the caller calls an entity.
@@ -745,7 +773,7 @@ pub fn validate(
             }
             let (f, t) = (sk.point_xy(src[0]), sk.point_xy(src[1]));
             let d1 = [t.0 - f.0, t.1 - f.1];
-            let l1 = d1[0].hypot(d1[1]);
+            let l1 = d1[0].dhypot(d1[1]);
             let pt = |i: usize| name(EntRef::point(src[i]));
             if l1 <= kernels::MIN_LINE_LEN {
                 return Err(format!(
@@ -758,7 +786,7 @@ pub fn validate(
                 let h = sk.point_xy(h);
                 let d2 = [h.0 - f.0, h.1 - f.1];
                 let det = d1[0] * d2[1] - d1[1] * d2[0];
-                if det.abs() <= 1e-9 * l1 * d2[0].hypot(d2[1]).max(l1) {
+                if det.abs() <= 1e-9 * l1 * d2[0].dhypot(d2[1]).max(l1) {
                     return Err(format!(
                         "{}, {} and {} stand in a line, so the map has no place for a point off \
                          it: the source frame is three points not in a line",
@@ -783,22 +811,11 @@ pub fn validate(
                     return Err("a distance in space is a magnitude, and is never negative".into());
                 }
             }
-            // a line in space needs a direction, and two of them a common perpendicular.  Asked of
-            // one held where it stands: another's ends stand where they were seeded, and whether
-            // they come apart is the solve's to say (#1056)
+            // a line in space needs a direction, and two of them a common perpendicular
             let lines: Vec<EntRef> =
                 c.entities().into_iter().filter(|e| e.kind == EntKind::Line).collect();
-            for &l in &lines {
-                let ln = &sk.lines[l.i()];
-                let ends = [ln.p1, ln.p2].map(|p| p as usize);
-                let held = |p: usize| sk.point_held(p)
-                    && sk.plane_of(p).is_none_or(|v| sk.plane_fixed(v));
-                let [a, b] = ends.map(|p| sk.world_point(p));
-                if ends.into_iter().all(held)
-                    && crate::space::norm(crate::space::sub(b, a)) <= kernels::MIN_LINE_LEN
-                {
-                    return Err(format!("{} has no length in space", name(l)));
-                }
+            if let Some(l) = no_run(sk, &c) {
+                return Err(no_run_text(&name(l)));
             }
             // a view's own points are on it by construction: the row would be identically zero
             let own = |e: EntRef| {

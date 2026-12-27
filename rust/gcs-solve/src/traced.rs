@@ -619,11 +619,9 @@ impl Body {
 
     /// **A free curve in space** (#138): its energy's Lagrangian, `None` until one is stated, read
     /// by `extremal::space` over its ends' lifts and its length.
-    pub fn hung(lag: Option<&crate::extremal::Lagrangian>) -> Body {
+    pub fn hung(problem: Option<Vec<f64>>) -> Body {
         let mut flat = vec![HUNG];
-        if let Some(l) = lag {
-            l.write(&mut flat);
-        }
+        flat.extend(problem.into_iter().flatten());
         Body { flat }
     }
 
@@ -1856,6 +1854,31 @@ pub fn consts_of(sk: &Sketch, t: &TracedE) -> Vec<f64> {
         *x = sk.params[p as usize].value;
     }
     k
+}
+
+/// **A traced curve's equations over intervals** (#1669), as `locus::enclosed` gives a trace's in its
+/// plane: `k` a contact's constants over the body and `theta` its columns' values.
+pub(crate) fn enclosed<'a>(k: &'a [f64], theta: &[f64])
+    -> Result<crate::enclosure::block::Block<'a>, String> {
+    let (values, home, flat) = parts(k).ok_or("its equations are not read")?;
+    let outer = [vec![home[0]], theta.to_vec(), values.to_vec()].concat();
+    let v = view(flat).filter(|v| v.n_outer == outer.len() && v.nf == 1)
+        .ok_or("its equations are not read")?;
+    if !v.rates.is_empty() {
+        return Err("it states a rate, and is integrated from its start".into());
+    }
+    let rows = v.rows.iter().map(|(kn, _, cols, k)| (*kn, cols.clone(), *k)).collect();
+    let mut at = outer.clone();
+    let e = crate::enclosure::block::Equations {
+        outer, n_q: v.n_q, traced: v.traced, tapes: v.w.clone(), rows };
+    crate::enclosure::block::Block::new(e, Box::new(move |u, near| {
+        at[0] = u;
+        let s = match near.and_then(|q| v.newton(&at, q)) {
+            Some(s) => s,
+            None => v.solve(&at, &home[..1])?,
+        };
+        Some(s.z[v.n_outer..v.n_outer + v.n_q].to_vec())
+    }))
 }
 
 /// Traced body `i` at a place, as the drawing stands.

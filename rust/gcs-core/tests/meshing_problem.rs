@@ -66,6 +66,37 @@ fn the_pair_solves_to_its_ease_from_its_seeds() {
     }
 }
 
+/// **The drawing opens solved** (#1751): elaborated and solved as `solventc` does, from its own
+/// seeds and from others, the solve comes to rest and not to its iteration limit.  Its last
+/// unknowns are placed by a direction the rows hardly move in, which the regularised step took a
+/// twenty-fifth of at a time, so it stopped at the limit with every row reading as holding, said
+/// `UNSOLVED`.
+#[test]
+fn the_drawing_opens_solved() {
+    let mut e = fixtures::example("spiral_bevel/meshing_problem.sv").expect("a shipped document");
+    assert!(e.ok());
+    let r = gcs_core::solve::solve(&mut e.sketch, Default::default());
+    assert!(r.settled() && r.max_residual < 1e-12, "{r:?}");
+    for seeds in [("-0.0095", "-0.001"), ("-0.005", "-0.001"), ("-0.01", "-0.0012"),
+                  ("-0.03", "-0.005")] {
+        let mut e = pair(seeds.0, seeds.1);
+        // `pair` comes back solved: solved again it stands, and is at rest
+        let r = gcs_core::solve::solve(&mut e.sketch, Default::default());
+        assert!(r.settled(), "{seeds:?}: {r:?}");
+    }
+}
+
+/// **A step its damping holds back is finished only where the solve creeps** (#1751).  The sheet's
+/// hook is seeded where one column is a billion times the others', so the regularised first step
+/// is a small one, and right: it brings that row in, and the next solves the rest.  Finished, it
+/// leapt out of the reach of its rates, and the whole solve was left to its blocks.
+#[test]
+fn a_damped_first_step_is_not_finished() {
+    let mut e = fixtures::example("sheet/hook.sv").expect("a shipped document");
+    let r = gcs_core::solve::solve(&mut e.sketch, Default::default());
+    assert!(r.settled() && r.nfev <= 10, "{r:?}");
+}
+
 /// The stated conditions, read again on the solved pair apart from the relations that state
 /// them: the contact at the phase it is drawn is T, where the face mill's inner cone leans its
 /// normal the stated pressure angle from the plane square to the mill's axis; the path of

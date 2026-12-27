@@ -107,7 +107,7 @@ pub(super) fn settle(sk: &mut Sketch, map: &SourceMap, diags: &mut Vec<Diag>) {
             site.span,
             site.stmt,
             format!(
-                "nothing holds `{name}`'s length and no length makes its energy stationary: state its \
+                "nothing holds `{name}`'s length and none was found that makes its energy stationary: state its \
                  length, or something that fixes it (a point it passes, a line it touches)"
             ),
         ));

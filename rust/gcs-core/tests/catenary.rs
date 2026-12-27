@@ -540,8 +540,8 @@ in std.front {
   m := point hint((50, -30))
   fix((0, 0)) a
   fix((100, 0)) b
-  a distance(50, along: right) m
-  a distance(30, along: down) m
+  a distance(50, along: u) m
+  a distance(-30, along: v) m
   rope := curve(a, b)
   m coincident rope
 }
@@ -594,7 +594,7 @@ fn a_dragged_end_keeps_the_sag_point() {
 #[test]
 fn a_held_deck_the_rope_touches_sets_its_length() {
     let src = SAG.replace("  m := point hint((50, -30))\n", "").replace(
-        "  a distance(50, along: right) m\n  a distance(30, along: down) m\n",
+        "  a distance(50, along: u) m\n  a distance(-30, along: v) m\n",
         "  f0 := point\n  f1 := point\n  fix((20, -30)) f0\n  fix((90, -30)) f1\n  deck := line(f0, f1)\n",
     ).replace("  m coincident rope\n", "  rope tangent deck\n");
     let mut e = solved(&src);
@@ -704,6 +704,86 @@ fn the_library_fisheye_ray_is_a_circle() {
     let rho = (r2 + c.0 * c.0 + c.1 * c.1).sqrt();
     let o = samples(&e.sketch, 0).into_iter().map(|(x, y)| ((x - c.0).hypot(y - c.1) - rho).abs()).fold(0.0, f64::max);
     assert!(o < 1e-9, "off the circle by {o}");
+}
+
+/// `fisheye.sv` with nothing holding `a` (#1792): it starts beside the lens's centre, or put there at
+/// it, and a ray from the centre is the straight line to `b`, found and called the minimum it is,
+/// `a` and `b` left free.  It once tried ever longer curves and never came back.
+#[test]
+fn a_ray_from_the_lenss_centre_is_straight() {
+    let src = gcs_core::examples::source("fisheye").unwrap();
+    let fix = "  fix((-50mm, 0mm)) a\n";
+    assert!(src.contains(fix));
+    let mut e = solved(&src.replace(fix, ""));
+    assert_eq!((dof(&mut e), verdicts(&mut e)), (4, vec!["minimum"]));
+    let mut e = solved(&src.replace(fix, "").replace("a := point\n", "a := point hint((0, 0))\n"));
+    let (a, b) = (e.sketch.point_xy(0), e.sketch.point_xy(1));
+    assert_eq!((a, b), ((0.0, 0.0), (40.0, 30.0)));
+    let o = samples(&e.sketch, 0).into_iter().map(|(x, y)| (0.6 * x - 0.8 * y).abs()).fold(0.0, f64::max);
+    assert!(o < 1e-10, "off the line by {o}");
+    assert!((length_of(&e) - 50.0).abs() < 1e-10, "{}", length_of(&e));
+    crate::common::fd_jacobian(&e.sketch, 1e-6);
+    assert_eq!(dof(&mut e), 4);
+    assert_eq!(verdicts(&mut e), ["minimum"]);
+}
+
+/// A ray dragged across the lens's centre-line goes straight as it crosses and bends the other way
+/// past it, its length the great circle's all along: `2R atan(…)` of the angle its ends subtend.
+#[test]
+fn a_ray_is_dragged_through_straight() {
+    let src = gcs_core::examples::source("fisheye").unwrap().replace("(-50mm, 0mm)", "(-20mm, 0mm)");
+    let mut e = solved(&src);
+    let b = e.sketch.curves[0].args[1].i();
+    for y in [20.0, 5.0, 1.0, 1e-3, 0.0, -1e-3, -1.0, -20.0] {
+        let p = e.sketch.points[b].clone();
+        (e.sketch.params[p.x as usize].value, e.sketch.params[p.y as usize].value) = (30.0, y);
+        for q in [p.x, p.y] {
+            e.sketch.params[q as usize].fixed = true;
+        }
+        let r = solve(&mut e.sketch, SolveOpts::default());
+        assert!(r.success, "{y}: {}", r.message);
+        // its middle stands past its chord from the lens's centre, where the lens is slowest
+        let mid = e.sketch.curve_point(0, 0.5);
+        let bow = 50.0 * (mid.1 - 0.0) - y * (mid.0 + 20.0);
+        assert!(if y == 0.0 { bow.abs() < 1e-9 } else { bow * y > 0.0 }, "{y}: bowed {bow}");
+        // the lens's measure of it is the sphere's angle between its ends
+        let on = |x: f64, y: f64| {
+            let (x, y) = (x / 50.0, y / 50.0);
+            let n = 1.0 + x * x + y * y;
+            [2.0 * x / n, 2.0 * y / n, (n - 2.0) / n]
+        };
+        let (s, t) = (on(-20.0, 0.0), on(30.0, y));
+        let want = 50.0 * (0..3).map(|i| s[i] * t[i]).sum::<f64>().acos();
+        let pts = samples(&e.sketch, 0);
+        let got: f64 = pts.windows(2).map(|w| {
+            let m = (0.5 * (w[0].0 + w[1].0), 0.5 * (w[0].1 + w[1].1));
+            let step = (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1);
+            2.0 / (1.0 + (m.0 * m.0 + m.1 * m.1) / 2500.0) * step
+        }).sum();
+        assert!((got - want).abs() < 1e-3, "{y}: {got} against {want}");
+    }
+}
+
+/// The shortest way with nothing in it is the segment, and it is one the drawing can be asked for.
+#[test]
+fn the_shortest_way_between_two_points_is_the_segment() {
+    let src = ROPE.replace("  length(150) rope\n", "").replace("p.y over p", "1 over p");
+    let mut e = solved(&src);
+    assert!(off(&e.sketch, 0, |_| 0.0) < 1e-10);
+    assert!((length_of(&e) - 100.0).abs() < 1e-10);
+    assert_eq!(verdicts(&mut e), ["minimum"]);
+}
+
+/// **A search for a length with nothing to find ends** (#1792), counted and not timed: the longest
+/// way through the lens, which has none.  That none was found is said, and the drawing still opens.
+#[test]
+fn a_search_for_a_length_ends_whatever_the_energy() {
+    let src = gcs_core::examples::source("fisheye").unwrap().replace("(-50mm, 0mm)", "(0mm, 0mm)")
+        .replace("minimizes", "maximizes");
+    let (mut e, d) = read(&src);
+    assert!(d.iter().any(|m| m.starts_with("W114") && m.contains("was found")), "{d:?}");
+    let r = solve(&mut e.sketch, SolveOpts::default());
+    assert!(r.success, "{}", r.message);
 }
 
 /// `projectile.sv`: speed `√(2g(h − y))` from `a`, so the range is `2h sin 2α`; 80 of a possible

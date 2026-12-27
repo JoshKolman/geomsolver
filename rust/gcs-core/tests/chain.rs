@@ -1329,7 +1329,7 @@ p1 distance(20, along: v) p3
 }
 
 /// **The fixity does the work** for `horizontal` and `vertical`: a line prefixed is the line's
-/// direction, a pair of points infixed is `level(up)` between them.
+/// direction, a pair of points infixed is `level(v)` between them.
 #[test]
 fn one_word_two_constraints_by_fixity() {
     let e = read(

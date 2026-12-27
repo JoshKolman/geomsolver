@@ -198,10 +198,19 @@ impl TurnDrag {
         res
     }
 
+    /// The turn let go, the document met in full where it stands (`least::let_go`).
+    pub fn settle(&mut self, sk: &mut Sketch) {
+        if crate::least::let_go(&mut self.part.sketch) {
+            self.part.write_back(sk);
+        }
+        self.part.leasts_out(sk);
+    }
+
     /// Every free number carried set where the turn puts its start, then the hard rows polished.
     fn put(&mut self) -> SolveResult {
         let (start, r) = (&self.start, &self.turned);
         let ps = &mut self.part.sketch;
+        let stand = ps.get_x();
         let s = |q: u32| start[q as usize];
         let set = |ps: &mut Sketch, qs: &[u32], v: [f64; 3]| {
             for (&q, v) in qs.iter().zip(v) {
@@ -230,7 +239,14 @@ impl TurnDrag {
             }
         }
         let was = ps.get_x();
-        let res = self.polish.solve(ps, POLISH);
+        let mut res = self.polish.solve(ps, POLISH);
+        if !res.success {
+            let left = ps.get_x();
+            ps.set_x(&stand);
+            if !super::drag::stood(&mut self.polish, ps, POLISH.acceptance_tol, &mut res) {
+                ps.set_x(&left);
+            }
+        }
         if crate::least::follow(ps, &was) {
             self.polish = System::new(ps);
         }

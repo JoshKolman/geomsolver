@@ -559,6 +559,8 @@ function marks(): Mark[] {
     [d.claimsTheorem, 'claim-proved'],
     [d.claimsViolated, 'claim-refuted'],
     [d.claimsConsuming, 'claim-independent'],
+    // of a curve's points, neither proved nor refuted: no pass, and marked so (#1669)
+    [d.claimsAlong.filter((c) => c.holds === null).map((c) => c.constraint), 'claim-undecided'],
   ] as const) {
     for (const c of cs) {
       const at = doc.spanOfConstraint(c.id);

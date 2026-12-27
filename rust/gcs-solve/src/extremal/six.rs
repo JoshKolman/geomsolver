@@ -5,7 +5,8 @@
 //! of the length, with no stop, each integrated with its sensitivities.
 //!
 //! A `Law` says the rest: the flow, and which of the problem's `OUTER` columns each coordinate is
-//! at either end.
+//! at either end.  `Freed` is a law whose curve's length nothing holds: one more unknown, and
+//! `H = 0` at its end one more row (`shoot`).
 
 #[allow(unused_imports)]
 use crate::fmath::Det;
@@ -18,7 +19,8 @@ pub const N: usize = 6;
 const NN: usize = N * N;
 /// The outer columns: the three coordinates at each end, and the length.
 pub const OUTER: usize = 7;
-/// The unknowns: the costates where the curve starts, and each later piece's state.
+/// The unknowns: the costates where the curve starts, and each later piece's state — and, of a
+/// `Freed` law, the length after them.
 pub const Q: usize = 3 + N * (SEGMENTS - 1);
 
 /// The flow at one state: its rate, `H` there and `∂H/∂z`.
@@ -38,12 +40,40 @@ pub trait Law {
     const FROM: [usize; 3];
     const TO: [usize; 3];
     const LEN: usize;
+    /// Whether the length is the problem's to find.
+    const FREE: bool = false;
+    /// How many unknowns there are.
+    const UNKNOWNS: usize = Q + if Self::FREE { 1 } else { 0 };
 
     fn flow(lag: &Lagrangian, branch: Self::Branch) -> Self::Flow<'_>;
     /// The flow at `z`, its branch moved there.
     fn point(flow: &mut Self::Flow<'_>, z: &[f64]) -> Option<Point>;
     /// What each of the state's numbers is measured against, for a curve `len` long.
     fn scales(z: &[f64], len: f64, h: f64) -> [f64; N];
+}
+
+/// A law whose curve's length is its own to find.
+pub struct Freed<L>(std::marker::PhantomData<L>);
+
+impl<L: Law> Law for Freed<L> {
+    type Branch = L::Branch;
+    type Flow<'a> = L::Flow<'a>;
+    const FROM: [usize; 3] = L::FROM;
+    const TO: [usize; 3] = L::TO;
+    const LEN: usize = L::LEN;
+    const FREE: bool = true;
+
+    fn flow(lag: &Lagrangian, branch: Self::Branch) -> Self::Flow<'_> {
+        L::flow(lag, branch)
+    }
+
+    fn point(flow: &mut Self::Flow<'_>, z: &[f64]) -> Option<Point> {
+        L::point(flow, z)
+    }
+
+    fn scales(z: &[f64], len: f64, h: f64) -> [f64; N] {
+        L::scales(z, len, h)
+    }
 }
 
 /* -- the boundary-value problem ----------------------------------------------------------- */
@@ -58,12 +88,21 @@ pub struct Node<B> {
 }
 
 /// A solved shape: the unknowns, each piece's nodes, and the unknowns' derivative in the outer
-/// columns (`Q × OUTER`, row-major).
+/// columns (`UNKNOWNS × OUTER`, row-major).
 #[derive(Clone, Debug)]
 pub struct Shot<B> {
     pub q: Vec<f64>,
     pub pieces: Vec<Vec<Node<B>>>,
+    /// How long the curve is: as long as asked, or as it was found to be.
+    pub len: f64,
     dq: Vec<f64>,
+}
+
+impl<B> Shot<B> {
+    /// The length's derivative in outer column `c`.
+    pub fn len_in<L: Law<Branch = B>>(&self, c: usize) -> f64 {
+        if L::FREE { self.dq[Q * OUTER + c] } else { f64::from(u8::from(c == L::LEN)) }
+    }
 }
 
 const IDENTITY: [f64; NN] = {
@@ -141,10 +180,15 @@ enum Slot {
 }
 
 fn eval<L: Law>(lag: &Lagrangian, o: &[f64; OUTER], q: &[f64], from: &[L::Branch]) -> Option<Eval<L::Branch>> {
-    let h = o[L::LEN] / SEGMENTS as f64;
-    let scale = o[L::LEN].max(1e-300);
-    let mut out = Eval { r: Vec::with_capacity(Q), w: Vec::with_capacity(Q), jq: vec![0.0; Q * Q],
-                         jo: vec![0.0; Q * OUTER], pieces: Vec::with_capacity(SEGMENTS) };
+    let n = L::UNKNOWNS;
+    let (len, length) = if L::FREE { (q[Q], Slot::Q(Q)) } else { (o[L::LEN], Slot::O(L::LEN)) };
+    if L::FREE && !(len > 0.0) {
+        return None;
+    }
+    let h = len / SEGMENTS as f64;
+    let scale = len.max(1e-300);
+    let mut out = Eval { r: Vec::with_capacity(n), w: Vec::with_capacity(n), jq: vec![0.0; n * n],
+                         jo: vec![0.0; n * OUTER], pieces: Vec::with_capacity(SEGMENTS) };
     for m in 0..SEGMENTS {
         let (z0, at) = start::<L>(q, o, m);
         let piece = integrate::<L>(lag, h * m as f64, &z0, from[m], h, scale)?;
@@ -164,7 +208,7 @@ fn eval<L: Law>(lag: &Lagrangian, o: &[f64; OUTER], q: &[f64], from: &[L::Branch
             out.r.push(end.z[c] - next[c]);
             out.w.push(w[c]);
             let mut put = |s: Slot, v: f64| match s {
-                Slot::Q(i) => out.jq[row * Q + i] += v,
+                Slot::Q(i) => out.jq[row * n + i] += v,
                 Slot::O(i) => out.jo[row * OUTER + i] += v,
             };
             for (cc, &s) in at.iter().enumerate() {
@@ -172,7 +216,20 @@ fn eval<L: Law>(lag: &Lagrangian, o: &[f64; OUTER], q: &[f64], from: &[L::Branch
             }
             put(next_at[c], -1.0);
             // the piece's length is the curve's
-            put(Slot::O(L::LEN), f[c] / SEGMENTS as f64);
+            put(length, f[c] / SEGMENTS as f64);
+        }
+        if last && L::FREE {
+            // `H` runs on unchanged along the flow, so the piece's own length moves it not at all
+            let row = out.r.len();
+            out.r.push(p.h);
+            out.w.push(w[N - 1]);
+            for (cc, &s) in at.iter().enumerate() {
+                let v: f64 = (0..N).map(|c| p.hz[c] * end.phi[c * N + cc]).sum();
+                match s {
+                    Slot::Q(i) => out.jq[row * n + i] += v,
+                    Slot::O(i) => out.jo[row * OUTER + i] += v,
+                }
+            }
         }
         out.pieces.push(piece);
     }
@@ -203,6 +260,7 @@ pub fn settle<L: Law>(
     lag: &Lagrangian, o: &[f64; OUTER], mut q: Vec<f64>, from: &[L::Branch],
     (most, least): (usize, f64),
 ) -> Option<Shot<L::Branch>> {
+    let n = L::UNKNOWNS;
     let mut e = eval::<L>(lag, o, &q, from)?;
     let mut piv = Vec::new();
     for _ in 0..most {
@@ -211,11 +269,11 @@ pub fn settle<L: Law>(
         }
         let m0 = merit(&e);
         let mut a = e.jq.clone();
-        if !crate::linalg::lu_factor(Q, &mut a, &mut piv) {
+        if !crate::linalg::lu_factor(n, &mut a, &mut piv) {
             return None;
         }
         let mut dq: Vec<f64> = e.r.iter().map(|v| -v).collect();
-        crate::linalg::lu_apply(Q, &a, &piv, &mut dq);
+        crate::linalg::lu_apply(n, &a, &piv, &mut dq);
         let from = branches(&e.pieces);
         let mut t = 1.0;
         let mut next = None;
@@ -235,18 +293,19 @@ pub fn settle<L: Law>(
         return None;
     }
     let mut a = e.jq;
-    if !crate::linalg::lu_factor(Q, &mut a, &mut piv) {
+    if !crate::linalg::lu_factor(n, &mut a, &mut piv) {
         return None;
     }
-    let mut dq = vec![0.0; Q * OUTER];
+    let mut dq = vec![0.0; n * OUTER];
     for c in 0..OUTER {
-        let mut col: Vec<f64> = (0..Q).map(|r| -e.jo[r * OUTER + c]).collect();
-        crate::linalg::lu_apply(Q, &a, &piv, &mut col);
+        let mut col: Vec<f64> = (0..n).map(|r| -e.jo[r * OUTER + c]).collect();
+        crate::linalg::lu_apply(n, &a, &piv, &mut col);
         for (r, v) in col.into_iter().enumerate() {
             dq[r * OUTER + c] = v;
         }
     }
-    Some(Shot { q, pieces: e.pieces, dq })
+    let len = if L::FREE { q[Q] } else { o[L::LEN] };
+    Some(Shot { q, pieces: e.pieces, len, dq })
 }
 
 /// From one shape to another's ends along the straight path between their columns, each step
@@ -266,7 +325,7 @@ pub fn walk<L: Law>(
         let f = if done + step >= 1.0 { 1.0 } else { done + step };
         let o: [f64; OUTER] =
             if f == 1.0 { *o1 } else { std::array::from_fn(|c| o0[c] + f * (o1[c] - o0[c])) };
-        let q: Vec<f64> = (0..Q)
+        let q: Vec<f64> = (0..L::UNKNOWNS)
             .map(|r| cur.q[r] + (0..OUTER).map(|c| cur.dq[r * OUTER + c] * (o[c] - at[c])).sum::<f64>())
             .collect();
         match settle::<L>(lag, &o, q, &branches(&cur.pieces), WARM) {
@@ -297,7 +356,7 @@ pub struct At<B> {
 pub fn at<L: Law>(
     lag: &Lagrangian, o: &[f64; OUTER], b: &Shot<L::Branch>, u: f64, deriv: bool,
 ) -> Option<At<L::Branch>> {
-    let len = o[L::LEN];
+    let len = b.len;
     let s = (u * len).clamp(0.0, len);
     let h = len / SEGMENTS as f64;
     let m = ((s / h).floor() as usize).min(SEGMENTS - 1);
@@ -312,7 +371,8 @@ pub fn at<L: Law>(
             let row = &mut dz[i * W..(i + 1) * W];
             row[0] = f[i] * len;
             // `s = uL` moves with the length, and so does where the piece starts
-            row[1 + L::LEN] += f[i] * (u - m as f64 / SEGMENTS as f64);
+            let on = f[i] * (u - m as f64 / SEGMENTS as f64);
+            (0..OUTER).for_each(|c| row[1 + c] += on * b.len_in::<L>(c));
             for (c, &slot) in slots.iter().enumerate() {
                 let w = n.phi[i * N + c];
                 match slot {
@@ -327,34 +387,81 @@ pub fn at<L: Law>(
 
 /* -- the second order --------------------------------------------------------------------- */
 
-/// Points conjugate to the curve's start before its end, its ends held: sign changes
-/// of the determinant of the coordinates over the starting costates along it.  `None` where its end is itself conjugate.
-pub fn conjugate<L: Law>(lag: &Lagrangian, len: f64, b: &Shot<L::Branch>) -> Option<usize> {
+/// Each state along the curve and its sensitivity to the curve's start, at every step and between:
+/// `None` where one cannot be had.
+fn along<L: Law>(
+    lag: &Lagrangian, b: &Shot<L::Branch>, mut each: impl FnMut(&Node<L::Branch>, &[f64; NN]),
+) -> Option<()> {
     let mut start = IDENTITY;
-    let (mut last, mut changes, mut end) = (0.0f64, 0usize, 0.0f64);
     for piece in &b.pieces {
         let mut total = start;
         for w in piece.windows(2) {
             for q in 1..=4 {
                 let n = if q == 4 { w[1] } else {
-                    within::<L>(lag, piece, w[0].s + (w[1].s - w[0].s) * q as f64 / 4.0, len, true)?
+                    within::<L>(lag, piece, w[0].s + (w[1].s - w[0].s) * q as f64 / 4.0, b.len, true)?
                 };
                 total = std::array::from_fn(|ij| {
                     (0..N).map(|k| n.phi[ij / N * N + k] * start[k * N + ij % N]).sum()
                 });
-                let d = turned(&total);
-                if d.abs() > 1e-10 {
-                    if last != 0.0 && d.signum() != last.signum() {
-                        changes += 1;
-                    }
-                    last = d;
-                }
-                end = d;
+                each(&n, &total);
             }
         }
         start = total;
     }
+    Some(())
+}
+
+/// Points conjugate to the curve's start before its end, its ends held: sign changes
+/// of the determinant of the coordinates over the starting costates along it.  `None` where its end is itself conjugate.
+pub fn conjugate<L: Law>(lag: &Lagrangian, b: &Shot<L::Branch>) -> Option<usize> {
+    let (mut last, mut changes, mut end) = (0.0f64, 0usize, 0.0f64);
+    along::<L>(lag, b, |_, total| {
+        let d = turned(total);
+        if d.abs() > 1e-10 {
+            if last != 0.0 && d.signum() != last.signum() {
+                changes += 1;
+            }
+            last = d;
+        }
+        end = d;
+    })?;
     (end.abs() > 1e-10).then_some(changes)
+}
+
+/// The same of a curve in space whose length nothing holds: its neighbours from the start are the
+/// extremals of `H = 0` leaving it in the directions beside its own, by `turns`, the costates that
+/// turn it by one across it either way.  How far off each stands, `F`, is counted by how many of
+/// its directions turn over from one state to the next — the negative eigenvalues of
+/// `F⁻¹F` between them — since on a sphere both come back at once and the determinant keeps its
+/// sign.  `None` where its end is itself conjugate.
+pub fn crossings<L: Law>(
+    lag: &Lagrangian, b: &Shot<L::Branch>, turns: [[f64; 3]; 2],
+) -> Option<usize> {
+    use crate::space::{cross, dot, norm};
+    let (mut last, mut changes, mut end) = (None::<[[f64; 3]; 3]>, 0usize, 0.0f64);
+    along::<L>(lag, b, |n, total| {
+        let mut flow = L::flow(lag, n.branch);
+        let Some(p) = L::point(&mut flow, &n.z) else { return };
+        let t = [p.f[0], p.f[1], p.f[2]];
+        // as each would stand going straight, one across
+        let off = turns.map(|l| std::array::from_fn(|i| {
+            (0..3).map(|j| total[i * N + 3 + j] * l[j]).sum::<f64>() / n.s
+        }));
+        let now: [[f64; 3]; 3] = [off[0], off[1], t];
+        let det = dot(cross(now[0], now[1]), t);
+        end = det.abs() / norm(now[0]).max(norm(now[1])).max(1e-300);
+        if end <= 1e-9 {
+            return;
+        }
+        if let Some([a, b, c]) = last {
+            let whole = dot(cross(a, b), c);
+            let over = det / whole;
+            let trace = (dot(now[0], cross(b, c)) + dot(now[1], cross(c, a)) + dot(t, cross(a, b))) / whole;
+            changes += if over < 0.0 { 1 } else if trace < 1.0 { 2 } else { 0 };
+        }
+        last = Some(now);
+    })?;
+    (end > 1e-8).then_some(changes)
 }
 
 /// The determinant of the state's coordinates over the starting costate, each row and

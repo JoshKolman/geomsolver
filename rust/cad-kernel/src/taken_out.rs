@@ -15,6 +15,7 @@
 //! order, is read off the faces and never chosen. A hole that is a band (a round right round a boss)
 //! has two boundaries, and is cut across between them, at a point where the two faces meet.
 use std::collections::{BTreeMap,BTreeSet};
+use std::sync::Arc;
 
 use super::geom::{around,Curve,Surface,Uv,V};
 use super::query::{Located,Place};
@@ -732,7 +733,9 @@ fn cut_across(fill: &mut Filler,mut rings: Vec<(Vec<Side>,Vec<Option<(EdgeId,Ver
     Err(KernelError::failed("the faces either side of the band they make do not meet over it"))
 }
 
-/// `b` with every net round the faces `gone` run on `by` past each of its edges.
+/// `b` with every net round the faces `gone` run on `by` past each of its edges, and every spline
+/// swept along a line past each of its ends (`swept_on`): the face then ends
+/// within its own surface, as every reading of it and a file's need.
 fn nets_run_on(b: &Brep,gone: &BTreeSet<usize>,by: f64) -> Brep {
     let mut round: BTreeSet<usize> = BTreeSet::new();
     let corners: BTreeSet<VertexId> = gone.iter().flat_map(|&f| b.faces()[f].loops.iter().flatten()).flat_map(|c| b.ends(c)).collect();
@@ -741,6 +744,7 @@ fn nets_run_on(b: &Brep,gone: &BTreeSet<usize>,by: f64) -> Brep {
     }
     let mut ed = b.clone().edit();
     for f in round {
+        if let Some(s) = swept_on(&b.faces()[f].surface,by) { ed.set_face_surface(FaceId::new(f),s); }
         let Surface::BSpline(frame,net) = &b.faces()[f].surface else { continue };
         let mut net = (**net).clone();
         for k in 0..2 { for high in [false,true] {
@@ -754,8 +758,43 @@ fn nets_run_on(b: &Brep,gone: &BTreeSet<usize>,by: f64) -> Brep {
             }).fold(f64::INFINITY,f64::min);
             if rate > 1e-9 { if let Some(x) = net.run_past(k,high,by/rate) { net = x } }
         } }
-        ed.set_face_surface(FaceId::new(f),Surface::BSpline(*frame,std::sync::Arc::new(net)));
+        ed.set_face_surface(FaceId::new(f),Surface::BSpline(*frame,Arc::new(net)));
     }
+    ed.finish()
+}
+
+/// A spline swept along a line, the spline run on `by` past its ends along its tangents
+/// (`BSpline::run_on`), its parameters as they were. None for any other surface, and for a spline
+/// not run on so (a rational or a closed one).
+fn swept_on(s: &Surface,by: f64) -> Option<Surface> {
+    let Surface::Extrusion(f,c) = s else { return None };
+    let Curve::BSpline(b) = &**c else { return None };
+    let on = b.run_on(by);
+    (on.poles.len() > b.poles.len()).then(|| Surface::Extrusion(*f,Arc::new(Curve::BSpline(Arc::new(on)))))
+}
+
+/// `out`, the faces of `given` but those `gone`, each on its own surface again where it stands within
+/// it: one stays run on (`nets_run_on`) only where it is read past an end of what it had.
+fn own_surfaces(given: &Brep,out: Brep,gone: &BTreeSet<usize>,tol: f64) -> Brep {
+    let slack = tol/given.size();
+    let back: Vec<(usize,Surface)> = (0..given.faces().len()).filter(|f| !gone.contains(f)).enumerate().filter_map(|(i,f)| {
+        let own = &given.faces()[f].surface;
+        if *own == out.faces()[i].surface { return None }
+        let domain = match own {
+            Surface::Extrusion(_,c) => [super::geom::curve_domain(c)?,[f64::NEG_INFINITY,f64::INFINITY]],
+            _ => super::geom::domain(own)?,
+        };
+        let at = super::boolean::face_parameters(&out,i);
+        let within = (0..2).all(|k| {
+            let [lo,hi] = domain[k];
+            let over = if (hi-lo).is_finite() { slack*(hi-lo) } else { 0. };
+            at[k][0] >= lo-over && at[k][1] <= hi+over
+        });
+        within.then(|| (i,own.clone()))
+    }).collect();
+    if back.is_empty() { return out }
+    let mut ed = out.edit();
+    for (i,s) in back { ed.set_face_surface(FaceId::new(i),s); }
     ed.finish()
 }
 
@@ -848,7 +887,8 @@ fn finished(given: &Brep,b: &Brep,fill: Filler,sides: Vec<Side>,gone: &BTreeSet<
     out.retain_faces(|f,_| !gone.contains(&f.index()));
     out.compacted();
     out.measure_tolerances();
-    let solid = super::query::certify_shells(super::boolean::rejoined(super::defeature::straightened(out.finish(),tol)));
+    let out = own_surfaces(given,out.finish(),gone,tol);
+    let solid = super::query::certify_shells(super::boolean::rejoined(super::defeature::straightened(out,tol)));
     solid.check(tol)?;
     // what `check` does not read: no face's boundary crossing itself (one run on round its surface past
     // where it began), none left with no area. What a file's own corners stand apart by is the file's

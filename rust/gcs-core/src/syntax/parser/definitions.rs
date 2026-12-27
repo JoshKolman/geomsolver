@@ -37,7 +37,7 @@ impl<'a> P<'a> {
         word_definition_at(&self.t, self.i)
     }
 
-    /// `a horizontal b := a level(up) b` — the head's names, the word and its parameters, and
+    /// `a horizontal b := a level(v) b` — the head's names, the word and its parameters, and
     /// what it stands for after `:=`: one relation, or `{ … }` holding several and the
     /// declarations they need (#103).
     pub(super) fn word_definition(&mut self, fixity: Fixity, next_id: &mut u32) -> Option<WordDef> {
@@ -54,7 +54,7 @@ impl<'a> P<'a> {
         types.push(self.operand_type()?);
         self.i += 1; // `:=`
         if matches!(self.peek(), Some(Tok::Nl) | None) {
-            self.fail("a relation word says what it stands for: `a horizontal b := a level(up) b`");
+            self.fail("a relation word says what it stands for: `a horizontal b := a level(v) b`");
             return None;
         }
         // braces hold several statements; the line, one — read as any statement is, so a set
@@ -94,7 +94,7 @@ impl<'a> P<'a> {
             }
         }
         if body.is_empty() {
-            self.fail("a relation word says what it stands for: `a horizontal b := a level(up) b`");
+            self.fail("a relation word says what it stands for: `a horizontal b := a level(v) b`");
             return None;
         }
         Some(WordDef {

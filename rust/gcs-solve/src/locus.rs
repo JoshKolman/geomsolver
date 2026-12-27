@@ -537,6 +537,26 @@ fn view(flat: &[f64]) -> Option<View<'_>> {
     Some(View { n_outer, n_theta, n_q, traced, w, rows, seeds, preds, rates, init, pose })
 }
 
+/// **The block's equations over intervals** (#1669): what `enclosure::block` proves a stretch of the
+/// curve by, its poses carried from `anchor` as the curve is drawn (`eval_beside`).
+pub(crate) fn enclosed<'a>(flat: &'a [f64], outer: Vec<f64>, anchor: Anchor<'a>)
+    -> Result<crate::enclosure::block::Block<'a>, String> {
+    let v = view(flat).filter(|v| v.n_outer == outer.len()).ok_or("its equations are not read")?;
+    if !v.rates.is_empty() {
+        return Err("it states a rate, and is integrated from its start".into());
+    }
+    let rows = v.rows.iter()
+        .map(|r| (kernel(r), r.1.iter().map(|&c| c as usize).collect(), r.2)).collect();
+    let (q0, n_q) = (v.n_outer, v.n_q);
+    let (mut s, mut at) = (Scratch::new(), outer.clone());
+    let e = crate::enclosure::block::Equations {
+        outer, n_q, traced: v.traced, tapes: v.w.clone(), rows };
+    crate::enclosure::block::Block::new(e, Box::new(move |u, _| {
+        at[0] = u;
+        eval_beside(flat, &at, anchor, &mut s).ok.then(|| s.xv[q0..q0 + n_q].to_vec())
+    }))
+}
+
 /// Where an evaluation is anchored: the parameter value the block's predicates are read at,
 /// and — for a curve of a drawn instance — the pose on the sheet the anchor solve starts from.
 /// `None` for the pose leaves the seeds to start it.
@@ -766,14 +786,22 @@ pub(crate) const PROBE: f64 = 1e-4;
 /// says its own reach.
 pub fn halt(flat: &[f64], outer: &[f64], anchor: Anchor, s: &mut Scratch)
     -> Option<crate::follow::Singular> {
+    halted(flat, outer, anchor, s).map(|(stop, _)| stop)
+}
+
+/// `halt`, with the block's unknowns as they stand where it stops.
+pub(crate) fn halted(flat: &[f64], outer: &[f64], anchor: Anchor, s: &mut Scratch)
+    -> Option<(crate::follow::Singular, Vec<f64>)> {
     use crate::follow::Kind;
     let v = prepare(flat, outer, s)?;
     if !v.rates.is_empty() || cold_start(&v, s, outer, anchor).is_err() {
         return None;
     }
     let at = carry(&v, s, outer, anchor.u, outer[0], MARCH).err()?;
+    let stood = s.xv[v.n_outer..v.n_outer + v.n_q].to_vec();
     refresh(&v, s, at + PROBE * (outer[0] - anchor.u), outer);
-    Some(crate::follow::Singular { at, kind: if newton(&v, s) { Kind::Branch } else { Kind::Limit } })
+    let kind = if newton(&v, s) { Kind::Branch } else { Kind::Limit };
+    Some((crate::follow::Singular { at, kind }, stood))
 }
 
 /// Evaluate the locus at `outer = [u, θ…, values…]`: solve the block, then the implicit function

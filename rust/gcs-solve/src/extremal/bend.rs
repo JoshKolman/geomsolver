@@ -172,6 +172,9 @@ impl ode::Rate for Flow<'_> {
     }
 
     fn rate(&mut self, _s: f64, z: &[f64], out: &mut [f64], jac: Option<&mut [f64]>) -> bool {
+        if !super::asks() {
+            return false;
+        }
         let Some(p) = self.at(&z[..N], jac.is_some()) else { return false };
         out[..N].copy_from_slice(&p.flow());
         let Some(a) = jac else { return true };
@@ -367,8 +370,8 @@ pub fn at(lag: &Lagrangian, e: &Ends, b: &Bent, u: f64, deriv: bool) -> Option<A
 /* -- the second order --------------------------------------------------------------------- */
 
 /// Points conjugate to the strip's start before its end (`six::conjugate`).
-pub fn conjugate(lag: &Lagrangian, e: &Ends, b: &Bent) -> Option<usize> {
-    six::conjugate::<Bend>(lag, e.len, b)
+pub fn conjugate(lag: &Lagrangian, b: &Bent) -> Option<usize> {
+    six::conjugate::<Bend>(lag, b)
 }
 
 /// The energy's Hessian in what the drawing leaves the curve to choose — the directions of its

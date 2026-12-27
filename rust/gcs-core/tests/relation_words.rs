@@ -59,8 +59,8 @@ fn std_horizontal_and_vertical_are_imported_words() {
     assert!(s.contains(&"p horizontal q".to_string()), "{s:?}");
     assert!(s.contains(&"q vertical r".to_string()), "{s:?}");
     // the same statement written in the core's own words reads back in them
-    let e = read(&format!("use std\n{POINTS}  p level(up) q\n}}\n"));
-    assert!(said(&e).contains(&"p level(up) q".to_string()), "{:?}", said(&e));
+    let e = read(&format!("use std\n{POINTS}  p level(v) q\n}}\n"));
+    assert!(said(&e).contains(&"p level(v) q".to_string()), "{:?}", said(&e));
 }
 
 #[test]
@@ -83,11 +83,11 @@ fn a_defined_word_with_a_number_reads_its_argument() {
     let src = format!("\
 use std
 use std.place (horizontal)
-a above(d) b := b distance(d, along: up) a
+a above(d) b := b distance(d, along: v) a
 h := 7
 {POINTS}  p horizontal q
   r above(d: h) q
-  r level(right) q
+  r level(u) q
 }}
 ");
     let e = read(&src);
@@ -111,8 +111,8 @@ fn a_word_parameter_stands_where_a_word_does() {
     let e = read(&format!("\
 use std
 a toward(w) b := a level(w) b
-{POINTS}  p toward(w: up) q
-  q toward(w: right) r
+{POINTS}  p toward(w: v) q
+  q toward(w: u) r
   p distance(13) r
 }}
 "));
@@ -125,7 +125,7 @@ fn a_prefix_word_and_a_word_in_terms_of_another() {
     let e = read("\
 use std
 long(d) l := length(d) l
-a above(d) b := b distance(d, along: up) a
+a above(d) b := b distance(d, along: v) a
 a twice(d) b := a above(d: d * 2) b
 in std.front {
   p := point hint((0, 0))
@@ -145,18 +145,18 @@ in std.front {
 #[test]
 fn a_claim_keeps_its_word() {
     let e = read(&format!("use std\nuse std.place (horizontal)\n{POINTS}  p distance(0, along: v) q\n}}\n")
-        .replace("p distance(0, along: v) q", "p level(up) q\n  claim p horizontal q"));
+        .replace("p distance(0, along: v) q", "p level(v) q\n  claim p horizontal q"));
     assert!(said(&e).contains(&"claim p horizontal q".to_string()), "{:?}", said(&e));
 }
 
 #[test]
 fn the_arguments_are_given_by_label() {
-    let src = |stmt: &str| format!("use std\na above(d) b := b distance(d, along: up) a\n{POINTS}  {stmt}\n}}\n");
+    let src = |stmt: &str| format!("use std\na above(d) b := b distance(d, along: v) a\n{POINTS}  {stmt}\n}}\n");
     refused(&src("r above(e: 5) q"), "E040", "has no parameter `e`", "e");
     refused(&src("r above q"), "E040", "needs `d`", "above");
     refused(&src("r above(5, d: 5) q"), "E004", "by label where it has more than one", "5");
     // a word of two keeps them labelled, so nothing given in order is ambiguous
-    let two = "use std\na offset(dx, dy) b := {\n  b distance(dx, along: right) a\n  b distance(dy, along: up) a\n}\n";
+    let two = "use std\na offset(dx, dy) b := {\n  b distance(dx, along: u) a\n  b distance(dy, along: v) a\n}\n";
     refused(&format!("{two}{POINTS}  r offset(3, 4) q\n}}\n"), "E004", "`offset(dx: 3, …)`", "3");
     refused(&format!("{two}{POINTS}  r offset(3) q\n}}\n"), "E004", "by label", "3");
     // and a word of none takes nothing
@@ -172,11 +172,11 @@ fn a_word_of_one_parameter_takes_it_bare() {
     let src = |stmt: &str| format!("\
 use std
 use std.place (horizontal)
-a above(d) b := b distance(d, along: up) a
+a above(d) b := b distance(d, along: v) a
 a twice(d) b := a above(d * 2) b
 {POINTS}  p horizontal q
   {stmt}
-  r level(right) q
+  r level(u) q
 }}
 ");
     for stmt in ["r above(7) q", "r above(d: 7) q", "r twice(3.5) q"] {
@@ -329,14 +329,14 @@ component Arm(pin: Pin) {
   in pin.end.plane {
     tip := point
     pin.end distance(30mm) tip
-    pin.end level(up) tip
+    pin.end level(v) tip
   }
 }
 component Rod(l: line) {
   in l.p1.plane {
     m := point
     l.p1 distance(5mm) m
-    l.p1 level(up) m
+    l.p1 level(v) m
   }
 }
 pa := {end: o}
@@ -378,7 +378,7 @@ fn in_the_plane_of_a_point_in_space_is_refused() {
 fn an_error_inside_the_expansion_is_said_at_the_word() {
     // the body's relation does not relate a point and a line: said where `above` is written
     refused(
-        "use std\na above(d) b := b distance(d, along: up) a\nin std.front {\n  p := point\n  l := line\n  p above(d: 3) l\n}\n",
+        "use std\na above(d) b := b distance(d, along: v) a\nin std.front {\n  p := point\n  l := line\n  p above(d: 3) l\n}\n",
         "E040",
         "",
         "above",
@@ -438,7 +438,7 @@ in std.front {
   fix((0, -5)) h0
   h1 := point hint((8, -4))
   h := line(h0, h1)
-  h0 level(up) h1
+  h0 level(v) h1
   h0 distance(8) h1
   l1 := line(a, b)
   l2 := line(c, d)
@@ -505,7 +505,7 @@ a both(along) b := {{
 }}
 a level_with(e) b := a both(along: e) b
 a alongside b := a both(along: b) a
-p up_by(d) q := p distance(d, along: up) q
+p up_by(d) q := p distance(d, along: v) q
 p raised(e) q := p up_by(d: e) q
 {LINES}  l1 level_with(e: h) l1
   l2 alongside h
@@ -621,7 +621,7 @@ fn square_to_a_line_up_is_not_square_to_leans_with_it() {
 fn shelf() -> BTreeMap<&'static str, &'static str> {
     let mut m = BTreeMap::new();
     m.insert("lib.words", "\
-a above(d) b := b distance(d, along: up) a
+a above(d) b := b distance(d, along: v) a
 gap := 4
 dims := {w: 6, h: 2}
 component Rung(a: point, b: point, w: Length) {
@@ -689,7 +689,7 @@ w := gap + dims.w + lib.words.dims.h
 "));
     let at = solved_at(&e, &["q"]);
     assert!(near(at[0], [-12.0, 0.0, 4.0]), "{at:?}");
-    let e = ok(&format!("use std\nuse lib.words (Rung)\n{BODY}  r := Rung(q, p, w: 2)\n  q level(right) p\n}}\n"));
+    let e = ok(&format!("use std\nuse lib.words (Rung)\n{BODY}  r := Rung(q, p, w: 2)\n  q level(u) p\n}}\n"));
     let at = solved_at(&e, &["q"]);
     assert!(near(at[0], [0.0, 0.0, 2.0]), "{at:?}");
     // the full path still works with nothing imported, for a component and a value
@@ -757,8 +757,8 @@ fn a_line_read_for_its_angle_is_told_the_relation() {
                  p := point(x: 30mm * cos(th + d.angle), y: 30mm * sin(th))\n}\n\
                  k := trace(Pin(l, th: 0deg).p over th in (0deg, 90deg))\n";
     let placed = "}\ncomponent Pin(o: point, d: line, th: Angle) {\n  p := point hint((30, 0))\n  \
-                  o distance(30mm * cos(th + d.angle), along: right) p\n  \
-                  o distance(30mm * sin(th), along: up) p\n}\n\
+                  o distance(30mm * cos(th + d.angle), along: u) p\n  \
+                  o distance(30mm * sin(th), along: v) p\n}\n\
                   k := trace(Pin(a, l, th: 0deg).p over th in (0deg, 90deg))\n";
     let told = |l: &str| format!("`std.front.u angle(th) {l}`");
     for (rest, code, at, l) in [

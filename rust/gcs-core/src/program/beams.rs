@@ -93,6 +93,8 @@ pub(super) fn beams(
 /// (`model::Over`), so a driving requirement can size it.  An unknown it reads is a length or a
 /// plain number (a tape reads no angle as the drawing holds one) and is seeded.
 fn number(sk: &Sketch, text: &str, p: SectionProp) -> Result<(f64, Option<Over>), (Code, String)> {
+    let text = &crate::own_units::kept(sk, text, p.dim())
+        .map_err(|m| (Code::E103, format!("`{text}`: {m}")))?;
     let parsed = crate::expr::parse_in(text, sk.units)
         .map_err(|m| (Code::E103, format!("`{text}`: {m}")))?;
     let reads = crate::expr::declared_reads(&parsed.body, |_| false, &sk.declared);

@@ -363,7 +363,7 @@ pub(super) fn values(sk: &Sketch, res: &mut Resolver, body: &[&Statement],
                                         n => format!("`{n}`") }));
             continue;
         }
-        res.values.insert(f.i(), (text, span));
+        res.values.insert(f.i(), (crate::expr::unhomed(&text), span));
     }
 }
 
@@ -1001,6 +1001,7 @@ pub(super) fn slide(sk: &mut Sketch, res: &Resolver, l: &Ref) -> Result<usize, S
 /// of the drawing's units, stated so in units, since `text` may be written over an unknown.
 pub(super) fn slid(sk: &Sketch, l: &Ref, text: &str) -> Result<String, String> {
     let length = crate::units::Dim::LENGTH;
+    let text = &crate::own_units::kept(sk, text, length)?;
     let env = std::collections::BTreeMap::new();
     if let Ok(v) = crate::flatten::value_read(text, &env, &sk.declared, sk.units) {
         if !v.dim.fits(length) {

@@ -17,6 +17,7 @@
 //!
 //! A part none of them discards is halved. `SLACK` of the shape's size ends the halving, so a tie
 //! (a point on an axis, every place as near) ends too.
+use crate::util::fmath::Det;
 use super::enclose::{c3,dot3,sub3,Patch,I3};
 use super::geom::V;
 use crate::util::bvh::{Bounds,Bvh};
@@ -118,7 +119,7 @@ fn least<const P: usize>(h: &[[Iv;P];P]) -> f64 {
     let mid = |i: usize,j: usize| 0.5*(h[i][j].lo()+h[i][j].hi());
     let off = |i: usize,j: usize| 0.5*(h[i][j].hi()-h[i][j].lo());
     let (a,b,c) = (mid(0,0),mid(0,1),mid(1,1));
-    let l = 0.5*(a+c)-(0.5*(a-c)).hypot(b);
+    let l = 0.5*(a+c)-(0.5*(a-c)).dhypot(b);
     let wide = (off(0,0)+off(0,1)).max(off(1,1)+off(0,1));
     l-wide-8.*f64::EPSILON*(a.abs()+b.abs()+c.abs())
 }
@@ -146,7 +147,7 @@ fn valley<const P: usize>(e: &I3,d: &[I3;P],bent: &[[I3;P];P]) -> Option<(usize,
         if !(aa.lo() > 0.) { return None }
         let s = bb.lo()-ab.mag()*ab.mag()/aa.lo()*(1.+8.*f64::EPSILON);
         s.is_finite().then_some((j,s.min(0.)))
-    }).max_by(|a,b| (a.1*d[a.0].iter().fold(0.,|m: f64,x| m.max(x.mag())).powi(-2)).total_cmp(&(b.1*d[b.0].iter().fold(0.,|m: f64,x| m.max(x.mag())).powi(-2))))
+    }).max_by(|a,b| (a.1*d[a.0].iter().fold(0.,|m: f64,x| m.max(x.mag())).dpowi(-2)).total_cmp(&(b.1*d[b.0].iter().fold(0.,|m: f64,x| m.max(x.mag())).dpowi(-2))))
 }
 
 /// The ways of a patch at a place, each of length one: its first rate's, across it in the patch, and
@@ -217,7 +218,7 @@ const KEPT: usize = 1 << 13;
 const TREED: usize = 32;
 
 /// How far a box runs in space, corner to corner.
-fn across(at: &I3) -> f64 { at.iter().map(|x| (x.hi()-x.lo()).powi(2)).sum::<f64>().sqrt() }
+fn across(at: &I3) -> f64 { at.iter().map(|x| (x.hi()-x.lo()).dpowi(2)).sum::<f64>().sqrt() }
 
 impl<const P: usize> Tiles<P> {
     /// The pieces alone, of a shape that finds its parts itself (`Shape::near`).
@@ -374,7 +375,7 @@ pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64)
             let l = least(&h).min(0.);
             let bow = if l < 0. { valley(&e,&patch.d,bent) } else { None };
             let taken = |run: [f64;P]| {
-                let round = if l < 0. { (0..P).filter(|&i| half[i] > 0.).map(|i| -0.5*l*(run[i]/half[i]).powi(2)).sum() } else { 0. };
+                let round = if l < 0. { (0..P).filter(|&i| half[i] > 0.).map(|i| -0.5*l*(run[i]/half[i]).dpowi(2)).sum() } else { 0. };
                 bow.map_or(round,|(j,s)| f64::min(round,-0.5*s*run[j]*run[j]))
             };
             // (no foot in the part nearer than its middle, by more than which it cannot fall short)

@@ -80,6 +80,10 @@ fn bound(look: &Lookup<'_>, info: &InstanceInfo, sc: &Scope) -> Option<Bound> {
     let mut key = part.clone();
     for (name, v) in &info.values {
         let _ = write!(key, "\u{1f}{name}={:016x}", v.c.to_bits());
+        // a plain number of another file's unit is another length to what takes it
+        for unit in v.whose().iter().flat_map(|w| w.units()) {
+            let _ = write!(key, "{unit}");
+        }
     }
     Some(Bound { key, part, frame })
 }

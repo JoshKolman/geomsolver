@@ -586,7 +586,12 @@ pub fn lowered(sk: &Sketch, solid: usize) -> Option<Result<Rc<Vec<Piece>>, Refus
             }
             tried.push(next);
         }
-        Err(why)
+        // (none stands: where a face hangs over the end of its edge, that is said, and not what each
+        // construction of it came to)
+        Err(match hung_over(sk, &body, &faces, section) {
+            Some(said) if !why.impossible => said.into(),
+            _ => why,
+        })
     };
     Some(sk.caches.lowering.get_or(solid, key.clone(), || match &sk.caches.incremental {
         Some(cache) => cache.round(sk, solid, key.clone(), build),
@@ -640,6 +645,30 @@ pub fn back_over_said(sk: &Sketch, solid: usize, b: &BackOver) -> String {
         }
         _ => back_over_unnamed(sk, b),
     }
+}
+
+/// **A refused fill whose edge ends where one side stands out over the other**, said so (#422,
+/// `BodyFaces::hangs_over`): the faces in the names the document gives them, the point the edge ends
+/// at, and what the author can do.  `None` where no edge of the region ends so, or it cuts.
+fn hung_over(sk: &Sketch, body: &super::faces::BodyFaces, f: &Faces, section: Section) -> Option<String> {
+    if f.within {
+        return None;
+    }
+    let groups: Vec<Vec<usize>> = f.faces.iter().map(|r| body.faces(r)).collect();
+    let (at, [on, next, own, over]) = f.pairs().iter().find_map(|&[i, j]| {
+        body.runs(&body.edges_between(&groups[i], &groups[j])).iter()
+            .filter(|run| body.convex(run[0]) == Some(false)).find_map(|run| body.run_ends(run).into_iter()
+                .find_map(|(p, _, vid)| Some((p, body.hangs_over(run, vid)?))))
+    })?;
+    let [on, next, own, over] = [on, next, own, over].map(|f| body.said(f));
+    // (carried on, its edge crosses the seam: a ball rolls on over it, and a flat is not built yet)
+    let (what, instead) = match section {
+        Section::Round(_) => ("round", format!("Carry {own} on into the body under it, or keep it")),
+        Section::Flat { .. } => ("chamfer", format!("Keep {own}")),
+    };
+    Some(format!("its edge ends at {}, where {on} goes on smoothly into {next} and {own} stands out over that, \
+        {over} hanging clear of it: the gap between the two closes to nothing there, so the {what} has nothing \
+        to end on, and none is built. {instead} clear of {next}", point_said(at, sk.units)))
 }
 
 /// `back_over_said` off `body`: the seam's two faces, those of the seam edge nearest its point
