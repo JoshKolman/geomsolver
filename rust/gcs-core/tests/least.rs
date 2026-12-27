@@ -1004,7 +1004,7 @@ fn what_stands_on_the_part_is_not_read() {
 /// own bound allows.
 #[test]
 fn a_bound_on_what_stands_on_the_part_holds() {
-    let (sk, _) = solved(&doc("", "\
+    let body = "\
   o := point hint((0, 0))
   fix((0, 0)) o
   q := point hint((12, 1))
@@ -1013,8 +1013,16 @@ fn a_bound_on_what_stands_on_the_part_holds() {
   r := point hint((22, 1))
   q distance(10, along: u) r
   q distance(0, along: v) r
-  o distance(>= 15) r"));
+  o distance(>= 15) r";
+    let (sk, _) = solved(&doc("", body));
     assert!((of(&sk, "L") - 5.0).abs() < 1e-6, "{}", of(&sk, "L"));
+    // no nearer than 15 where no `q` puts it: every row is met, and the bound is what is said
+    let mut sk = drawn(&doc("", &body.replace("(>= 3) q", "(>= 3) q\n  o distance(<= 4) q")));
+    let r = solve(&mut sk, SolveOpts::default());
+    assert!(r.status == gcs_core::solve::BOUND_BROKEN && r.max_residual < 1e-9, "{}", r.message);
+    let d = diagnose(&mut sk, Default::default());
+    assert!(d.conflicts.is_none() && d.bounds_violated.len() == 1);
+    assert_eq!(sk.leasts[0].verdict, Verdict::Lost);
 }
 
 /// **A distance is read as no negative number, whatever its bound states** (#1783): `L` far above
