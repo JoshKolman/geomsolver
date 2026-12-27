@@ -147,7 +147,7 @@ fn valley<const P: usize>(e: &I3,d: &[I3;P],bent: &[[I3;P];P]) -> Option<(usize,
         if !(aa.lo() > 0.) { return None }
         let s = bb.lo()-ab.mag()*ab.mag()/aa.lo()*(1.+8.*f64::EPSILON);
         s.is_finite().then_some((j,s.min(0.)))
-    }).max_by(|a,b| (a.1*d[a.0].iter().fold(0.,|m: f64,x| m.max(x.mag())).powi(-2)).total_cmp(&(b.1*d[b.0].iter().fold(0.,|m: f64,x| m.max(x.mag())).powi(-2))))
+    }).max_by(|a,b| (a.1*d[a.0].iter().fold(0.,|m: f64,x| m.max(x.mag())).dpowi(-2)).total_cmp(&(b.1*d[b.0].iter().fold(0.,|m: f64,x| m.max(x.mag())).dpowi(-2))))
 }
 
 /// The ways of a patch at a place, each of length one: its first rate's, across it in the patch, and
@@ -375,7 +375,7 @@ pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64)
             let l = least(&h).min(0.);
             let bow = if l < 0. { valley(&e,&patch.d,bent) } else { None };
             let taken = |run: [f64;P]| {
-                let round = if l < 0. { (0..P).filter(|&i| half[i] > 0.).map(|i| -0.5*l*(run[i]/half[i]).powi(2)).sum() } else { 0. };
+                let round = if l < 0. { (0..P).filter(|&i| half[i] > 0.).map(|i| -0.5*l*(run[i]/half[i]).dpowi(2)).sum() } else { 0. };
                 bow.map_or(round,|(j,s)| f64::min(round,-0.5*s*run[j]*run[j]))
             };
             // (no foot in the part nearer than its middle, by more than which it cannot fall short)

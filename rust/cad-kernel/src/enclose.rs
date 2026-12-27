@@ -2001,7 +2001,7 @@ pub fn carried_back(carry: &Carry,[a,b]: [f64;2],(s,c): (f64,f64),p: V) -> [[f64
 
 /// How far apart a box and such a one are, zero where they meet.
 pub(crate) fn apart(a: &I3,b: &[[f64;2];3]) -> f64 {
-    (0..3).map(|k| (a[k].lo()-b[k][1]).max(b[k][0]-a[k].hi()).max(0.).powi(2)).sum::<f64>().sqrt()*(1.-1e-12)
+    (0..3).map(|k| (a[k].lo()-b[k][1]).max(b[k][0]-a[k].hi()).max(0.).dpowi(2)).sum::<f64>().sqrt()*(1.-1e-12)
 }
 
 /// A point of the conic `o + a cos θ x + b sin θ y` in `f` over `θ`, and its rate, enclosed (a
