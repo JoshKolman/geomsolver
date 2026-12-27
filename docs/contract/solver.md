@@ -638,6 +638,26 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   plan, systems and numeric fallback on that part alone and writes each frame back, so a drag
   costs the figure, never the document; anything exchanged by point index (guards, flips, branch
   keys) crosses through the part's maps.
+  - **What is worked out from other geometry is reached from it, and comes with it**
+    (`graft::Made`): a curve with its arguments, the panel and the home a laid rail is read off
+    (#645) and the entities its pose is read off, a followed point's (#398) all the drawing moves
+    with it; a traced body, a motion, a surface, an envelope and a meshing with theirs.  It is held
+    only where all of that is, whatever numbers it owns, and what is stated of it moves with any of
+    it.  A bound held all along a curve names the curve (`Constraint::ranged`).
+  - **A part is solved as it is, so everything in it says there what it says in the document**
+    (`Walk::whole`): a followed point keeps what it was lowered to, which any other rebuild leaves
+    for an elaboration to lower again; an unknown keeps what it was declared as, by which a row's
+    text over it is worked out (`v + 0mm`), and stands where the document has it.
+  - **Every number a part may move is paired with the document's own**, a tangency's motion
+    (§6.21) and an unknown only a curve reads too, stands where that one does, and is written
+    back to it.
+  - **A frame ends where its rows, read again there, hold** (`PullPolish::pull_polish`), as a
+    document solve ends (`REFRAMES`), or is not called good: the rows read off the pose
+    (`CKind::reads_pose`, and every row on a laid rail), which a drawing where none can move
+    does not pay for (`drag::moves_what_is_read`), and a contact that ran into the next span of
+    its spline, or off its end, where it is held for the retry.
+  Gate: `tests/dragged_parts.rs`, whose law takes lines out of every document in turn and drags
+  what each leaves (`a_line_taken_out_leaves_a_drawing_that_drags`).
 - A drag made `PlanDrag::on` the document's own `PlanSolver` (`view.plan()`, cached per topology
   and pinned for the gesture) starts with one pass over the residuals
   (`PlanSolver::ensure_solved`) and runs on the document itself; `PlanDrag::new` builds a plan

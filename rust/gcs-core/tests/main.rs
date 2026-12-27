@@ -114,6 +114,7 @@ mod draft;
 mod draft_corners;
 mod drafted_tools;
 mod drag;
+mod dragged_parts;
 mod drawing;
 mod drawn_mesh;
 mod epicyclic;
