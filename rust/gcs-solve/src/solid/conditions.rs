@@ -698,7 +698,12 @@ fn closed_onto(r: &Reading, d: f64) -> Option<Vec<Cond>> {
 /// tighter than the point is far, each as long as the last — are taken in part (`pace`): the steps'
 /// fixed point is the same, and they reach it (Benchy's well, a ball of 0.6 between two rounds of
 /// 1: a centre 0.48 from the point, on offsets of radius 0.4, two points alternated between for
-/// good, and the nearest centre kept was one farther off).
+/// good, and the nearest centre kept was one farther off).  Only the way along the set is taken in
+/// part: the way back onto it is whole, so the steps land on the set as fast at any pace.  Taken in
+/// part as well, at the slowest it left seven eighths of how far each step stood off the set to the
+/// next, and eighty of them ended a hair past the bar: the nearest centre, all but reached, was put
+/// down for one stood on at the start, 0.03 farther (#1771: a ball of 4.25 in a bend of 5, its
+/// centres round an arc of 0.75).
 ///
 /// `under` more than nothing, only whether a point is that near is asked: the steps stop at the
 /// first point they stand on that keeps every condition and is less than `under` from `p`.
@@ -768,7 +773,12 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
             pace = f64::max(0.5 * pace, SLOWEST);
         }
         stride = way;
-        x = if step <= tol || pace == 1.0 { y } else { add(x, scale(way, pace)) };
+        // (in part along the set alone: the way back onto it, to the linearised conditions' point
+        // nearest where the step stands, is taken whole)
+        x = if step <= tol || pace == 1.0 { y } else {
+            let on = project(x, &rows, tol).unwrap_or(x);
+            add(on, scale(sub(y, on), pace))
+        };
         if step <= tol {
             break;
         }

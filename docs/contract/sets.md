@@ -779,7 +779,13 @@ was then read as empty, its distance past every number, so `Run` read every poin
 ball covers. A point stood on that keeps every condition is of the set, and its distance no less
 than the nearest's; and where the conditions read where a step landed have no point in common (a
 chain read through another face a hair inside the body), the step is taken back half way, a few
-times, first. **Where every condition is convex and the steps have not settled in four, each step's
+times, first. **Where the steps swing they are taken in part along the set alone** (#1771): the way
+back onto it, to the linearised conditions' point nearest where the step stands, is taken whole.
+Taken in part too, each step at the slowest left seven eighths of how far the last stood off the set,
+and the search ended a hair past its bar and answered with a centre stood on at its start, 0.03
+farther than the nearest: a ball of 4.25 rolled in a bend of 5, its centres round an arc of 0.75,
+its round refused though built right. `pressed_sheet::a_gussets_foot_is_what_its_ball_leaves` is the
+gate. **Where every condition is convex and the steps have not settled in four, each step's
 inequalities are kept as cuts beside the next's** (`conditions::nearest`, the latest 24): a convex
 condition's linearisation anywhere holds all of its points, so the cuts bound the set from outside,
 and the steps stop swinging across an edge where a surface curved tighter than the point is far

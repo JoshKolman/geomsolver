@@ -154,6 +154,149 @@ fn a_gusset_holds_the_metal_between_its_faces() {
     assert!((bent - PLATE - PI / 2.0 * T * T * 40.0 * 0.06).abs() <= 1e-8 * PLATE, "{bent}");
 }
 
+/// Gauss's points and weights on `[0, 1]`, twelve of them, in `parts` equal parts.
+fn gauss(parts: usize) -> Vec<(f64, f64)> {
+    const HALF: [(f64, f64); 6] = [
+        (0.1252334085114689, 0.2491470458134028), (0.3678314989981802, 0.2334925365383548),
+        (0.5873179542866175, 0.2031674267230659), (0.7699026741943047, 0.1600783285433462),
+        (0.9041172563704749, 0.1069393259953184), (0.9815606342467192, 0.0471753363865118)];
+    let n = parts as f64;
+    (0..parts).flat_map(|i| HALF.iter().flat_map(move |&(x, w)| [-x, x].map(|x|
+        ((i as f64 + 0.5 + 0.5 * x) / n, 0.5 * w / n)))).collect()
+}
+
+/// What the foot's radius `die` adds to a gusset with a sharp foot (`gusset`'s numbers): the metal a
+/// ball of that radius leaves between the rib and the inside of the bend.  Worked without the solids.
+/// About the bend's axis, `d` toward the corner along its bisector, `e` across that and `y` along the
+/// fold, the ball's centre runs `die` off both: off the sheet, two lines and an arc of `r - die`;
+/// off the rib, a line along its sloping face, an arc about its long edge's and a line along its
+/// side.  Every point of the foot is on one ray from the nearest centre, square to that path, so the
+/// foot is the sum over the path of `(1 - rho k.u) rho` along each ray, from `die` out to the
+/// first of the two it meets.  A quarter of it, four times over.
+fn foot(deep: f64, wide: f64, punch: f64, lean: f64, angle: f64, r: f64, die: f64) -> f64 {
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let unit = |a: [f64; 3]| a.map(|x| x / dot(a, a).sqrt());
+    let (half, lean, edge) = (angle.to_radians() / 2.0, lean.to_radians(), punch + T);
+    let ((sh, ch), (sl, cl)) = (half.sin_cos(), lean.sin_cos());
+    let flat = wide / 2.0 - edge * (PI / 4.0 - lean / 2.0).tan();
+    let top = r / ch - deep;
+    let (mid, q, g) = (top + edge, r - die, edge + die);
+    // the centre's path off the sheet at `s` along it from the bisector: where, which way, its bend
+    let along = |s: f64| if s <= q * half {
+        let (sa, ca) = (s / q).sin_cos();
+        ([q * ca, q * sa], [-sa, ca], [-ca / q, -sa / q])
+    } else {
+        let t = s - q * half;
+        ([q * ch - t * sh, q * sh + t * ch], [-sh, ch], [0.0; 2])
+    };
+    // and off the rib, how far out it is at `d`, with its first two derivatives
+    let turn = mid - g * sl;
+    let out = |d: f64| if d >= turn {
+        (flat + g * cl + (d - turn) * sl / cl, sl / cl, 0.0)
+    } else {
+        let f = mid - d;
+        let w = (g * g - f * f).sqrt();
+        (flat + w, f / w, -1.0 / w - f * f / w.powi(3))
+    };
+    // how far a ray from `c` along `u` goes to the sheet, and to the rib
+    let sheet = |c: [f64; 3], u: [f64; 3]| {
+        let mut best = f64::INFINITY;
+        let (a, b) = (u[0] * u[0] + u[1] * u[1], c[0] * u[0] + c[1] * u[1]);
+        let t = (-b + (b * b - a * (c[0] * c[0] + c[1] * c[1] - r * r)).max(0.0).sqrt()) / a;
+        let (d, e) = (c[0] + t * u[0], c[1] + t * u[1]);
+        if e.abs() * ch <= d * sh + 1e-14 { best = t; }
+        for s in [1.0, -1.0] {
+            let v = ch * u[0] + s * sh * u[1];
+            let t = (r - ch * c[0] - s * sh * c[1]) / v;
+            let past = -sh * (c[0] + t * u[0]) + s * ch * (c[1] + t * u[1]);
+            if v > 0.0 && past >= -1e-14 { best = best.min(t); }
+        }
+        best
+    };
+    let rib = |c: [f64; 3], u: [f64; 3]| {
+        let mut best = f64::INFINITY;
+        let v = -sl * u[0] + cl * u[2];
+        let t = (edge + sl * (c[0] - mid) - cl * (c[2] - flat)) / v;
+        if v < 0.0 && t > 0.0 && cl * (c[0] + t * u[0] - mid) + sl * (c[2] + t * u[2] - flat) >= 0.0 {
+            best = t;
+        }
+        let t = (top - c[0]) / u[0];
+        if u[0] > 0.0 && t > 0.0 && (c[2] + t * u[2]).abs() <= flat { best = best.min(t); }
+        for s in [1.0, -1.0] {
+            let (d, y) = (c[0] - mid, s * c[2] - flat);
+            let (a, b, k) = (u[0] * u[0] + u[2] * u[2], d * u[0] + s * y * u[2], d * d + y * y - edge * edge);
+            if b >= 0.0 || b * b < a * k { continue; }
+            let t = (-b - (b * b - a * k).sqrt()) / a;
+            let (d, y) = (d + t * u[0], y + s * t * u[2]);
+            if d * cl + y * sl <= 1e-13 && y >= -1e-13 { best = best.min(t); }
+        }
+        best
+    };
+    let across = |c: [f64; 3], k: [f64; 3], ns: [f64; 3]| {
+        let nr = if c[0] >= turn { [sl, 0.0, -cl] } else if c[2] <= flat { [1.0, 0.0, 0.0] } else {
+            unit([mid - c[0], 0.0, flat - c[2]])
+        };
+        let w = dot(ns, nr).acos();
+        let on = unit(std::array::from_fn(|i| nr[i] - dot(ns, nr) * ns[i]));
+        let ray = |x: f64| -> [f64; 3] { std::array::from_fn(|i| x.cos() * ns[i] + x.sin() * on[i]) };
+        // where the ray to the sheet and the one to the rib are as long
+        let (mut lo, mut hi) = (0.0, w);
+        for _ in 0..60 {
+            let m = (lo + hi) / 2.0;
+            if sheet(c, ray(m)) < rib(c, ray(m)) { lo = m } else { hi = m }
+        }
+        let sum = |a: f64, b: f64, reach: &dyn Fn([f64; 3], [f64; 3]) -> f64| gauss(6).iter().map(|&(x, g)| {
+            let u = ray(a + (b - a) * x);
+            let t = reach(c, u);
+            g * (b - a) * ((t * t - die * die) / 2.0 - dot(k, u) * (t.powi(3) - die.powi(3)) / 3.0)
+        }).sum::<f64>();
+        sum(0.0, lo, &sheet) + sum(lo, w, &rib)
+    };
+    // the path in parts, each smooth: round the bend, along the flange, and where the rib's side
+    // gives way to its long edge's round; then half the sloping face
+    let end = q * half + (q * ch - (top - die)) / sh;
+    let mut parts = vec![0.0, q * half, end];
+    if q * ch > turn { parts.push(q * half + (q * ch - turn) / sh); } else if q > turn { parts.push(q * (turn / q).acos()); }
+    parts.sort_by(f64::total_cmp);
+    let mut sum = 0.0;
+    for ab in parts.windows(2) {
+        for (w, g) in gauss(12) {
+            // (the path turns to run along the sloping face at `end`, its rate there past bound)
+            let s = ab[1] - (ab[1] - ab[0]) * w * w;
+            let (p, t, k) = along(s);
+            let (y, y1, y2) = out(p[0]);
+            let (v, a) = ([t[0], t[1], y1 * t[0]], [k[0], k[1], y2 * t[0] * t[0] + y1 * k[0]]);
+            let n = dot(v, v);
+            let bend: [f64; 3] = std::array::from_fn(|i| (a[i] - dot(a, v) / n * v[i]) / n);
+            let ns = if s <= q * half { [-k[0] * q, -k[1] * q, 0.0] } else { [ch, sh, 0.0] };
+            sum += g * 2.0 * w * (ab[1] - ab[0]) * n.sqrt() * across([p[0], p[1], y], bend, ns);
+        }
+    }
+    let p = along(end).0;
+    4.0 * (sum + flat * across([p[0], p[1], flat / 2.0], [0.0; 3], [ch, sh, 0.0]))
+}
+
+/// A gusset's foot fills what its ball leaves (`foot`), up to a ball nearly as wide as the bend
+/// (#1771: its centre round an arc of 0.75, the field's search for the nearest centre gave up a hair
+/// short of it and read a nearer one's metal as none), its sides upright or leaning.
+#[test]
+fn a_gussets_foot_is_what_its_ball_leaves() {
+    for (angle, r, deep, wide, lean, die) in [
+        (90.0, 3.0, 8.0, 8.0, 0.0, 2.0), (90.0, 3.0, 8.0, 8.0, 15.0, 2.0),
+        (120.0, 5.0, 10.0, 10.0, 0.0, 4.0), (120.0, 5.0, 10.0, 10.0, 0.0, 4.25),
+        (120.0, 5.0, 10.0, 10.0, 0.0, 4.5),
+    ] {
+        let at = |die: f64| volume(&with(GUSSET, &[
+            ("angle: 90deg, r: 3mm", &format!("angle: {angle}deg, r: {r}mm")),
+            ("depth: 8mm, width: 8mm, punch: 1mm, die: 1mm",
+             &format!("depth: {deep}mm, width: {wide}mm, punch: 1mm, die: {die}mm, side: {lean}deg"))]),
+            "rib.body");
+        let foot = |die: f64| foot(deep, wide, 1.0, lean, angle, r, die);
+        let (got, want) = (at(die) - at(0.5), foot(die) - foot(0.5));
+        assert!((got - want).abs() <= 1e-5 * want, "{angle} {r} {lean} {die}: {got} {want}");
+    }
+}
+
 /// What a gusset cannot be is refuted in its own numbers: too narrow to keep a flat between its
 /// rounds, too shallow to clear the bend's, with no round at its foot or one the bend is tighter
 /// than; and one that runs past the end of a flange, off the side of the sheet by its foot alone, or
