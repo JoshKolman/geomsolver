@@ -56,7 +56,8 @@ corpus.
 `taken_out::a_concave_round_and_a_boss_foots_come_out`,
 `taken_out::a_round_between_two_pipes_comes_out`, `taken_out::a_nets_round_comes_out`,
 `taken_out::what_does_not_close_is_refused`,
-`taken_out::a_round_with_something_standing_over_it_is_refused`.
+`taken_out::a_round_with_something_standing_over_it_is_refused`,
+`taken_out::a_recipes_body_takes_its_rounds_out_of_its_written_terms`.
 
 A round is tangent to the faces it lies between, so an arrangement (`defeature::deleted`) meets each
 of those, run on, with the round along a touch, which no meeting reads well. `taken_out::taken_out`
@@ -68,6 +69,10 @@ face sooner does not close; a spoke is met going through a face before one touch
 tangent along their edge are followed where their normals stand level, their points saying nothing of
 where they touch. A hole that is a band is cut across, and a net round it is run on tangentially
 past its edges (`Net::run_past`; a rational one by its homogeneous poles).
+
+A recipe's body takes rounds out of itself (`recipe::Body::taken_out`): each named by a point well
+inside it, found in the body its written terms make, and taken out of that before what reads its
+faces is applied.
 
 **It gives the solid asked for or refuses by name**: beside `Brep::check`, refused are a face's
 boundary that crosses itself (`sound`), a face left no area, faces run on that are the

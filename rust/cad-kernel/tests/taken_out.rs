@@ -123,3 +123,23 @@ fn a_round_with_something_standing_over_it_is_refused() {
     let e = taken_out(&b, &gone, tol).unwrap_err();
     assert!(e.msg.contains("partly in the solid"), "{e}");
 }
+
+/// A recipe's body takes the rounds a point of each names out of what its written terms make, before
+/// what reads its faces is applied, and by the same names; a point on no face is refused.
+#[test]
+fn a_recipes_body_takes_its_rounds_out_of_its_written_terms() {
+    use cad_kernel::recipe::{node, Body, Node};
+    use std::collections::BTreeMap;
+    let b = block([0.; 3], [20., 14., 10.]).unwrap();
+    let round = straight(|p| p[1] < 1e-9 && p[2] > 10. - 1e-9, 2.)(&b, tolerance(b.size()));
+    let gone = (0..round.faces().len()).find(|&f| matches!(round.faces()[f].surface, Surface::Cylinder(..))).unwrap();
+    let on = cad_kernel::query::face_points(&round, &[gone]).unwrap()[0].unwrap();
+    // a bar across the corner given back, cut once it is
+    let bar = block([-1., -1., 9.], [21., 1., 11.]).unwrap();
+    let built = BTreeMap::from([(1, round.clone()), (2, bar)]);
+    let of = |taken_out: Vec<V>, cut_late: Vec<i64>| node(&Node::Body(Body { stock: 1, taken_out, cut_late, ..Default::default() }), &built);
+    assert!((volume(&of(vec![], vec![]).unwrap()) - volume(&round)).abs() < 1e-9);
+    assert!((volume(&of(vec![on], vec![]).unwrap()) - 2800.).abs() < 1e-7);
+    assert!((volume(&of(vec![on], vec![2]).unwrap()) - 2780.).abs() < 1e-7);
+    assert!(of(vec![[10., 0., 10.]], vec![]).unwrap_err().msg.contains("no face through"));
+}

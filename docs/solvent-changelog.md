@@ -4,6 +4,16 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.394] Rounds are taken off: `walls sharp rounds`** (#993). A word of `std.rounds`. The body the
+faces are of, without the rounds listed: the walls either side of each run on until they meet, so the
+corner a round took off its edge is given back and what it filled of a foot is taken away. A body a
+file gives has its round laid at another radius by the two statements it takes, `walls sharp blend`
+and `tip.side round(r: 14mm) tip.nose` over `tip := solid(part)`. What each word means is a set
+written in Solvent, and an exact build is made of it for as many rounds as are taken off one body. A
+wall whose surface stops where its round began, as a file's spline does, is run on along its tangent,
+and that is said every time (N081). A round that goes on into a face not listed, one whose walls do
+not meet, and a second term reading the same faces are refused by name.
+
 **[0.384] A circle may be closed out of arcs in a component.** Drawn as arcs that close on
 themselves, or as arcs between points held on a circle, it was refused inside a component (E109,
 naming some other statement), and drawn at the top level: the last arc's ends say what the others do.

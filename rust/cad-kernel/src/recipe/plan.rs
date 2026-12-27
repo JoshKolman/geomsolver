@@ -304,7 +304,7 @@ impl<'r> Plan<'r> {
             match &n.node {
                 Node::Body(b) => {
                     // a body whose late terms read its faces is asked whole by every reader
-                    let whole = whole || !b.on_late.is_empty() || !b.cut_late.is_empty();
+                    let whole = whole || !b.is_written();
                     asked.insert(n.id,whole);
                     ask(&mut asked,b.stock,whole);
                     for &x in &b.on { ask(&mut asked,x,whole) }
@@ -417,7 +417,7 @@ impl<'r> Plan<'r> {
     fn body(&mut self,id: i64,b: &'r Body,request: &Request) -> Result<Brep,Refusal> {
         // the writer's rules first, where they read the body: its stock and the cuts they take
         let brought = match (self.mode,self.rules) {
-            (Mode::Planned,Some(rules)) if b.on.is_empty() && b.on_late.is_empty() && b.cut_late.is_empty() =>
+            (Mode::Planned,Some(rules)) if b.on.is_empty() && b.is_written() =>
                 rules.body(id,b).transpose().map_err(|e| self.refusal(id,Why::Kernel(e)))?,
             _ => None,
         };

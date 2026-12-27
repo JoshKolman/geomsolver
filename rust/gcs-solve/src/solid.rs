@@ -46,6 +46,7 @@ pub mod bounded;
 pub mod grown;
 pub mod joined;
 pub mod shelled;
+pub mod unrounded;
 pub mod canal;
 pub mod distributed;
 pub mod paced;
