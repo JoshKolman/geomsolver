@@ -967,7 +967,8 @@ break within their step.
 **Gate:** `sharp_sections::a_prism_over_a_sharp_conic_is_measured_right`,
 `sharp_sections::a_ring_of_a_sharp_conic_is_measured_right`,
 `sharp_sections::a_net_sharp_between_its_knots_is_measured_right`,
-`sharp_sections::a_sheet_off_a_sharp_net_is_measured_right`; a bull-nose mill's ramp, whose side is such a
+`sharp_sections::a_sheet_off_a_sharp_net_is_measured_right`,
+`swept_folds::thread::a_solved_walls_noise_is_not_cut_for`; a bull-nose mill's ramp, whose side is such a
 face, `raster_moves::a_bull_nose_mills_shallow_ramp_is_measured_right`,
 `raster_moves::a_ramp_turning_a_corner_in_plan_is_cut_right`.
 
@@ -989,7 +990,10 @@ prism 20 tall over a conic of weight 1,000 was measured 30% off, one of weight 3
     is given (the rule, where its extension agrees, else each half's) would itself miss the way: an arc of 170° in one
     span is read whole.
   - What is left is halved while the rule and its 21-point Kronrod extension part by more than 1e-13 of
-    `∫|g|` (`props::sharp_cuts`).
+    `∫|g|` (`props::sharp_cuts`), or by more than the surface's own noise where that is more
+    (`props::noise`): the middle one of the second differences of `g` about the rule's ten nodes, 1e-8 of the
+    piece apart. A swept thread's walls, whose points are solved for, read to 1e-12 to 4e-11, however
+    short the piece: one was cut at 9,431 places for it, and every reading of `G` took them all.
   - A turned face's cuts are its section's own: its `g` at any turn is a combination of five turns'. Any
     other face is probed along five lines across it.
 - **A rational net is cut where its spans hide a sharp turn** (`props::cut_where_sharp`, #1770), once a net and

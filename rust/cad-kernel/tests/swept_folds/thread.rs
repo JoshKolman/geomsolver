@@ -5,8 +5,11 @@ mod worm;
 
 use cad_kernel::{geom,props,step,step_read,swept::strips,topo::Brep};
 use std::f64::consts::{FRAC_PI_2,TAU};
+use std::sync::{Arc,atomic::{AtomicUsize,Ordering}};
 use std::time::Instant;
 use worm::Worm;
+
+type V = [f64;3];
 
 fn fitted(w: &Worm,roll: [f64;2],spacing: f64) -> Brep {
     let tool = w.tool().unwrap();
@@ -179,6 +182,49 @@ fn a_walls_box_holds_it_and_little_more() {
         if is > 3.*its { loose.push((i,is,its)) }
     }
     assert!(loose.is_empty(),"sheets boxed past three times their size: {loose:?}");
+}
+
+/// A wall, and how many times its rates are read.
+#[derive(Clone,Debug)]
+struct Counted { of: geom::DefinedSurface,reads: Arc<AtomicUsize> }
+
+impl PartialEq for Counted { fn eq(&self,other: &Counted) -> bool { self.of == other.of } }
+
+impl geom::SurfaceDefinition for Counted {
+    fn kind(&self) -> &'static str { self.of.kind() }
+    fn d1(&self,uv: [f64;2]) -> (V,V,V) { self.reads.fetch_add(1,Ordering::Relaxed); self.of.d1(uv) }
+    fn enclose(&self,over: [[f64;2];2]) -> cad_kernel::enclose::Patch<2> { self.of.enclose(over) }
+    fn domain(&self) -> [[f64;2];2] { self.of.domain() }
+    fn periods(&self) -> [Option<f64>;2] { self.of.periods() }
+    fn breaks(&self,k: usize,span: [f64;2]) -> Vec<f64> { self.of.breaks(k,span) }
+    fn bounds(&self,range: [[f64;2];2]) -> geom::Box3 { self.of.bounds(range) }
+    fn feature(&self) -> f64 { self.of.feature() }
+    fn reach(&self) -> f64 { self.of.reach() }
+    fn newton(&self,p: V,hint: [f64;2]) -> [f64;2] { self.of.newton(p,hint) }
+    fn inverse(&self,p: V) -> [f64;2] { self.of.inverse(p) }
+    fn moved(&self,_: &geom::Rigid) -> geom::DefinedSurface { unreachable!("not moved") }
+    fn reflected(&self,_: &geom::Frame,_: &geom::Rigid) -> Result<(geom::Surface,bool),cad_kernel::KernelError> { unreachable!("not reflected") }
+}
+
+/// **A wall is not cut for the noise of its own points** (`props::noise`): the thread's walls are solved
+/// for, and read to 1e-11, not to rounding. Cut wherever two rules parted by more than 1e-13, their areas
+/// took many times the readings, and a thread's volume an hour.
+#[test]
+fn a_solved_walls_noise_is_not_cut_for() {
+    let w = Worm::default();
+    let tool = w.tool().unwrap();
+    let (sheets,_) = strips::candidate_sheets(&tool,&w.motion(),[0.2,0.9],geom::tolerance(tool.size())).unwrap();
+    // (the smallest of them, the last laid: two took over 7,000,000 readings each)
+    for b in sheets.iter().rev().take(7) {
+        let f = &b.faces()[0];
+        let geom::Surface::Defined(frame,d) = &f.surface else { panic!("{}",f.surface.kind()) };
+        assert!(d.of::<cad_kernel::family::Sheet>().is_some());
+        let reads = Arc::new(AtomicUsize::new(0));
+        let counted = geom::DefinedSurface::new(Counted {of:d.clone(),reads:reads.clone()});
+        let area = props::area(b,&cad_kernel::Face {surface:geom::Surface::Defined(*frame,counted),..f.clone()});
+        let reads = reads.load(Ordering::Relaxed);
+        assert!(area > 0. && reads < 1_000_000,"an area of {area} read {reads} times");
+    }
 }
 
 /// **The strip road closes the thread turned over a roll** (#1121): every face an exact sheet and
