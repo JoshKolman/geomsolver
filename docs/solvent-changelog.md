@@ -4,6 +4,12 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.394] Swept shapes certified** (#1738). A claim between solids at the drawn pose is certified also
+where one is what a tool sweeps, turned about one axis, slid along one or screwed, or is cut by it. A
+sweep on any other motion, or of a tool that is not itself read, says so after `not certified:`. A
+claim over a motion, `claim … over t in (a, b)`, is sampled as it was. No verdict and no spelling
+changes.
+
 **[0.392] What a call written in place gives stands still** (#1728). In `some s: p in Station(fold,
 wide: 20mm - 5mm * s, s: s).sec at s` the `s` of `wide:` was read once, where the document's own `s`
 stands, so the taper was not built and nothing said so; so was a line the parameter moves. Both are
