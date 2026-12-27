@@ -237,6 +237,9 @@ fn all_constraints(seed: u32) -> Sketch {
         Constraint::new(CKind::EqualRadius, vec![e(ce1), e(ae)]),
         Constraint::tangent_line_circle(&sk, le1, ce1, None),
         Constraint::tangent_line_circle(&sk, le1, ce1, Some(-1)),
+        // no side named: a circle on either side
+        Constraint::new(CKind::TangentLineCircle, vec![e(le1), e(ce1), Arg::Str(String::new())]),
+        Constraint::new(CKind::TangentLineCircle, vec![e(le2), e(ce1), Arg::Str(String::new())]),
         Constraint::new(CKind::TangentCircleCircle, vec![e(ce1), e(ce2), Arg::Bool(true)]),
         Constraint::new(CKind::TangentCircleCircle, vec![e(ce1), e(ce2), Arg::Bool(false)]),
         Constraint::new(CKind::TangentArcLine, vec![e(ae), e(le1), Arg::Str("start".into())]),
@@ -287,6 +290,11 @@ fn all_constraints(seed: u32) -> Sketch {
         Constraint::new(CKind::PointAlongLine, vec![e(pe), e(le1), Arg::Num(0.3)]),
         Constraint::new(CKind::PointAlongLine, vec![e(qe), e(le2), Arg::Num(1.4)]),
         Constraint::new(CKind::PointAlongArc, vec![e(pe), e(ae), Arg::Num(0.4)]),
+        // the inner control points of an arc, next to each of its ends, and of a line beside one (0.379)
+        Constraint::new(CKind::ArcPole, vec![e(pe), e(ae), e(EntRef::point(as_))]),
+        Constraint::new(CKind::ArcPole, vec![e(qe), e(ae), e(EntRef::point(sk.arcs[ae.i()].end as usize))]),
+        Constraint::new(CKind::LinePole, vec![e(pe), e(le1), e(EntRef::point(sk.lines[le1.i()].p1 as usize)), e(ka)]),
+        Constraint::new(CKind::LinePole, vec![e(qe), e(le1), e(EntRef::point(sk.lines[le1.i()].p2 as usize)), e(ae)]),
         Constraint::new(CKind::PointAlongLine3, vec![e(qe), e(me1), Arg::Num(0.6)]),
         Constraint::new(CKind::PointAlongLine3, vec![e(s3), e(me2), Arg::Num(-0.2)]),
         Constraint::new(CKind::PointAlongArc3, vec![e(qe), e(ka), Arg::Num(0.7)]),
@@ -300,6 +308,7 @@ fn all_constraints(seed: u32) -> Sketch {
         // and touching one at no point named, its ends anywhere: in the round's plane, a radius
         // off its centre, either side
         Constraint::new(CKind::TangentLineCircle3, vec![e(me1), e(ka), Arg::Str("left".into())]),
+        Constraint::new(CKind::TangentLineCircle3, vec![e(me1), e(ka), Arg::Str(String::new())]),
         Constraint::new(
             CKind::TangentLineCircle3,
             vec![e(me2), e(EntRef::circle(kb)), Arg::Str("right".into())],
@@ -516,6 +525,53 @@ fn every_constraint_jacobian_agrees_with_finite_differences() {
             assert!(err.is_finite());
         }
     }
+}
+
+/// **A second derivative reads the same in either order** (§9.13, #74): what a `least` takes the
+/// curvature of its rows from is differences of these Jacobians, so each kernel's are symmetric to
+/// the agreement `least` asks — and one that is not is refused there by name.
+#[test]
+fn every_kernels_second_order_reads_the_same_either_way() {
+    let mut worst: Vec<(f64, &str)> = Vec::new();
+    for seed in 0..5 {
+        let sk = all_constraints(seed);
+        let mut rng = gcs_core::rng::Rng::new(seed + 740);
+        let h = 1e-6 * sk.extent().max(1.0);
+        for c in &sk.constraints {
+            let v = c.local_values(&sk);
+            let (m, n) = (c.n_residuals(), v.len());
+            let l: Vec<f64> = (0..m).map(|_| rng.uniform(-1.0, 1.0)).collect();
+            let pull = |w: &[f64]| -> Vec<f64> {
+                let j = c.jacobian(&sk, w);
+                (0..n).map(|k| (0..m).map(|r| l[r] * j[r * n + k]).sum()).collect()
+            };
+            let differed = |h: f64| {
+                let mut out = gcs_core::linalg::Mat::zeros(n, n);
+                for k in 0..n {
+                    let (mut a, mut b) = (v.clone(), v.clone());
+                    a[k] += h;
+                    b[k] -= h;
+                    let (a, b) = (pull(&a), pull(&b));
+                    (0..n).for_each(|i| out.set(i, k, (a[i] - b[i]) / (2.0 * h)));
+                }
+                out
+            };
+            // a central difference is out by h², which a spline read next to its end shows as an
+            // asymmetry of its own: two steps, extrapolated to none, take that term out and leave
+            // one that is the kernel's
+            let (whole, mut second) = (differed(h), differed(0.5 * h));
+            for (s, w) in second.data.iter_mut().zip(&whole.data) {
+                *s = (4.0 * *s - w) / 3.0;
+            }
+            let most = gcs_core::linalg::absmax(&second.data);
+            let apart = (0..n).flat_map(|i| (0..i).map(move |k| (i, k)))
+                .map(|(i, k)| (second.at(i, k) - second.at(k, i)).abs()).fold(0.0, f64::max);
+            if apart > 1e-4 * most.max(1e-7) {
+                worst.push((apart / most, c.type_name()));
+            }
+        }
+    }
+    assert!(worst.is_empty(), "{worst:?}");
 }
 
 #[test]

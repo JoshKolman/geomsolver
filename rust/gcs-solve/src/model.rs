@@ -213,7 +213,7 @@ pub struct Sketch {
     pub constraints: Vec<Constraint>,
     /// Recorded root choices (Stage 5), persisted with the document.
     pub branches: BTreeMap<String, i32>,
-    /// **The root choices the document states** (§9.6, #157): each `ccw`/`cw`, one record of one
+    /// **The root choices the document states** (§9.6, #157): each `ccw`, one record of one
     /// triangle as `branches` keeps it (`decompose::branch_record`), and kept apart from it —
     /// `branches` is also the plan's cache, where a replay writes the orientation its seeds had.
     /// A document solve holds the drawing to these (`solve::orientations_hold`), steering a point
@@ -284,6 +284,9 @@ pub struct Sketch {
     /// Each free curve's energy as `settle_variational` last read it: its statements, pegs and
     /// whether its length is free.  Derived state, never saved.
     pub variational: Vec<crate::variational::Energy>,
+    /// What each `least` statement came to and the rows it holds the drawing by (§9.13, #74):
+    /// read where the drawing stands (`least::settle`, `least::read`), and no document state.
+    pub leasts: Vec<crate::least::Settled>,
     /// Physical dimensions inferred by expression evaluation, in user units (angles in degrees).
     pub free_dimensions: BTreeMap<String, crate::units::Dim>,
     /// The unknowns the source declared, by name — an input nothing binds (`param beta:
@@ -350,6 +353,10 @@ pub struct Sketch {
     /// What is shown whatever its kind (#678): a plane chosen to draw on, a row chosen from the
     /// outline.
     pub shown_anyway: std::collections::BTreeSet<EntRef>,
+    /// **What of the face families' stations is drawn** (#243): a station is written in place and
+    /// is not drawn (`stations`), as what a closed part makes is not, until the front end opens it
+    /// or shows a row of it.  Empty wherever no front end says so.  View state, as `hidden` is.
+    pub opened: std::collections::BTreeSet<EntRef>,
     /// **An assembly shown on its parts** (#679): what its parts draw to make their objects is
     /// hidden, and its datums are drawn the size of its objects rather than of the workspace
     /// (`overview::panes`).  View state, as `kinds` is.
@@ -459,6 +466,7 @@ impl Sketch {
             reversed: self.reversed.clone(),
             rounds: self.rounds.clone(),
             variational: self.variational.clone(),
+            leasts: self.leasts.clone(),
             free_dimensions: self.free_dimensions.clone(),
             declared: self.declared.clone(),
             parameters: self.parameters.clone(),
@@ -473,6 +481,7 @@ impl Sketch {
             hidden: self.hidden.clone(),
             kinds: self.kinds.clone(),
             shown_anyway: self.shown_anyway.clone(),
+            opened: self.opened.clone(),
             on_parts: self.on_parts.clone(),
             cut: self.cut.clone(),
             distributed: self.distributed.clone(),
@@ -594,6 +603,6 @@ crate::record!(Sketch { roles, params, points, lines, circles, axes, zero, arcs,
     solid_claims, solid_bearings, on_faces, plane_names, curve_defs, turns, mirrors, rigid, constraints, branches,
     orientations, placements, free_vars, ties, held, rates, carried, spline_traced, walked_back, reversed,
     rounds, variational, free_dimensions, declared, parameters, materials, beams, scenarios, measured, panels,
-    hidden, kinds, shown_anyway, on_parts, cut, distributed, units, style_epoch, shape_epoch, next_cid,
+    hidden, kinds, shown_anyway, opened, on_parts, cut, distributed, units, style_epoch, shape_epoch, next_cid,
     meshed_at;
-    caches, presentation, meshed, field_surfaces, field_meshing, standing });
+    caches, leasts, presentation, meshed, field_surfaces, field_meshing, standing });

@@ -82,10 +82,10 @@ fn resolve_dotted(segs: &[&str], span: Span, sc: &Scope, look: Lookup)
     look.find(&r, sc).ok_or_else(|| look.missing(&r, sc))
 }
 
-/// Which copy an index written `text` picks: a whole number, read in the scope.
+/// Which copy an index written `text` picks: a whole number with no unit, read in the scope.
 fn index(text: &str, sc: &Scope, units: Units) -> Option<usize> {
-    match value_of(text, &*sc.vals, units) {
-        Ok(v) if v.is_finite() && v >= 0.0 && v.round() == v => Some(v as usize),
+    match super::values::value_dim(text, &*sc.vals, units) {
+        Ok((v, dim)) if dim.is_scalar() && v.is_finite() && v >= 0.0 && v.round() == v => Some(v as usize),
         _ => None,
     }
 }
@@ -302,9 +302,13 @@ impl Lookup<'_> {
         if r.root.text.contains('.') && given.known(&r.root.text) {
             return Some((r.root.text.clone(), read_segments(r).split_off(1)));
         }
-        let (abs, rest) = match self.named(r, sc) {
+        let named = self.named(r, sc);
+        if named.as_ref().is_some_and(|(abs, rest)| given.lacks(abs, rest)) {
+            return None;
+        }
+        let (abs, rest) = match named {
             // by its own name, in a file that `use`s it — never what a formal was given
-            Some((abs, rest)) if !sc.found && given.written(&abs, r, sc) => {
+            Some((abs, rest)) if !sc.found && given.written(&abs, &self.indexed(r, sc), sc) => {
                 (self.stands(abs, r, sc), rest)
             }
             // (one a formal was given at the root is read there)
@@ -313,7 +317,8 @@ impl Lookup<'_> {
                 found
             }
             None => {
-                let (path, rest) = given.used(&read_segments(r), sc)?;
+                let (path, rest) = given.used(&self.indexed(r, sc), sc)
+                    .filter(|(path, rest)| !given.lacks(path, rest))?;
                 (self.stands(path, r, sc), rest)
             }
         };
@@ -345,6 +350,51 @@ impl Lookup<'_> {
         }
     }
 
+    /// `r`'s segments, each index part of the one it stands on, as the whole number it comes to in
+    /// `sc` where it comes to one: how a file's parts are named, `gearbox`, `bolt[0]`.
+    fn indexed(&self, r: &Ref, sc: &Scope) -> Vec<String> {
+        let mut segs = vec![r.root.text.clone()];
+        for s in &r.path {
+            match s {
+                Seg::Field(f) => segs.push(f.text.clone()),
+                Seg::Index(t) => {
+                    let k = index(t, sc, self.units).map_or_else(|| t.clone(), |k| k.to_string());
+                    segs.last_mut().expect("a reference has a root").push_str(&format!("[{k}]"));
+                }
+                Seg::Member(_) | Seg::Faces(..) => {}
+            }
+        }
+        segs
+    }
+
+    /// What `r`, an index in it, reads of a file of several solids it is written by the name of
+    /// (#1610, `gearbox.bolt[0]`), or `Some(None)` where that file has no such part; `None` where
+    /// it is written of something else, a name nearer the read hiding the file's.
+    fn given_part(&self, r: &Ref, sc: &Scope) -> Option<Option<(String, Vec<String>)>> {
+        if !self.standard.given.any() {
+            return None;
+        }
+        let hidden = sc.prefixes.iter().filter(|p| !p.is_empty()).any(|p| {
+            let near = format!("{p}{}", r.root.text);
+            self.names.range(near.clone()..).next().is_some_and(|n| under_member(n, &near))
+                || self.alias.alias(&near).is_some()
+        });
+        if hidden {
+            return None;
+        }
+        let given = &self.standard.given;
+        let Some((path, rest)) = given.used(&self.indexed(r, sc), sc) else {
+            // (loose solids are `box[0]` on, so `box[9]` is no `box` and its rest)
+            let root = [r.root.text.clone()];
+            return (given.several(&root[0]) && given.used(&root, sc).is_some()).then_some(None);
+        };
+        if !given.several(&path) {
+            return None;
+        }
+        // an index past the part it names picks nothing: a file's faces have no names
+        Some((!rest.iter().any(|s| s.ends_with(']'))).then_some((path, rest)))
+    }
+
     /// `raw`'s reading of the name as written, before an instance's datums are read as its
     /// frame's.
     fn named(&self, r: &Ref, sc: &Scope) -> Option<(String, Vec<String>)> {
@@ -359,7 +409,11 @@ impl Lookup<'_> {
         // is picked by an index of each, `p[0][1]` ([0.322]); an instance a copy holds is a
         // container as any is, of what its own body repeats, `row[0].p[1]` (#1394).
         if r.path.iter().any(|s| matches!(s, Seg::Index(_))) {
-            return self.copy(r, sc).or_else(|| self.face_of_copy(r, sc));
+            // one of several parts of one name in a file (#1610), which is no copy of a block
+            return match self.given_part(r, sc) {
+                Some(part) => part,
+                None => self.copy(r, sc).or_else(|| self.face_of_copy(r, sc)),
+            };
         }
 
         let mut segs = read_segments(r);
@@ -649,6 +703,16 @@ impl Lookup<'_> {
 
     /// Why `find` found nothing for `r`: the code and the words.
     pub(super) fn missing(&self, r: &Ref, sc: &Scope) -> (Code, String) {
+        for s in &r.path {
+            let Seg::Index(text) = s else { continue };
+            match super::values::value_dim(text, &*sc.vals, self.units) {
+                Ok((_, dim)) if !dim.is_scalar() => {
+                    return (Code::E103, format!("`{}`: an index is a plain number, and `{text}` \
+                        is {}", ref_text(r), dim.name()));
+                }
+                _ => {}
+            }
+        }
         // an instance's datums read where its body reads none (#548)
         if let Some((target, rest)) = self.named(r, sc) {
             if let Some(def) = self.standard.refused.get(&target)
@@ -687,7 +751,8 @@ impl Lookup<'_> {
             None => String::new(),
         };
         let short = self.misindexed(r, sc).map_or(String::new(), |m| format!(": {m}"));
-        (Code::E101, format!("no such entity: `{}`{made}{short}", ref_text(r)))
+        let parts = self.standard.given.beside(&self.indexed(r, sc), sc).map_or(String::new(), |m| format!(": {m}"));
+        (Code::E101, format!("no such entity: `{}`{made}{short}{parts}", ref_text(r)))
     }
 }
 
@@ -1215,19 +1280,18 @@ fn rewrite_relation(
         for r in w.ops.iter_mut() {
             fix(r, bad);
         }
-        // `level(up)`: a direction word in level's parentheses names nothing to rescope
-        let level = w.word.text == "level";
+        let word = w.word.text.clone();
         for a in w.args.iter_mut() {
+            if directed(a, &word, |r| fix(r, bad)) {
+                continue;
+            }
             match a {
-                crate::syntax::OpArg::Ent(r) if level && r.direction_word().is_some() => {}
                 crate::syntax::OpArg::Ent(r) => fix(r, bad),
                 // a direction an ordinate is measured along, `along: f.axis`; a name that
                 // is nothing is a direction word misspelt, which the elaborator says
-                // what `along:` takes about — and a direction word given there is one a use gave
-                // the body (`dir: right`): the use's word, whatever the body calls `right`
-                crate::syntax::OpArg::Named(n, crate::syntax::Arg::Ref(r)) => {
-                    let given = n.text == "along" && r.direction_word().is_some();
-                    if !given && look.find(r, sc).is_some() {
+                // what `along:` takes about
+                crate::syntax::OpArg::Named(_, crate::syntax::Arg::Ref(r)) => {
+                    if look.find(r, sc).is_some() {
                         fix(r, bad)
                     }
                 }
@@ -1235,6 +1299,37 @@ fn rewrite_relation(
             }
         }
     }
+}
+
+/// **A direction said as the word or as the thing it names, once and for all** — asked of what the
+/// body says, before its names are the document's: a line called `up`, handed to a formal `l`, is
+/// that line in the body's `along: l` and `level(l)`.  Whether `a` was a direction dealt with here;
+/// `name` puts the document's name for a reference.  An instant's `along:` (`x at(along: l) d`,
+/// stated as a `coincident`) is a line and never a word.
+fn directed(a: &mut crate::syntax::OpArg, word: &str, name: impl FnOnce(&mut Ref)) -> bool {
+    use crate::syntax::{Arg, OpArg};
+    let level = word == "level";
+    match a {
+        // `level(up)`: the word names nothing to rescope
+        OpArg::Ent(r) if level && r.direction_word().is_some() => {}
+        // a thing whose name reads as the word stands under its slot's own, where none is read
+        OpArg::Ent(r) if level => {
+            name(r);
+            if r.direction_word().is_some() {
+                let slot = Name { text: "t".into(), span: r.span };
+                *a = OpArg::Named(slot, Arg::Ref(r.clone()));
+            }
+        }
+        // a word there as a reference is one a use gave the body (`dir: right`): the use's word,
+        // whatever the body calls `right`
+        OpArg::Named(n, v) if n.text == "along" && word != "coincident" => {
+            let Arg::Ref(r) = &*v else { return false };
+            let Some(word) = r.direction_word().map(str::to_string) else { return false };
+            *v = Arg::Word(word);
+        }
+        _ => return false,
+    }
+    true
 }
 
 impl<'a> Walk<'a> {
@@ -1405,6 +1500,10 @@ impl<'a> Walk<'a> {
                 _ => None,
             };
             let kind = rest.is_empty().then(|| self.out.iter().find_map(declared)).flatten();
+            // a curve set aside is an edge once it is made (`expand_pending`)
+            if kind.is_none() && rest.is_empty() && self.curve_waiting(&abs) {
+                return None;
+            }
             match kind {
                 Some(EntKind::Line | EntKind::Arc | EntKind::Spline | EntKind::Curve
                      | EntKind::Circle) => edges.push(Link::Edge(r.clone(), sc.clone())),
@@ -1601,7 +1700,17 @@ impl<'a> Walk<'a> {
                         .or_else(|| self.listed_links(p, &alias).map(|c| (c, None)))
                         .map(|c| (i, c))
                 });
-            let Some((i, (walks, over))) = found else { break };
+            let Some((i, (walks, over))) = found else {
+                // a face may hold a curve that is waiting itself: a spline through a chain's
+                // corners or over points named after it, or a curve's image, made now that every
+                // chain is found that is to be
+                if !self.curves_waiting() {
+                    break;
+                }
+                self.expand_fits();
+                self.expand_sheets();
+                continue;
+            };
             let p = self.aside.blocks.remove(i);
             // and what a statement's blocks over faces run over said, as the first is expanded
             if let (Ok(_), Some(o)) = (&walks, &over) {
@@ -1798,9 +1907,20 @@ impl<'a> Walk<'a> {
             let sc = self.pending_scope(&p);
             let what = |r: &Ref| self.stands_for(r, &sc, &alias)
                 .map_or_else(|| ref_text(r), |a| public_path(&a));
+            // the shorter walk's cure: a whole circle has no edge to name a point on
+            let (short, long) = if walks[k].0.len() < walks[0].0.len() { (k, 0) } else { (0, k) };
+            let round = walks[short].0.iter().any(|l| matches!(l, Link::Edge(r, sc)
+                if self.named_in_full(&alias, r, sc)
+                    .is_some_and(|n| self.edge_names.get(&n) == Some(&EntKind::Circle))));
+            let cure = if round {
+                format!("draw the whole circle of `{}` as {} arcs, one a link of the other",
+                        what(named[short].1), walks[long].0.len())
+            } else {
+                "name a point on an edge in the shorter walk to split it".to_string()
+            };
             let m = format!(
                 "`{}` walks {} links and `{}` {}: walks run in step have as many links each — \
-                 name a point on an edge in the shorter walk to split it",
+                 {cure}",
                 what(named[0].1),
                 walks[0].0.len(),
                 what(named[k].1),
@@ -2120,7 +2240,8 @@ impl<'a> Walk<'a> {
         // nor is a set of faces not made, its solid's faces not named (#993)
         let faces = super::queries::Read::of(&self.faces);
         unmade.extend(faces.unmade());
-        if unmade.is_empty() && failed.is_empty() && !faces.waits_on(out.iter().map(|o| &o.0.kind)) {
+        if unmade.is_empty() && failed.is_empty() && !self.standard.given.any_several()
+            && !faces.waits_on(out.iter().map(|o| &o.0.kind)) {
             return unmade;
         }
         // each statement read again until nothing more is found unmade, against copies of what a
@@ -2170,6 +2291,8 @@ impl<'a> Walk<'a> {
                 }
             }
             let before = unmade.len();
+            // (a set of a file's parts is found to make no one body by being read, #1610)
+            unmade.extend(self.standard.given.refused_paths());
             unmade.extend(more.into_iter().filter(|n| !twice.contains(n)));
             if unmade.len() == before {
                 return unmade;
@@ -2203,11 +2326,17 @@ impl<'a> Walk<'a> {
         if rest.is_empty() && self.sets.made.contains_key(&abs) {
             return Some("a set".into());
         }
+        self.part_kind(&abs, &rest).map(|k| k.a())
+    }
+
+    /// The kind of what `rest` reaches from what is declared as `abs`: a point or an axis of it
+    /// (`l.p1`, `f.u`), or itself — `None` where it is a number, or nothing is declared so.
+    pub(super) fn part_kind(&self, abs: &str, rest: &[String]) -> Option<EntKind> {
         let mut kind = self.out.iter().find_map(|(st, ..)| match &st.kind {
             StmtKind::Decl(d) if d.name.key().text == abs => Some(d.kind),
             _ => None,
-        }).or_else(|| self.datum_kind(&abs))?;
-        for field in &rest {
+        }).or_else(|| self.datum_kind(abs))?;
+        for field in rest {
             kind = match (kind, field.as_str()) {
                 (EntKind::Frame, "u" | "v" | NORMAL) => EntKind::Axis,
                 (k, f) if k.fields().iter().any(|(n, t)| {
@@ -2216,7 +2345,7 @@ impl<'a> Walk<'a> {
                 _ => return None,
             };
         }
-        Some(kind.a())
+        Some(kind)
     }
 
     /// The names a line or an axis goes by that no statement of the walk declares: each formal
@@ -2237,10 +2366,12 @@ impl<'a> Walk<'a> {
         formals.chain(datums).collect()
     }
 
-    /// The kind of a standard datum (`std.origin`), which is declared after the document is walked.
+    /// The kind of a standard datum (`std.origin`), which is declared after the document is walked,
+    /// a frame's own by the world's of its name.
     fn datum_kind(&self, abs: &str) -> Option<EntKind> {
         let (comp, _) = self.datums()?;
-        let name = abs.strip_prefix("std.")?;
+        let own = super::keys::frame_datum(abs).map(|(_, name)| name);
+        let name = own.or_else(|| abs.strip_prefix("std."))?;
         comp.body.iter().find_map(|st| match &st.kind {
             StmtKind::Decl(d) if d.name.key().text == name => Some(d.kind),
             _ => None,

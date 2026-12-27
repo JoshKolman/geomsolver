@@ -159,6 +159,7 @@ fn ledger(sk: &Sketch) {
         free_vars: _,                 // the same, and `expr::evaluate`
         free_dimensions: _,
         variational: _,               // `settle_variational`
+        leasts: _,                    // read again where the whole drawing is solved
         next_cid: _,                  // `add_quiet`: a copy's constraints are its own
         // left behind on purpose
         carried: _,                   // as `Constraint::carried`, the walk has never carried
@@ -178,6 +179,7 @@ fn ledger(sk: &Sketch) {
         hidden: _,                    // view state the front end sets on every drawing
         kinds: _,
         shown_anyway: _,
+        opened: _,
         on_parts: _,
         cut: _,
         caches: _,                    // compiled artefacts, worked out again
@@ -471,6 +473,8 @@ impl<'a> Walk<'a> {
             });
             let Some(ni) = dst.spline_weighted(&ctrl, Some(knots), weights) else { continue };
             dst.splines[ni].class = sp.class.clone();
+            // the edges it runs between, where both came along: else its weights stay as they stood
+            dst.splines[ni].beside = sp.beside.and_then(|[a, b]| Some([r.ent(a)?, r.ent(b)?]));
             r.made(EntRef::spline(i), ni);
         }
     }
@@ -1083,10 +1087,12 @@ impl Part {
                 curves_by_free.entry(f).or_default().push(EntRef::new(EntKind::Curve, i));
             }
         }
+        let least = !crate::least::stated(sk).is_empty();
         for (ci, c) in sk.constraints.iter().enumerate() {
             // a claim constrains nothing, so it welds nothing: two figures a claim spans stay
             // two parts, and a drag of one costs the other nothing — nor does a bound (§9.6)
-            if !c.states_rows() {
+            // — but one that a `least` may stand on does (§9.13)
+            if !c.states_rows() && !(least && c.bound.is_some() && !c.claim) {
                 continue;
             }
             for e in c.entities() {

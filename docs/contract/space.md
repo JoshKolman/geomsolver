@@ -74,7 +74,9 @@ form in the plane to write instead. It is told by what it reads, so `seats` and 
 written out are read alike (`a_mate_on_a_plane_the_part_lies_on_is_quiet`); a relation to what the
 instance *draws*, a circle about its `std.origin` among it, is said as ever
 (`a_relation_to_what_a_seated_part_draws_is_still_said`), and so is one to its `std.origin` from
-within it (`a_parts_origin_read_within_it_is_still_said`). `views::place`
+within it (`a_parts_origin_read_within_it_is_still_said`).  **Nor does a point carried by
+a motion** (`a coincident b at(under: g) 0deg`, #1552, `Constraint::motion_reading`): it is turned in
+space whatever the angle comes to (`a_point_carried_by_no_turn_is_quiet`). `views::place`
 settles axes and plane origins before the solve, round by round with seed settlement; they stay
 unknowns.  A round reads of its solve only what moves (`diagnose::movable`): the rest of a
 diagnosis — a conflict searched, the constraints worth removing named — took seconds a round of a
@@ -254,7 +256,7 @@ square to the radius at the point and in the round's plane; at no point named, `
 the line and the round not drawn in one plane is `TangentLineCircle3` (**[0.233]**,
 `reading::in_space` from `TangentLineCircle`): three rows, `n̂·(A − C)`, `n̂·(B − C)` and the centre's signed distance from
 the line in the round's plane less `side·r`, no unknown of its own, `side:` looking down `n̂` and,
-unsaid, read off the drawing (`infer::infer_value`); a line and a curve traced in space at no point
+unsaid ([0.361]), either side by the start (`TangentLineCircle3Magnitude`); a line and a curve traced in space at no point
 named is refused at the word, saying to hold `m` on the curve and write `g tangent(at: m) l`
 (`relations::settle`) — `tests/space_paths.rs`
 (`a_line_touches_a_circle_in_space_in_its_plane`) —

@@ -98,7 +98,8 @@ pub fn remove(
     if unpicked_badly(prog, &doomed, &text) {
         return refuse();
     }
-    Edit { text, kind: Kind::Structural, names: Vec::new(), refused: None, kept: left }
+    let names = Vec::new();
+    Edit { text, kind: Kind::Structural, names, refused: None, unkept: None, kept: left }
 }
 
 /// What the selection itself dooms: each entity's statement and each constraint's, where it is
@@ -333,6 +334,8 @@ pub(super) fn mentions(st: &Stmt, names: &std::collections::BTreeSet<String>) ->
         }
         // an energy goes with the curve it is over (#121)
         StmtKind::Minimize(m) => look(&m.curve),
+        // a least names a number, which no removal takes with it
+        StmtKind::Least(_) => {}
         // a bound on measurements goes with what it measures (#183 F3)
         StmtKind::Measured(m) => m.refs().into_iter().for_each(&mut look),
         // a set goes with what its body names (§6.21), as a component's call goes with its

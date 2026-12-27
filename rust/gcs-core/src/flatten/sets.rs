@@ -58,7 +58,7 @@ struct BodyShape {
     /// Whether a block of the body (`repeat a in kept { p in a.side }`) bounds a number or says its
     /// point is inside or outside something: conditions of the set beside its own statements'.
     blocks: bool,
-    /// Whether the body says which way its point turns about two others (`ccw`, `cw`): a condition
+    /// Whether the body says which way its point turns about two others (`ccw`): a condition
     /// of its own beside whatever number it states (#109).
     turns: bool,
     /// What the body makes of its own, which a tangency at a point cannot place (`makes_points`).
@@ -90,7 +90,7 @@ impl BodyShape {
                 || written_of(st).is_some_and(|w| w.dim().is_some() && !side_of_another(w))),
             uses: indices(&|st| written_of(st).is_some_and(may_use)),
             turns: body.iter().filter_map(written_of)
-                .any(|w| matches!(w.word.text.as_str(), "ccw" | "cw")),
+                .any(|w| w.word.text == "ccw"),
             makes: makes_points(lit),
             beside: None,
             side_of: side_of(lit),
@@ -437,6 +437,7 @@ impl<'a> Walk<'a> {
     /// expansion may hold a use of another set (a set defined over one), so this runs in rounds;
     /// one still standing after `MAX_DEPTH` of them is a set defined in terms of itself.
     pub(super) fn expand_sets(&mut self) {
+        self.register_ranging();
         if self.sets.made.is_empty() {
             return;
         }
@@ -644,6 +645,31 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// **Every point of a drawn curve, or some** (#74): each point a statement binds along one,
+    /// registered (`Expansion::ranging`), the bounds it states read as any relation is.
+    fn register_ranging(&mut self) {
+        use crate::syntax::Binds;
+        let along = |st: &Stmt| written_of(st).and_then(Written::bound_by)
+            .filter(|&by| by != Binds::Set);
+        if !self.out.iter().any(|(st, _, _)| along(st).is_some()) {
+            return;
+        }
+        let alias = self.alias_table();
+        let mut found = Vec::new();
+        for (st, _, sc) in self.out.iter() {
+            let (Some(by), Some(w)) = (along(st), written_of(st)) else { continue };
+            for (var, domain) in w.binders() {
+                let r = Ref { root: var.clone(), path: Vec::new(), span: var.span };
+                if let Some((abs, rest)) = self.look(&alias).raw(&r, sc) {
+                    if rest.is_empty() {
+                        found.push((abs, (by == Binds::Every, domain.span, st.id)));
+                    }
+                }
+            }
+        }
+        self.sets.ranging.extend(found);
+    }
+
     /// **Some points of sets** ([0.212]): each relation the parser gave binders (`OpArg::Some`)
     /// in this round's statements, its binders registered — each a point the body declared beside
     /// the relation with its membership of its set, made a probe (a point a region solid's terms
@@ -658,6 +684,10 @@ impl<'a> Walk<'a> {
         for (st, _, sc) in out.iter() {
             let StmtKind::Relation(r) = &st.kind else { continue };
             let Some(w) = r.form.written().filter(|w| w.binds()) else { continue };
+            // of a drawn curve's points (#74), no set's (`register_ranging`)
+            if w.bound_by() != Some(crate::syntax::Binds::Set) {
+                continue;
+            }
             let owner = w.ops.first().and_then(|p| self.look(alias).raw(p, sc))
                 .filter(|(p, rest)| rest.is_empty() && self.sets.probes.contains(p))
                 .map(|(p, _)| p);
@@ -1027,7 +1057,13 @@ impl<'a> Walk<'a> {
             [crate::syntax::OpArg::Bound { cmp, hi: None, grow: None, .. }]
                 if lowered.word.text == "coincident" => Some(*cmp),
             _ => {
-                let m = format!("`{word}` with a set takes nothing in its parentheses");
+                let m = if w.bound_by().is_some_and(|by| by != crate::syntax::Binds::Set) {
+                    format!("what holds of a curve's points is read as a bound written there, and \
+                             not yet as being in a set: write what `{name}` says, `q distance(<= \
+                             2mm) l`")
+                } else {
+                    format!("`{word}` with a set takes nothing in its parentheses")
+                };
                 self.once(Code::E040, at, m);
                 return;
             }

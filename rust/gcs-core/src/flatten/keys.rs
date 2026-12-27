@@ -137,6 +137,12 @@ pub(super) fn said_name(solid: &str, k: usize) -> String {
     format!("{solid}#name{k}")
 }
 
+/// The line a solid's face turns about, where its set turns it under a frame that turns about
+/// that line (`Walk::turning`): `{solid}#turn`.
+pub(super) fn turn_line(solid: &str) -> String {
+    format!("{solid}#turn")
+}
+
 /// Whether `key` is a probe's (`probe`).
 pub(crate) fn is_probe(key: &str) -> bool {
     key.ends_with(PROBE)
@@ -162,6 +168,12 @@ pub(super) fn of_one_use(set: &str) -> Option<&str> {
 /// The station a face family's cap is drawn at, `start` or `end`, after its instance's name.
 pub(super) fn station(end: &str) -> String {
     format!("_{end}")
+}
+
+/// The station a link's side is carried from as a surface, after the instance's name the family
+/// draws on that link (`Walk::swept_side`).
+pub(super) fn carried_from(leg: &str) -> String {
+    format!("{leg}_side")
 }
 
 /// A face of corners' straight run from its corner `k` to the next, as a block walking the face
@@ -193,10 +205,10 @@ pub(super) fn swept_part(edge: &str, k: &str) -> String {
 }
 
 /// The edge that sweeps the surface `key` names, as its section writes it (`#f0.sec.bc` is
-/// `sec.bc`): `None` for any other key.
+/// `sec.bc`, and so is `#f0_2_side.sec.bc`, a link's): `None` for any other key.
 pub(crate) fn swept_edge(key: &str) -> Option<String> {
     let station = |part: &&str| !part.strip_prefix("#f")
-        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        .is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()));
     let edge = key.strip_suffix("#swept#e")?;
     Some(edge.split('.').filter(station).collect::<Vec<_>>().join("."))
 }

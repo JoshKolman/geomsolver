@@ -21,7 +21,7 @@ pub use node::{Body,Corner,Given,Kept,Lowered,Named,Names,Node,Offset,Recipe,Rol
 // a profile as written and a face family's walls are what `build` takes and makes (#1079): the
 // recipe names them as it always did
 pub use crate::build::written::{Edge,Section,Stroke,Writer};
-pub use crate::build::family::{Family,FamilyWall,Spine};
+pub use crate::build::family::{Family,FamilyWall,Link,Spine};
 pub(crate) use crate::build::family::walls;
 
 /// One node of a recipe built from the nodes before it; `Err` names what this kernel does not
@@ -178,6 +178,7 @@ impl Node {
             Node::Canal {centre,radius,spine,face} => match spine {
                 Spine::Screw {origin,axis,angle,advance} =>
                     Ok(super::build::canal(*centre,*radius,*origin,*axis,*angle,*advance,face)?),
+                Spine::Chain(links) => super::build::canal_along(*centre,*radius,links,face),
                 Spine::Tube(f) => Ok(super::build::capped(family_node(f)?,&f.loops,*radius,face)?),
             },
             Node::Region(pieces) => region_node(pieces,built,built_names,floor),
@@ -414,7 +415,15 @@ fn lowered_node(n: &Lowered,built: &BTreeMap<i64,Brep>,built_names: &BTreeMap<i6
         }
         pieces.push(piece);
     }
-    chained(&pieces,&n.joins,&n.gaps,[n.pieces.len(),first_rolled],floor)
+    // (a refusal to join them says first what an author can change, the round and where it is)
+    chained(&pieces,&n.joins,&n.gaps,[n.pieces.len(),first_rolled],floor).map_err(|e| match n.rolled.first() {
+        Some(k) => {
+            let what = if k.flat.is_some() { "the chamfer".to_string() } else { format!("the round of radius {} mm",k.radius) };
+            e.saying(|e| format!("{what} near ({:.3}, {:.3}, {:.3}) mm does not join the pieces beside it, not built yet: {e}",
+                k.at[0],k.at[1],k.at[2]))
+        }
+        None => e,
+    })
 }
 
 /// **The whole creases `nodes`' runs are stretches of rolled along `stratum`, each once**, together,

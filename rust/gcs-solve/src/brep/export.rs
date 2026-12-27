@@ -32,7 +32,10 @@ pub struct Exact { pub solid: Brep,pub pattern: Option<Patterned>,pub indexed: O
     /// built at the gross bars.
     pub held: Option<Tolerance>,
     /// Built with no face, the statement that left it no material, as the document writes it (#617).
-    pub emptied: Option<String> }
+    pub emptied: Option<String>,
+    /// What its sweeps were cut from, each cut body's blank: what its file is searched for a piece
+    /// missing from (`agreement::missing`).  None where the body cuts no sweep.
+    pub blanks: Vec<std::sync::Arc<Brep>> }
 
 impl Exact {
     /// The body carried by the rigid motion `m` (mm): its pattern and the turn its agreement folds
@@ -40,14 +43,14 @@ impl Exact {
     pub fn moved(&self,m: &super::geom::Rigid) -> Exact {
         Exact {solid:self.solid.moved(m),pattern:self.pattern.as_ref().map(|p| p.moved(m)),
             indexed:self.indexed.map(|(o,a,n)| (m.point(o),m.vector(a),n)),swept:self.swept,held:self.held,
-            emptied:self.emptied.clone()}
+            emptied:self.emptied.clone(),blanks:self.blanks.iter().map(|b| b.moved(m).into()).collect()}
     }
     /// The body where a placement by `m` (mm) puts it: `moved`, or, where `m` reflects, its image,
     /// a B-rep of its own hand whose pattern, one sector's, is not kept; `name` its name.
     fn placed(&self,m: &super::geom::Rigid,name: &str) -> Result<Exact,ExportRefusal> {
         if !m.reflects() { return Ok(self.moved(m)) }
         Ok(Exact {solid:imaged(&self.solid,m,name)?,pattern:None,indexed:None,swept:self.swept,held:self.held,
-            emptied:self.emptied.clone()})
+            emptied:self.emptied.clone(),blanks:self.blanks.iter().map(|b| imaged(b,m,name).map(Into::into)).collect::<Result<_,_>>()?})
     }
 }
 
@@ -150,19 +153,24 @@ fn own(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tolerance
             Some(a) => a,
             None => { made = admission::admit_body(sk,body,&admission::Options::default())?; (say.mark)(Stage::Admission); &made }
         };
-        return Ok(match super::sweep::build(sk,body,&recipe,admission,tolerance,say)? {
+        let (built,blank) = super::sweep::build(sk,body,&recipe,admission,tolerance,say)?;
+        let blanks = vec![blank.into()];
+        return Ok(match built {
             super::sweep::Built::Sector {sector,pattern} => {
                 (say.stage)(&format!("the solid by the Rust kernel: {} sectors, {} faces, {} edges",sector.count,pattern.solid.faces().len(),
                     pattern.solid.edges().len()));
-                Exact {solid:pattern.solid.clone(),pattern:Some(pattern),indexed:Some((sector.origin,sector.axis,sector.count)),swept:true,held:tolerance,emptied:None}
+                Exact {solid:pattern.solid.clone(),pattern:Some(pattern),indexed:Some((sector.origin,sector.axis,sector.count)),swept:true,held:tolerance,emptied:None,blanks}
             }
             super::sweep::Built::Whole(solid) => {
                 (say.stage)(&format!("the solid by the Rust kernel: {} faces, {} edges",solid.faces().len(),solid.edges().len()));
-                Exact {solid,pattern:None,indexed:None,swept:true,held:tolerance,emptied:None}
+                Exact {solid,pattern:None,indexed:None,swept:true,held:tolerance,emptied:None,blanks}
             }
         })
     }
-    static_part(sk,body,say)
+    let built = static_part(sk,body,say)?;
+    // (a sweep of its own, whole: held as a body's swept cuts are, to the drawing's own field)
+    if cad::contains_sweep(sk,body) { return Ok(Exact {swept:true,held:tolerance,..built}) }
+    Ok(built)
 }
 
 /// Static solid `body`.  One that stands on other bodies as the drawing holds it
@@ -177,7 +185,8 @@ fn static_part(sk: &Sketch,body: usize,say: &Say) -> Result<Exact,ExportRefusal>
         let x = sk.exact_solid(body).at(Stage::Blank)?;
         x.halved(&super::geom::Rigid {t:x.origin.map(|k| k*x.mm),..super::geom::Rigid::identity()})
     } else {
-        super::recipe::build(&cad::recipe_static(sk,body).at(Stage::Blank)?.recipe).at(Stage::Blank)?
+        let recipe = cad::recipe_static(sk,body).at(Stage::Blank)?.recipe;
+        if cad::contains_sweep(sk,body) { super::sweep::closed::alone(sk,body,&recipe)? } else { super::recipe::build(&recipe).at(Stage::Blank)? }
     };
     let tol = 1e-9*solid.size().max(1.);
     solid.check(10.*tol).map_err(|e| ExportRefusal::at(Stage::Blank,format!("the built boundary is invalid: {e}")))?;
@@ -208,7 +217,7 @@ fn static_part(sk: &Sketch,body: usize,say: &Say) -> Result<Exact,ExportRefusal>
     }
     (say.stage)(&format!("built the solid by the Rust kernel: {:.6} mm³, {} faces, {} edges ({:?})",super::props::volume(&solid),
         solid.faces().len(),solid.edges().len(),started.elapsed()));
-    Ok(Exact {solid,pattern:None,indexed:None,swept:false,held:None,emptied:None})
+    Ok(Exact {solid,pattern:None,indexed:None,swept:false,held:None,emptied:None,blanks:Vec::new()})
 }
 
 /// **The body a file gives that `body` reads** (#993 stage 2), by its name, and whether `body` is
@@ -291,11 +300,16 @@ fn mirrored_within(sk: &Sketch,body: usize) -> bool {
 /// (`combine`).
 fn compose(sk: &Sketch,body: usize,tolerance: Option<Tolerance>,say: &Say) -> Result<Exact,ExportRefusal> {
     let started = crate::clock::Instant::now();
-    let (built,emptied) = combine(sk,body,&mut |o,over| if cad::contains_sweep(sk,o) { Ok(exact(sk,o,None,tolerance,say)?.solid) } else { built_static(sk,o,over) })?;
+    let mut blanks = Vec::new();
+    let (built,emptied) = combine(sk,body,&mut |o,over| if cad::contains_sweep(sk,o) {
+        let x = exact(sk,o,None,tolerance,say)?;
+        blanks.extend(x.blanks);
+        Ok(x.solid)
+    } else { built_static(sk,o,over) })?;
     (say.stage)(&format!("`{}` built from its swept material by this kernel: {:.6} mm³, {} faces ({:?})",sk.solid_name(body),
         super::props::volume(&built),built.faces().len(),started.elapsed()));
     (say.mark)(Stage::Fuse);
-    Ok(Exact {solid:built,pattern:None,indexed:None,swept:true,held:tolerance,emptied})
+    Ok(Exact {solid:built,pattern:None,indexed:None,swept:true,held:tolerance,emptied,blanks})
 }
 
 /// A static solid built from its recipe by this kernel: a late term of a body, `over` it as its other
@@ -807,7 +821,10 @@ pub fn stl(sk: &Sketch,body: usize,exact: &Exact,tolerance: Option<Tolerance>,sa
     (say.stage)(&format!("the STL output: {} triangles, sagging {:.3} µm at most and moved {:.3} µm at most by float32, against \
         {:.3} µm, its shells checked ({:?})",m.tris.len(),m.sag*1e3,rounding*1e3,bar*1e3,started.elapsed()));
     (say.mark)(Stage::Stl);
-    if exact.swept { field_agreement(sk,body,&bytes,tolerance,exact.indexed,say)?; }
+    if exact.swept {
+        field_agreement(sk,body,&bytes,tolerance,exact.indexed,say)?;
+        nothing_missing(sk,body,exact,&m,tolerance,say)?;
+    }
     Ok(bytes)
 }
 
@@ -1002,6 +1019,36 @@ pub fn field_agreement(sk: &Sketch,body: usize,stl: &[u8],tolerance: Option<Tole
         sk.solid_name(body),report.disagreements.len(),report.probes)})
 }
 
+/// **No piece the drawing leaves is missing from a swept body** (#699): `field_agreement` probes off
+/// the faces the body has, so a piece left out whole, with its faces, was seen by no probe of it. Its
+/// blanks are probed for one instead (`agreement::missing`), read against its `mesh`, as it is
+/// written. A backstop, sampled: what is smaller than the spacing it says may still be missed. A
+/// swept body that brings no blank is not probed, which is said.
+pub fn nothing_missing(sk: &Sketch,body: usize,exact: &Exact,mesh: &super::mesh::Mesh,tolerance: Option<Tolerance>,say: &Say)
+    -> Result<(),ExportRefusal> {
+    let refused = |message: String| ExportRefusal::at(Stage::Agreement,message);
+    let name = sk.solid_name(body);
+    if exact.blanks.is_empty() {
+        (say.stage)(&format!("missing pieces: `{name}` not probed, its build having no blank to probe"));
+        return Ok(())
+    }
+    let started = crate::clock::Instant::now();
+    let scale = cad::millimetres(sk);
+    let field = MaterialField::read(sk,body,cad::AXIS_TOLERANCE).map_err(refused)?;
+    let [offset,confirm,value_tolerance] = tolerance.map_or([0.1,0.025,0.02],|t| t.probe());
+    let options = agreement::Options {offset,confirm,value_tolerance,..Default::default()};
+    let located = super::query::Located::owned(exact.solid.clone(),1e-7);
+    let blanks: Vec<&Brep> = exact.blanks.iter().map(|b| &**b).collect();
+    let found = agreement::missing(&blanks,&located,mesh,&field,scale,&options).map_err(refused)?;
+    (say.stage)(&format!("missing pieces: {} probes in the blank, {offset:.4} mm in from its faces no more than {:.3} mm apart and \
+        through its box {:.3} mm apart; {} in material the solid has not, {} undecided ({:?})",found.probes,found.spacing[0],
+        found.spacing[1],found.absent.len(),found.unresolved,started.elapsed()));
+    let Some((at,depth)) = found.absent.iter().copied().max_by(|a,b| a.1.total_cmp(&b.1)) else { return Ok(()) };
+    Err(ExportRefusal {stage:Stage::Agreement,condition:None,witness:Some(at.map(|x| x/scale)),
+        message:format!("`{name}`: the exported solid is missing material the drawing leaves, {} inside it at \
+            [{:.4}, {:.4}, {:.4}] mm; nothing was written",length_text(depth),at[0],at[1],at[2])})
+}
+
 /// **An object's exact surface as the page draws it** (#670): its B-rep (a pattern's patterned, a
 /// swept body's whole, a static body's as its recipe builds it) meshed at the solid's own mesh
 /// unit, in model units and world coordinates; what the mesh says of itself (`faces`: each
@@ -1014,7 +1061,7 @@ pub fn field_agreement(sk: &Sketch,body: usize,stl: &[u8],tolerance: Option<Tole
 pub struct Display { pub vertices: Vec<[f64;3]>,pub triangles: Vec<[u32;3]>,pub faces: crate::solid::ExactFaces,pub reads: Vec<f64> }
 
 /// What `Display::bytes` writes first: the format's number, which `Display::read` holds a buffer to.
-const DISPLAY_FORMAT: f64 = 2.;
+const DISPLAY_FORMAT: f64 = 3.;
 /// How many doubles head the buffer.
 const DISPLAY_HEAD: usize = 9;
 
@@ -1022,18 +1069,18 @@ impl Display {
     /// **The surface as one buffer** (little-endian), the form it crosses between cores and is kept
     /// in by a host: nine doubles — the format, the vertices, triangles, faces and edges counted,
     /// the volume, the names' bytes, the edges' words and the numbers read — then three doubles a
-    /// vertex and the numbers read; then 32-bit words: three a triangle, a face a triangle, 0 or 1
+    /// vertex, each face's exact area and the numbers read; then 32-bit words: three a triangle, a face a triangle, 0 or 1
     /// a face (curved), and each edge as its points counted, its two faces, 0 or 1 (smooth) and
     /// its points; then the faces' names in UTF-8, one a line.
     pub fn bytes(&self) -> Vec<u8> {
         let f = &self.faces;
         let names = f.names.join("\n");
         let words: usize = f.edges.iter().map(|e| 4+e.points.len()).sum();
-        let mut out = Vec::with_capacity(8*(DISPLAY_HEAD+3*self.vertices.len()+self.reads.len())
+        let mut out = Vec::with_capacity(8*(DISPLAY_HEAD+3*self.vertices.len()+f.areas.len()+self.reads.len())
             +4*(4*self.triangles.len()+f.smooth.len()+words)+names.len());
         let head = [DISPLAY_FORMAT,self.vertices.len() as f64,self.triangles.len() as f64,f.smooth.len() as f64,
             f.edges.len() as f64,f.volume,names.len() as f64,words as f64,self.reads.len() as f64];
-        for x in head.iter().chain(self.vertices.iter().flatten()).chain(&self.reads) { out.extend(x.to_le_bytes()); }
+        for x in head.iter().chain(self.vertices.iter().flatten()).chain(&f.areas).chain(&self.reads) { out.extend(x.to_le_bytes()); }
         let mut word = |w: u32| out.extend(w.to_le_bytes());
         for &i in self.triangles.iter().flatten() { word(i) }
         for &k in &f.of { word(k) }
@@ -1058,11 +1105,12 @@ impl Display {
             return Err(bad("counts what is no count")) };
         let volume = double(5).filter(|v| v.is_finite()).ok_or_else(|| bad("holds a volume that is no number"))?;
         let words = 3*nt+nt+nf+nw;
-        let at = 8*(DISPLAY_HEAD+3*nv+nr);
+        let at = 8*(DISPLAY_HEAD+3*nv+nf+nr);
         if b.len() != at+4*words+nn { return Err(bad("is not as long as it says")) }
         let vertices: Vec<[f64;3]> = (0..nv).map(|v| std::array::from_fn(|k| double(DISPLAY_HEAD+3*v+k).unwrap_or(f64::NAN))).collect();
         if vertices.iter().flatten().any(|x| !x.is_finite()) { return Err(bad("places a vertex nowhere")) }
-        let reads: Vec<f64> = (0..nr).map(|k| double(DISPLAY_HEAD+3*nv+k).unwrap_or(f64::NAN)).collect();
+        let areas: Vec<f64> = (0..nf).map(|k| double(DISPLAY_HEAD+3*nv+k).unwrap_or(f64::NAN)).collect();
+        let reads: Vec<f64> = (0..nr).map(|k| double(DISPLAY_HEAD+3*nv+nf+k).unwrap_or(f64::NAN)).collect();
         let w: Vec<u32> = b[at..at+4*words].chunks_exact(4).map(|c| u32::from_le_bytes([c[0],c[1],c[2],c[3]])).collect();
         let triangles: Vec<[u32;3]> = w[..3*nt].chunks_exact(3).map(|c| [c[0],c[1],c[2]]).collect();
         let of = w[3*nt..4*nt].to_vec();
@@ -1078,7 +1126,7 @@ impl Display {
         if k != words { return Err(bad("holds more edge words than its edges")) }
         let names = std::str::from_utf8(&b[at+4*words..]).map_err(|_| bad("names a face in what is no text"))?;
         let names: Vec<String> = if names.is_empty() && nf != 1 { Vec::new() } else { names.split('\n').map(str::to_string).collect() };
-        let faces = crate::solid::ExactFaces {of,smooth,volume,names,edges};
+        let faces = crate::solid::ExactFaces {of,smooth,volume,areas,names,edges};
         crate::solid::field_mesh::exact_checked(&vertices,&triangles,&faces).map_err(|e| bad(&e))?;
         Ok(Display {vertices,triangles,faces,reads})
     }
@@ -1161,6 +1209,17 @@ impl Builder {
         build.reads = crate::solid::reads(sk,body,0.);
         Ok(Builder {sk:sk.clone(),build,lines:Default::default()})
     }
+    /// The build of solid `body` without the rounds and chamfers refused in it
+    /// (`solid::without::refused`, #961): what a page draws beside the refusal.  `None` where nothing
+    /// was refused that can be left out.
+    pub fn without_refused(sk: &Sketch,body: usize) -> Option<Builder> {
+        if !crate::solid::EVALUATES || body >= sk.solids.len() { return None }
+        let (without,_) = crate::solid::without::refused(sk,body)?;
+        let mut build = Build::new(&without,body,false).ok()?;
+        // (against what the drawing's own solid reads, so it is drawn while that is refused)
+        build.reads = crate::solid::reads(sk,body,0.);
+        Some(Builder {sk:without,build,lines:Default::default()})
+    }
     /// Run the next stage: `Ok(true)` once the surface is built, or the refusal that stopped it.
     pub fn step(&mut self) -> Result<bool,ExportRefusal> {
         let lines = &self.lines;
@@ -1205,7 +1264,8 @@ impl Build {
         // that writes it so, and where every member's sweep is a ball's tube the body is static
         // material there, built as the export builds it
         let lowered = crate::solid::lowered(sk,body);
-        let state = match &lowered { Some(l) if !cad::contains_sweep(l,body) => State::Static,_ => State::Admit };
+        let own = matches!(sk.solids[body].def,crate::model::SolidDef::Swept {..});
+        let state = match &lowered { _ if own => State::Static,Some(l) if !cad::contains_sweep(l,body) => State::Static,_ => State::Admit };
         let recipe = match state {
             State::Static => none(),
             _ => cad::recipe_static(lowered.as_ref().unwrap_or(sk),body).at(Stage::Blank)?,
@@ -1439,6 +1499,12 @@ fn display(sk: &Sketch,built: &super::sweep::Built,reads: Vec<f64>) -> Result<Di
         super::sweep::Built::Whole(solid) => (super::mesh::mesh(solid,bar,DISPLAY_ANGULAR).at(Stage::Mesh)?,solid.faces(),
             super::props::volume(solid)),
     };
+    // each face's exact area, a pattern's copies of it together, as the triangles name them
+    let (of,count) = match built {
+        super::sweep::Built::Sector {sector,pattern} => (pattern.sector(),sector.count as f64),
+        super::sweep::Built::Whole(solid) => (solid,1.),
+    };
+    let areas = crate::par::indices(faces.len(),|f| super::props::area(of,&faces[f])*count/(mm*mm));
     // where a face's normal points at `p` (mm) on the copy triangle `t` is of: a pattern's turned
     // back into its sector, read there, and turned out again
     let copies = match built { super::sweep::Built::Sector {sector,pattern} => Some((pattern,m.tris.len()/sector.count.max(1))),_ => None };
@@ -1456,6 +1522,7 @@ fn display(sk: &Sketch,built: &super::sweep::Built,reads: Vec<f64>) -> Result<Di
         faces: crate::solid::ExactFaces {
             smooth: faces.iter().map(|f| !matches!(f.surface,super::geom::Surface::Plane(_))).collect(),
             volume: volume/(mm*mm*mm),
+            areas,
             names: faces.iter().map(|f| crate::solid::exact::joined(&f.name)).collect(),
             edges,
             of: m.of,

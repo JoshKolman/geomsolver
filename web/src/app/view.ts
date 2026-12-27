@@ -225,7 +225,7 @@ export interface Place {
 
 export type Tool =
   'select' | 'point' | 'line' | 'rect' | 'circle' | 'arc' | 'arc3' | 'spline' | 'splinefit'
-  | 'extrude' | 'revolve' | 'union' | 'cut' | 'common' | 'fillet' | 'chamfer'
+  | 'extrude' | 'revolve' | 'sweep' | 'loft' | 'union' | 'cut' | 'common' | 'fillet' | 'chamfer'
   /* a slot of the argument box armed (`wordbox.ts`): a click fills it, and only what it takes */
   | 'word';
 
@@ -238,10 +238,11 @@ export interface WordPick {
   take(hit: Hit | null, sp: [number, number]): void;
 }
 
-/** Whether a tool makes a solid of the closed region a click is inside (Extrude, Revolve): it
+/** Whether a tool makes a solid of the closed region a click is inside (Extrude, Revolve, Sweep, Loft):
+ *  it
  *  washes the region under the pointer, and draws no snap. */
 export function sweepsRegion(tool: Tool): boolean {
-  return tool === 'extrude' || tool === 'revolve';
+  return tool === 'extrude' || tool === 'revolve' || tool === 'sweep' || tool === 'loft';
 }
 
 /** The body word a Boolean tool writes (Union, Cut, Intersect — #162 F4), or null for any other
@@ -594,6 +595,10 @@ export class SketchView {
   /** The region the Revolve tool's first click found, waiting for the line or axis to turn it
    *  about. */
   pendingRevolve: Region | null = null;
+  /** The section the Sweep tool's first click found, waiting for the path to carry it along. */
+  pendingSweep: Region | null = null;
+  /** The section the Loft tool's first click found, waiting for the one to loft it to. */
+  pendingLoft: Region | null = null;
   /** **What the Fillet or Chamfer tool would write over** — the selection's faces and edges of
    *  one object, a body picked whole for every face of it — or null.  The tool's clicks are the
    *  selection's, so what was selected before it was taken up is where it starts. */
@@ -972,6 +977,8 @@ export class SketchView {
     this.pendingFit = [];
     this.hoverRegion = null;
     this.pendingRevolve = null;
+    this.pendingSweep = null;
+    this.pendingLoft = null;
     // what an edge tool picked was of the drawing being left: indices and paths of its objects
     this.endRound();
     // an extrusion being sized is named, not a proxy: an edit carries it (`swap`), a new document
@@ -1273,6 +1280,7 @@ export class SketchView {
   syncSeeds(): void {
     if (this.anim) return;      // a wobble is not where the drawing is; freezing it in would lie
     const e = this.doc.commitSeeds();
+    if (e.unkept) this.onStatus(e.unkept);
     if (e.kind === 'none') return;
     if (this.doc.retext(e.text)) return this.onProgram();
     // the core would rather be re-elaborated.  Re-read rather than drop it: dropping would leave
@@ -1379,7 +1387,7 @@ export class SketchView {
     // here — a march along each motion one rolls on — held the thread for seconds an edit
     const refusals = !this.builds.pooled;
     this.diagnosis = this.sketch.constraints.length
-      ? diagnose(this.sketch, { system, solidClaims: false, settled, refusals }) : null;
+      ? diagnose(this.sketch, { system, solidClaims: false, settled, refusals, brief: true }) : null;
     this.staleDiagnosis = false;
   }
 
@@ -1511,6 +1519,12 @@ export class SketchView {
   /** The parameters the drawing declares, each with the interval it runs over. */
   parameters(): Parameter[] {
     return params.parameters(this.sketch);
+  }
+
+  /** The parameters a timeline has a row for: those the drawing itself reads, in a relation or a
+   *  placement's value.  One only a solid is built over moves nothing, so has nothing to play. */
+  played(): Parameter[] {
+    return this.parameters().filter((p) => p.read);
   }
 
   /** **How the drawing runs over each parameter it declares**, followed now if it has not been
@@ -2046,6 +2060,8 @@ export class SketchView {
     solids.extrudeAt(this, sx, sy, cut, through);
   }
   revolveAt(sx: number, sy: number, cut = false): void { solids.revolveAt(this, sx, sy, cut); }
+  sweepAt(sx: number, sy: number, cut = false): void { solids.sweepAt(this, sx, sy, cut); }
+  loftAt(sx: number, sy: number, cut = false): void { solids.loftAt(this, sx, sy, cut); }
   combineAt(sx: number, sy: number): void { solids.combineAt(this, sx, sy); }
   get combining(): Combining | null { return solids.combining(this); }
   finishCombine(): void { solids.finishCombine(this); }

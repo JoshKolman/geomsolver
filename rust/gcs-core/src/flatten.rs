@@ -61,8 +61,8 @@ pub(crate) mod said;
 
 pub(crate) use faces::REACH;
 pub(crate) use faces::not_beside;
-pub use faces::{CurvePlace, CurveTouch, FaceAxis, FacePlane, RoundLean, RoundSide, StationBeside,
-                Toward as AxisToward};
+pub use faces::{CurvePlace, CurveTouch, FaceAxis, FacePlane, LinkWanted, RoundLean, RoundSide,
+                StationBeside, StationStart, Toward as AxisToward};
 pub use bound::Bound;
 pub use reflected::Reflected;
 
@@ -458,6 +458,9 @@ pub struct Expansion {
     /// hidden twin's absolute key, and what the source calls it, `std.top in carrier` — the name
     /// a diagnostic gives it (#823).
     pub carried_planes: BTreeMap<String, String>,
+    /// The curves read of a sheet between an arc and a line or an arc ([0.379]), by absolute name,
+    /// each with its two edges': its weights are the arc's (`SplineE::beside`).
+    pub beside: Vec<(String, [String; 2])>,
     /// Every image point `b := a mirrored(D)` made ([0.238]) — see `Reflected`.
     pub reflected: Vec<Reflected>,
     /// What every reference reading a member `normal` reads it of, absolute (`P.normal` gives
@@ -486,6 +489,9 @@ pub struct Expansion {
     /// one quantifier binds share it, so the elaborator reads them together — and the set's point
     /// its relation is read at (another quantifier's binder where sets nest).
     pub binders: BTreeMap<String, (String, String)>,
+    /// **Every point of a curve, or some** (#74): each point a drawn curve's quantifier binds, by
+    /// absolute key, whether it is `every`, and where its curve is written.
+    pub ranging: BTreeMap<String, (bool, Span, crate::syntax::StmtId)>,
     /// The solids a block runs over the faces of, whose faces were not given (#183 F4): the
     /// elaborator names them once it has built the solids, and expands again.
     pub face_repeats: BTreeSet<String>,
@@ -500,6 +506,9 @@ pub struct Expansion {
     /// Each station of a face family drawn beside it for a use of one of its sides (#243), for the
     /// elaborator to judge the rates it states (`rated::rest_beside`).
     pub stations_beside: Vec<StationBeside>,
+    /// Each point put on a side of a face family run over a chain, whose link the elaborator is to
+    /// say (#1576), in the order met.
+    pub links_wanted: Vec<LinkWanted>,
     /// The hidden place each point put on a curved side is read at, for the elaborator to seed.
     pub curve_places: Vec<CurvePlace>,
     /// Where a prism's round sides' hidden parts start out (#162), by the names they have here.
@@ -913,6 +922,8 @@ struct Held {
     /// The running number of the station being drawn beside its family, where one is: the
     /// drawing's own unknown, which the rates it states are along (`rate_over`).
     beside: Option<String>,
+    /// The number of a cap's station being drawn, which stands at that end and runs no rate.
+    stands: Option<String>,
     /// How many families have been read off their sets: the next one's station is keyed by it
     /// (`Walk::family_said`).
     families: u32,
@@ -931,6 +942,20 @@ struct FamilyCall {
     vals: Vals,
     path: Vec<PathStep>,
     depth: usize,
+    /// Over a chain, the link this leg runs and the absolute names of its links (`Held::legs`):
+    /// its interval is the leg's own, the family's number less the link's index.
+    link: Option<(f64, Vec<String>)>,
+}
+
+/// What one more station of a face family is given for its running number (`Walk::station`).
+#[derive(Clone, Copy, PartialEq)]
+enum StationAt {
+    /// The drawing's own unknown, begun at the middle of the interval.
+    Free,
+    /// This number: a cap's.
+    At(f64),
+    /// The middle of the interval, to be run from as the station the family holds is.
+    Run,
 }
 
 /// An entity a call gave where a kind (or any `path`) is asked for: the absolute name of what it
@@ -1047,9 +1072,9 @@ struct Walk<'a> {
     /// Those of them a solid's declaration makes: a reference past one may name one copy's faces
     /// (`flange.drill[1]`, `Lookup::face_of_copy`).
     solid_names: BTreeSet<String>,
-    /// Each set whose body says a sweep, by absolute name (#737, `said`): the sweep, and what
-    /// it sweeps as the scope of the call that made it names it, that scope beside it.
-    said: BTreeMap<String, (said::Said, Scope)>,
+    /// Each family's instance whose body says a sweep, or a part of one, by absolute name (#737,
+    /// `said`): what it says as the scope of the call that made it names it, that scope beside it.
+    said: BTreeMap<String, (said::Gathered, Scope)>,
     /// A formal bound to an actual: one name for what another names.  Resolved transitively,
     /// after the walk.
     aliases: Vec<(String, Ref, Scope)>,
@@ -1139,6 +1164,10 @@ struct Walk<'a> {
     sheets: BTreeMap<String, sheets::Made>,
     /// The absolute names of the splines walked, which a sheet's items are.
     spline_names: BTreeSet<String>,
+    /// And of the lines, arcs and circles, a pair of which a sheet runs between ([0.379]).
+    edge_names: BTreeMap<String, crate::model::EntKind>,
+    /// See `Expansion::beside`.
+    beside: Vec<(String, [String; 2])>,
     /// The control points of the sheets' curves read at an instant, by their rail's control
     /// points, the roll, the prefix and the plane they are drawn in: one point a column.
     sheet_points: BTreeMap<(Vec<String>, String, String, String), String>,
@@ -1297,6 +1326,8 @@ struct SetState<'a> {
     probes: Vec<String>,
     /// Each point a `some` binds, its quantifier and its set's point — see `Expansion::binders`.
     binders: BTreeMap<String, (String, String)>,
+    /// Each point bound along a drawn curve — see `Expansion::ranging`.
+    ranging: BTreeMap<String, (bool, Span, crate::syntax::StmtId)>,
     /// Each band of a recognised sheet at a probe (#645) — see `Expansion::sheets`.
     sheets: Vec<developable::SheetInfo>,
     shells: Vec<developable::EnclosedInfo>,
@@ -1344,6 +1375,9 @@ pub struct Named {
     /// How many copies each block whose count measures the solved drawing makes (#1056), by its
     /// `Counted::key`: read where a pass before solved.
     pub counts: BTreeMap<String, Count>,
+    /// The link of a chain each point put on a side of the family run over it starts by, by
+    /// `LinkWanted::key` (#1576).
+    pub links: BTreeMap<String, usize>,
 }
 
 impl Named {
@@ -1351,6 +1385,7 @@ impl Named {
     /// and the counts read.
     pub fn clear(&mut self) {
         self.faces.clear();
+        self.links.clear();
         self.directions.clear();
     }
 
@@ -1360,6 +1395,7 @@ impl Named {
         self.asked.extend(more.directions.keys().cloned());
         self.directions.extend(more.directions);
         self.counts.extend(more.counts);
+        self.links.extend(more.links);
     }
 }
 
@@ -1448,6 +1484,11 @@ struct FaceState {
     axes: Vec<FaceAxis>,
     /// See `Expansion::stations_beside`.
     stations: Vec<StationBeside>,
+    /// See `Expansion::links_wanted`, and the links said (`Named::links`).
+    links_wanted: Vec<LinkWanted>,
+    links: BTreeMap<String, usize>,
+    /// The point the face being read is said of (`Walk::leg_read`).
+    by: Option<String>,
     /// See `Expansion::curve_places`.
     places: Vec<CurvePlace>,
     /// See `Expansion::round_sides`.
@@ -1505,6 +1546,7 @@ fn expand_root<'a>(
     }).collect();
     w.faces.directions = named.directions.clone();
     w.counts = named.counts.clone();
+    w.faces.links = named.links.clone();
     let root = prog.root();
     // A definitions-only file has nothing to expand. In particular, imported parameters must
     // not be evaluated in a unit system that only an eventual instantiating model will supply.
@@ -1631,6 +1673,8 @@ impl<'a> Walk<'a> {
             readings: Vec::new(),
             sheets: BTreeMap::new(),
             spline_names: BTreeSet::new(),
+            edge_names: BTreeMap::new(),
+            beside: Vec::new(),
             sheet_points: BTreeMap::new(),
             instantiating: Vec::new(),
             rings: Rings::default(),
@@ -1642,6 +1686,7 @@ impl<'a> Walk<'a> {
                 applying: false,
                 probes: Vec::new(),
                 binders: BTreeMap::new(),
+                ranging: BTreeMap::new(),
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(),
@@ -1835,6 +1880,7 @@ impl<'a> Walk<'a> {
             lowered,
             twins: self.twins,
             carried_planes: self.carried_planes,
+            beside: self.beside,
             reflected: self.reflected,
             normals: self.normals,
             charts: self.charts,
@@ -1843,6 +1889,7 @@ impl<'a> Walk<'a> {
             misplaced,
             probes: self.sets.probes,
             binders: self.sets.binders,
+            ranging: self.sets.ranging,
             sheets: self.sets.sheets,
             shells: self.sets.shells,
             sets: self.sets.by,
@@ -1854,6 +1901,7 @@ impl<'a> Walk<'a> {
             face_planes: self.faces.planes,
             face_axes: self.faces.axes,
             stations_beside: self.faces.stations,
+            links_wanted: self.faces.links_wanted,
             curve_places: self.faces.places,
             round_sides: self.faces.rounds,
             kinds: self.checks.kinds,

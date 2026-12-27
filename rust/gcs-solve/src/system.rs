@@ -717,6 +717,7 @@ pub fn build_kernel(sk: &Sketch, key: KernelKey) -> Kernel {
         KernelKey::Dual(inner) => kernels::dual_kernel(inner),
         KernelKey::SplineLength { n, free } => kernels::spline_length_kernel(n, free),
         KernelKey::Stationary(cid) => crate::variational::kernel(sk, cid),
+        KernelKey::Least(cid) => crate::least::kernel(sk, cid),
         KernelKey::Envelope { fk, n_par, n_const } => {
             crate::envelope::held::kernel(crate::envelope::held::Contact::ALL[fk as usize], n_par, n_const)
         }
@@ -1489,6 +1490,12 @@ impl System {
     /// of the row's own size instead (`row_size`): what "solved" judges.  NaN stays NaN.
     pub fn judged(&self, row: usize, r: f64) -> f64 {
         r.abs() * self.judged[row]
+    }
+
+    /// How many numbers one evaluation reads, its rows' unknowns and constants: what it costs, a
+    /// row on a traced curve reading the whole of its mechanism.
+    pub fn reads(&self) -> usize {
+        self.blocks.iter().map(|b| b.gidx.len() + b.consts.len()).sum()
     }
 
     /// max |residual| per constraint, in block order (`self.cids`), each in its own units.

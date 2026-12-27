@@ -129,8 +129,12 @@ impl Within<'_,'_> {
                 else { out.edge(EdgeCurve::Curve(curve.clone()),[to,t],[at,from]) };
             self.laid.insert(key,piece.index());
             if !own || known.is_some() { continue }
-            // a corner within the strip: every edge there is a seam the side goes on across
+            // (a seam closing on itself comes round to where it starts, and goes on there)
+            if ed.v[0] == ed.v[1] { left.push((e,ed.t[1-last],at,dir)) }
+            // a corner within the strip: every edge there is a seam the side goes on across, but the
+            // line a face closing round is seamed to itself along, which parts nothing
             for (g,other) in b.edges().iter().enumerate().filter(|(g,x)| *g != e && x.v.contains(&v)) {
+                if self.sides.by[g].iter().all(|&f| f == self.sides.by[g][0]) { continue }
                 let tangent = matches!(self.sides.by[g][..],[x,y] if x != y && super::super::overrun::seam(b,g,x,y));
                 if !tangent || other.v[0] == other.v[1] {
                     return Err(KernelError::failed("a sharp edge runs into a round's strip"))
@@ -154,6 +158,23 @@ fn within(outline: &[Uv],p: Uv,periods: [Option<f64>;2]) -> bool {
             (a[1] > v) != (z[1] > v) && u < a[0]+(v-a[1])/(z[1]-a[1])*(z[0]-a[0])
         }).count()%2 == 1
     }))
+}
+
+/// **A sheet closing round its first parameter, opened where no point of `pts` (on it) stands**: in the
+/// middle of the widest stretch round it that holds none, the same net cut there and joined where it
+/// was open (`Net::joined_u`), so that a strip over the line it is seamed along is one stretch of it.
+/// `None` for any other surface, and one `pts` stand clear of the seam of as it is.
+fn opened_away(s: &Surface,pts: &[V],tol: f64) -> Option<Surface> {
+    let Surface::BSpline(f,net) = s else { return None };
+    let ([u0,u1],n) = (net.domain()[0],net.poles.len());
+    if (0..net.poles[0].len()).any(|j| distance(net.poles[0][j],net.poles[n-1][j]) > tol) { return None }
+    let mut us: Vec<f64> = pts.iter().map(|&p| s.inverse(p)[0]).collect();
+    us.sort_by(f64::total_cmp);
+    let over = us.first()?+(u1-u0)-us.last()?;
+    let (at,wide) = us.windows(2).map(|w| (0.5*(w[0]+w[1]),w[1]-w[0])).max_by(|a,b| a.1.total_cmp(&b.1))?;
+    if over >= wide { return None }
+    let v = net.domain()[1];
+    Some(Surface::BSpline(*f,Arc::new(net.segment([at,u1],v).joined_u(&net.segment([u0,at],v),tol)?)))
 }
 
 /// `es` (edges of `b`) in the loops they close: every vertex of them on two — or, where the crease
@@ -257,9 +278,24 @@ pub(super) fn parted(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> bo
     let chain: Vec<usize> = crease.links.iter().map(|l| l.edge).collect();
     if crease.closed {
         let sides = Sides {b,by:&m.by,ending:BTreeSet::new()};
-        return crease.links.iter().any(|l| over_middle(&ball,&sides,l).is_ok_and(|(on,..)| on != l.faces))
+        // (a piece of the surface of one of theirs is no other face to the ball)
+        return crease.links.iter().any(|l| over_middle(&ball,&sides,l).is_ok_and(|(on,..)|
+            (0..2).any(|k| on[k] != l.faces[k] && !super::super::one_surface(b,on[k],l.faces[k],tol))))
     }
     ends_of(m,&ball,crease,&chain).is_ok_and(|(_,ends,_)| ends.iter().any(|e| e.on != e.own))
+}
+
+/// **Whether the ball over vertex `v` of a run stands on a face that is not there** (#948): `c` its
+/// centre there against the run's own two faces, `on`. Where a side goes on tangent into another face
+/// at `v` its contact may stand in their seam's line and past the seam's end, on a face beyond both,
+/// so no section there joins the run to the next (`carried`). A piece of a surface of theirs (a
+/// plate's top a union left in two) is no other face to the ball.
+pub(super) fn beyond(b: &Brep,m: &Meeting,on: [usize;2],v: u32,c: V,r: f64,tol: f64) -> bool {
+    let ball = Ball {b,names:&m.names,concave:m.concave,r,tol};
+    let sides = Sides {b,by:&m.by,ending:BTreeSet::new()};
+    let there = others_at(b,&m.by,&[],v);
+    settled(&ball,&sides,on,c).is_ok_and(|(faces,_)| faces.iter()
+        .any(|&f| !there.iter().any(|&g| g == f || super::super::one_surface(b,g,f,tol))))
 }
 
 /// Whether the ball rolled round `crease`, one closing on itself, stands on another face than the
@@ -277,10 +313,19 @@ pub(super) fn roll(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> Resu
     let failed = |said: &str| KernelError::failed(format!("the fillet of {names}: {said}"));
     let concave = m.concave;
     let closed = crease.closed;
-    if !(closed || crease.cut == [true,true]) || crease.alike.iter().any(|a| !a.is_empty()) {
+    if !(closed || crease.cut == [true,true]) || !closed && crease.alike.iter().any(|a| !a.is_empty()) {
         return Err(failed("its contact and its crease run over different faces, built only where a face cuts it off at each end \
             or it closes on itself"))
     }
+    // (each edge of the crease on the piece of a side's surface it is an edge of, which the crease
+    // names by the first it came on: a side is walked here over its faces as they are)
+    let mut crease = crease.clone();
+    for l in &mut crease.links {
+        for k in 0..2 {
+            if let Some(&f) = crease.alike[k].iter().find(|&f| m.by[l.edge].contains(f)) { l.faces[k] = f }
+        }
+    }
+    let crease = &crease;
     let ball = Ball {b,names,concave,r,tol};
     let chain: Vec<usize> = crease.links.iter().map(|l| l.edge).collect();
     let size = b.size();
@@ -569,7 +614,8 @@ pub(super) fn roll(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> Resu
                 let own = &b.faces()[f].surface;
                 let surface = match own {
                     Surface::Extrusion(..) => super::super::carried_on(own,&pts),
-                    _ => super::super::run_on_past(own,&pts,false).unwrap_or_else(|| reframed(own,&pts)),
+                    _ => opened_away(own,&pts,tol).or_else(|| super::super::run_on_past(own,&pts,false))
+                        .unwrap_or_else(|| reframed(own,&pts)),
                 };
                 let l = closed_loop(out.as_brep(),&es,&surface)?;
                 let turns = surface.periods().iter().zip(l.turn).any(|(p,t)| p.is_some_and(|p| (t/p).round() != 0.));

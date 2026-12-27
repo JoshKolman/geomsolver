@@ -3,6 +3,7 @@
 use super::*;
 use super::apply::Pass;
 use super::sets::Made;
+use crate::model::EntKind;
 use std::ops::ControlFlow;
 
 /// A chain a call gives one of its `path` formals: the argument's index, the argument as
@@ -237,6 +238,7 @@ impl<'a> Walk<'a> {
                 }
                 // an energy: each integrand with the scope's numbers written in (#121)
                 StmtKind::Minimize(m) => self.walk_minimize(m, st, scope, vals, path),
+                StmtKind::Least(_) => self.emit(st.kind.clone(), st, scope, path),
                 // a bound on measurements: the scope's numbers written in, what it measures
                 // resolved with the references (`rewrite`) (#183 F3, #190)
                 StmtKind::Measured(m) => {
@@ -343,10 +345,12 @@ impl<'a> Walk<'a> {
                     Some((abs, rest)) if rest.is_empty() => self.read_of(&abs, &read, &alias),
                     // a member of an instance's image not made yet, what its original is
                     Some((abs, rest)) => {
-                        let full = std::iter::once(abs).chain(rest).collect::<Vec<_>>().join(".");
+                        let full = std::iter::once(abs.clone()).chain(rest.iter().cloned())
+                            .collect::<Vec<_>>().join(".");
                         match self.imaged_by(&full, &alias) {
                             Some(of) => self.read_of(&of, &read, &alias),
-                            None => Some(Read::Frame),
+                            // a point of a line, an arc or a plane is one like another
+                            None => Some(self.part_kind(&abs, &rest).map_or(Read::Frame, Read::of)),
                         }
                     }
                     _ => Some(Read::Frame),
@@ -386,13 +390,14 @@ impl<'a> Walk<'a> {
                 _ => None,
             }).collect();
         self.readings.clear();
+        let held = self.held_on_rails(&alias);
         for r in std::mem::take(&mut self.aside.sheet_reads) {
             if read[r.k] != Some(Read::Sheet) {
                 continue;
             }
             let Some(made) = sources[r.k].as_ref().and_then(|s| self.sheets.get(s)).cloned()
             else { continue };
-            self.sheet_read(r, &made);
+            self.sheet_read(r, &made, &held, &alias);
         }
     }
 
@@ -428,7 +433,9 @@ impl<'a> Walk<'a> {
         if let Some(of) = self.imaged_by(abs, alias) {
             return self.read_of(&of, read, alias);
         }
-        Some(super::carried::Read::Frame)
+        // `std.origin`, a point, and the standard planes
+        Some(self.part_kind(abs, &[]).map_or(super::carried::Read::Frame,
+                                             super::carried::Read::of))
     }
 
     /// A named chain: its name made absolute under the scope, and stamped as its instances say.
@@ -493,8 +500,11 @@ impl<'a> Walk<'a> {
         if self.sheet_aside(d, st, scope, path, prefix) {
             return;
         }
-        if d.kind == crate::model::EntKind::Spline {
-            self.spline_names.insert(abs.clone());
+        match d.kind {
+            crate::model::EntKind::Spline => { self.spline_names.insert(abs.clone()); }
+            crate::model::EntKind::Line | crate::model::EntKind::Arc
+            | crate::model::EntKind::Circle => { self.edge_names.insert(abs.clone(), d.kind); }
+            _ => {}
         }
         let mut d2 = d.clone();
         d2.name = d.name.prefixed(abs.clone(), scope.block.copies);
@@ -541,15 +551,35 @@ impl<'a> Walk<'a> {
             let second = c.second.as_mut().map(|(_, d)| d);
             let ends = [&mut c.domain.0, &mut c.domain.1].into_iter()
                 .chain(second.into_iter().flat_map(|d| [&mut d.0, &mut d.1]));
+            c.ends.clear();
             for t in ends {
-                match value_of(t, vals, self.units) {
-                    Ok(v) => *t = crate::syntax::num(v),
+                match super::values::value_dim(t, vals, self.units) {
+                    Ok((v, dim)) => {
+                        *t = crate::syntax::num(v);
+                        c.ends.push(dim);
+                    }
                     Err(e) => self.err(Code::E103, st.span, format!("`{t}`: {e}")),
                 }
             }
             // an instance written in place is bound like any other and never
             // drawn: the curve is the only thing made of it (§6.5)
             if let CurveTarget::Anon(inst, point) = &c.target {
+                // a number it runs is the curve's own, whatever else is called so where it is
+                // written (a face family's is refused alike, `walk_family`)
+                let runs = [Some(&c.swept), c.second.as_ref().map(|(n, _)| n)];
+                for n in runs.into_iter().flatten() {
+                    let read = inst.args.iter()
+                        .find_map(|a| Some((a.span, reading(&a.value, &n.text)?)));
+                    if let Some((span, value)) = read {
+                        let (n, of) = (&n.text, &inst.component.text);
+                        let m = format!("`{value}`: `{n}` runs over an interval, and what a call \
+                            written in place gives is worked out once: write it inside `{of}`, \
+                            over its own `{n}`, or, where another `{n}` is meant, give that one \
+                            another name");
+                        self.err(Code::E103, span, m);
+                        return;
+                    }
+                }
                 if let Some((_, _, _, key)) =
                     self.bind_instance(inst, scope, vals, false)
                 {
@@ -575,6 +605,7 @@ impl<'a> Walk<'a> {
             // the declared parameter's interval (#398 B), which `walk_family` read
             if let Some(r) = self.parameter(&f.swept.text, scope) {
                 f.domain = (crate::syntax::num(r.from), crate::syntax::num(r.to));
+                f.swept.text = r.name.clone();
             }
             let instances: Vec<String> = if legs.is_empty() {
                 vec![f.instance.name.text.clone()]
@@ -603,8 +634,18 @@ impl<'a> Walk<'a> {
             self.sets.made_with(set, &abs);
         }
         if let Some((_, said_abs, _)) = &set {
-            let mut said = self.said.get(said_abs).cloned()
-                .or_else(|| Some((self.said_by_hand(said_abs, scope)?, scope.clone())));
+            let gathered = self.said_where_made(said_abs, 0);
+            let mut about = None;
+            let mut said = gathered.and_then(|(mut g, at)| {
+                // a face turned under a frame is turned about the line the frame turns about
+                if let Some(turn) = g.says.turn.as_mut().filter(|t| t.frame) {
+                    about = Some(self.turning(turn, &at)?);
+                }
+                if !g.across.is_empty() {
+                    self.squared(&mut g, &at)?;
+                }
+                Some((g.sweep()?, at))
+            });
             // one a call in another scope made (`solid(q.w)`) is read where the call stands
             home = said.as_ref().map(|(_, at)| at).filter(|at| at.prefix() != scope.prefix()).cloned();
             said = said.filter(|(s, _)| {
@@ -613,6 +654,14 @@ impl<'a> Walk<'a> {
             if let Some((mut said, _)) = said {
                 if let Some(at) = &home {
                     self.said_elsewhere(&mut said, &d2.name.key().text, &d.name.key().text, at);
+                }
+                if let (Some((line, sc)), crate::syntax::Sweep::Revolve { axis, .. }) =
+                    (about, &mut said.sweep)
+                {
+                    let text = super::keys::turn_line(&d.name.key().text);
+                    axis.root.text = text;
+                    axis.path.clear();
+                    self.aliases.push((super::keys::turn_line(&d2.name.key().text), line, sc));
                 }
                 let super::said::Said { sweep, of, seen_from } = said;
                 d2.sweep = Some(sweep);
@@ -795,6 +844,18 @@ impl<'a> Walk<'a> {
             self.err(Code::E103, f.swept.span, m);
             return ControlFlow::Continue(());
         }
+        // nor is it read in anything else the call gives, which is worked out once
+        if let Some((a, value)) = inst.args.iter().enumerate()
+            .find_map(|(i, a)| (Some(i) != given).then_some((a, reading(&a.value, param)?))) {
+            let called = a.label.as_ref().map(|l| format!("`{}: {value}`", l.text))
+                .unwrap_or_else(|| format!("`{value}`"));
+            let m = format!("{called}: `{param}` runs over an interval, and what a call written in \
+                place gives is worked out once: write it inside `{cname}`, over its own \
+                `{swept}`, or name the station, `st := {cname}(…, {swept}: {param})`, and sweep \
+                `st.{}`", ref_text(&f.face));
+            self.err(Code::E103, a.span, m);
+            return ControlFlow::Continue(());
+        }
         let mut inst = inst.clone();
         if let Some(i) = given {
             // the arguments after it keep their formals, labelled, once it is taken off the call
@@ -820,19 +881,22 @@ impl<'a> Walk<'a> {
         self.held.names.insert(held, (formal.ty.dim(), 0.5 * (a + b)));
         let call = FamilyCall { instance: inst.clone(), swept, dim: formal.ty.dim(), ends: (a, b),
                                 st: st.clone(), scope: scope.clone(), vals: vals.clone(),
-                                path: path.to_vec(), depth };
+                                path: path.to_vec(), depth, link: None };
         self.held.calls.insert(format!("{}{}", scope.prefix(), inst.name.text), call);
         self.walk_instance(&inst, st, scope, vals, path, depth)
     }
 
     /// **One more station of a face family**, drawn under the name `name` beside the one it holds
-    /// (#243): the call as written with its running formal given the number `at`, or where that is
-    /// `None` left free — the drawing's own unknown, begun at the middle of the interval.  An
-    /// ordinary instance, so its rows are the component's; its absolute name, or the first thing
-    /// refused in it, since what a family solves station by station — a law not linear in its
-    /// number — a drawing's one solve does not read.  A rate it states along its number is kept,
-    /// for the elaborator to say whether anything turns by it (`Expansion::stations_beside`).
-    pub(super) fn station(&mut self, call: &FamilyCall, name: &str, at: Option<f64>)
+    /// (#243): the call as written with its running formal given as `drawn` says.  An ordinary
+    /// instance, so its rows are the component's; its absolute name, or the first thing refused in
+    /// it, since what a family solves station by station — a law not linear in its number — a
+    /// drawing's one solve does not read.  A rate it states along its number is kept, for the
+    /// elaborator to say whether anything turns by it (`Expansion::stations_beside`).
+    ///
+    /// On a link of a chain (`FamilyCall::link`) the number is the leg's own, as the legs' are
+    /// (`walk_legs`), and one it stands at is held there, so that a contact pinned to the formal
+    /// reads the fraction of the link and a law the chain's number.
+    pub(super) fn station(&mut self, call: &FamilyCall, name: &str, drawn: StationAt)
         -> Result<String, String> {
         use crate::syntax::{InstArg, InstVal};
         let FamilyCall { st, scope, vals, path, .. } = call;
@@ -840,17 +904,32 @@ impl<'a> Walk<'a> {
         inst.name.text = name.to_string();
         let span = inst.name.span;
         let text = |v: f64| call.dim.number_text(v, self.units);
-        let value = match at {
-            Some(v) => InstVal::Expr(text(v)),
-            None => InstVal::Hint(text(0.5 * (call.ends.0 + call.ends.1)), span),
+        let held = format!("{}{name}.{}", scope.prefix(), call.swept);
+        let middle = 0.5 * (call.ends.0 + call.ends.1);
+        let given = match drawn {
+            StationAt::Free => Ok(InstVal::Hint(text(middle), span)),
+            StationAt::At(v) if call.link.is_none() => Ok(InstVal::Expr(text(v))),
+            StationAt::At(v) => Err(v),
+            StationAt::Run => Err(middle),
         };
-        let label = Some(Name { text: call.swept.clone(), span });
-        inst.args.push(InstArg { label, value, span });
+        if let Some(link) = &call.link {
+            self.held.legs.insert(held.clone(), link.clone());
+        }
+        match given {
+            Ok(value) => {
+                let label = Some(Name { text: call.swept.clone(), span });
+                inst.args.push(InstArg { label, value, span });
+            }
+            Err(v) => {
+                self.held.names.insert(held.clone(), (call.dim, v));
+            }
+        }
         let (said, made) = (self.diagnostics.len(), self.out.len());
-        let outer = std::mem::replace(&mut self.held.beside,
-            at.is_none().then(|| format!("{}{name}.{}", scope.prefix(), call.swept)));
+        let free = (drawn == StationAt::Free).then(|| held.clone());
+        let outer = std::mem::replace(&mut self.held.beside, free);
+        self.held.stands = matches!(drawn, StationAt::At(_)).then(|| held.clone());
         let _ = self.walk_instance(&inst, st, scope, vals, path, call.depth);
-        self.held.beside = outer;
+        (self.held.beside, self.held.stands) = (outer, None);
         match self.diagnostics.iter().skip(said).position(|d| d.severity() == crate::program::Severity::Error) {
             Some(k) => {
                 let m = self.diagnostics[said + k].message.clone();
@@ -943,8 +1022,13 @@ impl<'a> Walk<'a> {
             }
             let held = format!("{}{}.{swept}", scope.prefix(), leg.name.text);
             self.held.names.insert(held.clone(), (ty.dim(), 0.5 * (lo + hi) - k as f64));
-            self.held.legs.insert(held.clone(), (k as f64, abs));
+            self.held.legs.insert(held.clone(), (k as f64, abs.clone()));
             legs.push((held, k as f64));
+            let call = FamilyCall { instance: leg.clone(), swept: swept.to_string(), dim: ty.dim(),
+                                    ends: (lo - k as f64, hi - k as f64), st: st.clone(),
+                                    scope: scope.clone(), vals: vals.clone(), path: path.to_vec(),
+                                    depth, link: Some((k as f64, abs)) };
+            self.held.calls.insert(format!("{}{}", scope.prefix(), leg.name.text), call);
             self.walk_instance(&leg, st, scope, vals, path, depth)?;
         }
         self.held.chained.insert(key, legs);
@@ -1212,7 +1296,14 @@ impl<'a> Walk<'a> {
                 if let StmtKind::Instance(inst) = &st.kind {
                     let reads = |text: &str, span: Span| self.said_number(text, span, &sc);
                     let bind = super::said::binding(comp, inst);
-                    if let Some(s) = super::said::said(lit, &bind, &reads) {
+                    let alias = super::resolve::Lazy::new(self);
+                    let made = |r: &Ref| self.said_of(r, scope, &alias, 0);
+                    let by = super::said::Reader { prog: self.prog, module: comp.module, made: &made };
+                    let says = by.gather(lit, &bind, &reads, 0);
+                    drop(alias);
+                    // (one placed in a frame names that frame's datums, not its caller's)
+                    let placed = inst.membership.path().next().is_some();
+                    if let Some(s) = says.filter(|s| !placed || s.across.is_empty()) {
                         self.said.insert(name.clone(), (s, scope.clone()));
                     }
                 }
@@ -1341,7 +1432,7 @@ impl<'a> Walk<'a> {
             }
             // a count is a whole number: a computed one (`360deg / 15deg`) may carry
             // the arithmetic's last bit, but 2.5 is not rounded to anything (#115)
-            None => match value_of(&b.count, vals, self.units) {
+            None => match super::values::value_dim(&b.count, vals, self.units).and_then(plain) {
                 Ok(v) if v.is_finite() && v >= 0.0
                     && (v - v.round()).abs() <= 1e-9 * v.max(1.0) => v.round() as usize,
                 Ok(v) => {
@@ -1493,9 +1584,9 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// **Which side a line touches a round on, at its own end** (#904 B6): `l tangent(at: p1,
-    /// side: left) c` is `l tangent(at: p1) c`, the one row, and `ccw(l.p1, l.p2, c.center)`
-    /// (`cw` for the right), the orientation it leaves open — so `side:` is taken out of the
+    /// **Which side a line touches a round on, at its own end** (#904 B6): `l tangent(at: p1, side:
+    /// left) c` is `l tangent(at: p1) c`, the one row, and `ccw(l.p1, l.p2, c.center)` (from `l.p2`
+    /// to `l.p1` for the right), the orientation it leaves open — so `side:` is taken out of the
     /// relation and stated so.  Beside no end of the line's own it is the row's, as it was.  A
     /// claim states no orientation, and is refused one.
     fn turned(&mut self, r2: &mut crate::syntax::Relation) -> Option<crate::syntax::Relation> {
@@ -1507,10 +1598,10 @@ impl<'a> Walk<'a> {
             _ => None,
         };
         w.args.iter().find_map(|a| word(a, "at")).filter(|e| e == "p1" || e == "p2")?;
-        let (k, sense) = w.args.iter().enumerate().find_map(|(k, a)| {
+        let (k, ends) = w.args.iter().enumerate().find_map(|(k, a)| {
             match word(a, "side")?.as_str() {
-                "left" => Some((k, "ccw")),
-                "right" => Some((k, "cw")),
+                "left" => Some((k, ["p1", "p2"])),
+                "right" => Some((k, ["p2", "p1"])),
                 _ => None,
             }
         })?;
@@ -1525,8 +1616,9 @@ impl<'a> Walk<'a> {
             r.path.push(Seg::Field(Name { text: f.to_string(), span: r.span }));
             OpArg::Ent(r)
         };
-        let points = vec![part(&w.ops[0], "p1"), part(&w.ops[0], "p2"), part(&w.ops[1], "center")];
-        let mut out = super::sets::relation((sense, key.span), crate::constraints::Fixity::Call,
+        let points = vec![part(&w.ops[0], ends[0]), part(&w.ops[0], ends[1]),
+                          part(&w.ops[1], "center")];
+        let mut out = super::sets::relation(("ccw", key.span), crate::constraints::Fixity::Call,
                                             Vec::new(), points, w.span);
         out.class = r2.class.clone();
         Some(out)
@@ -1594,13 +1686,21 @@ impl<'a> Walk<'a> {
         // over it has them (`declared_interval`)
         if c.declared {
             let name = Name { text: crate::syntax::ref_text(&c.formal), span: c.formal.span };
-            let refused = format!("a swept claim states its interval, `claim over {0} in (a, b) \
-                                   {{ … }}`, or runs over a `param {0}: Angle over (a, b)`",
-                                  name.text);
+            let refused = match c.claimed {
+                true => format!("a swept claim states its interval, `claim over {0} in (a, b) \
+                                 {{ … }}`, or runs over a `param {0}: Angle over (a, b)`",
+                                name.text),
+                false => format!("limits hold over a parameter the drawing declares, `param {}: \
+                                  Angle over (a, b)`", name.text),
+            };
             let Some((_, ends, _)) = self.declared_ends(&name, scope, &refused) else { return };
             (c2.from, c2.to) = ends;
         }
         for a in [&mut c2.from, &mut c2.to] { self.settle_arg(a, vals, scope); }
+        if !c.claimed {
+            self.walk_limits(&c2, scope, vals, path, depth);
+            return;
+        }
         let mut body = Vec::with_capacity(c.body.len());
         for inner in &c.body {
             if let StmtKind::ValueClaim(v) = &inner.kind {
@@ -1630,19 +1730,61 @@ impl<'a> Walk<'a> {
         self.emit(StmtKind::ClaimOver(c2), st, scope, path);
     }
 
-    /// A joint's number in a `fix`, held to what it is whoever says it — its ratio a plain number,
-    /// its advance a length — so a word handing its own on (`f turns(2mm) l`) is refused (E103).
-    fn joint_number(&mut self, key: &crate::syntax::Name, arg: &crate::syntax::Arg, vals: &Vals) {
-        use crate::syntax::Ty;
-        let crate::syntax::Arg::SeedExpr { text, span, .. } = arg else { return };
-        let ty = match key.text.as_str() {
-            "ratio" => Ty::Scalar,
-            "advance" => Ty::Length,
-            _ => return,
+    /// **`over t { … }`, limits all along a parameter** (#74): each statement of the body walked
+    /// where the block stands, as any relation is, and what it makes a limit over the stretch.
+    /// Each MUST be a bound: an equation at every instant is no limit, and nothing is declared.
+    fn walk_limits(
+        &mut self,
+        c: &crate::syntax::ClaimOver,
+        scope: &Scope,
+        vals: &Vals,
+        path: &[PathStep],
+        depth: usize,
+    ) {
+        let over = crate::syntax::Stretch {
+            formal: c.formal.clone(), from: c.from.clone(), to: c.to.clone(), span: c.span,
         };
+        let name = crate::syntax::ref_text(&c.formal);
+        if let Some(g) = &c.seen_from {
+            self.once(Code::E040, g.span, format!(
+                "limits hold over a declared parameter, not a frame's roll: write `over {name} {{ \
+                 … }}`"));
+            return;
+        }
+        for st in &c.body {
+            let from = self.out.len();
+            match &st.kind {
+                StmtKind::Relation(rel) if !rel.claim => {
+                    self.walk_relation(rel, st, scope, vals, path, depth);
+                }
+                _ => {}
+            }
+            let states = |st: &Stmt| matches!(&st.kind, StmtKind::Relation(r)
+                if r.form.written().is_some_and(|w| w.states_bound()));
+            let made = from..self.out.len();
+            if made.is_empty() || !made.clone().all(|k| states(&self.out[k].0)) {
+                self.out.take_from(from);
+                self.once(Code::E040, st.span, format!(
+                    "`over {name} {{ … }}` holds limits, each a bound on a distance or an angle \
+                     (`m distance(>= 3mm) g`), which the drawing's free numbers move to meet; \
+                     this is none: `claim over {name} {{ … }}` judges what the drawing comes to"));
+                continue;
+            }
+            for k in made {
+                if let StmtKind::Relation(r) = &mut self.out[k].0.kind {
+                    r.over = Some(Box::new(over.clone()));
+                }
+            }
+        }
+    }
+
+    /// A number in a `fix`, held to what it is whoever says it, so a word handing its own on (`f
+    /// turns(2mm) l`) is refused (E103).
+    fn fixed_number(&mut self, key: &crate::syntax::Name, arg: &crate::syntax::Arg, vals: &Vals) {
+        let crate::syntax::Arg::SeedExpr { text, span, .. } = arg else { return };
         // a text that does not work out is said where it settles
         let Ok(a) = super::values::value_aff(text, vals, self.units) else { return };
-        if let Err(e) = super::values::typed(a, ty, &key.text) {
+        if let Err(e) = crate::program::member_takes(&key.text, a.dim) {
             self.err(Code::E103, *span, e);
         }
     }
@@ -1660,12 +1802,14 @@ impl<'a> Walk<'a> {
                     super::lists::whole_vector(a, vals);
                 }
             }
+            if fix {
+                for (key, arg) in w.slots() {
+                    self.fixed_number(&key, arg, vals);
+                }
+            }
             for a in w.args.iter_mut() {
                 match a {
-                    crate::syntax::OpArg::Slot { key, arg } => {
-                        if fix {
-                            self.joint_number(key, arg, vals);
-                        }
+                    crate::syntax::OpArg::Slot { arg, .. } => {
                         self.settle_arg(arg, vals, scope)
                     }
                     crate::syntax::OpArg::Vector { parts, .. } => {
@@ -1751,6 +1895,7 @@ impl<'a> Walk<'a> {
         };
         match &a.free {
             None => Ok(None),
+            Some(u) if self.held.stands.as_ref() == Some(u) => Ok(None),
             Some(u) if self.held.names.contains_key(u) && a.m != 0.0 => Ok(Some(u.clone())),
             Some(u) if self.sym.is_some() && a.m == 1.0 && a.c == 0.0 => Ok(Some(u.clone())),
             Some(u) if self.sym.is_some() => Err((Code::E103, format!("`{s}` is given an \
@@ -1840,24 +1985,25 @@ impl<'a> Walk<'a> {
                 Err(e) => faults.push((w.span, format!("`{t}`: {e}"))),
             }
         }
-        // one seed's text settled into `seed`, or kept, or a mistake to say
-        let mut settle = |text: &mut Option<String>, seed: &mut f64| {
+        // one seed's text settled into `seed`, or kept, or a mistake to say, `of` the member it is
+        let mut settle = |text: &mut Option<String>, seed: &mut f64, of: &str| {
             let Some(t) = text.take() else { return };
-            match self.settle_seed(t, text, vals, scope) {
+            match self.settle_seed(t, text, vals, scope, of) {
                 Ok(Some(v)) => *seed = v,
                 Ok(None) => {}
                 Err(m) => faults.push((span, m)),
             }
         };
-        for (text, seed) in d.seed_text.iter_mut().zip(d.seed.iter_mut()) {
-            settle(text, seed);
+        for (i, (text, seed)) in d.seed_text.iter_mut().zip(d.seed.iter_mut()).enumerate() {
+            settle(text, seed, d.kind.members().get(i).copied().unwrap_or(""));
         }
         // a seed in a child slot — `line l(hint((w / 2, 0)), …)` — is the same clause one
         // level down, and is written over the same parameters
         for kid in d.children.iter_mut().flatten() {
             let crate::syntax::Kid::Hint(ks) = kid else { continue };
-            for (text, seed) in ks.text.iter_mut().zip(ks.v.iter_mut()) {
-                settle(text, seed);
+            let members = if ks.axis { EntKind::Axis } else { EntKind::Point }.members();
+            for ((text, seed), of) in ks.text.iter_mut().zip(ks.v.iter_mut()).zip(members) {
+                settle(text, seed, of);
             }
             // how far a direction read off geometry is turned: a number over the parameters in
             // scope, read by the build as a place's `turn:` is
@@ -1889,10 +2035,14 @@ impl<'a> Walk<'a> {
         keep: &mut Option<String>,
         vals: &dyn Table,
         scope: &Scope,
+        of: &str,
     ) -> Result<Option<f64>, String> {
         let t = self.subst_sym(&t, vals, scope);
-        match value_of(&t, vals, self.units) {
-            Ok(v) => Ok(Some(v)),
+        match super::values::value_dim(&t, vals, self.units) {
+            Ok((v, dim)) => {
+                crate::program::member_takes(of, dim).map_err(|e| format!("`{t}`: {e}"))?;
+                Ok(Some(v))
+            }
             Err(_) if self.sym.is_some() => {
                 *keep = Some(t);
                 Ok(None)
@@ -2009,6 +2159,7 @@ impl<'a> Walk<'a> {
                     // hidden as the face's own closing lines are
                     Link::Run { from, to, scope: sc, key: run } => {
                         if self.names.insert(run.clone()) {
+                            self.edge_names.insert(run.clone(), crate::model::EntKind::Line);
                             let at = Span::at(var.span.lo as usize);
                             let name = Name { text: run.clone(), span: at };
                             let hidden = crate::style::Classes::one("closure");
@@ -2150,7 +2301,6 @@ impl Walk<'_> {
     /// plane dropped through a point, `edit::add_datum`, may lie on its plane).  A claim, a
     /// derivative, a set's application and a ring's statement say a row as written.
     pub(super) fn drawn_incidences(&mut self, alias: &BTreeMap<String, String>) {
-        use crate::model::EntKind;
         if self.sym.is_some() {
             return; // a traced body is solved for its point, never drawn
         }
@@ -2321,9 +2471,9 @@ impl Walk<'_> {
     /// scope the set was written in: its names read as what they name there — a face, a line, an
     /// axis, a solid, by what declared them, or of a kind not known yet — and its numbers as
     /// written, so it is read as a family's instance is (`said`).  A family's instance is read
-    /// where it is bound, in its own scope, never here.
-    fn said_by_hand(&self, abs: &str, sc: &Scope) -> Option<super::said::Said> {
-        use crate::model::EntKind;
+    /// where it is bound, in its own scope, never here.  `deep` is how many sets, each written over
+    /// the next, this one is read through.
+    fn said_by_hand(&self, abs: &str, sc: &Scope, deep: usize) -> Option<super::said::Gathered> {
         let site = self.sets.made.get(abs)?;
         if site.scope().prefix() != sc.prefix() {
             return None;
@@ -2331,8 +2481,8 @@ impl Walk<'_> {
         let alias = super::resolve::Lazy::new(self);
         // each name looked up once: a face is named by several of a set's statements
         let known = std::cell::RefCell::new(BTreeMap::<String, Option<EntKind>>::new());
-        let declared = |name: &str| -> Option<EntKind> {
-            let (key, rest) = self.look(&alias).find(&Ref::new(name), sc)?;
+        let declared = |name: &Ref| -> Option<EntKind> {
+            let (key, rest) = self.look(&alias).find(name, sc)?;
             if !rest.is_empty() {
                 return None;
             }
@@ -2345,15 +2495,244 @@ impl Walk<'_> {
             let kind = kinds.next()?;
             kinds.all(|k| k == kind).then_some(kind)
         };
-        let kind = |name: &str| -> Option<super::said::Bound> {
-            let cached = known.borrow().get(name).copied();
+        let kind = |r: &Ref| -> Option<super::said::Bound> {
+            let name = crate::syntax::ref_text(r);
+            let cached = known.borrow().get(&name).copied();
             Some(super::said::Bound::Own(cached.unwrap_or_else(|| {
-                let k = declared(name);
-                known.borrow_mut().insert(name.to_string(), k);
+                let k = declared(r);
+                known.borrow_mut().insert(name, k);
                 k
             })))
         };
-        super::said::said(site.lit(), &kind, &super::said::as_written)
+        let made = |r: &Ref| self.said_of(r, sc, &alias, deep);
+        let by = super::said::Reader { prog: self.prog, module: sc.module, made: &made };
+        by.gather(site.lit(), &kind, &super::said::as_written, deep)
+    }
+
+    /// **What the set `abs` says, and the scope whose words it says it in** (#744): a family's
+    /// instance's as its call was read, one written by hand where it is written — a component's
+    /// too (`solid(k.w)`) — and one that says only `p in k.w`, of a set made elsewhere, that set's.
+    fn said_where_made(&self, abs: &str, deep: usize) -> Option<(super::said::Gathered, Scope)> {
+        if let Some(read) = self.said.get(abs) {
+            return Some(read.clone());
+        }
+        let site = self.sets.made.get(abs)?;
+        let sc = site.scope();
+        if let Some(g) = self.said_by_hand(abs, sc, deep) {
+            return Some((g, sc.clone()));
+        }
+        let other = super::said::only_in(site.lit()).filter(|_| deep < super::said::DEEP)?;
+        let alias = super::resolve::Lazy::new(self);
+        let (abs, rest) = self.look(&alias).raw(other, sc)?;
+        rest.is_empty().then(|| self.said_where_made(&abs, deep + 1)).flatten()
+    }
+
+    /// What the set `r` names in `sc` says, in the words of `sc`, for one written over it: a
+    /// family's instance's as its call was read, or one written by hand there.  `None` for one
+    /// made in another scope, whose words these are not.
+    fn said_of(&self, r: &Ref, sc: &Scope, alias: &super::resolve::Lazy, deep: usize)
+        -> Option<super::said::Gathered> {
+        let (abs, rest) = self.look(alias).raw(r, sc)?;
+        if !rest.is_empty() || deep >= super::said::DEEP {
+            return None;
+        }
+        match self.said.get(&abs) {
+            Some((g, at)) => (at.prefix() == sc.prefix()).then(|| g.clone()),
+            None => self.said_by_hand(&abs, sc, deep + 1),
+        }
+    }
+
+    /// **An ordinate along a world axis is one along its section's normal** (#744), where the
+    /// section is drawn straight in one of the world's planes square to that axis: `std.origin
+    /// distance(>= a, along: std.y) p` beside a section on `std.front`, whose normal runs against
+    /// y, is an ordinate of at most `-a` along it.  Read of the datums' own declarations.  `None`
+    /// where the section's plane, or what the ordinate is read from, is anything the drawing
+    /// places: which way it faces and where it stands is the solve's, and the set stays the region
+    /// its body says (`solid::defined` reads one held there).
+    fn squared(&self, g: &mut super::said::Gathered, at: &Scope) -> Option<()> {
+        use super::said::negated;
+        use crate::syntax::Arg;
+        let alias = super::resolve::Lazy::new(self);
+        let datum = |r: &Ref, sc: &Scope| -> Option<String> {
+            let (abs, rest) = self.look(&alias).raw(r, sc)?;
+            rest.is_empty().then(|| abs.strip_prefix("std.").map(str::to_string)).flatten()
+        };
+        let section = g.says.inside.clone()?;
+        let face = self.look(&alias).raw(&section, at).filter(|(_, rest)| rest.is_empty())?.0;
+        let normal = self.datum_dir(&self.world_plane(&face, &alias, 0)?)?;
+        for o in std::mem::take(&mut g.across) {
+            if datum(&o.from, at)? != "origin" {
+                return None;
+            }
+            let along = self.datum_dir(&datum(&o.axis, at)?)?;
+            let (lo, hi) = match along.iter().zip(&normal).map(|(a, b)| a * b).sum::<f64>() {
+                c if c == 1.0 => (o.lo, o.hi),
+                c if c == -1.0 => (o.hi.map(negated), o.lo.map(negated)),
+                _ => return None,
+            };
+            // nothing the other way round is nothing, not a nothing below it (`-0.0`)
+            let end = |a: Arg| match a {
+                Arg::Dim { text, span } if value_of(&text, &*at.vals, self.units) == Ok(0.0) => {
+                    Arg::Dim { text: "0".into(), span }
+                }
+                other => other,
+            };
+            g.says.between(section.clone(), lo.map(end), hi.map(end))?;
+        }
+        Some(())
+    }
+
+    /// The world's plane what `abs` declares is drawn straight in, by its name in `std` — a face
+    /// or a chain by every edge of it, an edge by its own points where it says none itself — or
+    /// `None`: one in a frame, on two planes, or in one the drawing places.
+    fn world_plane(&self, abs: &str, alias: &super::resolve::Lazy, deep: usize) -> Option<String> {
+        let mut made = self.out.iter().filter(|(st, _, _)| match &st.kind {
+            StmtKind::Decl(d) => d.name.key().text == abs,
+            StmtKind::Chain(c) => c.name.key().text == abs,
+            _ => false,
+        });
+        let (st, _, sc) = made.next()?;
+        if made.next().is_some() || deep > 4 {
+            return None;
+        }
+        let of: Vec<&Ref> = match &st.kind {
+            StmtKind::Chain(c) => c.links.iter().collect(),
+            StmtKind::Decl(d) => {
+                let mut path = d.membership.path();
+                if let Some(plane) = path.next() {
+                    let (abs, rest) = self.look(alias).raw(plane, sc)?;
+                    let alone = path.next().is_none() && d.membership.also().is_empty()
+                        && rest.is_empty();
+                    return abs.strip_prefix("std.").filter(|_| alone).map(str::to_string);
+                }
+                d.children.iter().flatten().map(Kid::as_ref).collect::<Option<_>>()?
+            }
+            _ => return None,
+        };
+        let mut planes = of.into_iter().map(|r| {
+            let (abs, rest) = self.look(alias).raw(r, sc)?;
+            rest.is_empty().then(|| self.world_plane(&abs, alias, deep + 1)).flatten()
+        });
+        let first = planes.next()??;
+        planes.all(|p| p.as_deref() == Some(first.as_str())).then_some(first)
+    }
+
+    /// The way a world datum runs, a plane's its normal, as `std` declares it: an axis by the
+    /// direction it is fixed to, a plane by the two axes it is drawn on.  `None` for no such datum.
+    fn datum_dir(&self, name: &str) -> Option<[f64; 3]> {
+        use crate::syntax::{Arg, OpArg};
+        let (comp, _) = self.datums()?;
+        let d = comp.body.iter().find_map(|st| match &st.kind {
+            StmtKind::Decl(d) if d.name.key().text == name => Some(d),
+            _ => None,
+        })?;
+        match d.kind {
+            crate::model::EntKind::Axis => comp.body.iter().find_map(|st| {
+                let StmtKind::Relation(r) = &st.kind else { return None };
+                let w = r.form.written().filter(|w| w.word.text == "fix" && w.ops[0].root.text == name)?;
+                w.args.iter().find_map(|a| match a {
+                    OpArg::Vector { key: Some(k), parts, .. } if k.text == "dir" => {
+                        let v: Vec<f64> = parts.iter().map(|p| match p {
+                            Arg::Dim { text, .. } => crate::expr::literal(text),
+                            Arg::Seed { value, .. } => Some(*value),
+                            _ => None,
+                        }).collect::<Option<_>>()?;
+                        v.try_into().ok()
+                    }
+                    _ => None,
+                })
+            }),
+            crate::model::EntKind::Frame => {
+                let mut on = d.children.iter().flatten().filter_map(Kid::as_ref);
+                let (u, v) = (on.next()?, on.next()?);
+                Some(crate::space::cross(self.datum_dir(&u.root.text)?, self.datum_dir(&v.root.text)?))
+            }
+            _ => None,
+        }
+    }
+
+    /// **The line a frame turns about** (#744), as the statements holding its joint say
+    /// (`l coincident(sense: same) f.axis`, `fix(ratio == r, advance == 0mm) f`: `std.motion`'s
+    /// `turns`), with the scope that names it, and `turn`'s ends brought to the angle about it,
+    /// `r` radians a radian of the roll.  Every statement naming the frame where the set stands is
+    /// walked before the solid (`above`).  `None` for a joint said any other way, or not yet known
+    /// to be a turn: the set stays the region its body says, which reads the solved motion.
+    fn turning(&self, turn: &mut super::said::Turn, at: &Scope) -> Option<(Ref, Scope)> {
+        use crate::syntax::{Arg, OpArg};
+        let alias = super::resolve::Lazy::new(self);
+        let look = self.look(&alias);
+        let (frame, rest) = look.raw(&turn.axis, at)?;
+        if !rest.is_empty() {
+            return None;
+        }
+        let axis = format!("{frame}.axis");
+        // the frame or its axis, as a relation's operand names it
+        let named = |r: &Ref, sc: &Scope| -> Option<String> {
+            let (abs, rest) = look.raw(r, sc)?;
+            Some(match rest.is_empty() { true => abs, false => format!("{abs}.{}", rest.join(".")) })
+        };
+        let (mut line, mut ratio, mut advance) = (None, None, None);
+        for (st, _, sc) in self.out.iter() {
+            let StmtKind::Relation(r) = &st.kind else { continue };
+            let Some(w) = r.form.written() else { continue };
+            let ops: Vec<Option<String>> = w.ops.iter().map(|o| named(o, sc)).collect();
+            let reads = |o: &Option<String>| {
+                o.as_deref().is_some_and(|o| o == frame || o.starts_with(&format!("{frame}.")))
+            };
+            if r.claim || !ops.iter().any(reads) {
+                continue;
+            }
+            match (w.word.text.as_str(), ops.as_slice()) {
+                ("coincident", [a, b]) => {
+                    let k = usize::from(a.as_deref() == Some(axis.as_str()));
+                    let same = w.sel("sense").as_deref() == Some("same") && w.args.len() == 1;
+                    if [a, b][1 - k].as_deref() != Some(axis.as_str()) || !same {
+                        return None;
+                    }
+                    let l = [a, b][k].as_ref()?;
+                    let drawn = self.out.iter().any(|(st, _, _)| matches!(&st.kind,
+                        StmtKind::Decl(d) if d.kind == crate::model::EntKind::Line
+                            && d.name.key().text == *l));
+                    if !drawn || line.replace((w.ops[k].clone(), sc.clone())).is_some() {
+                        return None;
+                    }
+                }
+                ("fix", [f]) if f.as_deref() == Some(frame.as_str()) => {
+                    for a in &w.args {
+                        // (a number of the drawing, not one the solve finds)
+                        let OpArg::Slot { key, arg: Arg::Seed { value, pinned: true, .. } } = a
+                        else {
+                            return None;
+                        };
+                        let slot = match key.text.as_str() {
+                            "ratio" => &mut ratio,
+                            "advance" => &mut advance,
+                            _ => return None,
+                        };
+                        if slot.replace(*value).is_some() {
+                            return None;
+                        }
+                    }
+                }
+                _ => return None,
+            }
+        }
+        let ratio = ratio.filter(|r| *r != 0.0)?;
+        if advance != Some(0.0) {
+            return None;
+        }
+        if ratio != 1.0 {
+            for end in [&mut turn.ends.0, &mut turn.ends.1] {
+                let Arg::Dim { text, .. } = end else { return None };
+                *text = format!("({}) * ({text})", crate::syntax::num(ratio));
+            }
+            // one that turns the other way runs the interval from its far end
+            if ratio < 0.0 {
+                std::mem::swap(&mut turn.ends.0, &mut turn.ends.1);
+            }
+        }
+        turn.frame = false;
+        line
     }
 
     /// **A number a set family writes itself** (`-t`, `tan(angle / 2)`, a constant of its file)
@@ -3125,3 +3504,20 @@ impl Table for Seeded<'_> {
     }
 }
 
+/// A count's number, which has no unit.
+fn plain((v, dim): (f64, crate::units::Dim)) -> Result<f64, String> {
+    dim.is_scalar().then_some(v)
+        .ok_or_else(|| format!("a count is a plain number, and this is {}", dim.name()))
+}
+
+/// The text of what a call gives, where it reads the bare name `name`: one worked out by it, or a
+/// group with a member that is.
+fn reading(value: &crate::syntax::InstVal, name: &str) -> Option<String> {
+    use crate::syntax::InstVal;
+    match value {
+        InstVal::Ref(r) => (r.path.is_empty() && r.root.text == name).then(|| name.to_string()),
+        InstVal::Expr(t) | InstVal::Hint(t, _) => crate::expr::names_in(t).iter()
+            .any(|n| n.call.is_none() && &t[n.lo..n.hi] == name).then(|| t.trim().to_string()),
+        InstVal::Group(l) => l.iter().find_map(|a| reading(&a.value, name)),
+    }
+}

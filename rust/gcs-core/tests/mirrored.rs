@@ -359,6 +359,63 @@ fn a_body_built_of_a_mirrored_solid_reads_it_reflected() {
     assert!((vc - ve).abs() <= 1e-9 * vc, "{vc} against {ve}");
 }
 
+/// Half a channel bent from sheet 2 thick and 30 deep: half its web, 20 long, a quarter turn of 3
+/// inside, and a flange 15 high.  The bend is a face family, its section carried round an arc.
+const BENT: &str = "component Section(c: point, w: Length, h: Length) {
+  cut := std.shapes.CenteredRectangle(c, w: w, h: h)
+  profile := face(cut.loop)
+}
+component Station(g: arc, up: axis, s: Scalar) {
+  st := std.stations.OnArc(g, up: up, s: s)
+  sec := Section(st.n.origin, w: 2mm, h: 30mm) in st.n
+}
+component Half() {
+  in std.top {
+    c := point
+    c offset(dx: 20mm, dy: 3mm) std.top.origin
+    entry := point hint((20, -1))
+    exit := point hint((24, 3))
+    construction inlet := line(c, entry)
+    construction outlet := line(c, exit)
+    vertical inlet
+    horizontal outlet
+    construction guide := arc(center: c, start: entry, end: exit)
+    radius(4mm) guide
+    m := point
+    m offset(dx: 10mm, dy: -1mm) std.top.origin
+    web := std.shapes.CenteredRectangle(m, w: 20mm, h: 2mm)
+    n := point
+    n offset(dx: 24mm, dy: 10.5mm) std.top.origin
+    flange := std.shapes.CenteredRectangle(n, w: 2mm, h: 15mm)
+  }
+  param s: Scalar over (0, 1)
+  bow := solid({ p | some s: p in Station(guide, std.z, s: s).sec.profile at s })
+  up := solid(std.solids.Prism(face(flange.loop), from: -15mm, to: 15mm))
+  body := solid(std.solids.Prism(face(web.loop), from: -15mm, to: 15mm))
+  bow union body
+  up union body
+}
+";
+
+/// A body holding a face family is mirrored as any other: the bent half reflected keeps its volume,
+/// and with the half it is the whole channel, `2 (20·2 + ½π·4·2 + 15·2)·30`.
+#[test]
+fn a_bent_half_and_its_image_are_the_whole_bend() {
+    let src = doc(&format!("use std.place (vertical)\nuse std.shapes\nuse std.stations\n{BENT}"),
+                  "right := Half()\nleft := Half() mirrored(side)\nwhole := solid(right.body)\nleft.body union whole\n");
+    let (e, sk) = solved(&src);
+    let half = (20.0 * 2.0 + std::f64::consts::FRAC_PI_2 * 4.0 * 2.0 + 15.0 * 2.0) * 30.0;
+    for (name, want) in [("right.body", half), ("left.body", half), ("whole", 2.0 * half)] {
+        let x = sk.exact_solid(solid(&e, name)).unwrap();
+        x.brep.check(1e-7).unwrap();
+        let v = props::volume(&x.brep);
+        assert!((v - want).abs() <= 1e-8 * want, "{name}: {v} against {want}");
+    }
+    let x = sk.exact_solid(solid(&e, "whole")).unwrap();
+    let (lo, hi) = x.brep.bounds();
+    assert!((lo[0] + hi[0]).abs() * x.mm < 1e-6, "{lo:?} … {hi:?}");
+}
+
 /// A body of nothing but calls is mirrored as any other (#1056): it emits no statement of its
 /// own, and was once left unbound, its `mirrored` dropped without a word, so a solid made in an
 /// instance it calls was published where its preimage stands.
@@ -892,5 +949,62 @@ fn an_image_is_of_a_reading_and_a_reading_of_an_image() {
         let b = sk.evaluated_solid(solid(&e, name), Policy::Report).unwrap().world_bounds();
         let (want, got) = ([-6.0, 3.0, 0.0, -2.0, 7.0, 2.0], b.lo.into_iter().chain(b.hi));
         assert!(got.zip(want).all(|(a, w)| (a - w).abs() < 1e-8), "{name}: {:?} {:?}", b.lo, b.hi);
+    }
+}
+
+/// A square lofted to `end`, drawn in a plane 30 on about its own centre, in a component.
+fn duct(end: &str, round: &str) -> String {
+    format!("component Duct() {{
+  e := plane
+  fix(origin == (0mm, 30mm, 0mm)) e
+  fix(dir == (1, 0, 0)) e.u
+  fix(dir == (0, 0, 1)) e.v
+  in std.front {{
+    a0 := fix((-10, -10)) point
+    a1 := fix((10, -10)) point
+    a2 := fix((14, 10)) point
+    a3 := fix((-10, 10)) point
+  }}
+  in e {{
+{end}  }}
+  a := face(a0, a1, a2, a3, -> close)
+  b := face({round})
+  param s: Scalar over (0, 1)
+  body := solid({{ p | some s: p in std.stations.Ruled(a, b).f at s }})
+}}
+")
+}
+
+/// **A loft's mirror image is its loft reflected** (#1689): its walls, their edges and its caps,
+/// where the rails join lines and where they join a line to an arc over the arc's weights; and
+/// its STEP file is read back to the volume.
+#[test]
+fn a_mirrored_loft_is_its_reflection() {
+    use gcs_core::brep::{step, step_check, step_read};
+    let lines = "    b0 := fix((-5, -6)) point\n    b1 := fix((5, -6)) point\n    \
+        b2 := fix((5, 6)) point\n    b3 := fix((-5, 6)) point\n";
+    // two half turns and two lines, the arcs' far ends found by the solve
+    let slot = "    q := fix((5, 0)) point\n    o := fix((-5, 0)) point\n    \
+        b0 := fix((-5, -6)) point\n    b1 := fix((5, -6)) point\n    b2 := point hint((5, 6))\n    \
+        b3 := point hint((-5, 6))\n    k0 := line(b0, b1)\n    k1 := arc(q, b1, b2)\n    \
+        k2 := line(b2, b3)\n    k3 := arc(o, b3, b0)\n    construction v1 := line(b1, b2)\n    \
+        vertical v1\n    construction v3 := line(b3, b0)\n    vertical v3\n";
+    for (what, end, round) in [("lines", lines, "b0, b1, b2, b3, -> close"),
+                               ("arcs", slot, "k0, k1, k2, k3")] {
+        let src = format!("unit mm\nuse std\nuse std.stations\n{}right := Duct()\n\
+                           left := Duct() mirrored(front)\n", duct(end, round));
+        let (e, sk) = solved(&src);
+        let [right, left] = ["right.body", "left.body"].map(|n|
+            sk.exact_solid(solid(&e, n)).unwrap_or_else(|m| panic!("{what}, {n}: {m}")));
+        left.brep.check(1e-9 * left.brep.size()).unwrap_or_else(|k| panic!("{what}: {}", k.msg));
+        assert_eq!(corners(&left), reflected(corners(&right), 1), "{what}");
+        let (vr, vl) = (props::volume(&right.brep), props::volume(&left.brep));
+        assert!(vl > 0.0 && (vl - vr).abs() <= 1e-9 * vr, "{what}: {vl} against {vr}");
+        reflected_faces_hold(&right.brep, &left.brep);
+        let text = step::write(&left.brep, "left", 1e-4, step::Fit::Exact).unwrap();
+        step_check::verify(&text, &step_check::Solid::of(&left.brep)).unwrap();
+        let read = step_read::read(&text).unwrap_or_else(|e| panic!("{what}: {e:?}"));
+        let v = props::volume(&read[0].brep);
+        assert!((v - vl).abs() <= 1e-6 * vl, "{what}: read back {v} against {vl}");
     }
 }

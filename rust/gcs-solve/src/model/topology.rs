@@ -119,10 +119,11 @@ impl Sketch {
                         v.push(EntRef::face(*face as usize));
                     }
                     // the station, every entity of it: deleting one takes the family with it
-                    SolidDef::Family { face, station, legs, .. } => {
+                    SolidDef::Family { face, station, legs, under, .. } => {
                         v.push(EntRef::face(*face as usize));
                         v.extend(legs.iter().skip(1).map(|l| EntRef::face(l.face as usize)));
                         v.extend(station.iter().copied());
+                        v.extend(under.map(|m| EntRef::new(EntKind::Motion, m as usize)));
                     }
                     SolidDef::Revolve { face, axis, .. } => {
                         v.push(EntRef::face(*face as usize));
@@ -217,8 +218,9 @@ impl Sketch {
                 let _ = write!(s, "{k},");
             }
             // a contact's span constants carry the weights, and a pinned span's are never
-            // re-read: a weight edited is a recompile
-            if let Some(w) = &sp.weights {
+            // re-read: a weight edited is a recompile — but one read off an arc's angle is in no
+            // row (`SplineE::beside`)
+            if let Some(w) = sp.weights.as_ref().filter(|_| sp.beside.is_none()) {
                 let _ = write!(s, "w");
                 for x in w {
                     let _ = write!(s, "{x},");

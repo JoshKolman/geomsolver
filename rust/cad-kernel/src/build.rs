@@ -5,11 +5,13 @@
 //! `cone`, `torus`), each its meridian turned; the convex hull of points (`hull`), a face for
 //! each of its facets; and the convex hull of two circles (`hull_of_circles`), the developable
 //! ruled between them.
+use crate::plane_parallel::PlaneParallel;
 use crate::KernelError;
 #[allow(unused_imports)]
 use crate::util::fmath::Det;
 use super::geom::{tolerance,BSpline,Carry,Curve,Frame,Rigid,Surface,Uv,V};
 use super::blend::Blend;
+use family::Link;
 use std::sync::Arc;
 use super::topo::{reverse_loop,Brep,Coedge,EdgeCurve,EdgeId,Editor,Face,FaceId,Pcurve,VertexId};
 use written::Writer;
@@ -857,7 +859,7 @@ pub fn revolve(p: &Profile,origin: V,axis: V,angle: f64) -> Result<Brep,KernelEr
     let walks = walks(p,&rz)?;
     for s in walks.iter().flatten() {
         // (what a revolution turns: a line, a circle, a spline, a turned contact's meridian)
-        if !(matches!(s.curve,Curve::Line {..} | Curve::Circle(..) | Curve::BSpline(_)) || s.curve.defined::<crate::turned::Turned>().is_some()) {
+        if !(matches!(s.curve,Curve::Line {..} | Curve::Circle(..) | Curve::BSpline(_)) || s.curve.defined::<crate::turned::Turned>().is_some() || s.curve.defined::<PlaneParallel>().is_some()) {
             return Err(KernelError::failed(format!("a {} curve is not turned",s.curve.kind())))
         }
         if s.samples(64).chain([s.end()]).any(|q| rz(q)[0] < -tol) { return Err(KernelError::failed("a revolution's profile crosses its axis")) }
@@ -884,7 +886,7 @@ pub fn revolve(p: &Profile,origin: V,axis: V,angle: f64) -> Result<Brep,KernelEr
                 Curve::Line {..} => Swept::Cone,
                 Curve::Circle(c,_) if rz(c.o)[0].abs() <= tol => Swept::Sphere,
                 Curve::BSpline(_) => Swept::Spline,
-                Curve::Defined(d) if d.of::<crate::turned::Turned>().is_some() => Swept::Spline,
+                Curve::Defined(_) => Swept::Spline,
                 Curve::Circle(..) => Swept::Torus,
                 _ => unreachable!("refused above"),
             }
@@ -1035,6 +1037,52 @@ pub fn canal(c: V,r: f64,origin: V,axis: V,angle: f64,advance: f64,name: &str) -
         else { ruled(&disc,&disc.moved(&end),Carry::Screw {center:origin,axis:a,angle,advance})? };
     ended(tube,half_ball(c,scale(t,-1.),w,r)?,half_ball(c,t,w,r)?.moved(&end),name)
 }
+
+/// **The tube a ball sweeps along a chain of screws** (#880 K1): the ball of radius `r` about `c`
+/// carried by each of `links` in turn, taken up where the one before it leaves the centre and
+/// heading the way it does. Each link's stretch is its own exact wall (`canal`: a cylinder along a
+/// slide, a torus's stretch along a turn, a `Blend` along a helix) and two meet in the disc's circle
+/// where one hands on to the next: the disc is carried from the first link to the last as it stands,
+/// so that circle, its seam's point and all, is one curve of both, and the walls are sewn there with
+/// the half ball beyond either end. Refused where a link does not take up the last's heading; the
+/// caller's to know the tube meets itself nowhere.
+pub fn canal_along(c: V,r: f64,links: &[Link],name: &str) -> Result<Brep,KernelError> {
+    let radial = |k: &Link,c: V| { let a = unit(k.axis); sub(c,add(k.origin,scale(a,dot(sub(c,k.origin),a)))) };
+    let rate = |k: &Link,c: V| { let a = unit(k.axis); add(scale(cross(a,radial(k,c)),k.angle),scale(a,k.advance)) };
+    let first = links.first().ok_or_else(|| KernelError::failed("a chain of no links carries no ball"))?;
+    // the seam off the path's plane, as one screw's: from the first link that bends the path, the
+    // slides before it carrying the disc as it stands
+    let (mut c,mut x) = (c,None);
+    {
+        let mut at = c;
+        for k in links {
+            let out = radial(k,at);
+            if k.angle != 0. && norm(out) > 0. { x = Some(unit(out)); break }
+            at = screw(k.origin,unit(k.axis),k.angle,k.advance).point(at);
+        }
+    }
+    let mut t = unit(rate(first,c));
+    let mut x = seam(t,x.unwrap_or_else(|| Frame::about(c,t).x));
+    let start = half_ball(c,scale(t,-1.),poles(t,x),r)?;
+    let mut walls = Vec::new();
+    for k in links {
+        let went = rate(k,c);
+        if !(norm(went) > 1e-12*r.max(1.)) || norm(sub(unit(went),t)) > HEADED {
+            return Err(KernelError::failed(format!("a chain's link does not take up the heading of the one before it at {c:?}")))
+        }
+        let disc = Profile {origin:c,normal:t,loops:vec![vec![ProfileEdge::Arc {frame:Frame::new(c,t,x),r,span:None}]],names:Vec::new()};
+        let (a,end) = (unit(k.axis),screw(k.origin,unit(k.axis),k.angle,k.advance));
+        walls.push(if k.advance == 0. { revolve(&disc,k.origin,a,k.angle)? }
+            else if k.angle == 0. { ruled(&disc,&disc.moved(&end),Carry::Line {delta:scale(a,k.advance)})? }
+            else { ruled(&disc,&disc.moved(&end),Carry::Screw {center:k.origin,axis:a,angle:k.angle,advance:k.advance})? });
+        (c,t,x) = (end.point(c),unit(end.vector(t)),unit(end.vector(x)));
+    }
+    joined(walls,start,half_ball(c,t,poles(t,x),r)?,name)
+}
+
+/// How far off the last link's heading a chain's next may set out, the two unit tangents' distance:
+/// rounding.
+pub(crate) const HEADED: f64 = 1e-9;
 
 /// **The solid `p` sweeps screwed about the line through `origin` along `axis`**: turned by `angle`
 /// about it and stepped `advance` along it, both together (a screw, neither none). Its faces are the
@@ -1341,14 +1389,20 @@ pub(crate) fn named(mut b: Brep,name: impl Into<crate::topo::FaceOrigin>) -> Bre
 /// half ball's flat face is the tube's end disc there, so the three are sewn where those discs were,
 /// the discs left out (`sew::sewn`): nothing is met in space — united by the Boolean, the tube's wall
 /// was traced against each disc's plane, which a coil's later turns cross again and again.
-fn ended(tube: Brep,start: Brep,end: Brep,name: &str) -> Result<Brep,KernelError> {
-    let tol = tolerance(tube.size()+start.size()+end.size());
+fn ended(tube: Brep,start: Brep,end: Brep,name: &str) -> Result<Brep,KernelError> { joined(vec![tube],start,end,name) }
+
+/// `ended`, the tube in stretches, each one's end disc the next one's start disc: every disc left
+/// out, the stretches' walls sewn to each other where they were.
+fn joined(tubes: Vec<Brep>,start: Brep,end: Brep,name: &str) -> Result<Brep,KernelError> {
+    let tol = tolerance(tubes.iter().map(Brep::size).sum::<f64>()+start.size()+end.size());
     // (the tube's discs its caps, "start" and "end", as every sweep of a section names them; a half
     // ball's its one flat face)
     let walls = |b: Brep,disc: &dyn Fn(&Face) -> bool| named(b.filter_faces(|_,f| !disc(f)),name);
     let cap = |f: &Face| f.name == "start" || f.name == "end";
     let flat = |f: &Face| matches!(f.surface,Surface::Plane(..));
-    super::sew::sewn(&[walls(tube,&cap),walls(start,&flat),walls(end,&flat)],tol)
+    let mut pieces: Vec<Brep> = tubes.into_iter().map(|t| walls(t,&cap)).collect();
+    pieces.extend([walls(start,&flat),walls(end,&flat)]);
+    super::sew::sewn(&pieces,tol)
 }
 
 /// Where a ball's tube's seam runs, square to the path's unit tangent `t`: the unit `x0` square to
@@ -1684,12 +1738,20 @@ pub(crate) fn sheets<N: Into<crate::topo::FaceOrigin>>(nets: Vec<(crate::nurbs::
 /// and tagged with what it carries on: a net tagged as one of the band before, whose first corner is
 /// its own already or comes with it, shares that net's last iso-`v` edge as its first, and so the
 /// two bands are one sheet across the instant between them; any other starts an edge of its own.
-/// Every net's domain along `v` is its band's; each face's sense is its net's own.
-pub(crate) fn banded(bands: Vec<Vec<Vec<(crate::nurbs::Net,String,usize)>>>) -> Result<Brep,KernelError> {
+/// Every net's domain along `v` is its band's; each face's sense is its net's own. Two corners within
+/// `meet` of each other at one instant, the last of a band's runs or the first of the next's and
+/// the last before it, are one vertex: where two sheets apart till then come to one corner, and
+/// where a net carrying on none opens between two that carry on theirs (nought for none).
+pub(crate) fn banded(bands: Vec<Vec<Vec<(crate::nurbs::Net,String,usize)>>>,meet: f64) -> Result<Brep,KernelError> {
     let row = |net: &crate::nurbs::Net,i: usize| Curve::BSpline(Arc::new(net.row(i)));
     let column = |net: &crate::nurbs::Net,j: usize| Curve::BSpline(Arc::new(net.column(j)));
     let line = |a: [f64;2],z: [f64;2]| Pcurve::Line {a,b:z};
     let mut b = Brep::editor();
+    // a corner at a band's start or end, another's there where they meet
+    let corner = |b: &mut crate::topo::Editor,there: &std::collections::BTreeMap<usize,(EdgeId,[VertexId;2])>,p: V| -> VertexId {
+        if meet > 0. { if let Some(&v) = there.values().flat_map(|x| &x.1).find(|&&v| distance(b[v].point(),p) <= meet) { return v } }
+        b.vertex(p)
+    };
     // each tag's last iso-v edge in the band before, and its two corners
     let mut tops: std::collections::BTreeMap<usize,(EdgeId,[VertexId;2])> = std::collections::BTreeMap::new();
     for band in bands {
@@ -1706,10 +1768,10 @@ pub(crate) fn banded(bands: Vec<Vec<Vec<(crate::nurbs::Net,String,usize)>>>) -> 
                 let size = net.poles.iter().flatten().map(|&q| distance(q,net.poles[0][0])).fold(0.,f64::max);
                 let pinched = |j: usize| net.poles.iter().all(|r| distance(r[j],net.poles[0][j]) <= 1e-12*size.max(1e-300));
                 let (p0,p1) = (pinched(0),pinched(last_v));
-                let a = match (before,bottom) { (Some((_,r)),_) => r[0],(None,Some((_,c))) => c[0],_ => b.vertex(net.point(u0,v0)) };
-                let c = match before { Some((_,r)) => r[1],None => b.vertex(net.point(u0,v1)) };
-                let bb = match bottom { Some((_,k)) => k[1],None if p0 => a,None => b.vertex(net.point(u1,v0)) };
-                let d = if p1 { c } else { b.vertex(net.point(u1,v1)) };
+                let a = match (before,bottom) { (Some((_,r)),_) => r[0],(None,Some((_,c))) => c[0],_ => corner(&mut b,&tops,net.point(u0,v0)) };
+                let c = match before { Some((_,r)) => r[1],None => corner(&mut b,&next,net.point(u0,v1)) };
+                let bb = match bottom { Some((_,k)) => k[1],None if p0 => a,None => corner(&mut b,&tops,net.point(u1,v0)) };
+                let d = if p1 { c } else { corner(&mut b,&next,net.point(u1,v1)) };
                 let across = |j: usize| if if j == 0 { p0 } else { p1 } { EdgeCurve::Degenerate } else { EdgeCurve::Curve(column(&net,j)) };
                 let e0 = match bottom { Some((e,_)) => e,None => { let x = across(0); b.edge(x,[u0,u1],[a,bb]) } };
                 let iso = match before { Some((e,_)) => e,None => b.edge(EdgeCurve::Curve(row(&net,0)),[v0,v1],[a,c]) };
