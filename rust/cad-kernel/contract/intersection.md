@@ -173,10 +173,13 @@ began 0.25 off its own first point.
 (`Traced::projected`): under a sine of 1e-4 the two ways onto them are one to rounding and the least
 move has no two to solve for, so the point was left where it was guessed, 2e-7 off both. Only where
 both distances ask for one move, to a tenth: where they differ the surfaces stand apart there, a
-touch short by a few tolerances, and the mean of the two is on neither. And only for a trace with points
-of its own, which it is read beside: a march's probe is told it can stand on no point there, by which a
+touch short by a few tolerances, and the mean of the two is on neither. And only for a trace that is
+itself the curve (`Traced::kept`). A march's probe is told it can stand on no point there, by which a
 round's spine ends where its sides come tangent (in the solver's suite, slow,
-`benchy::the_hull_is_widened_by_one_number`).
+`benchy::the_hull_is_widened_by_one_number`), and a trace is fitted as its march read it
+(`Traced::fitting`): read along the shared normal by the fit alone, the stubs a march leaves beside a
+touch ran on along it, and a band's pieces did not close
+(slow, `spline_bands::a_band_round_a_periodic_plan_shrunk_is_its_operands_shrunk_and_met`).
 
 ## A near-contact the unseen search cannot resolve off either face is clear, not refused
 

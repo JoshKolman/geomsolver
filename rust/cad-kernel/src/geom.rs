@@ -2162,6 +2162,8 @@ const SHARED: f64 = 0.1;
 #[derive(Clone)]
 pub struct Traced {
     pub a: Surface,pub b: Surface,pub pts: Vec<V>,pub closed: bool,
+    /// Whether it is a march's still to be fitted, and is read as the march read (`Traced::fitting`).
+    fitting: bool,
     carried: Option<Arc<Vec<f64>>>,read: std::sync::OnceLock<Arc<super::traced::Read>>,
     /// Its points' feet on its sheets, read once (`Traced::feet`).
     feet: Feet,
@@ -2191,14 +2193,20 @@ impl std::fmt::Debug for Traced {
 impl Traced {
     /// The meeting of `a` and `b` through `pts`, closed where `closed` (its last point its first).
     pub fn new(a: Surface,b: Surface,pts: Vec<V>,closed: bool) -> Traced {
-        Traced {a,b,pts,closed,carried:None,read:std::sync::OnceLock::new(),feet:Feet::default(),sags:std::sync::OnceLock::new()}
+        Traced {a,b,pts,closed,fitting:false,carried:None,read:std::sync::OnceLock::new(),feet:Feet::default(),sags:std::sync::OnceLock::new()}
     }
+    /// **This trace while a cubic is fitted to it** (`ssi::fitted`), its points between those traced
+    /// guessed and pulled onto its surfaces as its march's steps were: never along the normal the two
+    /// share where they all but touch (`projected`), the march having ended where it could not step on.
+    pub(crate) fn fitting(mut self) -> Traced { self.fitting = true; self }
+    /// This trace as the curve it is, no cubic being fitted to it.
+    pub(crate) fn kept(mut self) -> Traced { self.fitting = false; self }
     /// **The trace `from` carried onto `a` and `b`, its points to `pts`** (moved, reflected or
     /// mapped point for point): its parameter at each point `from`'s, so what was placed on `from`
     /// by its parameter is where it was on this (`traced::read`).
     pub(crate) fn carried(a: Surface,b: Surface,pts: Vec<V>,from: &Traced) -> Traced {
         let at = (pts.len() == from.pts.len() && pts.len() >= 2).then(|| Arc::new(from.read().at.clone()));
-        Traced {a,b,pts,closed:from.closed,carried:at,read:std::sync::OnceLock::new(),feet:Feet::default(),sags:std::sync::OnceLock::new()}
+        Traced {a,b,pts,closed:from.closed,fitting:from.fitting,carried:at,read:std::sync::OnceLock::new(),feet:Feet::default(),sags:std::sync::OnceLock::new()}
     }
     /// The meeting of `a` and `b` through `pts` with its parameters at them, `at` (`carried_at`): a
     /// carried trace as it was written.
@@ -2256,8 +2264,8 @@ impl Traced {
     }
     /// What it reads at its points, once (`traced::read`).
     pub(crate) fn read(&self) -> &super::traced::Read { self.read.get_or_init(|| Arc::new(super::traced::read(self))) }
-    /// The point of both surfaces nearest `q`, by minimum-norm Newton steps, and for a trace with points
-    /// of its own along their shared normal where they all but touch.
+    /// The point of both surfaces nearest `q`, by minimum-norm Newton steps, and for a trace that is
+    /// itself the curve along their shared normal where they all but touch.
     pub fn project(&self,q: V) -> V { self.projected(q,[None,None]).0 }
     /// `project`, each sheet's distance read on the layer of its foot `hint` (`Surface::side_from`),
     /// and the two surfaces' gradients at the point it settles on (read again there only where its
@@ -2281,11 +2289,12 @@ impl Traced {
             // is along it, by the mean of the two distances: the point was left where it was guessed,
             // 2e-7 off at a sine of 7e-5. Only where the two ask for one move: where they do not the
             // surfaces stand apart there, as beside a touch short by a few tolerances, and the mean is
-            // off both; and only for a trace with points of its own, which its guess stands beside: a
-            // march's probe has none, and is to be told it can stand on no point there — a round's spine
-            // led on past where its sides come tangent, a thicker hull's well was refused)
+            // off both. And only for a trace that is itself the curve: a march's probe has no points
+            // and is to be told it can stand on none there — a round's spine led on past where its
+            // sides come tangent, a thicker hull's well was refused — and one being fitted is read as
+            // its march was, or the stubs a march left beside a touch run on along it)
             let shared = || {
-                if self.pts.is_empty() { return None }
+                if self.pts.is_empty() || self.fitting { return None }
                 let way = if dot(ga,gb) < 0. { -1. } else { 1. };
                 if (fa-way*fb).abs() > SHARED*off { return None }
                 let n = add(ga,scale(gb,way));

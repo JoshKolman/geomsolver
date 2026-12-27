@@ -4372,7 +4372,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
         };
         for pts in pts.into_iter().filter(|p| p.len() >= 2) {
             if super::debug() { eprintln!("brep:   a curve of {} points, closed {closed}, from {:?} to {:?}",pts.len(),pts[0],pts[pts.len()-1]); }
-            let traced = Traced::new(a.clone(),b.clone(),pts,closed);
+            let traced = Traced::new(a.clone(),b.clone(),pts,closed).fitting();
             traced_so_far.push(Curve::Traced(std::sync::Arc::new(traced)));
         }
     }
@@ -4425,7 +4425,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
             moved = true;
         }
         if !moved { return c }
-        Curve::Traced(std::sync::Arc::new(Traced::new(t.a.clone(),t.b.clone(),pts,false)))
+        Curve::Traced(std::sync::Arc::new(Traced::new(t.a.clone(),t.b.clone(),pts,false).fitting()))
     }).collect();
     for c in distinct(traced_so_far,tol) {
         let Curve::Traced(t) = &c else { unreachable!() };
@@ -4437,7 +4437,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
             let Some(x) = placed_on(&c,t,p,tol) else { continue };
             through.push((x,p));
         }
-        curves.push(fitted(t,Tol::new(tol.fit()),&through).unwrap_or(c));
+        curves.push(fitted(t,Tol::new(tol.fit()),&through).unwrap_or_else(|| Curve::Traced(std::sync::Arc::new(Traced::clone(t).kept()))));
     }
     Ok(curves)
 }
@@ -4472,7 +4472,7 @@ fn parted_at(c: Curve,touches: &[Touch],h0: f64,tol: Tol) -> Vec<Curve> {
         runs.last_mut().unwrap().extend(first.into_iter().skip(1));
     }
     runs.into_iter().filter(|r| r.len() >= 2)
-        .map(|r| Curve::Traced(std::sync::Arc::new(super::geom::Traced::new(t.a.clone(),t.b.clone(),r,false)))).collect()
+        .map(|r| Curve::Traced(std::sync::Arc::new(super::geom::Traced::new(t.a.clone(),t.b.clone(),r,false).fitting()))).collect()
 }
 
 /// Where along the trace `t` (`c`, the curve it is) the point `p` stands, closely: a seed placed a
@@ -4972,7 +4972,7 @@ fn pieces_between_seams(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) ->
     for w in ends.windows(2) {
         let ((a,p),(b,q)) = (w[0],w[1]);
         let inner = (0..=last).filter(|&i| i as f64 > a+0.125 && (i as f64) < b-0.125).map(|i| t.pts[i]);
-        let piece = super::geom::Traced::new(t.a.clone(),t.b.clone(),std::iter::once(p).chain(inner).chain([q]).collect(),false);
+        let piece = super::geom::Traced::new(t.a.clone(),t.b.clone(),std::iter::once(p).chain(inner).chain([q]).collect(),false).fitting();
         let c = Curve::Traced(std::sync::Arc::new(piece.clone()));
         let on: Vec<(f64,V)> = through.iter().filter(|&&(x,_)| { let i = t.index_at(x); i >= a && i <= b })
             .filter_map(|&(_,v)| placed_on(&c,&piece,v,tol).map(|x| (x,v))).collect();
