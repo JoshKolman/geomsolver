@@ -53,7 +53,7 @@ fn main() {
     let clock = Instant::now();
     // (`NOPINCH`: the tube read without its pinch, `Tube::new`)
     let tb = if std::env::var_os("NOPINCH").is_some() { Tube::new(&ring,&path,roll).unwrap() } else { Tube::pinched(&ring,&path,roll,tol,0.25*ring.thickness).unwrap() };
-    if let Some(p) = &tb.pinch { println!("pinch at (t*, θ*) {:?}: ρ₀ {}, reach {:?}, in {:?}",p.collar.at,p.rho,p.reach,clock.elapsed()) }
+    if let Some(p) = tb.pinches.first() { println!("pinch at (t*, θ*) {:?}: ρ₀ {}, reach {:?}, in {:?}",p.collar.at,p.rho,p.reach,clock.elapsed()) }
     if let Some(at) = std::env::var_os("SEED_AT") {
         let v: Vec<f64> = at.to_str().unwrap().split(',').map(|x| x.parse().unwrap()).collect();
         let chart = Chart::Sheet(v[0]);
@@ -61,7 +61,7 @@ fn main() {
         let rect = [[v[3],v[4]],roll];
         let r = cad_kernel::zero_set::through(&field,&cad_kernel::zero_set::Question {rect,edges:&[],seeds:&[[v[1],v[2]]],tol,feature:0.25*ring.thickness});
         match r { Ok(t) => for p in &t.pieces { println!("{} points {:?} {:?} .. {:?}",p.uv.len(),p.ends,p.uv[0],p.uv[p.uv.len()-1]);
-            for q in p.uv.iter().step_by(4) { println!("    {q:?} hole {:?} J {:?}",tb.pinch.as_ref().map(|h| h.side(*q)),tb.jacobian(v[0],q[0],q[1])) } },Err(e) => println!("{e}") }
+            for q in p.uv.iter().step_by(4) { println!("    {q:?} hole {:?} J {:?}",tb.pinches.first().map(|h| h.side(*q)),tb.jacobian(v[0],q[0],q[1])) } },Err(e) => println!("{e}") }
         let s = [v[1],v[2]];
         println!("least at the seed {:?}",cad_kernel::zero_set::Field::least(&field,s).map(|v| (v.f,v.grad)));
         return
@@ -194,18 +194,18 @@ fn main() {
     }
     if let Some(at) = std::env::var_os("COLLAR_AT") {
         let v: Vec<f64> = at.to_str().unwrap().split(',').map(|x| x.parse().unwrap()).collect();
-        let field = tube::Depth {tube:&tb,chart:Chart::Collar,within:tol,holes:&[]};
+        let field = tube::Depth {tube:&tb,chart:Chart::Collar(0),within:tol,holes:&[]};
         for i in 0..=(v[3] as usize) {
             let psi = v[0]+(v[1]-v[0])*i as f64/v[3];
             let uv = [psi,v[2]];
-            println!("ψ {:.4}° side {:?} reading {:?}",psi.to_degrees(),tb.side(Chart::Collar,uv),field.reading(uv).map(|r| match r.1 { Reading::Far(c) => format!("far {:.3e} at {:.6} (own {:.6})",c.depth,c.at,tb.own(Chart::Collar,uv)),o => format!("{o:?}") }));
+            println!("ψ {:.4}° side {:?} reading {:?}",psi.to_degrees(),tb.side(Chart::Collar(0),uv),field.reading(uv).map(|r| match r.1 { Reading::Far(c) => format!("far {:.3e} at {:.6} (own {:.6})",c.depth,c.at,tb.own(Chart::Collar(0),uv)),o => format!("{o:?}") }));
         }
         return
     }
     // `fit`: each sheet's net over the window holding the pinch, and how far it stands from the
     // sheet outside the hole
     if args.iter().any(|a| a == "fit") {
-        let p = tb.pinch.as_ref().expect("a pinch");
+        let p = &tb.pinches[0];
         let th = p.collar.at.1;
         let (w0,w1) = (th-2.,th+1.);
         for side in [1.,-1.] {
@@ -228,7 +228,7 @@ fn main() {
     }
     // `pinch`: each chart's cuspidal edges, swallowtail points and depth's zero set about the pinch
     if args.iter().any(|a| a == "pinch") {
-        let charts = if std::env::var_os("ENDS").is_some() { vec![Chart::End(0),Chart::End(1)] } else { vec![Chart::Sheet(1.),Chart::Sheet(-1.),Chart::Collar] };
+        let charts = if std::env::var_os("ENDS").is_some() { vec![Chart::End(0),Chart::End(1)] } else { vec![Chart::Sheet(1.),Chart::Sheet(-1.),Chart::Collar(0)] };
         for chart in charts {
             let clock = Instant::now();
             let (folds,search) = match tube::edges(&tb,chart,tol,0.25*ring.thickness) { Ok(e) => e,Err(e) => { println!("{chart:?}: edges refused: {e:?}"); continue } };
@@ -742,7 +742,7 @@ fn main() {
             let (th,t) = (th0+dth*i as f64/4.,t0+dt*j as f64/4.);
             let r = tb.reading(side,th,t,tol);
             let f = cad_kernel::zero_set::Field::least(&field,[th,t]);
-            if let Some(p) = &tb.pinch { print!("[hole {:+.3e}] ",p.side([th,t])) }
+            if let Some(p) = tb.pinches.first() { print!("[hole {:+.3e}] ",p.side([th,t])) }
             println!("({th:.6},{t:.6}) J {:.3e} reading {:?} least {:?}",tb.jacobian(side,th,t).unwrap(),r.map(|r| match r { cad_kernel::swept::depth::Reading::Far(c) => format!("far {:.3e} at {:.6}",c.depth,c.at),o => format!("{o:?}") }),
                 f.map(|v| (v.f,v.grad)));
         } }

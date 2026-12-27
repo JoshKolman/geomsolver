@@ -430,6 +430,19 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A twisted duct turned a little about an axis is built, a turn of 5 degrees
   as one of 40: a sheet's meeting with the wall it leaves missed the corner it
   starts at and swung a tenth of a millimetre aside.
+- A torus swept by two turns is no longer returned with part of a face folded
+  inside the solid. Of 119 random such sweeps 56 were built, and five of them
+  held such a flap, 2.6e-4 to 4.9e-3 deep where the tolerance is about 1e-5
+  (0.44.0 builds the same five): `check` passed them, and their volumes were
+  right to 2e-6. Two are now built rightly, and the other three refused, with
+  one more whose flap was four tolerances deep. Such a sweep's faces are read
+  against the moving torus along their folds before it is returned.
+- A whole torus swept by two turns is built in more places: where two or more
+  instants touch one of its meridians whole, and where its boundary folds
+  through a swallowtail point beside one or inside the solid. Of 119 random
+  such sweeps 68 build; the rest are refused by name.
+- Two faces handed the same spline edge are sewn along it as given, however
+  short it is beside another edge.
 
 ## [0.44.0] - 2026-12-26
 

@@ -4156,6 +4156,10 @@ to 3e-7 of the roll; the band its far cover holds deeper than the tolerance befo
 bounded by the double curve; and from its swallowtail point to where it crosses the cut the double
 curve stood 0.2e-6 to 3.03e-6 from the cut's contact in space (the tolerance 3.2e-6), so the
 arrangement cut the cut's edge at the swallowtail point and left edges used four to six times.
+**`rings::swallowtails` reads a stretch at its ends** (#1119, measured): each branch is halved where
+its rate along the kernel changes sign between the stretch's two ends, so two swallowtail points
+within one stretch, or a branch born and ended inside it, are read as none. In about a third of
+random rings it misses a point so; put right, no build of them changed, so it is left as it is.
 **A fold pair born partway is parted at its swallowtail point, not its birth** (#942 T1d-tori,
 `closed::ring_fitted`, `rings::fitted_unborn`): the birth's row is a construction line, the double
 curve geometry, and the line is moved off it. Where the stretch holding a swallowtail point begins at
@@ -4758,8 +4762,8 @@ on a cuspidal edge with nothing covering either side).
 **The crossed pair built, and `closed::ring` dispatching to it** (#880 T1f; gated by
 `swept_tube::the_crossed_forward_member_builds_by_the_tube_road` and
 `swept_tube::the_crossed_reverse_member_builds_by_the_tube_road`, both slow): where the old road
-refuses `Curved` at a meridian touched whole for an instant (`Ring::touched_once`) and no two
-instants touch one, `closed::ring` builds the tube road's solid (`Tube::pinched`,
+refuses `Curved` at a meridian touched whole for an instant (`Ring::touched_once`), however many
+instants touch one (below, several pinches), `closed::ring` builds the tube road's solid (`Tube::pinched`,
 `tube::faces::solid`); nowhere else, and cut from a blank (`ring_cut_from`) it stays refused. The
 forward: 14 faces, volume 16.6109998153 against cadrs's 16.6109997999, about 15 s; the reverse: 15
 faces, 13.7898471844 against 13.7898472784 (13.7898471917 before `props::crossings` crossed a knot a step
@@ -4973,7 +4977,7 @@ a curve fitted to 1.6e-4, 0.025 for a rim crossing not settled — 0.021 builds.
 while it holds, is a gate of what is **not yet** built: a trim not joined to its corner or ending
 beside one, a double curve not joined to its swallowtail point, a swallowtail point's depth within
 the tolerance on no disc, no angle free for the windows' cuts, a switch's crossing off its partner
-or its rim crossing not settled, three instants touching a meridian whole (refused at once); and
+or its rim crossing not settled, three instants touching a meridian whole (refused at once then; several pinches are charted now, below); and
 past the road, slow, a ring's contact's sheet fitted short along the roll, the boundary open along a
 sheet's edge or a torus's piece facing behind, a sheet's pieces ending nowhere. The day one builds,
 its test fails and becomes its build's. Three have: the ring road's refusals of a whole torus
@@ -4981,6 +4985,40 @@ its test fails and becomes its build's. Three have: the ring road's refusals of 
 nowhere) are now the tube road's to build (`closed::ring` tries it wherever the ring road refuses a
 whole torus, not past a budget nor cut from a blank, the ring road's refusal standing where it
 refuses too), each its volume cadrs's to 1e-6.
+
+**Several pinches, and the swallowtail points beside them** (#880, #1729; gated in `swept_tumbles` by the
+tests over `random_ring`): 120 rings drawn over the whole of the family's ranges (the torus's place,
+its tube 0.15 to 0.6, the two turns), each build held to the exact sweep's volume read with no kernel
+and meshed. 68 build, and mesh vertices of each were read against the moving torus by separate code:
+none has a flap (#1804). Of 73 first counted here on volumes alone, seven had one: two are built
+without it now, five refused (ring 52 is not among the 119: some six minutes, refused before).
+- **Each instant touching a meridian whole is a pinch of its own** (`Tube::pinches`,
+  `Chart::Collar(k)`): its collar, `ρ₀` and rim by the rule above, and the wider `ρ₀` halved while two
+  rims' reaches meet; refused by name at the tolerance.
+- **A swallowtail point's disc is no wider on the sheet than the feature** (`tube::disc`): it is cut in
+  the spine's metric, and beside a pinch the sheet `S ± r N` turns half round while the spine hardly
+  moves — a disc 1.9e-3 wide by the spine reached 0.99 along the sheet. One that meets a hole of its
+  chart is cut back until it stands clear of it by its own radius.
+- **A switch's vertex is one on both the trim's charts**, the nearest the run's last point and the
+  point across the switch together; one farther than the feature is none, refused by name.
+- **A swallowtail point covered deeper than the tolerance bounds nothing** and has no disc: a far
+  cover holding every place of the rim the chart can bound (`J > 0` there) deeper than it.
+- **A double curve is followed on toward its swallowtail point** where the normal form does not hold
+  from the disc's rim (`faces::joined`): the form's pair three quarters of the way settled on the
+  curve and put to the trim, fifteen times at most, until it holds; what the form leaves falls off as
+  the third power of the way.
+- **The cut from a swallowtail point goes the way that crosses neither of the point's own leaves nor
+  a pinch's rim**; where both kept ways cross one, refused by name.
+- **Two edges of a window crossing at no vertex are refused** (`faces::crossed`). The window's lines
+  are read as a planar graph by the angles at its nodes, so such a crossing gives a face whose loop
+  crosses itself, and nothing else tells: a cut run through a pinch's rim built a solid every face
+  and edge of which lay on the sweep's boundary, `check` and `held` passed, 3.4e-6 short of its
+  volume; its mesh did not close.
+- **An edge its builder gives twice is sewn as one** before any edge is cut at a vertex (`sew`).
+
+**Not yet**: 51 of the 119 are refused, the commonest a sheet's fold (five), a switch's crossing not
+on the trim's partner (four), a trim ending beside a corner its partner no end pose (four), a
+switch's rim crossing not settled (four) and a cut both of whose ways cross (four).
 
 **The tube road's membership, and its charts in patches** (`tube::membership`, step 2 of
 `docs/tube-trims-by-membership.md`; beside the present road, which reads none of it yet): a chart's
@@ -5050,10 +5088,16 @@ refused at the sewing before, builds too: `moved_a_hair_is_built`).
 
 **The tube road's solid is held to the sweep's boundary before it is returned**
 (`tube::faces::held`, gated by
-`swept_tumbles::a_tube_road_build_keeping_a_sheet_inside_is_caught_and_built_again`): each face read
-at the points of a 4 × 4 grid over its parameters that lie in it, and at each the tool's least depth
-over the roll (sampled 512 times, each least refined by golden sections) within a hair of nought —
-`1e-4` of the solid's size, or 64 tolerances — else the build is refused there (`Unbuilt::Wrong`).
+`swept_tumbles::a_tube_road_build_keeping_a_sheet_inside_is_caught_and_built_again` and
+`a_flap_folded_inside_the_solid_is_caught_and_built_again`): each face read at a grid of its points, a row to a
+feature of the tube, **and along the sheets' cuspidal edges**, and at each the tool's least depth over
+the roll (sampled 512 times, each least refined by golden sections) within two tolerances of nought,
+else the build is refused there (`Unbuilt::Wrong`). A sheet beside its cuspidal edge lies inside the
+sweep, so a sheet kept folded keeps that edge in a face, and a flap past the bar is found there however narrow
+(#1804). **Neither a volume nor a coarse grid shows a flap**: its two sides pass nearly the same flux,
+and a 4 × 4 grid held to `1e-4` of the solid's size passed five of 56 random rings with flaps 2.6e-4
+to 4.9e-3 deep. The arrangement's roads are held by `closed::judge`, which reads no fold and is as
+coarse as that grid was.
 The tumble seen from its own axis was built with its folded sheet 0.15 inside the solid, every check
 of its own passed and its volume 7e-4 off cadrs's: its sheet `+` folds from the roll's end back to
 it, and the pocket beside the fold (covered by the end pose on one side, by an instant near its own
