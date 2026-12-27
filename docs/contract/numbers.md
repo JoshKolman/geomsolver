@@ -81,10 +81,11 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   path's own run, and asked nothing) all ask it, as a slot does, by `Dim::require`.
   `tests/units.rs`'s `a_coordinate_given_is_checked_against_what_it_is` is the gate.
   **So is a contact's place, a trace's interval (`CurveSpec::runs`), a count and an index**
-  ([0.380]): a settled seed keeps what its text
+  ([0.380], [0.397]): a settled seed keeps what its text
   was (`syntax::Arg::Seed`'s `dim`), and `constraints::place_dim` says what the slot takes — what a
   curve or a traced curve runs over, a plain number along a line, an arc or a spline, an angle under
-  a motion — on the sheet, in a trace and in a traced body alike.  A number written for a word whose
+  a motion, a meshing's `lag` one too — on the sheet, in a trace and in a traced body alike; the
+  ends of `t in (a, b)` are asked it by `relations::place_number`.  A number written for a word whose
   kind has no slot for one, and a second for one that has, is E040 (`Written::assemble`), never
   dropped.  The gate is
   `a_plain_number_is_asked_for_and_a_unit_refused`.

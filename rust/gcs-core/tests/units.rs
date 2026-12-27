@@ -947,6 +947,9 @@ fn a_plain_number_is_asked_for_and_a_unit_refused() {
         let saying = [&*format!("`t` is {want}"), &*format!("this is {is}"), "E103"];
         of(&format!("p coincident(t == {t}) {on}"), &saying);
         of(&format!("p coincident {on} hint(t: {t})"), &saying);
+        // (and at either end of the interval it is held in)
+        of(&format!("p coincident(t in (0, {t})) {on}"), &saying);
+        of(&format!("p coincident(t in ({t}, 90)) {on}"), &saying);
     }
     let many = "repeat 3 as i { q := point hint((i, 3)) }\n  ";
     of("repeat 3mm as i { q := point hint((i, 3)) }", &["E103", "a count is a plain number", "Length"]);
@@ -978,6 +981,8 @@ fn a_plain_number_is_asked_for_and_a_unit_refused() {
         "p coincident(t == 15) rim",
         "p coincident(t == 5mm) row",
         "p coincident(t == 5) row",
+        "p coincident(t in (0deg, 15deg)) rim",
+        "p coincident(t in (0, 5mm)) row",
         "repeat 90deg / 30deg as i { q := point hint((i, 3)) }",
         "repeat 3 as i { q := point hint((i, 3)) }\n  q[2mm / 1mm] coincident l",
         "fix(dir == (0, 0, 2mm)) ax",

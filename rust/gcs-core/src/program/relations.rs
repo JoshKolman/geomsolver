@@ -1164,12 +1164,11 @@ fn place_number(sk: &Sketch, text: &str, on: EntRef) -> Result<CArg, (Code, Stri
     let parsed = expr::parse_in(text, sk.units).map_err(|e| (Code::E040, e.to_string()))?;
     let read = expr::eval(&parsed.body, &Default::default()).ok();
     let value = match read.filter(|a| a.free.is_none()) {
-        // along a curve over a length, a plain number is one
-        Some(a) if a.dim.is_scalar() => {
+        Some(a) => {
             let along = crate::constraints::along_dim(sk, on);
-            Some(a.taken(along, "at").map_err(|e| (Code::E103, e))?.c)
+            Some(a.taken(along, "t").map_err(|e| (Code::E103, e))?.c)
         }
-        a => a.map(|a| a.c),
+        None => None,
     };
     value.map(CArg::Num).ok_or_else(|| (Code::E040, format!("`{text}` reads an unknown, and the \
         interval of a place along a curve is between numbers")))
