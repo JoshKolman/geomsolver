@@ -9,8 +9,7 @@ use crate::affine::Affine;
 use crate::enclose::{Enclosed,Patch};
 use crate::geom::*;
 use crate::geom::{hull,newton,screwed_over};
-use crate::enclose::Carried;
-use crate::nearest::{cut,gap,nearest,Named,Part,Shape,Tiles};
+use crate::nearest::{cut,nearest,Named,Part,Shape,Tiles};
 
 /// A swept section's face between one of its edges and that edge's image in the section it is
 /// carried to (`build::ruled`): `S(u, v) = carry_v((1 − v) A(a₀ + u Δa) + v B(b₀ + u Δb))`, each
@@ -66,11 +65,11 @@ impl Arcs {
 }
 
 /// A stretch of a patch's `v`, one of the halves of the halves of the whole, and what a search keeps by
-/// it (`Blend::near`): its turn's sine and cosine, its halves, and its part over each of the
+/// it (`Blend::near`): its turn's sine and cosine at its middle, its halves, and its part over each of the
 /// section's cells.
 #[derive(Default)]
 struct Stretch {
-    turn: crate::util::kept::Kept<(crate::util::interval::Iv,crate::util::interval::Iv)>,
+    turn: crate::util::kept::Kept<(f64,f64)>,
     halves: crate::util::kept::Kept<Box<[Stretch;2]>>,
     parts: crate::util::kept::Kept<Vec<crate::util::kept::Kept<Box<Part<2>>>>>,
 }
@@ -1201,7 +1200,7 @@ impl Shape<2> for Blend {
         let cells = &self.sections().cells;
         let back = self.back(v,p);
         let from = cells.partition_point(|c| c.1[1] < u[0]);
-        cells[from..].iter().take_while(|c| c.1[0] <= u[1]).map(|c| gap(&crate::enclose::sub3(c.2,back),[0.;3])).fold(f64::INFINITY,f64::min)
+        cells[from..].iter().take_while(|c| c.1[0] <= u[1]).map(|c| crate::enclose::apart(&c.2,&back)).fold(f64::INFINITY,f64::min)
     }
     /// **The parts whose sections come near `p`, carried back over their stretches**: a box of a coil's
     /// patch is as long as the stretch it is carried, one of its section as wide as the section, so the
@@ -1210,7 +1209,6 @@ impl Shape<2> for Blend {
     /// no wider, or a 32nd of the section's size: a short section carried far nearly along itself is a
     /// strip its coarse boxes all slant across.
     fn near<'s>(&'s self,p: V,need: f64) -> Option<Vec<Named<'s,2>>> {
-        use crate::util::interval::Iv;
         let sections = self.sections();
         let far = match self.carry {
             Carry::Line {delta} => norm(delta),
@@ -1219,20 +1217,20 @@ impl Shape<2> for Blend {
         let room = 64.*f64::EPSILON*(norm(p)+need+far+self.reach_kept());
         let least = self.reach_kept()/32.;
         let wide = |x: &crate::enclose::I3| x.iter().map(|x| (x.hi()-x.lo()).powi(2)).sum::<f64>().sqrt();
+        let run = |x: &[[f64;2];3]| x.iter().map(|x| (x[1]-x[0]).powi(2)).sum::<f64>().sqrt();
         let back = |v: [f64;2],kept: Option<&Stretch>| {
-            let v = Iv::new(v[0],v[1]);
-            let read = || Carried::new(&self.carry,v).turn();
-            Carried::turned(&self.carry,v,kept.map_or_else(read,|s| *s.turn.get(read))).back(p)
+            let read = || crate::enclose::middle_turn(&self.carry,v);
+            crate::enclose::carried_back(&self.carry,v,kept.map_or_else(read,|s| *s.turn.get(read)),p)
         };
         let mut need = need;
         let mut out: Vec<Named<'s,2>> = Vec::new();
         let whole = self.kept.stretches.get(Stretch::default);
         let first = back([0.,1.],Some(whole));
-        let gapped = |b: &crate::enclose::I3,at: &crate::enclose::I3| gap(&crate::enclose::sub3(*b,*at),[0.;3]);
+        let gapped = crate::enclose::apart;
         let mut left = vec![(gapped(&sections.all(),&first),(sections.over.len(),0),[0.,1.],first,Some(whole))];
         while let Some((at,(row,i),v,from,kept)) = left.pop() {
             if at >= need { continue }
-            let (own,carried) = (wide(sections.of(row,i)),wide(&from));
+            let (own,carried) = (wide(sections.of(row,i)),run(&from));
             let c = 0.5*(v[0]+v[1]);
             let mut two = Vec::with_capacity(2);
             // (far off, no finer than its box can matter to how far that is)
@@ -1265,8 +1263,8 @@ impl Shape<2> for Blend {
 
 impl Blend {
     /// `p` carried back over the stretch `v`, boxed.
-    fn back(&self,v: [f64;2],p: V) -> crate::enclose::I3 {
-        Carried::new(&self.carry,crate::util::interval::Iv::new(v[0],v[1])).back(p)
+    fn back(&self,v: [f64;2],p: V) -> [[f64;2];3] {
+        crate::enclose::carried_back(&self.carry,v,crate::enclose::middle_turn(&self.carry,v),p)
     }
     /// The section's edges over the stretch `u`, where that is one of its cells or a half of a half of
     /// one, and there is room to keep it.
