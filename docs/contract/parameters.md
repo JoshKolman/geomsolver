@@ -48,7 +48,7 @@ where a rule came from.
   increasing (E103), and records it once: `Expansion::parameters` → `Sketch::parameters`, by
   name. **It is no unknown**: it makes no free value, no `Declared`, no column. `syntax::print`
   writes it as declared and `lift::unknowns` declares a sketch's again (ends as numbers in the
-  document's units); `graft` carries none, as it carries no `declared`.
+  document's units); `graft` carries none, as it carries no `declared` but into a drag's part.
 - **A declared parameter is read by a reading over the roll** (#391 S2, [0.140]), and since S4 by
   the document's relations (below): `over t` with no interval (`syntax::RunsOver::declared`) names
   it, and `Walk::declared_interval` writes its ends into the reading's `from`/`to` before they are

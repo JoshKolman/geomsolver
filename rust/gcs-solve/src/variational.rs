@@ -878,6 +878,9 @@ pub enum Extremum {
     Degenerate,
     /// No stationary shape was found.
     Unsolved,
+    /// Proven that no shape makes the energy least (`without_least`), or, of a `maximizes`, greatest.
+    NoLeast,
+    NoGreatest,
 }
 
 impl Extremum {
@@ -888,6 +891,8 @@ impl Extremum {
             Extremum::Saddle => "saddle",
             Extremum::Degenerate => "degenerate",
             Extremum::Unsolved => "unsolved",
+            Extremum::NoLeast => "no least",
+            Extremum::NoGreatest => "no greatest",
         }
     }
 
@@ -896,6 +901,7 @@ impl Extremum {
         match self {
             Extremum::Minimum => Extremum::Maximum,
             Extremum::Maximum => Extremum::Minimum,
+            Extremum::NoLeast => Extremum::NoGreatest,
             other => other,
         }
     }
@@ -914,6 +920,7 @@ pub fn extrema(sk: &Sketch) -> Vec<(u32, Extremum)> {
                 space::verdict(&lag, &o, &s, e.free_len)
             }),
             (_, Some((lag, sh))) => crate::extremal::verdict(&lag, &sh, e.free_len, e.free_turns),
+            _ if endless(sk, e) => Extremum::NoLeast,
             _ => Extremum::Unsolved,
         };
         // the Lagrangian is negated for a `maximizes`, so its minimum is the energy's maximum
@@ -921,6 +928,21 @@ pub fn extrema(sk: &Sketch) -> Vec<(u32, Extremum)> {
         out.extend(e.members.iter().map(|&m| (m, v)));
     }
     out
+}
+
+/// **The energies proven to have no least**, each by its statements' constraints: one that only rises
+/// with the curvature, or only falls, wherever the curve is and whichever way it goes
+/// (`Lagrangian::one_way`), of a curve with an end the drawing lets turn.  Whatever shape is tried, its
+/// last stretch bent a little farther the lower way has less: that is lower in the length bent, and
+/// all it moves the end by in its square, so the rest makes that good for less.
+pub fn without_least(sk: &Sketch) -> Vec<Vec<u32>> {
+    let stated = sk.variational.iter().filter(|e| !e.members.is_empty() && endless(sk, e));
+    stated.map(|e| e.members.clone()).collect()
+}
+
+fn endless(sk: &Sketch, e: &Energy) -> bool {
+    e.bends && e.free_turns.contains(&true)
+        && sk.extremal_lagrangian(e.curve).is_some_and(|lag| lag.one_way())
 }
 
 /// What energy constraint `cid`'s statement asked for: a minimum, or — `maximizes` — a maximum.
