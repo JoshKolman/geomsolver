@@ -91,8 +91,8 @@ fn a_continuous_boundary_exports_through_the_field_mesh() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// A cone whose side is an arc, turned 40° about a line beside it, square to its axis.
-const SWUNG_BARREL: &str = "unit mm
+/// A cone turned 400° about a line beside it, square to its axis: past where it began.
+const SWUNG_CONE: &str = "unit mm
 use std
 use std.solids
 in std.top {
@@ -106,14 +106,12 @@ in std.top {
   fix((0mm, 30mm)) c
   ax := line(o, c)
   la := line(o, a)
-  k := point hint((-46mm, -14mm))
-  lb := arc(center: k, start: a, end: b) hint(r: 60mm)
-  radius(60mm) lb
+  lb := line(a, b)
   lc := line(b, c)
   tr := face(la, lb, lc, ax)
 }
 tool := solid(std.solids.Revolution(tr, ax))
-param turned: Angle over (0deg, 40deg)
+param turned: Angle over (0deg, 400deg)
 in std.front {
   sc := point hint((60mm, 0mm))
   fix((60mm, 0mm)) sc
@@ -133,10 +131,10 @@ fn a_body_refused_exactly_names_what_writes_its_field() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let output = dir.join("swung.stl");
-    // (a barrel turned about a line square to its own axis, which the kernel does not sweep yet: once
-    // it does, any other sweep it refuses stands here)
+    // (a cone turned past where it began, which the kernel does not sweep yet: once it does, any
+    // other sweep it refuses stands here)
     let source = dir.join("swung.sv");
-    std::fs::write(&source,SWUNG_BARREL).unwrap();
+    std::fs::write(&source,SWUNG_CONE).unwrap();
     let source = source.to_str().unwrap();
     let refused = run(&[source,"--stl",output.to_str().unwrap(),"--no-diagnose"]);
     let stderr = String::from_utf8_lossy(&refused.stderr);
@@ -2293,7 +2291,7 @@ fn a_swept_object_is_pictured_from_its_exact_build() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// A cone carried a quarter turn about the vertical and kept only where a block it never reaches
+/// A cone carried past a whole turn about the vertical and kept only where a block it never reaches
 /// stands, beside another block.
 const NOWHERE: &str = "\
 unit mm
@@ -2330,7 +2328,7 @@ in std.top {
 tool := solid(std.solids.Revolution(half, about: mid))
 turn := frame
 turn turns(1) stem
-swept := solid({ p | some t in (0deg, 90deg): p in tool at(under: turn) t })
+swept := solid({ p | some t in (0deg, 400deg): p in tool at(under: turn) t })
 far := solid(std.solids.Prism(face(csq.loop), from: 0mm, to: 10mm))
 space := solid(swept)
 far common space

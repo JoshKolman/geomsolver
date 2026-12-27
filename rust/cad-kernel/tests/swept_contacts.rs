@@ -641,6 +641,35 @@ fn a_cone_turned_about_a_line_square_to_its_axis_cuts_a_block_through_the_front_
     cut_within(&frustum_cutting_case(),TOL,|b| TOL*crate::brep::total_area(b));
 }
 
+/// **A barrel turned so** (#1686), the frustum's side an arc of radius 60 between its two rims, a
+/// torus's: built as the cone is, its volume apart from the build's own.
+#[test]
+fn a_barrel_turned_about_a_line_square_to_its_axis_is_swept_through_the_front_door() {
+    use cad_kernel::build::{Profile,ProfileEdge};
+    let (a,b) = ([12.,0.,0.],[2.,30.,0.]);
+    let half = 250f64.sqrt();
+    let h = (3600.-half*half).sqrt()/(2.*half);
+    let centre = [7.-30.*h,15.-10.*h,0.];
+    let angle = |p: V| (p[1]-centre[1]).atan2(p[0]-centre[0]);
+    let side = ProfileEdge::Arc {frame:cad_kernel::geom::Frame::new(centre,[0.,0.,1.],[1.,0.,0.]),r:60.,span:Some([angle(a),angle(b)])};
+    let line = |a: V,b: V| ProfileEdge::Line {a,b};
+    let (o,c) = ([0.;3],[0.,30.,0.]);
+    let tool = revolve(&Profile {names:vec![],origin:o,normal:[0.,0.,1.],loops:vec![vec![line(o,a),side,line(b,c),line(c,o)]]},
+        o,[0.,1.,0.],std::f64::consts::TAU).unwrap();
+    cut_within(&Case {what:"the turned barrel",tool,volume:26553.963437,..frustum_turned_case()},TOL,|b| TOL*crate::brep::total_area(b));
+}
+
+/// **A cone turned past where it began** (#1686) is refused still, at a point on it: where no point of
+/// its contact stood at the middle of its span, the refusal's place was not a number.
+#[test]
+fn a_cone_turned_past_its_start_is_refused_at_a_point_on_it() {
+    let case = Case {roll:[0.,400f64.to_radians()],..frustum_turned_case()};
+    match cad_kernel::swept::closed::closed(&case.tool,&case.path,case.roll,case.bar,TOL) {
+        Err(cad_kernel::swept::closed::Unbuilt::Curved {at}) => assert!((at[0].hypot(at[2])-(12.-at[1]/3.)).abs() <= 1e-6 && (0.0..=30.).contains(&at[1]),"{at:?}"),
+        other => panic!("{:?}",other.map(|b| b.faces().len())),
+    }
+}
+
 /// **A cone with a point, turned so** (#1686): its contact runs from its point round to it again, one
 /// piece with two ends and not a loop, its corner the point's; and no node of the grid is read on
 /// the point, where a rounding of it off the parameters' side gave a normal of either sign and a
