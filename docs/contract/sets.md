@@ -511,6 +511,10 @@ statements may bind one name, and the printer, the reports (`SourceMap::said`) a
 `Expansion::ranging` lists the points, and `program/ranging.rs` reads the membership as which curve
 is meant, stating no row, and makes the bound one along it (`Constraint::ranged`, [solver.md](solver.md)).
 `tests/ranged_bounds.rs` is the gate.
+Claimed ([0.387], #1669), `claim every q in path: B`, it is the same lowering with `Relation::claim`
+set: `notation::every` sends it there where what follows the `:` is no membership of `q`'s (`q in b`
+is containment, `inside`), and `notation::claimed` reads `claim` of the statement a word opens or
+stands in, never of the one before it.  `tests/claims_along.rs` is the gate.
 
 **Some points of sets** ([0.212]; written `some q in A, r in B: p in X` in a set's body): the
 points `p` that some point of each set puts in `X` — a projection, each bound point ranging over

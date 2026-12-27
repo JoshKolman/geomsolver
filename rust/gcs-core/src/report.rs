@@ -189,6 +189,9 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ),
         ("claimsViolated", ids(&d.claims_violated)),
         ("claimsConsuming", ids(&d.claims_consuming)),
+        // each claim of a curve's points (#1669): `holds` null where it is not told, with why, and
+        // the place it comes nearest to breaking, or to holding, or is not told at
+        ("claimsAlong", Json::Arr(d.claims_along.iter().map(claim_along_json).collect())),
         ("boundsViolated", ids(&d.bounds_violated)),
         ("boundsActive", ids(&d.bounds_active)),
         // the limits along a parameter (#74): each place one has least room at
@@ -197,7 +200,7 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         // where that is, and how many places of the curve were read
         (
             "boundsAlong",
-            Json::Arr(sk.constraints.iter().filter(|c| c.ranged.is_some()).map(|c| {
+            Json::Arr(sk.constraints.iter().filter(|c| c.ranged.is_some() && !c.claim).map(|c| {
                 let p = crate::solve::ranged::nearest(sk, c).filter(|p| p.reading.is_finite());
                 object([
                     ("constraint", (c.id as i64).into()),
@@ -403,37 +406,103 @@ pub fn parameter_text(sk: &Sketch, name: &str) -> String {
 /// the places read it is judged by sampling.
 pub fn ranged_texts(sk: &Sketch, map: &crate::program::SourceMap) -> Vec<String> {
     let tol = crate::solve::bound_tol(sk);
-    sk.constraints.iter().filter_map(|c| {
+    sk.constraints.iter().filter(|c| !c.claim).filter_map(|c| {
         let r = c.ranged?;
         let name = |e| map.said(e);
         let text = crate::io::describe_with(c, map.word_of(c.id), &name);
         let curve = name(r.on).unwrap_or_else(|| "the curve".into());
         let holds = crate::solve::bound_reading(sk, c, tol).is_some_and(|b| b.holds);
         let verdict = if holds { "holds" } else { "is broken" };
-        let grain = 1e-7 * sk.extent();
         let near = crate::solve::ranged::nearest(sk, c);
         let at = match near.filter(|p| p.reading.is_finite()) {
             None => format!("`{curve}` has no point somewhere along it"),
             Some(p) => {
-                let kind = c.kind.dimension_kind();
-                let said = |v: f64| {
-                    let v = if v.abs() < grain { 0.0 } else { v };
-                    crate::expr::reading(SpecKind::Length, v).parse().unwrap_or(v)
-                };
-                let m = match kind {
-                    SpecKind::Length => {
-                        crate::units::Dim::LENGTH.number_text(said(p.reading), sk.units)
-                    }
-                    _ => crate::expr::reading(kind, p.reading),
-                };
-                let at = p.point.map(|v| crate::units::Dim::LENGTH.number_text(said(v), sk.units));
-                format!("{} {m} at ({})", if r.every { "at its nearest to breaking" }
-                        else { "nearest it" }, at.join(", "))
+                let (m, at) = place_text(sk, c, &p);
+                format!("{} {m} at {at}", if r.every { "at its nearest to breaking" }
+                        else { "nearest it" })
             }
         };
         Some(format!("{text} {verdict}: {at}; read at {} places along `{curve}` and closed on \
                       between them, so sampled and not proved", crate::solve::ranged::SAMPLES))
     }).collect()
+}
+
+/// What bound `c` measures at a place of its curve, and the place, as a report says them.
+fn place_text(sk: &Sketch, c: &Constraint, p: &crate::solve::ranged::Place) -> (String, String) {
+    let grain = 1e-7 * sk.extent();
+    let long = |v: f64| {
+        let v = if v.abs() < grain { 0.0 } else { v };
+        let v = crate::expr::reading(SpecKind::Length, v).parse().unwrap_or(v);
+        crate::units::Dim::LENGTH.number_text(v, sk.units)
+    };
+    let m = match c.kind.dimension_kind() {
+        SpecKind::Length => long(p.reading),
+        kind => crate::expr::reading(kind, p.reading),
+    };
+    (m, format!("({})", p.point.map(long).join(", ")))
+}
+
+/// **The claims of a curve's points, judged** (§9.7, #1669), a line each: `claim every q in path: q
+/// distance(<= 2mm) l — holds, proved all along `path`: at its nearest to breaking 1.93mm at (…)`;
+/// refuted, the place that breaks it and by how much; not told, where and why.
+pub fn claims_along_texts(sk: &Sketch, d: &Diagnosis, map: &crate::program::SourceMap)
+    -> Vec<String> {
+    use crate::solve::ranged::proved::Outcome;
+    d.claims_along.iter().filter_map(|j| {
+        let c = sk.constraint(j.id)?;
+        let r = c.ranged?;
+        let name = |e| map.said(e);
+        let text = crate::io::describe_with(c, map.word_of(c.id), &name);
+        let curve = name(r.on).unwrap_or_else(|| "the curve".into());
+        let place = j.place.filter(|p| p.reading.is_finite()).map(|p| (place_text(sk, c, &p), p));
+        let nowhere = format!("`{curve}` has no point somewhere along it");
+        let past = |p: &crate::solve::ranged::Place| match c.kind.dimension_kind() {
+            SpecKind::Length => {
+                let v = crate::expr::reading(SpecKind::Length, p.over).parse().unwrap_or(p.over);
+                crate::units::Dim::LENGTH.number_text(v, sk.units)
+            }
+            kind => crate::expr::reading(kind, p.over),
+        };
+        let said = match (&j.outcome, place) {
+            (Outcome::Holds, Some(((m, at), _))) if r.every => format!(
+                "holds, proved all along `{curve}`: at its nearest to breaking {m} at {at}"),
+            (Outcome::Holds, Some(((m, at), _))) => format!("holds, proved: {m} at {at}"),
+            (Outcome::Holds, None) => "holds, proved".into(),
+            (Outcome::Broken, Some(((m, at), p))) if r.every => format!(
+                "refuted: {m} at {at}, {} past its edge", past(&p)),
+            (Outcome::Broken, Some(((m, at), p))) => format!(
+                "refuted, proved all along `{curve}`: nearest it {m} at {at}, {} past its edge",
+                past(&p)),
+            (Outcome::Broken, None) => format!("refuted: {nowhere}"),
+            (Outcome::Open(why), Some(((m, at), _))) => {
+                format!("not proved: {why}; read there, {m} at {at}")
+            }
+            (Outcome::Open(why), None) => format!("not proved: {why}"),
+        };
+        Some(format!("{text} — {said}"))
+    }).collect()
+}
+
+/// `claims_along_texts`'s as the JSON report carries each.
+fn claim_along_json(j: &crate::solve::ranged::proved::Judged) -> Json {
+    use crate::solve::ranged::proved::Outcome;
+    let p = j.place.filter(|p| p.reading.is_finite());
+    object([
+        ("constraint", (j.id as i64).into()),
+        ("holds", match j.outcome {
+            Outcome::Holds => true.into(),
+            Outcome::Broken => false.into(),
+            Outcome::Open(_) => Json::Null,
+        }),
+        ("why", match &j.outcome {
+            Outcome::Open(why) => why.as_str().into(),
+            _ => Json::Null,
+        }),
+        ("reading", p.map_or(Json::Null, |p| Json::Num(p.reading))),
+        ("past", p.map_or(Json::Null, |p| Json::Num(p.over))),
+        ("at", p.map_or(Json::Null, |p| Json::Num(p.at))),
+        ("point", p.map_or(Json::Null, |p| floats(&p.point))),
+    ])
 }
 
 /// **The sets a drawing puts points on** (§6.21, #106), a line each: the curve traced from the

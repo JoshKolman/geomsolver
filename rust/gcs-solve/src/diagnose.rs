@@ -65,6 +65,7 @@ pub struct Component {
 pub mod analysis;
 mod parts;
 mod certified;
+pub(crate) use certified::inverse;
 mod certified_solids;
 mod claims;
 mod mobile;
@@ -148,6 +149,9 @@ pub struct Diagnosis {
     pub claims_certified: Vec<(u32, f64)>,
     pub claims_violated: Vec<u32>,
     pub claims_consuming: Vec<u32>,
+    /// The claims of every point of a curve, or of some (#1669), each with what it came to and the
+    /// place it was told at: proved, refuted, or not told, which is in none of the lists above.
+    pub claims_along: Vec<crate::solve::ranged::proved::Judged>,
     /// The bounds (§9.6), read on the solution: a bound is no equation either, and chooses which
     /// root is meant.  *Violated*: it does not hold, which a solve reports as a failure.
     /// *Active*: it holds with the solution on its edge — told, not painted.  One that holds
@@ -709,6 +713,7 @@ pub fn diagnose_found(
         claims_certified,
         claims_violated: claims.violated,
         claims_consuming: claims.consuming,
+        claims_along: claims.along,
         bounds_violated,
         bounds_active,
         limits: crate::limits::read(sk),

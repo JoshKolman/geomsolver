@@ -1972,6 +1972,19 @@ it, and says the curve was read at 240 places and closed on between them, *sampl
 point of one curve to a statement, and write it outside any `in P { … }` that is not the curve's own
 plane. `rust/examples/generation/level_stride.sv` keeps a leg's foot level so.
 
+**The same, claimed** (0.387): `claim` before it asks of the drawing there is and moves nothing.
+
+```sv part
+claim every q in path: q distance(<= 60mm) g
+claim some q in path: q distance(<= 200mm) peg
+```
+
+A claim is proved over the whole curve, not sampled: `solventc` prints `holds, proved all along
+`path``, or `refuted: 6.38mm at (20.7mm, 0mm, 6.38mm), 0.381mm past its edge`, or `not proved: …`
+with the place and why. *Not proved* is no pass. It is what a curve that states a rate, an envelope,
+a free curve or a panel's edge laid flat always gets where nothing refutes it, and a trace with a gap
+in it. A claimed bound may read an unknown the drawing settles (`<= eps`), as a stated one may.
+
 **An orientation is held the same way.** `ccw(a, b, x)` adds no row and chooses the root with `x`
 left of `a → b` (`ccw(b, a, c)`, right): a point of the triangle seeded on the other side is carried across
 the line through the other two before the solve, a solution on the other side is steered to the

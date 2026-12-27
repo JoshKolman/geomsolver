@@ -564,6 +564,24 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   radius is negative.  A drawing that keeps its bounds already is not moved, and one with none along a
   curve solves to the same bits.  `report::ranged_texts` says each verdict, its place and that it is sampled;
   `boundsAlong` in the JSON.  `tests/ranged_bounds.rs` is the gate.
+  **And one claimed is proved, not sampled** ([0.387], #1669): `claim every q in path: B` is the same
+  `Constraint` with `claim` set.  It is no bound of the solve: `bound_reading`, `bounds_hold`,
+  `ranged::stated` and every reader of `bound` that steers, counts a root choice or asks which root
+  is meant leave a claim out, so the drawing is what it is without it.  `solve/ranged/proved.rs`
+  judges it, on a settled pose alone: the 240 places first, for one that breaks an `every` or holds a
+  `some`; then the curve a stretch at a time from its start, each read as an enclosure and halved
+  until the bound is told over it, `MOST` stretches at most.  A line, a round and a spline are read
+  by `Path::over`, a computed curve by its tape (`tape::eval_interval`), a trace, in its plane or in
+  space, by its equations (`enclosure/block.rs`): Krawczyk's test with the parameter an interval,
+  about the pose at the middle and how fast it moves there, so the box is second order in the
+  stretch.  Two stretches are one branch only where the pose where they meet, enclosed by itself, is
+  the only one of both.  What the bound measures is its own kernel's row over the point's box, met
+  with the mean value from the middle.  A place where a march finds no pose refutes nothing: there
+  is no proof there is none.  Three outcomes (`proved::Outcome`): `Holds` is filed in
+  `claims_theorem` too and `Broken` in `claims_violated`; `Open`, with why, is in
+  `Diagnosis::claims_along` alone.  `claimsAlong` in the JSON, `report::claims_along_texts` the
+  lines.  The edge is `bound_tol`, a stated bound's, so a band stated and then claimed agree.
+  `tests/claims_along.rs` is the gate.
   **A bound that steers nothing** (#345 S3, [0.115]): `CKind::steers` is `boundable` less
   `RegularWithin`, a flank's least area factor read at a point a search finds — no point of the
   drawing to carry across its edge, no root to choose.  `solve::bounds::broken`, so `cross_bounds`

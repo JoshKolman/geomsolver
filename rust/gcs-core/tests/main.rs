@@ -65,6 +65,7 @@ mod chain_edges;
 mod choice;
 mod certified;
 mod certified_solids;
+mod claims_along;
 mod claim;
 mod claim_witness;
 mod clockwise_arc;

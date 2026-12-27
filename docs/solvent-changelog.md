@@ -33,6 +33,19 @@ line, is the cubic between its two ends, along `u` at the first and `v` at the l
 of an end given neither: a chain of one link, which could not be written and was refused ("`l` is
 not one"). In a plane and in space alike. No spelling changes.
 
+**[0.387] What holds of a curve's points may be claimed** (#1669). `claim every q in path: q
+distance(<= 2mm) l` and `claim some q in path: …` ask of the drawing there is what the same
+statement without `claim` ([0.350]) moves it to keep. They were refused (E001, E040). The verdict is
+of the whole curve and no sample of it: the curve and the bound are enclosed over stretches that
+cover it, rounding included. It holds where every stretch keeps the bound; it is refuted by a place
+that breaks it, named with what it measures there and how far past its edge; and it is **not
+proved**, which is no pass, where neither is shown, with the place and the reason. Lines, arcs,
+circles, splines, computed curves and the traces of points held by plain relations are read so. A
+curve that states a rate, an envelope, a free curve and a panel's edge laid flat are not yet, and
+say so. A bound a curve only just keeps holds to the tolerance a stated one is held to. An
+`every` or a `some` written on the line after a claim was taken for one of the claim's, and is read
+by itself now.
+
 **[0.386] `cw(a, b, c)` is written `ccw(b, a, c)`** (#76). The two said one thing: `c` to the right
 of the ray from `a` to `b` is to its left from `b` to `a`. `cw` is refused where it is written, with
 the line to write in the document's own points (`` `cw` is retired (#76): write `ccw(b, a, c)` ``), and

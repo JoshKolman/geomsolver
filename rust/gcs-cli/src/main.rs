@@ -1231,12 +1231,20 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             // a row said twice across statements none of which can go whole (#850)
             report_set(&sk, &e.map, "said twice among", &d.said_twice);
             // every claim is answered, the one that holds too (#904 B10)
-            report_with(&sk, &e.map, "claim theorem", &d.claims_theorem, |id| {
+            // — one of a curve's points in the core's own words, with its place (#1669)
+            let plain = |ids: &[u32]| -> Vec<u32> {
+                ids.iter().copied()
+                    .filter(|&id| sk.constraint(id).is_none_or(|c| c.ranged.is_none())).collect()
+            };
+            report_with(&sk, &e.map, "claim theorem", &plain(&d.claims_theorem), |id| {
                 let proved = d.claims_certified.iter().find(|c| c.0 == id)?;
                 Some(gcs_core::report::certified_text(proved.1))
             });
-            report_set(&sk, &e.map, "claim refuted", &d.claims_violated);
+            report_set(&sk, &e.map, "claim refuted", &plain(&d.claims_violated));
             report_set(&sk, &e.map, "claim independent", &d.claims_consuming);
+            for line in gcs_core::report::claims_along_texts(&sk, d, &e.map) {
+                println!("  {line}");
+            }
             report_set(&sk, &e.map, "bound broken", &d.bounds_violated);
             // each limit along a parameter, and where it is only just met (#74)
             let said = |id: u32| sk.constraint(id).map_or(String::new(), |c| {
