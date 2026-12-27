@@ -33,7 +33,9 @@ inside it (a round in a concave corner, a boss) given up; nothing is classified 
 face left between a cell kept and one not closes no gap, and is refused naming it (a box's top: its
 sides run on and never meet). **Every face not asked for is still there, or the edit is refused**: a
 face kept that would go whole is named (a shaft through a flange, its domed ends deleted, is bounded
-by its side and the domes alone, and was given up from inside the flange), and so is a face whose
+by its side and the domes alone, and was given up from inside the flange) — a face laid in pieces,
+faces on one surface each beside the next, being there while one of them is (the flats a round's
+piece brought beside the caps it was joined to: `defeature::a_rounds_own_flats_go_with_it`) — and so is a face whose
 two sides the arrangement does not tell apart, inside and out — else the selection is another solid,
 valid, and nothing says so. Each sheet's pieces are read as pieces of its first face, and the
 faces on its exact surface as one (`boolean::selection_by`, the complex left as it was), so the
