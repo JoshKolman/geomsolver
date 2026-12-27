@@ -18,6 +18,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A drafted tool's side that is a cone is cut as the cone where the blank's
   edge trims it too, not only where it goes all the way round: fitted there,
   it crossed a rim of the blank it ran along, and the cut was refused.
+- An assembly's component carries the uses it is within, one by one
+  (`Component::uses`, each an `Occurrence`: its entity and its own name), and
+  one its writer named only by its place in a tree (Open CASCADE's
+  `=>[0:1:1:2]`) is called by its product.
+- A ball wider than the hollow of a face it would touch is refused as
+  `Kind::Impossible`: no ball of that radius touches the face.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
