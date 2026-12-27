@@ -79,26 +79,47 @@ fn checked(a: f64,b: f64,floor: f64,f: &mut dyn FnMut(f64) -> f64) -> f64 {
     if off <= within { ten } else if size > 0. && size*(200.*off/size).dpowf(1.5).min(1.) <= within { k } else { settled(a,b,1,floor,f) }
 }
 
-/// **Where a curve moves between a rule's nodes unseen**: `knots`' stretches halved, what the ten-point
-/// rule makes of the curve's rate held against what it is, the way from one end to the other. Two rules
-/// agree on what neither sees — a conic of weight 1e4 stands still at every node of both — and the ends
-/// do not. `at` is the curve's point and rate; a way a part in 1e9 of the curve's own is let be, so a
-/// curve of ordinary speed has no cut, and what is cut is at most what the curve has to go.
-fn unseen(knots: &[f64],at: &dyn Fn(f64) -> (V,V)) -> Vec<f64> {
+/// How a stretch is read, and so what it steps over (`unseen`): by the ten-point rule alone, or by it
+/// where its Kronrod extension agrees, else by the extension on each half (`checked_halves`; what
+/// settles an edge does no worse).
+#[derive(Clone,Copy,PartialEq)]
+enum Reads { Ten,Checked }
+
+/// **Where a curve moves between a rule's nodes unseen**: `knots`' stretches halved, what `by` makes of
+/// the curve's rate held against what it is, the way from one end to the other. Two rules agree on what
+/// neither sees — a conic of weight 1e4 stands still at every node of both — and the ends do not. `at`
+/// is the curve's point and rate; a way a part in 1e9 of the curve's own is let be, so a curve the
+/// reading follows has no cut, and what is cut is at most what the curve has to go.
+fn unseen(knots: &[f64],by: Reads,at: &dyn Fn(f64) -> (V,V)) -> Vec<f64> {
     let mut left: Vec<(f64,f64,usize)> = knots.windows(2).map(|w| (w[0],w[1],0)).collect();
     let ends: Vec<V> = knots.iter().map(|&t| at(t).0).collect();
     let far = |p: V,q: V| crate::util::space::distance(p,q);
     let extent = ends.windows(2).map(|w| far(w[0],w[1])).sum::<f64>().max(far(ends[0],at(0.5*(knots[0]+knots[knots.len()-1])).0));
     // (a line the surface collapses, or one standing far out, moves by its rounding alone)
     let bar = 1e-9*extent+1e-13*ends.iter().map(|&p| norm(p)).fold(0.,f64::max);
+    // the way by the ten-point rule, and by its extension where that is asked for
+    let ways = |a: f64,b: f64,extended: bool| -> (V,V) {
+        let (mid,h) = ((a+b)/2.,(b-a)/2.);
+        let (mut ten,mut more) = ([0.;3],[0.;3]);
+        for (&(x,w),&k) in GAUSS.iter().zip(&KRONROD_GAUSS) {
+            let d = at(mid+x*h).1;
+            for i in 0..3 { ten[i] += w*h*d[i]; more[i] += k*h*d[i]; }
+        }
+        if extended { for &(x,w) in &KRONROD { let d = at(mid+x*h).1; for i in 0..3 { more[i] += w*h*d[i]; } } }
+        (ten,more)
+    };
     let mut cuts = Vec::new();
     while let Some((a,b,depth)) = left.pop() {
-        let (p,q) = (at(a).0,at(b).0);
-        let (mid,h) = ((a+b)/2.,(b-a)/2.);
-        let mut way = [0.;3];
-        for &(x,w) in &GAUSS { let d = at(mid+x*h).1; for k in 0..3 { way[k] += w*h*d[k]; } }
-        let off = (0..3).map(|k| (way[k]-(q[k]-p[k])).powi(2)).sum::<f64>().sqrt();
+        let way = sub(at(b).0,at(a).0);
+        let mid = (a+b)/2.;
+        let (ten,more) = ways(a,b,by == Reads::Checked);
+        let off = far(ten,way);
         if !(off > bar) || cuts.len() == MISSED || depth == 60 || mid == a || mid == b { continue }
+        // (the extension parting from the rule by what the rule is off, or near it, says so, and the
+        // halves are read; the two agreeing on a wrong way say nothing. The halves are held to the
+        // ten-point rule, their extension's margin left for what is harder to read than the way: at a
+        // weight of 100 it reads the way to 1e-9 and the area 3.5e-6 off)
+        if by == Reads::Checked && far(ten,more) > 0.5*off && far(add(ways(a,mid,false).0,ways(mid,b,false).0),way) <= bar { continue }
         cuts.push(mid);
         left.extend([(a,mid,depth+1),(mid,b,depth+1)]);
     }
@@ -114,7 +135,7 @@ fn edge_unseen(e: &super::topo::Edge,breaks: &[f64]) -> Vec<f64> {
     knots.extend(breaks.iter().copied().filter(|&t| t > e.t[0] && t < e.t[1]));
     knots.push(e.t[1]);
     knots.sort_by(f64::total_cmp);
-    unseen(&knots,&|t| q.d1(t))
+    unseen(&knots,Reads::Checked,&|t| q.d1(t))
 }
 
 /// How far one weight of a net stands over another before its spans are asked for what a rule steps over
@@ -138,7 +159,7 @@ fn cut_where_sharp(net: &Net) -> Option<&std::sync::Arc<Net>> {
         let cuts: [Vec<f64>;2] = std::array::from_fn(|k| {
             let across = &knots[1-k];
             let lines = across.iter().copied().chain(across.windows(2).map(|w| 0.5*(w[0]+w[1])));
-            let mut cuts: Vec<f64> = lines.flat_map(|l| unseen(&knots[k],&|w| {
+            let mut cuts: Vec<f64> = lines.flat_map(|l| unseen(&knots[k],Reads::Checked,&|w| {
                 let (x,su,sv) = if k == 0 { net.d1(w,l) } else { net.d1(l,w) };
                 (x,[su,sv][k])
             })).collect();
@@ -1679,7 +1700,7 @@ fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
             let mut knots = vec![lo[along]];
             knots.extend(s.breaks(along,[lo[along],hi[along]]));
             knots.push(hi[along]);
-            let missed: Vec<f64> = lines.iter().flat_map(|&l| unseen(&knots,&|w| {
+            let missed: Vec<f64> = lines.iter().flat_map(|&l| unseen(&knots,Reads::Ten,&|w| {
                 let (x,su,sv) = s.d1(if along == 0 { [w,l] } else { [l,w] });
                 (x,if along == 0 { su } else { sv })
             })).collect();

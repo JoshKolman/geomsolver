@@ -939,13 +939,16 @@ prism 20 tall over a conic of weight 1,000 was measured 30% off, one of weight 3
   round the boundary needs. A face with nothing sharp has none, and is read as it always was, to the bit.
   - **Two rules agree on what neither sees, and the ends do not**: a stretch is halved while the ten-point
     rule's integral of the surface's rate along it is not the way between its ends, to a part in 1e9
-    (`props::unseen`). An edge on a rational spline is cut so too.
+    (`props::unseen`). An edge on a rational spline is cut so too, but only where the checked reading it
+    is given (the rule, where its extension agrees, else each half's) would itself miss the way: an arc of 170° in one
+    span is read whole.
   - What is left is halved while the rule and its 21-point Kronrod extension part by more than 1e-13 of
     `∫|g|` (`props::sharp_cuts`).
   - A turned face's cuts are its section's own: its `g` at any turn is a combination of five turns'. Any
     other face is probed along five lines across it.
 - **A rational net is cut where its spans hide a sharp turn** (`props::cut_where_sharp`, #1770), once a net and
-  kept in it: a knot more wherever `unseen` cuts one of its lines, at each knot across and midway between.
+  kept in it: a knot more wherever `unseen` cuts one of its lines, by its cells' own reading, at each knot across and
+  midway between.
   Knots put in leave the surface point for point, so its cells, and an offset sheet's, are read as any net's
   are. It is asked only where one weight stands over four times another; any other net is read to the bit as
   before. A prism 20 tall whose side is such a net of weight 1,000 was measured 30% off, its cells' two
