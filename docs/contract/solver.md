@@ -275,7 +275,14 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   **What is counted is the ways apart the drawing was found to go**, not the columns that went: the
   null space is cut any way between what is blocked and what is real, so a column is some of each,
   and judged one by one a point rigid between two bars laid straight, another swinging about it,
-  read a freedom too many (`tests/diagnose.rs`, `a_motion_held_where_it_cannot_go_is_blocked`).  The
+  read a freedom too many (`tests/diagnose.rs`, `a_motion_held_where_it_cannot_go_is_blocked`).
+  **The step follows what moves** (`witness::stride`): a hundredth of the drawing's size, and no
+  more than half the length the motion bends in, so a verdict does not turn on what stands far off;
+  never under `SCREEN_LEAST` of the size, where a double root's slack would pass for a motion.  A
+  way that bent as it went is drawn in towards the pose until it runs along the null space before
+  it is told from the others (`straightened`): a rod swung far round ends up nowhere near the way
+  it set out.  A rod under about a five-thousandth of the drawing is past the floor
+  (`a_short_rod_beside_a_double_root_hides_nothing`).  The
   march asks the same (`witness::blocked`): a drawing rigid only by a double root is told so, and
   not of a freedom the diagnosis says it has not
   (`a_motion_that_settles_home_is_still_a_motion`; `continuation.rs`,
