@@ -24,6 +24,9 @@ a count, a ratio, a `Scalar` or in a condition it is what it was, and so is any 
 of one unit. A document whose files are all of one unit reads as it did; a part that relied on a
 drawing in inches wants a `unit in` line.
 
+An area is refused as a distance (E103) in a set's body and at an interval's high end too,
+`{ q | o distance(<= 3mm * 1mm) q }`, `distance(in: (0mm, 3mm * 1mm))`, as it is in a row.
+
 **[0.382] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
 theorems of `n := 0`: a claim's strict comparison was read as its closed one, `>=` and `<=`. Two
 sides within 1e-9 of each other are one number, as before, and `<`, `>` and `!=` do not hold of

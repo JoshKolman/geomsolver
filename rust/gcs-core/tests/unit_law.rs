@@ -200,12 +200,13 @@ fn mentions(text: &str, name: &str) -> bool {
     text.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| w == name)
 }
 
-/// Whether what stands at `at` is no length and would not say so: a contact's place `t`, a copy's
-/// index, and a `param` of no type, which is what its number is.
+/// Whether what stands at `at` is no length and would not say so: a contact's place `t`, a
+/// meshing's `lag`, a copy's index, and a `param` of no type, which is what its number is.
 fn silent(text: &str, at: usize) -> bool {
     let before = &text[..at];
     let line = &before[before.rfind('\n').map_or(0, |k| k + 1)..];
-    before.trim_end().ends_with("t ==") || line.rfind('[') > line.rfind(']')
+    ["t ==", "lag =="].iter().any(|slot| before.trim_end().ends_with(slot))
+        || line.rfind('[') > line.rfind(']')
         || line.trim_start().starts_with("param ") && line.trim_end().ends_with(":=")
         || defines(text, at).is_some_and(|n| indexes(text, n))
 }

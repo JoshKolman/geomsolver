@@ -106,6 +106,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   `tests/part_units.rs` holds each of these, and `tests/unit_law.rs` the library's documents: one put
   whole in a part's file in millimetres, every slot it fills with a bare number a part's, is the
   same drawing used from one in inches.
+  **A number is checked wherever it is stated**: a set's body bounds its point and is no row, and
+  an interval's high end is no row's number, so `program::regions::of_slot` asks of each what the
+  solve's reading asks of a row's (`units::a_set_and_an_interval_take_a_length_as_a_row_does`).
   **A traced body's numbers are checked alike.**  They are tapes, which carry no dimension, and
   their names have no value yet, so each is asked what it is before it is compiled:
   `expr::dimension`, `eval`'s rules over dimensions alone, its names as the component declares

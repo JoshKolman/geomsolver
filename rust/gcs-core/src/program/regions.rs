@@ -283,6 +283,13 @@ pub(super) fn term_number(a: &CArg, sk: &Sketch, kind: SpecKind) -> Option<crate
     Some(if read.free.is_none() { TermNumber::stated(e.value) } else { term_of(read, kind) })
 }
 
+/// Whether the number `a` is one a slot `what` of `kind` takes: an area is no distance, whether a
+/// row states it or a set's body does.
+pub(super) fn of_slot(a: &CArg, sk: &Sketch, kind: SpecKind, what: &str) -> Result<(), String> {
+    let (CArg::Expr(e), Some(read)) = (a, written_aff(a, sk)) else { return Ok(()) };
+    read.dim.require(kind.dim(), what).map_err(|m| format!("`{}`: {m}", expr::unhomed(&e.text)))
+}
+
 /// A number as the kernels read it (an angle in radians) where it is one before `expr::evaluate`:
 /// a literal, or a text reading no unknown (`to_arg` values it).  `None` where it reads one.
 pub(super) fn settled_number(a: &CArg, sk: &Sketch) -> Option<f64> {

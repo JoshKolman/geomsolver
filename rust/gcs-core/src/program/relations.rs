@@ -1592,9 +1592,8 @@ fn inferred(
     }
     match bound_of(sk, &cx.res, r, ckind, args) {
         Ok(b) => Some(b),
-        Err((span, message)) => {
-            let span = span.unwrap_or(st.span);
-            cx.diags.push(Diag::within(Code::E040, span, st.id, message));
+        Err((code, span, message)) => {
+            cx.diags.push(Diag::within(code, span.unwrap_or(st.span), st.id, message));
             None
         }
     }
@@ -1645,6 +1644,17 @@ fn region_or_row(
     if let Err(message) = super::ranging::range(cx, &mut c) {
         cx.diags.push(Diag::on(Code::E040, st, message));
         return None;
+    }
+    // what a set's body says of its point is no row, whose number the solve's reading checks
+    let of_a_set = super::envelopes::probe_reader(&cx.sk, &c).is_some()
+        || super::regions::bound_by(&cx.sk, &c, &cx.probes).is_some()
+        || probe_of(&cx.sk, &c, &cx.probes).is_some();
+    if let (true, Some(i)) = (of_a_set, c.kind.dimension_slot()) {
+        let kind = c.kind.dimension_kind();
+        if let Err(message) = super::regions::of_slot(&c.args[i], &cx.sk, kind, c.spec()[i].0) {
+            cx.diags.push(Diag::on(Code::E103, st, message));
+            return None;
+        }
     }
     let grow = match r.written.and_then(|w| w.grow()) {
         None => None,
@@ -1941,7 +1951,7 @@ fn bound_of(
     r: &ResolvedRelation<'_>,
     ckind: CKind,
     args: &[CArg],
-) -> Result<Option<(crate::constraints::Bound, Option<Span>)>, (Option<Span>, String)> {
+) -> Result<Option<(crate::constraints::Bound, Option<Span>)>, (Code, Option<Span>, String)> {
     let Some((cmp, hi)) = &r.bound else { return Ok(None) };
     let cmp = *cmp;
     let at = r.written.and_then(|w| w.args.iter().find_map(|a| match a {
@@ -1952,13 +1962,13 @@ fn bound_of(
         // an angle written in a view is signed: bounded, it would be a half-plane, not a cone's
         // wedge, which a set's body says (read in space, §6.21)
         CKind::Angle => {
-            return Err((at, "an angle in a view is signed, and bounded would be a half-plane: a \
+            return Err((Code::E040, at, "an angle in a view is signed, and bounded would be a half-plane: a \
                              region within an angle of a line is a cone's, `std.sets.Cone`, whose \
                              angle is read in space, unsigned"
                 .to_string()))
         }
         k if !k.boundable() => {
-            return Err((at, format!(
+            return Err((Code::E040, at, format!(
                 "a bound is read off a distance or an ordinate, and `{}` states a number it holds",
                 crate::syntax::snake(k.name())
             )))
@@ -1969,22 +1979,29 @@ fn bound_of(
         let m = "a bound chooses which solution is meant, and a claim asks about the one there \
                  is: write one or the other — a claim over what the solve gives compares its \
                  measurement, `claim distance(a, b) <= 96in` (#940)";
-        return Err((at, m.to_string()));
+        return Err((Code::E040, at, m.to_string()));
     }
     let hi = match hi {
         None => None,
         // in the number's own kind: an angle's in radians
         Some(a) => {
-            let not = || (arg_span(a), format!("`{}` is not a number", crate::syntax::sel_text(a)));
+            let not = || {
+                (Code::E040, arg_span(a), format!("`{}` is not a number", crate::syntax::sel_text(a)))
+            };
             let v = match (ckind, a) {
                 (CKind::CurvePlace, Arg::Dim { text, .. }) => place_number(sk, text, args[1].ent()),
                 _ => to_arg(sk, res, ckind.dimension_kind(), a),
             };
             let v = match v {
-                Err((Code::E103, m)) => return Err((arg_span(a), m)),
+                Err((Code::E103, m)) => return Err((Code::E103, arg_span(a), m)),
                 v => v.ok(),
-            };
-            Some(v.and_then(|v| settled_number(&v, sk)).ok_or_else(not)?)
+            }.ok_or_else(not)?;
+            // the low end is a row's own number, checked with every row's
+            if let (Some(i), false) = (ckind.dimension_slot(), ckind == CKind::CurvePlace) {
+                super::regions::of_slot(&v, sk, ckind.dimension_kind(), ckind.spec()[i].0)
+                    .map_err(|m| (Code::E103, arg_span(a), m))?;
+            }
+            Some(settled_number(&v, sk).ok_or_else(not)?)
         }
     };
     Ok(Some((crate::constraints::Bound { cmp, hi }, at)))
