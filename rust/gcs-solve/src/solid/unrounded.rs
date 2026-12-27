@@ -13,7 +13,6 @@
 //! What it builds stands only where the regions' own field agrees with it beside every face made or
 //! taken (`gate`).  Refused by name: a round that goes on into a face neither listed as one nor a
 //! wall, another term of the body reading the same faces, and what the kernel cannot close.
-use crate::brep::geom::Surface;
 use crate::brep::query::{Located, Place};
 use crate::brep::topo::Brep;
 use crate::model::{FaceRef, RegionShape, RegionTerm, Sketch, SolidDef, Target};
