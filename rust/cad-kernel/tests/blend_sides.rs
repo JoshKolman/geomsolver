@@ -38,6 +38,10 @@ fn the_continued_surface_is_the_zero_set_and_the_side_its_normal_distance() {
                 let (d,g) = blend.side(x).unwrap_or_else(|| panic!("{what}: no side at ({u}, {v})"));
                 assert!(d.abs() < 1e-9,"{what}: the surface's own point at ({u}, {v}) is {d} off it");
                 assert!(g[0]*n[0]+g[1]*n[1]+g[2]*n[2] > 1.-1e-9,"{what}: the side's normal at ({u}, {v})");
+                // **the normal to rounding**: the side's foot settled past the search that finds it,
+                // whose ten-billionth of the section a sweep divided by a short step of its roll
+                let turned = (0..3).map(|k| (g[k]-n[k]).abs()).fold(0.,f64::max);
+                assert!(turned < 1e-14,"{what}: the side's normal at ({u}, {v}) is {turned} off");
                 // the surface's implicit is this side, not the patch's
                 assert!(surface.implicit(x).abs() < 1e-9,"{what}: the implicit at ({u}, {v})");
                 for &off in &[-0.05,-1e-3,1e-3,0.05] {

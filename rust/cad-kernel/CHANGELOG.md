@@ -427,6 +427,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   the trace is on both too: it was left up to 2e-7 off.
   A trace of an offset sheet that folds over itself is read on the layer it
   runs on, not from the sheet's nearest foot.
+- A twisted duct turned a little about an axis is built, a turn of 5 degrees
+  as one of 40: a sheet's meeting with the wall it leaves missed the corner it
+  starts at and swung a tenth of a millimetre aside.
 
 ## [0.44.0] - 2026-12-26
 

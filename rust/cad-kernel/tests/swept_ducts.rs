@@ -175,3 +175,11 @@ fn a_duct_whose_contact_folds_between_two_samples_is_built() { agrees(90., 40., 
 /// The same with the axle in the plane of the duct's end, as a duct is most often drawn.
 #[test]
 fn a_twisted_duct_turned_about_a_line_in_its_ends_plane_is_built() { agrees(30., 40., 0., 60., false) }
+
+/// **A short turn is built as a long one is** (`Blend::side`, `pose_meeting`): over 5 degrees a sheet's
+/// meeting with the wall it leaves was read from the wall's normal at a foot a ten-billionth of the
+/// wall off, and let go of the rim's own error within a few thousandths of the roll; the meeting missed
+/// its corner and swung a tenth of a millimetre aside, and the wall was cut by nothing there.  This
+/// duct is refused without either.
+#[test]
+fn a_twisted_duct_turned_a_little_is_built() { agrees(90., 5., -10., 80., true) }

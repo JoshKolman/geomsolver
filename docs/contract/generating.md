@@ -1203,11 +1203,21 @@ terms by differences of that rate: by five-point differences of `F` a thousandth
 on the leaning torus, whose carry moves a point a tenth of a millimetre in that step past a tube of
 radius 2, the rate took the series' fifth-order truncation, 2.7e-5 for its own 1e-8, and the branch
 beside the rim stood that much times `w` off the tool (4e-8, past the kernel's tolerance, refused
-by the check). A branch is settled on `h` within a thousandth of the roll of the rim and on `F`
-past four, and between on `F` less a share of the rim's value and rate that falls smoothly from all
-of it to none, so its points lie on one curve passing from `h`'s zero set into `F`'s: settled on
-the one or the other across a single edge, they stood between two curves a tenth of the kernel's
-tolerance apart, and the fit chased them until four thousand nodes stood in a span. Each branch is marched over a grid of the
+by the check). The gradient is the normal at a foot settled to rounding (`Blend::side`): a
+difference of it is divided by a hundred-thousandth of the roll, and a foot a ten-billionth of the
+section off left 2.8e-6 for nought at a double point of a duct's contact turned 5°, its branch ending
+beside the corner. A branch is settled on `h` within a thousandth of the roll of the rim, on `F` a
+thirtieth of the section's length along the carry from it (and no nearer than four thousandths of the
+roll), and between on `F` less a share of the rim's
+value and rate that falls smoothly from all of it to none, so its points lie on one curve passing
+from `h`'s zero set into `F`'s: settled on the one or the other across a single edge, they stood
+between two curves a tenth of the kernel's tolerance apart, and the fit chased them until four
+thousand nodes stood in a span; and the share let go within four thousandths of the roll, a section's
+fit 5e-8 off threw the branch of that 5° turn a tenth of a millimetre aside, since what it moves the
+zero set by is itself over `(v − e)²` (`swept_ducts::a_twisted_duct_turned_a_little_is_built`); let
+go over a quarter of that length, it carried a slid ring's branch off the tool, 1.8e-4 of volume
+(`swept_contacts::swallowtails_cut_at_their_double_points_hold_past_the_fold`). Each
+branch is marched over a grid of the
 parameters, its crossings of the cells' edges exact, a branch's end beside a double point's corner
 by no more than `h`'s rounding there puts it set on the corner, and fitted (`fitted`) from seventeen
 of its points, a span split where its middle stands off the curve, measured across its chord from
