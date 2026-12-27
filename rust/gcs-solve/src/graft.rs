@@ -1420,7 +1420,27 @@ impl Part {
         }
         let mut part = Part { sketch, to_doc, params, r };
         part.lower_traced(sk);
+        let here: BTreeMap<u32, u32> =
+            part.params.iter().map(|&(part, doc)| (doc as u32, part as u32)).collect();
+        crate::least::carry(sk, &mut part.sketch, |p| here.get(&p).copied(),
+                            |c| part.r.constraint(c));
         part
+    }
+
+    /// What the part's `least`s came to, said of the document it has just been written back to,
+    /// where the part has all of them.
+    pub(crate) fn leasts_out(&self, doc: &mut Sketch) {
+        let ids = crate::least::stated(doc);
+        let theirs: Vec<(u32, u32)> =
+            doc.constraints.iter().filter_map(|c| Some((self.r.constraint(c.id)?, c.id))).collect();
+        if ids.is_empty() || !ids.iter().all(|id| theirs.iter().any(|t| t.1 == *id)) {
+            return;
+        }
+        let out: BTreeMap<u32, u32> =
+            self.params.iter().map(|&(part, doc)| (part as u32, doc as u32)).collect();
+        let theirs: BTreeMap<u32, u32> = theirs.into_iter().collect();
+        crate::least::carry(&self.sketch, doc, |p| out.get(&p).copied(),
+                            |c| theirs.get(&c).copied());
     }
 
     /// Each point followed in space with the body the drawing's moving part was lowered to for it

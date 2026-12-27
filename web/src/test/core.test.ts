@@ -1757,6 +1757,27 @@ test("a claim of a curve's points comes with its verdict and its place", () => {
   assert.ok(Math.abs(broken.c.past! - 1) < 1e-6 && Math.abs(broken.c.point![0] - 40) < 1e-6);
 });
 
+test('a drag of a least along a curve is met in full where it is let go', async () => {
+  const { readFileSync } = await import('node:fs');
+  const at = new URL('../../../rust/examples/generation/flattest_stride.sv', import.meta.url);
+  const doc = Document.read(readFileSync(at, 'utf8').replace('  fix((0, 0)) axle\n', ''));
+  const sk = doc.sketch;
+  assert.ok(solve(sk).success);
+  const [eps, was] = [() => diagnose(sk).leasts[0], diagnose(sk).leasts[0]];
+  assert.ok(was.told);
+  const axle = doc.map.entities.find((e) => e.name === 'axle')!;
+  const p = sk.points[axle.index];
+  const drag = new PlanDrag(sk, p, p.x.value, p.y.value);
+  const [x, y] = [p.x.value + 3, p.y.value - 2];
+  assert.ok(drag.move(x, y).success);
+  drag.settle();
+  assert.ok(Math.hypot(p.x.value - x, p.y.value - y) < 1e-5);
+  assert.equal(eps().text, was.text);
+  assert.ok(eps().told);
+  drag.settle();                                    // once: a second is nothing
+  sk.dispose();
+});
+
 test('a claim reads as one, and a claimed dimension is drawn as a reference dimension', () => {
   // what the app puts in a constraint row and on a callout comes from the core, so both
   // bindings say the same thing about a claim and neither has a rule of its own

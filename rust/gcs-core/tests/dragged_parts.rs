@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use gcs_core::constraints::{CKind, Constraint};
 use gcs_core::decompose::PlanDrag;
 use gcs_core::graft::{graft_onto, Part};
 use gcs_core::model::{CurveBody, EntRef, Sketch};
@@ -13,7 +14,7 @@ use gcs_core::program::{elaborate, Elaborated};
 use gcs_core::solve::{solve, SolveOpts};
 use gcs_core::syntax::Program;
 use gcs_core::system::System;
-use gcs_core::{diagnose, modules, syntax};
+use gcs_core::{diagnose, least, modules, syntax};
 
 use crate::guarantees::{held_of, sampled, HEAVY};
 
@@ -130,6 +131,68 @@ fn a_least_along_a_curve_is_kept_by_a_drag() {
         let (was, is) = (sk.params[p as usize].value, after.params[p as usize].value);
         assert!((was - is).abs() < 1e-3, "{name} went from {was} to {is}");
     }
+}
+
+/// The value of the drawing's `least`, and of the one found afresh where it stands.
+fn least_and_found(sk: &Sketch) -> (f64, f64) {
+    let cid = least::stated(sk)[0];
+    let value = |sk: &Sketch| least::value(sk, cid).unwrap().0;
+    let mut again = sk.clone();
+    again.constraints.retain(|c| !c.soft);
+    again.leasts.clear();
+    assert!(least::settle(&mut again), "{:?}", again.leasts);
+    (value(sk), value(&again))
+}
+
+/// A `least` along a curve is asked for where each frame ends, and found again only where it is not
+/// there (#1761): the leg slid whole keeps the one it had, and a drag starts from the document's.
+/// Let go, it is met in full, and the document has it for the next drag.
+#[test]
+fn a_least_that_stands_is_not_found_again_until_the_drag_is_let_go() {
+    let (e, sk) = loosened("generation/flattest_stride.sv", "fix((0, 0)) axle");
+    let axle = e.map.ent_named("axle").unwrap().i();
+    let mut after = sk.clone();
+    let (x, y) = sk.point_xy(axle);
+    let mut d = PlanDrag::new(&after, axle, x, y, None, 0.05);
+    let of = |d: &PlanDrag| d.part().unwrap().sketch.leasts.clone();
+    assert_eq!((of(&d).len(), of(&d)[0].carried), (1, false), "read off the document's");
+    for k in 1..=5 {
+        let to = f64::from(k);
+        assert!(d.move_to(&mut after, None, x + to, y - 0.6 * to).success);
+        assert!(of(&d)[0].carried, "move {k} found it again");
+        let (is, found) = least_and_found(&d.part().unwrap().sketch);
+        assert!((is - found).abs() < 1e-8, "move {k}: {is} and not {found}");
+    }
+    d.settle(&mut after);
+    assert!(!of(&d)[0].carried && after.leasts.len() == 1);
+    assert!((after.point_xy(axle).0 - x - 5.0).abs() < 1e-6);
+    let next = PlanDrag::new(&after, axle, x + 5.0, y - 3.0, None, 0.05);
+    assert_eq!(of(&next).len(), 1, "the next drag starts from it");
+}
+
+/// And it is found again where a frame ends off it: a rod of the foot half a millimetre longer, and
+/// the band wider than it need be.
+#[test]
+fn a_least_a_frame_leaves_is_found_again() {
+    let (e, sk) = loosened("generation/flattest_stride.sv", "fix((0, 0)) axle");
+    let (was, eps) = (sk.get_x(), least_and_found(&sk).0);
+    let rod = e.map.ent_named("leg.lh").unwrap().i();
+    let (p, q) = (sk.lines[rod].p1 as usize, sk.lines[rod].p2 as usize);
+    let long = |sk: &Sketch| {
+        let (p, q) = (sk.point_xy(p), sk.point_xy(q));
+        (q.0 - p.0).hypot(q.1 - p.1)
+    };
+    let mut off = sk.clone();
+    off.leasts.clear();
+    let id = off.add(Constraint::distance(EntRef::point(p), EntRef::point(q), long(&sk) + 0.5));
+    off.constraints.retain(|c| c.kind != CKind::Least && c.bound.is_none());
+    assert!(solve(&mut off, SolveOpts::default()).success);
+    off.remove(id);
+    let mut there = sk.clone();
+    there.set_x(&off.get_x());
+    assert!(least::follow(&mut there, &was), "a least that is not there was let stand");
+    assert!((long(&there) - long(&sk)).abs() < 1e-3 && !there.leasts[0].carried);
+    assert!((least_and_found(&there).0 - eps).abs() < 1e-6);
 }
 
 /// The page solves and draws a drawing whose text says something wrong: one whose laid rails lost

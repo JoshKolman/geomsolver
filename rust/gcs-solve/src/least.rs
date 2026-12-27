@@ -120,12 +120,14 @@ pub struct Settled {
     closed: bool,
     /// whether a drawing followed keeps it as it is (`keep`)
     kept: bool,
+    /// whether it was read elsewhere and found to stand where the drawing is now (`follow`)
+    pub carried: bool,
 }
 
 impl Settled {
     fn none(cid: u32, verdict: Verdict, sk: &Sketch) -> Settled {
         Settled { cid, verdict, held_by: Vec::new(), cols: Vec::new(), rows: Vec::new(),
-                  rhs: Vec::new(), at: sk.get_x(), closed: false, kept: false }
+                  rhs: Vec::new(), at: sk.get_x(), closed: false, kept: false, carried: false }
     }
 }
 
@@ -399,10 +401,7 @@ fn lower(sk: &mut Sketch, cid: u32, mut late: Vec<usize>) -> Settled {
         return Settled::none(cid, Verdict::Unmoved, sk);
     }
     // held at places of a curve that move as the drawing does (#74)
-    let limits = crate::follow::limited();
-    if sk.constraints.iter().any(|c| {
-        c.bound.is_some() && !c.claim && (c.ranged.is_some() || c.over.is_some() && limits)
-    }) {
+    if banded(sk) {
         return band::lower(sk, cid, p, dim);
     }
     let first = sk.get_x();
@@ -761,7 +760,8 @@ fn stood(sk: &Sketch, cid: u32, sys: &System, over: &[usize], mut rows: Vec<Vec<
         (true, _) => Verdict::Unmoved,
         _ => Verdict::Least,
     };
-    Settled { cid, verdict, held_by, cols, rows, rhs, at: sk.get_x(), closed: false, kept: false }
+    Settled { cid, verdict, held_by, cols, rows, rhs, at: sk.get_x(), closed: false, kept: false,
+              carried: false }
 }
 
 /* -- a drawing's statements ---------------------------------------------------------------------- */
@@ -962,8 +962,35 @@ pub fn raise(sk: &mut Sketch) -> bool {
     moved
 }
 
+/// Whether a bound of the drawing is held at places of a curve, or instants of a parameter, that
+/// move as it does (`band`).
+fn banded(sk: &Sketch) -> bool {
+    let limits = crate::follow::limited();
+    sk.constraints.iter().any(|c| {
+        c.bound.is_some() && !c.claim && (c.ranged.is_some() || c.over.is_some() && limits)
+    })
+}
+
+/// Whether each statement was met, and is where the drawing stands now, each with the others left
+/// out: what every one is judged by once all are met (`settle`).
+fn all_stand(sk: &Sketch, ids: &[u32]) -> bool {
+    // read at its bounds' places alone: a step of the other kind costs no more than asking
+    if !banded(sk) || !ids.iter().all(|&id| settled(sk, id)
+        .is_some_and(|s| s.verdict == Verdict::Least)) {
+        return false;
+    }
+    let mut alone = sk.clone();
+    alone.leasts.clear();
+    ids.iter().all(|&id| named(sk, id)
+        .is_some_and(|(p, _)| !sk.params[p as usize].fixed && band::stands(&alone, p)))
+}
+
 /// **A drag's frame ended**: the statements met again from where its rows left the drawing, or
 /// the drawing as it stood at `was` where they are not.  Whether the rows are to be compiled again.
+///
+/// **Where a statement stands is asked before it is met again** (`all_stand`, #1761): a leg slid
+/// whole has the least it had, and finding that again is most of what a move would cost.  A drag
+/// let go meets each in full (`let_go`).
 pub fn follow(sk: &mut Sketch, was: &[f64]) -> bool {
     let ids = stated(sk);
     if ids.is_empty() {
@@ -977,6 +1004,10 @@ pub fn follow(sk: &mut Sketch, was: &[f64]) -> bool {
     if ids.iter().all(|&id| settled(sk, id).is_some_and(|s| s.verdict.met() && here(&s.at))) {
         return false;
     }
+    if all_stand(sk, &ids) {
+        sk.leasts.iter_mut().for_each(|s| (s.at, s.carried) = (x.clone(), true));
+        return false;
+    }
     let rows = sk.leasts.clone();
     if !settle(sk) {
         sk.set_x(was);
@@ -984,6 +1015,33 @@ pub fn follow(sk: &mut Sketch, was: &[f64]) -> bool {
         sk.leasts = rows;
     }
     true
+}
+
+/// **A drag let go**: a statement its last frame found to stand (`follow`) is met in full there.
+/// Whether the drawing may have moved.
+pub fn let_go(sk: &mut Sketch) -> bool {
+    let carried = sk.leasts.iter().any(|s| s.carried);
+    if carried {
+        settle(sk);
+    }
+    carried
+}
+
+/// **What the drawing's statements came to, said of a part of it** (`graft::Part`) that has every
+/// parameter each reads: `param` and `constraint` give the part's own.  Any other is read again.
+pub(crate) fn carry(sk: &Sketch, to: &mut Sketch, param: impl Fn(u32) -> Option<u32>,
+                    constraint: impl Fn(u32) -> Option<u32>) {
+    let here = sk.get_x();
+    let at = to.get_x();
+    to.leasts = sk.leasts.iter().filter(|s| s.verdict.met() && s.at == here).filter_map(|s| {
+        Some(Settled {
+            cid: constraint(s.cid)?,
+            held_by: s.held_by.iter().map(|&c| constraint(c)).collect::<Option<_>>()?,
+            cols: s.cols.iter().map(|&p| param(p)).collect::<Option<_>>()?,
+            at: at.clone(),
+            ..s.clone()
+        })
+    }).collect();
 }
 
 /// The drawing put back where it stood, statement `id`'s verdict alone kept, with no row.

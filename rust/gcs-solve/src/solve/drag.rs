@@ -34,6 +34,8 @@ pub struct PullPolish {
     pub active: bool,
     /// Whether a frame may turn what some row's constants are read off (`moves_what_is_read`).
     posed: bool,
+    /// The pose the drawing's `least`s were last asked at, where a step since has left them unasked.
+    asked: Option<Vec<f64>>,
 }
 
 /// Whether the drawing has a row whose constants are read off a pose that may move: one of
@@ -76,7 +78,7 @@ impl PullPolish {
         let posed = moves_what_is_read(sk);
         let id = sk.add(target);
         let pull = System::new(sk);
-        PullPolish { polish, pull, target: id, method, active: true, posed }
+        PullPolish { polish, pull, target: id, method, active: true, posed, asked: None }
     }
 
     /// Rebuild both systems around the target that is already in the sketch — `polish` has to
@@ -121,7 +123,22 @@ impl PullPolish {
 
     /// One frame: push the target's new value in, pull, then make the hard ones exact.
     pub fn pull_polish(&mut self, sk: &mut Sketch) -> SolveResult {
-        let was = sk.get_x();
+        let r = self.framed(sk);
+        self.ask(sk);
+        r
+    }
+
+    /// Each `least` where the last frame ended (`least::follow`).
+    fn ask(&mut self, sk: &mut Sketch) {
+        // a `least`'s rows are the drawing's where it stood: taken again where the frame ends
+        if self.asked.take().is_some_and(|was| crate::least::follow(sk, &was)) {
+            self.recompile(sk);
+        }
+    }
+
+    /// A frame whose `least`s are held by the rows they have, and not yet asked for (`ask`).
+    fn framed(&mut self, sk: &mut Sketch) -> SolveResult {
+        self.asked.get_or_insert_with(|| sk.get_x());
         self.pull.update_consts(sk, self.target);
         if self.posed {
             self.pull.refresh_consts(sk);
@@ -155,11 +172,14 @@ impl PullPolish {
             }
             r = self.polish_held(sk, &ends, opts);
         }
-        // a `least`'s rows are the drawing's where it stood: taken again where the frame ends
-        if crate::least::follow(sk, &was) {
-            self.recompile(sk);
-        }
         r
+    }
+
+    /// The drag let go where it stands: what its last frame read rather than found is met in full
+    /// (`least::let_go`).
+    fn settle(&mut self, sk: &mut Sketch) {
+        self.end(sk);
+        crate::least::let_go(sk);
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {
@@ -269,10 +289,14 @@ impl Drag {
         }
     }
 
-    fn step(&mut self, sk: &mut Sketch, x: f64, y: f64) -> SolveResult {
+    fn aim(&self, sk: &mut Sketch, x: f64, y: f64) {
         if let Some(c) = sk.constraint_mut(self.pp.target) {
             c.set_target(x, y);
         }
+    }
+
+    fn step(&mut self, sk: &mut Sketch, x: f64, y: f64) -> SolveResult {
+        self.aim(sk, x, y);
         self.pp.pull_polish(sk)
     }
 
@@ -317,7 +341,8 @@ impl Drag {
         let mut budget = 12; // cap the sub-steps a single frame may spend
         let (px, py) = self.at(sk);
         self.last_good = sk.get_x();
-        let mut res = self.step(sk, px, py);
+        self.aim(sk, px, py);
+        let mut res = self.pp.framed(sk);
         for (tx, ty) in increments(px, py, x, y, self.max_step) {
             res = self.step(sk, tx, ty);
             if !self.guards.is_empty() && !self.flipped(sk).is_empty() {
@@ -332,11 +357,18 @@ impl Drag {
             }
             self.last_good = sk.get_x();
         }
+        self.pp.ask(sk);
         if self.flips.len() > n_flips {
             res.message =
                 format!("order-type flip in {} triangle(s)", self.flips.len() - n_flips);
         }
         res
+    }
+
+    /// The drag ended, and the drawing left where it is let go (`PullPolish::settle`).
+    pub fn settle(&mut self, sk: &mut Sketch) {
+        self.pp.settle(sk);
+        self.end(sk);
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {
@@ -379,6 +411,11 @@ impl RadiusDrag {
             c.set_num("r", v);
         }
         self.pp.pull_polish(sk)
+    }
+
+    /// The drag ended, and the drawing left where it is let go (`PullPolish::settle`).
+    pub fn settle(&mut self, sk: &mut Sketch) {
+        self.pp.settle(sk)
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {

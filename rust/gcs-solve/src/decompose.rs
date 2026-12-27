@@ -2290,6 +2290,16 @@ impl PlanDrag {
         }
     }
 
+    /// The drag ended, and the document left where it is let go: what a frame read rather than
+    /// found is met in full (`least::let_go`).  `end` alone drops a drag.
+    pub fn settle(&mut self, doc: &mut Sketch) {
+        if let (Some(drag), Some(part)) = (&mut self.numeric, &mut self.part) {
+            drag.settle(&mut part.sketch);
+            part.write_back(doc);
+            part.leasts_out(doc);
+        }
+    }
+
     /// Triangles whose orientation flipped during the drag, as the document numbers them.
     pub fn flips(&self) -> Vec<Triangle> {
         let Some(n) = &self.numeric else { return Vec::new() };
