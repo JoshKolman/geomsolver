@@ -813,7 +813,13 @@ from a point farther from them than that, each step onto their tangent planes sw
 centre as the last, and the point kept was up to 0.38 mm farther than the nearest, so the ball
 read as leaving out what it covers (the 3DBenchy's well, refused at its transom's corners, whose
 chain a reflex corner keeps from bulging one way). Gate:
-`round_onto_round::the_field_reads_the_nearest_centre_between_two_rounds`. **A set stated as another's terms and more, measured less that one** (`d(p, E) − d(p,
+`round_onto_round::the_field_reads_the_nearest_centre_between_two_rounds`. **A step stands on the
+rows it was solved on** (`conditions::project`, #880): of two that are one plane but for their last
+digits — a rounded corner's tangent plane where it runs into its side, one face read twice — the
+solve is nearly singular, and may give a point far off that breaks no row and lies on neither; it is
+no answer, and the choice without one of them is read instead. Taken, the steps jumped 9 mm off as
+they settled, and a slab's rim field read 0.9 mm apart at points a millionth apart. Gate:
+`round_lowering::a_round_reads_on_across_where_a_corner_meets_its_side`. **A set stated as another's terms and more, measured less that one** (`d(p, E) − d(p,
 M)`, `E` within `M`: `std.rounds`' `rolled` within `centres`, [rounds.md](rounds.md); #994,
 `region::general`'s `measured`) is read as written, `d(p, E)` the distance to the nearer `p` of
 two points of `E` found: its point nearest `p` sought from `M`'s point nearest `p`

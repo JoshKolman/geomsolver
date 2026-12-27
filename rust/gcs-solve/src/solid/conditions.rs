@@ -801,9 +801,12 @@ fn project(p: V, rows: &[(V, f64, bool)], tol: f64) -> Option<V> {
     // program's one answer (it is convex), so the first found is taken: the rest are not tried
     let mut choose = |active: &[usize]| -> Option<V> {
         let (y, lambda) = onto(p, rows, active)?;
-        let keeps = rows.iter().all(|(a, b, eq)| {
+        // (the active ones held as equalities too: where two are one plane but for their last digits
+        // the solve is nearly singular, and may give a point on neither that breaks no row)
+        let keeps = rows.iter().enumerate().all(|(i, (a, b, eq))| {
             let v = dot(*a, y) - b;
-            if *eq { v.abs() <= tol * (1.0 + norm(*a)) * 1e3 } else { v <= tol * (1.0 + norm(*a)) * 1e3 }
+            let bar = tol * (1.0 + norm(*a)) * 1e3;
+            if *eq || active.contains(&i) { v.abs() <= bar } else { v <= bar }
         });
         if !keeps {
             return None;
