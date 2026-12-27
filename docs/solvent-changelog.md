@@ -4,6 +4,12 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.397] A meshing's `lag` is an angle, and an interval's ends are what the place is** (#61).
+`Q coincident(t == 0deg, lag == 3mm) contact` was read as a lag of 3 degrees, and
+`p coincident(t in (0, 5mm)) l` as up to five lengths of the line. Both are E103 now, as `t == 5mm`
+is ([0.380]), and so is a length for the roll a flank is touched at (`hint(t1: 3mm)`). A plain number
+is what it was.
+
 **[0.393] What the JSON of a sketch read and never wrote is refused** (#76). Three forms from before
 the ones in use, each refused by name with what is written now:
 

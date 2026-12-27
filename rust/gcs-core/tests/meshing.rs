@@ -589,6 +589,9 @@ fn a_meshing_prints_back_and_refuses_what_it_cannot_turn() {
             "`ax` is no flank the solve reads");
     refused(&src.replace("in (-20deg, 20deg)", "in (20deg, -20deg)"),
             "a meshing needs increasing roll bounds");
+    refused(&src.replace("lag == 0)", "lag == 3mm)"), "`lag` is Angle, and this is Length");
+    refused(&src.replace("lag == 0) contact", "lag == 0) contact hint(t1: 3mm)"),
+            "`t1` is Angle, and this is Length");
 }
 
 /// `spiral_bevel/contact.sv` (#283 step 3): the mean point's pair, the gear formed by its face

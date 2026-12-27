@@ -446,11 +446,14 @@ fn shared_on_one_curve(
     }
 }
 
-/// What a place along `along` is: what a curve runs over, a bare fraction of a run, a bare
-/// parameter of a spline.
+/// What a place along `along` is: what a curve runs over, one traced in space too, a bare fraction
+/// of a run, a bare parameter of a spline, the roll of an envelope or a meshing.
 pub fn along_dim(sk: &Sketch, along: EntRef) -> crate::units::Dim {
     match along.kind {
         EntKind::Curve if sk.curves[along.i()].length.is_none() => sk.curves[along.i()].over.dim,
+        EntKind::Traced => sk.traced[along.i()].over.first()
+            .map_or(crate::units::Dim::SCALAR, |r| r.dim),
+        EntKind::Envelope | EntKind::Meshing => crate::units::Dim::ANGLE,
         _ => crate::units::Dim::SCALAR,
     }
 }
@@ -468,8 +471,10 @@ pub fn place_dim(sk: &Sketch, kind: CKind, i: usize, args: &[Arg]) -> Option<cra
     if let Some((e, _)) = kind.place_on().filter(|&(_, t)| t == i) {
         return Some(along_dim(sk, args[e].ent()));
     }
+    // (a meshing's phase and its gear's lag, and the roll each flank is touched at)
     let rolls = kind.roll_slot() == Some(i)
-        || name == "t" && (kind.envelope_contact().is_some() || kind.meshing_contact().is_some());
+        || name == "t" && kind.envelope_contact().is_some()
+        || ["t", "lag", "t1", "t2"].contains(&name) && kind.meshing_contact().is_some();
     rolls.then_some(crate::units::Dim::ANGLE)
 }
 
