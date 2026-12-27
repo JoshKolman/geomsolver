@@ -553,10 +553,10 @@ impl<'a> Walk<'a> {
                 .chain(second.into_iter().flat_map(|d| [&mut d.0, &mut d.1]));
             c.ends.clear();
             for t in ends {
-                match super::values::value_dim(t, vals, self.units) {
-                    Ok((v, dim)) => {
-                        *t = crate::syntax::num(v);
-                        c.ends.push(dim);
+                match super::values::value_number(t, vals, self.units) {
+                    Ok(v) => {
+                        *t = crate::syntax::num(v.c);
+                        c.ends.push(v);
                     }
                     Err(e) => self.err(Code::E103, st.span, format!("`{t}`: {e}")),
                 }
@@ -791,7 +791,7 @@ impl<'a> Walk<'a> {
         // the formal the call gives the parameter, or the one named as it
         let given = inst.args.iter().position(|a| match &a.value {
             crate::syntax::InstVal::Ref(r) => r.path.is_empty() && r.root.text == *param,
-            crate::syntax::InstVal::Expr(t) => t.trim() == param.as_str(),
+            crate::syntax::InstVal::Expr(t) => crate::expr::bare(t) == *param,
             _ => false,
         });
         let swept = match given {
@@ -1750,12 +1750,27 @@ impl<'a> Walk<'a> {
 
     /// A number in a `fix`, held to what it is whoever says it, so a word handing its own on (`f
     /// turns(2mm) l`) is refused (E103).
-    fn fixed_number(&mut self, key: &crate::syntax::Name, arg: &crate::syntax::Arg, vals: &Vals) {
-        let crate::syntax::Arg::SeedExpr { text, span, .. } = arg else { return };
+    fn fixed_number(&mut self, key: &crate::syntax::Name, arg: &mut crate::syntax::Arg,
+                    vals: &Vals) {
+        let (text, span) = match arg {
+            crate::syntax::Arg::SeedExpr { text, span, .. } => (text, span),
+            crate::syntax::Arg::Seed { value, dim, whose, .. } if whose.is_some() => {
+                let a = Aff::kept(*value, *dim, whose.take());
+                match crate::program::member_takes(&key.text, &a) {
+                    Ok(v) => *value = v.c,
+                    Err(e) => self.err(Code::E103, key.span, e),
+                }
+                return;
+            }
+            _ => return,
+        };
         // a text that does not work out is said where it settles
         let Ok(a) = super::values::value_aff(text, vals, self.units) else { return };
-        if let Err(e) = crate::program::member_takes(&key.text, a.dim) {
-            self.err(Code::E103, *span, e);
+        match crate::program::member_takes(&key.text, &a) {
+            // a plain number a length of a file in another unit, said as the length it is
+            Ok(v) if a.free.is_none() && v.c != a.c => *text = v.text(v.c, self.units),
+            Ok(_) => {}
+            Err(e) => self.err(Code::E103, *span, e),
         }
     }
 
@@ -1773,7 +1788,7 @@ impl<'a> Walk<'a> {
                 }
             }
             if fix {
-                for (key, arg) in w.slots() {
+                for (key, arg) in w.slots_mut() {
                     self.fixed_number(&key, arg, vals);
                 }
             }
@@ -2008,10 +2023,10 @@ impl<'a> Walk<'a> {
         of: &str,
     ) -> Result<Option<f64>, String> {
         let t = self.subst_sym(&t, vals, scope);
-        match super::values::value_dim(&t, vals, self.units) {
-            Ok((v, dim)) => {
-                crate::program::member_takes(of, dim).map_err(|e| format!("`{t}`: {e}"))?;
-                Ok(Some(v))
+        match super::values::value_number(&t, vals, self.units) {
+            Ok(v) => {
+                let v = crate::program::member_takes(of, &v).map_err(|e| format!("`{t}`: {e}"))?;
+                Ok(Some(v.c))
             }
             Err(_) if self.sym.is_some() => {
                 *keep = Some(t);
@@ -2603,7 +2618,7 @@ impl Walk<'_> {
                 w.args.iter().find_map(|a| match a {
                     OpArg::Vector { key: Some(k), parts, .. } if k.text == "dir" => {
                         let v: Vec<f64> = parts.iter().map(|p| match p {
-                            Arg::Dim { text, .. } => crate::expr::literal(text),
+                            Arg::Dim { text, .. } => crate::expr::literal(&crate::expr::unhomed(text)),
                             Arg::Seed { value, .. } => Some(*value),
                             _ => None,
                         }).collect::<Option<_>>()?;

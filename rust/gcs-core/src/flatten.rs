@@ -72,7 +72,7 @@ pub(crate) use keys::{swept_edge, control_of, is_of_a_set, frame_datum, frame_da
                       is_probe};
 use crate::lowering::Lowered;
 
-pub(crate) use values::{bearing_read, substitute_with, value_aff, value_read};
+pub(crate) use values::{bearing_read, is_reference, substitute_with, value_aff, value_read};
 use values::{free, typed, value_of, reads_geometry};
 use resolve::Lookup;
 pub(crate) use resolve::names_no_face;

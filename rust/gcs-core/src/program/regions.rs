@@ -449,6 +449,15 @@ pub(super) fn measured_term(
             return;
         }
     }
+    // a sum of distances is bounded by a length, a plain number one where it stands ([0.383])
+    let bound = match bound.dim.is_scalar() {
+        true => match bound.taken(crate::units::Dim::LENGTH, "distance") {
+            Ok(b) => b,
+            Err(e) => return refuse(e),
+        },
+        false => bound,
+    };
+    let (k, free) = (bound.c, bound.free.as_ref().filter(|_| bound.m != 0.0));
     let mut probe = None;
     let mut of: Vec<(Target, f64)> = Vec::new();
     for (x, c) in terms {

@@ -208,6 +208,34 @@ pub fn literal_len(text: &str) -> Option<usize> {
     Some(text.char_indices().nth(i).map_or(text.len(), |(b, _)| b))
 }
 
+/// The `)` of the `(` at `open`, and the commas between them that are the call's own.
+pub fn call_ends(text: &str, open: usize) -> Option<(usize, Vec<usize>)> {
+    let (mut depth, mut commas) = (0usize, Vec::new());
+    for (i, c) in text[open..].char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some((open + i, commas));
+                }
+            }
+            ',' if depth == 1 => commas.push(open + i),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The dimension of the type an argument is written as being of (`#as.Length.…`, `AS`).
+pub(super) fn given_dim(ty: &str) -> Dim {
+    match ty {
+        "Length" => Dim::LENGTH,
+        "Angle" => Dim::ANGLE,
+        _ => crate::units::Quantity::parse(ty).map_or(Dim::SCALAR, |q| q.dim()),
+    }
+}
+
 /// A name of an expression, by where it stands in the text, in bytes.
 pub struct NameAt {
     pub lo: usize,
@@ -349,6 +377,7 @@ struct Parser {
     depth: usize,
     /// Whether what a face is measured by is read (`OF_FACES`).
     faces: bool,
+    units: Units,
     /// The text, where a condition over every face of a set keeps its own of it.
     text: Vec<char>,
 }
@@ -661,6 +690,9 @@ impl Parser {
                 if let Some(given) = name.strip_prefix(super::AS) {
                     return self.given(given);
                 }
+                if let Some((home, says)) = super::Home::read(&name, self.units) {
+                    return self.homed(home, says);
+                }
                 let mut args = Vec::new();
                 if *self.peek() != Tok::RParen {
                     loop {
@@ -706,14 +738,19 @@ impl Parser {
     fn given(&mut self, given: &str) -> Result<Ast, String> {
         let (ty, called) = given.split_once('.').unwrap_or((given, ""));
         let (of, formal) = called.rsplit_once('.').unwrap_or(("", called));
-        let dim = match ty {
-            "Length" => Dim::LENGTH,
-            "Angle" => Dim::ANGLE,
-            _ => crate::units::Quantity::parse(ty).map_or(Dim::SCALAR, |q| q.dim()),
-        };
+        let dim = given_dim(ty);
         let a = self.expr()?;
         match self.next() {
             Tok::RParen => Ok(Ast::As(dim, format!("{formal}` of `{of}"), Box::new(a))),
+            _ => Err(format!("expected `)` at {}", self.here())),
+        }
+    }
+
+    /// `#unit.mm.120(…)` past its `(` (`Ast::Of`): what is said in a file in `mm`.
+    fn homed(&mut self, home: super::Home, says: bool) -> Result<Ast, String> {
+        let a = self.expr()?;
+        match self.next() {
+            Tok::RParen => Ok(Ast::Of(home, says, Box::new(a))),
             _ => Err(format!("expected `)` at {}", self.here())),
         }
     }
@@ -768,12 +805,12 @@ fn whole<T>(
     faces: bool,
     rule: fn(&mut Parser) -> Result<T, String>,
 ) -> Result<T, String> {
-    let most = if text.contains(super::AS) { super::MAX_WRITTEN } else { MAX_TEXT };
+    let most = if text.contains(super::AS) || super::homed(text) { super::MAX_WRITTEN } else { MAX_TEXT };
     if text.len() > most {
         return Err(format!("expression longer than {most} characters"));
     }
     let mut p = Parser {
-        toks: tokenize(text, units, faces)?, pos: 0, depth: 0, faces,
+        toks: tokenize(text, units, faces)?, pos: 0, depth: 0, faces, units,
         text: if faces { text.chars().collect() } else { Vec::new() },
     };
     let body = rule(&mut p)?;

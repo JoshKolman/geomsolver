@@ -14,7 +14,13 @@ V-twin is `rust/examples/vtwin/` (shared modules in `components/`). `.svd` shows
 `.sv` the model canvas; `app/program.ts` keeps each file's source across switches; the `file` URL
 parameter keeps the selected file. Every parsed file has an anonymous root; component definitions
 are not instances. A file-level `preview { … }` adds root statements when opened as a model (also
-via `.svd`) and is omitted entirely on `use` (units and params included). Each V-twin part's setup
+via `.svd`) and is omitted entirely on `use` (params included).  **Its `unit` is the file's where
+the file names none outside it** ([0.383], `own_units::file`): a part is the size used that it is
+opened (`a_part_is_the_size_used_that_it_is_opened`); a file with a line of its own is in that,
+and one with neither in millimetres.  **A file of `std` that names no unit has none**: a file of
+definitions that carries no length of its own takes its caller's.  That is kept to `std`: what a
+file of a user's means by a plain number does not turn on who uses it
+(`std_takes_its_callers_unit_where_it_names_none`). Each V-twin part's setup
 is its component's `preview` block (the plate's in `vtwin/components/frame.sv`); only the assembly
 has a top-level `.sv`. Each of the engine's part files (`engine/*.sv` but its table) previews its
 part about the world's origin as `engine.sv` places it, solid included (`tests/engine.rs`).

@@ -1346,16 +1346,18 @@ pub(super) enum Deferred {
 /// What a number an entity owns is, by its member's name (`EntKind::members`): a coordinate, a
 /// radius and a joint's advance a length, a joint's ratio a plain number.  `None` for a
 /// direction's components, which are as long as they like.
-pub(crate) fn member_takes(member: &str, dim: Dim) -> Result<(), String> {
+/// The number as it is taken: a plain one a length, where one is owned (`Aff::taken`).
+pub(crate) fn member_takes(member: &str, a: &expr::Aff) -> Result<expr::Aff, String> {
+    let dim = a.dim;
     match member {
-        "ratio" => dim.require(Dim::SCALAR, member),
+        "ratio" => a.clone().taken(Dim::SCALAR, member),
         "x" | "y" | "z" | "r" | "advance" | "origin.x" | "origin.y" | "origin.z" => {
-            dim.require(Dim::LENGTH, member)
+            a.clone().taken(Dim::LENGTH, member)
         }
         "dir.x" | "dir.y" | "dir.z" if dim.ang != Dim::SCALAR.ang => {
             Err(format!("`{member}` is so much of a direction, and this is {}", dim.name()))
         }
-        _ => Ok(()),
+        _ => Ok(a.clone()),
     }
 }
 
@@ -1395,7 +1397,7 @@ fn seed_eval(
     res: &Resolver,
     text: &str,
     names: &[(String, String)],
-) -> Result<(f64, Dim), String> {
+) -> Result<expr::Aff, String> {
     let p = expr::parse_in(text, sk.units)?;
     let mut env: BTreeMap<String, expr::Aff> = BTreeMap::new();
     for dep in p.body.deps() {
@@ -1407,7 +1409,7 @@ fn seed_eval(
     }
     let a = expr::eval(&p.body, &env)?;
     match a.number() {
-        Some(v) if v.is_finite() => Ok((v, a.dim)),
+        Some(v) if v.is_finite() => Ok(a),
         Some(v) => Err(format!("comes to {v}")),
         None => Err(format!(
             "`{}` is not a number here — a component's parameters are, and the document's \
@@ -1861,12 +1863,12 @@ fn settle_once(
         let (span, stmt, result) = match d {
             Deferred::Text { param, text, names, span, stmt } => {
                 let along = sk.axes.iter().find_map(|a| a.d.iter().position(|p| p == param));
-                let r = seed_eval(sk, res, text, names).and_then(|(v, dim)| {
-                    match along {
-                        Some(k) => member_takes(EntKind::Axis.members()[k], dim)?,
-                        None => dim.require(Dim::LENGTH, "a seed")?,
-                    }
-                    Ok(seeds.write(sk, *param, v))
+                let r = seed_eval(sk, res, text, names).and_then(|a| {
+                    let a = match along {
+                        Some(k) => member_takes(EntKind::Axis.members()[k], &a)?,
+                        None => a.taken(Dim::LENGTH, "a seed")?,
+                    };
+                    Ok(seeds.write(sk, *param, a.c))
                 });
                 (*span, *stmt, r.map_err(|e| format!("`{text}`: {e}")))
             }
@@ -1890,8 +1892,8 @@ fn settle_once(
                 // refused already where the point is drawn in a plane (`places`)
                 let Some(param) = sk.points[*point].z else { continue };
                 let r = seed_eval(sk, res, text, names)
-                    .and_then(|(v, dim)| member_takes("z", dim).map(|()| v))
-                    .map(|v| seeds.write(sk, param, v));
+                    .and_then(|a| member_takes("z", &a))
+                    .map(|a| seeds.write(sk, param, a.c));
                 (*span, *stmt, r.map_err(|e| format!("`{text}`: {e}")))
             }
             Deferred::Along { .. } | Deferred::Height { .. } | Deferred::Scattered { .. }
@@ -2185,9 +2187,11 @@ fn step_by(sk: &Sketch, res: &Resolver, t: &Option<(String, Span)>, unsaid: f64,
            names: &[(String, String)], want: Option<(&str, Dim)>) -> Result<f64, String> {
     match t {
         Some((text, _)) => seed_eval(sk, res, text, names)
-            .and_then(|(v, dim)| {
-                want.map_or(Ok(()), |(what, want)| dim.require(want, what)).map(|()| v)
+            .and_then(|a| match want {
+                Some((what, want)) => a.taken(want, what),
+                None => Ok(a),
             })
+            .map(|a| a.c)
             .map_err(|m| format!("`{text}`: {m}")),
         None => Ok(unsaid),
     }

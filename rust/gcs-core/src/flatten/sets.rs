@@ -1325,7 +1325,12 @@ impl<'a> Walk<'a> {
         // one is wanted (§3.3) — and signed toward the outside; a text the use's scope wrote over
         // an unknown reads it as declared
         let d = match value_read(&text, &*su.u.scope.vals, &self.unknowns, self.units) {
-            Ok(d) if d.dim.fits(crate::units::Dim::LENGTH) => d.as_dim(crate::units::Dim::LENGTH),
+            Ok(d) if d.dim.fits(crate::units::Dim::LENGTH) => {
+                match d.taken(crate::units::Dim::LENGTH, "distance") {
+                    Ok(d) => d,
+                    Err(e) => return self.once(Code::E103, at, format!("`{text}`: {e}")),
+                }
+            }
             Ok(_) => {
                 let m = format!("`{text}` is a distance from `{set}`, a length");
                 return self.once(Code::E103, at, m);
@@ -1335,7 +1340,7 @@ impl<'a> Walk<'a> {
         // a distance a number comes to nothing (`std.sets.Offset(S, d: 0mm)`, an allowance of
         // none): a bound on it is the set's own side, and a point at it is on the set, as
         // `coincident` says; a zero written so, not by a set's application, is said so
-        let written = !rel.space && w.args.iter().any(|a| matches!(a, OpArg::Dim(t, _) if expr::is_literal(t)));
+        let written = !rel.space && w.args.iter().any(|a| matches!(a, OpArg::Dim(t, _) if expr::is_literal(&expr::unhomed(t))));
         if d.number() == Some(0.0) && word == "distance" && cmp.is_none() {
             if !written {
                 let mut on = w.clone();
@@ -1419,9 +1424,8 @@ impl<'a> Walk<'a> {
             // unknown either reads keeps its dimension, which a text written over it would
             // lose (a free name in a text is a plain number until its slot says otherwise)
             let moved = value_aff(t, &*closure.vals, self.units).ok()
-                .filter(|a| a.dim.fits(crate::units::Dim::LENGTH))
-                .and_then(|a| a.plus(&grow, 1.0).ok())
-                .map(|sum| sum.as_dim(crate::units::Dim::LENGTH));
+                .and_then(|a| a.taken(crate::units::Dim::LENGTH, "distance").ok())
+                .and_then(|a| a.plus(&grow, 1.0).ok());
             match moved {
                 Some(sum) => {
                     *t = keys::GROW.to_string();

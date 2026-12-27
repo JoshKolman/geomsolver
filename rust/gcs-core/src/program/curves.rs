@@ -112,7 +112,7 @@ fn compile_curve(
             }
             let dims = Dims::of(comp);
             let tape = |text: &str, span: Span| -> Result<crate::tape::Tape, (Span, String)> {
-                let ast = crate::expr::parse_in(text, units).map_err(|e| (span, e))?;
+                let ast = dims.parse(text, Some(Dim::LENGTH), units).map_err(|e| (span, e))?;
                 dims.check(&ast.body, Some(Dim::LENGTH), point).map_err(|e| (span, e))?;
                 crate::tape::Tape::compile(&ast.body, &vars)
                     .map_err(|e| (span, unread(&ast.body, &vars, e)))
@@ -258,6 +258,18 @@ impl Dims {
             let (_, own) = n.rsplit_once('.')?;
             matches!(own, "x" | "y" | "z" | "px" | "py" | "pz" | "r").then_some(Dim::LENGTH)
         })
+    }
+
+    /// A text read where `want` is, a plain number of a file in another unit said as the length
+    /// it is (`expr::explicit`).
+    pub(super) fn parse(&self, text: &str, want: Option<Dim>, units: crate::units::Units)
+        -> Result<crate::expr::Parsed, String>
+    {
+        match want {
+            Some(want) => crate::expr::parse_in(
+                &crate::expr::explicit(text, want, units, &|n| self.name(n))?, units),
+            None => crate::expr::parse_in(text, units),
+        }
     }
 
     /// Whether an expression may stand where `want` is read, `what` naming the place; with no
@@ -793,7 +805,7 @@ impl<'v> Lowering<'v> {
     fn tape(&self, text: &str, want: Option<Dim>, what: &str, span: Span)
         -> Result<crate::tape::Tape, (Span, String)>
     {
-        let ast = crate::expr::parse_in(text, self.units).map_err(|e| (span, e))?;
+        let ast = self.dims.parse(text, want, self.units).map_err(|e| (span, e))?;
         self.dims.check(&ast.body, want, what).map_err(|e| (span, e))?;
         crate::tape::Tape::compile(&ast.body, self.vars)
             .map_err(|e| (span, unread(&ast.body, self.vars, e)))
@@ -1014,10 +1026,13 @@ impl<'v> Lowering<'v> {
                 (k, given) if k.is_param() => {
                     let want = crate::constraints::place_dim(&self.sk, r.kind, i, &cargs);
                     let place = match given {
-                        Some(Arg::Seed { value, pinned: true, dim }) => {
-                            want.map_or(Ok(()), |want| dim.require(want, name))
-                                .map_err(|m| (st.span, m))?;
-                            self.constant(*value)
+                        Some(Arg::Seed { value, pinned: true, dim, whose }) => {
+                            let a = crate::expr::Aff::kept(*value, *dim, whose.clone());
+                            let a = match want {
+                                Some(want) => a.taken(want, name).map_err(|m| (st.span, m))?,
+                                None => a,
+                            };
+                            self.constant(a.c)
                         }
                         Some(Arg::SeedExpr { text, pinned: true, span }) => {
                             self.tape(text, want, name, *span)?
@@ -1390,16 +1405,14 @@ fn followed(
     let across = c.second.as_ref().map(|(n, _)| n.text.clone());
     // a face family's own running number, held with no parameter declared under its name (#1576)
     let family = across.is_some().then(|| sk.held.get(swept).map(|h| {
-        let end = |t: &str| crate::expr::literal(t).unwrap_or_default();
-        crate::model::Running::new(swept, h.dim, end(&c.domain.0), end(&c.domain.1))
-    })).flatten();
+        let (from, to) = c.runs(&c.swept, h.dim)?.unwrap_or_default();
+        Ok(crate::model::Running::new(swept, h.dim, from, to))
+    })).flatten().transpose().map_err(|m: String| (Code::E103, span, m))?;
     let Some(running) = family.or_else(|| sk.parameters.get(swept).cloned()) else {
         return Err((Code::E103, span, format!("`{swept}` is no parameter declared here")));
     };
-    c.runs(&c.swept, running.dim).map_err(|m| (Code::E103, span, m))?;
-    let num = |t: &str| crate::expr::literal(t);
-    let (from, to) = (num(&c.domain.0).unwrap_or(running.from), num(&c.domain.1)
-        .unwrap_or(running.to));
+    let (from, to) = c.runs(&c.swept, running.dim).map_err(|m| (Code::E103, span, m))?
+        .unwrap_or((running.from, running.to));
     if from < running.from || to > running.to || from >= to {
         return Err((Code::E103, span, format!("a trace over `{swept}` runs over an increasing \
             stretch of its interval, `({}, {})`", crate::syntax::num(running.from),
@@ -1638,13 +1651,12 @@ fn curve_entity(
         .iter()
         .map(|n| info.values.get(n).and_then(|a| a.number()).ok_or_else(|| missing(n)))
         .collect::<Result<Vec<f64>, _>>()?;
-    let num = |t: &str| crate::expr::literal(t);
     // the swept formal, one parameter axis (#391 S1)
     let dim = comp.formals.iter().find(|f| f.name.text == swept)
         .map_or(crate::units::Dim::SCALAR, |f| f.ty.dim());
-    c.runs(&c.swept, dim).map_err(|m| (Code::E103, c.swept.span, m))?;
-    let over = crate::model::Running::new(swept, dim, num(&c.domain.0).unwrap_or(0.0),
-                                          num(&c.domain.1).unwrap_or(1.0));
+    let (from, to) = c.runs(&c.swept, dim).map_err(|m| (Code::E103, c.swept.span, m))?
+        .unwrap_or((0.0, 1.0));
+    let over = crate::model::Running::new(swept, dim, from, to);
     // the anchor: what the swept formal was given — a number, or the drawing's unknown a drawn
     // instance left it as — or the interval's start for an instance written in place
     let home = match info.values.get(swept).map(|a| (a.number(), &a.free)) {

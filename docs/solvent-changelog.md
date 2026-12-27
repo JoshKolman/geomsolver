@@ -11,6 +11,19 @@ What a declaration builds and the others imply at every pose is no fact too many
 place anything: a corner left free to run round the circle was hidden by it, and is E108 now. A
 statement that repeats what others written say is E109 as before, and is the one named. (#1688)
 
+**[0.383] A part's file keeps its own unit** (#61). A bare number in a file a document uses was read
+in the document's unit, so a bar drawn 10 wide in millimetres was 10 inches wide in a drawing in
+inches, and the file's own `unit` line said nothing. It is read now in the unit of the file it is
+written in: its `unit` line, the one in its `preview` where that is the only one, else millimetres.
+A number handed across a call is in the caller's. A file of `std` that names no unit takes its
+caller's, as before.
+
+A bare number of a file in another unit is refused where it is taken for a length,
+`distance(2 * dims.bore)` (E103, naming the number and its line): write its unit, `bore := 10mm`. As
+a count, a ratio, a `Scalar` or in a condition it is what it was, and so is any number between files
+of one unit. A document whose files are all of one unit reads as it did; a part that relied on a
+drawing in inches wants a `unit in` line.
+
 **[0.382] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
 theorems of `n := 0`: a claim's strict comparison was read as its closed one, `>=` and `<=`. Two
 sides within 1e-9 of each other are one number, as before, and `<`, `>` and `!=` do not hold of

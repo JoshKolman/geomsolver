@@ -1160,9 +1160,17 @@ fn gauge(cx: &mut Elab<'_>, r: &ResolvedRelation<'_>, st: &Stmt) {
 /// An end of the interval of a contact's place along a spline or a curve (#109), read as a pin of
 /// it is: a number in the curve's own parameter, an angle's in degrees and a length's in the
 /// document's units.
-fn place_number(sk: &Sketch, text: &str) -> Result<CArg, (Code, String)> {
+fn place_number(sk: &Sketch, text: &str, on: EntRef) -> Result<CArg, (Code, String)> {
     let parsed = expr::parse_in(text, sk.units).map_err(|e| (Code::E040, e.to_string()))?;
-    let value = expr::eval(&parsed.body, &Default::default()).ok().and_then(|a| a.number());
+    let read = expr::eval(&parsed.body, &Default::default()).ok();
+    let value = match read.filter(|a| a.free.is_none()) {
+        // along a curve over a length, a plain number is one
+        Some(a) if a.dim.is_scalar() => {
+            let along = crate::constraints::along_dim(sk, on);
+            Some(a.taken(along, "at").map_err(|e| (Code::E103, e))?.c)
+        }
+        a => a.map(|a| a.c),
+    };
     value.map(CArg::Num).ok_or_else(|| (Code::E040, format!("`{text}` reads an unknown, and the \
         interval of a place along a curve is between numbers")))
 }
@@ -1198,18 +1206,27 @@ fn arguments(
             (_, _, Arg::Dim { .. }) if ckind.roll_slot() == Some(i) => &SpecKind::Angle,
             _ => kind,
         };
-        if let Arg::Seed { dim, .. } = a {
+        // a pin that is a length along what it is on, in the unit of the file it is written in
+        let mut said = std::borrow::Cow::Borrowed(a);
+        if let Arg::Seed { value, pinned, dim, whose } = a {
             // a traced curve's `u` may be written `t`, as a spline's is
             let t = r.written.and_then(|w| w.key_span("t")).filter(|_| *name == "u");
             let want = crate::constraints::place_dim(sk, ckind, i, &args);
             let what = if t.is_some() { "t" } else { name };
-            if let Some(Err(m)) = want.map(|w| dim.require(w, what)) {
-                cx.diags.push(Diag::within(Code::E103, t.unwrap_or_else(|| where_(a)), st.id, m));
-                return None;
+            let read = expr::Aff::kept(*value, *dim, whose.clone());
+            match want.map(|w| read.taken(w, what)) {
+                Some(Err(m)) => {
+                    let at = t.unwrap_or_else(|| where_(a));
+                    cx.diags.push(Diag::within(Code::E103, at, st.id, m));
+                    return None;
+                }
+                Some(Ok(v)) => said = std::borrow::Cow::Owned(Arg::seed(v.c, *pinned)),
+                None => {}
             }
         }
+        let a = &*said;
         let read = match (ckind, a) {
-            (CKind::CurvePlace, Arg::Dim { text, .. }) => place_number(sk, text),
+            (CKind::CurvePlace, Arg::Dim { text, .. }) => place_number(sk, text, args[1].ent()),
             _ => to_arg(sk, res, *kind, a),
         };
         match read.map(|v| written_end(sk, ckind, i, &args, v)) {
@@ -1236,7 +1253,7 @@ fn arguments(
                 // says it is stated and not the seed of an unknown (`Constraint::stated_roll`)
                 let v = match (v, a) {
                     (CArg::Num(n), Arg::Dim { text, .. }) if ckind.roll_slot() == Some(i) => {
-                        CArg::Expr(expr::Expr::new(text.trim().to_string(), n))
+                        CArg::Expr(expr::Expr::new(expr::bare(text), n))
                     }
                     (v, _) => v,
                 };
@@ -1573,7 +1590,7 @@ fn inferred(
         cx.diags.push(Diag::on(Code::E061, st, message));
         return None;
     }
-    match bound_of(sk, &cx.res, r, ckind) {
+    match bound_of(sk, &cx.res, r, ckind, args) {
         Ok(b) => Some(b),
         Err((span, message)) => {
             let span = span.unwrap_or(st.span);
@@ -1923,6 +1940,7 @@ fn bound_of(
     res: &Resolver,
     r: &ResolvedRelation<'_>,
     ckind: CKind,
+    args: &[CArg],
 ) -> Result<Option<(crate::constraints::Bound, Option<Span>)>, (Option<Span>, String)> {
     let Some((cmp, hi)) = &r.bound else { return Ok(None) };
     let cmp = *cmp;
@@ -1959,9 +1977,13 @@ fn bound_of(
         Some(a) => {
             let not = || (arg_span(a), format!("`{}` is not a number", crate::syntax::sel_text(a)));
             let v = match (ckind, a) {
-                (CKind::CurvePlace, Arg::Dim { text, .. }) => place_number(sk, text),
+                (CKind::CurvePlace, Arg::Dim { text, .. }) => place_number(sk, text, args[1].ent()),
                 _ => to_arg(sk, res, ckind.dimension_kind(), a),
-            }.ok();
+            };
+            let v = match v {
+                Err((Code::E103, m)) => return Err((arg_span(a), m)),
+                v => v.ok(),
+            };
             Some(v.and_then(|v| settled_number(&v, sk)).ok_or_else(not)?)
         }
     };
@@ -2051,7 +2073,7 @@ fn ordinate_operands(
 /// Whether a dimension's text is a zero written as one: `0`, `0mm`, `-0.0` — not a name or an
 /// expression that comes to it.
 pub(crate) fn written_zero(text: &str, units: crate::units::Units) -> bool {
-    let text = text.trim();
+    let text = &expr::unhomed(text.trim());
     expr::is_literal(text)
         && expr::parse_in(text, units).ok()
             .and_then(|p| expr::eval(&p.body, &Default::default()).ok())
@@ -2115,7 +2137,7 @@ fn written(
         match inst.given(&formal.name.text) {
             Some(at) => {
                 let was = doc.span_text(at)?.trim();
-                return (was != text.trim()).then(|| unqualified(was, doc));
+                return (was != expr::bare(text)).then(|| unqualified(was, doc));
             }
             None if formal.default.is_some() => return None,
             None => {}
@@ -2125,7 +2147,7 @@ fn written(
         return None;
     }
     let was = doc.text().get(span.lo as usize..span.hi as usize)?.trim();
-    if was.is_empty() || was == text.trim() {
+    if was.is_empty() || was == expr::bare(text) {
         return None;
     }
     Some(if st.path.is_empty() { unqualified(was, doc) } else { was.to_string() })
@@ -2278,6 +2300,8 @@ pub(super) fn to_arg(sk: &Sketch, res: &Resolver, kind: SpecKind, a: &Arg) -> Re
         (k, Arg::Ref(r)) if k.is_entity() => ent_arg(sk, res.lookup(r), k, r)?,
         // a dimension: the text as written, handed to `expr.rs`, which owns that little language
         (k, Arg::Dim { text, .. }) if k.is_dimension() => {
+            // a plain number is one of the file it stands in (#61), said here for good
+            let text = &crate::own_units::kept(sk, text, k.dim()).map_err(|e| (Code::E103, e))?;
             if text.len() > expr::MAX_TEXT {
                 return Err((Code::E040, format!("longer than {} characters", expr::MAX_TEXT)));
             }
@@ -2303,7 +2327,7 @@ pub(super) fn to_arg(sk: &Sketch, res: &Resolver, kind: SpecKind, a: &Arg) -> Re
         // expansion turns one of these into a `Seed`; one that reaches here was written outside
         // any component, where there are no parameters for it to be over
         (SpecKind::Param, Arg::SeedExpr { text, pinned, .. }) => CArg::Seed {
-            value: expr::literal(text).ok_or_else(|| {
+            value: expr::literal(&expr::unhomed(text)).ok_or_else(|| {
                 (Code::E040, format!("`{text}` is not a number this contact can start at"))
             })?,
             pinned: *pinned,

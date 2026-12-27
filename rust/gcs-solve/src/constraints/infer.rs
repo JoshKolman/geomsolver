@@ -448,7 +448,7 @@ fn shared_on_one_curve(
 
 /// What a place along `along` is: what a curve runs over, a bare fraction of a run, a bare
 /// parameter of a spline.
-fn along_dim(sk: &Sketch, along: EntRef) -> crate::units::Dim {
+pub fn along_dim(sk: &Sketch, along: EntRef) -> crate::units::Dim {
     match along.kind {
         EntKind::Curve if sk.curves[along.i()].length.is_none() => sk.curves[along.i()].over.dim,
         _ => crate::units::Dim::SCALAR,

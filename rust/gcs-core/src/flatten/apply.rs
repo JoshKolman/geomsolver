@@ -345,7 +345,7 @@ fn dims_at(body: &mut [Stmt], dims: &BTreeMap<String, Span>, at: Span) {
         let StmtKind::Relation(r) = &mut st.kind else { continue };
         let Some(w) = r.form.written_mut() else { continue };
         for (text, span) in super::words::texts_mut(w) {
-            *span = dims.get(text.trim()).copied().unwrap_or(nowhere);
+            *span = dims.get(&crate::expr::bare(text)).copied().unwrap_or(nowhere);
         }
     }
 }

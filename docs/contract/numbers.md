@@ -91,8 +91,21 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   **A document's unit names its bare numbers and nothing more** (#61 §3): with each length carrying
   its unit, the library's documents say and solve to the same under `unit mm` and `unit in`
   (`tests/unit_law.rs`).  A drawing with a freedom left may rest elsewhere, since a step weighs a
-  length against a direction; one of parts in other files is not held to it, a module's bare numbers
-  being read in the unit of the document using it.
+  length against a direction.
+  **A part's file keeps its own unit** (#61, [0.383]; `gcs-core`'s `own_units`, the kernel of it
+  `expr::home`).  Where the drawing and the files it uses name more than one unit, and only there,
+  each expression is written before anything reads it as said in its file, `#unit.mm.120(…)`
+  (`own_units::said`, over the object schema), a mark no source spells and no message shows
+  (`numbers::shown`).  A plain number so carries the files it came from (`Aff::home`) through
+  arithmetic, a name and a text written for another; what has a dimension carries none.  **A slot
+  taking a number reads it by `Aff::taken`, never by `Dim::require` and `as_dim`**: a plain one
+  taken for a length is of the unit of the file it *stands* in, and is refused where it holds one
+  of a file in another unit, naming it and its line.  A text kept past the elaborator, where
+  nothing knows a file, is said whole by `expr::explicit` (`own_units::kept`), `(2 * r) * 1mm`.
+  A number a word's use gives is the use's file's wherever the word's body is (`Aff::given`).
+  `tests/part_units.rs` holds each of these, and `tests/unit_law.rs` the library's documents: one put
+  whole in a part's file in millimetres, every slot it fills with a bare number a part's, is the
+  same drawing used from one in inches.
   **A traced body's numbers are checked alike.**  They are tapes, which carry no dimension, and
   their names have no value yet, so each is asked what it is before it is compiled:
   `expr::dimension`, `eval`'s rules over dimensions alone, its names as the component declares

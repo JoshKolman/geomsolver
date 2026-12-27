@@ -353,6 +353,16 @@ pub fn elaborate(p: &Program) -> Elaborated {
 /// across edits. Every pass still starts with its own names, spans, bindings and diagnostics.
 pub fn elaborate_with(p: &Program, incremental: Option<std::rc::Rc<crate::solid::Incremental>>)
     -> Elaborated {
+    // a part's numbers are its own file's (#61, [0.383])
+    if let Some(q) = crate::own_units::said(p) {
+        return crate::own_units::of(p, elaborate_written(&q, incremental));
+    }
+    elaborate_written(p, incremental)
+}
+
+/// `elaborate_with`, of a program each of whose numbers says whose it is.
+fn elaborate_written(p: &Program, incremental: Option<std::rc::Rc<crate::solid::Incremental>>)
+    -> Elaborated {
     // a call of a function of numbers is the expression it stands for (#825)
     let Some(out) = crate::numbers::written_out(p) else { return elaborate_calls(p, incremental) };
     let e = elaborate_calls(&out.program, incremental);

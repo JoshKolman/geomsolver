@@ -110,7 +110,7 @@ fn puns(p: &Program, body: &[Stmt], out: &mut Vec<Diag>) {
                 (Some(l), InstVal::Ref(r)) if r.path.is_empty() && r.root.text == l.text => {
                     found.push(l)
                 }
-                (Some(l), InstVal::Expr(t)) if t.trim() == l.text => found.push(l),
+                (Some(l), InstVal::Expr(t)) if crate::expr::bare(t) == l.text => found.push(l),
                 (_, InstVal::Group(g)) => labelled(g, found),
                 _ => {}
             }
@@ -128,7 +128,7 @@ fn puns(p: &Program, body: &[Stmt], out: &mut Vec<Diag>) {
                 let same = match arg {
                     Arg::Ref(r) => r.path.is_empty() && r.root.text == l.text,
                     Arg::Word(w) => *w == l.text,
-                    Arg::Dim { text, .. } => text.trim() == l.text,
+                    Arg::Dim { text, .. } => crate::expr::bare(text) == l.text,
                     _ => false,
                 };
                 if same {

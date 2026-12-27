@@ -295,7 +295,7 @@ pub(super) fn build_traced(sk: &Sketch, res: &Resolver, d: &Decl, st: &Stmt, pro
         }
         let dim = comp.formals.iter().find(|x| x.name.text == f.text)
             .map_or(crate::units::Dim::SCALAR, |x| x.ty.dim());
-        c.runs(f, dim).map_err(|m| (Code::E103, f.span, m))?;
+        let (lo, hi) = c.runs(f, dim).map_err(|m| (Code::E103, f.span, m))?.unwrap_or((lo, hi));
         over.push(crate::model::Running::new(f.text.clone(), dim, lo, hi));
     }
     if !low.rates.is_empty() && low.second.is_some() {
@@ -767,7 +767,7 @@ impl<'v> Lowering<'v> {
     fn tape(&self, text: &str, want: Option<Dim>, what: &str, span: Span)
         -> Result<crate::tape::Tape, Fail>
     {
-        let ast = crate::expr::parse_in(text, self.units).map_err(|e| (Code::E103, span, e))?;
+        let ast = self.dims.parse(text, want, self.units).map_err(|e| (Code::E103, span, e))?;
         self.dims.check(&ast.body, want, what).map_err(|e| (Code::E103, span, e))?;
         crate::tape::Tape::compile_wide(&ast.body, self.vars)
             .map_err(|e| (Code::E103, span, super::curves::unread(&ast.body, self.vars, e)))
@@ -786,7 +786,8 @@ impl<'v> Lowering<'v> {
     fn dimension(&mut self, text: &str, want: Dim, what: &str, span: Span)
         -> Result<Dimension, Fail>
     {
-        let ast = crate::expr::parse_in(text, self.units).map_err(|e| (Code::E103, span, e))?;
+        let ast = self.dims.parse(text, Some(want), self.units)
+            .map_err(|e| (Code::E103, span, e))?;
         self.dims.check(&ast.body, Some(want), what).map_err(|e| (Code::E103, span, e))?;
         let reads = ast.body.deps();
         if !reads.iter().any(|n| self.own.contains_key(n)) {
@@ -871,7 +872,7 @@ impl<'v> Lowering<'v> {
                 for (k, q) in self.sk.point_all_params(p).into_iter().enumerate() {
                     let at = *d.seed_spans.get(k).unwrap_or(&st.span);
                     let ast = match d.seed_text.get(k).and_then(|t| t.as_ref()) {
-                        Some(t) => crate::expr::parse_in(t, self.units)
+                        Some(t) => self.dims.parse(t, Some(Dim::LENGTH), self.units)
                             .and_then(|a| self.dims
                                 .check(&a.body, Some(Dim::LENGTH), &d.name.key().text)
                                 .map(|()| a.body))
@@ -922,10 +923,13 @@ impl<'v> Lowering<'v> {
         -> Result<usize, Fail>
     {
         let place = match given {
-            Some(Arg::Seed { value, pinned: true, dim }) => {
-                want.map_or(Ok(()), |want| dim.require(want, name))
-                    .map_err(|m| (Code::E103, span, m))?;
-                self.constant(*value)
+            Some(Arg::Seed { value, pinned: true, dim, whose }) => {
+                let a = crate::expr::Aff::kept(*value, *dim, whose.clone());
+                let a = match want {
+                    Some(want) => a.taken(want, name).map_err(|m| (Code::E103, span, m))?,
+                    None => a,
+                };
+                self.constant(a.c)
             }
             Some(Arg::SeedExpr { text, pinned: true, span }) => self.tape(text, want, name, *span)?,
             // a carried point's roll stated, `at: τ` (#366): its text, in degrees as `t` is
