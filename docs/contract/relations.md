@@ -23,7 +23,8 @@ came from.
   writes has its `side:`; `tests/radius_sign.rs` is the gate.  `io::dimension_text` draws the number the statement **makes**.  A component
   takes a side as `Ty::Side` — a word in `Scope::sides`, never a ±1 in `vals`.  `cgraph`'s PL edge
   asks `Constraint::signed_gap`: the word where pinned, the *pose* where not. `tests/refusals.rs` is
-  the gate.
+  the gate.  The JSON of a sketch holds the word too, and a number in a word's place is refused with
+  the word it meant ([0.393], #76; `io::a_number_where_a_word_goes_is_refused`).
 - **A distance the drawing finds is a length** ([0.260]).  Between two points, over an unknown,
   `distance` is the specification's own row, `|p − q| − d` (`kernels::distance_found`,
   `distance3_found`, degree 1), **not** the squared form the stated one takes: `|p − q|² = d²` holds

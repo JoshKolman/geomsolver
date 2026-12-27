@@ -1498,8 +1498,9 @@ before ports 0.9 s to 0.4 s.
   parser, as an unknown property is.  A model's parser refuses `style`, `view`, `section` and
   `dimensions` once each, stepping over the braces (`drawings_own`,
   `style::a_drawings_statement_is_refused_in_a_model`).  `Sketch::style_epoch` is bumped by the
-  one write path (`set_class`, `set_sheet`) so a binding may cache against it.  JSON writes `"class"` and **reads `"construction": true`**
-  and never writes it.
+  one write path (`set_class`, `set_sheet`) so a binding may cache against it.  JSON writes and
+  reads `"class"`; an entity with a `"construction"` key, from before there were classes, is refused
+  by name ([0.393], #76; `style::an_entity_with_the_old_construction_key_is_refused`).
 
 - **A chain is a named traversal** (§6.6; issue #49, item 3). `profile := line -> … -> close`
   records a `NamedChain` beside the usual desugared declarations and constraints. The flattener

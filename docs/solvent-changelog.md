@@ -4,6 +4,17 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.393] What the JSON of a sketch read and never wrote is refused** (#76). Three forms from before
+the ones in use, each refused by name with what is written now:
+
+- `"construction": true` on an entity, which was read as the class: `"class": ["construction"]`. The
+  role `construction` a statement carries, in the `roles` table, is as it was;
+- a `placements` table keyed by a constraint's place in the list: a callout's place is in its
+  constraint, `"place": [t, r]`;
+- a number where a relation's argument is a word, `-1` for a side: `"right"`, and `1` is `"left"`.
+
+No spelling of the language changes.
+
 **[0.384] A circle may be closed out of arcs in a component.** Drawn as arcs that close on
 themselves, or as arcs between points held on a circle, it was refused inside a component (E109,
 naming some other statement), and drawn at the top level: the last arc's ends say what the others do.

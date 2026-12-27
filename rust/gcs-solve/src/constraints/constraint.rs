@@ -160,8 +160,8 @@ impl Constraint {
 }
 
 /// `+1` and `−1` as the words a statement writes them with — the one place the two meet, read by
-/// the constructor that infers a tangency's side from the geometry and by the document reader
-/// that finds a number where a word now stands (issue #48, item 4).
+/// the constructor that infers a tangency's side from the geometry and by the document reader's
+/// refusal of a number where a word stands (issue #48, item 4; #76).
 pub fn side_word(sign: i64) -> &'static str {
     if sign < 0 {
         "right"
