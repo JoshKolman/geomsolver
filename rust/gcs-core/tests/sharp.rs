@@ -154,3 +154,70 @@ fn walls_that_do_not_meet_are_refused() {
     let why = refused(&block("", nose), "half");
     assert!(why.contains("do not meet past"), "{why}");
 }
+
+/// A block whose east side is a spline, its corner drawn as an arc of 5 tangent to both sides, so
+/// that the spline ends where the round begins: as a file gives it, with no more of the surface.
+fn sided() -> String {
+    use gcs_core::brep::{export, sweep::Say};
+    let e = solving(elaborate(&linked_with("unit mm\nuse std\nuse std.solids\nin std.top {\n  a := point\n  b := point\n  \
+        c := point\n  o := point\n  k1 := point\n  k2 := point\n  d := point\n  w := point\n  \
+        fix((0, 0)) a\n  fix((35, 0)) b\n  fix((40, 5)) c\n  fix((35, 5)) o\n  fix((40, 12)) k1\n  fix((44, 22)) k2\n  \
+        fix((42, 30)) d\n  fix((0, 30)) w\n  s := line(a, b)\n  r := arc(start: b, end: c, center: o)\n  \
+        e := spline(c, k1, k2, d)\n  n := line(d, w)\n  l := line(w, a)\n  f := face(s, r, e, n, l)\n}\n\
+        part := solid(std.solids.Prism(f, from: 0mm, to: 20mm))\n", &|_| None).0));
+    let say = Say { stage: &|_: &str| {}, mark: &|_| {} };
+    let x = export::exact(&e.sketch, solid_named(&e, "part"), None, None, &say).unwrap_or_else(|m| panic!("{m:?}"));
+    export::step(&x, "part", None, &say).unwrap_or_else(|m| panic!("{m:?}"))
+}
+
+/// The file `sided` as `part`, its east and south sides and its round by points on them, and `then`.
+fn of_sided(then: &str) -> (Elaborated, Vec<Diag>) {
+    let file = sided();
+    let src = format!("unit mm\nuse std\nuse std.rounds (sharp)\nuse sided\npart := solid(sided)\n{}{}{}{then}",
+        through("south", "part", [10.0, 0.0, 10.0]), through("east", "part", [41.75, 17.125, 10.0]), through("blend", "part", BLEND));
+    let (p, mut diags) = linked_with(&src, &|name| (name == "sided").then(|| file.clone()));
+    let e = elaborate(&p);
+    diags.extend(e.diags.iter().cloned());
+    assert!(diags.is_empty(), "{diags:?}");
+    let e = solving(e);
+    let diags = solid_diagnostics(&e.sketch, &e.map, &p);
+    (e, diags)
+}
+
+/// A spline's side ends where its round began: it is run on along its tangent, straight here, and
+/// the drawing is told, the file saying nothing of it.
+#[test]
+fn a_side_run_on_past_its_end_is_told() {
+    let (e, diags) = of_sided("walls := { q | q in part.faces; (on_south in q or on_east in q) }\nwalls sharp blend\n");
+    let [d] = &diags[..] else { panic!("{diags:?}") };
+    assert_eq!(d.code, Code::N081, "{d:?}");
+    assert!(d.message.ends_with("it is run on along its tangent, which the file does not say"), "{}", d.message);
+    let was = {
+        let (e, diags) = of_sided("");
+        assert!(diags.is_empty(), "{diags:?}");
+        volume(&e, "part")
+    };
+    let gained = 25.0 * (1.0 - std::f64::consts::FRAC_PI_4) * 20.0;
+    assert!((volume(&e, "part") - was - gained).abs() < 1e-5, "{} gained, against {gained}", volume(&e, "part") - was);
+}
+
+/// A round listed that lies between no two of the walls listed stays, and is said to: beside one
+/// that comes off, and alone.
+#[test]
+fn a_round_with_no_two_walls_listed_is_left_and_said() {
+    let c = 5.0 * (1.0 - std::f64::consts::FRAC_1_SQRT_2);
+    let two = format!("{}{}blends := {{ q | q in part.faces; (on_blend in q or on_other in q) }}\n",
+        point("on_blend", BLEND), point("on_other", [c, 30.0 - c, 10.0]));
+    let src = block("one := block.s round(r: 5mm) block.e\ntwo := block.n round(r: 5mm) block.w", &format!("{two}{WALLS}walls sharp blends\n"));
+    let (e, diags) = read(&src);
+    let [d] = &diags[..] else { panic!("{diags:?}") };
+    assert_eq!(d.code, Code::W120, "{d:?}");
+    assert!(d.message.contains("two") && d.message.contains("goes on into no two of the walls listed, so it is left as it is"), "{}", d.message);
+    let left = 24000.0 - 25.0 * (1.0 - std::f64::consts::FRAC_PI_4) * 20.0;
+    assert!((volume(&e, "part") - left).abs() < 1e-6, "{}", volume(&e, "part"));
+    let (e, diags) = of_sided("walls := { q | q in part.faces; on_south in q }\nwalls sharp blend\n");
+    let [d] = &diags[..] else { panic!("{diags:?}") };
+    assert!(d.code == Code::W120 && d.message.ends_with("so nothing is made over them"), "{d:?}");
+    let (bare, _) = of_sided("");
+    assert!((volume(&e, "part") - volume(&bare, "part")).abs() < 1e-9);
+}

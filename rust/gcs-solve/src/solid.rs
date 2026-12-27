@@ -507,6 +507,8 @@ pub fn validate(sk: &Sketch, si: usize) -> Result<(), String> {
 /// document as in any other (#588).
 pub fn refusal(sk: &Sketch, si: usize) -> Result<(), String> {
     let _holding = sk.caches.held.open();
+    // (rounds taken off a body are built first: each region of them is then read already)
+    let _ = unrounded::built(sk, si);
     validate(sk, si)?;
     let s = &sk.solids[si];
     let SolidDef::Swept { source, .. } = s.def else { return Ok(()) };

@@ -151,6 +151,24 @@ pub fn built(sk: &Sketch, solid: usize) -> Option<Result<Rc<Unrounded>, String>>
 
 /// Body `body`'s rounds taken off, where a term of it says so (`built`).
 pub fn taken_off(sk: &Sketch, body: usize) -> Option<Result<Rc<Unrounded>, String>> {
+    Some(match asked(sk, body)? {
+        Ok((terms, faces, key)) => sk.caches.unrounded.get_or(body, key, || construction(sk, body, &terms, &faces).map(Rc::new)),
+        Err(e) => Err(e),
+    })
+}
+
+/// Whether region `solid`'s body is remembered with its rounds taken off, built and held to its
+/// terms: false while it is being built, whose gate reads the region itself.
+pub fn known(sk: &Sketch, solid: usize) -> bool {
+    let Some(body) = of_body(sk, solid) else { return false };
+    let Some(Ok((_, _, key))) = asked(sk, body) else { return false };
+    matches!(sk.caches.unrounded.get(body, &key), Some(Ok(_)))
+}
+
+/// What body `body`'s construction is made of, where a term of it takes a round off: every such
+/// term, the faces they read, and the key it is remembered against.
+#[allow(clippy::type_complexity)]
+fn asked(sk: &Sketch, body: usize) -> Option<Result<(Vec<usize>, std::sync::Arc<BodyFaces>, super::MemoKey), String>> {
     let terms = among(sk, body);
     let &first = terms.first()?;
     let faces = match super::faces::cached(sk, body) {
@@ -159,7 +177,7 @@ pub fn taken_off(sk: &Sketch, body: usize) -> Option<Result<Rc<Unrounded>, Strin
     };
     let key = terms[1..].iter().fold(super::MemoKey::lowered(sk, first, faces.clone()),
         |k, &t| k.and(super::MemoKey::lowered(sk, t, faces.clone())));
-    Some(sk.caches.unrounded.get_or(body, key, || construction(sk, body, &terms, &faces).map(Rc::new)))
+    Some(Ok((terms, faces, key)))
 }
 
 /// Where two of `body`'s faces share an edge: whether one goes on into the other there without an
@@ -244,9 +262,9 @@ fn run_on(faces: &BodyFaces, before: &Brep, after: &Brep, rounds: &BTreeSet<usiz
     for &g in rounds {
         for i in beside(faces, g).into_iter().map(|(i, _)| i).filter(|i| !rounds.contains(i)).collect::<BTreeSet<_>>() {
             let f = &before.faces()[i];
-            if !matches!(f.surface, Surface::BSpline(..)) || after.faces().iter().any(|h| h.name == f.name && h.surface == f.surface) {
-                continue;
-            }
+            // (a face the body no longer has, a round's flat end, was run on nowhere)
+            let mut now = after.faces().iter().filter(|h| h.name == f.name).peekable();
+            if now.peek().is_none() || now.any(|h| h.surface == f.surface) { continue }
             let r = RunOn { wall: told(faces, before, i), round: told(faces, before, g) };
             if !out.iter().any(|o| o.wall == r.wall) { out.push(r) }
         }

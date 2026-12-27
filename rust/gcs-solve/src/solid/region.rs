@@ -72,8 +72,14 @@ pub fn in_general(sk: &Sketch, solid: usize) -> bool {
 }
 
 /// A region solid's reading as `validate` asks it: its meridian, or else its reading in general
-/// position, or the meridian's refusal.
+/// position, or the meridian's refusal.  What a round took off a body is read by the construction
+/// that takes them all off it, which reads each region where it holds the body to them
+/// (`unrounded::gate`): once built (`unrounded::known`), it is readable, and is not read a second
+/// time, which over a file's splines is most of the work.
 pub fn readable(sk: &Sketch, solid: usize) -> Result<(), String> {
+    if super::unrounded::known(sk, solid) {
+        return Ok(());
+    }
     form(sk, solid).map(|_| ())
 }
 

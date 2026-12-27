@@ -57,7 +57,9 @@ corpus.
 `taken_out::a_round_between_two_pipes_comes_out`, `taken_out::a_nets_round_comes_out`,
 `taken_out::what_does_not_close_is_refused`,
 `taken_out::a_round_with_something_standing_over_it_is_refused`,
-`taken_out::a_recipes_body_takes_its_rounds_out_of_its_written_terms`.
+`taken_out::a_recipes_body_takes_its_rounds_out_of_its_written_terms`,
+`taken_out::a_swept_splines_own_curve_is_run_on`,
+`taken_out::a_face_not_run_on_keeps_its_surface`.
 
 A round is tangent to the faces it lies between, so an arrangement (`defeature::deleted`) meets each
 of those, run on, with the round along a touch, which no meeting reads well. `taken_out::taken_out`
@@ -68,7 +70,10 @@ from there, until two sides are left. The nearest closing goes first; a spoke th
 face sooner does not close; a spoke is met going through a face before one touching it. Two faces
 tangent along their edge are followed where their normals stand level, their points saying nothing of
 where they touch. A hole that is a band is cut across, and a net round it is run on tangentially
-past its edges (`Net::run_past`; a rational one by its homogeneous poles).
+past its edges (`Net::run_past`; a rational one by its homogeneous poles). A spline swept along a
+line has its own curve run on so (`BSpline::run_on`), its face ending within its surface: read past
+its curve's end, points well inside the solid were read out of it. A face that stands within the
+surface it had keeps that one, so a face on another surface was run on.
 
 A recipe's body takes rounds out of itself (`recipe::Body::taken_out`): each named by a point well
 inside it, found in the body its written terms make, and taken out of that before what reads its
@@ -81,7 +86,8 @@ standing partly in the solid and partly out of it by more than a fiftieth of the
 
 **Not closed**: a neighbour that is itself a round kept as a net (a file's), run on as a net, leaves
 the wall it was tangent to within a hundredth of the hole, and there is no meeting to follow. Take
-its whole chain out together, or it is refused ("meet too nearly flat", "do not close").
+its whole chain out together, or it is refused ("meet too nearly flat", "do not close"). A spline
+turned about an axis is not run on, and a round beside its end is refused.
 
 ## Faces drafted are the wedges they sweep
 
