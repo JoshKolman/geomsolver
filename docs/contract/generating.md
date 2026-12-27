@@ -4833,8 +4833,8 @@ and meshed. 56 built before these rules and 73 with them, no build lost, the sev
   rims' reaches meet; refused by name at the tolerance.
 - **A swallowtail point's disc is no wider on the sheet than the feature** (`tube::disc`): it is cut in
   the spine's metric, and beside a pinch the sheet `S ± r N` turns half round while the spine hardly
-  moves — a disc 1.9e-3 wide by the spine reached 0.99 along the sheet. One that
-  meets a hole of its chart is cut back until it stands clear of it by its own radius.
+  moves — a disc 1.9e-3 wide by the spine reached 0.99 along the sheet. One that meets a hole of its
+  chart is cut back until it stands clear of it by its own radius.
 - **A switch's vertex is one on both the trim's charts**, the nearest the run's last point and the
   point across the switch together; one farther than the feature is none, refused by name.
 - **A swallowtail point covered deeper than the tolerance bounds nothing** and has no disc: a far
