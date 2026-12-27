@@ -506,10 +506,13 @@ fn held_to(t: Tumble,faces: usize,reference: f64) {
 }
 
 /// **Two instants each touching a meridian whole, built**: a collar about each, its rim an edge of
-/// its own (`Tube::pinches`) — refused as "instants touch a meridian whole, not one".
+/// its own (`Tube::pinches`) — refused as "instants touch a meridian whole, not one". Random ring 13
+/// from 14° of its roll, which holds both, at 24.3° and 79.4°: a third of the time its whole roll
+/// takes (22 faces, 22.890845).
 #[test]
-#[cfg_attr(not(feature = "slow"),ignore = "slow tier, ~13 s")]
-fn two_instants_touching_a_meridian_whole_are_built() { ring_built(13,22,22.890845); }
+fn two_instants_touching_a_meridian_whole_are_built() {
+    held_to(Tumble {roll:[14.,90.],..random_ring(13)},21,7.949827);
+}
 
 /// **A double curve followed on toward its swallowtail point**: from the disc's rim, 0.043 off the
 /// point, the normal form stands 2.2e-5 off the curve, twice the tolerance; followed nearer it holds.
