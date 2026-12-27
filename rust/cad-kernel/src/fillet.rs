@@ -430,15 +430,18 @@ fn analytic(s: &Surface) -> bool {
 /// meeting with no search for it, where a march along a tangency so exact finds the two nearly
 /// touching all along and refuses it as ill-conditioned. Given where the face's surface is
 /// analytic, the contact lying on it all along the run carried on past its ends, and on a sheet
-/// where the contact lies on it all along as well (`lies_on`): one the run carries on past the
-/// sheet's domain leaves it there, and is read as any meeting is. A well's transom, splines and
+/// the stretches of it that lie on it (`on_sheet`): one the run carries on past the sheet's edge
+/// leaves it there, where the sheet ends too, and the rest is still all their meeting. A well's transom, splines and
 /// lines swept straight, against the round of its side was searched for places the two touch at
 /// steps of a hundredth of a millimetre, minutes on end, or not, by the last digits of its walls.
 fn canal_given(piece: &Brep,net: &Net,contacts: &[BSpline;2],surfaces: &[Surface;2],tol: f64) -> Vec<super::topo::Given> {
     let Some(canal) = piece.faces().iter().map(|f| &f.surface)
         .find(|s| matches!(s,Surface::BSpline(_,n) if **n == *net)) else { return Vec::new() };
-    (0..2).filter(|&k| analytic(&surfaces[k]) || lies_on(&contacts[k],&surfaces[k],tol)).map(|k| super::topo::Given {surfaces:[canal.clone(),surfaces[k].clone()],
-        curves:vec![Curve::BSpline(Arc::new(contacts[k].clone()))],touches:Vec::new()}).collect()
+    (0..2).filter_map(|k| {
+        let on = if analytic(&surfaces[k]) { vec![contacts[k].clone()] } else { on_sheet(&contacts[k],&surfaces[k],tol)? };
+        Some(super::topo::Given {surfaces:[canal.clone(),surfaces[k].clone()],
+            curves:on.into_iter().map(|c| Curve::BSpline(Arc::new(c))).collect(),touches:Vec::new()})
+    }).collect()
 }
 
 /// Whether the curve `c` lies on the surface `s` within `tol`, read at its knots and three times
@@ -448,6 +451,47 @@ fn lies_on(c: &BSpline,s: &Surface,tol: f64) -> bool {
     knots.dedup();
     knots.windows(2).flat_map(|w| [0.,0.25,0.5,0.75,1.].map(|f| w[0]+(w[1]-w[0])*f))
         .all(|t| { let p = c.point(t); distance(s.point(s.inverse(p)),p) <= tol })
+}
+
+/// **The stretches of `c` that lie on the sheet `s`**, where it leaves it past an edge alone: `c` whole
+/// where all of it does (`lies_on`), else cut where its foot reaches the edge, by bisection. None where
+/// it leaves the sheet anywhere else, or is nowhere on it.
+fn on_sheet(c: &BSpline,s: &Surface,tol: f64) -> Option<Vec<BSpline>> {
+    if lies_on(c,s,tol) { return Some(vec![c.clone()]) }
+    let Surface::BSpline(_,n) = s else { return None };
+    let domain = n.domain();
+    // on it, and within its edges (a foot past one is held at it)
+    let read = |t: f64| {
+        let p = c.point(t);
+        let uv = s.inverse(p);
+        let within = (0..2).all(|k| { let [a,z] = domain[k]; uv[k] > a && uv[k] < z });
+        (distance(s.point(uv),p) <= tol,within)
+    };
+    let mut ts = c.knots.clone();
+    ts.dedup();
+    let mut at: Vec<f64> = ts.windows(2).flat_map(|w| [0.,0.25,0.5,0.75].map(|f| w[0]+(w[1]-w[0])*f)).collect();
+    at.extend(ts.last());
+    let reads: Vec<(bool,bool)> = at.iter().map(|&t| read(t)).collect();
+    if reads.iter().any(|&(lies,within)| !lies && within) { return None }
+    let inside: Vec<bool> = reads.iter().map(|&(lies,within)| lies && within).collect();
+    let edge = |mut a: f64,mut z: f64| {
+        for _ in 0..60 {
+            let m = 0.5*(a+z);
+            if read(m) == (true,true) { a = m } else { z = m }
+        }
+        a
+    };
+    let mut out = Vec::new();
+    let mut from = inside[0].then_some(at[0]);
+    for i in 1..at.len() {
+        match (inside[i-1],inside[i]) {
+            (false,true) => from = Some(edge(at[i],at[i-1])),
+            (true,false) => out.extend(from.take().map(|a| c.segment([a,edge(at[i-1],at[i])]))),
+            _ => {}
+        }
+    }
+    out.extend(from.map(|a| c.segment([a,*at.last().unwrap()])));
+    (!out.is_empty()).then_some(out)
 }
 
 /// What part of its tolerance a canal is fitted within (`canal_fitted`), as springrep fits its
