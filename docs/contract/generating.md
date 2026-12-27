@@ -1883,9 +1883,8 @@ with it. A buried point's witness on a sharp edge is its foot on the turn the ed
 another edge was read nearest, and the cut of two fans was never seeded. Two
 marks are one in a face's parameters by each parameter's own stretch, not the longer of the two
 (`one_in_parameters`). With these the strip road closes the tapered thread turned 0.3 rad, 72
-faces, 0.8 and 1 rad, 71 at a radian (and, run once, 0.5, 0.6, 1.2, 1.5 and 2 rad, and 3 to 4;
-4, 5 and 5.6 rad, 0.1 to 0.7, 1.7 to 4.4 and 3.3 to 6.2 it refuses by name), its volume on the
-fitted road's as that is refined.
+faces, 0.8 and 1 rad, 71 at a radian (and, run once, 0.5, 0.6, 1.2, 1.5 and 2 rad, and 3 to 4),
+its volume on the fitted road's as that is refined.
 (`swept_candidates::a_walls_rim_is_imaged_across_the_patches_it_crosses`,
 `swept_folds::thread::the_strip_road_closes_a_short_roll`,
 `the_strip_road_closes_where_a_cut_crosses_a_rim_beside_a_corner` and
@@ -1926,15 +1925,66 @@ system in `(a, b)` is regular, and is solved once (`Leaving::along`), its regula
 is one of the rail's, of the fold's and of the cut's, to the bit. The branch is seeded either side
 of it (`leaving_seeds`), no event of the sheet's being on it need be; a trace coming to it ends at
 it; and between it and the next point the cut is held by how far apart its two instants are, since
-the rail, tangent there, crosses any plane square to the chord 3e-8 off. With it the thread turned
+the rail, tangent there, crosses any plane square to the chord 3e-8 off. Its spans there are halved
+on the branch the traced points lie on (`cuts::Branch`), not by a pull. With it the thread turned
 2.5 rad, from 0.5 to 3.6 and from 2 to 6 is built.
 (`swept_folds::thread::the_strip_road_closes_where_a_fold_crosses_a_rail`, slow tier)
+
+**A step of a trace that no solve settles is taken again, shorter** (`cuts::traced`, #1121). Where a
+step leaves its witness, the way on is the junction between the step's two ends: one behind the
+step's start or past its end is another of the cut's, and one onto the sheet's own edge at the
+edge's own instant is any point of the rail the two share. Neither is taken, nor is the cut ended
+where the junction, or the landing on a rim, did not settle: the step is shortened first. Taken as
+they came, a cut was laid back over itself, or went over the rail it crosses to the corner beyond
+it, or was left 0.18 of a radian short of its rim. Two fans' cut ends at the corner they share
+(`corner`) whichever it runs out of first, its sheet or its partner's edge: past the edge the way on
+is a third fan's through that corner, which at equal instants meets this one all along the corner's
+path. A trace beside where its rail is left (`met`) is that corner's though its witness reads
+turned there: the two rates that say so vanish together at it. A posed face's cut passes onto no
+instant of that face's own wall past the face's rim (`past_rim`), where the face was covered by
+itself beside the end: from 0.3 to 1.3 a fan's went on 1.9e-3 so, a lens of 1e-6 beside the fan's
+cut by the wall, and the shell was left open. With these the thread is built turned from 0.8 to 4.9
+and from 0 to 6.2.
+
+**Where a wall holds to its own face posed at an end, its cut by that face runs to the rim**
+(`cuts::landed_past`, `held_past`, #1121). Beside a swallowtail of the wall's fold the wall stands
+off the posed face by the fourth power of what is left of the roll, so the two part nowhere that a
+solve finds twice: the cut came to a point the wall passes twice and went on along the wall's
+meeting with itself, or stopped 0.04 of a radian short. It is landed where the fold meets the rim,
+if every point read between stands within a quarter of the tolerance of the posed face, and else
+not. With it the thread is built turned 4 rad, from 1.7 to 4.4, 2.2 to 3.9 and 3.3 to 6.2.
+
+**The last span of a cut landed on a rim that is the contact itself is halved at the sheet's own
+instant held halfway** (`cuts::laid`, #1121), not on the plane square to the span: the sheet touches
+the posed face all along that rim, which crosses the plane too, and turned from 1.7 to 4.4 a middle
+read on it ran an edge 0.02 mm back along the rim, 4e-6 off its faces. A point's depth in the tool
+does not show it, nor did the road's own judge.
+(`swept_folds::thread::a_cut_lands_on_its_rim_running_on`)
+
+**Two cuts running as one between the same two vertices hold a cell between them, and two crossings
+of a curve are one where what crosses at the one passes through the other** (`arranged::sewn`,
+#1121). The two cuts leave the second vertex in the order they leave the first, each end's own ways
+being rounding, and the sliver between them is read as the shell closes. A cut within the tolerance
+of a face's own side is that side's though their parameters differ, where the face between them
+stands within the tolerance too (`between`). And two marks nearer than `SNAP` tolerances whose
+parameters read them apart are one vertex if every curve crossing at the one passes through the
+other within the tolerance: beside its fold a wall's two rates run nearly one way, and 4e-6 along
+its rail was counted 1e-5. Of the marks one vertex is, a curve is cut at the one where it crosses
+the side of a face, if its image on that face is read by the foot (`at_side`): past the side the foot
+is the side's own point, and from 0 to 5 a cut's image stood 2.5e-6 off its edge there.
+(`swept_folds::thread::a_fans_cut_starts_on_the_rail_it_leaves` holds the shorter step, and
+`the_strip_road_closes_where_a_sliver_is_barely_buried`, slow tier, `past_rim`; the rolls named above
+were built once each and are gated by no test of their own. 1.51 to 3.81 and 0.23 to 3.75, which end
+within 0.05 of the instant a fold crosses its rail, it refuses by name: the wall's cut by the face
+posed there is not seeded)
 
 **One contact is not a wall's meeting with itself** (`cuts::one_contact`, #1121). About a contact
 the tool's distance from the point goes as `bδ²/2`, so where `b` is small a second instant some way
 off satisfies the wall's equations to the tolerance. A meeting of a wall with its own group is one
 only where the tool leaves the point between the two instants by more than the tolerance; read by
-how far apart the instants are alone, a wall was cut along no other sheet.
+how far apart the instants are alone, a wall was cut along no other sheet. Nor does a trace of one
+contact pass onto another witness: it ran onto the fan's cut beside where the wall's fold leaves its
+rail, and the seed there was taken for traced.
 
 **A cut traced in pieces is laid whole, and once** (`cuts/envelope.rs`, `united`; `strips::laid_in`,
 #1121). Two traces of one cut that run over each other are joined; two that share an end only are

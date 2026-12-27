@@ -460,6 +460,15 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A flat against a sheet is cut on the sheet run on along its tangents wherever
   a leg stands past its edge, not only at the run's ends: a rim whose wall leans
   in and bends along it had a flat 1e-6 off its fit, and was refused.
+- A tapered worm's thread is built over more of its rolls: where a wall's
+  fold crosses its rail the two and the cut that leaves there have one
+  corner, where each was solved by itself and they stood up to 1e-5 apart.
+  2.5 and 3.5 radians, and 2 to 6, were refused. And over more again: a cut
+  whose next point no solve settles on is taken by a shorter step, where it
+  was ended or passed onto another of the wall's curves, and one that holds
+  to the wall's own face at the end of the roll is run to its rim. 4, 5, 5.6
+  and 6.2 radians, and 0.1 to 0.7, 1.7 to 4.4 and 3.3 to 6.2, were refused;
+  1.51 to 3.81 still is.
 
 ## [0.44.0] - 2026-12-26
 
