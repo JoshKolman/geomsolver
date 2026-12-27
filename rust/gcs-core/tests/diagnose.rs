@@ -1331,3 +1331,24 @@ fn a_short_rod_beside_a_double_root_hides_nothing() {
         }
     }
 }
+
+/// **What is broken is said, where it is no equation** (#1723): a drawing whose equations hold and
+/// whose bound along a curve, or whose stated orientation, does not is unsolved for that, and its
+/// summary said that every constraint reads as holding.
+#[test]
+fn an_unsolved_drawing_says_what_is_broken() {
+    for (src, was, to, what) in [
+        (include_str!("../../examples/generation/level_stride.sv"),
+         "band := 0.25mm", "band := 0.2mm", "1 bound(s) do not"),
+        (include_str!("../../examples/peaucellier_rail.sv"),
+         "crank := 40", "crank := 20", "2 stated orientation(s) do not"),
+        (include_str!("../../examples/lofts/square_to_circle.sv"),
+         "over (0, 1)", "over (0, 2)", "constraint(s) hold only of a figure that is degenerate"),
+    ] {
+        assert!(src.contains(was), "{was}");
+        let (_, d) = told(&src.replacen(was, to, 1));
+        let said = gcs_core::diagnose::summary(&d);
+        assert_eq!(d.status, State::Unsolved, "{said}");
+        assert!(said.contains(what) && !said.contains("reads as holding"), "{said}");
+    }
+}

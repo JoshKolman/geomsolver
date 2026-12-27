@@ -311,6 +311,19 @@ pub fn leaning_said(p: &str) -> String {
     format!("{p}.u and {p}.v are free to lean out of square: `{p}.v perpendicular {p}.u` holds them")
 }
 
+/// What a drawing breaks that is no equation — bounds, stated orientations, lines of no length —
+/// counted, for a summary of one whose every equation holds; nothing where it breaks none (#1723).
+fn broken_text(d: &Diagnosis) -> Option<String> {
+    let said = [
+        (d.bounds_violated.len(), "bound(s) do not"),
+        (d.orientations_violated.len(), "stated orientation(s) do not"),
+        (d.collapsed.len(), "constraint(s) hold only of a figure that is degenerate"),
+    ];
+    let said: Vec<String> =
+        said.iter().filter(|(n, _)| *n > 0).map(|(n, what)| format!("{n} {what}")).collect();
+    (!said.is_empty()).then(|| said.join(", and "))
+}
+
 pub fn summary(d: &Diagnosis) -> String {
     let mut parts = vec![
         format!(
@@ -393,6 +406,9 @@ pub fn summary(d: &Diagnosis) -> String {
              circle); no verdict on it",
             d.unshaped.len()
         ));
+    } else if let (State::Unsolved, true, Some(broken)) =
+        (d.status, d.violated.is_empty(), broken_text(d)) {
+        parts.push(format!("UNSOLVED — every equation holds where the solve stopped, and {broken}"));
     } else if d.status == State::Unsolved && d.violated.is_empty() {
         parts.push(
             "UNSOLVED — the solve stopped short of a solution, though every constraint reads \

@@ -310,6 +310,9 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   an empty set read as "every constraint holds".  Where no conflict is proven and only such rows
   fail, the drawing is unsolved and the summary says which rows (`Diagnosis::unshaped`).  Gates:
   `an_arc_held_off_any_circle_is_the_conflict`, `an_unsolved_figure_is_not_said_to_hold`.
+  Where every row holds and what fails is no row — a bound, an orientation stated, a statement met
+  only by a degenerate figure — the summary says which of those it is and how many, never that
+  every constraint holds (#1723).  Gate: `an_unsolved_drawing_says_what_is_broken`.
   What bounds its cost is `cap` and `SCREEN_MAX`, not a kind: at most eight settles from a step
   beside a solution, and only where the numbers see fewer rows than the matching.  Over the 297
   documents of `rust/examples/` that elaborate, three tangency-free ones reach it (`altitudes`,
