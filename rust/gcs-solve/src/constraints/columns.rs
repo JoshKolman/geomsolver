@@ -1530,7 +1530,8 @@ impl Constraint {
     /// for it (E060), so the row states nothing and has no columns to ask for.
     pub fn round_unplaced(&self, sk: &Sketch) -> bool {
         matches!(self.kind, CKind::PointOnCircle3 | CKind::PointAlongArc3 | CKind::ArcFraction
-            | CKind::TangentCircleAt3 | CKind::TangentLineCircle3) && self.attitude_read(sk).is_none()
+            | CKind::TangentCircleAt3 | CKind::TangentLineCircle3 | CKind::RunsOn3)
+            && self.attitude_read(sk).is_none()
             || self.kind == CKind::PlaneTangentRound
                 && sk.plane_of(sk.round_center(self.args[1].ent())).is_none()
     }
