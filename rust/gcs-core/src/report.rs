@@ -164,6 +164,8 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("nEquations", (d.n_equations as i64).into()),
         ("structuralRank", (d.structural_rank as i64).into()),
         ("numericRank", d.numeric_rank.map(|v| v as i64).into()),
+        // a conflict search called for and left to another
+        ("searching", d.searching.into()),
         ("numericSkipped", d.numeric_skipped.into()),
         ("byParts", d.by_parts.into()),
         ("geometricDependency", (d.geometric_dependency as i64).into()),

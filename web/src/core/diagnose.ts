@@ -54,6 +54,7 @@ export interface Diagnosis {
   redundantDistances: Constraint[];
   violated: Constraint[];
   conflicts: Constraint[] | null;  /* minimal conflict set */
+  searching: boolean;              /* a conflict search is called for and left to a worker */
   /* each requirement out of reach of what drives it where the solve stopped, and why in the
    * core's words: the conflict set, where there is one (#510 P7) */
   outOfReach: { constraint: Constraint; text: string }[];
@@ -79,9 +80,12 @@ export interface DiagnoseOptions {
   /** undefined: run the numeric cross-check only below `numericMax`.  true/false: force it. */
   numeric?: boolean;
   conflicts?: boolean | null;
-  /** Whether the search for a conflict stops at what an edit may wait for, and the summary says so
-   *  where it did (a page's, which searches on its own thread).  A report searches on. */
-  brief?: boolean;
+  /** Whether a search for a conflict is left out and only said to be called for (`searching`): a
+   *  page's, made in a worker (`conflict-search.ts`). */
+  behind?: boolean;
+  /** What such a search found, by constraint id, none where there is no conflict: read with the
+   *  rest, and no search made. */
+  found?: number[] | null;
   witness?: boolean;
   tol?: number;
   numericMax?: number;
@@ -122,6 +126,7 @@ interface RawDiagnosis {
   redundantDistances: number[];
   violated: number[];
   conflicts: number[] | null;
+  searching: boolean;
   outOfReach: [number, string][];
   undrawable: [string, number, string][];
   warnings: string[];
@@ -179,6 +184,7 @@ function fromRaw(sk: Sketch, d: RawDiagnosis): Diagnosis {
     redundantDistances: cons(d.redundantDistances),
     violated: cons(d.violated),
     conflicts: d.conflicts === null ? null : cons(d.conflicts),
+    searching: d.searching,
     outOfReach: d.outOfReach.flatMap(([id, text]) => {
       const c = sk.constraintById(id);
       return c ? [{ constraint: c, text }] : [];
@@ -208,7 +214,8 @@ export function diagnose(sketch: Sketch, opts: DiagnoseOptions = {}): Diagnosis 
   const payload = {
     numeric: opts.numeric ?? null,
     conflicts: opts.conflicts ?? null,
-    brief: opts.brief ?? false,
+    behind: opts.behind ?? false,
+    found: opts.found ?? null,
     witness: opts.witness ?? false,
     tol: opts.tol ?? 1e-6,
     numericMax: opts.numericMax ?? NUMERIC_MAX,

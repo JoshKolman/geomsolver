@@ -17,8 +17,8 @@ fn diagnose_options(v: &Json) -> DiagnoseOptions {
             o.conflicts = Some(x.as_bool());
         }
     }
-    if let Some(x) = v.get("brief") {
-        o.brief = x.as_bool();
+    if let Some(x) = v.get("behind") {
+        o.behind = x.as_bool();
     }
     if let Some(x) = v.get("witness") {
         o.witness = x.as_bool();
@@ -39,6 +39,17 @@ fn diagnose_options(v: &Json) -> DiagnoseOptions {
         o.refusals = x.as_bool();
     }
     o
+}
+
+/// The diagnosis as `v` asks for it, `found` in it the conflict a search made elsewhere named
+/// (`diagnose_found`): its constraints' ids, or null where there was none.
+fn diagnosed(s: &mut Sketch, sys: &mut System, v: &Json) -> Json {
+    let found: Option<Vec<u32>> = match v.get("found") {
+        Some(Json::Arr(ids)) => Some(ids.iter().map(|i| i.as_i64() as u32).collect()),
+        _ => None,
+    };
+    let d = diagnose::diagnose_found(s, sys, diagnose_options(v), found.as_deref());
+    report::diagnosis_json(s, &d)
 }
 
 /* -- claims about solids and over faces, judged a step at a time ------------- */
@@ -188,9 +199,7 @@ pub unsafe extern "C" fn gcs_diagnose_json(
 ) -> *mut u8 {
     json_out(move || {
         let s = sk(h);
-        let o = diagnose_options(&as_json(opts, opts_len));
-        let d = diagnose::diagnose(s, o);
-        report::diagnosis_json(s, &d)
+        diagnosed(s, &mut System::new(s), &as_json(opts, opts_len))
     })
 }
 
@@ -203,10 +212,7 @@ pub unsafe extern "C" fn gcs_diagnose_with_json(
     opts_len: usize,
 ) -> *mut u8 {
     json_out(move || {
-        let s = sk(h);
-        let o = diagnose_options(&as_json(opts, opts_len));
-        let d = diagnose::diagnose_with(s, &mut *sys, o);
-        report::diagnosis_json(s, &d)
+        diagnosed(sk(h), &mut *sys, &as_json(opts, opts_len))
     })
 }
 

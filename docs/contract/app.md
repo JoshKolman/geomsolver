@@ -906,6 +906,17 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   diagnostics in the program panel, each at its statement; taken down when the drawing or its pose
   changes, till the new answer comes.  A warning of the solved drawing belongs in
   `program.rs`'s `warnings`, which both front ends read.  Gate: `solved-warnings.test.ts`.
+- **What conflicts in a drawing that does not solve** is looked for by a worker
+  (`app/conflict-search.ts`), which searches to the end as `solventc` does: seconds on a large
+  drawing, so no edit waits on it.  The page's diagnosis is made without (`behind`,
+  `Diagnosis.searching`) and says that it is being looked for; the worker names the statements it
+  found by where they are in the text (`Document.said`), since a constraint's id is one reading's (a figure's own rows by where
+  the figure is),
+  and the page reads its drawing again with them (`found`), so the status, the colours and the words
+  are still one diagnosis of the core's (`diagnose_found`, solver.md).  Asked where the claims are
+  (`readBehind`) and only where the diagnosis calls for it.  **A search cannot be asked to end**, so a
+  worker in one is let go where the drawing moves on, and the next search makes another.  With no
+  workers the page's own diagnosis searches.  Gate: `conflict-search.test.ts`.
 - **The timeline** (#398 L, [0.146]; `app/timeline.ts`, `SketchView.instant`, `showInstant`):
   a row per declared parameter the drawing itself reads — in a relation or a placement's value
   (`follow::runs`, `SketchView.played`) — in the viewport's lower left: one only a solid is built

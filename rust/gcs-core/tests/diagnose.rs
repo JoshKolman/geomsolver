@@ -1,9 +1,12 @@
 use gcs_core::constraints::{Arg, CKind, Constraint, SpecKind};
-use gcs_core::diagnose::{diagnose, distance_rigidity, minimal_conflict_set, summary, DiagnoseOptions, State};
+use gcs_core::diagnose::{
+    diagnose, diagnose_found, distance_rigidity, minimal_conflict_set, summary, DiagnoseOptions, State,
+};
 use gcs_core::examples;
 use gcs_core::model::{EntRef, Sketch};
 use gcs_core::newton::Method;
 use gcs_core::solve::{solve, SolveOpts};
+use gcs_core::system::System;
 
 fn names(sk: &Sketch, ps: &[u32]) -> Vec<String> {
     let mut v: Vec<String> = ps.iter().map(|&p| sk.params[p as usize].name.clone()).collect();
@@ -367,20 +370,41 @@ fn a_conflict_among_many_rows_is_its_own_rows() {
     }
 }
 
-/// **A page's search stops at what an edit may wait for** (`DiagnoseOptions::brief`), and says so,
-/// blaming nothing; a small drawing's is over before then, and is the report's.
+/// **A page leaves the conflict search to another** (`DiagnoseOptions::behind`): the diagnosis says it
+/// is called for and blames nothing; given what the search found (`diagnose_found`) it is the one
+/// that searched itself, whether or not there is a conflict; and where nothing is violated none is
+/// called for.
 #[test]
-fn a_brief_search_says_where_it_stopped() {
-    for (links, cut) in [(20, false), (400, true)] {
-        let (mut sk, _) = chain(links, links as f64 * 7.5);
-        let at = |i: usize| EntRef::point(i);
-        sk.add(Constraint::distance(at(links), at(links - 2), 25.0));
-        let settled = solve(&mut sk, SolveOpts::default()).settled();
-        let opts = DiagnoseOptions { settled, brief: true, ..DiagnoseOptions::default() };
+fn a_search_left_to_another_is_read_with_the_rest() {
+    let told = |d: &gcs_core::diagnose::Diagnosis| {
+        (d.status, d.conflicts.clone(), d.entity_state.clone(), summary(d))
+    };
+    // a chain that cannot reach; one that can, lying straight, where no trial moves it; one that does
+    for (reach, conflict, solved) in [(70.0, true, false), (45.0, false, false), (45.0, false, true)] {
+        let (mut sk, _) = chain(6, reach);
+        if !conflict && !solved {
+            for i in 0..=6 {
+                let y = sk.points[i].y as usize;
+                sk.params[y].value = 0.0;
+            }
+        }
+        let settled = solved && solve(&mut sk, SolveOpts::default()).settled();
+        assert_eq!(settled, solved);
+        let whole = DiagnoseOptions { settled: true, ..DiagnoseOptions::default() };
+        let opts = DiagnoseOptions { behind: true, ..whole };
         let d = diagnose(&mut sk, opts);
-        assert_eq!(d.search_cut, cut, "{links}: {}", summary(&d));
-        assert_eq!(d.conflicts.as_ref().map(Vec::len), Some(if cut { 0 } else { 3 }), "{links}");
-        assert_eq!(summary(&d).contains("stopped early"), cut, "{}", summary(&d));
+        assert_eq!((d.searching, d.status == State::Unsolved), (!solved, !solved), "{}", summary(&d));
+        let asked = diagnose(&mut sk, whole);
+        assert_eq!(asked.conflicts.as_ref().is_some_and(|c| !c.is_empty()), conflict);
+        if solved {
+            assert_eq!(told(&d), told(&asked));
+            continue;
+        }
+        assert!(d.conflicts.is_none() && summary(&d).contains("still being looked for"), "{}", summary(&d));
+        let mut sys = System::new(&mut sk);
+        let d = diagnose_found(&mut sk, &mut sys, opts, asked.conflicts.as_deref());
+        assert!(!d.searching);
+        assert_eq!(told(&d), told(&asked));
     }
 }
 

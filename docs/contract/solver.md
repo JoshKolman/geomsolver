@@ -228,9 +228,9 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   conflict is looked for beside the first, until `WORK` rows have been solved or the rest solves,
   and what was taken away is put back from there (`OFF`).  A drawing no
   conflict is shown of is `Unsolved`, at rest or not, and its summary says none was found.  A page
-  searches on the thread it is drawn by, so its search is `brief`: it stops once its evaluations have read `BRIEF` numbers (`System::reads`),
-  names nothing it had not shown by then, and says it stopped (`Diagnosis::search_cut`,
-  `a_brief_search_says_where_it_stopped`); a report searches on.  A trial is judged by its rows alone, so
+  leaves the search to a worker (app.md): its diagnosis is made with `DiagnoseOptions::behind`, which
+  says only that one is called for (`Diagnosis::searching`), and again with what was found
+  (`diagnose_found`; `a_search_left_to_another_is_read_with_the_rest`).  A trial is judged by its rows alone, so
   none is steered to a stated orientation.  Before either, a failed drawing whose failing
   driven deflections are all out of reach of what drives them (`System::stop_at`, at the
   pose or where the scratch solve stopped) is a conflict of those rows, said with why
