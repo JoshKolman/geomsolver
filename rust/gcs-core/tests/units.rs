@@ -1000,7 +1000,7 @@ fn a_set_and_an_interval_take_a_length_as_a_row_does() {
         in std.front {{\n  a := fix((0, 0)) point\n  b := point hint((5, 5))\n  a {row} b\n}}\n\
         c := {{ q | q in std.sets.Cylinder(ax, r: 5mm)\n  o distance(>= 0mm, along: std.z) q\n  \
         o {of_set} q }}\ns := solid(c)\n");
-    let fine = ("distance(in: (0, 9mm), along: right)", "distance(<= 3, along: std.z)");
+    let fine = ("distance(in: (0, 9mm), along: u)", "distance(<= 3, along: std.z)");
     let codes = |(row, of_set): (&str, &str)| {
         let (p, errs) = parse(&drawn(row, of_set));
         assert!(errs.is_empty(), "{errs:?}");
@@ -1008,8 +1008,8 @@ fn a_set_and_an_interval_take_a_length_as_a_row_does() {
             .map(|d| format!("{} {}", d.code.as_str(), d.message)).collect::<Vec<_>>()
     };
     assert_eq!(codes(fine), Vec::<String>::new());
-    for row in ["distance(3mm * 1mm)", "distance(in: (0mm, 3mm * 1mm), along: right)",
-                "distance(in: (3mm * 1mm, 9mm), along: right)"] {
+    for row in ["distance(3mm * 1mm)", "distance(in: (0mm, 3mm * 1mm), along: u)",
+                "distance(in: (3mm * 1mm, 9mm), along: u)"] {
         let said = codes((row, fine.1));
         assert!(matches!(&said[..], [m] if m.starts_with("E103") && m.contains("Length^2")),
                 "{row}: {said:?}");
