@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { ConflictFrame, ConflictJob, ConflictWorker } from '../app/conflict-search.js';
-import { diagnose } from '../core/diagnose.js';
+import { conflictSaid, diagnose } from '../core/diagnose.js';
 import * as io from '../core/io.js';
 import * as modules from '../core/modules.js';
 import { Document } from '../core/program.js';
@@ -93,6 +93,33 @@ test('an edit that does not solve is not held for what conflicts, which is said 
   view.doc.dispose();
 });
 
+test('a turn stated the wrong way round is found there too', async () => {
+  modules.forget();
+  // b is below the base by its two offsets, and the turn stated has it above (#1763)
+  const view = docView(`unit mm
+use std
+in std.front {
+  a := fix((0, 0)) point
+  c := fix((40, 0)) point
+  b := point hint((20, -15))
+  a distance(20, along: right) b
+  a distance(15, along: down) b
+  ccw(a, c, b)
+}
+`), worker = new Held();
+  view.autoSolve = true;
+  view.searchIn(() => worker);
+  view.afterEdit();
+  assert.deepEqual([view.diagnosis!.status, view.diagnosis!.searching], ['unsolved', true]);
+  worker.send(await answered(worker.last));
+  const d = view.diagnosis!;
+  assert.deepEqual([d.status, d.searching], ['conflict', false]);
+  const said = conflictSaid(d, view.doc);
+  assert.equal(said[said.length - 1], 'ccw(a, c, b)');
+  assert.ok(said.some((s) => s.includes('15')) && !said.some((s) => s.includes('20')), said.join('; '));
+  view.doc.dispose();
+});
+
 test('a figure that cannot be drawn is found there too', async () => {
   modules.forget();
   // an arc's fixed ends unequally far from its fixed centre (#1723): its own rows, no statement
@@ -127,9 +154,9 @@ test('a drawing that moves on lets its search go, and a worker that dies is said
   view.setProgram(pair(60));
   assert.deepEqual([workers.length, workers[0].let_go, workers[1].posted.length], [2, 1, 1]);
   // what the first found is of a drawing that is gone
-  workers[1].send({ id: old.id, found: [] });
+  workers[1].send({ id: old.id, found: { rows: [], turns: [] } });
   assert.equal(view.diagnosis!.searching, true);
-  workers[1].send({ id: workers[1].last.id, found: [] });
+  workers[1].send({ id: workers[1].last.id, found: { rows: [], turns: [] } });
   assert.match(view.diagnosis!.summary, /no conflict found among them/);
   assert.equal(view.diagnosis!.status, 'unsolved');
 

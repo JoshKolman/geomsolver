@@ -910,8 +910,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   drawing, so no edit waits on it.  The page's diagnosis is made without (`behind`,
   `Diagnosis.searching`) and says that it is being looked for; the worker names the statements it
   found by where they are in the text (`Document.said`), since a constraint's id is one reading's (a figure's own rows by where
-  the figure is),
-  and the page reads its drawing again with them (`found`), so the status, the colours and the words
+  the figure is; a stated turn by its three points, which every reading numbers alike), and the page reads its drawing again with them (`found`), so the status, the colours and the words
   are still one diagnosis of the core's (`diagnose_found`, solver.md).  Asked where the claims are
   (`readBehind`) and only where the diagnosis calls for it.  **A search cannot be asked to end**, so a
   worker in one is let go where the drawing moves on, and the next search makes another.  With no

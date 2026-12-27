@@ -1212,6 +1212,11 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             // one to remove
             if d.out_of_reach.is_empty() {
                 report_set(&sk, &e.map, "conflict", d.conflicts.as_deref().unwrap_or(&[]));
+                for k in &d.conflict_turns {
+                    if let Some(text) = gcs_core::report::orientation_text(&sk, k, &|r| e.map.said(r)) {
+                        println!("  conflict: {text}");
+                    }
+                }
             }
             // nor one of a figure's own rows, which no statement is: the figure, with why
             for &f in &d.undrawable {
@@ -1260,8 +1265,8 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             // what each energy came to, in its statement's words (#121)
             for &(id, v) in &d.extrema {
                 if let Some(c) = sk.constraint(id) {
-                    println!("  {}: {}", v.name(),
-                             io::describe_with(c, e.map.word_of(c.id), &|r| e.map.said(r)));
+                    let said = io::describe_with(c, e.map.word_of(c.id), &|r| e.map.said(r));
+                    println!("  {}", gcs_core::report::energy_text(v, &said));
                 }
             }
             // what each `least` came to (§9.13, #74)

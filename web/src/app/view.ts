@@ -30,7 +30,7 @@ import type { ScenarioMark } from '../core/scenario.js';
 import * as dim from '../core/callout.js';
 import { Constraint } from '../core/constraints.js';
 import { PlanResult, PlanSolver, asSolveResult } from '../core/decompose.js';
-import { Diagnosis, diagnose } from '../core/diagnose.js';
+import { Diagnosis, diagnose, type FoundConflict } from '../core/diagnose.js';
 import * as io from '../core/io.js';
 import {
   ALL_KINDS, KIND_BIT, Param, Axis, Plane, Point, Primitive, Sketch, toWire,
@@ -1385,7 +1385,7 @@ export class SketchView {
     return this.lastResult;
   }
 
-  private rediagnose(system: System | null, settled: boolean, found: number[] | null = null): void {
+  private rediagnose(system: System | null, settled: boolean, found: FoundConflict | null = null): void {
     // the claims about solids are the worker's (`claims`): judged here they held the thread
     // for seconds an edit, and nothing else the diagnosis says reads them; and a pose no solve
     // settled at is judged for nothing (#449).  A refused solid is the pool's to say, where
@@ -1409,7 +1409,7 @@ export class SketchView {
 
   /** A worker found what conflicts, or that nothing it tried does: the drawing is diagnosed again
    *  with that, at the pose it was asked at. */
-  private conflictFound(found: number[], x: Float64Array): void {
+  private conflictFound(found: FoundConflict, x: Float64Array): void {
     if (!this.diagnosis?.searching || this.staleDiagnosis || this.gesture) return;
     const now = this.sketch.getX();
     this.sketch.setX(x);

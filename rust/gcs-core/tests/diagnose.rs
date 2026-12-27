@@ -1,6 +1,7 @@
 use gcs_core::constraints::{Arg, CKind, Constraint, SpecKind};
 use gcs_core::diagnose::{
     diagnose, diagnose_found, distance_rigidity, minimal_conflict_set, summary, DiagnoseOptions, State,
+    Conflict,
 };
 use gcs_core::examples;
 use gcs_core::model::{EntRef, Sketch};
@@ -402,7 +403,8 @@ fn a_search_left_to_another_is_read_with_the_rest() {
         }
         assert!(d.conflicts.is_none() && summary(&d).contains("still being looked for"), "{}", summary(&d));
         let mut sys = System::new(&mut sk);
-        let d = diagnose_found(&mut sk, &mut sys, opts, asked.conflicts.as_deref());
+        let found = Conflict { rows: asked.conflicts.clone().unwrap_or_default(), turns: Vec::new() };
+        let d = diagnose_found(&mut sk, &mut sys, opts, Some(&found));
         assert!(!d.searching);
         assert_eq!(told(&d), told(&asked));
     }
@@ -496,6 +498,122 @@ fn a_frame_that_closes_in_another_shape_is_no_conflict() {
         assert!(!settled && d.status == State::Unsolved, "{now}: {:?}", d.status);
         assert_eq!(d.conflicts, Some(vec![]), "{now}");
     }
+}
+
+/// What the drawing `src`, with `was` written `now` in it, is blamed for, each statement as the
+/// report says it.
+fn blamed(src: &str, was: &str, now: &str) -> (State, Vec<String>) {
+    assert_eq!(src.matches(was).count(), 1, "{was}");
+    let e = crate::common::build(&src.replace(was, now));
+    let mut sk = e.sketch.clone();
+    let settled = solve(&mut sk, SolveOpts::default()).settled();
+    let d = diagnose(&mut sk, DiagnoseOptions { settled, ..DiagnoseOptions::default() });
+    let name = |r| e.map.name_of(r).cloned();
+    let mut said: Vec<String> = d.conflicts.iter().flatten().map(|&id| {
+        gcs_core::io::describe_with(sk.constraint(id).unwrap(), e.map.word_of(id), &name)
+    }).collect();
+    said.dedup();
+    said.extend(d.conflict_turns.iter().filter_map(|k| gcs_core::report::orientation_text(&sk, k, &name)));
+    (d.status, said)
+}
+
+/// **A linkage that closes only with a triangle the other way round conflicts with the turns stated**
+/// (#1763): Jansen's leg with one number changed.  Its rods close in up to 32 shapes, by which way each
+/// of its five triangles turns, and enumerated in closed form (circle on circle) none of them has the
+/// top, the knee and the back as stated; every two of these are met by some.  No row nor turn of the
+/// toe's is needed.
+#[test]
+fn a_linkage_that_closes_the_other_way_round_names_its_turns() {
+    let src = include_str!("../../examples/jansen.sv");
+    let changes = [("a := 38 ", "a := 57 "), ("k := 61.9 ", "k := 49.52 "), ("b := 41.5 ", "b := 51.875 "),
+                   ("d := 40.1 ", "d := 50.125 ")];
+    for (was, now) in changes {
+        let (status, said) = blamed(src, was, now);
+        assert_eq!(status, State::Conflict, "{now}");
+        let mut turns: Vec<&String> = said.iter().filter(|s| s.starts_with("ccw(")).collect();
+        turns.sort();
+        assert_eq!(turns, ["ccw(leg.pin, pivot, leg.knee)", "ccw(pivot, leg.pin, leg.top)",
+                           "ccw(pivot, leg.top, leg.back)"], "{now}");
+        assert!(!said.iter().any(|s| s.contains("leg.toe")), "{now}: {said:?}");
+        assert!(said.iter().any(|s| s.contains("leg.back distance(39.4) leg.heel")), "{now}: {said:?}");
+    }
+}
+
+/// **A rod too long to reach is named with what holds its ends** (#1763), though the solve closes on it
+/// by a few hundredths a step: at the crank's angle the knee's rod of 92.85 is 7.4 longer than its pin
+/// and the rocker's pivot let it be (the triangle inequality), and nothing else of the drawing is said.
+#[test]
+fn a_rod_too_long_is_named_where_the_solve_closes_slowly() {
+    let src = include_str!("../../examples/generation/flattest_stride.sv");
+    let (status, said) = blamed(src, "k := 61.9 ", "k := 92.85 ");
+    assert_eq!(status, State::Conflict);
+    let has = |s: &str| said.iter().any(|t| t.contains(s));
+    for needed in ["leg.pin distance(92.85) leg.knee", "pivot distance(39.3) leg.knee", "radius(15) leg.orbit",
+                   "leg.datum angle(", "leg.pin coincident leg.orbit", "axle offset("] {
+        assert!(has(needed), "{needed}: {said:?}");
+    }
+    assert_eq!(said.len(), 6, "{said:?}");
+}
+
+/// **What is met only as a number runs off is a conflict** (#1763): a circle through three points on one
+/// line leaves the less the greater it is, and by one power of its radius, never nothing.  Three points
+/// all but on one line it passes through far off, and that is no conflict.
+#[test]
+fn what_is_met_only_at_infinity_is_a_conflict() {
+    let through = |sagitta: f64| {
+        let mut sk = Sketch::new();
+        let ps = [(0.0, 0.0), (50.0, sagitta), (100.0, 0.0)].map(|(x, y)| sk.point(x, y, true, "p"));
+        let c = sk.point(50.0, -40.0, false, "c");
+        let k = sk.circle(c, 60.0, "k");
+        let rows = ps.map(|p| sk.add(Constraint::point_on_circle(EntRef::point(p), EntRef::circle(k))));
+        (sk, rows)
+    };
+    let (mut sk, rows) = through(0.0);
+    let mut set = minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60);
+    set.sort_unstable();
+    assert_eq!(set, rows);
+    // a radius of 12 500, and of 125 000
+    for sagitta in [0.1, 0.01] {
+        let (mut sk, _) = through(sagitta);
+        assert_eq!(minimal_conflict_set(&mut sk, None, 1e-6, Method::DogLeg, 60), [], "{sagitta}");
+    }
+}
+
+/// **The rope no length brings to its end is named with what holds it there** (#1763): `sag`'s low
+/// point asked straight below its post, which a hanging rope's comes to only as its length has no end.
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, a minute")]
+#[test]
+fn a_rope_that_hangs_nowhere_is_named() {
+    let src = include_str!("../../examples/sag.sv");
+    let (status, mut said) = blamed(src, "a distance(100mm, along: right) b", "a distance(50mm, along: right) b");
+    said.sort();
+    assert_eq!(status, State::Conflict);
+    assert_eq!(said, ["a distance(30mm, along: down) low", "a distance(50mm, along: right) b",
+                      "a distance(50mm, along: right) low", "a horizontal b", "low coincident rope"]);
+}
+
+/// **An energy with no least is what conflicts, and is said to have none** (#1763): one that only rises
+/// with the curvature, of a strip with an end free to turn, which bends there ever farther.  One that
+/// rises here and falls there, or has a corner, is not said to.
+#[test]
+fn an_energy_with_no_least_is_named() {
+    let src = include_str!("../../examples/strip.sv");
+    let whole = "integral(kappa^2 over (p, t, kappa))";
+    for energy in ["kappa^3", "(kappa^3 + kappa / 1mm^2)", "-1 * kappa^3"] {
+        let now = whole.replace("kappa^2", energy);
+        let (status, said) = blamed(src, whole, &now);
+        assert_eq!(status, State::Conflict, "{energy}");
+        assert_eq!(said, [format!("strip minimizes {now}")]);
+    }
+    for energy in ["(kappa * p.x)", "abs(kappa^3)"] {
+        let (_, said) = blamed(src, whole, &whole.replace("kappa^2", energy));
+        assert_eq!(said, [""; 0], "{energy}");
+    }
+    use gcs_core::variational::{extrema, without_least, Extremum};
+    let sk = crate::common::build(&src.replace(whole, &whole.replace("kappa^2", "kappa^3"))).sketch.clone();
+    assert_eq!(extrema(&sk).iter().map(|v| v.1).collect::<Vec<_>>(), [Extremum::NoLeast]);
+    let sk = crate::common::build(src).sketch.clone();
+    assert!(without_least(&sk).is_empty());
 }
 
 #[test]

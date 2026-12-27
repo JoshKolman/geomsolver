@@ -267,6 +267,10 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("redundantDistances", ids(&d.redundant_distances)),
         ("violated", ids(&d.violated)),
         ("conflicts", d.conflicts.as_ref().map(|c| ids(c)).unwrap_or(Json::Null)),
+        // each stated turn of the conflict (#1763), by its three points in the order it states them
+        ("conflictTurns", Json::Arr(d.conflict_turns.iter().filter_map(|k| {
+            Some(Json::Arr(turn_points(sk, k)?.map(|p| Json::from(p as i64)).to_vec()))
+        }).collect())),
         // each figure held where it cannot be drawn, and why (#1723): `[kind, index, words]`
         ("undrawable", Json::Arr(d.undrawable.iter().map(|&e| {
             Json::Arr(vec![e.kind.as_str().into(), Json::Int(e.idx as i64),
@@ -302,6 +306,19 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
             o
         }).collect())),
     ])
+}
+
+/// **What an energy came to** (§9.10, #121), of its statement as `said`: its verdict, and why, where it
+/// is proven to have no least (`variational::without_least`).
+pub fn energy_text(verdict: crate::variational::Extremum, said: &str) -> String {
+    use crate::variational::Extremum;
+    let why = match verdict {
+        Extremum::NoLeast | Extremum::NoGreatest => "; it only rises with the curvature, or only \
+            falls, so an end free to turn bends ever farther: say which way the curve leaves that end, \
+            or state another energy",
+        _ => "",
+    };
+    format!("{}: {said}{why}", verdict.name())
 }
 
 /// **What a `least` came to** (§9.13, #74), in a reader's words: the number and where it is, what
@@ -369,12 +386,16 @@ pub fn orientation_text(
     key: &str,
     name: &dyn Fn(EntRef) -> Option<String>,
 ) -> Option<String> {
-    let [a, b, c] = crate::solve::orientation_triangle(sk, key)?;
-    let t = if *sk.orientations.get(key)? >= 0 { [a, b, c] } else { [b, a, c] };
-    let names: Vec<String> = t.iter()
+    let names: Vec<String> = turn_points(sk, key)?.iter()
         .map(|&p| name(EntRef::point(p)).unwrap_or_else(|| crate::model::entity_name(EntRef::point(p))))
         .collect();
     Some(format!("ccw({})", names.join(", ")))
+}
+
+/// The three points of the stated orientation `key`, counter-clockwise as it states them.
+pub fn turn_points(sk: &Sketch, key: &str) -> Option<[usize; 3]> {
+    let [a, b, c] = crate::solve::orientation_triangle(sk, key)?;
+    Some(if *sk.orientations.get(key)? >= 0 { [a, b, c] } else { [b, a, c] })
 }
 
 /// **How a drawing runs over its declared parameter `name`** (#391 S4), in a reader's words: how

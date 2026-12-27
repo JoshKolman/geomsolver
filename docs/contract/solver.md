@@ -213,7 +213,15 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   set, no culprits, the unsatisfied rows listed.  **The conflict search asks the same of its own
   trials** (`diagnose::minimal_conflict_set`): only one the solver can take no further, its
   rows not holding, is evidence: at rest, or out of steps and brought less than a tenth nearer by
-  as many again (`CLOSING`), up to `ROUNDS` times over.  One still closing shows nothing, so a consistent drawing whose
+  as many again (`CLOSING`), up to `ROUNDS` times over.  One still
+  closing after that, of no more than `DENSE_MAX` unknowns, is taken to its rest by Newton on the
+  squared residual with its whole second derivative (`newton::to_rest`), since the trust region
+  creeps where what is left is not small
+  (`a_rod_too_long_is_named_where_the_solve_closes_slowly`).  **And one met only as an unknown runs
+  off is evidence** (`Trying::runs_off`, #1763): that unknown held where it ran to, and at twice,
+  four and eight times that, what the rest leaves falls by one power of it, never to nothing
+  (`what_is_met_only_at_infinity_is_a_conflict`, `a_rope_that_hangs_nowhere_is_named`).  No limit
+  of time or of steps decides.  One still closing otherwise shows nothing, so a consistent drawing whose
   trials run out is `Unsolved` too (`a_trial_out_of_steps_is_no_conflict`).  It tries the
   candidates all at once, then adds them in runs that double and drops them by halves, some
   `k log n` solves for a conflict of `k` among `n`; only one alone is ever named
@@ -221,7 +229,9 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   place**, so a set is named only where it does not hold apart from the drawing, or else with the
   rows held beside it as it was found (`by_itself`): tried from where it holds without one of its
   statements, and from scores of poses farther and farther off, as many as a set so small allows
-  (`ROWS_ALONE`; `a_trial_at_rest_in_a_bad_place_is_no_conflict`,
+  (`ROWS_ALONE`), more of them refused than stopped short, since a pose where a row has no reading
+  says nothing; and only those of it the refusal needs are named (`needed`;
+  `a_trial_at_rest_in_a_bad_place_is_no_conflict`,
   `a_frame_that_closes_in_another_shape_is_no_conflict`), whatever other conflicts the drawing has
   (`of_many_conflicts_one_is_named`).  Where it holds after all, the search is made again from
   there (`AGAIN`); where nothing is shown, another
@@ -230,8 +240,14 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   conflict is shown of is `Unsolved`, at rest or not, and its summary says none was found.  A page
   leaves the search to a worker (app.md): its diagnosis is made with `DiagnoseOptions::behind`, which
   says only that one is called for (`Diagnosis::searching`), and again with what was found
-  (`diagnose_found`; `a_search_left_to_another_is_read_with_the_rest`).  A trial is judged by its rows alone, so
-  none is steered to a stated orientation.  Before either, a failed drawing whose failing
+  (`diagnose_found`; `a_search_left_to_another_is_read_with_the_rest`).  The rows are asked first, no
+  trial steered to a stated orientation; where they hold together, they are asked again **with the
+  turns stated** (`minimal_conflict`, `Diagnosis::conflict_turns`, #1763), each a member of the set
+  like a row.  Rods close in as many shapes as their triangles turn, so a trial whose rows hold is
+  walked from shape to shape, a point of a stated triangle carried to its mirror and the rows solved
+  again (`Trying::turned`), before it is refused for a turn
+  (`a_linkage_that_closes_the_other_way_round_names_its_turns`, against its shapes enumerated).  An
+  energy proven to have no least is named with no search (curves.md).  Before either, a failed drawing whose failing
   driven deflections are all out of reach of what drives them (`System::stop_at`, at the
   pose or where the scratch solve stopped) is a conflict of those rows, said with why
   (`Diagnosis::out_of_reach`), and no conflict search runs; a solve whose first attempt stops so

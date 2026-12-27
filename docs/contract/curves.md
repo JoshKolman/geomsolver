@@ -97,7 +97,13 @@ walk takes whole steps or shorter ones, never damped ones, so what has no shape 
 is held at its ends alone**: held geometry pressing it between them (a peg, a held tangent) with its
 length stated, and `touches`, are E040, since the force there is a jump the problem does not carry.
 The verdict takes conjugate points of `det ∂(x, y, θ)/∂(λ, m)` and the Hessian in the free directions
-and length. Gate `tests/elastica.rs`: Euler's closed form in elliptic functions pinned and clamped,
+and length. **An energy may be proven to have no least** (#1763, `variational::without_least`): one
+that only rises with the curvature, or only falls, over every place and heading (`Lagrangian::one_way`,
+the enclosure of its rate by `tape::eval_interval`, of a formula with no corner), of a curve with an
+end free to turn. Its last stretch, bent a little farther the lower way, has less by its length, and
+moves the end by its square alone, so no shape is least, even beside its neighbours: the statement
+conflicts by itself, and its verdict is `no least` (`no greatest` of a `maximizes`), said with why
+(`report::energy_text`; `an_energy_with_no_least_is_named`). Gate `tests/elastica.rs`: Euler's closed form in elliptic functions pinned and clamped,
 the half sine of a small deflection, the rectangular elastica of no stated length, `strip.sv`.
 
 **A free curve in space (§9.10, 0.276, #138, `extremal/space.rs`):** one whose ends no one plane
