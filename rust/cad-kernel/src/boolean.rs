@@ -2809,6 +2809,14 @@ impl<'a> Arrangement<'a> {
                     let at = self.pool.pts[*v as usize];
                     if c.read_over([lo,hi],16).all(|p| distance(p,at) <= self.tol.on_curve()) { continue }
                 }
+                // **a closed meeting no edge crosses, begun past any part, is refused by name**: its one
+                // vertex is laid where it starts, and none stands there (`part::FARTHEST`)
+                let start = match (domain,c.period()) { (Some([lo,_]),_) => Some(lo),(_,Some(_)) if ts.is_empty() => Some(0.),_ => None };
+                if start.is_some_and(|t| !c.point(t).iter().all(|x| x.abs() < part::FARTHEST)) {
+                    return Err(KernelError::failed(format!("a {} and a {} meet in a {} that runs farther than any part and crosses no edge \
+                        of either, not built yet",surfaces[0].kind(),surfaces[1].kind(),c.kind()))
+                        .at(Witness::Point(std::array::from_fn(|k| 0.5*(lo[k]+hi[k])))))
+                }
                 let spans = spans(&c,domain,&mut ts,&mut self.pool);
                 self.say.points_on(&c,&ts,&self.pool);
                 for (t,v) in spans {

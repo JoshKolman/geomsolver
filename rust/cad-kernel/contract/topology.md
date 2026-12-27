@@ -967,7 +967,9 @@ break within their step.
 **Gate:** `sharp_sections::a_prism_over_a_sharp_conic_is_measured_right`,
 `sharp_sections::a_ring_of_a_sharp_conic_is_measured_right`,
 `sharp_sections::a_net_sharp_between_its_knots_is_measured_right`,
-`sharp_sections::a_sheet_off_a_sharp_net_is_measured_right`.
+`sharp_sections::a_sheet_off_a_sharp_net_is_measured_right`; a bull-nose mill's ramp, whose side is such a
+face, `raster_moves::a_bull_nose_mills_shallow_ramp_is_measured_right`,
+`raster_moves::a_ramp_turning_a_corner_in_plan_is_cut_right`.
 
 **What stands between a rule's nodes is never read as if nothing did.** Green's `G` was gathered along the
 parameter a face spans less, by forty nodes where no closed form or table reads it, whatever the section: one

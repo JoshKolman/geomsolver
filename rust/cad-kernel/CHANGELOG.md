@@ -372,6 +372,14 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A rational spline sheet's face as sharp between its knots, and a sheet
   standing off one, are measured right too: a prism's side given so was 30% off
   at weight 1,000, 9e-4 at 100 and 1.1e-5 at 30.
+- A flat end mill plunged and then fed down a ramp cuts what it passes over:
+  at 1° the cut was refused after a long search, or not answered at all, and
+  at 5° it took half a minute. The round wall of the plunge and the oblique
+  one of the ramp meet in two plane sections, now given in closed form, as
+  any two cylinders between the same two parallel planes are.
+- A plane touching a cylinder sheared far along its axis, as the side of a
+  bull-nose mill's plunge touches the wall of its ramp down 0.001°, touches it
+  in one line; the Boolean panicked, a vertex laid at 1e17.
 
 ## [0.44.0] - 2026-12-26
 
