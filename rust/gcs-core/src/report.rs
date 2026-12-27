@@ -370,6 +370,20 @@ pub fn least_text(
             format!("no least {of}: it falls until {k} has shrunk to nothing")
         }
         Verdict::Turns => format!("no least {of}: it falls until a stated orientation turns over"),
+        Verdict::Halts { on, at, bars } => {
+            let said = |k, i: u32| {
+                let e = EntRef::new(k, i as usize);
+                name(e).unwrap_or_else(|| crate::model::entity_name(e))
+            };
+            let line = |i| said(crate::model::EntKind::Line, i);
+            let why = bars.map_or(String::new(), |[a, b]| {
+                format!(", {} and {} in one line there", line(a), line(b))
+            });
+            format!("no least {of}: it falls until `{}` can no longer be drawn whole: its motion \
+                     comes to a limit at {}{why}, and past that it stops short",
+                    said(crate::model::EntKind::Curve, *on),
+                    crate::follow::at_text(&sk.curve_over(*on as usize), at.at, sk.units))
+        }
         Verdict::Shared(other) => format!(
             "no least {of}: `{}` moves by a freedom it takes, and two leasts must share none",
             said(*other)),

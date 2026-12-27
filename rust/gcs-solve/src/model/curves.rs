@@ -763,7 +763,7 @@ impl Sketch {
     }
 
     /// What curve `i` runs over, by its own parameter's name.
-    pub(crate) fn curve_over(&self, i: usize) -> crate::model::Running {
+    pub fn curve_over(&self, i: usize) -> crate::model::Running {
         let mut over = self.curves[i].over.clone();
         over.name = self.curve_defs[self.curves[i].def as usize].param.clone();
         over
@@ -792,6 +792,25 @@ impl Sketch {
         let anchor = crate::locus::Anchor { u: self.curve_home(i), pose: pose.as_deref() };
         MODEL_LOCUS.with(|s| crate::locus::halt(&l.flat, &self.curve_vars(i, u), anchor,
                                                 &mut s.borrow_mut()))
+    }
+
+    /// Where the trace of drawn instance's curve `i` stops short of an end of its interval, and the
+    /// drawing with that instance standing there; `None` where the curve is all there, and for one
+    /// whose instance is not drawn whole.
+    pub(crate) fn curve_halted(&self, i: usize) -> Option<(crate::follow::Singular, Sketch)> {
+        let l = self.curve_defs[self.curves[i].def as usize].body.locus()?;
+        let pose = self.curve_pose(i)?;
+        let anchor = crate::locus::Anchor { u: self.curve_home(i), pose: Some(&pose) };
+        let (a, b) = self.curve_domain(i);
+        let (stop, q) = [a, b].into_iter().find_map(|u| {
+            MODEL_LOCUS.with(|s| crate::locus::halted(&l.flat, &self.curve_vars(i, u), anchor,
+                                                      &mut s.borrow_mut()))
+        })?;
+        let mut there = self.clone();
+        for (&(e, j), x) in self.curves[i].pose.iter().zip(q) {
+            there.params[self.own_param(e, j)? as usize].value = x;
+        }
+        Some((stop, there))
     }
 
     /// The curve as a polyline, for measuring and for drawing.  Uniform in the parameter: a
