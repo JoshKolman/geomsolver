@@ -5199,13 +5199,16 @@ struct OnePlanes<'a> {
 
 impl OnePlanes<'_> {
     /// **Whether two vertices, each on the surfaces of its own, are one corner**: three surfaces of both
-    /// cross once there (`ssi::cross_once`); or a shared plane and two others are of both, and no three of
-    /// them cross twice.
-    fn one_corner(&self,a: (&BTreeSet<usize>,V),b: (&BTreeSet<usize>,V)) -> bool {
+    /// cross once there (`ssi::cross_once`), both standing on each; or a shared plane and two others are of
+    /// both, and no three of them cross twice. (A loose edge's own vertex is reached from its gap, and is
+    /// taken for a point of a surface as far as that from it: #993.)
+    fn one_corner(&self,a: (&BTreeSet<usize>,V),b: (&BTreeSet<usize>,V),tol: Tol) -> bool {
+        let stand = |three: [&Surface;3]| three.iter().all(|s| [a.1,b.1].iter().all(|&p| s.implicit(p).abs() <= tol.on_curve()));
         let on: Vec<&Surface> = a.0.intersection(b.0).filter_map(|i| self.surface.get(i).copied()).collect();
         let mut plane = self.common(a.0,b.0,3);
         for k in 0..on.len() { for l in k+1..on.len() { for m in l+1..on.len() {
-            match super::ssi::cross_once([on[k],on[l],on[m]],a.1,b.1) { Some(true) => return true,Some(false) => plane = false,None => {} }
+            let three = [on[k],on[l],on[m]];
+            match super::ssi::cross_once(three,a.1,b.1) { Some(true) if stand(three) => return true,Some(false) => plane = false,_ => {} }
         } } }
         plane
     }
@@ -5250,7 +5253,7 @@ impl OnePlanes<'_> {
                 if pool.pts[v][0]-pool.pts[w][0] > farthest { break }
                 let apart = distance(pool.pts[v],pool.pts[w]);
                 if apart > tol.on_curve()+own[v].max(own[w]) { continue }
-                if self.one_corner((&of[v],pool.pts[v]),(&of[w],pool.pts[w])) { near.push((apart,w.min(v),w.max(v))); }
+                if self.one_corner((&of[v],pool.pts[v]),(&of[w],pool.pts[w]),tol) { near.push((apart,w.min(v),w.max(v))); }
             }
         }
         if near.is_empty() { return }

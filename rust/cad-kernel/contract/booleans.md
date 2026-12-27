@@ -804,6 +804,9 @@ off, are one corner where the three cross steeply at both and turn the same way 
 may cross a round wall twice as near, in and out: there the three normals turn opposite ways, and the corners
 stay two, those on a plane two operands share as well. Two of one operand's own are its own two, however near.
 Steeply is `ssi::SHALLOW`: nearer tangent than that, being on all three says little of where.
+Both stand on all three, within `ON_CURVE` tolerances: a loose edge's own vertex is cut into a meeting from
+as far as its gap, 5e-3 in `loose_seams::a_cut_beside_a_loose_seam_is_right_or_refused`, and was joined to
+the place a cut that far beside it crosses the edge; the cut was refused.
 
 Two pieces between the same two vertices are then one edge, one running beside the other all along it over
 the other's own stretch (`merged`):
