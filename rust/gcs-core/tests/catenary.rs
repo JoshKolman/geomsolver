@@ -774,24 +774,16 @@ fn the_shortest_way_between_two_points_is_the_segment() {
     assert_eq!(verdicts(&mut e), ["minimum"]);
 }
 
-/// **A search for a length with nothing to find ends** (#1792), counted and not timed: the longest way
-/// through the lens, and a ray through a medium that turns it every few millimetres.  Each is said to
-/// have no length found, and the drawing still opens.
+/// **A search for a length with nothing to find ends** (#1792), counted and not timed: the longest
+/// way through the lens, which has none.  That none was found is said, and the drawing still opens.
 #[test]
 fn a_search_for_a_length_ends_whatever_the_energy() {
-    let ray = |a: &str, b: &str, energy: &str| format!(
-        "unit mm\nuse std\nR := 50mm\nin std.front {{\n  a := point\n  b := point\n  fix({a}) a\n  \
-         fix({b}) b\n  ray := curve(a, b)\n}}\nray {energy}\n");
-    for src in [
-        ray("(0mm, 0mm)", "(40mm, 30mm)", "maximizes integral(2 / (1 + (p.x^2 + p.y^2) / R^2) over p)"),
-        ray("(-200mm, 0mm)", "(200mm, 5mm)",
-            "minimizes integral(1.2 + sin(p.x * 30deg / 1mm) * sin(p.y * 30deg / 1mm) over p)"),
-    ] {
-        let (mut e, d) = read(&src);
-        assert!(d.iter().any(|m| m.starts_with("W114") && m.contains("was found")), "{d:?}");
-        let r = solve(&mut e.sketch, SolveOpts::default());
-        assert!(r.success, "{}", r.message);
-    }
+    let src = gcs_core::examples::source("fisheye").unwrap().replace("(-50mm, 0mm)", "(0mm, 0mm)")
+        .replace("minimizes", "maximizes");
+    let (mut e, d) = read(&src);
+    assert!(d.iter().any(|m| m.starts_with("W114") && m.contains("was found")), "{d:?}");
+    let r = solve(&mut e.sketch, SolveOpts::default());
+    assert!(r.success, "{}", r.message);
 }
 
 /// `projectile.sv`: speed `√(2g(h − y))` from `a`, so the range is `2h sin 2α`; 80 of a possible

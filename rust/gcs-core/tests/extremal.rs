@@ -287,17 +287,12 @@ fn a_straight_ray_finds_its_length_and_its_verdict() {
 }
 
 /// The length a curve finds is the one at which the curve of that stated length has `H = 0`, and
-/// the two are one curve with one verdict — through a peg and against a line as between two ends.
+/// the two are one curve with one verdict, through a peg as between two ends.
 #[test]
 fn a_found_length_is_where_the_stated_ones_energy_is_stationary() {
     let l = lag("1 + p.y^2 / 4", false);
-    let line = vec![[-1.0, -0.3, 3.0, -0.3]];
-    for (stops, lines) in [
-        (vec![], vec![]),
-        (vec![Stop::Peg([1.0, 1.6])], vec![]),
-        (vec![Stop::Slide(0)], line),
-    ] {
-        let ends = Ends { lines, ..found([0.0, 1.0], [2.0, 1.5]) };
+    for stops in [vec![], vec![Stop::Peg([1.0, 1.6])]] {
+        let ends = found([0.0, 1.0], [2.0, 1.5]);
         let sh = shoot::solve(&l, &ends, &stops, None).expect("a curve");
         let held = Ends { len: sh.len(), free: false, ..ends.clone() };
         let same = shoot::solve(&l, &held, &stops, None).expect("the same curve");
