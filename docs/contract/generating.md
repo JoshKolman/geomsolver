@@ -4888,7 +4888,7 @@ refused at the sewing before, builds too: `moved_a_hair_is_built`).
 **The tube road's solid is held to the sweep's boundary before it is returned**
 (`tube::faces::held`, gated by
 `swept_tumbles::a_tube_road_build_keeping_a_sheet_inside_is_caught_and_built_again` and
-`a_flap_folded_inside_the_solid_is_caught`): each face read at a grid of its points, a row to a
+`a_flap_folded_inside_the_solid_is_caught_and_built_again`): each face read at a grid of its points, a row to a
 feature of the tube, **and along the sheets' cuspidal edges**, and at each the tool's least depth over
 the roll (sampled 512 times, each least refined by golden sections) within two tolerances of nought,
 else the build is refused there (`Unbuilt::Wrong`). A sheet beside its cuspidal edge lies inside the

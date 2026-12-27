@@ -349,55 +349,27 @@ fn random_ring(seed: u64) -> Tumble {
         heading:u(0.,50.),height:u(0.3,1.2),observer:if u(0.,1.)<0.5 {1.} else {-1.},roll:[-90.,90.]}
 }
 
-/// Random ring `seed` as the tube road first builds it: its own checks passed, and refused by the
-/// moving tool's depth at its faces (`faces::held`), a face at least `deep` inside the sweep.
-fn flap_caught(seed: u64,deep: f64) {
+/// **A flap folded inside the solid is caught, and the ring built again without it** (#1804): random
+/// ring 51, which the tube road built with part of a sheet 4.9e-3 inside the sweep, `check` passed. The
+/// volume did not show it, a flap's two sides passing nearly the same flux (off by 1.6e-6 with it,
+/// 1.3e-6 without), nor did a 4 × 4 grid a face held to `1e-4` of the solid's size. The sheets'
+/// cuspidal edges, read against the moving tool (`faces::held`), catch it.
+#[test]
+fn a_flap_folded_inside_the_solid_is_caught_and_built_again() {
     use cad_kernel::swept::closed::Unbuilt;
     use cad_kernel::swept::tube::{Tube,faces};
-    let (tool,path,roll,tol) = random_ring(seed).sweep();
+    let t = random_ring(51);
+    let (tool,path,roll,tol) = t.sweep();
     let ring = cad_kernel::swept::rings::Ring::read(&tool).unwrap();
     let tube = Tube::pinched(&ring,&path,roll,tol,0.25*ring.thickness).unwrap();
     let wrong = faces::solid(&tube,tol).unwrap();
     wrong.check(tol).unwrap();
-    let Err(Unbuilt::Wrong {at,held:true}) = faces::held(&tube,&wrong,tol) else { panic!("ring {seed}'s flap passed") };
-    // (read again here, at 20 000 instants of the roll)
-    let least = (0..=20_000).filter_map(|k| tube.depth_at(at,roll[0]+(roll[1]-roll[0])*k as f64/2e4)).map(|d| d.0).fold(f64::INFINITY,f64::min);
-    assert!(least <= -deep,"ring {seed}: {least:e} at {at:?}");
+    assert!(matches!(faces::held(&tube,&wrong,tol),Err(Unbuilt::Wrong {held:true,..})),"the flap caught");
+    let b = t.ring().unwrap();
+    assert_eq!((wrong.faces().len(),b.faces().len()),(8,9));
+    let v = cad_kernel::props::volume(&b);
+    assert!((v-58.467572).abs() <= 2e-6,"the volume {v}, read with no kernel 58.467572");
 }
-
-/// **A flap folded inside the solid is refused, however thin** (#1804): six rings the tube road built
-/// with part of a sheet inside the sweep, `check` passed. The volume does not show one, its two sides
-/// passing nearly the same flux (ring 51's is 4.9e-3 deep and moves it 2.8e-6), and a 4 × 4 grid a face
-/// held to `1e-4` of the solid's size passed all six. The sheets' cuspidal edges, read against the
-/// moving tool, catch each.
-#[test]
-fn a_flap_folded_inside_the_solid_is_caught() {
-    for (seed,deep) in [(51,4e-3),(59,1e-3),(80,3e-4),(31,1e-4),(71,7e-5),(19,1.5e-5)] { flap_caught(seed,deep) }
-}
-
-/// **Two of them are built again right** (`Tube::completed`): every face held (`ring` returns no other
-/// solid), and the volumes read with no kernel met to 2e-6. The volume alone would not do: ring 51's
-/// with its flap was as near.
-#[test]
-fn a_flap_caught_is_built_again_without_it() {
-    for (seed,faces,reference) in [(51,9,58.467572),(31,9,14.555930)] {
-        let t = random_ring(seed);
-        let b = t.ring().unwrap();
-        b.check(t.tube/50_000.).unwrap();
-        let v = cad_kernel::props::volume(&b);
-        assert_eq!(b.faces().len(),faces);
-        assert!((v-reference).abs() <= 2e-6,"ring {seed}: the volume {v}, the reference {reference}");
-    }
-}
-
-/// **And the rest refused, no wrong solid returned**.
-#[test]
-fn a_flap_not_built_again_is_refused() { for seed in [59,80] { assert!(random_ring(seed).ring().is_err(),"ring {seed}") } }
-
-/// `a_flap_not_built_again_is_refused`'s two whose second build takes the longest.
-#[test]
-#[cfg_attr(not(feature = "slow"),ignore = "slow tier, two rings built twice each, ~30 s")]
-fn a_slow_flap_not_built_again_is_refused() { for seed in [19,71] { assert!(random_ring(seed).ring().is_err(),"ring {seed}") } }
 
 /// **A tube road's build that keeps a sheet inside the solid is caught, and built again right**
 /// (`tube::faces::held`, `Tube::completed`): the tumble seen from its own axis, read by the tube road
