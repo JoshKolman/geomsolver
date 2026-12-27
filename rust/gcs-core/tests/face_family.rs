@@ -198,6 +198,54 @@ fn a_smooth_loft_is_its_quadrature() {
     near(volume(&e, "bottle").unwrap(), want, 1e-9, "the bottle");
 }
 
+/// The ends of the pieces the walls of the family `name` are fitted in, each wall's alike.
+fn piece_ends(e: &Elaborated, name: &str) -> Vec<f64> {
+    use gcs_core::brep::family::Sheet;
+    let x = e.sketch.exact_solid(index(e, name)).unwrap();
+    let mut out: Vec<Vec<f64>> = x.brep.faces().iter()
+        .filter_map(|f| f.surface.defined::<Sheet>())
+        .map(|w| w.stations.spans.iter().flatten().copied().collect())
+        .collect();
+    out.dedup();
+    assert_eq!(out.len(), 1, "the walls' pieces are not one family's: {out:?}");
+    out.remove(0)
+}
+
+/// **A wall's pieces end where the section passes a knot of the spline it runs along** (#1633): the
+/// stations are smooth to either side of it and no polynomial runs over it, and a piece left to the
+/// check alone lay across it wherever its rounding put it.  The bottle's rim passes the rail's one
+/// inner knot at the shoulder, a number its own statements solve for; a section of a sheet at a
+/// height passes the sheet's at the height itself.
+#[test]
+fn a_walls_pieces_end_at_the_knots_its_section_passes() {
+    let ends_at = |e: &Elaborated, name: &str, knots: &[f64]| {
+        let ends = piece_ends(e, name);
+        for k in knots {
+            let off = ends.iter().map(|s| (s - k).abs()).fold(f64::INFINITY, f64::min);
+            assert!(off < 1e-12, "`{name}`: no piece ends at {k}, the nearest {off:.1e} off: {ends:?}");
+        }
+        ends.len() / 2
+    };
+    ends_at(&family(BOTTLE), "bottle", &[60.0 / 90.0]);
+    let sheet = "unit mm\nuse std\nuse std.place (aligned)\n\
+        rows := [{z: 0mm, a: 5mm}, {z: 7mm, a: 8mm}, {z: 14mm, a: 7mm}, {z: 20mm, a: 6mm},\n\
+          {z: 26mm, a: 9mm}, {z: 30mm, a: 7mm}]\n\
+        repeat row in rows {\n\
+          repeat p in [{x: 0mm, up: 0mm}, {x: 8mm, up: 3mm}, {x: 16mm, up: 4mm}, {x: 24mm, up: 0mm}] {\n\
+            pole := fix((p.x, row.a + p.up, row.z)) point }\n\
+          line_at := spline(pole)\n\
+        }\n\
+        skin := spline(line_at) knots [0, 0, 0, 0, 0.3388552646, 0.6698607583, 1, 1, 1, 1]\n\
+        param v: Scalar over (0, 1)\n\
+        lv := plane\nlv aligned std.top\nlv.origin coincident(t == v) skin.r0\n\
+        in lv {\n  rail := skin at v\n  chord := line(rail.k0, rail.k3)\n\
+          within := face(rail, chord)\n}\n\
+        body := solid({ p | some v: p in within at v })\n";
+    // (three spans of a cubic sheet: a piece longer than a span is the only thing that cuts one)
+    let pieces = ends_at(&family(sheet), "body", &[0.3388552646, 0.6698607583]);
+    assert!(pieces <= 8, "the sheet's section runs in {pieces} pieces");
+}
+
 /// **Walls are named by the section's edges** under its instance (finding 12): the reducer's
 /// outer loop's sides as the face names them, its hole's by the loop they came from, all under
 /// the section's path `sec`; the caps are `start` and `end`.  A name never depends on position.
@@ -266,6 +314,75 @@ fn a_section_reaching_past_its_bend_is_refused() {
     let e = family(&ELBOW.replace("bend_radius := 30mm", "bend_radius := 8mm"));
     let m = refused(&e, "body");
     assert!(m.contains("crosses itself"), "{m}");
+}
+
+/// A strip 2 thick turned a quarter about a line 1 mm off it, `given` the station's own formals and
+/// `width` what says how wide it is; `call` is the body, and `at` the ordinate of its near side.
+fn strip(given: &str, width: &str, drawn: &str, call: &str, at: &str) -> String {
+    format!("unit mm\nuse std\nparam s: Scalar over (0, 1)\nin std.front {{\n  a := point\n  \
+        a coincident std.front.origin\n  b := point hint((20, 0))\n  a distance(20mm, along: u) b\n  \
+        a level(std.front.v) b\n  fold := line(a, b)\n{drawn}}}\n\
+        component Station(fold: line{given}, s: Scalar) {{\n  \
+          here := std.front at(under: fold) 90deg * s\n  in here {{\n    p := point hint((0, -1))\n    \
+            q := point hint((20, -1))\n    r := point hint((20, -3))\n    t := point hint((0, -3))\n    \
+            p level(here.u) here.origin\n    here.origin distance({at}, along: here.v) p\n    \
+            {width}\n    p level(here.v) q\n    q level(here.u) r\n    p level(here.u) t\n    \
+            t level(here.v) r\n    p distance(-2mm, along: here.v) t\n    side := line(p, q)\n    \
+            sec := face(p, q, r, t, -> close)\n  }}\n}}\n{call}\n")
+}
+
+/// **A station written in place reads nothing else the parameter moves** (#1728): neither a number
+/// its call gives, worked out once, nor geometry of the drawing, which stands still for it.  Each is
+/// refused where it was built at the interval's start in every station, and the station named, as the
+/// refusals say, is its integral: `π/4 · (3² - 1²)` over the mean width 17.5.
+#[test]
+fn a_station_in_place_reads_nothing_else_that_runs() {
+    let wide = "p distance(wide, along: here.u) q";
+    let numbered = |call: &str| strip(", wide: Length", wide, "", call, "-1mm");
+    let body = |args: &str| format!("body := solid({{ p | some s: p in Station({args}).sec at s }})");
+    let named = |args: &str| format!("st := Station({args})\n\
+                                      body := solid({{ p | some s: p in st.sec at s }})");
+    let taper = "fold, wide: 20mm - 5mm * s, s: s";
+    for args in [taper, "fold, 20mm - 5mm * s, s: s", "fold, wide: 20mm - 5mm * s"] {
+        let (_, said) = read(&numbered(&body(args)));
+        assert!(said.iter().any(|m| m.contains("20mm - 5mm * s`: `s` runs over an interval")
+            && m.contains("`st := Station(…, s: s)`")), "{args}: {said:?}");
+    }
+    let e = family(&numbered(&named(taper)));
+    near(volume(&e, "body").unwrap(), 35.0 * PI, 1e-9, "named");
+    let e = family(&numbered(&body("fold, wide: 17.5mm, s: s")));
+    near(volume(&e, "body").unwrap(), 35.0 * PI, 1e-9, "a number that stands");
+
+    let ruled = |call: &str| strip(", rule: line", "side equal rule", "  \
+        m := point hint((0, 5))\n  n := point hint((20, 5))\n  a distance(5mm, along: v) m\n  \
+        a level(std.front.u) m\n  m level(std.front.v) n\n  \
+        m distance(20mm - 5mm * s, along: u) n\n  rule := line(m, n)\n", call, "-1mm");
+    let (_, said) = read(&ruled(&body("fold, rule, s: s")));
+    assert!(said.iter().any(|m| m.contains("moves as `s` runs")), "{said:?}");
+    let e = family(&ruled(&named("fold, rule, s: s")));
+    near(volume(&e, "body").unwrap(), 35.0 * PI, 1e-9, "ruled, named");
+}
+
+/// A section the line it turns about runs through the middle of crosses itself, and is said to.
+#[test]
+fn a_section_its_axis_runs_through_is_said_to_cross_itself() {
+    let call = "body := solid({ p | some s: p in Station(fold, wide: 20mm, s: s).sec at s })";
+    let wide = "p distance(wide, along: here.u) q";
+    let m = refused(&family(&strip(", wide: Length", wide, "", call, "1mm")), "body");
+    assert!(m.contains("the line its section turns about runs through the section"), "{m}");
+}
+
+/// A curve written in place reads its own number nowhere in its call, where the document has another
+/// of the name (#1728).
+#[test]
+fn a_traced_call_is_not_given_the_number_it_runs() {
+    let src = |k: &str| format!("unit mm\nuse std\nu := 30deg\ncomponent Arc(c: point, a: Length, \
+        u: Angle) {{\n  p := point(x: c.x + a * cos(u), y: c.y + a * sin(u))\n}}\n\
+        in std.front {{\n  o := point\n  o coincident std.front.origin\n}}\n{k}\n");
+    let (_, said) = read(&src("k := trace(Arc(o, a: 10mm + 5mm * sin(u)).p over u in (0deg, 90deg))"));
+    assert!(said.iter().any(|m| m.contains("`u` runs over an interval")), "{said:?}");
+    let (_, said) = read(&src("w := u\nk := trace(Arc(o, a: 10mm + 5mm * sin(w)).p over u in (0deg, 90deg))"));
+    assert!(said.is_empty(), "{said:?}");
 }
 
 /// **What a family is written over, refused where it is written** (#398 B): its formal given
@@ -714,11 +831,105 @@ fn a_loft_carried_by_a_turn_sweeps_what_its_prism_does() {
     assert!(within > 40 && within < read / 2, "{within} of {read} within");
 }
 
-/// A wall with no closed foot is no material field, and the refusal names what it lies on.
+/// Whether `[x, y, z]` stands within the twisted duct's square, 20 across and up the guide from the
+/// origin to `y = 40`, its sides level there and turned `turn` in all.
+fn in_twist(turn: f64, [x, y, z]: [f64; 3]) -> bool {
+    let (sin, cos) = (turn * y / 40.0).sin_cos();
+    (0.0..=40.0).contains(&y) && (z * sin - x * cos).abs() <= 10.0 && (x * sin + z * cos).abs() <= 10.0
+}
+
+/// **A loft with twisted walls has its material too** (#243): the distance to the nearest point of
+/// its walls, which is no closed form, is proved over them (`cad_kernel::Distances`). A quarter turn
+/// and three turns and a half are inside where their turned square is, a point on the axis stands
+/// its 10 mm from the walls and one past an end stands off the end; and over a box the field holds
+/// every value read in it.
 #[test]
-fn a_twisted_lofts_material_is_refused_by_its_walls() {
+fn a_twisted_lofts_material_is_the_distance_from_its_walls() {
     let e = family(TWISTED);
-    let i = e.sketch.solids.iter().position(|s| matches!(s.def, SolidDef::Family { .. })).unwrap();
-    let m = gcs_core::solid::MaterialField::read(&e.sketch, i, 1e-10).unwrap_err();
-    assert!(m.contains("the face family has a face on a") && m.contains("no closed form"), "{m}");
+    for (name, turn) in [("duct", PI / 2.0), ("auger", 7.0 * PI)] {
+        let field = gcs_core::solid::MaterialField::read(&e.sketch, index(&e, name), 1e-10)
+            .unwrap_or_else(|m| panic!("{name}: {m}"));
+        let mut within = 0;
+        for k in 0..400 {
+            let [a, b, c] = [0.8191725134, 0.6710436067, 0.5497004779].map(|g: f64| (0.5 + g * k as f64).fract());
+            let at = [32.0 * a - 16.0, 46.0 * c - 3.0, 32.0 * b - 16.0];
+            let v = field.value(at);
+            assert_eq!(v < 0.0, in_twist(turn, at), "{name} at {at:?}: {v}");
+            within += usize::from(v < 0.0);
+        }
+        assert!(within > 100, "{name}: {within} within");
+        // (a wall's middle line lies 10 from the axis at every height, and no nearer point is on it)
+        for (at, want) in [([0.0, 20.0, 0.0], -10.0), ([0.0, 3.0, 0.0], -3.0), ([1.0, 44.0, -2.0], 4.0)] {
+            assert!((field.value(at) - want).abs() < 1e-6, "{name} at {at:?}: {}", field.value(at));
+        }
+    }
+}
+
+/// **And is a tool a motion carries**: the twisted duct swung 40° about an axis beside it is where
+/// some turn of it is, read off its square's own closed form turn by turn.
+#[test]
+fn a_twisted_loft_carried_by_a_turn_sweeps_where_it_goes() {
+    let e = family(&format!("{TWISTED}\
+        use std.solids\nparam turned: Angle over (0deg, 40deg)\n\
+        in std.front {{\n  sc := point hint((60mm, 0mm))\n  fix((60mm, 0mm)) sc\n  \
+        scc := point hint((60mm, 5mm))\n  fix((60mm, 5mm)) scc\n  axle := line(sc, scc)\n}}\n\
+        swung := solid({{ p | some turned: p in duct at(under: axle) turned }})\n"));
+    let field = gcs_core::solid::MaterialField::read(&e.sketch, index(&e, "swung"), 1e-10)
+        .unwrap_or_else(|m| panic!("{m}"));
+    // (the axle stands up at `x = 60, y = 0`: `at` turned back about it, a point outside by less than
+    // the turns are apart left unjudged)
+    let back = |[x, y, z]: [f64; 3], turn: f64| {
+        let (sin, cos) = turn.sin_cos();
+        let (dx, dy) = (x - 60.0, y);
+        [60.0 + dx * cos + dy * sin, dy * cos - dx * sin, z]
+    };
+    const TURNS: usize = 800;
+    let (mut within, mut read) = (0, 0);
+    for k in 0..200 {
+        let [a, b, c] = [0.8191725134, 0.6710436067, 0.5497004779].map(|g: f64| (0.5 + g * k as f64).fract());
+        let at = [80.0 * a - 20.0, 90.0 * b - 45.0, 32.0 * c - 16.0];
+        let v = field.value(at);
+        if v.abs() < 0.1 {
+            continue;
+        }
+        let some = (0..=TURNS).any(|i| in_twist(PI / 2.0, back(at, (40f64).to_radians() * i as f64 / TURNS as f64)));
+        assert_eq!(v < 0.0, some, "{at:?}: {v}");
+        within += usize::from(v < 0.0);
+        read += 1;
+    }
+    assert!(within > 40 && read > 150, "{within} of {read} within");
+}
+
+/// **Every loft drawn has its material**: each solid of `docs/lofts/l0` — a square run into a circle, a
+/// bottle, a spring, a thread, a blade — is read as a field, and which side of it a point stands is what
+/// a ray through its exact boundary says.
+#[test]
+fn every_loft_drawn_is_read_as_a_field() {
+    use gcs_core::brep::{Located, Place};
+    let mut read = 0;
+    let mut files: Vec<_> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/lofts/l0")).unwrap()
+        .map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|x| x == "sv")).collect();
+    files.sort();
+    for f in files {
+        let e = family(&std::fs::read_to_string(&f).unwrap());
+        for i in 0..e.sketch.solids.len() {
+            let name = format!("{} of {}", e.sketch.solid_name(i), f.display());
+            let field = gcs_core::solid::MaterialField::read(&e.sketch, i, 1e-10).unwrap_or_else(|m| panic!("{name}: {m}"));
+            let x = e.sketch.exact_solid(i).unwrap_or_else(|m| panic!("{name}: {m}"));
+            let at = Located::new(&x.brep, 1e-7);
+            let (lo, hi) = x.brep.bounds();
+            let mut within = 0;
+            for k in 0..120 {
+                let g = [0.8191725134, 0.6710436067, 0.5497004779].map(|g: f64| (0.5 + g * k as f64).fract());
+                let p: [f64; 3] = std::array::from_fn(|j| lo[j] + (hi[j] - lo[j]) * (1.1 * g[j] - 0.05));
+                let v = field.value(p);
+                let side = at.solid_place(p);
+                assert!(v.abs() < 1e-6 || side == Place::On || (v < 0.0) == (side == Place::In), "{name} at {p:?}: {v}, {side:?}");
+                within += usize::from(v < 0.0);
+            }
+            assert!(within > 0, "{name}: no point within");
+            read += 1;
+        }
+    }
+    assert!(read >= 11, "{read} read");
 }
