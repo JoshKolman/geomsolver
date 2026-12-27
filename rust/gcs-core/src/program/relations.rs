@@ -1570,7 +1570,16 @@ fn inferred(
             }
             return None;
         }
-        cx.diags.push(Diag::on(Code::E061, st, message));
+        // asked only of a statement refused for that: another's arguments may be no geometry
+        let run = message.ends_with(&crate::constraints::no_run_text(""))
+            .then(|| crate::constraints::no_run(sk, &Constraint::new(ckind, args.to_vec())));
+        match run.flatten() {
+            Some(l) => {
+                let said = super::no_run::said(sk, map, cx.doc, l, (st.span, Some(st.id)));
+                super::no_run::once(&mut cx.diags, said);
+            }
+            _ => cx.diags.push(Diag::on(Code::E061, st, message)),
+        }
         return None;
     }
     match bound_of(sk, &cx.res, r, ckind, super::ranging::reads(cx, args)) {

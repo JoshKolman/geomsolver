@@ -785,7 +785,10 @@ fn seen_by_blocks(cx: &mut Elab<'_>, flat: &Flat<'_>) {
 /// stand among the diagnostics, returned: each later reading's stand there (`place_planes`).
 fn seeds(cx: &mut Elab<'_>, deferred: &[Deferred], held: &BTreeSet<u32>) -> Range<usize> {
     let first = cx.diags.len();
-    settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut cx.diags);
+    let mut said = Vec::new();
+    settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut said);
+    super::no_run::behind(cx, deferred, &mut said);
+    cx.diags.append(&mut said);
     first..cx.diags.len()
 }
 
@@ -1098,6 +1101,7 @@ fn place_planes(
             // each reading's findings stand where the first's did
             let mut again = Vec::new();
             settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut again);
+            super::no_run::behind(cx, deferred, &mut again);
             let found = settled.start..settled.start + again.len();
             cx.diags.splice(settled, again);
             settled = found;
