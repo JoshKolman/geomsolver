@@ -725,11 +725,13 @@ degrees, still refused).
 ## An edge on a plane two operands share crosses a face ending on it at the face's rim
 
 **Gate:** `grazed_walls::an_edge_on_a_shared_plane_crosses_a_face_ending_there_on_its_rim`,
-`grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`.
+`grazed_walls::a_wall_grazed_as_a_drawing_to_five_decimals_leaves_it_is_cut`,
+`loose_edges::a_loose_edge_ending_short_of_a_shared_wall_is_not_drawn_onto_its_rim`.
 
 **Where an edge lying on a plane two operands share crosses the other's face just past its rim, and that
 rim lies on the plane too, the crossing is on the rim** (`Arrangement::on_shared_rim`, #976), from `ON_CURVE`
-tolerances past what the edge was measured off, and its vertex is the rim's point there. It is the section
+tolerances past what the crossing stands off that plane (never more than the edge was measured off), and its
+vertex is the rim's point there. It is the section
 before this one's rule, asked where an edge is first met with a face: that a point is past a rim is read by
 distance alone, and an edge measured 1.08 µm off its plane was past the rim at a reach of 1.02.
 
@@ -737,6 +739,13 @@ A pocket's upright edge stood so off the plane a groove's wall was drawn on, and
 that plane. At one of the pocket's two corners the crossing was dropped, the floor's rim ran on uncut, and two
 walls lay on one plane beside it (`side` at 5, 19, 22, 68, 71 and 85 degrees as written, "faces 14 and 20 (a
 plane and a plane) coincide along it"). A crossing past a rim on any other surface is past it still.
+
+**The reach is the crossing's own height off the plane, not how loose its edge is** (#993). A crossing on the
+plane meets the rim as two edges in one plane meet, and is no rim's for being near one. CADGenBench 238 has an
+edge measured 5 µm off, its end on the shared plane and 0.08 µm short of a wall both solids have, beside a
+corner of its own: drawn onto the rim that end was a second corner there, and the union was refused ("a
+extrusion's pieces do not close"). An edge ending as far *past* such a wall is
+refused still (`loose_edges::a_loose_edge_ending_past_a_shared_wall_is_refused`).
 
 ## A corner on the same three walls is one corner, though none is one plane of two operands
 

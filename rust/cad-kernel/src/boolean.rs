@@ -5214,17 +5214,25 @@ impl<'a> Arrangement<'a> {
 
     /// **Where an edge crossing a face just past its rim stands on that rim** (#976): the foot of `q`
     /// on an edge of the face that lies on one of `planes` the crossing edge lies on too, no farther
-    /// than `ON_CURVE` tolerances past what the crossing edge was measured off. `edge` is that edge's
-    /// operand, the faces it bounds and its tolerance; `face` the other operand, the face, and the
-    /// faces each of that operand's edges bounds.
+    /// than `ON_CURVE` tolerances past what the crossing edge stands off the plane there, which is no more
+    /// than it was measured off. (Where it stands on the plane it meets the rim as two edges in one plane
+    /// meet, and a point as far along the plane as either is loose is a second corner beside that one:
+    /// #993, CADGenBench 238.) `edge` is that edge's operand, the faces it bounds and its tolerance; `face`
+    /// the other operand, the face, and the faces each of that operand's edges bounds.
     fn on_shared_rim(&self,planes: &BTreeSet<usize>,edge: (Side,&[usize],f64),face: (Side,usize,&[Vec<usize>]),q: V) -> Option<V> {
         use super::tolerant::Onto;
         let ((s,own,off),(other,fi,bounded)) = (edge,face);
-        let on: Vec<usize> = own.iter().filter_map(|&h| self.surface_of.get(&(s,h)).copied()).filter(|i| planes.contains(i)).collect();
+        let on: Vec<(usize,f64)> = own.iter().filter_map(|&h| {
+            let i = *self.surface_of.get(&(s,h)).filter(|i| planes.contains(i))?;
+            Some((i,self.solids[s].faces()[h].surface.implicit(q).abs().min(off)))
+        }).collect();
         if on.is_empty() { return None }
         let solid = self.solids[other];
-        let shares = |g: EdgeId| bounded[g.index()].iter().any(|&h| self.surface_of.get(&(other,h)).is_some_and(|i| on.contains(i)));
-        solid.faces()[fi].loops.iter().flatten().filter(|co| shares(co.edge)).find_map(|co| {
+        // (how far off the plane it shares with the rim the crossing stands)
+        let stands = |g: EdgeId| bounded[g.index()].iter().filter_map(|&h| self.surface_of.get(&(other,h)))
+            .filter_map(|i| on.iter().find(|(k,_)| k == i)).map(|&(_,d)| d).reduce(f64::max);
+        solid.faces()[fi].loops.iter().flatten().find_map(|co| {
+            let off = stands(co.edge)?;
             let e = &solid[co.edge];
             let EdgeCurve::Curve(c) = &e.curve else { return None };
             Some(c.point(match super::tolerant::onto_edge(c,e.t,q,off+self.tol.on_curve(),self.tol)? { Onto::Stretch(t) => t,Onto::End(k) => e.t[k] }))
