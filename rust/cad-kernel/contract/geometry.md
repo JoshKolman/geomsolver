@@ -260,6 +260,19 @@ reads as, what a ball rolling on a sheet centres on and what a sheet's face thic
 so each is read by every reader as the core is, not through a definition. So does a plane curve's
 pipe (`Surface::Tube`), the torus's own continuation, scaled, reflected and enclosed in closed form.
 
+## A plane's cut of a screwed sheet is read at its nearest point
+
+**Gate:** `nearest_census::a_threads_cut_edge_is_read_at_its_nearest_point`.
+
+A `SheetCut`'s foot is the nearest there is over `[0, 1]`, searched whole (`nearest`, #699) by its
+enclosure and its second rate, `C″ = 2 u′ S_uv + u″ S_u + S_vv`. Where the cut runs off to infinity
+nothing encloses it, and how near it comes is told from below by its ruling: `|u| ≥ |α|/|β|` lengths
+of it from its start (`SheetCut::clear_of`). Newton's method from the sheet's own `v` at the point
+rested on another of the turns the cut runs through: a hobbing worm's flank cut off square, read at
+244 points about it, was given a farther place of the cut or of its edge in 115 of 488 readings. A
+point beside that worm read 12.17 from an edge 9.64 off, so another edge as its nearest feature, and
+10.8 inside a tool it stands outside.
+
 ## The point of a cone or a torus nearest a point is read across its axis
 
 **Gate:** `swept_apex::behind_a_point_is_outside_the_tool`.

@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- The nearest point of an edge a plane cuts of a thread's flank (a sheet cut's,
+  `Curve::inverse` and `query::Located::nearest`) is the nearest there is, to
+  1e-10 of its size: near one a point could be read as inside a solid it stands
+  outside, by the wrong edge.
 - The nearest point of a contact patch a rolled polyhedron leaves, its edges
   rounded or sharp (`Surface::inverse`), is the nearest there is, to 1e-10 of
   its size: one point in five was given another, by up to a ninth of its
