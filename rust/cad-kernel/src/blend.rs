@@ -1060,10 +1060,21 @@ fn carried_samples<'b>(blend: &'b Blend,curve: &Curve,ta: [f64;2]) -> &'b [(f64,
 /// carried, its parameter the patch's `v` over `[0, 1]` — a loft face's rail, a screwed line's
 /// helix — a curve the patch makes, held as a definition (`geom::CurveDefinition`, #1083).
 #[derive(Clone,Debug,PartialEq)]
-pub struct Iso { pub blend: Arc<Blend>,pub u: f64 }
+pub struct Iso { pub blend: Arc<Blend>,pub u: f64,
+    /// Its parts a search of its nearest point begins from.
+    tiles: crate::util::kept::Kept<Tiles<1>> }
 
 impl Iso {
-    pub fn curve(blend: Arc<Blend>,u: f64) -> Curve { Defined::new(Iso {blend,u}).into() }
+    pub fn curve(blend: Arc<Blend>,u: f64) -> Curve { Defined::new(Iso {blend,u,tiles:Default::default()}).into() }
+}
+
+impl Shape<1> for Iso {
+    fn at(&self,[t]: [f64;1]) -> (V,[V;1]) { let (x,_,d) = self.blend.d1([self.u,t]); (x,[d]) }
+    fn second(&self,[t]: [f64;1]) -> [[V;1];1] { [[Shape::second(&*self.blend,[self.u,t])[1][1]]] }
+    fn over(&self,[t]: [[f64;2];1]) -> Patch<1> { CurveDefinition::enclose(self,t) }
+    fn bent(&self,[t]: [[f64;2];1]) -> Option<[[crate::enclose::I3;1];1]> {
+        Some([[Shape::bent(&*self.blend,[[self.u;2],t])?[1][1]]])
+    }
 }
 
 impl CurveDefinition for Iso {
@@ -1100,8 +1111,13 @@ impl CurveDefinition for Iso {
     }
     fn speed(&self) -> f64 { (0..=64).map(|j| norm(self.blend.d1([self.u,j as f64/64.]).2)).fold(0.,f64::max) }
     // the nearest of samples along the rail and of the turns facing `p`, as the patch's `searched`
-    // seeds each `u`, then Newton (#886)
-    fn inverse(&self,p: V) -> f64 { newton(&|t| self.d2(t),p,self.blend.nearest_v(self.u,p,32).1,Some([0.,1.])) }
+    // seeds each `u`, then Newton (#886), and the whole rail searched for a nearer (`nearest`, #699)
+    fn inverse(&self,p: V) -> f64 {
+        let t = newton(&|t| self.d2(t),p,self.blend.nearest_v(self.u,p,32).1,Some([0.,1.]));
+        let size = self.blend.reach_kept();
+        let tiles = self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],size));
+        nearest(self,p,([t],crate::util::space::distance(self.point(t),p)),tiles,size).at[0]
+    }
     fn moved(&self,m: &Rigid) -> Curve { Iso::curve(Arc::new(self.blend.moved(m)),self.u) }
     fn reflected(&self,m: &Rigid) -> Result<Curve,crate::KernelError> {
         Ok(Iso::curve(Arc::new(self.blend.reflected(m)?),self.u))

@@ -391,7 +391,61 @@ impl Carry {
 /// trace asks a swept surface its distance and then its gradient at one point, both through the
 /// foot, and a march asks again where it landed. The answer found once, as it would be found again.
 fn nearest_held(b: &Arc<BSpline>,p: V) -> f64 {
-    b.kept().feet.get(p.map(f64::to_bits),|| BSpline::nearest_indexed(b,p))
+    b.kept().feet.get(p.map(f64::to_bits),|| {
+        let t = BSpline::nearest_indexed(b,p);
+        let d = distance(b.point(t),p);
+        let parts = b.kept().parts.get(|| SplineParts::of(b));
+        crate::nearest::nearest(&Spans(b,parts),p,([t],d),&parts.tiles,parts.size).at[0]
+    })
+}
+
+/// **A spline's spans as a search of its nearest point reads them** (`nearest_held`, #699), kept in it:
+/// each boxed by its poles, through a tree where it has many, and what each has been read to enclose.
+pub(crate) struct SplineParts {
+    boxes: Vec<crate::util::bvh::Bounds<3>>,tree: Option<crate::util::bvh::Bvh<3>>,over: Vec<[f64;2]>,
+    slots: Vec<crate::util::kept::Kept<Box<crate::nearest::Part<1>>>>,tiles: crate::nearest::Tiles<1>,size: f64,
+}
+
+/// The fewest spans found through a tree.
+const TREED: usize = 32;
+
+impl std::fmt::Debug for SplineParts {
+    fn fmt(&self,f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f,"{} spans",self.over.len()) }
+}
+
+impl SplineParts {
+    fn of(b: &BSpline) -> SplineParts {
+        let (over,boxes): (Vec<_>,Vec<_>) = b.spans_boxed().into_iter().unzip();
+        let (lo,hi) = boxes.iter().fold(([f64::INFINITY;3],[f64::NEG_INFINITY;3]),|(l,h),x: &crate::util::bvh::Bounds<3>|
+            (std::array::from_fn(|k| f64::min(l[k],x.lo[k])),std::array::from_fn(|k| f64::max(h[k],x.hi[k]))));
+        SplineParts {tree:(over.len() >= TREED).then(|| crate::util::bvh::Bvh::new(boxes.iter().copied())),slots:over.iter().map(|_| Default::default()).collect(),
+            tiles:crate::nearest::Tiles::alone(over.iter().map(|&t| [t]).collect()),size:distance(lo,hi),boxes,over}
+    }
+}
+
+/// A spline over its spans, as `nearest` reads it.
+struct Spans<'a>(&'a BSpline,&'a SplineParts);
+
+impl crate::nearest::Shape<1> for Spans<'_> {
+    fn at(&self,[t]: [f64;1]) -> (V,[V;1]) { let (x,d) = self.0.d1(t); (x,[d]) }
+    fn second(&self,[t]: [f64;1]) -> [[V;1];1] { [[self.0.d2(t).2]] }
+    fn over(&self,t: [[f64;2];1]) -> crate::enclose::Patch<1> { crate::enclose::Enclosed::enclose(self.0,t) }
+    fn bent(&self,[t]: [[f64;2];1]) -> Option<[[crate::enclose::I3;1];1]> {
+        let e = crate::enclose::Enclosed::enclose(self.0,[t]);
+        Some([[self.0.acceleration(t,e.at,e.d[0])?]])
+    }
+    fn near<'s>(&'s self,p: V,need: f64) -> Option<Vec<crate::nearest::Named<'s,1>>> {
+        let parts = self.1;
+        let gap = |x: crate::util::bvh::Bounds<3>| norm(std::array::from_fn(|k| (x.lo[k]-p[k]).max(p[k]-x.hi[k]).max(0.)))*(1.-1e-12);
+        let mut out = Vec::new();
+        let mut name = |i: usize| {
+            let gap = gap(parts.boxes[i]);
+            if gap < need { out.push(crate::nearest::Named {slot:Some(&parts.slots[i]),of:i,over:[parts.over[i]],gap}) }
+        };
+        match &parts.tree { Some(tree) => tree.query_nearest(gap,|| need,name),None => (0..parts.over.len()).for_each(&mut name) }
+        out.sort_by(|a,b| b.gap.total_cmp(&a.gap).then(b.of.cmp(&a.of)));
+        Some(out)
+    }
 }
 
 

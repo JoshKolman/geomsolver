@@ -773,7 +773,7 @@ rows the curves' own poles bit for bit. Each curve's parameter is carried onto `
 another rule (an energy, a Hermite blend) is made under this name. Rational curves and an open loop
 are refused. `coons::the_block_under_the_coons_patch_of_four_parabolas` is the gate.
 
-## A B-spline curve's foot is the nearest of seventeen samples a knot span, refined by Newton
+## A B-spline curve's foot is sought from the nearest of seventeen samples a knot span, and proved the nearest
 
 **Gate:** `swept_speed::a_splines_foot_is_the_nearest_point_of_it`,
 `crease_corners::a_foot_beside_a_curves_corner_is_on_the_nearest_arm`.
@@ -799,6 +799,24 @@ no one's, and the nearest sample of a point just short of its end is the shared 
 start, where Newton is clamped. Held to ends whose slopes agree too, a seed `2e-4` short of the end
 of two rods' loop was read `2e-4` off it, taken for a branch no march had found and traced again
 over the loop (`crossed_cylinders::rods_of_one_radius_passing_a_hair_apart`, the rod across first).
+
+**That foot is where a search of the whole curve begins** (`geom::nearest_held`, `nearest`, #699;
+`nearest_census::a_splines_needle_is_read_at_its_nearest_point`): the spans whose poles' boxes come
+nearer than it, each discarded by its enclosure or halved, what each encloses kept with the curve. From
+a sample on a needle a thousandth of the curve wide, Newton's method stepped off it onto the slack
+curve beside, which it kept.
+
+## A swept patch's rail is read at its nearest point
+
+**Gate:** `nearest_census::a_many_turned_rail_is_read_at_its_nearest_point`.
+
+**An `Iso`'s foot is the nearest there is over `[0, 1]`** (`blend::Iso`, #699): the foot Newton's method
+finds from the rail's samples, and the whole rail searched from it (`nearest`). A point beside a
+screw's axis stands about as far from every turn of the rail and from its ends, and was given another.
+
+**An ellipse's foot is the nearest its angle can say**: on one so long that its angle's last bit moves a
+point by more than a ten-billionth of its size (a cylinder cut a hair off its axis, its half axis some
+hundred million), the foot stands off by as much, and nothing nearer has a number.
 
 ## A spline closed on itself with no corner is periodic
 

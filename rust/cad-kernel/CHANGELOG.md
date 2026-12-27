@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- The nearest point of a spline curve, and of a swept face's rail, is the
+  nearest there is, to 1e-10 of its size: beside a needle in a spline, or near
+  the axis of a rail of several turns, another could be given.
 - The nearest point of an edge a plane cuts of a thread's flank (a sheet cut's,
   `Curve::inverse` and `query::Located::nearest`) is the nearest there is, to
   1e-10 of its size: near one a point could be read as inside a solid it stands
