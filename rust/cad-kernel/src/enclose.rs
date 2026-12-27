@@ -1278,6 +1278,26 @@ impl SheetCut {
         let least = al.v.lo().abs().min(al.v.hi().abs());
         Iv::point(be.v.mag()).times(bound).hi() < least
     }
+    /// `u` and its two rates over `[a, b]`, the second from `α″ + 2 u′ β′ + u β″ + u″ β = 0`; none where
+    /// `β` may vanish.
+    pub(crate) fn u_second(&self,t: [f64;2]) -> Option<(Iv,Iv,Iv)> {
+        let (u,du) = self.u_once(t)?;
+        let ((al,be),..) = self.centred(t);
+        if be.v.has_zero() { return None }
+        Some((u,du,-((al.dd+(du*be.d).times(2.)+u*be.dd)/be.v)))
+    }
+    /// **No more than how near `p` the cut comes over `[a, b]`, told where it runs off to infinity**,
+    /// where nothing encloses it: `|u|` at least `|α|` over `|β|` lengths of the ruling from its
+    /// start. Nought where `α` may vanish too.
+    pub(crate) fn clear_of(&self,[a,b]: [f64;2],p: V) -> f64 {
+        let ((al,be),..) = self.centred([a,b]);
+        if al.v.has_zero() || !be.v.has_zero() { return 0. }
+        let least = al.v.lo().abs().min(al.v.hi().abs());
+        let start = self.blend.enclose([[0.;2],[a,b]]).at;
+        let far = (0..3).map(|k| (start[k]-Iv::point(p[k])).mag().powi(2)).sum::<f64>().sqrt();
+        let near = least/be.v.mag()*self.run()*(1.-1e-12)-far*(1.+1e-12);
+        if near > 0. { near } else { 0. }
+    }
     /// `u_enclosed` over the stretch at once, or `None`. `u` is the tighter of the quotient and its
     /// mean value about the middle, `u(m) + u'([a, b]) δ` (`centred`'s `δ`): beside a crossing of
     /// `u` with `on_patch`'s bounds the two are alike, beside a touch of them the quotient's

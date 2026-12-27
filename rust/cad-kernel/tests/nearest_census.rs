@@ -112,3 +112,59 @@ fn every_kind_promised_the_nearest_point_is_read_there() {
     assert!(wrong.is_empty(),"{} feet wrong of {read:?}\n{}",wrong.len(),wrong.join("\n"));
     assert_eq!(read.keys().copied().collect::<Vec<_>>(),KINDS,"a kind promised is not read, or one read is not listed");
 }
+
+/// The least distance from `p` to `at` over `[a, b]`: of `n` even places and a golden section's search
+/// about each nearer than those beside it. No more than the true least by its own rounding.
+fn scanned(at: &dyn Fn(f64) -> V,[a,b]: [f64;2],p: V,n: usize) -> (f64,f64) {
+    let d = |t: f64| { let d = distance(at(t),p); if d.is_finite() { d } else { f64::MAX } };
+    let t = |k: usize| a+(b-a)*k as f64/n as f64;
+    let read: Vec<f64> = (0..=n).map(|k| d(t(k))).collect();
+    let mut best = (f64::MAX,a);
+    for k in 0..=n {
+        if read[k] < best.0 { best = (read[k],t(k)) }
+        if (k > 0 && read[k-1] < read[k]) || (k < n && read[k+1] < read[k]) { continue }
+        let (mut lo,mut hi) = (t(k.saturating_sub(1)),t((k+1).min(n)));
+        for _ in 0..60 {
+            let (x,y) = (hi-0.618*(hi-lo),lo+0.618*(hi-lo));
+            if d(x) < d(y) { hi = y } else { lo = x }
+        }
+        let m = 0.5*(lo+hi);
+        if d(m) < best.0 { best = (d(m),m) }
+    }
+    best
+}
+
+/// **A plane's cut of a thread gives the nearest point of its edge, and of the whole cut** (#699): the
+/// hobbing worm's flanks cut off by its end planes, read at points about them and at one beside the
+/// worm, whose foot on the whole cut Newton's method had put on another turn, 23.8 off, and so on
+/// the edge at its end, 12.17 off: the edge passes it at 9.64. The depth read there was a point's
+/// 10.8 inside a tool it stands outside.
+#[test]
+fn a_threads_cut_edge_is_read_at_its_nearest_point() {
+    use cad_kernel::{geom::Curve,query::Located,topo::EdgeCurve};
+    let worm = crate::swept_generated::worm_thread([0.,30.,10.],0.,52.);
+    let located = Located::new(&worm,1e-7);
+    let mut rng = Rng::new(699);
+    let (mut read,mut wrong) = (0,Vec::new());
+    for (i,e) in worm.edges().iter().enumerate() {
+        let EdgeCurve::Curve(c) = &e.curve else { continue };
+        if !matches!(c,Curve::Defined(d) if d.kind() == "sheet cut") { continue }
+        let size = distance(c.point(e.t[0]),c.point(e.t[1])).max(1.);
+        let mut points = vec![[-6.848724782222867,23.899896236268503,-4.657252309246722]];
+        for k in 0..60 {
+            let on = c.point(rng.uniform(e.t[0],e.t[1]));
+            let off = size*[0.,0.03,0.3,3.][k%4];
+            points.push(add(on,[0;3].map(|_| off*rng.uniform(-1.,1.))));
+        }
+        for p in points {
+            let at = |t: f64| c.point(t);
+            for (what,d,[a,b]) in [("the edge",located.nearest(i as u32,p).1,e.t),("the cut",distance(c.point(c.inverse(p)),p),[0.,1.])] {
+                let least = scanned(&at,[a,b],p,2000).0;
+                read += 1;
+                if d > least+BAR*size { wrong.push((i,what,p,d,least)) }
+            }
+        }
+    }
+    assert!(read >= 400,"feet read: {read}");
+    assert!(wrong.is_empty(),"{} of {read} (edge, of what, point, distance given, nearest): {:?}",wrong.len(),&wrong[..wrong.len().min(6)]);
+}

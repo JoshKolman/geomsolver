@@ -1561,12 +1561,15 @@ pub(crate) fn nearest_on(curve: &EdgeCurve,t: [f64;2],pole: V,p: V) -> (f64,f64)
     }
     let mut best = (s.clamp(t[0],t[1]),0.);
     best.1 = distance(p,curve.point(best.0));
+    let held = best.1;
     for end in t { let d = distance(p,curve.point(end)); if d < best.1 { best = (end,d); } }
-    if s >= t[0] && s <= t[1] { return best }
+    // (an end nearer than the whole curve's foot says that foot is not the nearest there is, and
+    // nothing is known of the places between)
+    if s >= t[0] && s <= t[1] && best.1 >= held-slack(held,p) { return best }
     // (a line or an arc draws nearer to `p` all the way to the end its foot is past; and nothing in
     // the stretch is nearer than the whole curve's foot, so an end as near as that is the nearest: a
     // point at the edge's own vertex, its foot a rounding past it)
-    if matches!(curve,Curve::Line {..} | Curve::Circle(..)) || best.1 <= distance(p,curve.point(s))+slack(best.1,p) { return best }
+    if matches!(curve,Curve::Line {..} | Curve::Circle(..)) || (best.1-distance(p,curve.point(s))).abs() <= slack(best.1,p) { return best }
     nearest_within(curve,t,p,best)
 }
 

@@ -930,14 +930,16 @@ impl ScrewedLine {
 /// are read as their differences from it, each exact to rounding however near (`cos − 1` as
 /// `−2 sin²`), so the curve runs through that point as smoothly as anywhere.
 #[derive(Clone,Debug,PartialEq)]
-pub struct SheetCut { pub blend: Arc<Blend>,pub n: V,pub h: f64,pub held: Vec<f64>,line: ScrewedLine,speed: f64 }
+pub struct SheetCut { pub blend: Arc<Blend>,pub n: V,pub h: f64,pub held: Vec<f64>,line: ScrewedLine,speed: f64,
+    /// Its parts a search of its nearest point begins from (`SheetCut::inverse`).
+    tiles: crate::util::kept::Kept<Tiles<1>> }
 
 impl SheetCut {
     /// The cut of `blend`'s sheet by the plane `n·x = h`, holding the rulings at `held`; `None`
     /// where the sheet is no screwed line's.
     pub fn new(blend: Arc<Blend>,n: V,h: f64,held: Vec<f64>) -> Option<SheetCut> {
         let line = blend.screwed_line()?;
-        let mut cut = SheetCut {blend,n,h,held,line,speed:0.};
+        let mut cut = SheetCut {blend,n,h,held,line,speed:0.,tiles:Default::default()};
         cut.speed = cut.patch_speed();
         Some(cut)
     }
@@ -1036,7 +1038,7 @@ impl SheetCut {
         let n = m.vector(self.n);
         let blend = Arc::new(blend);
         SheetCut {line:blend.screwed_line().expect("a screwed line moved is one"),blend,n,h:dot(n,m.point(scale(self.n,self.h))),held:self.held.clone(),
-            speed:self.speed}
+            speed:self.speed,tiles:Default::default()}
     }
 }
 
@@ -1113,6 +1115,23 @@ impl SheetCut {
     pub fn curve(self) -> Curve { Defined::new(self).into() }
 }
 
+impl Shape<1> for SheetCut {
+    fn at(&self,[t]: [f64;1]) -> (V,[V;1]) { let (x,d) = self.d1(t); (x,[d]) }
+    fn second(&self,[t]: [f64;1]) -> [[V;1];1] { [[CurveDefinition::d2(self,t).2]] }
+    fn over(&self,t: [[f64;2];1]) -> Patch<1> { Enclosed::enclose(self,t) }
+    /// `C″ = 2 u′ S_uv + u″ S_u + S_vv`, a ruled sheet's `S_uu` nought; none where the cut runs off, or
+    /// beside a ruling the plane holds.
+    fn bent(&self,[t]: [[f64;2];1]) -> Option<[[crate::enclose::I3;1];1]> {
+        let (u,du,ddu) = self.u_second(t)?;
+        let bx = [u.bounds()?,t];
+        let [[_,uv],[_,vv]] = Shape::bent(&*self.blend,bx)?;
+        let su = Shape::over(&*self.blend,bx).d[0];
+        let two = du.times(2.);
+        Some([[std::array::from_fn(|k| uv[k]*two+su[k]*ddu+vv[k])]])
+    }
+    fn clear(&self,[t]: [[f64;2];1],p: V) -> f64 { self.clear_of(t,p) }
+}
+
 impl CurveDefinition for SheetCut {
     fn kind(&self) -> &'static str { "sheet cut" }
     fn whose(&self) -> &'static str { "a screwed sheet's" }
@@ -1142,8 +1161,16 @@ impl CurveDefinition for SheetCut {
     }
     // read over the sheet, where the curve stands on its patch (off it, it runs to infinity)
     fn speed(&self) -> f64 { SheetCut::speed(self) }
-    // from the sheet's own `v` at the point
-    fn inverse(&self,p: V) -> f64 { newton(&|t| CurveDefinition::d2(self,t),p,self.v_of(p),None) }
+    /// **The nearest point of the cut over `[0, 1]`** (`nearest`, #699), begun from its nearer end:
+    /// Newton's method from the sheet's own `v` at the point alone rested on another of the turns a
+    /// cut runs through, or ran off where the cut does.
+    fn inverse(&self,p: V) -> f64 {
+        let size = self.blend.reach_kept();
+        let tiles = self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],size));
+        let far = |t: f64| { let d = crate::util::space::distance(self.point(t),p); if d.is_finite() { d } else { f64::MAX } };
+        let (a,b) = (far(0.),far(1.));
+        nearest(self,p,if a <= b { ([0.],a) } else { ([1.],b) },tiles,size).at[0]
+    }
     fn moved(&self,m: &Rigid) -> Curve { SheetCut::moved(self,m).curve() }
     fn reflected(&self,m: &Rigid) -> Result<Curve,crate::KernelError> {
         Ok(self.on(self.blend.reflected(m)?,m).curve())
