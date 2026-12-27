@@ -958,9 +958,11 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   reads as 3e-8, and was accepted on the iteration limit.  **Nor is a drawing solved by how far it
   ran** (`unless_run_off`, status `RUN_OFF`): a row that comes to a number at infinity and not to
   nothing, `|p − q| − d` with `p` and `d` going together, is under the tolerance from far enough
-  out, so a document solve that ends more than `RESIZE` times as wide as it began holds only where
-  what it is off by is within the tolerance over the size it began at too, its recoveries judged
-  alike.  `tests/found_distance.rs` is the gate.  `SolveResult::outcome` is the one
+  out, so a document solve that ends more than `RESIZE` times as wide as it began holds only
+  where what it is off by, times the square of how far past that it ran, is within the tolerance too,
+  its recoveries judged alike.  The square, since a row need not fall as the distance does: a tangency
+  to a set stated by an angle is a rate of that angle, and a cone's tip 196 m off read as touching
+  (#1798, `unsettled::a_cone_run_off_does_not_touch`).  `tests/found_distance.rs` is the gate.  `SolveResult::outcome` is the one
   wording — *solved*, *stopped at the iteration limit*, *did not solve* — that `solventc`
   prints and the report's JSON carries (`settled`, `outcome`); its exit code and its exports
   read `settled`; the ABI's result is nine numbers, `settled` last (`write_result`, the
