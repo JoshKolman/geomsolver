@@ -1504,7 +1504,7 @@ impl PlanSolver {
         let mut fell_back = false;
         // a root the plan chose that breaks a bound is steered by the numeric solve, as any
         // document solve is (§9.6)
-        let bounded = fallback && sk.constraints.iter().any(|c| c.bound.is_some())
+        let bounded = fallback && sk.constraints.iter().any(|c| c.bound.is_some() && !c.claim)
             && !crate::solve::bounds_hold(sk);
         // and one where a line a row reads by its direction has no length is no solution (#479)
         let collapsed = fallback && !(crate::solve::collapsed(sk).is_empty()
@@ -1779,7 +1779,7 @@ impl Wave {
         rows.dedup();
         rows.iter().all(|&i| {
             let c = &sk.constraints[i as usize];
-            let size = (1e7 * self.reach).powi(c.kernel_in(sk).degree as i32);
+            let size = (1e7 * self.reach).dpowi(c.kernel_in(sk).degree as i32);
             c.residual(sk, &c.local_values(sk)).iter().all(|r| r.abs() <= 1e-6 * size)
         })
     }
@@ -2287,6 +2287,16 @@ impl PlanDrag {
     pub fn end(&mut self) {
         if let (Some(drag), Some(part)) = (&mut self.numeric, &mut self.part) {
             drag.end(&mut part.sketch);
+        }
+    }
+
+    /// The drag ended, and the document left where it is let go: what a frame read rather than
+    /// found is met in full (`least::let_go`).  `end` alone drops a drag.
+    pub fn settle(&mut self, doc: &mut Sketch) {
+        if let (Some(drag), Some(part)) = (&mut self.numeric, &mut self.part) {
+            drag.settle(&mut part.sketch);
+            part.write_back(doc);
+            part.leasts_out(doc);
         }
     }
 

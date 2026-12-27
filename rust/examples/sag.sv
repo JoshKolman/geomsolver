@@ -17,9 +17,9 @@ in std.front {
   low := point hint((50, -30))
   fix((0mm, 0mm)) a
   a horizontal b
-  a distance(100mm, along: right) b
-  a distance(50mm, along: right) low
-  a distance(30mm, along: down) low
+  a distance(100mm, along: u) b
+  a distance(50mm, along: u) low
+  a distance(-30mm, along: v) low
   rope := curve(a, b)
   low coincident rope
 }

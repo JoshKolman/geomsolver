@@ -589,7 +589,7 @@ pub fn lattice((lo,hi): (V,V)) -> (Vec<V>,f64) {
     let mut across: Vec<f64> = side.to_vec();
     across.sort_by(|a,b| b.total_cmp(a));
     let step = loop {
-        let step = (across.iter().product::<f64>()/BLANK_PROBES).powf(1./across.len() as f64);
+        let step = (across.iter().product::<f64>()/BLANK_PROBES).dpowf(1./across.len() as f64);
         if across.len() == 1 || across[across.len()-1] >= step { break step }
         across.pop();
     };

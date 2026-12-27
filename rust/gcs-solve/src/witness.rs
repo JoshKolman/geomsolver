@@ -193,6 +193,9 @@ pub fn movable_columns(n: &Mat, rtol: f64) -> Vec<usize> {
 /// sketch's extent: far enough that a blocked contact's quadratic residual stands well clear of
 /// the solve tolerance, small enough that a genuine motion stays in its own branch.
 const SCREEN_STEP: f64 = 1e-2;
+/// The least step it takes, where what moves is short (`stride`): a tenth of the other, at which a
+/// double root's residual still stands well clear of `SCREEN_SOLVED`.
+const SCREEN_LEAST: f64 = 1e-3;
 /// At most this many null directions are settle-tested per analysis — each test is a solve.
 /// The columns come ordered by descending singular value, and a blocked contact's sigma is
 /// set by how far the last solve stopped from the double root (~1e-9) where a genuine motion's
@@ -206,6 +209,11 @@ const SCREEN_FAR: f64 = 10.0;
 /// The part of itself one motion runs across those found already, to be another: motions tried from
 /// different cuts of the null space end along the same one but for how it bends in a step.
 const SCREEN_APART: f64 = 0.3;
+/// The part of itself a way gone may run outside the null space and be read as a motion: a rod
+/// swung through this many radians, twice over.
+const SCREEN_STRAIGHT: f64 = 0.1;
+/// How many times a way gone is drawn in to be straight.
+const SCREEN_DRAWN: usize = 6;
 /// The settle test measures the geometry only at a solution; anywhere else it measures the
 /// solve.  `screen` refuses to run above this, so no caller states the precondition again.
 const SCREEN_SOLVED: f64 = 1e-9;
@@ -218,6 +226,26 @@ pub fn shaky_warning(n: usize) -> String {
          contact, or a number stated at the least or most it can be): rigid in practice, not \
          counted in the DOF"
     )
+}
+
+/// **How far to step along the motion `v`**: `SCREEN_STEP` of the drawing's size, and no more than
+/// half the length the motion bends in — half the length of the shortest rod it swings, past which
+/// there is no pose to find.  So what is read of a motion does not turn on what stands far from it.
+/// Never under `SCREEN_LEAST` of the size: a double root's own slack is no motion.
+fn stride(sys: &mut System, z0: &[f64], v: &[f64]) -> f64 {
+    let size = sys.extent.max(1.0);
+    let step = 1e-5 * size;
+    let at = |s: f64| z0.iter().zip(v).map(|(z, v)| z + s * v).collect::<Vec<_>>();
+    let (on, back) = (sys.conditioned_sparse(&at(step)), sys.conditioned_sparse(&at(-step)));
+    let mut within = f64::INFINITY;
+    for r in sys.hard_rows() {
+        let bend = (on.row_dot(r, v) - back.row_dot(r, v)).abs() / (2.0 * step);
+        let steep = on.row(r).map(|(_, x)| x * x).sum::<f64>().sqrt();
+        if bend > 0.0 && steep > 0.0 {
+            within = within.min(steep / bend);
+        }
+    }
+    (0.5 * within).clamp(SCREEN_LEAST * size, SCREEN_STEP * size)
 }
 
 /// **Where a first-order motion takes the drawing** (`v`, a unit null direction in z): what it moved
@@ -248,7 +276,7 @@ fn reached(
     z0: &[f64],
     v: &[f64],
 ) -> Option<Vec<f64>> {
-    let h = SCREEN_STEP * sys.extent.max(1.0);
+    let h = stride(sys, z0, v);
     let opts = SolveOpts { max_iter: 40, rehome: false, ..SolveOpts::default() };
     let less = |z: &[f64]| -> Vec<f64> { z.iter().zip(z0).map(|(a, b)| a - b).collect() };
     let stepped: Vec<f64> = z0.iter().zip(v).map(|(a, b)| a + h * b).collect();
@@ -287,6 +315,55 @@ fn reached(
     });
     // part of the way is where the motion's real part goes, the rest of it blocked
     out.or_else(|| (moved >= SCREEN_PART && off <= SCREEN_SOLVED).then_some(settled))
+}
+
+/// **The motion a way gone (`to`, from `z0`) starts out as**: drawn in towards the pose until it
+/// runs along the null space, as every motion does to first order.
+///
+/// The step is a part of the drawing's size, and a rod shorter than it swings so far round that
+/// where it ends says little of the way it set out: two rods swinging from one joint were read as
+/// three ways, and the double root at the joint as none.  A step the size of the shortest thing
+/// that moves is no cure, since a double root's own slack may be longer than that.  A pose the
+/// drawing was found at is no slack, and a part of the way to it stands off by less than the way
+/// bends.
+fn straightened(
+    sk: &mut Sketch,
+    sys: &mut System,
+    reach: &mut Reach,
+    x0: &[f64],
+    z0: &[f64],
+    null: &Mat,
+    mut to: Vec<f64>,
+) -> Vec<f64> {
+    let opts = SolveOpts { max_iter: 40, rehome: false, ..SolveOpts::default() };
+    for _ in 0..SCREEN_DRAWN {
+        let long = norm(&to);
+        let along = null.mul_vec(&null.mul_t_vec(&to));
+        let bent = norm(&to.iter().zip(&along).map(|(a, b)| a - b).collect::<Vec<_>>());
+        if bent <= SCREEN_STRAIGHT * long {
+            break;
+        }
+        // what a way bends by goes as its length, so a part of it is found that bends by half as
+        // much as may be; a rod swung past a sixth of a turn is no such arc, and half its chord is
+        // half its swing
+        let part = if bent > 0.5 * long { 0.5 } else { 0.5 * SCREEN_STRAIGHT * long / bent };
+        let near: Vec<f64> = z0.iter().zip(&to).map(|(z, d)| z + part * d).collect();
+        sk.set_x(&sys.full_x(&near));
+        reach.rest.set(sk);
+        let res = reach.sys.solve(sk, opts);
+        let off = {
+            let z = reach.sys.z0(sk);
+            reach.sys.max_relative_residual(&z)
+        };
+        reach.rest.give_back(sk);
+        let drawn: Vec<f64> = sys.z0(sk).iter().zip(z0).map(|(a, b)| a - b).collect();
+        sk.set_x(x0);
+        if !res.success || off > SCREEN_SOLVED || norm(&drawn) < 0.5 * part * long {
+            break;
+        }
+        to = drawn;
+    }
+    to
 }
 
 /// **What a motion can reach, compiled alone where the drawing stands**: the connected `pieces` of
@@ -389,7 +466,9 @@ pub fn screen(
             Some(r) if r.pieces == pieces => r,
             _ => Reach::new(sk, sys, &piece, row_c, pieces),
         };
-        if let Some(mut to) = reached(sk, sys, last.insert(reach), &x0, z0, &v) {
+        let reach = last.insert(reach);
+        if let Some(to) = reached(sk, sys, reach, &x0, z0, &v) {
+            let mut to = straightened(sk, sys, reach, &x0, z0, &null, to);
             across(&mut to, &beyond);
             let long = norm(&to);
             if long > 0.0 && across(&mut to, &real) > SCREEN_APART * long {

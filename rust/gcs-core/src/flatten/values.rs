@@ -13,7 +13,7 @@ pub(super) fn free(name: String, ty: Ty) -> Aff {
 /// the declaration says: refused if it said otherwise (`Tooth(a0: 30mm)` is a mistake, not a
 /// conversion), and a bare number becomes one of that dimension.
 pub(super) fn typed(a: Aff, ty: Ty, name: &str) -> Result<Aff, String> {
-    a.dim.require(ty.dim(), name).map(|()| a.as_dim(ty.dim()))
+    a.taken(ty.dim(), name)
 }
 
 /// Why a number of quantity `q` with no value is refused ([0.244]): an unknown is a length, an
@@ -599,14 +599,21 @@ pub(super) fn value_of<T: Table + ?Sized>(text: &str, env: &T, units: Units) -> 
 pub(super) fn value_dim<T: Table + ?Sized>(text: &str, env: &T, units: Units)
     -> Result<(f64, crate::units::Dim), String>
 {
+    value_number(text, env, units).map(|a| (a.c, a.dim))
+}
+
+/// A text that comes to a number and to nothing in terms of an unknown, with what it is.
+pub(super) fn value_number<T: Table + ?Sized>(text: &str, env: &T, units: Units)
+    -> Result<Aff, String>
+{
     let a = value_aff(text, env, units)?;
-    a.number().map(|v| (v, a.dim)).ok_or_else(|| {
-        format!(
-            "`{}` is not a number here — a component's parameters are, and the document's \
-             dimensions are not",
-            a.free.unwrap_or_default()
-        )
-    })
+    match a.free {
+        None => Ok(a),
+        Some(free) => Err(format!(
+            "`{free}` is not a number here — a component's parameters are, and the document's \
+             dimensions are not"
+        )),
+    }
 }
 
 /// The same, keeping what it *is* beside what it is worth — and what it is *in terms of*: a
@@ -718,7 +725,7 @@ fn head(name: &str) -> &str {
 }
 
 /// Whether a definition's text is a name and nothing else (`sizes`, `dims.handle_dims`).
-pub(super) fn is_reference(text: &str) -> bool {
+pub(crate) fn is_reference(text: &str) -> bool {
     text.trim().split('.').all(|seg| {
         let mut chars = seg.chars();
         chars.next().is_some_and(|c| c.is_alphabetic() || c == '_')
@@ -782,7 +789,7 @@ fn fold(sub: &str, text: &str, units: Units) -> Result<String, String> {
     if let Ok(a) = evaluated {
         if let Some(v) = a.number() {
             if v.is_finite() {
-                return Ok(a.dim.number_text(v, units));
+                return Ok(a.text(v, units));
             }
         }
     }
@@ -841,7 +848,7 @@ fn of_vals_in<'a, T: Table + ?Sized>(
         if let Some(v) = a.number() {
             // a number that knows what it is says so, or `phi + atan2(…)` would read a plain
             // number added to an angle once `phi: Angle` was written in as one
-            return Some(format!("({})", a.dim.number_text(v, units)));
+            return Some(format!("({})", a.text(v, units)));
         }
         let n = a.free.as_ref()?;
         // the constant is of the whole's dimension, so it says so as a number does above, or
@@ -854,8 +861,8 @@ fn of_vals_in<'a, T: Table + ?Sized>(
         let m = k.map_or_else(|| crate::syntax::num(a.m), |k| k.number_text(a.m, units));
         Some(match (a.m == 1.0 && k.is_none(), a.c == 0.0) {
             (true, true) => n.clone(),
-            (_, true) => format!("({m} * {n})"),
-            _ => format!("({m} * {n} + {})", a.dim.number_text(a.c, units)),
+            (_, true) => a.said(format!("({m} * {n})")),
+            _ => a.said(format!("({m} * {n} + {})", a.dim.number_text(a.c, units))),
         })
     }
 }
@@ -931,7 +938,8 @@ pub(crate) fn settle_integrand(
     if let Some(d) = parsed.body.deps().iter().find(|d| !crate::variational::BOUND.contains(&d.as_str())) {
         return Err(no_number(d));
     }
-    Ok(text)
+    // as it stands: nothing of an integrand is asked for a length
+    expr::explicit(&text, crate::units::Dim::SCALAR, units, &|_| None)
 }
 
 /// Whether a seed's text reads a scalar of the geometry — `k.center.x`, `pin.y`, `base.r` — which
@@ -1266,7 +1274,7 @@ impl<'a> Walk<'a> {
         match a {
             crate::syntax::Arg::Dim { text, span } => self.settle_dim(text, *span, vals, scope),
             crate::syntax::Arg::SeedExpr { text, pinned, span } => {
-                let bare = text.trim();
+                let bare = &*expr::bare(text);
                 // `t == s` over an unknown — an input nothing binds, a formal left unbound: the
                 // contact's parameter *is* that unknown, and every contact pinned to it shares it
                 // — and over a chain, `s` on the link a leg stands on is that leg's own number,
@@ -1282,9 +1290,10 @@ impl<'a> Walk<'a> {
                     *a = crate::syntax::Arg::Tie { name, seed: None, m: 1.0, c: 0.0, span: *span };
                     return;
                 }
-                match (value_dim(text, vals, self.units), unknown) {
-                    (Ok((value, dim)), _) => {
-                        *a = crate::syntax::Arg::Seed { value, pinned: *pinned, dim };
+                match (value_number(text, vals, self.units), unknown) {
+                    (Ok(v), _) => {
+                        *a = crate::syntax::Arg::Seed { value: v.c, pinned: *pinned, dim: v.dim,
+                                                        whose: v.whose() };
                     }
                     (Err(_), Some(name)) if *pinned => {
                         let seed = self.unknowns.get(&name).and_then(|d| d.seed);
@@ -2311,7 +2320,7 @@ impl<'a> Walk<'a> {
                 }
                 let read = match &f.value {
                     crate::syntax::InstVal::Ref(r) => Criterion::named(&ref_text(r)),
-                    crate::syntax::InstVal::Expr(t) => Criterion::named(t.trim()),
+                    crate::syntax::InstVal::Expr(t) => Criterion::named(&expr::bare(t)),
                     _ => Err(format!("`{FAILS}` is one word, `{}`", Criterion::Tresca.word())),
                 };
                 match read {
@@ -2416,8 +2425,7 @@ impl<'a> Walk<'a> {
         vals: &Vals,
     ) -> Result<f64, String> {
         let a = value_aff(text, vals, self.units)?;
-        a.dim.require(ty.dim(), "a seed")?;
-        a.number().ok_or_else(|| "a seed is a number".to_string())
+        a.taken(ty.dim(), "a seed")?.number().ok_or_else(|| "a seed is a number".to_string())
     }
 }
 

@@ -376,6 +376,15 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
         // for whole, a ball rolled against the sheet the face is run on past its edge, which is
         // the face going on tangent where that face is its run-on (a family's wall going on
         // straight from its spline's end): the gate is the judge
+        // (asked for whole, a run of a whole smooth crease is its stretch of that crease's one roll,
+        // whose ball crosses the seam as it does any other, #1771)
+        let crease: Vec<Piece> = if rolls == Rolls::Whole {
+            runs.iter().map_while(|run| rolled_on(body, run, section, rolls).filter(|k| k.whole.is_some()))
+                .map(Piece::Rolled).collect()
+        } else { Vec::new() };
+        if !crease.is_empty() && crease.len() == runs.len() {
+            return Ok(crease);
+        }
         let beyond = chained(spilt.map(Ok)).and_then(|c| c.map(|(c, (p, seams))| {
             runs.iter().map(|run| traced_beyond(body, run, [ga, gb], c, p, seams, within, section)).collect()
         }).transpose());
@@ -765,7 +774,7 @@ fn nearly_tangent(body: &crate::solid::faces::BodyFaces, edge: u32, ends: &Ends,
             let name = |fi: usize| body.said(fi);
             let fig = |x: f64| crate::json::fmt_g(x, 2);
             // (the witness to the power of ten under the kernel's tolerance)
-            let grid = 10f64.powi(tol.max(1e-12).log10().floor() as i32);
+            let grid = 10f64.dpowi(tol.max(1e-12).dlog10().floor() as i32);
             let fig6 = |x: f64| crate::json::fmt_g((x / grid).round() * grid, 6);
             // (a round's ball, or a chamfer's piece along the edge's own face, meets the curved
             // face at the corner and again on round it)
@@ -1194,7 +1203,7 @@ fn stops_short(body: &crate::solid::faces::BodyFaces, faces: [usize; 2], within:
         Some(Box::new(move |c: V| {
             let w = sub(c, o);
             let h = dot(w, a);
-            (norm(sub(w, scale(a, h))) - big).hypot(h)
+            (norm(sub(w, scale(a, h))) - big).dhypot(h)
         }))
     };
     let inner = 0.5 * (span[0] + span[1]);
@@ -1260,7 +1269,7 @@ impl Chains {
 /// `x` to `n` significant figures.
 fn figured(x: f64, n: i32) -> f64 {
     if x == 0.0 { return 0.0 }
-    let k = 10f64.powi(n - 1 - x.abs().log10().floor() as i32);
+    let k = 10f64.dpowi(n - 1 - x.abs().dlog10().floor() as i32);
     (x * k).round() / k
 }
 

@@ -72,8 +72,14 @@ pub fn in_general(sk: &Sketch, solid: usize) -> bool {
 }
 
 /// A region solid's reading as `validate` asks it: its meridian, or else its reading in general
-/// position, or the meridian's refusal.
+/// position, or the meridian's refusal.  What a round took off a body is read by the construction
+/// that takes them all off it, which reads each region where it holds the body to them
+/// (`unrounded::gate`): once built (`unrounded::known`), it is readable, and is not read a second
+/// time, which over a file's splines is most of the work.
 pub fn readable(sk: &Sketch, solid: usize) -> Result<(), String> {
+    if super::unrounded::known(sk, solid) {
+        return Ok(());
+    }
     form(sk, solid).map(|_| ())
 }
 
@@ -134,6 +140,10 @@ pub enum Route {
     Carried(Result<Rc<super::carried::Carried>, String>),
     /// The inside of a closed shell (#953): its panels and faces sewn.
     Enclosed(Rc<super::enclosed::Shell>),
+    /// What a round took off a body's edge, or filled of a foot (#993): given back or taken away with
+    /// every other round taken off that body, by one construction of the body (`unrounded`), or why
+    /// that construction refuses it.
+    Unrounded(Result<Rc<super::unrounded::Unrounded>, String>),
 }
 
 impl Route {
@@ -148,7 +158,7 @@ impl Route {
         match self {
             Route::Lowered(Err(e)) => Some(&e.why),
             Route::Field(why) | Route::Bounded(Err(why)) | Route::Grown(Err(why))
-                | Route::Carried(Err(why)) => Some(why),
+                | Route::Carried(Err(why)) | Route::Unrounded(Err(why)) => Some(why),
             _ => None,
         }
     }
@@ -198,6 +208,9 @@ pub fn route(sk: &Sketch, solid: usize) -> Result<Route, String> {
         Form::General(_) => {
             if let Some(c) = super::carried::built(sk, solid) {
                 return Ok(Route::Carried(c));
+            }
+            if let Some(u) = super::unrounded::built(sk, solid) {
+                return Ok(Route::Unrounded(u));
             }
             if let Some(l) = super::lowering::lowered(sk, solid) {
                 return Ok(Route::Lowered(l));

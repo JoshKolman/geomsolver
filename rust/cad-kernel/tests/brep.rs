@@ -1294,6 +1294,44 @@ fn a_trace_across_a_curvature_jump_is_fitted_in_pieces() {
     assert!(join <= 1e-10,"no knot stands on the join: {join:e}");
 }
 
+/// **An offset sheet's curvature jumps at a simple knot of its cubic sheet** (`Surface::curvature_seams`,
+/// #880): the offset reads the sheet's normal, one derivative less smooth than the sheet, so a sheet
+/// of two continuous derivatives has an offset whose curvature jumps wherever its third does. A sheet
+/// `z = 4 (x − 2)³` past `x = 2` and flat before it, moved 1 down and cut by a plane leaning across
+/// the knot: the trace is fitted either side of the crossing, and stands on both surfaces between its
+/// points. Fitted as one smooth cubic it was left 1.1e-5 off beside the knot at a tolerance of 1e-8,
+/// as the Benchy's well was ten tolerances off at such a knot, and its edge said nothing of it.
+#[test]
+fn an_offset_sheets_trace_is_fitted_either_side_of_a_simple_knot() {
+    use cad_kernel::geom::{Curve,Surface};
+    use cad_kernel::util::space::distance;
+    use std::sync::Arc;
+    // z = 0 up to x = 2, then 4 (x − 2)³, its knot at 2 simple; straight along y
+    let profile = [[0.,0.],[2./3.,0.],[7./3.,0.],[4.,0.],[5.,108.]];
+    let poles = profile.iter().map(|&[x,z]| vec![[x,0.,z],[x,8.,z]]).collect();
+    let net = cad_kernel::nurbs::Net::of(3,1,vec![0.,0.,0.,0.,2.,5.,5.,5.,5.],vec![0.,0.,1.,1.],poles,None);
+    net.check().unwrap();
+    for x in [0.5,2.,3.,4.5] {
+        let z = if x > 2. { 4.*(x-2.0f64).powi(3) } else { 0. };
+        assert!(distance(net.point(x,0.5),[x,4.,z]) < 1e-11,"the sheet is the one said at {x}");
+    }
+    let moved = Surface::Offset(Frame::WORLD,Arc::new(net),-1.);
+    let plane = Surface::Plane(Frame::about([2.,4.,-1.],[0.6,-0.8,0.3]));
+    let tol = 1e-8;
+    let curves = cad_kernel::ssi::trace(&moved,&plane,&[[0.3,2.725,-1.]],[-1.,-1.,-2.],[6.,9.,9.],tol).unwrap();
+    assert_eq!(curves.len(),1);
+    let Curve::BSpline(b) = &curves[0] else { panic!("a fit, not a {}",curves[0].kind()) };
+    let mut worst = 0f64;
+    for w in b.knots.windows(2).filter(|w| w[1] > w[0]) { for k in 0..=16 {
+        let p = b.point(w[0]+(w[1]-w[0])*k as f64/16.);
+        worst = worst.max(moved.implicit(p).abs()).max(plane.implicit(p).abs());
+    } }
+    let join = b.knots.iter().map(|&t| (b.point(t)[0]-2.).abs()).fold(f64::INFINITY,f64::min);
+    assert!(worst <= 4.*tol,"the fit is {worst:e} off a surface");
+    // (the crossing halved to `PARAM_SLACK` of a step of the trace, not to its last bits)
+    assert!(join <= 1e-9,"no knot stands on the crossing: {join:e}");
+}
+
 /// **A trace keeps a sharp turn at its end** (#684 E): a sheet whose ridge turns at a radius of
 /// 0.009 mm, cut by a plane in a V 3 mm long whose apex (of radius 0.003 mm, turning 143°) stands
 /// 0.03 mm from where it leaves the sheet's edge, while the march's step `h0`, read off the sheet's
@@ -1618,6 +1656,27 @@ fn a_cell_thinner_than_its_first_mesh_is_sampled_on_a_finer_one() {
         assert!(to_walls > 0.,"{p:?} outside the wall");
         assert!(*d > 0. && *d <= to_walls+1e-12,"{p:?} said {d} deep, {to_walls} from the walls");
     }
+}
+
+/// **How thick a cell is where it is thickest** (#904 A1): a block's least side, a wedge's largest
+/// ball, and a thin wall's own 4 µm. Never more than it is, and within a twentieth of it.
+#[test]
+fn a_solids_thickness_is_its_largest_balls() {
+    use cad_kernel::query::thickest;
+    let near = |b: &cad_kernel::topo::Brep,sag: f64,t: f64| {
+        let read = thickest(b,sag).unwrap();
+        assert!(read <= t+1e-9 && read > 0.95*t,"{read} against {t}");
+    };
+    near(&block([0.,0.,0.],[10.,6.,4.]),1e-3,4.);
+    // a corner cut from a block by a plane: legs 0.1 and 0.02 across, 5 long, the ball its section's
+    // inscribed circle, of the legs less the hypotenuse
+    let (a,b,l) = (0.1_f64,0.02_f64,5.);
+    let corners = [[0.,0.,0.],[a,0.,0.],[0.,b,0.]];
+    let section = vec![line(corners[0],corners[1]),line(corners[1],corners[2]),line(corners[2],corners[0])];
+    let wedge = prism(&Profile {origin:[0.;3],normal:[0.,0.,1.],loops:vec![section],names:Vec::new()},0.,l).unwrap();
+    near(&wedge,1e-4,a+b-a.hypot(b));
+    let wall = cad_kernel::boolean::boolean(&rod([0.;3],5.004,[0.,10.]),&rod([0.;3],5.,[-1.,11.]),cad_kernel::boolean::Op::Cut,1e-9).unwrap();
+    near(&wall,1e-4,0.004);
 }
 
 #[test]
@@ -3811,6 +3870,42 @@ pub(crate) mod cells {
         let reads = counted.counts().reads();
         (area,cad_kernel::props::terms(b,0).iter().flatten().map(|t| t.0+t.1).sum(),reads)
     }
+}
+
+/// **A face an edge of which is one point of space along a bent curve is measured whole** (#1729):
+/// the sheet `(w, u w, 1)`, `w = 1 − u − v²`, is one point all along `u = 1 − v²`, and the face
+/// between that curve, `u = 0` and `v = ½` covers `∬ 2 v w du dv = (¾)³/6 = 9/128` of its plane: its
+/// area, and at the height one its flux. The curve closes the loop in the parameters as a straight one
+/// does, and left out of the integrals round it (it was no line) both read short.
+#[test]
+fn a_point_edge_drawn_by_a_curve_is_measured() {
+    use cad_kernel::geom::Curve;
+    use cad_kernel::topo::{Brep,Coedge,EdgeCurve,Face,Pcurve};
+    use std::sync::Arc;
+    let surface = cells::surface(cells::net(vec![0.,0.,0.,0.,1.,1.,1.,1.],vec![0.,0.,0.,0.,1.,1.,1.,1.],
+        |u,uu,_,vv| [1.-u-vv,u-uu-u*vv,1.],None));
+    let bent = cad_kernel::nurbs::BSpline::new(2,vec![0.5,0.5,0.5,1.,1.,1.],vec![[0.75,0.5,0.],[0.5,0.75,0.],[0.,1.,0.]]).unwrap();
+    assert!((bent.d2(0.7).0[0]-0.51).abs() < 1e-15,"the curve is u = 1 − v²");
+    let mut b = Brep::editor();
+    let v = [[0.,0.5],[0.75,0.5],[0.,1.]].map(|q| b.vertex(surface.point(q)));
+    let mut side = |p: [f64;2],q: [f64;2],v: [cad_kernel::VertexId;2]| {
+        // (the face's own point along the side, a cubic of its parameter at most: four points give it)
+        let at = |x: f64| surface.point([p[0]+(q[0]-p[0])*x,p[1]+(q[1]-p[1])*x]);
+        let [a,m,n,z] = [0.,1./3.,2./3.,1.].map(at);
+        let pole = |k: [f64;4]| std::array::from_fn(|i| k[0]*a[i]+k[1]*m[i]+k[2]*n[i]+k[3]*z[i]);
+        let poles = vec![a,pole([-5./6.,3.,-1.5,1./3.]),pole([1./3.,-1.5,3.,-5./6.]),z];
+        let c = cad_kernel::nurbs::BSpline::new(3,vec![0.,0.,0.,0.,1.,1.,1.,1.],poles).unwrap();
+        Coedge {edge:b.edge(EdgeCurve::Curve(Curve::BSpline(Arc::new(c))),[0.,1.],v),reversed:false,pcurve:Pcurve::Line {a:p,b:q}}
+    };
+    let (low,left) = (side([0.,0.5],[0.75,0.5],[v[0],v[1]]),side([0.,1.],[0.,0.5],[v[2],v[0]]));
+    let point = b.edge(EdgeCurve::Degenerate,[0.5,1.],[v[1],v[2]]);
+    let bent = Coedge {edge:point,reversed:false,pcurve:Pcurve::Curve(Arc::new(Curve::BSpline(Arc::new(bent))))};
+    b.face(Face {surface,reversed:false,loops:vec![vec![low,bent,left]],name:"lens".into()});
+    let (area,flux,_) = cells::measured(&b.finish());
+    // (the area's integrand is a length, bent where the sheet collapses, along the curve itself: its
+    // rule reads 3.6e-9 short there)
+    assert!((area-9./128.).abs() < 1e-8,"area {area}");
+    assert!((flux.abs()-9./128.).abs() < 1e-13,"flux {flux}");
 }
 
 /// **A face's area and flux on a net read cell by cell** (#880): Green's theorem taken from the

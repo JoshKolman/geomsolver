@@ -20,14 +20,12 @@ fn refuses(src: &str, needle: &str) {
     assert!(msgs.iter().any(|m| m.contains(needle)), "expected `{needle}`\n{src}\n{msgs:?}");
 }
 
-/// Each of the three forms a port took is refused, and the message names what replaces them.
+/// `port` and `ellipse` are names as any other, and may open a statement (#76).
 #[test]
-fn port_is_retired_and_says_what_to_write() {
-    for form in ["port lo: point hint((0, 0))", "port hub = c", "port p = (c.x, c.y)"] {
-        let src = format!("component H(c: point) {{\n  {form}\n}}\no := point hint((0, 0))\nh := H(o)\n");
-        refuses(&src, "`port` is retired");
-        refuses(&src, "`p := point(x: …, y: …)`");
-    }
+fn port_and_ellipse_are_names() {
+    let src = "use std\nin std.front {\n  port := point\n  fix((0, 0)) port\n  ellipse := point\n  \
+               ellipse distance(3) port\n  port level(v) ellipse\n}\n";
+    assert_eq!(errors(src), Vec::<String>::new());
 }
 
 /// Everything an instance makes is reached by its dotted name — a point of the body, a line,

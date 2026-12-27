@@ -21,6 +21,11 @@ arc's segments by more than a thin strip holds: a crescent between a turn's cap'
 thousandth inside it, 308° long, read so turned the wrong way, a loop refused and a Boolean's cycle
 dropped as a hole.
 
+**It is summed from the loop's own first point** (#711), as an outline's is: from the parameters'
+origin each term is as large as the loop stands far off, and the ring a cone's tip leaves a plane
+in, 1.7e-7 across and five from it, was turned by their rounding, the disc and the hole round it
+changing places (`pokes::a_cones_tip_a_few_tolerances_through_a_face_is_cut`).
+
 ## A use ending within its vertex's or its edge's tolerance of a pole is at the pole
 
 **Gate:** `brep::a_plane_through_a_toruss_axis_meets_it_in_its_meridians`; in the solver's suite
@@ -741,16 +746,17 @@ OCCT's own rings by gcs-cli's `loft_oracle`.)
 side pads; `build::drafted_round`): an ellipse, or a spline round on itself, drafted — its section
 at ordinate `h` the curve's parallel `|h| tan θ` into its material, each point moved square to the
 curve in its plane: the curve carried along the normal of the sheet it sweeps along the profile's
-normal (`parallel::Parallel` over `Surface::Extrusion`'s offset), exactly, each point at its own
+normal (`plane_parallel::PlaneParallel`), exactly, each point at its own
 parameter. Its side between two ordinates is the `Blend` of their sections, its ruling at `t` the
 segment joining their points at `t` — the drafted surface itself, a ruled developable, nothing
 fitted (the ellipse with its semi-axes grown, the workaround, is not it: an ellipse's parallel is no
-ellipse) — built as a `parallel::Draft` (#1097), so it is known for one again (its offset a draft,
+ellipse) — built as a `drafts::Draft` (#1097), so it is known for one again (its offset a draft,
 [geometry.md](geometry.md)), periodic along the curve (`Blend::closed`: a foot is found across the
 seam as anywhere else, where a patch held at its ends gave a ball's centre beside the seam a foot
 0.02 off), seamed along the ruling at the curve's start, its caps planes, and across the parting
 plane two pieces glued at the section they share. Refused where a section would pass the centre of
-the curve's sharpest bend the material's way (an ellipse drafted in past `b²/a`). `drafted_curves`
+the curve's sharpest bend the material's way (an ellipse drafted in past `b²/a`), held by a bound
+over the whole curve (`drafts::turned_back`, [geometry.md](geometry.md)). `drafted_curves`
 is the gate: the ellipse 20 by 12 drafted 3° over 35, in and out, as itself and as its rational
 spline, and across the parting plane, against Steiner's `A − P d + π d²` and `P − 2π d` integrated
 up its height (volume and area to 1e-9), united with the plate it stands on, and a draft past its
@@ -916,6 +922,16 @@ two discs, every circle begun at another angle and one run at another pace, so e
 other's vertex and the dropped halves inverted onto a net and onto the cylinder across its seam) are
 the gate.
 
+## A degenerate edge is measured by its curve in the face's parameters
+
+**Gate:** `brep::a_point_edge_drawn_by_a_curve_is_measured`.
+
+A face's flux and its other measures are line integrals round its loops in its parameters, and a loop
+is closed only with every use in it: an edge shorter in space than the tolerance is a point there and
+not in the parameters, where a sheet's kernel runs along it. So a degenerate edge counts by its curve,
+straight or not (`props`' `integrated`, `by_cells`); an inverted one alone counts nothing, a point
+having no curve to invert. Only a straight one counted before (#1729).
+
 ## A net creased at its knots is measured as a smooth one
 
 **Gate:** in the solver's suite `step_roundtrip::a_net_creased_at_its_stations_is_measured`.
@@ -945,6 +961,53 @@ settled.
 **An inverse curve's rate reads second derivatives on its foot's side of a joint** (`topo::second`):
 a net's own in the span holding the foot, any other surface's differences taken on one side of a
 break within their step.
+
+## A face is gathered along a sharp section by no set rule
+
+**Gate:** `sharp_sections::a_prism_over_a_sharp_conic_is_measured_right`,
+`sharp_sections::a_ring_of_a_sharp_conic_is_measured_right`,
+`sharp_sections::a_net_sharp_between_its_knots_is_measured_right`,
+`sharp_sections::a_sheet_off_a_sharp_net_is_measured_right`,
+`swept_folds::thread::a_solved_walls_noise_is_not_cut_for`; a bull-nose mill's ramp, whose side is such a
+face, `raster_moves::a_bull_nose_mills_shallow_ramp_is_measured_right`,
+`raster_moves::a_ramp_turning_a_corner_in_plan_is_cut_right`.
+
+**What stands between a rule's nodes is never read as if nothing did.** Green's `G` was gathered along the
+parameter a face spans less, by forty nodes where no closed form or table reads it, whatever the section: one
+running nearly all at once was stepped over, the solid right and its volume wrong with nothing saying so. A
+prism 20 tall over a conic of weight 1,000 was measured 30% off, one of weight 30 by 8e-6.
+
+- **An extruded face whose section no set rule reads whole is gathered along its rulings**
+  (`props::read_whole`), in closed form: the section is read round the boundary alone, which is settled. A
+  line's or a circle's section is read whole; an ellipse's and a polynomial spline's too, but for its area; no
+  other.
+- **Any other face but a net's is cut where that rule would step over it**, once a face, and every reading
+  of `G` takes the same cuts, so that it stays a smooth function of the other parameter, which the reading
+  round the boundary needs. A face with nothing sharp has none, and is read as it always was, to the bit.
+  - **Two rules agree on what neither sees, and the ends do not**: a stretch is halved while the ten-point
+    rule's integral of the surface's rate along it is not the way between its ends, to a part in 1e9
+    (`props::unseen`). An edge on a rational spline is cut so too, but only where the checked reading it
+    is given (the rule, where its extension agrees, else each half's) would itself miss the way: an arc of 170° in one
+    span is read whole.
+  - What is left is halved while the rule and its 21-point Kronrod extension part by more than 1e-13 of
+    `∫|g|` (`props::sharp_cuts`), or by more than the surface's own noise where that is more
+    (`props::noise`): the middle one of the second differences of `g` about the rule's ten nodes, 1e-8 of the
+    piece apart. A swept thread's walls, whose points are solved for, read to 1e-12 to 4e-11, however
+    short the piece: one was cut at 9,431 places for it, and every reading of `G` took them all.
+  - A turned face's cuts are its section's own: its `g` at any turn is a combination of five turns'. Any
+    other face is probed along five lines across it.
+- **A rational net is cut where its spans hide a sharp turn** (`props::cut_where_sharp`, #1770), once a net and
+  kept in it: a knot more wherever `unseen` cuts one of its lines, by its cells' own reading, at each knot across and
+  midway between.
+  Knots put in leave the surface point for point, so its cells, and an offset sheet's, are read as any net's
+  are. It is asked only where one weight stands over four times another; any other net is read to the bit as
+  before. A prism 20 tall whose side is such a net of weight 1,000 was measured 30% off, its cells' two
+  rules both stepping over the turn and agreeing.
+- **Known limits**, where a volume or an area may be wrong with nothing saying so:
+  - A sharp feature that stands between the five lines is not seen; nor one that leaves a stretch's end and
+    comes back to the same place between a rule's nodes.
+  - `sharp_cuts` stops at 128 cuts of a line, and at a piece four halvings running have not bettered, and
+    the piece is read as it stands.
 
 ## A polynomial net's G away from the flux's table is read along its iso curve, the same values to rounding
 

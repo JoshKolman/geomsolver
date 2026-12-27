@@ -10,8 +10,9 @@
 // plate is cut by it as by any solid. Change a rod's length and the groove is milled to the new
 // curve.
 //
-// The plate is read by its field, point by point. No exact boundary is built of it: the groove closes
-// on itself, and a ball's tube is built only where its path never comes back within its diameter.
+// The plate is built exactly: the coupler curve ends where it began, heading as it set out, so the
+// ball's tube along it is a ring with no ends. It has the two ends again if `t` runs over less than
+// the turn.
 
 unit mm
 use std

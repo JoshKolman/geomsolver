@@ -82,8 +82,8 @@ preview {
     bank_axis := line(std.origin, pivot)
     std.origin distance(components.dims.R) pin
     std.origin distance(components.dims.H) pivot
-    reference angle(180deg, sense: cw) crank
-    reference angle(components.dims.alphaR, sense: cw) bank_axis
+    reference angle(-180deg) crank
+    reference angle(-components.dims.alphaR) bank_axis
   }
   bank := Bank(pin, pivot, z: components.dims.zB)
 }

@@ -18,8 +18,16 @@
  * `interference.ts`): a solid built or a pair measured at a time (`InterferenceCheck`), saying
  * where it stands and what it has found so far.
  *
- * Another says what is warned of the solved drawing (a `warnings` job, `solved-warnings.ts`). */
+ * Another says what is warned of the solved drawing (a `warnings` job, `solved-warnings.ts`).
+ *
+ * Another looks for what conflicts in a drawing that does not solve (a `conflicts` job,
+ * `conflict-search.ts`), in one go: the page lets the worker go where the drawing moves on.
+ *
+ * Another makes the moves of a drag too slow for the page (`drag` jobs, `drags-behind.ts`): it holds
+ * the drawing, and the answer to each move is where the drawing then stands. */
 import type { ClaimJudge } from '../core/claims.js';
+import type { Constraint } from '../core/constraints.js';
+import { diagnose } from '../core/diagnose.js';
 import { InterferenceCheck } from '../core/interference.js';
 import { objects } from '../core/mesh.js';
 import { install, receive } from '../core/modules.js';
@@ -28,6 +36,8 @@ import { Document, type ScenarioLevels } from '../core/program.js';
 import { initCore } from '../core/wasm.js';
 import type { WarningsFrame, WarningsJob } from './solved-warnings.js';
 import { BuildWork, type BuildAsk, type BuildReply } from './build-work.js';
+import type { ConflictFrame, ConflictJob } from './conflict-search.js';
+import { DragWork, type DragFrame, type DragJob } from './drag-work.js';
 import { unpairedClaims, type ClaimFrame, type ClaimJob } from './claim-judging.js';
 import {
   askOf, unpairedSolids, type InterferenceFrame, type InterferenceJob,
@@ -38,8 +48,10 @@ import { buffers, drawnIndex, typed, type ScenarioFrame, type ScenarioJob } from
 const FRAME_MS = 120;
 
 const scope = globalThis as unknown as {
-  onmessage: ((ev: MessageEvent<BuildAsk | ClaimJob | ScenarioJob | InterferenceJob | WarningsJob>) => void) | null;
-  postMessage(message: BuildReply | ClaimFrame | ScenarioFrame | InterferenceFrame | WarningsFrame,
+  onmessage: ((ev: MessageEvent<BuildAsk | ClaimJob | ScenarioJob | InterferenceJob | WarningsJob
+                                 | ConflictJob | DragJob>) => void) | null;
+  postMessage(message: BuildReply | ClaimFrame | ScenarioFrame | InterferenceFrame | WarningsFrame
+                | ConflictFrame | DragFrame,
               transfer?: Transferable[]): void;
 };
 const ready = initCore();
@@ -54,6 +66,7 @@ const pause = (): Promise<void> => new Promise((resolve) => {
   channel.port2.postMessage(0);
 });
 
+const drags = new DragWork((f) => scope.postMessage(f));
 const builds = new BuildWork((reply, transfer) => scope.postMessage(reply, transfer), pause);
 
 scope.onmessage = (ev) => {
@@ -63,8 +76,13 @@ scope.onmessage = (ev) => {
   if (job.kind === 'build' && !receive(job.drawing, (refused) =>
     scope.postMessage({ id: job.id, key: job.job.key, refused }))) return;
   if ((job.kind === 'claims' || job.kind === 'scenario' || job.kind === 'interference'
-       || job.kind === 'warnings')
+       || job.kind === 'warnings' || job.kind === 'conflicts')
       && !receive(job, (error) => scope.postMessage({ id: job.id, error }))) return;
+  if (job.kind === 'drag') {
+    if (job.ask === 'hold' && !receive(job, (error) => scope.postMessage({ id: job.id, error }))) return;
+    ready.then(() => drags.receive(job), (e) => scope.postMessage({ id: job.id, error: String(e) }));
+    return;
+  }
   if (job.kind === 'build' || job.kind === 'drop') {
     // a core that will not start refuses the build aloud rather than leaving the page waiting
     ready.then(() => builds.receive(job), (e) => {
@@ -80,6 +98,10 @@ scope.onmessage = (ev) => {
   }
   if (job.kind === 'warnings') {
     ready.then(() => warnings(job)).catch((e) => scope.postMessage({ id: job.id, error: String(e) }));
+    return;
+  }
+  if (job.kind === 'conflicts') {
+    ready.then(() => conflicts(job)).catch((e) => scope.postMessage({ id: job.id, error: String(e) }));
     return;
   }
   if (job.kind === 'interference') {
@@ -138,6 +160,38 @@ async function warnings(job: Extract<WarningsJob, { kind: 'warnings' }>): Promis
   try {
     doc.sketch.setX(job.x);
     scope.postMessage({ id: job.id, warnings: doc.solvedWarnings() });
+  } finally {
+    doc.dispose();
+  }
+}
+
+/** **Find what conflicts in a drawing that does not solve**, and name it as its text does. */
+async function conflicts(job: ConflictJob): Promise<void> {
+  await pause();                      // a burst of edits: only the last job is started
+  if (job.id !== latest) return;
+  install(job.modules);
+  const doc = Document.read(job.text);
+  try {
+    if (job.meshedAt) doc.sketch.meshAt(job.meshedAt);
+    doc.sketch.setX(job.x);
+    const d = diagnose(doc.sketch, { solidClaims: false, refusals: false, settled: job.settled });
+    const said = doc.said();
+    // the conflict's statements, or the own rows of the figures that cannot be drawn
+    const figures = d.undrawable.map((u) => u.figure);
+    const own = figures.flatMap((f) => doc.sketch.constraints
+      .filter((c) => c.intrinsic && c.entities().includes(f)));
+    const name = (c: Constraint): string => {
+      const s = said.get(c.id);
+      if (s === undefined) throw new Error('a row of the conflict is not in the text');
+      return s;
+    };
+    // out of reach, the conflict is that, and no search was made
+    const reached = !d.outOfReach.length && d.conflicts !== null;
+    const turns = d.conflictTurns.map((t) => t.map((p) => p.index) as [number, number, number]);
+    scope.postMessage({ id: job.id, found: {
+      rows: reached ? [...d.conflicts!, ...own].map(name) : null, turns,
+      outOfReach: d.outOfReach.map((r) => [name(r.constraint), r.text]),
+      negative: d.negative.map(name) } });
   } finally {
     doc.dispose();
   }

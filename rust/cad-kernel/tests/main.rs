@@ -8,6 +8,7 @@
 //! Nothing here names the solver or Solvent, nor could: this crate depends on neither.  What
 //! elaborates a document to reach the kernel is the solver's, in `rust/gcs-core/tests`.
 
+mod pokes;
 mod burial;
 mod corners_near_edges;
 mod cuts;
@@ -117,6 +118,7 @@ mod knot_seams;
 mod lip_overruns;
 mod loose_corners;
 mod loose_edges;
+mod loose_seams;
 mod loose_slivers;
 mod loose_walks;
 mod measured_gaps;
@@ -131,6 +133,7 @@ mod saddle_level;
 mod same_surface;
 mod screwed_copies;
 mod series;
+mod sharp_sections;
 mod seam_returns;
 mod sheet_reads;
 mod sheet_rounds;
@@ -171,6 +174,7 @@ mod swept_degree;
 mod swept_depth;
 mod swept_dispatch;
 mod swept_door;
+mod swept_ducts;
 mod swept_envelope;
 mod swept_fitted;
 mod swept_folds;
@@ -193,6 +197,7 @@ mod swept_rings;
 mod swept_sector;
 mod swept_shadow;
 mod swept_shell;
+mod swept_lifted;
 mod swept_slid;
 mod swept_speed;
 mod swept_through;
@@ -207,6 +212,7 @@ mod swept_vertex;
 mod taken_out;
 mod tapered;
 mod tapered_walls;
+mod threads;
 mod tolerance;
 mod topo_invariants;
 mod touch_branches;

@@ -283,6 +283,13 @@ pub(super) fn term_number(a: &CArg, sk: &Sketch, kind: SpecKind) -> Option<crate
     Some(if read.free.is_none() { TermNumber::stated(e.value) } else { term_of(read, kind) })
 }
 
+/// Whether the number `a` is one a slot `what` of `kind` takes: an area is no distance, whether a
+/// row states it or a set's body does.
+pub(super) fn of_slot(a: &CArg, sk: &Sketch, kind: SpecKind, what: &str) -> Result<(), String> {
+    let (CArg::Expr(e), Some(read)) = (a, written_aff(a, sk)) else { return Ok(()) };
+    read.dim.require(kind.dim(), what).map_err(|m| format!("`{}`: {m}", expr::unhomed(&e.text)))
+}
+
 /// A number as the kernels read it (an angle in radians) where it is one before `expr::evaluate`:
 /// a literal, or a text reading no unknown (`to_arg` values it).  `None` where it reads one.
 pub(super) fn settled_number(a: &CArg, sk: &Sketch) -> Option<f64> {
@@ -449,6 +456,15 @@ pub(super) fn measured_term(
             return;
         }
     }
+    // a sum of distances is bounded by a length, a plain number one where it stands ([0.383])
+    let bound = match bound.dim.is_scalar() {
+        true => match bound.taken(crate::units::Dim::LENGTH, "distance") {
+            Ok(b) => b,
+            Err(e) => return refuse(e),
+        },
+        false => bound,
+    };
+    let (k, free) = (bound.c, bound.free.as_ref().filter(|_| bound.m != 0.0));
     let mut probe = None;
     let mut of: Vec<(Target, f64)> = Vec::new();
     for (x, c) in terms {

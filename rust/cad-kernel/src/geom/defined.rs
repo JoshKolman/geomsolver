@@ -209,7 +209,8 @@ pub trait SurfaceDefinition: Same+Debug+Send+Sync+std::panic::RefUnwindSafe+std:
     /// Its image under `a` over its own parameters, where it is one of its own kind; none by
     /// default, and the image is wrapped (`Surface::Affine`) or, under a scaling, refused.
     fn mapped(&self,_a: &Affine) -> Option<DefinedSurface> { None }
-    /// What stands `d` off it along its normal, exactly, on its frame `f` (`Surface::parallel`), and
+    /// What stands `d` off it along its normal, exactly and over its own parameters, on its frame `f`
+    /// (`Surface::parallel`, `Surface::normal_moved`), and
     /// whether it has one (`Surface::has_parallel`); none by default.
     fn parallel(&self,_f: &Frame,_d: f64) -> Option<Surface> { None }
     /// Whether `parallel` answers.

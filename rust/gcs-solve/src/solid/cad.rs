@@ -202,11 +202,27 @@ pub(crate) fn placed_swept(sk: &Sketch,i: usize) -> Result<Option<(usize,crate::
     Ok(chained(sk,i,true)?.filter(|&(inner,_)| contains_sweep(sk,inner)))
 }
 
-/// Why sweep `i`, or the first sweep under it that is one of a sweep, has no exact build (#1548).
+/// The sweeps solid `i` is a chain of, each the tool of the one before it through whatever placements
+/// stand it (#1548), and whether `i` is one at all: the tool the last sweeps is no sweep.
+fn tool_chain(sk: &Sketch,mut i: usize) -> (Vec<usize>,bool) {
+    let mut out = Vec::new();
+    loop {
+        match &sk.solids[i].def {
+            SolidDef::Swept {source,..} => { out.push(i); i = *source as usize }
+            SolidDef::Placed {source,..} => i = *source as usize,
+            _ => { let any = !out.is_empty() && !contains_sweep(sk,i); return (out,any) }
+        }
+    }
+}
+
+/// Why sweep `i`, or the first sweep under it of a body with a sweep in it, has no exact build (#1548):
+/// a sweep's recipe is its node over its tool's, a sweep's tool too, and a body's cuts by sweeps are its
+/// own graph's.
 pub(crate) fn swept_twice(sk: &Sketch,i: usize) -> Option<String> {
     if let SolidDef::Swept {source,..} = &sk.solids[i].def {
-        if !super::canal::is_canal(sk,i) && contains_sweep(sk,*source as usize) {
-            return Some(format!("`{}` sweeps `{}`, itself a sweep, which no exact build reads yet: only \
+        let tool = tool_chain(sk,*source as usize);
+        if !super::canal::is_canal(sk,i) && !tool.1 && contains_sweep(sk,*source as usize) {
+            return Some(format!("`{}` sweeps `{}`, a body with a sweep in it, which no exact build reads yet: only \
                 its field is read",sk.solid_name(i),sk.solid_name(*source as usize)));
         }
     }
@@ -257,7 +273,7 @@ fn recipe_walk(sk: &Sketch,root: usize,static_only: bool,about: Option<[f64;3]>,
     let w = Writer {scale,about};
     let mut walk = Walk::new(sk,static_only);
     walk.terms_of = terms.then_some(root);
-    walk.own = static_only.then_some(root);
+    if matches!(sk.solids[root].def,SolidDef::Swept {..}) { walk.own = tool_chain(sk,root).0; }
     if let Some(o) = over {
         walk.over = Some(o.of);
         if !o.members.is_empty() { walk.groups.insert(root,o.members.to_vec()); }
@@ -350,7 +366,7 @@ struct Walk<'a> {
     /// written as nodes of its graph (`StaticRecipe`); else a sweep is refused.
     static_only: bool,
     /// The solid the static recipe is of: where that is a sweep, it is written as its node.
-    own: Option<usize>,
+    own: Vec<usize>,
     /// How many solids take each as an operand.
     users: BTreeMap<u32,usize>,
     /// The lowered regions the first of each group stands for.
@@ -365,6 +381,8 @@ struct Walk<'a> {
     sweeps: Vec<SweptCut>,
     /// Each body's cuts of sweeps, by the operand cut: the chains its graph writes.
     chains: BTreeMap<usize,Vec<u32>>,
+    /// Each body's rounds taken off (`unrounded`), read on its first visit.
+    unrounded: BTreeMap<usize,std::rc::Rc<super::unrounded::Unrounded>>,
     /// The body written as its terms alone (`recipe_of_terms`): what reads its faces left out.
     terms_of: Option<usize>,
     /// The body whose late term the root is, built on its own over that body as its other terms make
@@ -377,7 +395,7 @@ impl<'a> Walk<'a> {
         let mut users: BTreeMap<u32,usize> = Default::default();
         for s in &sk.solids { for o in s.operands() { *users.entry(o).or_default() += 1; } }
         Walk {sk,static_only,users,groups:Default::default(),routes:Default::default(),bodies:Default::default(),sweeps:Vec::new(),
-            chains:Default::default(),terms_of:None,own:None,over:None}
+            chains:Default::default(),unrounded:Default::default(),terms_of:None,own:Vec::new(),over:None}
     }
 
     /// Solid `o`'s route, where it is a region.
@@ -451,6 +469,19 @@ impl<'a> Walk<'a> {
             true => (Vec::new(),Vec::new()),
             false => (self.lump(i,on_late),self.lump(i,cut_late)),
         };
+        // the rounds taken off the body its other terms make are one construction of it
+        // (`unrounded`), no operand of a Boolean; a body cutting a sweep takes them off its
+        // static remainder, which is that body only where nothing of the sweep reaches them
+        let taken = |o: &u32| super::unrounded::of_body(sk,*o as usize) == Some(i);
+        if on_late.iter().chain(&cut_late).any(taken) {
+            if !swept.is_empty() {
+                return Err(format!("`{}`: a body a sweep cuts has its rounds taken off before it is cut: write the cut over the \
+                    body this makes",sk.solid_name(i)))
+            }
+            let u = super::unrounded::taken_off(sk,i).expect("a term says so").map_err(|e| said(sk,i,e))?;
+            self.unrounded.insert(i,u);
+        }
+        let [on_late,cut_late] = [on_late,cut_late].map(|v| v.into_iter().filter(|o| !taken(o)).collect::<Vec<u32>>());
         let dependencies = std::iter::once(*stock).chain(on.iter().copied()).chain(cut.iter().copied())
             .chain(bound.iter().copied()).chain(on_late.iter().copied()).chain(cut_late.iter().copied()).collect();
         self.bodies.insert(i,([on,cut,on_late,cut_late],swept));
@@ -490,7 +521,7 @@ impl<'a> Walk<'a> {
             SolidDef::Swept {..} if let Some(c) = super::canal::built(sk,i) => c?.node(w),
             // a sweep a body's graph cuts (#1068 G4), or one asked for itself (#243); one another
             // solid reads any other way is built by its own recipe (`swept_operands`), no node here
-            SolidDef::Swept {..} if chained || self.own == Some(i) => sweep_node(sk,i,w)?,
+            SolidDef::Swept {..} if chained || self.own.contains(&i) => sweep_node(sk,i,w)?,
             SolidDef::Swept {..} => return Err(format!(
                 "`{}`: a continuous sweep is built as a solid of its own or cut from a body, and is no part of another \
                  solid's recipe",solid.name)),
@@ -509,7 +540,8 @@ impl<'a> Walk<'a> {
                 let all = std::iter::once(stock).chain(&on).chain(&cut).chain(bound)
                     .chain(&on_late).chain(&cut_late);
                 let steps = all.map(|&o| (o as i64,super::step_through(solid,&sk.solids[o as usize]))).collect();
-                Node::Body(recipe::Body {on_late:ids(&on_late),cut_late:ids(&cut_late),steps,
+                let taken_out = self.unrounded.get(&i).map_or(Vec::new(),|u| u.out.iter().map(|&p| w.point(p)).collect());
+                Node::Body(recipe::Body {taken_out,on_late:ids(&on_late),cut_late:ids(&cut_late),steps,
                     ..body_terms(*stock,&on,&cut,bound)})
             }
             // a region: built as its route says (`region::route`)
@@ -567,6 +599,8 @@ impl<'a> Walk<'a> {
                 // within reach of a body: the body and what lies within reach of each face, edge
                 // and corner, glued to it
                 super::region::Route::Grown(g) => g.map_err(|e| said(sk,i,e))?.node(w),
+                super::region::Route::Unrounded(u) => return Err(said(sk,i,u.err().unwrap_or_else(||
+                    "a round taken off is built with the body it is taken off, not alone".into()))),
                 super::region::Route::Field(why) => return Err(said(sk,i,why)),
                 // the inside of a closed shell (#953): its faces and panels sewn
                 super::region::Route::Enclosed(s) => s.node(sk,w)?,

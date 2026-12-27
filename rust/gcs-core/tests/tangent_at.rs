@@ -148,7 +148,7 @@ fn the_tangent_at_a_point_travels_with_its_contact() {
     let src = format!(
         "{GUIDES}in std.top {{\n  m := point hint((12, 22))\n  q := point hint((20, 28))\n  \
          tl := line(m, q)\n  g tangent(at: m) tl\n  m coincident g\n  length(10mm) tl\n  \
-         k0 distance(22.5mm, along: up) m\n}}\n"
+         k0 distance(22.5mm, along: v) m\n}}\n"
     );
     let mut e = read(&src);
     let shared = |sk: &gcs_core::model::Sketch| {

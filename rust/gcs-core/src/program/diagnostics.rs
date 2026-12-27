@@ -117,7 +117,7 @@ pub enum Code {
     /// two planes lying on one another, each with geometry drawn in it: one plane in space
     /// (§6.7, `docs/planes-plan.md`)
     W113,
-    /// a free curve whose length nothing holds and no length makes its energy stationary in: it
+    /// a free curve whose length nothing holds and none was found that its energy is stationary in: it
     /// has no shape to settle on (§9.10)
     W114,
     /// a declaration in two frames with axes at once, nested `in` blocks (#383): the inner one
@@ -186,6 +186,9 @@ pub enum Code {
     /// a statement whose solids are not built because a solid they are built on was refused
     /// (E080 there): a round over a body whose operand did not build
     N080,
+    /// a face whose surface ends where a round began, run on along its tangent there where the round
+    /// is taken off (`solid::unrounded`, #993): what no file says, said every time
+    N081,
 }
 
 impl Code {
@@ -250,6 +253,7 @@ impl Code {
             Code::W207 => "W207",
             Code::W208 => "W208",
             Code::N080 => "N080",
+            Code::N081 => "N081",
         }
     }
 
@@ -261,7 +265,7 @@ impl Code {
             | Code::W201
             | Code::W202 | Code::W203 | Code::W204 | Code::W205 | Code::W206
             | Code::W207 | Code::W208 => Severity::Warning,
-            Code::N080 => Severity::Note,
+            Code::N080 | Code::N081 => Severity::Note,
             _ => Severity::Error,
         }
     }
@@ -319,5 +323,5 @@ impl Diag {
 crate::choice!(Code { E001, E002, E003, E004, E015, E020, E021, E022, E023, E031, E040, E041, E060, E061,
     E062, E065, E067, E070, E071, E072, E080, E081, E082, E100, E101, E102, E103, E104, E105, E106,
     E107, E108, E109, E111, E112, W110, W112, W113, W114, W115, W116, W117, W118, W119, W120, W121, W122,
-    W123, W124, W125, W201, W202, W203, W204, W205, W206, W207, W208, N080 });
+    W123, W124, W125, W201, W202, W203, W204, W205, W206, W207, W208, N080, N081 });
 crate::record!(Diag { code, span, stmt, message, cause });

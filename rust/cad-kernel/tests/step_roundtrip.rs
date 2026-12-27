@@ -804,6 +804,7 @@ fn kernel_solids() -> Vec<(&'static str,Brep)> {
         ("torus's face cut aslant thickened",crate::brep_offset::torus_face_cut_aslant_thickened()),
         ("spline extrusion cut aslant thickened",crate::brep_offset::spline_extrusion_cut_aslant_thickened()),
         ("ellipse cut aslant thickened",crate::profile_offsets::ellipse_cut_aslant_thickened()),
+        ("drafted ellipse cut aslant thickened",crate::profile_offsets::drafted_ellipse_cut_aslant_thickened()),
         ("turned spline thickened",crate::profile_offsets::vase_side_thickened()),
         ("turned spline cut aslant thickened",crate::profile_offsets::vase_side_cut_aslant_thickened()),
         ("cone at its apex thickened inward",crate::brep_offset::apex_cone_thickened_inward().0),
@@ -834,4 +835,14 @@ fn the_curve_in_space_is_the_master_where_it_is_exact() {
         }
     }
     assert!(seen > 0,"no curve on a surface written");
+}
+
+/// A drafted ellipse's wall cut aslant and thickened (#1030), its faces drafts of one curve and
+/// their cuts exact, fitted for the file, reads back to the same solid.
+#[test]
+fn a_thickened_drafted_ellipse_reads_back() {
+    let b = crate::profile_offsets::drafted_ellipse_cut_aslant_thickened();
+    let mut found = Found::default();
+    let out = trip_in(&b,"drafted ellipse cut aslant thickened",1e-7,Fit::Exact,&mut found);
+    assert!(matches!(out,Outcome::Same),"{out:?}");
 }

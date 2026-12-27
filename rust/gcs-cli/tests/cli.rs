@@ -91,7 +91,7 @@ fn a_continuous_boundary_exports_through_the_field_mesh() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// A cone turned 40° about a line beside it, square to its axis.
+/// A cone turned 400° about a line beside it, square to its axis: past where it began.
 const SWUNG_CONE: &str = "unit mm
 use std
 use std.solids
@@ -111,7 +111,7 @@ in std.top {
   tr := face(la, lb, lc, ax)
 }
 tool := solid(std.solids.Revolution(tr, ax))
-param turned: Angle over (0deg, 40deg)
+param turned: Angle over (0deg, 400deg)
 in std.front {
   sc := point hint((60mm, 0mm))
   fix((60mm, 0mm)) sc
@@ -131,8 +131,8 @@ fn a_body_refused_exactly_names_what_writes_its_field() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let output = dir.join("swung.stl");
-    // (a cone turned about a line square to its own axis, which the kernel does not sweep yet: once
-    // it does, any other sweep it refuses stands here)
+    // (a cone turned past where it began, which the kernel does not sweep yet: once it does, any
+    // other sweep it refuses stands here)
     let source = dir.join("swung.sv");
     std::fs::write(&source,SWUNG_CONE).unwrap();
     let source = source.to_str().unwrap();
@@ -2291,7 +2291,7 @@ fn a_swept_object_is_pictured_from_its_exact_build() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// A cone carried a quarter turn about the vertical and kept only where a block it never reaches
+/// A cone carried past a whole turn about the vertical and kept only where a block it never reaches
 /// stands, beside another block.
 const NOWHERE: &str = "\
 unit mm
@@ -2328,7 +2328,7 @@ in std.top {
 tool := solid(std.solids.Revolution(half, about: mid))
 turn := frame
 turn turns(1) stem
-swept := solid({ p | some t in (0deg, 90deg): p in tool at(under: turn) t })
+swept := solid({ p | some t in (0deg, 400deg): p in tool at(under: turn) t })
 far := solid(std.solids.Prism(face(csq.loop), from: 0mm, to: 10mm))
 space := solid(swept)
 far common space
@@ -2513,6 +2513,12 @@ fn a_check_that_builds_no_solid_says_so() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// A rod of radius 5 mm with its end's rim rounded by a ball of 7: no such round exists.
+const ROD: &str = "unit mm\nuse std\nuse std.solids\nuse std.rounds (round)\nin std.top {\n  o := point\n  \
+    fix((0, 0)) o\n  c := circle(center: o)\n  radius(5mm) c\n}\n\
+    rod := solid(std.solids.Prism(face(c), from: 0mm, to: 20mm))\npart := solid(rod)\n\
+    part.rod.near round(r: 7mm) part.rod.c\n";
+
 /// **A picture of a solid not built says so** (#762): a bracket whose round the lowering refuses
 /// (`refused_post(false)`) is drawn without it (#961) — the picture written, the run not failed —
 /// and said against the picture as not built, in the words an export refuses it with; so a quick
@@ -2538,6 +2544,17 @@ fn a_picture_of_a_solid_not_built_says_so() {
         assert!(std::fs::metadata(path).is_ok_and(|m| m.len() > 0), "{path} written");
     }
     assert!(stderr.contains(why), "{stderr}");
+    // but where its round cannot exist (a rod's end rounded wider than the rod), the two files end
+    // at once with that reason, none written, and no field meshed for them (#1731)
+    std::fs::write(&source, ROD).unwrap();
+    for path in [&glb, &stl] { std::fs::remove_file(path).unwrap(); }
+    let out = run(&[source.to_str().unwrap(), "--no-check", "--progress", "--solid", "part", "--gltf", &glb,
+                    "--solid", "part", "--stl-backend", "mesh", "--stl", &stl]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert_eq!(stderr.matches("solventc: `part` is not written: no such shape exists, not built: ").count(), 2, "{stderr}");
+    assert!(!stderr.contains("material field") && !stderr.contains("evaluated part"), "{stderr}");
+    for path in [&glb, &stl] { assert!(!std::path::Path::new(path).exists(), "{path} written"); }
     // built, nothing is said
     let block = "unit mm\nuse std\nuse std.solids (cut, common)\nuse std.rounds (shell)\nin std.front {\n\
         \x20 b0 := point\n  b1 := point\n  b2 := point\n  b3 := point\n\
@@ -3551,4 +3568,32 @@ fn two_step_files_are_compared() {
     assert_eq!(said(&["--diff",&old]).0,Some(64));
     assert_eq!(said(&["--diff",&old,&new,"--lint"]).0,Some(64));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// **No report names what only the program named** (#1723): a face refused in its own words is no
+/// missing `#a801` too, a part the document names nowhere is said by what it is, and a solid made
+/// for another, not built, by the solids that are named.
+#[test]
+fn a_report_names_nothing_the_document_does_not() {
+    let dir = std::env::temp_dir().join(format!("solventc-named-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, src, was, to, says) in [
+        ("tooth", include_str!("../../examples/solid_tooth.sv"), "N := 40", "N := 20",
+         "`u0`: comes to NaN"),
+        ("pyramid", include_str!("../../examples/lofts/pyramid.sv"), "over (0, 1)", "over (0, 2)",
+         "part unmet: an instance of `std.stations.Apex`"),
+        ("enclosure", include_str!("../../examples/shells/enclosure.sv"),
+         "fix((8, 0)) p0", "fix((4, 0)) p0",
+         "`walled[0]`: `enclosure`'s faces"),
+    ] {
+        assert!(src.contains(was), "{name}");
+        let path = dir.join(format!("{name}.sv"));
+        std::fs::write(&path, src.replacen(was, to, 1)).unwrap();
+        let out = run(&["--no-progress", path.to_str().unwrap()]);
+        let said = format!("{}{}", String::from_utf8_lossy(&out.stdout),
+                           String::from_utf8_lossy(&out.stderr));
+        assert!(said.contains(says), "{name}: {said}");
+        assert!(!said.contains("`#"), "{name}: {said}");
+    }
+    std::fs::remove_dir_all(&dir).ok();
 }

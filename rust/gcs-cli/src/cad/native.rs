@@ -91,6 +91,8 @@ impl Session {
     /// them (a shell's cavity, `solid::shelled`: a block less the body and its walls).
     fn solid(&self,node: &Node,shapes: &BTreeMap<i64,c_int>) -> Result<c_int,String> {
         Ok(match node {
+            Node::Body(body) if !body.taken_out.is_empty() => return Err("native CAD export does not take a file's rounds \
+                out of a body; the core's kernel does (`--kernel rust`)".into()),
             Node::Body(body) => {
                 let mut id = shapes[&body.stock];
                 // then what reads the faces the rest make, fills then cuts (the stratum)

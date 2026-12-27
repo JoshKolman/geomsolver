@@ -21,7 +21,7 @@ import { Kind, KINDS, Primitive, Sketch, fromWire, toWire } from './model.js';
 import type { SweepEnd, Way } from './model.js';
 import type { Row } from './outline.js';
 import type { Word, WordRequest } from './lexicon.js';
-import type { SolveResult } from './system.js';
+import { now, type SolveResult } from './system.js';
 import { core, lastError, takeBytes, takeJson, takeStr, withBuf, withJson, withStr } from './wasm.js';
 
 /** Where a statement sits in the program text, plus the line and column the core worked out, so
@@ -183,6 +183,9 @@ export class Document {
   /** The source.  Replaced in place only by `retext`, for an edit the core called `numeric`. */
   text: string;
   readonly sketch: Sketch;
+  /** How long it took to read, in seconds, any curve found by its energy found with it; none where
+   *  it was restored. */
+  readS = 0;
   readonly ok: boolean;
   diagnostics: Diagnostic[];
   map: SourceMap;
@@ -238,9 +241,12 @@ export class Document {
    *  back with the other twenty drawn and the diagnostics beside them, because a panel has to show
    *  the drawing *and* the error.  Whether to adopt it is the caller's, from `ok`. */
   static read(text: string): Document {
+    const t0 = now();
     const h = withStr(text, (p, n) => core().gcs_program_elaborate(p, n));
     if (!h) throw new Error(lastError() || 'could not read the program');
-    return new Document(h, text);
+    const doc = new Document(h, text);
+    doc.readS = now() - t0;
+    return doc;
   }
 
   /** Compile with the modules currently supplied, including the default solve if settled. */
@@ -287,6 +293,24 @@ export class Document {
     this.h = 0;
     this.sketch.dispose();
     this.byName.clear();
+  }
+
+  /** Every constraint as the text says it, by id: where its statement is, or where the figure
+   *  whose own row it is is written, and which of the rows from there it is.  What another reading of
+   *  the same text calls the same constraint, whose id there may be another. */
+  said(): Map<number, string> {
+    const written = this.map.constraints.map((c): [number, string] => [c.id, `${c.lo}:${c.hi}`]);
+    const own = this.sketch.constraints.filter((c) => c.intrinsic).flatMap((c): [number, string][] => {
+      const of = c.entities().map((e) => this.entryOf(e));
+      if (of.includes(undefined)) return [];
+      return [[c.id, of.map((e) => `${e!.kind} ${e!.lo}:${e!.hi}`).join(', ')]];
+    });
+    const rows = new Map<string, number>();
+    return new Map([...written, ...own].sort(([a], [b]) => a - b).map(([id, at]) => {
+      const n = rows.get(at) ?? 0;
+      rows.set(at, n + 1);
+      return [id, `${at}:${n}`];
+    }));
   }
 
   /** The entity a name in the source stands for, in *this* elaboration.  How a selection crosses

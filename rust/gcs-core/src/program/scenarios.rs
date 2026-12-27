@@ -494,7 +494,7 @@ pub(super) fn stated(sk: &Sketch, text: &str, want: Dim, what: &str, why: &str)
     // an unknown the document declared is read as one, to be refused as one
     let v = crate::flatten::value_read(text, &BTreeMap::new(), &sk.declared, sk.units)
         .map_err(|m| (Code::E103, format!("`{text}`: {m}")))?;
-    v.dim.require(want, what).map_err(|m| (Code::E103, format!("`{text}`: {m}")))?;
+    let v = v.taken(want, what).map_err(|m| (Code::E103, format!("`{text}`: {m}")))?;
     match v.number() {
         Some(x) if x.is_finite() => Ok(x),
         _ => Err((Code::E040, format!("`{text}` reads an unknown of the drawing, and {why}"))),

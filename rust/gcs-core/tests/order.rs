@@ -56,9 +56,8 @@ fn furnish(sk: &mut Sketch) {
     ps.solve(sk, 1e-9, true, Method::DogLeg);
 }
 
-/// A document with its constraint list permuted, and every placement key moved with the
-/// constraint it names.  Placements are stored *by position in that list* (`io::to_json`), so
-/// carrying them is the shuffle's own job — and the fact that it is is the first finding.
+/// A document with its constraint list permuted.  A callout's place rides in its constraint
+/// (`io::to_json`), so there is nothing beside the list to carry along.
 fn shuffle(doc: &Json, seed: u32) -> Json {
     let cs = doc.get("constraints").map(|c| c.arr()).unwrap_or(&[]);
     let n = cs.len();
@@ -68,23 +67,12 @@ fn shuffle(doc: &Json, seed: u32) -> Json {
         perm.swap(i, rng.int(i + 1));
     }
     let moved: Vec<Json> = perm.iter().map(|&i| cs[i].clone()).collect();
-    // `perm[new] = old`, and a placement is keyed by the old position
-    let mut places: Vec<(String, Json)> = Vec::new();
-    if let Some(Json::Obj(p)) = doc.get("placements") {
-        for (k, v) in p {
-            let old: usize = k.parse().expect("a placement key is a position");
-            let new = perm.iter().position(|&i| i == old).expect("every position is in the perm");
-            places.push((new.to_string(), v.clone()));
-        }
-    }
-    places.sort_by(|a, b| a.0.cmp(&b.0));
     let Json::Obj(fields) = doc else { panic!("a document is an object") };
     Json::Obj(
         fields
             .iter()
             .map(|(k, v)| match k.as_str() {
                 "constraints" => (k.clone(), Json::Arr(moved.clone())),
-                "placements" => (k.clone(), Json::Obj(places.clone())),
                 _ => (k.clone(), v.clone()),
             })
             .collect(),
@@ -340,9 +328,7 @@ fn a_shuffled_document_says_the_same_thing() {
 /// Solvent 0.2 §13.1 made normative and `io::to_json` now honours: the placement rides *in* its
 /// constraint.
 ///
-/// So the naive shuffle is performed exactly as before, and now nothing moves.  The old
-/// position-keyed table is still *read* (a document does not have to be re-saved to be readable),
-/// which is why the reordering is done on the new form and the old key is not reintroduced.
+/// So the naive shuffle is performed exactly as before, and now nothing moves.
 #[test]
 fn a_placement_no_longer_travels_by_position() {
     let mut checked = 0;
@@ -364,37 +350,19 @@ fn a_placement_no_longer_travels_by_position() {
     assert!(checked > 0, "no case carried a placement");
 }
 
-/// A document written before §13.1 still loads, placements and all.
+/// The table keyed by position is refused by name (#76), not passed over: the document would open
+/// with every callout back where the core puts it.
 #[test]
-fn a_placement_from_an_older_document_is_still_read() {
+fn a_table_of_placements_keyed_by_position_is_refused() {
     let (name, mut sk) = cases().into_iter().find(|(_, s)| !s.user_constraints().is_empty()).expect("a case");
     furnish(&mut sk);
-    assert!(!sk.placements.is_empty(), "{name}");
-    let want = statements(&sk);
-
-    // the 0.1 form: no `place` in any constraint, a `placements` table keyed by list position
     let mut doc = io::to_json(&sk);
-    let mut table: Vec<(String, Json)> = Vec::new();
+    let place = Json::Arr(vec![Json::Num(1.0), Json::Num(-2.0)]);
     if let Json::Obj(fields) = &mut doc {
-        for (k, v) in fields.iter_mut() {
-            if k != "constraints" {
-                continue;
-            }
-            if let Json::Arr(cs) = v {
-                for (i, c) in cs.iter_mut().enumerate() {
-                    if let Json::Obj(cf) = c {
-                        if let Some(pos) = cf.iter().position(|(k, _)| k == "place") {
-                            let (_, place) = cf.remove(pos);
-                            table.push((i.to_string(), place));
-                        }
-                    }
-                }
-            }
-        }
-        fields.push(("placements".to_string(), Json::Obj(table)));
+        fields.push(("placements".to_string(), Json::Obj(vec![("0".to_string(), place)])));
     }
-    let back = io::from_json(&doc).expect(name);
-    assert_eq!(statements(&back), want, "an older document lost its callouts");
+    let why = io::from_json(&doc).err().expect(name);
+    assert!(why.contains("`placements`") && why.contains("\"place\""), "{why}");
 }
 
 /// **The solve does not care.**  Same constraints in another order, same answer — so the
@@ -595,16 +563,10 @@ fn the_shuffle_itself_loses_nothing() {
     for seed in SEEDS {
         let s = shuffle(&doc, seed);
         assert_eq!(s.get("constraints").map(|c| c.arr().len()), Some(n));
-        assert_eq!(
-            s.get("placements").map(|p| match p {
-                Json::Obj(o) => o.len(),
-                _ => 0,
-            }),
-            doc.get("placements").map(|p| match p {
-                Json::Obj(o) => o.len(),
-                _ => 0,
-            }),
-        );
+        let places = |d: &Json| {
+            d.get("constraints").map(|c| c.arr().iter().filter(|c| c.get("place").is_some()).count())
+        };
+        assert_eq!(places(&s), places(&doc));
         assert_ne!(parse(&s.dump(None)).unwrap().dump(None), "", "it is still a document");
     }
 }

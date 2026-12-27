@@ -21,6 +21,7 @@
 //!
 //! `standing` asks the other question, an offset's: of the places a point stands square to, the one
 //! it stands nearest a given distance off, by the same halving.
+use crate::util::fmath::Det;
 use super::{net_settle,Stood,Uv,EMPTY,V};
 use crate::nurbs::{Net,NetIndex};
 use crate::util::space::{cross,distance,dot,norm,normalised,sub};
@@ -154,7 +155,7 @@ impl Reader {
             let g = |i: usize,j: usize| self.sum[i*(n+1)+j];
             let basis = |deg: usize,x: f64| -> Vec<f64> {
                 let c = binomials(deg);
-                (0..=deg).map(|i| c[i]*x.powi(i as i32)*(1.-x).powi((deg-i) as i32)).collect()
+                (0..=deg).map(|i| c[i]*x.dpowi(i as i32)*(1.-x).dpowi((deg-i) as i32)).collect()
             };
             let mean = |m: usize,n: usize,of: &dyn Fn(usize,usize) -> f64| -> f64 {
                 let bv = basis(n,x[1]);
@@ -223,7 +224,7 @@ fn raised(m: usize,by: usize,k: usize,of: impl Fn(usize) -> f64) -> f64 {
 /// `part` halved across the way its poles run longer, by de Casteljau's steps.
 fn halves(part: &Part,[du,dv]: [usize;2]) -> [Part;2] {
     let (q,w) = (&part.q,dv+1);
-    let apart = |a: Lift,b: Lift| (0..3).map(|c| (a[c]-b[c]).powi(2)).sum::<f64>();
+    let apart = |a: Lift,b: Lift| (0..3).map(|c| (a[c]-b[c]).dpowi(2)).sum::<f64>();
     let (mut longu,mut longv) = (0f64,0f64);
     for i in 0..=du { for j in 0..=dv {
         if i < du { longu = longu.max(apart(q[i*w+j],q[(i+1)*w+j])) }
@@ -361,7 +362,7 @@ fn squared(part: &Part,d: [usize;2],weighted: bool) -> Squared {
     let of = |c: usize| part.q.iter().map(|a| a[c]).collect::<Vec<f64>>();
     let [x,y,z] = [0,1,2].map(|c| { let a = of(c); times((&a,d),(&a,d)) });
     let off: Vec<f64> = x.iter().zip(&y).zip(&z).map(|((x,y),z)| x+y+z).collect();
-    let weight = if weighted { let w = of(3); times((&w,d),(&w,d)) } else { vec![part.q[0][3].powi(2);off.len()] };
+    let weight = if weighted { let w = of(3); times((&w,d),(&w,d)) } else { vec![part.q[0][3].dpowi(2);off.len()] };
     let most = off.iter().fold(0f64,|m,x| m.max(x.abs()));
     Squared {off,weight,twice:[2*d[0],2*d[1]],most}
 }

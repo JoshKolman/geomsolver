@@ -310,14 +310,7 @@ pub(super) fn in_space(
             }
             if kind == CKind::PointLineDistance { CKind::PointLine3 } else { CKind::LineLine3 }
         }
-        CKind::Angle => {
-            if chosen(3) {
-                return Err((Some("sense"), "`sense:` is which way an angle turns in a plane, and \
-                    two lines in space turn neither way: the angle is unsigned, unless it is read \
-                    about an axis, `angle(θ, about: a)`".to_string()));
-            }
-            CKind::Angle3
-        }
+        CKind::Angle => CKind::Angle3,
         // a set's row in one plane with no kind in space stays the plane's, for its derivative
         // to refuse (`Constraint::differentiable`)
         _ if one_plane => return Ok(None),

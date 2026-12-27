@@ -8,20 +8,20 @@ use gcs_core::program::Elaborated;
 /// A wall 96in long the seeds draw at 70in, and `body` beside it.
 fn wall(body: &str) -> String {
     format!("unit in\nuse std\nin std.front {{\n  a := point hint((0, 0))\n  \
-        a coincident std.origin\n  b := point hint((70, 9))\n  a level(up) b\n  \
-        a distance(96in, along: right) b\n  wall := line(a, b)\n{body}}}\n")
+        a coincident std.origin\n  b := point hint((70, 9))\n  a level(v) b\n  \
+        a distance(96in, along: u) b\n  wall := line(a, b)\n{body}}}\n")
 }
 
 /// A block of `head`, a point every 16in along the wall.
 fn studs(head: &str) -> String {
     wall(&format!("  {head} as i {{\n    c := point hint((16 * i, 1))\n    c coincident wall\n    \
-        a distance(16in * i, along: right) c\n  }}\n"))
+        a distance(16in * i, along: u) c\n  }}\n"))
 }
 
 /// `n` lines up the page from the wall's corner, `len` apart, each a count of `of`.
 fn rows(name: &str, of: &str) -> String {
     format!("  repeat ceil(length({of}) / 10in) as j {{\n    {name} := point hint((1, 10 * j))\n    \
-        a level(right) {name}\n    a distance(10in * j, along: up) {name}\n  }}\n")
+        a level(u) {name}\n    a distance(10in * j, along: v) {name}\n  }}\n")
 }
 
 /// How many copies of `name` the document made.
@@ -49,9 +49,9 @@ fn refused(src: &str) -> Vec<String> {
 fn courses_follow_a_slope() {
     let slope = |rise: &str| format!("unit in\nuse std\nrun := 144in\nrise := {rise}\n\
         in std.front {{\n  eave := point\n  eave coincident std.origin\n  \
-        foot := point hint((run, 0in))\n  eave distance(run, along: right) foot\n  \
-        foot level(up) eave\n  ridge := point hint((run, rise))\n  \
-        foot distance(rise, along: up) ridge\n  ridge level(right) foot\n  \
+        foot := point hint((run, 0in))\n  eave distance(run, along: u) foot\n  \
+        foot level(v) eave\n  ridge := point hint((run, rise))\n  \
+        foot distance(rise, along: v) ridge\n  ridge level(u) foot\n  \
         rafter := line(eave, ridge)\n  repeat ceil(length(rafter) / 7in) as i {{\n    \
         c := point hint((i * 6in, i * 3in))\n    c coincident rafter\n    \
         eave distance(i * 7in, along: rafter) c\n  }}\n}}\n");
@@ -81,7 +81,7 @@ fn a_whole_number_of_spacings_is_counted_whole() {
 fn a_counted_copy_is_named_outside() {
     let src = |k: u32| wall(&format!("{}  d := point hint((3, 3))\n  d coincident c[{k}]\n",
         "  repeat ceil(length(wall) / 16in) as i {\n    c := point hint((16 * i, 1))\n    \
-         c coincident wall\n    a distance(16in * i, along: right) c\n  }\n"));
+         c coincident wall\n    a distance(16in * i, along: u) c\n  }\n"));
     determined(&src(5));
     assert!(refused(&src(6)).iter().any(|m| m.contains("no such entity: `c[6]`")));
 }
@@ -91,22 +91,22 @@ fn a_counted_copy_is_named_outside() {
 #[test]
 fn counts_are_read_in_the_order_they_wait() {
     let studs = "  repeat ceil(length(wall) / 16in) as i {\n    c := point hint((16 * i, 1))\n    \
-        c coincident wall\n    a distance(16in * i, along: right) c\n  }\n";
+        c coincident wall\n    a distance(16in * i, along: u) c\n  }\n";
     // measuring a line between two copies, which the first pass has not
     let between = wall(&format!("{studs}  last := line(c[0], c[5])\n{}", rows("e", "last")));
     assert_eq!((copies(&between, "c"), copies(&between, "e")), (6, 8));
     // a length the second block's copies state, 50in where it is seeded
-    let stated = wall(&format!("  p := point hint((1, 50))\n  a level(right) p\n  \
+    let stated = wall(&format!("  p := point hint((1, 50))\n  a level(u) p\n  \
         top := line(a, p)\n{}  repeat ceil(length(wall) / 90in) as i {{\n    \
-        when i == 0 {{ a distance(80in, along: up) p }}\n  }}\n", rows("e", "top")));
+        when i == 0 {{ a distance(80in, along: v) p }}\n  }}\n", rows("e", "top")));
     assert_eq!(copies(&stated, "e"), 8);
 }
 
 /// **A count its own copies change is refused**, naming what it came to without them and with.
 #[test]
 fn a_count_that_depends_on_its_copies_is_refused() {
-    let src = wall("  p := point hint((1, 50))\n  a level(right) p\n  top := line(a, p)\n  \
-        repeat ceil(length(top) / 10in) as j { a distance(80in, along: up) p }\n");
+    let src = wall("  p := point hint((1, 50))\n  a level(u) p\n  top := line(a, p)\n  \
+        repeat ceil(length(top) / 10in) as j { a distance(80in, along: v) p }\n");
     let said = refused(&src);
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].starts_with("E107 `ceil(length(top) / 10in)` is 5 where the drawing solves \
@@ -118,7 +118,7 @@ fn a_count_that_depends_on_its_copies_is_refused() {
 fn a_ring_and_a_cycle_are_counted_too() {
     let ring = "unit mm\nuse std\nin std.front {\n  o := point\n  o coincident std.origin\n  \
         rim := radius(50mm) circle(center: o)\n  ring floor(length(rim) / 40mm) about o as i {\n    \
-        h := point hint((40, 0))\n    o distance(40mm) h\n    o level(right) h\n  }\n}\n";
+        h := point hint((40, 0))\n    o distance(40mm) h\n    o level(u) h\n  }\n}\n";
     assert_eq!(made(&read(ring), "h"), 7, "314mm round, 40mm apart");
     let cycle = wall("  cycle length(wall) / 32in as i {\n    k := point hint((i, i))\n  }\n");
     assert_eq!(made(&read(&cycle), "k"), 3);
@@ -132,7 +132,7 @@ fn a_measurement_reads_formals_and_the_scopes_around_it() {
     let src = format!("{}\ncomponent Studs(rail: line, pitch: Length) {{\n  in std.front {{\n    \
         claim length(rail) <= 96in\n    repeat 2 as n {{ claim length(rail) >= 96in }}\n    \
         repeat ceil(length(rail) / pitch) as i {{\n      c := point hint((16 * i, 1))\n      \
-        c coincident rail\n      rail.p1 distance(pitch * i, along: right) c\n    }}\n  }}\n}}\n\
+        c coincident rail\n      rail.p1 distance(pitch * i, along: u) c\n    }}\n  }}\n}}\n\
         s := Studs(rail: wall, pitch: 16in)\n", wall("  repeat 2 as n { claim length(wall) == 96in }\n"));
     let e = determined(&src);
     assert_eq!(made(&e, "c"), 6);
@@ -141,10 +141,10 @@ fn a_measurement_reads_formals_and_the_scopes_around_it() {
         .map(|j| (j.holds.unwrap(), j.reads[0].0.clone())).collect();
     let on = |name: &str| (true, format!("length({name})"));
     assert_eq!(said, [on("wall"), on("wall"), on("s.rail"), on("s.rail"), on("s.rail")]);
-    let walked = wall("  q := point hint((96, 40))\n  b level(right) q\n  \
-        b distance(32in, along: up) q\n  far := line(b, q)\n  repeat e in [wall, far] as k {\n    \
+    let walked = wall("  q := point hint((96, 40))\n  b level(u) q\n  \
+        b distance(32in, along: v) q\n  far := line(b, q)\n  repeat e in [wall, far] as k {\n    \
         repeat ceil(length(e) / 16in) as i {\n      g := point hint((1, i))\n      \
-        a level(right) g\n      a distance(1in * (i + 10 * k), along: up) g\n    }\n  }\n");
+        a level(u) g\n      a distance(1in * (i + 10 * k), along: v) g\n    }\n  }\n");
     assert_eq!(copies(&walked, "g"), 6 + 2);
 }
 
@@ -169,7 +169,7 @@ fn what_is_no_count_is_refused() {
 /// A point `brace` made in a `when COND` beside the wall.
 fn braced(cond: &str) -> String {
     wall(&format!("  when {cond} {{\n    brace := point hint((40, 30))\n    \
-        a level(right) brace\n    a distance(30in, along: up) brace\n  }}\n"))
+        a level(u) brace\n    a distance(30in, along: v) brace\n  }}\n"))
 }
 
 /// **A `when` may measure the drawing too**: decided where it solves and not where it is seeded,
@@ -195,8 +195,8 @@ fn a_when_is_decided_where_the_drawing_solves() {
 /// name is said at the block, once.
 #[test]
 fn a_when_its_own_block_turns_is_refused() {
-    let src = wall("  p := point hint((1, 50))\n  a level(right) p\n  top := line(a, p)\n  \
-        when length(top) < 60in { a distance(80in, along: up) p }\n");
+    let src = wall("  p := point hint((1, 50))\n  a level(u) p\n  top := line(a, p)\n  \
+        when length(top) < 60in { a distance(80in, along: v) p }\n");
     let said = refused(&src);
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].starts_with("E107 `length(top) < 60in` holds where the drawing solves without \
@@ -217,6 +217,6 @@ fn a_when_its_own_block_turns_is_refused() {
 fn a_when_and_a_count_stand_in_each_other() {
     let src = wall("  when length(wall) > 80in {\n    repeat ceil(length(wall) / 16in) as i {\n      \
         when length(wall) - 16in * i > 40in {\n        g := point hint((1, i))\n        \
-        a level(right) g\n        a distance(1in * i, along: up) g\n      }\n    }\n  }\n");
+        a level(u) g\n        a distance(1in * i, along: v) g\n      }\n    }\n  }\n");
     assert_eq!(copies(&src, "g"), 4, "at 96, 80, 64 and 48in left");
 }

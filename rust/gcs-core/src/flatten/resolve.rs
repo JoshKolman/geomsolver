@@ -1195,7 +1195,7 @@ fn rewrite_decl(
 }
 
 /// **A direction word that is also the name of a direction where it is written** (E040, #1580):
-/// `level(up)`, `along: u` read as the word, though a line or an axis the statement could name is
+/// `level(v)`, `along: u` read as the word, though a line or an axis the statement could name is
 /// called so.  Asked in the scope of the text that says it: a component's own line or axis, a
 /// formal typed one among them, is refused in its body as a file's is in the file ([0.365]), and a
 /// line of the file is nothing to the body of a component or a word it uses.  Nor are the rows of
@@ -1255,6 +1255,11 @@ fn rewrite_relation(
             }
         }
     }
+    // `level(up)` where nothing is called `up`: a direction word retired, which the elaborator
+    // says, with what to write, as it does at `along:`
+    let retired = |r: &Ref| r.path.is_empty() && look.find(r, sc).is_none()
+        && crate::constraints::retired_word(&r.root.text).is_some();
+    let level = rel.form.written().is_some_and(|w| w.word.text == "level");
     // a set's derivative row: its point and the line it is taken along (§6.21)
     if let Some(a) = rel.along.as_mut() {
         fix(&mut a.point, bad);
@@ -1271,8 +1276,9 @@ fn rewrite_relation(
         }
     }
     for a in rel.form.canonical_args_mut().iter_mut().flatten() {
-        if let crate::syntax::Arg::Ref(r) = a {
-            fix(r, bad);
+        match a {
+            crate::syntax::Arg::Ref(r) if !(level && retired(r)) => fix(r, bad),
+            _ => {}
         }
     }
     // Written operators keep their operands outside the registry argument slots.
@@ -1282,7 +1288,7 @@ fn rewrite_relation(
         }
         let word = w.word.text.clone();
         for a in w.args.iter_mut() {
-            if directed(a, &word, |r| fix(r, bad)) {
+            if directed(a, &word, |r| if !retired(r) { fix(r, bad) }) {
                 continue;
             }
             match a {
@@ -1310,7 +1316,7 @@ fn directed(a: &mut crate::syntax::OpArg, word: &str, name: impl FnOnce(&mut Ref
     use crate::syntax::{Arg, OpArg};
     let level = word == "level";
     match a {
-        // `level(up)`: the word names nothing to rescope
+        // `level(v)`: the word names nothing to rescope
         OpArg::Ent(r) if level && r.direction_word().is_some() => {}
         // a thing whose name reads as the word stands under its slot's own, where none is read
         OpArg::Ent(r) if level => {

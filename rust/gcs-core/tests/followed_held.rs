@@ -88,7 +88,7 @@ fn the_march_holds_the_relation_at_every_station() {
 fn swung(extra: &str) -> String {
     format!("unit mm\nuse std\nparam t: Angle over (0deg, 360deg)\nparam g: Length hint(38)\n\
         in std.front {{\n  a := point\n  d := point hint((38, 0))\n  b := point hint((10, 0))\n  \
-        c := point hint((40, 25))\n  fix((0, 0)) a\n  a level(up) d\n  a distance(g) d\n  \
+        c := point hint((40, 25))\n  fix((0, 0)) a\n  a level(v) d\n  a distance(g) d\n  \
         a distance(10) b\n  b distance(35) c\n  c distance(25) d\n  ground := line(a, d)\n  \
         crank := line(a, b)\n  ground angle(t) crank\n}}\npath := trace(c over t)\n\
         in std.front {{\n  y := point hint((35, 24))\n  y coincident(t == 90deg) path\n  \

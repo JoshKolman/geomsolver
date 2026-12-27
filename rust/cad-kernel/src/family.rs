@@ -1435,7 +1435,9 @@ impl Sheet {
             }
         }
         let [a,b] = self.span();
-        let size = distance(self.d1([0.,a]).0,self.d1([1.,b]).0)+distance(self.d1([0.,b]).0,self.d1([1.,a]).0);
+        // (a ring that runs round both ways has its four corners at one point: its own size)
+        let size = if self.ring && self.closed { self.size() } else {
+            distance(self.d1([0.,a]).0,self.d1([1.,b]).0)+distance(self.d1([0.,b]).0,self.d1([1.,a]).0) };
         f.min(size.max(f64::MIN_POSITIVE))
     }
     pub(crate) fn moved(&self,m: &Rigid) -> Sheet {

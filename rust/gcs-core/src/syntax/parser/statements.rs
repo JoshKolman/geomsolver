@@ -195,10 +195,6 @@ impl<'a> P<'a> {
             // points that are symmetric, since the predicate is about the *triangle* and not
             // about a pair with a decoration.  Spec §9.6 keeps the call for exactly that reason.
             "branch" => self.branch(),
-            "ellipse" | "port" => {
-                self.retired(&w);
-                None
-            }
             // 0.15's `frame f(origin: o, toward: q)` (#47 folded it into `plane`); a frame is
             // declared bare again, by definition (#383)
             "frame" if matches!(self.t.get(self.i + 1).map(|(t, _)| t), Some(Tok::Ident(_))) => {
@@ -331,32 +327,6 @@ impl<'a> P<'a> {
             return None;
         }
         Some(StmtKind::Branch(Branch { key, value: v }))
-    }
-
-    /// A statement word the language retired, refused saying what to write now.
-    fn retired(&mut self, w: &str) {
-        match w {
-            "ellipse" => {
-                // a library component now (bmander/geomsolver#47, item 4): a computed point on
-                // a datum, traced as a curve, whose contacts are the curve's
-                self.fail(
-                    "`ellipse` is a library component now: `use std`, then `e := \
-                     trace(Ellipse(c, a: …, b: …, tilt: 0deg).p over u in (0deg, 360deg))` \
-                     about a centre `c` — `p coincident e`, `e tangent l` and `e curvature k` are \
-                     the curve's contacts",
-                );
-            }
-            "port" => {
-                // retired (bmander/geomsolver#47): everything an instance makes is reached by
-                // its dotted name, so a port was a second name for a thing that had one
-                self.fail(
-                    "`port` is retired: an instance's entities are reached by dotted name \
-                     (`inst.p`), so declare the point (`p := point hint(…)`), compute it \
-                     (`p := point(x: …, y: …)`) or name the aliased entity itself",
-                );
-            }
-            _ => {}
-        }
     }
 
     /// Whether a claim's statement from token `j` on compares numbers (#596): it opens with a
@@ -1468,9 +1438,12 @@ impl<'a> P<'a> {
             return self.definition(name, next_id, out);
         }
         // some points of sets ([0.212]), as `syntax::notation` lowered them
+        // — and the same of a drawn curve's points, stated or claimed (#74, #1669)
+        let along = |k: usize| matches!(self.word_at(k), Some("some" | "every"))
+            && self.word_at(k + 2) == Some("along");
         if (self.peek_word("some")
-            && matches!(self.word_at(self.i + 2), Some("inside" | "coincident" | "along")))
-            || (self.peek_word("every") && self.word_at(self.i + 2) == Some("along")) {
+            && matches!(self.word_at(self.i + 2), Some("inside" | "coincident")))
+            || along(self.i) || (self.peek_word("claim") && along(self.i + 1)) {
             return self.points(next_id, out);
         }
         if self.inline_set_ahead() {
@@ -2229,6 +2202,7 @@ impl<'a> P<'a> {
     /// (`OpArg::Some`) so the quantifier is printed back and the flattener reads each as a point
     /// the set's own point is read with.  A set or a call written in place is hoisted as anywhere.
     fn points(&mut self, next_id: &mut u32, out: &mut Vec<Stmt>) -> Option<()> {
+        let claimed = self.eat_word("claim");
         let every = self.peek_word("every");
         self.i += 1; // `some`, `every`
         let mut by = crate::syntax::Binds::Set;
@@ -2323,6 +2297,9 @@ impl<'a> P<'a> {
         }
         let host = body.last_mut()?;
         let host_at = host.span;
+        if let (true, StmtKind::Relation(r)) = (claimed, &mut host.kind) {
+            r.claim = true;
+        }
         let Some(w) = (match &mut host.kind {
             StmtKind::Relation(r) => r.form.written_mut(),
             _ => None,

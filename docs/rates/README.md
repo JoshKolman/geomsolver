@@ -66,7 +66,7 @@ rate(q over s) parallel O                        // in space, parallel to a plan
 rate(p over u) angle(90deg) nl                   // directed, in a view: nl is the inward normal
 rate(x over phi) perpendicular rate(x over sigma)   // two rates of a body over two formals
 rate(x over phi, relative_to: pinion) perpendicular nl   // x's rate as the pinion's turn sees it
-initially { o distance(a, along: up) p }         // holds at the home alone
+initially { o distance(a, along: v) p }          // holds at the home alone
 Front(c, a: 40mm, b: 25mm).p over (d in (0mm, 15mm), u in (0deg, 360deg))   // the first is marched
 ```
 

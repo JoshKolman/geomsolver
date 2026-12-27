@@ -565,6 +565,19 @@ pub unsafe extern "C" fn gcs_curve_polyline(
     })
 }
 
+/// Give a curve the chords another core found for it at this very pose (`take_curve_polyline`), `n`
+/// points of two numbers each: 0, or −1 where there is no such curve.
+#[no_mangle]
+pub unsafe extern "C" fn gcs_curve_take_polyline(h: *mut Sketch, idx: i32, pts: *const f64, n: i32) -> i32 {
+    guard(-1, move || {
+        let s = sk(h);
+        let Some(i) = index(idx).filter(|&i| i < s.curves.len()) else { return -1 };
+        let pts = if n > 0 { std::slice::from_raw_parts(pts, 2 * n as usize) } else { &[] };
+        s.take_curve_polyline(i, pts.chunks_exact(2).map(|p| (p[0], p[1])).collect());
+        0
+    })
+}
+
 /// A sketch as a program — the lift, and the whole of the migration: every document ever saved
 /// becomes text through this.
 #[no_mangle]

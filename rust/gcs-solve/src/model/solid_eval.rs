@@ -235,6 +235,23 @@ impl Sketch {
         crate::solid::EvaluatedSolid::field_ahead(self, i)
     }
 
+    /// **Solid `i` evaluated for a file of it** (a glTF, a faceted STL): `evaluated_solid`, refused
+    /// before its field is meshed where its round is refused as one that cannot exist
+    /// (`Unbuilt::impossible`), since what the field would draw is no shape there is, and nothing in
+    /// such a file says that it is not the part's (#1731).  A round only not finished is written from
+    /// the field, and said (#762).
+    pub fn evaluated_for_file(&self, i: usize, policy: crate::solid::ApproximationPolicy)
+        -> Result<std::rc::Rc<crate::solid::EvaluatedSolid>, String> {
+        let refused = |u: &crate::solid::Unbuilt| u.impossible.then(|| crate::vocab::public_words(&format!(
+            "`{}` is not written: no such shape exists, {u}", self.solid_name(i))));
+        if let Some(why) = self.field_meshed_ahead(i).as_ref().and_then(refused) {
+            return Err(why);
+        }
+        let solid = self.evaluated_solid(i, policy)?;
+        // (one a host supplied the surface of is not asked ahead)
+        match solid.unbuilt().and_then(refused) { Some(why) => Err(why), None => Ok(solid) }
+    }
+
     /// **Solid `i` evaluated as its own**, from the entities it reads, its binding unread: what a
     /// binding's representative is, and what is placed where a solid is its binding's (#566).
     fn own_solid(&self, i: usize, policy: crate::solid::ApproximationPolicy)
