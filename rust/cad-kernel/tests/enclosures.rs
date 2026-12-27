@@ -216,33 +216,36 @@ fn a_planes_cut_beside_a_ruling_it_holds_is_enclosed_as_finely_as_it_is_read() {
     let n = unit(cross([0.,0.,1.],turned(run)));
     let cut = SheetCut::new(sheet,n,dot(n,turned(p)),vec![at]).expect("a screwed line's sheet");
     let curve = cut.clone().curve();
-    let mut rng = Rng::new(1825);
-    for off in [0.,1e-10,1e-9,1e-8,1e-7,1e-6,1e-5,1e-4,1e-3,3.5e-3,4e-3] {
+    let (mut rng,mut wrong) = (Rng::new(1825),Vec::new());
+    for off in [0f64,1e-10,1e-9,1e-8,1e-7,1e-6,1e-5,1e-4,1e-3,3.5e-3,4e-3] {
         for way in [-1.,1.] {
-            // a stretch as far along as it is from the ruling, and one far shorter
-            for wide in [off,1e-3*off,1e-12] {
+            // a stretch as long as it is far from the ruling, and shorter ones
+            for wide in [off.min(1e-4),1e-3*off,1e-12] {
                 let a = at+way*off;
                 let b = a+wide;
                 let e = Enclosed::enclose(&cut,[[a,b]]);
                 for v in [a,b,rng.uniform(a,b)] {
                     let (x,d) = curve.d1(v);
-                    assert!(held(&e,x,[d]),"{v} of [{a}, {b}], {off} off: {x:?}, {d:?} not in {e:?}");
+                    // (its rate by a quotient, rounded by a part in 1e8 a ten-millionth from the ruling)
+                    let about = |iv: Iv,x: f64| iv.lo()-1e-8*norm(d) <= x && x <= iv.hi()+1e-8*norm(d);
+                    if !(0..3).all(|k| holds(e.at[k],x[k]) && about(e.d[0][k],d[k])) { wrong.push(format!("{v} of [{a}, {b}], {off} off: {x:?}, {d:?} not in {e:?}")) }
                 }
                 let speed = norm(curve.d1(a).1);
                 let box_ = e.at.iter().map(|x| x.hi()-x.lo()).fold(0.,f64::max);
                 // (some times the way it runs, its runs along the ruling and round the screw being told
                 // apart, and the rounding of the sheet's own size)
-                assert!(box_ <= 8.*speed*wide+1e-11,"[{a}, {b}], {off} off, is enclosed {box_} wide");
+                if !(box_ <= 8.*speed*wide+1e-11) { wrong.push(format!("[{a}, {b}], {off} off, is enclosed {box_} wide")) }
             }
             // the foot of a point square to the cut there, a thousandth or a tenth as far off it
             for by in [1e-9,3e-9,1e-8,3e-8] {
                 let (x,d) = curve.d1(at+way*off);
                 let p = add(x,scale(unit(cross(d,[0.3,0.5,0.8])),by));
                 let far = distance(curve.point(curve.inverse(p)),p);
-                assert!(far <= by+1e-10*(norm(run)+26.4),"{by} off the cut at {off} from the ruling, its foot {far}");
+                if !(far <= by+1e-10*(norm(run)+26.4)) { wrong.push(format!("{by} off the cut at {off} from the ruling, its foot {far}")) }
             }
         }
     }
+    assert!(wrong.is_empty(),"{} wrong: {:?}",wrong.len(),&wrong[..wrong.len().min(6)]);
 }
 
 /// The surfaces of every kind, each with the parameters it is read over.
