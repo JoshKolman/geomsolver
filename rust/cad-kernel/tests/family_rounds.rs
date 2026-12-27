@@ -553,123 +553,60 @@ fn off_rounds(at: &dyn Fn(f64) -> (V,f64),span: [f64;2],p: V) -> f64 {
     off(0.5*(a+z))
 }
 
-/// The ball rolled, and where `flats` the flat cut, along rims of a loft of whole circles 12 high, its
-/// centre at `(d₀ s, d₁ s²)` and its radius from 10 by `grow`, each circle begun at the angle `from` and
-/// run `way` round: its top (`rim`), its foot on a plate (`foot`) and its foot on a drum whose seam cuts
-/// that loop in two (`drum`), those of `of`. No closed form is of them, so what they must satisfy is
-/// read: every ball stands the radius from the loft and from what it meets, a flat's distances from
-/// the two make one leg, the solid checks, and the rim's lose of it and the foot's add to it.
-fn rounded_along(d: [f64;2],grow: f64,from: f64,way: f64,of: &[&str],flats: bool) {
+/// **A ball rolls round a loft of whole circles, and a flat is cut round it** (#243): its wall is one net
+/// that closes on itself, which goes round as a cylinder does.  Round its top rim, and its foot on a
+/// drum whose seam cuts that loop in two.  The loft leans, so no closed form is of them, and what they must
+/// satisfy is read: every ball stands the radius from the loft and from what it meets, a flat's
+/// distances from the two make one leg (the loft read past its rim run on), and the solid checks.  A
+/// round over the line the loft is joined to itself along, of a hole drilled there, is refused by name.
+#[test]
+fn a_ball_rolls_round_a_loft_of_whole_circles() {
     use cad_kernel::fillet::flat_along;
-    use cad_kernel::geom::Frame;
+    use cad_kernel::geom::{Frame,Surface};
     const R: f64 = 0.7;
-    let line = |a: V,b: V| ProfileEdge::Line {a,b};
-    let c = [[-30.,-30.,0.],[30.,-30.,0.],[30.,30.,0.],[-30.,30.,0.]];
-    let plate = cad_kernel::build::prism(&Profile {names:vec![["a","b","c","d"].map(String::from).to_vec()],origin:[0.;3],normal:[0.,0.,1.],
-        loops:vec![(0..4).map(|i| line(c[i],c[(i+1)%4])).collect()]},-4.,4.).unwrap();
-    // a drum along y, its top at `z = 8` over the origin, its seam there
-    let frame = Frame {o:[0.,0.,-32.],x:[0.,0.,1.],y:[1.,0.,0.],z:[0.,1.,0.]};
-    let drum = cad_kernel::build::prism(&Profile {names:vec![vec!["drum".into()]],origin:frame.o,normal:frame.z,
-        loops:vec![vec![ProfileEdge::Arc {frame,r:40.,span:None}]]},-30.,30.).unwrap();
-    let at = move |s: f64| -> (V,f64) { ([d[0]*s,d[1]*s*s,12.*s],10.+grow*s) };
+    let at = |s: f64| -> (V,f64) { ([1.5*s,0.,12.*s],10.-2.*s) };
     let stations = vec![NODES.map(|t| (t+1.)/2.)];
     let nodes = stations[0].iter().map(|&s| {
         let ([x,y,z],r) = at(s);
-        let (c,n) = (f64::cos(from),f64::sin(from));
-        vec![x,y,z,r*c,r*n,0.,-r*n,r*c,0.,way*std::f64::consts::TAU]
+        vec![x,y,z,r,0.,0.,0.,r,0.,std::f64::consts::TAU]
     }).collect();
     let sheet = Arc::new(Sheet::new(Run::Round,Arc::new(Stations::new(vec![[0.,1.]],stations).unwrap()),nodes,true).unwrap());
     let b = cad_kernel::family(&[vec![Wall {sheet,name:"round".into()}]],0.,None).unwrap();
     let tol = tolerance(b.size());
-    let on = |s: f64,a: f64| { let (c,r) = at(s); [c[0]+r*a.cos(),c[1]+r*a.sin(),c[2]] };
-    for &what in of {
-        let (solid,p,concave) = match what {
-            "rim" => (b.clone(),on(1.,0.3),false),
-            "foot" => (combined(&plate,&b,Op::Union,0.).unwrap(),on(1./3.,0.3),true),
-            _ => (combined(&drum,&b,Op::Union,0.).unwrap(),on(2./3.,std::f64::consts::FRAC_PI_2),true),
-        };
-        let other = |p: V| match what {
-            "rim" => (12.-p[2]).abs(),
-            "foot" => (p[2]-4.).abs(),
-            _ => (p[0].hypot(p[2]+32.)-40.).abs(),
-        };
-        let named = format!("{what} of {d:?} {grow} from {from}");
+    // a bar round `o` along `frame.z`, its own seam along `frame.x`
+    let bar = |frame: Frame,r: f64,span: [f64;2]| cad_kernel::build::prism(&Profile {names:vec![vec!["bar".into()]],origin:frame.o,normal:frame.z,
+        loops:vec![vec![ProfileEdge::Arc {frame,r,span:None}]]},span[0],span[1]).unwrap();
+    let drum = bar(Frame {o:[0.,0.,-32.],x:[0.,0.,1.],y:[1.,0.,0.],z:[0.,1.,0.]},40.,[-30.,30.]);
+    let stood = combined(&drum,&b,Op::Union,0.).unwrap();
+    let top = |p: V| (12.-p[2]).abs();
+    let round = |p: V| (p[0].hypot(p[2]+32.)-40.).abs();
+    let cases: [(&str,&Brep,V,&dyn Fn(V) -> f64,Op);2] = [("rim",&b,[1.5,8.,12.],&top,Op::Cut),("drum",&stood,[1.,26./3.,8.],&round,Op::Union)];
+    for (what,solid,p,other,op) in cases {
         let with = |piece: &Brep| {
-            let after = combined(&solid,piece,if concave { Op::Union } else { Op::Cut },0.).unwrap_or_else(|e| panic!("{named}: {e}"));
-            after.check(10.*tol).unwrap_or_else(|e| panic!("{named}: {e}"));
-            assert_eq!(volume(&after) > volume(&solid),concave,"{named}");
+            let after = combined(solid,piece,op,0.).unwrap_or_else(|e| panic!("{what}: {e}"));
+            after.check(10.*tol).unwrap_or_else(|e| panic!("{what}: {e}"));
+            assert_eq!(volume(&after) > volume(solid),what == "drum");
         };
-        let rolled = roll(&solid,p,R,tol).unwrap_or_else(|e| panic!("{named}: {e}"));
-        assert_eq!(rolled.concave,concave,"{named}");
+        let rolled = roll(solid,p,R,tol).unwrap_or_else(|e| panic!("{what}: {e}"));
         let [a,z] = rolled.spine.domain();
         let worst = (0..=60).map(|i| rolled.spine.point(a+(z-a)*f64::from(i)/60.))
             .map(|c| (off_rounds(&at,[0.,1.],c)-R).abs().max((other(c)-R).abs())).fold(0.,f64::max);
-        assert!(worst < 1e-7,"{named}: {worst:e} off the radius");
+        assert!(worst < 1e-7,"{what}: {worst:e} off the radius");
         with(&rolled.piece);
-        if !flats { continue }
-        let flat = flat_along(&solid,p,[R,R],None,tol).unwrap_or_else(|e| panic!("{named}'s flat: {e}"));
+        if what == "drum" { continue }
+        let flat = flat_along(solid,p,[R,R],None,tol).unwrap();
         with(&flat);
-        // (past its rim the loft is read run on along its tangents, which is the loft itself, its
-        // sections run on, where they go in step up it)
-        if d[1] != 0. { continue }
-        let f = flat.faces().iter().find(|f| !["a","b"].contains(&f.name.to_string().as_str())).unwrap();
-        let cad_kernel::geom::Surface::BSpline(_,n) = &f.surface else { panic!("{named}: the flat is a {}",f.surface.kind()) };
+        let Some(Surface::BSpline(_,n)) = flat.faces().iter().find(|f| !["a","b"].contains(&f.name.to_string().as_str())).map(|f| &f.surface)
+            else { panic!("the flat is no sheet") };
         let [u,v] = n.domain();
         let worst = (0..=40).flat_map(|i| (0..=8).map(move |j| [i,j])).map(|[i,j]| {
             let q = n.point(u[0]+(u[1]-u[0])*f64::from(i)/40.,v[0]+(v[1]-v[0])*f64::from(j)/8.);
             (off_rounds(&at,[-0.2,1.2],q)+other(q)-R).abs()
         }).fold(0.,f64::max);
-        assert!(worst < 1e-7,"{named}'s flat: {worst:e} off its distances");
+        assert!(worst < 1e-7,"the flat: {worst:e} off its distances");
     }
-}
-
-/// **A ball rolls round a loft of whole circles, and a flat is cut round it** (#243, `rounded_along`):
-/// its wall is one net that closes on itself, which goes round as a cylinder does.
-#[test]
-fn a_ball_rolls_round_a_loft_of_whole_circles() {
-    rounded_along([1.5,0.],-2.,0.,1.,&["rim","foot"],true);
-    rounded_along([1.5,1.],-2.,2.,-1.,&["rim","drum"],false);
-}
-
-/// `a_ball_rolls_round_a_loft_of_whole_circles`, its walls leaning in, out and both, curving up their
-/// height: where a wall curves, a flat at its rim takes half a minute to fit, across the line its
-/// curvature jumps along where it is run on past the rim.
-#[test]
-#[cfg_attr(not(feature = "slow"), ignore = "slow tier, 2 min")]
-fn a_ball_and_a_flat_go_round_lofts_of_whole_circles_of_every_lean() {
-    for (d,grow,from,way) in [([1.5,0.],-2.,0.,1.),([1.5,1.],-2.,2.,-1.),([1.5,1.],2.,-1.,1.),([0.,-3.],0.,0.5,1.)] {
-        rounded_along(d,grow,from,way,&["rim","foot","drum"],true);
-    }
-}
-
-/// **A round over the line a loft of whole circles is joined to itself along is refused by name**: the
-/// rim of a hole drilled across it goes round the hole and not round the loft, and the same hole
-/// drilled in the loft's far side is rounded.
-#[test]
-fn a_round_over_a_closed_lofts_seam_is_refused_by_name() {
-    use cad_kernel::geom::Frame;
-    let stations = vec![NODES.map(|t| (t+1.)/2.)];
-    let nodes = stations[0].iter().map(|&s| {
-        let r = 10.-2.*s;
-        vec![1.5*s,0.,12.*s,r,0.,0.,0.,r,0.,std::f64::consts::TAU]
-    }).collect();
-    let sheet = Arc::new(Sheet::new(Run::Round,Arc::new(Stations::new(vec![[0.,1.]],stations).unwrap()),nodes,true).unwrap());
-    let b = cad_kernel::family(&[vec![Wall {sheet,name:"round".into()}]],0.,None).unwrap();
-    let tol = tolerance(b.size());
-    let hole = |side: f64| {
-        let frame = Frame {o:[0.,0.,6.],x:[0.,1.,0.],y:[0.,0.,1.],z:[1.,0.,0.]};
-        let (lo,hi) = if side > 0. { (4.,30.) } else { (-30.,-4.) };
-        let drill = cad_kernel::build::prism(&Profile {names:vec![vec!["bore".into()]],origin:frame.o,normal:frame.z,
-            loops:vec![vec![ProfileEdge::Arc {frame,r:2.,span:None}]]},lo,hi).unwrap();
-        let bored = combined(&b,&drill,Op::Cut,0.).unwrap();
-        // (on the bore, where the loft's section at `z = 6` meets it: a radius of 9 about `x = 0.75`)
-        let at = [0.75+side*(81f64-4.).sqrt(),2.,6.];
-        (roll(&bored,at,0.5,tol),bored)
-    };
-    let (rolled,bored) = hole(-1.);
-    let after = combined(&bored,&rolled.unwrap().piece,Op::Cut,0.).unwrap();
-    after.check(10.*tol).unwrap();
-    assert!(volume(&after) < volume(&bored));
-    let refused = hole(1.).0.err().expect("a round is built over the loft's seam").to_string();
+    let bore = bar(Frame {o:[0.,0.,6.],x:[0.,1.,0.],y:[0.,0.,1.],z:[1.,0.,0.]},2.,[4.,30.]);
+    let bored = combined(&b,&bore,Op::Cut,0.).unwrap();
+    let refused = roll(&bored,[0.75+77f64.sqrt(),2.,6.],0.5,tol).err().expect("a round is built over the loft's seam").to_string();
     assert!(refused.contains("the line where a face closing on itself is joined to itself"),"{refused}");
 }

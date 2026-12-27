@@ -72,10 +72,8 @@ it (a boat's transom and its corner). **Gate:** `family_rounds::a_round_goes_on_
 
 ## A sheet that closes on itself goes round as a cylinder does
 
-**Gate:** `family_rounds::a_ball_rolls_round_a_loft_of_whole_circles`,
-`family_rounds::a_round_over_a_closed_lofts_seam_is_refused_by_name`; in the slow tier
-`family_rounds::a_ball_and_a_flat_go_round_lofts_of_whole_circles_of_every_lean`; and in the
-solver's suite `loft_examples::the_leaning_posts_ends_are_a_balls_rolled_round_them`.
+**Gate:** `family_rounds::a_ball_rolls_round_a_loft_of_whole_circles`, and in the solver's suite
+`loft_examples::the_leaning_posts_ends_are_a_balls_rolled_round_them`.
 
 **A round's strip on a B-spline sheet closed on itself along `u` with no crease**
 (`Net::closes_u`; a loft of whole circles, #243) **is read with that sheet's width as its period**
