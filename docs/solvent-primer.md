@@ -3322,12 +3322,11 @@ gusset := std.sheet.Gusset(one.body, one, at: mid, depth: 8mm, width: 8mm,
 - **A gusset** goes across the inside of the bend `one`, at the point `at` of its fold. `depth` is from
   the sharp corner the two inside faces would meet in, square to the sloping face, and `width` is that
   face's. `side: 10deg` leans its sides out. `punch` is the radius inside its long edges, and `die` the
-  one at its foot, at most 0.8 of the bend's `r`: a limit of what is built, not of sheet metal.
+  one at its foot, at most 0.95 of the bend's `r`: a limit of what is built, not of sheet metal.
 - **What is refused** is a claim that fails: sheet that does not reach all round the rib
   (`volume(…) missing`, `volume(…) off_sheet`), and numbers that cannot be pressed.
-- **Not built yet:** a bead that turns, crosses another or runs through a bend; and some gussets
-  whose sides lean, across a bend past 90° with a large `r`, refused by name (E080). A gusset's hole in the
-  back is left with a sharp rim.
+- **Not built yet:** a bead that turns, crosses another or runs through a bend. A gusset's
+  hole in the back is left with a sharp rim.
 
 `rust/examples/sheet/` has a bracket, a hook that curls under itself, a step and a hem, a tongue between reliefs, and a half plate
 with a flange, an ear and a tab in a window, mirrored: `tab.body mirrored(side)`; and a bead and a
