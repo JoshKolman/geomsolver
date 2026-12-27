@@ -311,6 +311,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   side of it, a mirrored part in its plane of symmetry: the seam is the cut's
   line there, and edges ending off a vertex on the cut meet it at the vertex.
   They were refused.
+- An edge where an offset spline sheet meets another surface stays on both
+  where it crosses a knot of the sheet: it was left up to a thousand
+  tolerances off (1.1e-5 mm at a tolerance of 1e-8), and said nothing of it.
 
 ## [0.44.0] - 2026-12-26
 

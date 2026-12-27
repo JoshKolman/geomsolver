@@ -130,7 +130,8 @@ from it, one branch gave up its end to that seed, and the cells either side were
 
 ## A trace one smooth cubic is left off is fitted piece by piece between its surfaces' curvature seams
 
-**Gate:** `brep::a_trace_across_a_curvature_jump_is_fitted_in_pieces`.
+**Gate:** `brep::a_trace_across_a_curvature_jump_is_fitted_in_pieces`,
+`brep::an_offset_sheets_trace_is_fitted_either_side_of_a_simple_knot`.
 
 **A trace one smooth cubic is left off is fitted piece by piece between the lines it crosses where
 either surface's curvature jumps** (`ssi::fitted`, `Surface::curvature_seams`): a net's knots, or a
@@ -139,6 +140,12 @@ there, which no cubic of two continuous derivatives follows but by halving witho
 join at the crossing's own point, a knot of the degree's multiplicity. Of the two, the fit with fewer
 gaps off the surfaces is the curve. A well's transom of splines and lines met by its side wall was
 left 7.7e-6 off the transom over two fifths of its length, at a tolerance of 5.6e-8.
+
+**A sheet's offset, and the pipe about a curve, have a seam at a knot of multiplicity one less**
+(#880): each stands off along the normal, one derivative less smooth than what it is of, so a cubic
+sheet's offset turns its curvature at once at every simple knot. The Benchy's well, its hull's offset
+cut by its deck, was left 9.3e-7 off at such a knot, over ten of its body's tolerances, and the
+edge said nothing of it. An affine image's seams are its preimage's.
 
 ## A near-contact the unseen search cannot resolve off either face is clear, not refused
 
