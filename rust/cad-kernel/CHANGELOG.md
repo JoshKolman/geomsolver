@@ -392,6 +392,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   from under one to a few micrometres apart, nearer than one step told apart and
   farther than another, were refused as "a plane's pieces do not close". What
   builds at the first asking is as it was; a refusal takes longer to say.
+- A bull-nose or ball mill's arc no wider than the tool is cut: any upright
+  arc of a radius up to the mill's own, by any angle. It was refused as
+  `Curved`, alone or in a path. A flat mill's is built in hundredths of a
+  second by the same closed form.
 
 ## [0.44.0] - 2026-12-26
 
