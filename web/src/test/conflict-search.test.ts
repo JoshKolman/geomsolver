@@ -143,6 +143,39 @@ in std.top {
   view.doc.dispose();
 });
 
+test('a length met only below nothing is found there, and a drawing merely unsolved', async () => {
+  modules.forget();
+  // c is d from a and d along u from b, which only d = -3 meets
+  const view = docView(`unit mm
+use std
+in std.front {
+  a := fix((0, 0)) point
+  b := fix((3mm, 4mm)) point
+  c := point hint((2, 1))
+}
+param d: Length hint(1mm)
+a distance(d) c
+b distance(d, along: std.front.u) c
+c distance(1mm, along: std.front.v) b
+`), worker = new Held();
+  view.autoSolve = true;
+  view.searchIn(() => worker);
+  view.afterEdit();
+  assert.deepEqual([view.diagnosis!.searching, view.diagnosis!.outOfReach], [true, []]);
+  worker.send(await answered(worker.last));
+  const d = view.diagnosis!;
+  const own = diagnose(view.sketch, { solidClaims: false, settled: false });
+  assert.deepEqual([d.status, d.searching, d.summary], ['conflict', false, own.summary]);
+  assert.deepEqual(d.outOfReach.map((r) => r.text), own.outOfReach.map((r) => r.text));
+  assert.equal(d.negative.length, 1);
+  // what solved after all is unsolved here, and nothing is blamed
+  view.setProgram(pair(50));
+  worker.send({ id: worker.last.id, found: { rows: null, turns: [] } });
+  assert.deepEqual([view.diagnosis!.status, view.diagnosis!.searching, view.diagnosis!.conflicts],
+                   ['unsolved', false, null]);
+  view.doc.dispose();
+});
+
 test('a drawing that moves on lets its search go, and a worker that dies is said', () => {
   modules.forget();
   const view = docView(pair(50)), workers: Held[] = [], said: string[] = [];

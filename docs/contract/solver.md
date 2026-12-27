@@ -239,8 +239,10 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   and what was taken away is put back from there (`OFF`).  A drawing no
   conflict is shown of is `Unsolved`, at rest or not, and its summary says none was found.  A page
   leaves the search to a worker (app.md): its diagnosis is made with `DiagnoseOptions::behind`, which
-  says only that one is called for (`Diagnosis::searching`), and again with what was found
-  (`diagnose_found`; `a_search_left_to_another_is_read_with_the_rest`).  The rows are asked first, no
+  says only that one is called for (`Diagnosis::searching`) and solves nothing, and again with what
+  was found (`Searched`, `diagnose_found`; `a_search_left_to_another_is_read_with_the_rest`): the
+  solves that say whether to search at all, a scratch one and those for a length below nothing, are
+  the search's (`what_says_whether_to_search_is_left_with_the_search`).  The rows are asked first, no
   trial steered to a stated orientation; where they hold together, they are asked again **with the
   turns stated** (`minimal_conflict`, `Diagnosis::conflict_turns`, #1763), each a member of the set
   like a row.  Rods close in as many shapes as their triangles turn, so a trial whose rows hold is

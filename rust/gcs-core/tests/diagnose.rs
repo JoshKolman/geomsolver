@@ -1,7 +1,7 @@
 use gcs_core::constraints::{Arg, CKind, Constraint, SpecKind};
 use gcs_core::diagnose::{
-    diagnose, diagnose_found, distance_rigidity, minimal_conflict_set, summary, DiagnoseOptions, State,
-    Conflict,
+    diagnose, diagnose_found, distance_rigidity, minimal_conflict_set, summary, Conflict, DiagnoseOptions,
+    Searched, State,
 };
 use gcs_core::examples;
 use gcs_core::model::{EntRef, Sketch};
@@ -403,11 +403,31 @@ fn a_search_left_to_another_is_read_with_the_rest() {
         }
         assert!(d.conflicts.is_none() && summary(&d).contains("still being looked for"), "{}", summary(&d));
         let mut sys = System::new(&mut sk);
-        let found = Conflict { rows: asked.conflicts.clone().unwrap_or_default(), turns: Vec::new() };
+        let conflict = asked.conflicts.clone().map(|rows| Conflict { rows, turns: Vec::new() });
+        let found = Searched { conflict, ..Searched::default() };
         let d = diagnose_found(&mut sk, &mut sys, opts, Some(&found));
         assert!(!d.searching);
         assert_eq!(told(&d), told(&asked));
     }
+}
+
+/// **Nothing of the search is solved where it is left to another** (#1787): neither the scratch solve
+/// that says whether the drawing is merely unsolved, nor those that ask for a length below nothing.
+/// Both took a page 27 s on one drawing.  What the search came to brings their verdicts back (a
+/// length's: `found_distance::a_length_met_only_below_nothing_is_said`).
+#[test]
+fn what_says_whether_to_search_is_left_with_the_search() {
+    // consistent, and stood off its answer: only a solve says so
+    let (mut sk, _) = chain(6, 45.0);
+    let whole = DiagnoseOptions::default();
+    let opts = DiagnoseOptions { behind: true, ..whole };
+    let asked = diagnose(&mut sk, whole);
+    assert_eq!((asked.status, asked.conflicts.is_none()), (State::Unsolved, true));
+    let d = diagnose(&mut sk, opts);
+    assert!(d.searching && d.conflicts.is_none(), "{}", summary(&d));
+    let mut sys = System::new(&mut sk);
+    let d = diagnose_found(&mut sk, &mut sys, opts, Some(&Searched::default()));
+    assert_eq!((d.searching, summary(&d)), (false, summary(&asked)));
 }
 
 /// **A trial that runs out of steps still closing proves nothing**: a chain that does reach, given

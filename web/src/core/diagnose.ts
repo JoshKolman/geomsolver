@@ -60,6 +60,8 @@ export interface Diagnosis {
   /* each requirement out of reach of what drives it where the solve stopped, and why in the
    * core's words: the conflict set, where there is one (#510 P7) */
   outOfReach: { constraint: Constraint; text: string }[];
+  /** Those of `outOfReach` met only by a length below nothing. */
+  negative: Constraint[];
   /* each figure the drawing holds where it cannot be drawn, and why in the core's words: a
    * conflict of its own rows, with no statement to remove (#1723) */
   undrawable: { figure: Primitive; text: string }[];
@@ -84,10 +86,14 @@ export function summary(d: Diagnosis): string {
   return d.summary;
 }
 
-/** A conflict found: its constraints by id, and the turns stated in it by their points. */
+/** What a search for a conflict came to: its constraints by id, null where the drawing solved after all
+ *  or something of it is out of reach and there was no search; the turns stated in it by their points;
+ *  and what is out of reach by id, each with why, `negative` those met only by a length below nothing. */
 export interface FoundConflict {
-  rows: number[];
+  rows: number[] | null;
   turns: [number, number, number][];
+  outOfReach?: [number, string][];
+  negative?: number[];
 }
 
 export interface DiagnoseOptions {
@@ -144,6 +150,7 @@ interface RawDiagnosis {
   conflictTurns: [number, number, number][];
   searching: boolean;
   outOfReach: [number, string][];
+  negative: number[];
   undrawable: [string, number, string][];
   warnings: string[];
   witness: Parameters<typeof reportFrom>[1] | null;
@@ -206,6 +213,7 @@ function fromRaw(sk: Sketch, d: RawDiagnosis): Diagnosis {
       const c = sk.constraintById(id);
       return c ? [{ constraint: c, text }] : [];
     }),
+    negative: cons(d.negative),
     undrawable: d.undrawable.flatMap(([k, i, text]) => {
       const figure = ents.get(`${fromWire(k)}:${i}`);
       return figure ? [{ figure, text }] : [];
