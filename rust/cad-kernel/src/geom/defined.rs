@@ -95,6 +95,7 @@ pub trait CurveDefinition: Same+Debug+Send+Sync+std::panic::RefUnwindSafe+std::p
     /// The parameter of the point nearest `p` over the stretch `t` alone, where it is kept enclosed for
     /// a search of it; none by default, and the stretch is searched as any curve's is
     /// (`topo::nearest_on`).
+    #[doc(hidden)]
     fn inverse_over(&self,_t: [f64;2],_p: V) -> Option<f64> { None }
     /// The plane it lies in, where it lies in one; none by default, and a meeting that would carry
     /// it in its plane is traced.
