@@ -8,6 +8,19 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `props::volume` and `props::area` are right where a face's section runs or
+  turns nearly all at once. Such a section was read by a set rule that stepped
+  over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
+  weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
+  themselves right. A solid of sharp rational splines measured before is worth
+  measuring again. A spline sheet as sharp between its knots is still stepped
+  over (contract/topology.md).
+- An assembly's component carries the uses it is within, one by one
+  (`Component::uses`, each an `Occurrence`: its entity and its own name), and
+  one its writer named only by its place in a tree (Open CASCADE's
+  `=>[0:1:1:2]`) is called by its product.
+- A ball wider than the hollow of a face it would touch is refused as
+  `Kind::Impossible`: no ball of that radius touches the face.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
@@ -131,10 +144,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A plane touching a cylinder sheared far along its axis, as the side of a
   bull-nose mill's plunge touches the wall of its ramp down 0.001°, touches it
   in one line; the Boolean panicked, a vertex laid at 1e17.
-- `props::volume` and `props::area` of a face extruded from a curve that turns
-  sharply are right: the side of a bull-nose mill's shallow ramp was read by a
-  rule that stepped over its turn, the volume cut away 1.3 mm³ off in 1,100 at
-  0.5° and 26 at 0.1°, the solid itself right.
 - A tool carried a hair off a wall is proven clear of it along its whole path
   at once, however long and near the wall is.
 - A body whose edges a file left off their faces is cut across them: the
@@ -199,6 +208,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   another (a pin's foot, or a hole's mouth, just reaching a wall's rounded
   corner and running over its rounded rim) is rounded: it was refused as larger
   than the faces round it can hold.
+- A solid with an edge that is one point in space and a bent curve in its face's
+  parameters is measured right: `props::volume`, and the area and moments,
+  left that curve out.
 
 ## [0.44.0] - 2026-12-26
 
