@@ -48,9 +48,10 @@ pub fn glb(sk: &Sketch, solids: &[usize], unit: f64) -> Vec<u8> {
 }
 
 /// Export validated local meshes with their explicit world placements. Invalid geometry or
-/// triangles unrepresentable by glTF's float32 positions return a diagnostic.
+/// triangles unrepresentable by glTF's float32 positions return a diagnostic, and so does a solid
+/// whose round cannot exist (`Sketch::evaluated_for_file`).
 pub fn checked_glb(sk: &Sketch, solids: &[usize], policy: crate::solid::ApproximationPolicy) -> Result<Vec<u8>, String> {
-    let values = solids.iter().map(|&i| sk.evaluated_solid(i, policy)).collect::<Result<Vec<_>, _>>()?;
+    let values = solids.iter().map(|&i| sk.evaluated_for_file(i, policy)).collect::<Result<Vec<_>, _>>()?;
     for s in &values { s.finished()?; }
     // each turned as it stands, its translation the node's
     let meshes: Vec<_> = values.iter().map(|s| s.oriented_mesh()).collect();

@@ -1498,7 +1498,7 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                     eprintln!("solventc: this document has no solid to write");
                     code = 1;
                 } else if !which.is_empty() {
-                    let said = say_ahead(&sk, &which, path);
+                    let said = say_ahead(&sk, &which, path, true);
                     match gcs_core::gltf::checked_glb(&sk, &which, gcs_core::solid::ApproximationPolicy::Mesh) {
                         Ok(bytes) => {
                             for &i in &which { say_unbuilt(&sk, i, path, &said); }
@@ -1744,8 +1744,8 @@ fn export(sk: &Sketch, e: &mut Elaborated, s: &Source, opts: &Opts, o: &Output,
             Ok(i) => {
                 // cut to the *object*, not to the report: a printer resolves a tenth of a
                 // millimetre and a volume is quoted to four digits, and those are not one number
-                let said = say_ahead(sk, &[i], path);
-                match sk.evaluated_solid(i, gcs_core::solid::ApproximationPolicy::Mesh).and_then(|s| s.stl()) {
+                let said = say_ahead(sk, &[i], path, true);
+                match sk.evaluated_for_file(i, gcs_core::solid::ApproximationPolicy::Mesh).and_then(|s| s.stl()) {
                     Ok(bytes) => {
                         say_unbuilt(sk, i, path, &said);
                         if let Err(err) = cad::output::write(path, &bytes) {
@@ -1901,7 +1901,7 @@ fn wanted(
     // where its facets are read — never a measure given as the build's that is not
     let measured: Vec<usize> = (0..sk.solids.len())
         .filter(|&i| asked(&sk.solids[i].name) || asked(&sk.solid_name(i))).collect();
-    let said = say_ahead(sk, &measured, "--where");
+    let said = say_ahead(sk, &measured, "--where", false);
     let all = report::positions_where(sk, map, &asked);
     for &i in &measured {
         // (one whose stand-in could not be made either measures nothing: `refused_where` says why)
@@ -2005,11 +2005,12 @@ fn say_drawn_from(sk: &Sketch, i: usize, solid: &gcs_core::solid::EvaluatedSolid
 /// the same line `say_unbuilt` says after (`Sketch::field_meshed_ahead`, `report::unbuilt_text`),
 /// said first, since the refinement it waits on can take the run's time — so a slow look at a
 /// refused build is told from a hang, and its cause known at once.  The lines said, which are
-/// not said again.
-fn say_ahead(sk: &Sketch, which: &[usize], path: &str) -> Vec<String> {
+/// not said again.  Of a `file`, one whose round cannot exist is not said, for it is not written
+/// (`Sketch::evaluated_for_file`, #1731).
+fn say_ahead(sk: &Sketch, which: &[usize], path: &str, file: bool) -> Vec<String> {
     let mut said = Vec::new();
     for &i in which {
-        if let Some(u) = sk.field_meshed_ahead(i) {
+        if let Some(u) = sk.field_meshed_ahead(i).filter(|u| !(file && u.impossible)) {
             let line = gcs_core::report::unbuilt_text(sk, i, &u);
             if !said.contains(&line) {
                 eprintln!("solventc: {path}: {line}");
