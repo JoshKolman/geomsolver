@@ -922,6 +922,16 @@ two discs, every circle begun at another angle and one run at another pace, so e
 other's vertex and the dropped halves inverted onto a net and onto the cylinder across its seam) are
 the gate.
 
+## A degenerate edge is measured by its curve in the face's parameters
+
+**Gate:** `brep::a_point_edge_drawn_by_a_curve_is_measured`.
+
+A face's flux and its other measures are line integrals round its loops in its parameters, and a loop
+is closed only with every use in it: an edge shorter in space than the tolerance is a point there and
+not in the parameters, where a sheet's kernel runs along it. So a degenerate edge counts by its curve,
+straight or not (`props`' `integrated`, `by_cells`); an inverted one alone counts nothing, a point
+having no curve to invert. Only a straight one counted before (#1729).
+
 ## A net creased at its knots is measured as a smooth one
 
 **Gate:** in the solver's suite `step_roundtrip::a_net_creased_at_its_stations_is_measured`.
@@ -951,6 +961,38 @@ settled.
 **An inverse curve's rate reads second derivatives on its foot's side of a joint** (`topo::second`):
 a net's own in the span holding the foot, any other surface's differences taken on one side of a
 break within their step.
+
+## A face is gathered along a sharp section by no set rule
+
+**Gate:** `sharp_sections::a_prism_over_a_sharp_conic_is_measured_right`,
+`sharp_sections::a_ring_of_a_sharp_conic_is_measured_right`.
+
+**What stands between a rule's nodes is never read as if nothing did.** Green's `G` was gathered along the
+parameter a face spans less, by forty nodes where no closed form or table reads it, whatever the section: one
+running nearly all at once was stepped over, the solid right and its volume wrong with nothing saying so. A
+prism 20 tall over a conic of weight 1,000 was measured 30% off, one of weight 30 by 8e-6.
+
+- **An extruded face whose section no set rule reads whole is gathered along its rulings**
+  (`props::read_whole`), in closed form: the section is read round the boundary alone, which is settled. A
+  line's or a circle's section is read whole; an ellipse's and a polynomial spline's too, but for its area; no
+  other.
+- **Any other face but a net's is cut where that rule would step over it**, once a face, and every reading
+  of `G` takes the same cuts, so that it stays a smooth function of the other parameter, which the reading
+  round the boundary needs. A face with nothing sharp has none, and is read as it always was, to the bit.
+  - **Two rules agree on what neither sees, and the ends do not**: a stretch is halved while the ten-point
+    rule's integral of the surface's rate along it is not the way between its ends, to a part in 1e9
+    (`props::unseen`). An edge on a rational spline is cut so too.
+  - What is left is halved while the rule and its 21-point Kronrod extension part by more than 1e-13 of
+    `∫|g|` (`props::sharp_cuts`).
+  - A turned face's cuts are its section's own: its `g` at any turn is a combination of five turns'. Any
+    other face is probed along five lines across it.
+- **Known limits**, where a volume or an area may be wrong with nothing saying so:
+  - **A net's face is read cell by cell between its knots**, each cell by rules that may both step over a
+    sharp turn inside it: a prism 20 tall whose side is a rational net of weight 1,000 is 30% off, of weight
+    100 by 9e-4, of weight 30 by 1.1e-5. A standing-off (offset) sheet is read by the same cells.
+  - A sharp feature that stands between the five lines is not seen.
+  - `sharp_cuts` stops at 128 cuts of a line, and at a piece four halvings running have not bettered, and
+    the piece is read as it stands.
 
 ## A polynomial net's G away from the flux's table is read along its iso curve, the same values to rounding
 

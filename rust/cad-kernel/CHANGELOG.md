@@ -340,6 +340,16 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   corners, which are one point on a ring, so whatever cut it was traced at
   the finest step there is: a groove milled round a closed curve took 11 s
   to cut from its plate, and takes 1.
+- `props::volume` and `props::area` are right where a face's section runs or
+  turns nearly all at once. Such a section was read by a set rule that stepped
+  over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
+  weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
+  themselves right. A solid of sharp rational splines measured before is worth
+  measuring again. A spline sheet as sharp between its knots is still stepped
+  over (contract/topology.md).
+- A solid with an edge that is one point in space and a bent curve in its face's
+  parameters is measured right: `props::volume`, and the area and moments,
+  left that curve out.
 
 ## [0.44.0] - 2026-12-26
 
