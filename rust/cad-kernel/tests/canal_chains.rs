@@ -3,7 +3,7 @@
 //! arrives, sweep a tube whose walls are exactly the pieces' own — a cylinder along a slide, a torus
 //! along a turn, a screwed sheet along a helix — sewn in the circles they share. Each is held to
 //! the tube's measures (Weyl: `π r² L` and `2π r L`, `L` the path's length from its closed form,
-//! with a ball's at its two ends), to its faces' kinds and to the STEP file it is read back from.
+//! with a ball's at its two ends, none where the path closes on itself), to its faces' kinds and to the STEP file it is read back from.
 use cad_kernel::canal::{self,Row,Why};
 use cad_kernel::props::volume;
 use cad_kernel::recipe::{self,Node,Spine};
@@ -118,4 +118,81 @@ fn a_chain_that_folds_returns_or_turns_a_corner_is_no_chain_of_walls() {
         Ok(None) => panic!("a corner said to be a screw"),
         Err(_) => {}
     }
+}
+
+/// The recipe's solid of the ball of radius `r` about `c` along `path` over `roll`.
+fn built(path: &Trajectory,c: [f64;3],r: f64,roll: [f64;2]) -> Brep {
+    let tube = canal::tube(path,c,r,"wall",roll).unwrap().unwrap();
+    let b = recipe::node(&Node::Canal {centre:tube.centre,radius:r,spine:tube.spine,face:"wall".into()},&Default::default()).unwrap();
+    b.check(1e-8).unwrap();
+    b
+}
+
+/// **A path that ends where it set out, heading as it set out, is swept as a ring** (#1752): two
+/// lines and two half turns round a stadium, begun at a corner of it or halfway along a line, are
+/// two cylinders and two tori with no ball at either end, `π r² L` and `2π r L`, and read back so
+/// from STEP. Its end short of its start, it is refused as before, and so is a loop that comes back to
+/// its start at a corner.
+#[test]
+fn a_ball_round_a_closed_path_is_a_ring() {
+    let half = |x: f64,y: f64| turn([x,y,0.],[0.,0.,1.],PI,0.);
+    let stadium = |r: f64| [slide([20.,0.,0.]),half(20.,r),slide([-20.,0.,0.]),half(0.,r)];
+    let split = [slide([10.,0.,0.]),half(20.,8.),slide([-20.,0.,0.]),half(0.,8.),slide([10.,0.,0.])];
+    for (path,c,toruses,cylinders) in [(chain(&stadium(8.)),[0.;3],2,2),(chain(&split),[10.,0.,0.],2,3)] {
+        let b = built(&path,c,3.,[0.,cylinders as f64+2.]);
+        assert_eq!(kinds(&b).get("sphere"),None,"no ends: {:?}",kinds(&b));
+        assert_eq!((kinds(&b)["torus"],kinds(&b)["cylinder"]),(toruses,cylinders));
+        let l = 40.+16.*PI;
+        assert!((volume(&b)-9.*PI*l).abs() <= 1e-9*9.*PI*l,"{}",volume(&b));
+        assert!((crate::brep::total_area(&b)-6.*PI*l).abs() <= 1e-9*6.*PI*l);
+        let text = cad_kernel::step::write(&b,"ring",1e-6,cad_kernel::step::Fit::Exact).unwrap();
+        let back = cad_kernel::step_read::read(&text).unwrap();
+        assert_eq!(back.len(),1);
+        assert!((volume(&back[0].brep)-9.*PI*l).abs() <= 1e-9*9.*PI*l);
+    }
+    let row = |screws: &[Screw],r: f64,to: f64| match canal::tube(&chain(screws),[0.;3],r,"wall",[0.,to]) {
+        Err(Why::Refused(refusal)) => refusal.row,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(row(&stadium(8.),3.,3.95),Row::Return,"its end 1.3 short of its start");
+    // out along x, three quarters round about (20, 20) and back down y: home, but square to how it left
+    let drop = [slide([20.,0.,0.]),turn([20.,20.,0.],[0.,0.,1.],1.5*PI,0.),slide([0.,-20.,0.])];
+    assert_eq!(row(&drop,3.,3.),Row::Return,"back at a corner");
+}
+
+/// The slide along the curve `0` gives with its rate, no closed form's.
+struct Along(fn(f64) -> [[f64;3];2]);
+
+impl std::fmt::Debug for Along {
+    fn fmt(&self,f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("Along") }
+}
+
+impl cad_kernel::trajectory::Path for Along {
+    fn at(&self,s: f64) -> Result<cad_kernel::trajectory::Motion,cad_kernel::KernelError> {
+        let [p,d] = self.0(s);
+        Ok(cad_kernel::trajectory::Motion::translation(p,d).unwrap())
+    }
+}
+
+/// **A curve no closed form carries that comes back to its start is a ring too** (#1752): an ellipse,
+/// its length integrated apart. Two turns of it are refused, and so is a loop that comes back to its
+/// start at a corner, a lemniscate's half.
+#[test]
+fn a_ball_round_an_ellipse_is_a_ring() {
+    let ellipse = Trajectory::General(std::sync::Arc::new(Along(|s| [[20.*(s.cos()-1.),12.*s.sin(),0.],[-20.*s.sin(),12.*s.cos(),0.]])));
+    let b = built(&ellipse,[20.,0.,0.],3.,[0.,TAU]);
+    assert_eq!(kinds(&b).get("sphere"),None,"no ends: {:?}",kinds(&b));
+    // (a periodic integrand, summed at even steps)
+    let l = (0..512).map(|i| { let s = TAU*i as f64/512.; (20.*s.sin()).hypot(12.*s.cos()) }).sum::<f64>()*TAU/512.;
+    assert!((volume(&b)-9.*PI*l).abs() <= 1e-9*9.*PI*l,"{} of {}",volume(&b),9.*PI*l);
+    // its wall turns on the ball's radius: read off its corners, which are one point on a ring, it
+    // turned on nothing, and whatever cut it was traced at the finest step there is
+    for f in b.faces() { assert!((f.surface.feature_within([-20.,-12.,-3.],[20.,12.,3.])-3.).abs() < 1e-9,"{}",f.surface.kind()) }
+    let returns = |path: &Trajectory,c,to: f64| match canal::tube(path,c,3.,"wall",[0.,to]) {
+        Err(Why::Refused(refusal)) => refusal.row == Row::Return,
+        other => panic!("{other:?}"),
+    };
+    assert!(returns(&ellipse,[20.,0.,0.],2.*TAU),"round twice");
+    let corner = Trajectory::General(std::sync::Arc::new(Along(|s| [[30.*s.sin(),15.*(2.*s).sin(),0.],[30.*s.cos(),30.*(2.*s).cos(),0.]])));
+    assert!(returns(&corner,[0.;3],PI),"back at a corner");
 }

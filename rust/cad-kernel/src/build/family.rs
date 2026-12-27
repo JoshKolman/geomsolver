@@ -1020,7 +1020,8 @@ fn turned_line(nodes: &[Vec<f64>],tol: f64) -> Option<Surface> {
 /// with no turn), by several one after another, each where the one before it leaves the centre and
 /// heading as it does (a line, a bend and a line, #880 K1), or along a path no closed form carries
 /// (#684 D), the ball's disc square to it a face family's one round wall, its stations read off the
-/// motion (`tube`).
+/// motion (`tube`). A path that ends where it set out has no ends, and its tube no half balls: a chain
+/// says so by its screws, a family by its last station, its first to the bit (`Family::closes`).
 #[derive(Clone,Debug)]
 pub enum Spine { Screw { origin: V,axis: V,angle: f64,advance: f64 },Chain(Vec<Link>),Tube(Family) }
 
@@ -1039,6 +1040,13 @@ pub struct Family { pub spans: Vec<[f64;2]>,pub at: Vec<[f64;6]>,pub vanish: f64
     /// row reading the running number a point carried by one motion to a roll affine in it.  Over
     /// the family's whole interval, its first rim the start.  `None`, read off the stations.
     pub carry: Option<crate::geom::Carry> }
+
+impl Family {
+    /// Whether the family's section comes back to itself: every wall's last station its first.
+    pub(crate) fn closes(&self) -> bool {
+        self.loops.iter().flatten().all(|w| w.nodes.len() > 1 && w.nodes.first() == w.nodes.last())
+    }
+}
 
 /// A wall of a `Family`: its name, its edge's kind, whether that edge runs round alone, and its
 /// numbers at every station, piece by piece (`brep::family::Run`).

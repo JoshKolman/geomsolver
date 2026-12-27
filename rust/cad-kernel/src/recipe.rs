@@ -179,6 +179,8 @@ impl Node {
                 Spine::Screw {origin,axis,angle,advance} =>
                     Ok(super::build::canal(*centre,*radius,*origin,*axis,*angle,*advance,face)?),
                 Spine::Chain(links) => super::build::canal_along(*centre,*radius,links,face),
+                // (a path that closes on itself has no end to cap)
+                Spine::Tube(f) if f.closes() => Ok(super::build::named(super::build::family::family_solid(f,true)?,face.as_str())),
                 Spine::Tube(f) => Ok(super::build::capped(family_node(f)?,&f.loops,*radius,face)?),
             },
             Node::Region(pieces) => region_node(pieces,built,built_names,floor),
