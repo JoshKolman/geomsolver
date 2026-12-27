@@ -2513,6 +2513,12 @@ fn a_check_that_builds_no_solid_says_so() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// A rod of radius 5 mm with its end's rim rounded by a ball of 7: no such round exists.
+const ROD: &str = "unit mm\nuse std\nuse std.solids\nuse std.rounds (round)\nin std.top {\n  o := point\n  \
+    fix((0, 0)) o\n  c := circle(center: o)\n  radius(5mm) c\n}\n\
+    rod := solid(std.solids.Prism(face(c), from: 0mm, to: 20mm))\npart := solid(rod)\n\
+    part.rod.near round(r: 7mm) part.rod.c\n";
+
 /// **A picture of a solid not built says so** (#762): a bracket whose round the lowering refuses
 /// (`refused_post(false)`) is drawn without it (#961) — the picture written, the run not failed —
 /// and said against the picture as not built, in the words an export refuses it with; so a quick
@@ -2538,6 +2544,17 @@ fn a_picture_of_a_solid_not_built_says_so() {
         assert!(std::fs::metadata(path).is_ok_and(|m| m.len() > 0), "{path} written");
     }
     assert!(stderr.contains(why), "{stderr}");
+    // but where its round cannot exist (a rod's end rounded wider than the rod), the two files end
+    // at once with that reason, none written, and no field meshed for them (#1731)
+    std::fs::write(&source, ROD).unwrap();
+    for path in [&glb, &stl] { std::fs::remove_file(path).unwrap(); }
+    let out = run(&[source.to_str().unwrap(), "--no-check", "--progress", "--solid", "part", "--gltf", &glb,
+                    "--solid", "part", "--stl-backend", "mesh", "--stl", &stl]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert_eq!(stderr.matches("solventc: `part` is not written: no such shape exists, not built: ").count(), 2, "{stderr}");
+    assert!(!stderr.contains("material field") && !stderr.contains("evaluated part"), "{stderr}");
+    for path in [&glb, &stl] { assert!(!std::path::Path::new(path).exists(), "{path} written"); }
     // built, nothing is said
     let block = "unit mm\nuse std\nuse std.solids (cut, common)\nuse std.rounds (shell)\nin std.front {\n\
         \x20 b0 := point\n  b1 := point\n  b2 := point\n  b3 := point\n\

@@ -574,7 +574,7 @@ fn analyse(
             Some((k, crate::decompose::branch_key_points(k)?, *sk.orientations.get(k)?))
         })
         .collect();
-    a.stated = choices.len() + rows.iter().filter(|c| c.bound.is_some()).count();
+    a.stated = choices.len() + rows.iter().filter(|c| c.bound.is_some() && !c.claim).count();
     if a.rank == a.unknowns && a.unknowns > 0 && a.unknowns <= SEARCHED {
         let admits = |s: &Sketch| crate::solve::bounds_hold(s)
             && choices.iter().all(|&(_, t, v)| {

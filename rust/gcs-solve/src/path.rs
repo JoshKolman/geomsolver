@@ -18,7 +18,9 @@
 //! has two tangents, one each side: `jet_side` reads either, and `kinks` says where they are.  A
 //! path has no kink anywhere else: a plane that touches it there lies along its tangent, and at a
 //! kink it *supports* it, lying between the two (`developable`).
+use crate::enclosure::Ranged;
 use crate::fmath::Det;
+use crate::interval::Iv;
 use crate::model::{CurveBody, EntKind, EntRef, Sketch};
 use crate::space::{add, cross, dot, norm, scale, sub};
 
@@ -242,6 +244,70 @@ impl Path {
     /// The point at `u` (NaN where it has none).
     pub fn point(&self, u: f64) -> V {
         self.jet(u, false).map(|j| j[0]).unwrap_or([f64::NAN; 3])
+    }
+
+    /// Where a spline goes from one polynomial to the next, within its run; none on any other path.
+    pub(crate) fn spans(&self) -> Vec<f64> {
+        match self {
+            Path::Spline { ctrl, knots, .. } => {
+                let mut at = knots[crate::curve::DEGREE + 1..ctrl.len()].to_vec();
+                at.dedup();
+                at
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// **The points over a stretch of the parameter, enclosed** (#1669), with their derivative by it:
+    /// a line's, a round's and a spline's within one of its spans.  `None` on any other path, whose
+    /// equations are its own to enclose (`enclosure::block`, a formula's tapes).
+    pub(crate) fn over(&self, u: Ranged) -> Option<[Ranged; 3]> {
+        let held = |v: f64| Ranged::held(Iv::point(v));
+        let round = |c: &V, x: &V, y: &V, r: f64, a0: f64, sweep: f64| -> [Ranged; 3] {
+            let (s, k) = (held(a0) + held(sweep) * u).turning();
+            std::array::from_fn(|i| {
+                held(c[i]) + held(r) * (k * held(x[i]) + s * held(y[i]))
+            })
+        };
+        Some(match self {
+            Path::Line { a, d } => std::array::from_fn(|k| held(a[k]) + u * held(d[k])),
+            Path::Arc { c, u: x, v: y, r, a0, sweep } => round(c, x, y, *r, *a0, *sweep),
+            Path::Circle { c, u: x, v: y, r } => round(c, x, y, *r, 0.0, std::f64::consts::TAU),
+            Path::Spline { ctrl, knots, weights } => {
+                use crate::curve::DEGREE as D;
+                let [lo, hi] = u.v.bounds()?;
+                let s = crate::curve::span_index(knots, ctrl.len(), 0.5 * (lo + hi));
+                if lo < knots[s] || hi > knots[s + 1] {
+                    return None;
+                }
+                // de Boor's, each number beside the last by how far it goes on to the next; over
+                // the weights a rational one's divided by them
+                let w = |i: usize| weights.as_ref().map_or(1.0, |w| w[i]);
+                let of = |read: &dyn Fn(usize) -> Ranged| -> Ranged {
+                    let mut d: Vec<Ranged> = (0..=D).map(|j| read(j + s - D)).collect();
+                    for r in 1..=D {
+                        for j in (r..=D).rev() {
+                            let (a, b) = (held(knots[j + s - D]), held(knots[j + 1 + s - r]));
+                            let on = (u - a) / (b - a);
+                            d[j] = d[j - 1] + on * (d[j] - d[j - 1]);
+                        }
+                    }
+                    d[D]
+                };
+                let x: [Ranged; 3] = std::array::from_fn(|k| match weights {
+                    Some(_) => of(&|i| held(ctrl[i][k]) * held(w(i))),
+                    None => of(&|i| held(ctrl[i][k])),
+                });
+                match weights {
+                    Some(_) => {
+                        let by = of(&|i| held(w(i)));
+                        x.map(|x| x / by)
+                    }
+                    None => x,
+                }
+            }
+            _ => return None,
+        })
     }
 
     /// A length its points are of the size of: the largest coordinate of its ends and middle.

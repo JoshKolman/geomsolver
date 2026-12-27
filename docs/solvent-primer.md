@@ -75,7 +75,7 @@ the radius a guess.
 `p := point hint((0, 0))`, `a := arc(center: c, start: s, end: e) hint(r: 5)`. An omitted
 coordinate is 0; an omitted radius is computed from the geometry, never 0. A point with no clause
 starts off the origin and apart from other unseeded points (one held at a number's place on a traced
-curve starts there), and a solve writes the pose it reached back as its clause. A point its constraints place without a choice (a midpoint, where two lines
+curve, or `coords(du: …, dv: …)` from its own plane, starts there), and a solve writes the pose it reached back as its clause. A point its constraints place without a choice (a midpoint, where two lines
 cross) needs no seed at all.
 
 **A seed may read other seeds, never solved values**: `hint((k.center.x + k.r, pin.y))`. Naming a
@@ -271,7 +271,9 @@ quarter circle (`nurbs.sv`); every contact reads it as it is, and a solid swept 
 **A spline through points** names them as a chain: `rail := spline(through: rims, start:
 l, end: m)` is the cubic through the corners of the named open chain of lines `rims`, one span a
 link, so its `t` is `k` at corner `k`; at the first corner it runs along `start:` and at the last
-along `end:` (a line or an axis), and an end given neither runs straight out. Its control points
+along `end:` (a line or an axis), and an end given neither runs straight out. Only the line's slope
+is read, not which way it was drawn: where the curve comes out running against it the report says so,
+`cable: arrives at p3 against socket (p3 to q3): …`; move the line or a corner. Its control points
 are minted (`rail.k1` …); the chain may be written after it. One named line is a chain of one:
 `spline(through: l, start: u, end: v)` is the cubic between its two ends, straight with neither.
 
@@ -1726,8 +1728,9 @@ The integrand is dimension-checked (`p.y + 1mm`, not `p.y + 1`).
 - **`rope touches rod`**: a corner held somewhere on a line, sliding to where the pull along the
   line balances (a ring on a rod, `ring.sv`). The rod need not be held. At most two lines a curve.
 - **The verdict**: minimum, maximum or saddle (Legendre's and Jacobi's conditions). The CLI prints
-  `minimum: rope minimizes integral(p.y over p)` (or `unsolved`: a rope too short to reach), and the
-  app washes the statement. A rope exactly as long as its chord is the straight segment, `degenerate`.
+  `minimum: rope minimizes integral(p.y over p)` (or `unsolved`: a rope too short to reach; or
+  `no least`, a conflict: `kappa^3` of a strip with an end free to turn, which always bends farther),
+  and the app washes the statement. A rope exactly as long as its chord is the straight segment, `degenerate`.
 - **In space** (0.276): between points no one plane holds (`fix((0, 0, 5)) a`, or ends drawn in two
   planes) a free curve is in space, and its energy reads `p.x`, `p.y`, `p.z`, `t.x`, `t.y`, `t.z` in the
   drawing's own coordinates: `cable minimizes integral(p.z over p)` hangs it between two posts
@@ -1971,6 +1974,19 @@ move: a rod unbound, a spline's inner points unplaced. The report gives the plac
 it, and says the curve was read at 240 places and closed on between them, *sampled and not proved*. One
 point of one curve to a statement, and write it outside any `in P { … }` that is not the curve's own
 plane. `rust/examples/generation/level_stride.sv` keeps a leg's foot level so.
+
+**The same, claimed** (0.387): `claim` before it asks of the drawing there is and moves nothing.
+
+```sv part
+claim every q in path: q distance(<= 60mm) g
+claim some q in path: q distance(<= 200mm) peg
+```
+
+A claim is proved over the whole curve, not sampled: `solventc` prints `holds, proved all along
+`path``, or `refuted: 6.38mm at (20.7mm, 0mm, 6.38mm), 0.381mm past its edge`, or `not proved: …`
+with the place and why. *Not proved* is no pass. It is what a curve that states a rate, an envelope,
+a free curve or a panel's edge laid flat always gets where nothing refutes it, and a trace with a gap
+in it. A claimed bound may read an unknown the drawing settles (`<= eps`), as a stated one may.
 
 **An orientation is held the same way.** `ccw(a, b, x)` adds no row and chooses the root with `x`
 left of `a → b` (`ccw(b, a, c)`, right): a point of the triangle seeded on the other side is carried across
@@ -4663,7 +4679,7 @@ mean the model is fully constrained: read the diagnosis — parameter and equati
 | `well` | DOF 0, consistent | check that it is the solution you meant (the branch, not just the count) |
 | `under` | DOF > 0 | add a constraint or a gauge, or leave a mechanism's freedom on purpose |
 | `over` | a dimension takes part in a consistent redundancy | remove one `over:` line; editing it would be the next conflict |
-| `conflict` | statements that cannot all hold | the `conflict:` lines are the *minimal* disagreeing set |
+| `conflict` | statements that cannot all hold | the `conflict:` lines are the *minimal* disagreeing set, a `ccw(…)` among them where the rest closes only the other way round |
 | `unsolved` | the solver stopped short, or no root keeps a bound or a `ccw` | check the model and the `bound broken:`/`orientation broken:` lines, then reseed nearer the intended branch |
 
 A redundancy among pure relations (a fourth `perpendicular` round a rectangle) is a theorem, listed
