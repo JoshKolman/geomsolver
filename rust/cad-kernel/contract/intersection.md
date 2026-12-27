@@ -2271,8 +2271,8 @@ there or the cut run off to infinity. Read by the natural enclosure alone, `β` 
 stretch as wide as the square root of its own width and over every stretch within rounding, so the
 halving kept twice as many stretches every second level down to its finest: 2.4 million at its
 last, nine seconds for one plane's cut, and brep-bench's swept/tetrahedron-screwed took 48 s where
-it now takes under 2, the same solid to the byte. A held ruling, where `α` vanishes too, is still
-read by its limit (`u_once`).
+it now takes under 2, the same solid to the byte. A held ruling, where `α` vanishes too, is
+read by the divided differences of both (`u_held`).
 
 ## curve_surface drops roots off the surface
 

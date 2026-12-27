@@ -914,7 +914,7 @@ impl ScrewedLine {
     }
     /// The line's point at `u = 0` turned to `v`, about the centre (its rise left off), and its run
     /// turned likewise.
-    fn turned(&self,v: f64) -> (V,V) {
+    pub(crate) fn turned(&self,v: f64) -> (V,V) {
         let t = self.angle*v;
         (Carry::turn(self.axis,t,sub(self.p0,self.centre)),Carry::turn(self.axis,t,self.run))
     }

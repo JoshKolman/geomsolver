@@ -1169,6 +1169,12 @@ fn traced_measured(tr: &Traced,[a,b]: [f64;2]) -> Patch<1> {
 /// `x` widened by `by` either way.
 fn widened(x: Iv,by: f64) -> Iv { Iv::new(x.lo()-by,x.hi()+by) }
 
+/// How far from a held ruling, in radians of the screw's turn, a cut is read by its divided
+/// differences there (`SheetCut::u_held`), and the terms of their series read: past the last of
+/// them stands less than a double's rounding.
+const HELD: f64 = 0.1;
+const SERIES: usize = 10;
+
 /// How finely `SheetCut::on_patch` halves the cut's parameter: to `2^-40` of it.
 const ON_PATCH_DEPTH: usize = 40;
 
@@ -1281,6 +1287,7 @@ impl SheetCut {
     /// `u` and its two rates over `[a, b]`, the second from `α″ + 2 u′ β′ + u β″ + u″ β = 0`; none where
     /// `β` may vanish.
     pub(crate) fn u_second(&self,t: [f64;2]) -> Option<(Iv,Iv,Iv)> {
+        if let Some(all) = self.u_held(t) { return Some(all) }
         let (u,du) = self.u_once(t)?;
         let ((al,be),..) = self.centred(t);
         if be.v.has_zero() { return None }
@@ -1298,11 +1305,73 @@ impl SheetCut {
         let near = least/be.v.mag()*self.run()*(1.-1e-12)-far*(1.+1e-12);
         if near > 0. { near } else { 0. }
     }
+    /// **`u` and its two rates over `[a, b]` beside a held ruling `r`**, whether the stretch holds it or
+    /// not; none where it reaches past `HELD` of a turn's radian from it, or `B` may vanish. `α` and `β`
+    /// vanish at `r`, so read there as they are, `−α/β` and its rates divide their rounding by the way
+    /// from `r` and its square: a millionth off, `u` was told to a ten-billionth and its rate to no
+    /// better than a ten-thousandth, however short the stretch. Their divided differences by `δ = v − r`
+    /// have no such floor: `A = α/δ` has `A⁽ʲ⁾ = ∫₀¹ sʲ α⁽ʲ⁺¹⁾(r + sδ) ds`, and with `α`'s series about
+    /// `r` in it, `Σ α⁽ʲ⁺ᵐ⁺¹⁾(r) δᵐ/(m! (j+m+1))`, what is past `SERIES` terms bounded by `α`'s rates'
+    /// most. `B = β/δ` likewise, and `u = −A/B`.
+    fn u_held(&self,[a,b]: [f64;2]) -> Option<(Iv,Iv,Iv)> {
+        use crate::util::space::{cross,dot,norm};
+        let l = self.line();
+        let mid = 0.5*(a+b);
+        let r = self.held.iter().copied().min_by(|x,y| (x-mid).abs().total_cmp(&(y-mid).abs()))?;
+        let turn = l.angle.abs();
+        if !((a-r).abs().max((b-r).abs())*turn <= HELD) { return None }
+        // `n·Rw`'s rates at `r` by `v`: `ωᵏ n·Jᵏw`, `J` the turn by a right angle about the axis,
+        // and the rise's in the first; each to its rounding
+        let (start,run) = l.turned(r);
+        let rates = |w: V,rise: f64| -> ([Iv;SERIES+2],f64) {
+            let n = self.n;
+            let most = norm(n)*norm(w);
+            let slip = 16.*f64::EPSILON*(1.+(r*l.angle).abs())*most;
+            let (k,kw) = (l.axis,cross(l.axis,w));
+            let ways = [dot(n,kw),dot(n,cross(k,kw))];
+            let mut power = Iv::point(1.);
+            (std::array::from_fn(|i| {
+                power = power*Iv::point(l.angle);
+                let way = widened(Iv::point(if i%4 < 2 { ways[i%2] } else { -ways[i%2] }),slip);
+                let rate = way*power;
+                if i == 0 { rate+Iv::point(dot(n,k))*Iv::point(rise) } else { rate }
+            }),most*(1.+1e-12))
+        };
+        let (al,be) = (rates(start,l.rise),rates(run,0.));
+        // the divided difference and its two rates over `d`
+        let over = |(rate,most): &([Iv;SERIES+2],f64),d: Iv| -> [Iv;3] {
+            std::array::from_fn(|j| {
+                let mut sum = Iv::point(0.);
+                for m in (0..SERIES).rev() {
+                    // (Horner's: each term's `δ` over its own `m`)
+                    sum = rate[j+m]/Iv::point((j+m+1) as f64)+if m+1 < SERIES { sum*d/Iv::point((m+1) as f64) } else { Iv::point(0.) };
+                }
+                let past = (0..=j).fold(*most,|x,_| x*turn)*(1..=SERIES).fold(1.+1e-12,|x,m| x*(d.mag()*turn)/m as f64);
+                widened(sum,past)
+            })
+        };
+        let read = |d: Iv| -> Option<(Iv,Iv,Iv)> {
+            let ([a0,a1,a2],[b0,b1,b2]) = (over(&al,d),over(&be,d));
+            if b0.has_zero() { return None }
+            let u = -(a0/b0);
+            let du = -((a1+u*b1)/b0);
+            let ddu = -((a2+(du*b1).times(2.)+u*b2)/b0);
+            (u.0.is_some() && du.0.is_some() && ddu.0.is_some()).then_some((u,du,ddu))
+        };
+        let from = Iv::point(r);
+        let (u,du,ddu) = read(Iv::new(a,b)-from)?;
+        // (each the tighter of that and its mean value about the middle)
+        let (um,dm,_) = read(Iv::point(mid)-from)?;
+        let off = Iv::new(a,b)-Iv::point(mid);
+        let du = du.meet(dm+ddu*off);
+        Some((u.meet(um+du*off),du,ddu))
+    }
     /// `u_enclosed` over the stretch at once, or `None`. `u` is the tighter of the quotient and its
     /// mean value about the middle, `u(m) + u'([a, b]) δ` (`centred`'s `δ`): beside a crossing of
     /// `u` with `on_patch`'s bounds the two are alike, beside a touch of them the quotient's
     /// overestimate is the stretch's width where `u` stands from them by the square of the way.
     fn u_once(&self,[a,b]: [f64;2]) -> Option<(Iv,Iv)> {
+        if let Some((u,du,_)) = self.u_held([a,b]) { return Some((u,du)) }
         let ((al,be),(am,bm),off) = self.centred([a,b]);
         if !be.v.has_zero() {
             let du = -((al.d*be.v-al.v*be.d)/(be.v*be.v));
