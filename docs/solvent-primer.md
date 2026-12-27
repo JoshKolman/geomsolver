@@ -271,7 +271,9 @@ quarter circle (`nurbs.sv`); every contact reads it as it is, and a solid swept 
 **A spline through points** names them as a chain: `rail := spline(through: rims, start:
 l, end: m)` is the cubic through the corners of the named open chain of lines `rims`, one span a
 link, so its `t` is `k` at corner `k`; at the first corner it runs along `start:` and at the last
-along `end:` (a line or an axis), and an end given neither runs straight out. Its control points
+along `end:` (a line or an axis), and an end given neither runs straight out. Only the line's slope
+is read, not which way it was drawn: where the curve comes out running against it the report says so,
+`cable: arrives at p3 against socket (p3 to q3): …`; move the line or a corner. Its control points
 are minted (`rail.k1` …); the chain may be written after it. One named line is a chain of one:
 `spline(through: l, start: u, end: v)` is the cubic between its two ends, straight with neither.
 

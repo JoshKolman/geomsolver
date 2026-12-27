@@ -1203,6 +1203,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             for s in gcs_core::report::ranged_texts(&sk, &e.map) {
                 println!("  {s}");
             }
+            // each spline through corners that runs against the line its end is held along
+            for s in gcs_core::report::against_texts(&sk, &e.map) {
+                println!("  {s}");
+            }
             // each declared parameter: what reads it, and how far the drawing runs over it (#391)
             for p in d.parameters.iter().filter(|p| !p.readers.is_empty()) {
                 report_set(&sk, &e.map, &format!("driven by {}", p.name), &p.readers);
