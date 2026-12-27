@@ -70,6 +70,31 @@ its patch by the sheet's own polynomials instead: the arcs of an earlier round's
 circles they are, which their tangents leave, and a round running into that canal was refused for
 it (a boat's transom and its corner). **Gate:** `family_rounds::a_round_goes_on_into_an_earlier_rounds_canal`.
 
+## A sheet that closes on itself goes round as a cylinder does
+
+**Gate:** `family_rounds::a_ball_rolls_round_a_loft_of_whole_circles`,
+`family_rounds::a_round_over_a_closed_lofts_seam_is_refused_by_name`; in the slow tier
+`family_rounds::a_ball_and_a_flat_go_round_lofts_of_whole_circles_of_every_lean`; and in the
+solver's suite `loft_examples::the_leaning_posts_ends_are_a_balls_rolled_round_them`.
+
+**A round's strip on a B-spline sheet closed on itself along `u` with no crease**
+(`Net::closes_u`; a loft of whole circles, #243) **is read with that sheet's width as its period**
+(`fillet::periods_of`), which `Surface::periods` leaves to the analytic kinds: a loop round it
+winds, the canal starts where its contact crosses the line the sheet is joined to itself along, and
+the strip is seamed there.  Unlike a cylinder's, that line is the one place such a sheet may be cut,
+its parameters read nowhere past its domain, so the loop's vertex on it is the one the seam runs
+from, whichever of the loop's edges it ends (`fillet::seam_vertex`: a foot on a drum, its loop cut
+by the drum's own seam too), and every walk on it is brought back into its domain.  A round whose
+strip crosses the line without going round the sheet (the rim of a hole drilled there) would have to
+be cut in two along it, and is refused by name.
+
+**A flat is cut on the sheet run on along its tangents wherever a leg stands past the sheet's edge**
+(`fillet::past_edge`), across the run as at its ends: at a rim whose wall leans in, the leg on the
+other face has its foot past the wall.  Read from the sheet as it ends, the distance there is that to
+the tangent plane at a foot held at the edge, and where the wall bends along the rim the flat had a
+ridge no fit follows.  Where the wall curves up to its rim, its curvature jumps along the old edge,
+and the fit is slow (half a minute) but holds.
+
 ## A ball rolls on a drafted curve's face on the draft's exact offset, its spine closing with the curve
 
 **Gate:** `drafted_rounds::a_drafted_pad_is_filled_into_its_plate`,
