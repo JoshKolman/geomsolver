@@ -2384,6 +2384,17 @@ impl<'a> Arrangement<'a> {
                         for root in roots? {
                             let lies = |q: V| distance(gc.point(gc.inverse(q)),q) <= tol.on_curve();
                             let (t,q) = self.on_settled((c,&bounded[s][i],s),(&lies,&bounded[other][g.index()],other),root);
+                            // (either edge's own corner, where the crossing is one its end stands past)
+                            let lean = |q: V| {
+                                let (a,b) = (c.tangent(c.inverse(q)),gc.tangent(gc.inverse(q)));
+                                norm(crate::util::space::cross(a,b))/(norm(a)*norm(b))
+                            };
+                            let on = |q: V| distance(c.point(c.inverse(q)),q) <= tol.on_curve();
+                            let (t,q) = match (self.past_its_end(s,i,q,&lies,&lean),self.past_its_end(other,g.index(),q,&on,&lean)) {
+                                (Some((k,p)),_) => (e.t[k],p),
+                                (_,Some((_,p))) => { let u = c.inverse(p); (c.period().map_or(u,|period| around(u,t-0.5*period,period)),p) }
+                                _ => (t,q),
+                            };
                             let v = self.pool.at(q);
                             if last.replace(v) == Some(v) { continue }
                             self.say.along_crosses(s,i,c,fi,g.raw(),q);
@@ -2422,6 +2433,11 @@ impl<'a> Arrangement<'a> {
                     let lies = |q: V| f.surface.implicit(q).abs() <= tol.on_curve();
                     let (t,q) = self.on_settled((c,&bounded[s][i],s),(&lies,&[fi],other),(t,c.point(t)));
                     let (t,q) = at_loose_vertex(e,self.solids[s].vertices(),c,&f.surface,(t,q),tol);
+                    let lean = |q: V| {
+                        let (n,d) = (f.surface.gradient(q),c.tangent(c.inverse(q)));
+                        (crate::util::space::dot(n,d)/(norm(n)*norm(d))).abs()
+                    };
+                    let (t,q) = if touch { None } else { self.past_its_end(s,i,q,&lies,&lean) }.map_or((t,q),|(k,p)| (e.t[k],p));
                     // (**a touch is on the face where its foot on the surface is** (#711): the edge
                     // stands off the surface there, by up to the reach a touch is found within, and
                     // where the foot is on the face's boundary — a ball's own seam — the edge's point
@@ -5350,6 +5366,22 @@ impl<'a> Arrangement<'a> {
             let e = &solid[co.edge];
             let EdgeCurve::Curve(c) = &e.curve else { return None };
             Some(c.point(match super::tolerant::onto_edge(c,e.t,q,off+self.tol.on_curve(),self.tol)? { Onto::Stretch(t) => t,Onto::End(k) => e.t[k] }))
+        })
+    }
+
+    /// **An edge ending past what its own corner stands on crosses it at that corner** (#1755): which end of
+    /// edge `i` of operand `s` the crossing `q` is read beside, and that end's corner. A file may leave an
+    /// edge's curve ending off its vertex. Where the vertex is on what the edge crosses (`lies`) and the curve
+    /// ends past it, the curve comes back over it on its way out: a crossing no farther along than the end
+    /// stands off over the sine the two cross at (`lean`, down to `LEANING`), which is the corner's, not a
+    /// second one beside it.
+    fn past_its_end(&self,s: Side,i: usize,q: V,lies: &dyn Fn(V) -> bool,lean: &dyn Fn(V) -> f64) -> Option<(usize,V)> {
+        let e = &self.solids[s].edges()[i];
+        let EdgeCurve::Curve(c) = &e.curve else { return None };
+        (0..2).find_map(|k| {
+            let (end,p) = (c.point(e.t[k]),self.solids[s].vertices()[e.v[k].index()].p);
+            let off = distance(end,p);
+            (off > self.tol.length() && lies(p) && distance(q,end) <= (off+self.tol.on_curve())/lean(q).max(LEANING)).then_some((k,p))
         })
     }
 
