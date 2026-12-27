@@ -91,8 +91,8 @@ fn a_continuous_boundary_exports_through_the_field_mesh() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-/// A cone turned 40° about a line beside it, square to its axis.
-const SWUNG_CONE: &str = "unit mm
+/// A cone whose side is an arc, turned 40° about a line beside it, square to its axis.
+const SWUNG_BARREL: &str = "unit mm
 use std
 use std.solids
 in std.top {
@@ -106,7 +106,9 @@ in std.top {
   fix((0mm, 30mm)) c
   ax := line(o, c)
   la := line(o, a)
-  lb := line(a, b)
+  k := point hint((-46mm, -14mm))
+  lb := arc(center: k, start: a, end: b) hint(r: 60mm)
+  radius(60mm) lb
   lc := line(b, c)
   tr := face(la, lb, lc, ax)
 }
@@ -131,10 +133,10 @@ fn a_body_refused_exactly_names_what_writes_its_field() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let output = dir.join("swung.stl");
-    // (a cone turned about a line square to its own axis, which the kernel does not sweep yet: once
+    // (a barrel turned about a line square to its own axis, which the kernel does not sweep yet: once
     // it does, any other sweep it refuses stands here)
     let source = dir.join("swung.sv");
-    std::fs::write(&source,SWUNG_CONE).unwrap();
+    std::fs::write(&source,SWUNG_BARREL).unwrap();
     let source = source.to_str().unwrap();
     let refused = run(&[source,"--stl",output.to_str().unwrap(),"--no-diagnose"]);
     let stderr = String::from_utf8_lossy(&refused.stderr);

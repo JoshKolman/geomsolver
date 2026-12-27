@@ -32,8 +32,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   slivers no face filled, and the sweep was refused.
 - A cone turned about a line square to its own axis is built: its contact folds
   back twice inside the face, and one fold was missed and the other cut a
-  little off it. A turned cone or cylinder that is refused names a point on
-  it, where the point was not a number.
+  little off it. One with a point, in contact by its point, is built too. A
+  turned cone or cylinder that is refused names a point on it, where the point
+  was not a number.
 - A corner of one solid on a plane it shares with the other is one corner
   with the other's there, and the edge between two such is one edge, however
   far within the plane's own reach they were measured apart: a groove's wall

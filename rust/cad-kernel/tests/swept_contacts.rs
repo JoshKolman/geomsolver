@@ -648,6 +648,15 @@ fn a_cone_turned_about_a_line_square_to_its_axis_cuts_a_block_through_the_front_
 #[test]
 fn a_cone_in_contact_by_its_point_is_swept_through_the_front_door() {
     cut_within(&pointed_turned_case(),TOL,|b| TOL*crate::brep::total_area(b));
+    // (nearer the turn's axis and farther, a shorter roll and a longer, against volumes apart from the
+    // build: at 90 the sheets pass inside the end pose, and at the others beside its tip)
+    let tool = cad_kernel::build::cone([0.;3],[0.,1.,0.],12.,0.,30.).unwrap();
+    for (from,roll,volume) in [(40.,40f64,17195.4572462),(90.,40.,32948.3540963),(60.,10.,9261.8738981),(60.,150.,75585.6154734)] {
+        let path = cad_kernel::trajectory::Trajectory::Twist(Screw {origin:[from,0.,0.],axis:[0.,0.,1.],ratio:1.,advance:0.});
+        let cut = cad_kernel::swept::closed::closed(&tool,&path,[0.,roll.to_radians()],0.01,TOL).unwrap_or_else(|e| panic!("{from}, {roll}°: {e:?}"));
+        let built = cad_kernel::props::volume(&cut);
+        assert!((built-volume).abs() <= 1e-3,"{from}, {roll}°: {built}, not {volume}");
+    }
 }
 
 /// **The three at the kernel's own tolerance** (`geom::tolerance`).

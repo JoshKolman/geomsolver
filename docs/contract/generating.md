@@ -1339,6 +1339,13 @@ found was cut at the point nearest it, its sheet running round the cusp and back
 frustum turned 40° about a line square to its axis, whose contact folds twice, was refused, its rim's
 curve 1.3e-3 off
 (`swept_contacts::a_cone_turned_about_a_line_square_to_its_axis_is_swept_through_the_front_door`).
+**A cone's tip has no normal, and none is read there** (#1686): no node of the contact's grid stands
+on it, a contact from it round to it again is a piece with two ends and no loop, and a sheet's meeting
+with a posed face reads its rate along a section's end on it a millionth of the section inside
+(`pose_meeting`). Read on it, the grid gave a contact 3e-6 long beside the tip and the sweep was
+refused; closed there, the same; and the meeting lost the sheet's whole side along the tip's path, the
+branch crossing it laid nowhere and the solid built 0.57 short in 23,474
+(`swept_contacts::a_cone_in_contact_by_its_point_is_swept_through_the_front_door`).
 **A rim in contact all round that folds nowhere is cut in two**, where it starts and half way round:
 the frustum's base rim, in a plane through the axis, turned into a face over a torus's whole tube,
 whose pieces did not close. An end on the axis does not move, its rail a degenerate edge, and a pose meeting's branch from one pole to another meets nothing. **A part is
