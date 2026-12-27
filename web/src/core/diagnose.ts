@@ -5,6 +5,7 @@
  * All of it runs in the core; this module presents the report. */
 import { Constraint } from './constraints.js';
 import { Param, Point, Primitive, Sketch, fromWire } from './model.js';
+import type { Document } from './program.js';
 import { System } from './system.js';
 import { WitnessReport, reportFrom } from './witness.js';
 import { core, takeJson, withJson } from './wasm.js';
@@ -58,6 +59,7 @@ export interface Diagnosis {
   redundantDistances: Constraint[];
   violated: Constraint[];
   conflicts: Constraint[] | null;  /* minimal conflict set */
+  conflictTurns: [Point, Point, Point][];  /* and the stated turns (`ccw`) in it (#1763) */
   searching: boolean;              /* a conflict search is called for and left to a worker */
   /* each requirement out of reach of what drives it where the solve stopped, and why in the
    * core's words: the conflict set, where there is one (#510 P7) */
@@ -75,8 +77,21 @@ export interface Diagnosis {
   summary: string;
 }
 
+/** Every statement of the conflict found, as the document says it. */
+export function conflictSaid(d: Diagnosis, doc: Document): string[] {
+  const name = (p: Point): string => doc.nameOf(p) ?? p.name;
+  return [...(d.conflicts ?? []).map((c) => c.describe(doc)),
+          ...d.conflictTurns.map((t) => `ccw(${t.map(name).join(', ')})`)];
+}
+
 export function summary(d: Diagnosis): string {
   return d.summary;
+}
+
+/** A conflict found: its constraints by id, and the turns stated in it by their points. */
+export interface FoundConflict {
+  rows: number[];
+  turns: [number, number, number][];
 }
 
 export interface DiagnoseOptions {
@@ -87,9 +102,9 @@ export interface DiagnoseOptions {
   /** Whether a search for a conflict is left out and only said to be called for (`searching`): a
    *  page's, made in a worker (`conflict-search.ts`). */
   behind?: boolean;
-  /** What such a search found, by constraint id, none where there is no conflict: read with the
-   *  rest, and no search made. */
-  found?: number[] | null;
+  /** What such a search found, empty where there is no conflict: read with the rest, and no search
+   *  made. */
+  found?: FoundConflict | null;
   witness?: boolean;
   tol?: number;
   numericMax?: number;
@@ -133,6 +148,7 @@ interface RawDiagnosis {
   redundantDistances: number[];
   violated: number[];
   conflicts: number[] | null;
+  conflictTurns: [number, number, number][];
   searching: boolean;
   outOfReach: [number, string][];
   undrawable: [string, number, string][];
@@ -195,6 +211,7 @@ function fromRaw(sk: Sketch, d: RawDiagnosis): Diagnosis {
     redundantDistances: cons(d.redundantDistances),
     violated: cons(d.violated),
     conflicts: d.conflicts === null ? null : cons(d.conflicts),
+    conflictTurns: d.conflictTurns.map(([a, b, c]) => [sk.points[a], sk.points[b], sk.points[c]]),
     searching: d.searching,
     outOfReach: d.outOfReach.flatMap(([id, text]) => {
       const c = sk.constraintById(id);

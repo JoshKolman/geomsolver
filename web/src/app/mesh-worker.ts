@@ -171,7 +171,8 @@ async function conflicts(job: ConflictJob): Promise<void> {
       .filter((c) => c.intrinsic && c.entities().includes(f)));
     const found = [...d.conflicts ?? [], ...own].map((c) => said.get(c.id));
     if (found.includes(undefined)) throw new Error('a row of the conflict is not in the text');
-    scope.postMessage({ id: job.id, found: found as string[] });
+    const turns = d.conflictTurns.map((t) => t.map((p) => p.index) as [number, number, number]);
+    scope.postMessage({ id: job.id, found: { rows: found as string[], turns } });
   } finally {
     doc.dispose();
   }

@@ -16,6 +16,7 @@
 #[allow(unused_imports)]
 use crate::fmath::Det;
 use crate::expr::{Ast, Op};
+use crate::interval::Interval;
 use crate::tape::{self, Tape};
 use crate::units::Dim;
 
@@ -102,6 +103,31 @@ impl Lagrangian {
     /// Whether it reads the curvature, so its curve has a direction of its own at each end.
     pub fn bends(&self) -> bool {
         self.tapes.len() == BENDS.len()
+    }
+
+    /// **Whether it only rises with the curvature, or only falls**, at every place and heading: proven
+    /// by its rate's enclosure over all of them (`tape::eval_interval`), at every curvature on the one
+    /// side of nothing, to the last place of a rounding, and clear of nothing where the curve bends by
+    /// one either way.  Of a formula with no corner in it, which has no level stretch then either.
+    pub fn one_way(&self) -> bool {
+        let tape = &self.tapes[0];
+        if !self.bends() || !tape::smooth(tape) {
+            return false;
+        }
+        // as far as any drawing reaches, and no product of a few of it past counting
+        const FAR: f64 = 1e9;
+        const ROUNDED: f64 = 1e-200;
+        let rate = |lo: f64, hi: f64| {
+            let whole = |r: f64| Interval::new(-r, r);
+            let at = [Interval::new(lo, hi)?, whole(4.0)?, whole(FAR)?, whole(FAR)?];
+            Ok::<_, crate::interval::Error>(tape::eval_interval(tape, &at, 0)?[1].bounds())
+        };
+        let (Ok(all), Ok(left), Ok(right)) = (rate(-FAR, FAR), rate(-1.0, -1.0), rate(1.0, 1.0)) else {
+            return false;
+        };
+        let rises = all[0] >= -ROUNDED && left[0] > ROUNDED && right[0] > ROUNDED;
+        let falls = all[1] <= ROUNDED && left[1] < -ROUNDED && right[1] < -ROUNDED;
+        rises || falls
     }
 
     /// Whether it is over a curve in space (`space`).

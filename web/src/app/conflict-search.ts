@@ -10,6 +10,7 @@
  * Asked where the claims are (`SketchView.readBehind`).  A job is one drawing's, its text and where it
  * stands: anything else is a new job, and an old job's answer is ignored. */
 import { handed, ModuleOutbox, type Handed } from '../core/modules.js';
+import type { FoundConflict } from '../core/diagnose.js';
 import type { Document } from '../core/program.js';
 import { samePose } from './claim-judging.js';
 
@@ -28,11 +29,12 @@ export interface ConflictJob {
   settled: boolean;
 }
 
-/** What the worker hands back: the conflict's constraints as the text says them (`Document.said`),
- *  none where it found no conflict, or why there is no answer. */
+/** What the worker hands back: the conflict's constraints as the text says them (`Document.said`) and
+ *  the turns in it by their points, whose numbers are the text's; none where it found no conflict; or
+ *  why there is no answer. */
 export interface ConflictFrame {
   id: number;
-  found?: string[];
+  found?: { rows: string[]; turns: FoundConflict['turns'] };
   error?: string;
 }
 
@@ -57,11 +59,11 @@ export class ConflictSearch {
   private busy = false;
   /** The drawing the job in hand (or its answer) is of. */
   private of: { text: string; x: Float64Array } | null = null;
-  /** What was found of it, by constraint id, once it is here. */
-  private found: number[] | null = null;
+  /** What was found of it, once it is here. */
+  private found: FoundConflict | null = null;
 
   /** `told` hears what was found and the pose it was found at, `failed` why nothing could be asked. */
-  constructor(private readonly told: (found: number[], x: Float64Array) => void,
+  constructor(private readonly told: (found: FoundConflict, x: Float64Array) => void,
               private readonly failed: (why: string) => void,
               private readonly spawn: (() => ConflictWorker) | null =
                 typeof Worker === 'undefined' ? null : spawnWorker) {}
@@ -122,11 +124,11 @@ export class ConflictSearch {
     this.busy = false;
     if (f.error !== undefined || !f.found) return this.fail(f.error ?? 'no answer');
     const ids = new Map([...doc.said()].map(([id, said]) => [said, id]));
-    const found = f.found.map((said) => ids.get(said));
-    if (found.some((id) => id === undefined)) {
+    const rows = f.found.rows.map((said) => ids.get(said));
+    if (rows.some((id) => id === undefined)) {
       return this.fail('the worker\'s drawing does not state what the page\'s does');
     }
-    this.found = found as number[];
+    this.found = { rows: rows as number[], turns: f.found.turns };
     this.told(this.found, this.of.x);
   }
 }

@@ -1728,8 +1728,9 @@ The integrand is dimension-checked (`p.y + 1mm`, not `p.y + 1`).
 - **`rope touches rod`**: a corner held somewhere on a line, sliding to where the pull along the
   line balances (a ring on a rod, `ring.sv`). The rod need not be held. At most two lines a curve.
 - **The verdict**: minimum, maximum or saddle (Legendre's and Jacobi's conditions). The CLI prints
-  `minimum: rope minimizes integral(p.y over p)` (or `unsolved`: a rope too short to reach), and the
-  app washes the statement. A rope exactly as long as its chord is the straight segment, `degenerate`.
+  `minimum: rope minimizes integral(p.y over p)` (or `unsolved`: a rope too short to reach; or
+  `no least`, a conflict: `kappa^3` of a strip with an end free to turn, which always bends farther),
+  and the app washes the statement. A rope exactly as long as its chord is the straight segment, `degenerate`.
 - **In space** (0.276): between points no one plane holds (`fix((0, 0, 5)) a`, or ends drawn in two
   planes) a free curve is in space, and its energy reads `p.x`, `p.y`, `p.z`, `t.x`, `t.y`, `t.z` in the
   drawing's own coordinates: `cable minimizes integral(p.z over p)` hangs it between two posts
@@ -4649,7 +4650,7 @@ mean the model is fully constrained: read the diagnosis — parameter and equati
 | `well` | DOF 0, consistent | check that it is the solution you meant (the branch, not just the count) |
 | `under` | DOF > 0 | add a constraint or a gauge, or leave a mechanism's freedom on purpose |
 | `over` | a dimension takes part in a consistent redundancy | remove one `over:` line; editing it would be the next conflict |
-| `conflict` | statements that cannot all hold | the `conflict:` lines are the *minimal* disagreeing set |
+| `conflict` | statements that cannot all hold | the `conflict:` lines are the *minimal* disagreeing set, a `ccw(…)` among them where the rest closes only the other way round |
 | `unsolved` | the solver stopped short, or no root keeps a bound or a `ccw` | check the model and the `bound broken:`/`orientation broken:` lines, then reseed nearer the intended branch |
 
 A redundancy among pure relations (a fourth `perpendicular` round a rectangle) is a theorem, listed

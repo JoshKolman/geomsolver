@@ -42,13 +42,23 @@ fn diagnose_options(v: &Json) -> DiagnoseOptions {
 }
 
 /// The diagnosis as `v` asks for it, `found` in it the conflict a search made elsewhere named
-/// (`diagnose_found`): its constraints' ids, or null where there was none.
+/// (`diagnose_found`): `{ "rows": ids, "turns": points }`, each turn's three points as `conflictTurns`
+/// says them, or null where none was made.
 fn diagnosed(s: &mut Sketch, sys: &mut System, v: &Json) -> Json {
-    let found: Option<Vec<u32>> = match v.get("found") {
-        Some(Json::Arr(ids)) => Some(ids.iter().map(|i| i.as_i64() as u32).collect()),
-        _ => None,
+    let list = |of: &Json, name: &str| match of.get(name) {
+        Some(Json::Arr(items)) => items.clone(),
+        _ => Vec::new(),
     };
-    let d = diagnose::diagnose_found(s, sys, diagnose_options(v), found.as_deref());
+    let found = v.get("found").filter(|f| matches!(f, Json::Obj(_))).map(|f| diagnose::Conflict {
+        rows: list(f, "rows").iter().map(|i| i.as_i64() as u32).collect(),
+        turns: list(f, "turns").iter().filter_map(|t| {
+            let Json::Arr(points) = t else { return None };
+            let points: Vec<usize> = points.iter().map(|p| p.as_i64() as usize).collect();
+            let is = |k: &&String| report::turn_points(s, k).is_some_and(|p| p[..] == points[..]);
+            s.orientations.keys().find(is).cloned()
+        }).collect(),
+    });
+    let d = diagnose::diagnose_found(s, sys, diagnose_options(v), found.as_ref());
     report::diagnosis_json(s, &d)
 }
 
