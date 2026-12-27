@@ -790,7 +790,8 @@ last part, and never more again: grown back over a flat stretch of the set, the 
 at the join where it curves (a ball of 0.95 of the bend's radius). Asked only whether a centre is near enough, a search that
 swings settles before it answers, its first point on the set being only near the nearest
 (`the_field_reads_the_nearest_centre_between_two_rounds`).
-`pressed_sheet::a_gussets_foot_is_what_its_ball_leaves` is the gate. **Where every condition is convex and the steps have not settled in four, each step's
+`pressed_sheet::a_gusset_as_round_at_its_foot_as_it_claims_is_built` is the gate.
+**Where every condition is convex and the steps have not settled in four, each step's
 inequalities are kept as cuts beside the next's** (`conditions::nearest`, the latest 24): a convex
 condition's linearisation anywhere holds all of its points, so the cuts bound the set from outside,
 and the steps stop swinging across an edge where a surface curved tighter than the point is far

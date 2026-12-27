@@ -337,7 +337,7 @@ building, a round asked for whole is tried as the ball's (`piece::run`), the gat
 a whole smooth crease is then that crease's stretch first, before the piece across the seam is tried
 again (#1771): built across the seam by the first asking and refused by the gate, it was built the
 same by the second, and the crease's one roll never tried (a gusset's foot in its bend, its sides
-leaning: `pressed_sheet::a_gussets_foot_is_what_its_ball_leaves`).
+leaning: `pressed_sheet::a_gusset_as_round_at_its_foot_as_it_claims_is_built`).
 Gate: `round_onto_round::a_round_goes_on_down_between_two_rounds_to_a_point`; on sheets, the slow
 `benchy::the_gunwales_rims_are_the_references`.
 
