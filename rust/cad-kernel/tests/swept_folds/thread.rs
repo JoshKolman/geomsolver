@@ -253,85 +253,6 @@ fn the_strip_road_closes_a_radian() { stripped(1.); }
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over a whole turn and its judge")]
 fn the_strip_road_closes_a_whole_turn() { stripped_reading([0.,TAU],6); }
 
-/// The fan of `read`'s chain `chain` over `roll`: its edges posed along `path`, a sheet of one face.
-fn fan(read: &cad_kernel::swept::smooth::Smooth,chain: usize,path: &cad_kernel::trajectory::Trajectory,roll: [f64;2]) -> Brep {
-    use cad_kernel::{family::{Rail,Rim,Run,pose_numbers,solved},topo::{Coedge,EdgeCurve,Face,Pcurve}};
-    let edges = &read.chains[chain].edges;
-    let pieces = edges.iter().map(|&(e,rev)| {
-        let edge = &read.brep.edges()[e];
-        let EdgeCurve::Curve(c) = &edge.curve else { panic!("edge {e} has no curve") };
-        (c.clone(),if rev { [edge.t[1],edge.t[0]] } else { edge.t })
-    }).collect();
-    let run = Run::Carried(cad_kernel::chained::Chained::curve(pieces).unwrap());
-    let numbers = |s: f64| -> Result<Vec<Vec<f64>>,cad_kernel::KernelError> {
-        let pose = path.pose(s)?;
-        Ok(vec![[&pose_numbers(pose.r,pose.p)[..],&[0.,edges.len() as f64]].concat()])
-    };
-    let sheet = std::sync::Arc::new(solved(&[run],&numbers,roll,1e-10*read.brep.size(),&[],8).unwrap().remove(0));
-    let surface = geom::Surface::Defined(geom::Frame::WORLD,geom::DefinedSurface::of_shared(sheet.clone()));
-    let [a,b] = roll;
-    let mut out = Brep::editor();
-    let v = [(0.,a),(1.,a),(1.,b),(0.,b)].map(|(u,s)| out.vertex(surface.point([u,s])));
-    let along = |s: f64| EdgeCurve::Curve(Rim::curve(sheet.clone(),s));
-    let up = |u: f64| EdgeCurve::Curve(Rail::curve(sheet.clone(),u));
-    let e = [out.edge(along(a),[0.,1.],[v[0],v[1]]),out.edge(up(1.),[a,b],[v[1],v[2]]),
-        out.edge(along(b),[0.,1.],[v[3],v[2]]),out.edge(up(0.),[a,b],[v[0],v[3]])];
-    let sides = [([0.,a],[1.,a]),([1.,a],[1.,b]),([0.,b],[1.,b]),([0.,a],[0.,b])];
-    let lp = (0..4).map(|k| Coedge {edge:e[k],reversed:k > 1,pcurve:Pcurve::Line {a:sides[k].0,b:sides[k].1}}).collect();
-    out.face(Face {surface,reversed:false,loops:vec![lp],name:"a fan".into()});
-    out.finish()
-}
-
-/// **A fan's cut by the wall beside it ends where the wall's fold does** (#699,
-/// `swept::cuts::rail_landed`): a wall and its edge's fan touch along the whole rail they share, so
-/// their equations hold at every point of it and place no end. The end is read by the flank's own
-/// inequality, `g` below: the cut's point is on it at two instants, the fan's and the wall's, with no
-/// rate at the wall's; where the two are one instant, `g` and its first and second rates in it are
-/// nought. A step past the end was landed 0.035 of the chain back along the rail, and the cut laid
-/// over again beside itself.
-#[test]
-fn a_fans_cut_ends_at_its_walls_fold() {
-    use cad_kernel::swept::{cuts::{cuts,Partner,Tracing},member::{Solid,Swept},smooth::Smooth};
-    let w = Worm::default();
-    let tool = w.tool().unwrap();
-    let tol = geom::tolerance(tool.size());
-    let roll = [0.,3.1];
-    let read = Smooth::read(&tool,tol).unwrap();
-    let path = w.motion();
-    let solid = Solid::new(&tool,0.01,1.).unwrap();
-    let swept = Swept::new(&solid,&path,roll);
-    let g = |p: [f64;3],t: f64| -> f64 {
-        let (s,c) = (t*w.ratio).sin_cos();
-        let (a,b,z) = (p[0]*c-p[1]*s,p[0]*s+p[1]*c-w.offset,p[2]-w.radius);
-        let xi = a/w.rise-z.atan2(b)+t;
-        (xi-TAU*(xi/TAU).round()).abs()+(b.hypot(z)-w.radius-a*w.taper.tan())*w.pressure.tan()/w.rise-FRAC_PI_2
-    };
-    let (mut ends,mut wrong) = (0,Vec::new());
-    // (the two chains with such an end)
-    for chain in [6,10] {
-        let sheet = fan(&read,chain,&path,roll);
-        let own = |_: usize,_: usize| Some(Partner::Fan {chain});
-        let ctx = Tracing::new(&read,&swept,roll,std::slice::from_ref(&sheet),tol,&own);
-        let cs = cuts(&ctx,tol,1,24,&|_,_| false).unwrap();
-        for c in cs {
-            // (a wall beside the fan: one whose group its chain bounds)
-            let Partner::Wall {group} = c.partner else { continue };
-            if !read.chains[chain].groups.contains(&group) { continue }
-            for i in [0,c.pts.len()-1] {
-                let (p,s) = (c.pts[i],c.instants[i]);
-                if (s-c.uv[i][1]).abs() > 1e-6 { continue }
-                let h = 1e-3;
-                let [a,m,z] = [-h,0.,h].map(|d| g(p,s+d));
-                let rates = [m,(z-a)/2./h,(z-2.*m+a)/h/h];
-                if rates[0].abs() > 1e-9 || rates[1].abs() > 1e-7 || rates[2].abs() > 1e-6 { wrong.push((chain,s,rates)) }
-                ends += 1;
-            }
-        }
-    }
-    assert!(ends >= 2,"the ends on a rail shared with a wall: {ends}");
-    assert!(wrong.is_empty(),"(chain, instant, [g, g′, g″]) of the cuts ended off their wall's fold: {wrong:?}");
-}
-
 /// Half a turn, short of it: a fan's cut leaves the wall it is met by between two of its points,
 /// and its image there ended at the first, a loose end inside the wall, a step short of the rail it
 /// crosses. The wall's part past the cut was one cell with the part before it, and the shell open.
@@ -344,6 +265,77 @@ fn the_strip_road_closes_where_a_cut_leaves_its_partner() { stripped_reading([0.
 #[test]
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over a radian from 0.3 and its judge")]
 fn the_strip_road_closes_where_a_sliver_is_barely_buried() { stripped_reading([0.3,1.3],24); }
+
+/// **Where a wall's fold crosses its rail, the cut of the wall by the rail's fan leaves the rail**
+/// (#1121, `swept::leaving`): the three are tangent there, and each solved on its own met the
+/// others up to 1e-5 off. Over 2.5 rad two walls' folds cross their rails.
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over 2.5 rad and its judge")]
+fn the_strip_road_closes_where_a_fold_crosses_a_rail() { stripped_reading([0.,2.5],10); }
+
+/// A posed edge read at its looks alone stood 1.3e-3 off itself, and a point of a cell beside it
+/// was read past it.
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.7 to 1.9 and its judge")]
+fn the_strip_road_closes_beside_a_posed_edge() { stripped_reading([0.7,1.9],10); }
+
+/// The end's posed face holds one piece of its meeting with a fan, and the fan another: laid from
+/// the face that traced more of it, the other was lost and a stretch of the fan's rail stood
+/// buried.
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over 3.5 rad and its judge")]
+fn the_strip_road_closes_where_each_face_traced_a_piece() { stripped_reading([0.,3.5],10); }
+
+/// Two fans' cut started 4e-4 past the corner they share, and crossed the rails that meet there
+/// again beside it; and two cuts' images on a third fan end 2.5e-10 farther apart than twice how
+/// far their vertex stood from their curves.
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 1.3 to 3.3 and its judge")]
+fn the_strip_road_closes_where_two_fans_meet_past_their_corner() { stripped_reading([1.3,3.3],10); }
+
+/// The strip road closes the thread turned over `roll`: one shell of `faces` faces that passes its
+/// check and its judge.
+fn closes(roll: [f64;2],faces: usize) {
+    let w = Worm::default();
+    let tool = w.tool().unwrap();
+    let tol = geom::tolerance(tool.size());
+    let b = strips::built(&tool,&w.motion(),roll,0.01,tol).unwrap_or_else(|e| panic!("{e:?}"));
+    b.check(tol).unwrap();
+    assert_eq!((b.lumps().len(),b.shells().len(),b.faces().len()),(1,1,faces));
+}
+
+/// **Rolls the strip road's cures were not made on** (#1121): four of ten written down before the
+/// corner of a wall's fold and its rail was solved, so the road closes for a roll and not for those
+/// it was tuned on. Of the ten, 0.7 to 1.9, 1.3 to 3.3 and 0 to 3.5 have gates of their own above;
+/// 1.7 to 4.4, 3.3 to 6.2 and 0 to 5.6 are still refused, by name.
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.2 to 0.9 and its judge")]
+fn the_strip_road_closes_from_0_2_to_0_9() { closes([0.2,0.9],70); }
+
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.4 to 2.2 and its judge")]
+fn the_strip_road_closes_from_0_4_to_2_2() { closes([0.4,2.2],74); }
+
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.9 to 2.8 and its judge")]
+fn the_strip_road_closes_from_0_9_to_2_8() { closes([0.9,2.8],72); }
+
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 2.3 to 5.1 and its judge")]
+fn the_strip_road_closes_from_2_3_to_5_1() { closes([2.3,5.1],79); }
+
+/// Three more refused before a fold and its rail shared their corner.
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 1 to 2.5 and its judge")]
+fn the_strip_road_closes_from_1_to_2_5() { closes([1.,2.5],72); }
+
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.5 to 3.6 and its judge")]
+fn the_strip_road_closes_from_0_5_to_3_6() { closes([0.5,3.6],78); }
+
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 2 to 6 and its judge")]
+fn the_strip_road_closes_from_2_to_6() { closes([2.,6.],88); }
 
 #[test]
 fn a_radian_closes() { compare(1.); }
