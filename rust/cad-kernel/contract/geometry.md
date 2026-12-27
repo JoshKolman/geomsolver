@@ -13,7 +13,6 @@ came from; what a case read before the rule held is in [history.md](history.md).
 `waves::a_wavy_edge_is_meshed_as_it_runs`, `waves::a_wavy_rim_is_written_as_it_runs`,
 `even_steps::a_wall_waving_across_an_edge_crosses_it`, `even_steps::a_rim_waving_about_a_bore_crosses_it`,
 `even_steps::a_curve_dipping_to_a_line_between_two_crossings_crosses_it_twice`,
-`even_steps::a_curve_dipping_to_a_plane_between_two_crossings_crosses_it_twice`,
 `even_steps::a_side_rippling_across_a_plane_does_not_lie_in_it`.
 
 **Even steps along a curve are no evidence of how it runs**: a rim of sixteen waves stands on one line at
