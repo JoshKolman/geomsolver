@@ -355,6 +355,12 @@ fn the_strip_road_closes_from_0_to_6_2() { closes([0.,6.2],92); }
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0 to 4 and its judge")]
 fn the_strip_road_closes_from_0_to_4() { closes([0.,4.],83); }
 
+/// Five radians: a wall's cut by a fan was begun at another cut's crossing 8e-6 of the roll past the
+/// wall's rim, where its image, read by the foot, is the rim's own point, 2.5e-6 off its edge.
+#[test]
+#[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road over 5 rad and its judge")]
+fn the_strip_road_closes_from_0_to_5() { closes([0.,5.],87); }
+
 /// Rolls ending where the wall holds to its own posed face beside a swallowtail of its fold.
 #[test]
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 1.7 to 4.4 and its judge")]

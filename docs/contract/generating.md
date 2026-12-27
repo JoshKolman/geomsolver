@@ -1870,7 +1870,9 @@ of a face's own side is that side's though their parameters differ, where the fa
 stands within the tolerance too (`between`). And two marks nearer than `SNAP` tolerances whose
 parameters read them apart are one vertex if every curve crossing at the one passes through the
 other within the tolerance: beside its fold a wall's two rates run nearly one way, and 4e-6 along
-its rail was counted 1e-5.
+its rail was counted 1e-5. Of the marks one vertex is, a curve is cut at the one where it crosses
+the side of a face, if its image on that face is read by the foot (`at_side`): past the side the foot
+is the side's own point, and from 0 to 5 a cut's image stood 2.5e-6 off its edge there.
 (`swept_folds::thread::the_strip_road_closes_from_…`, slow tier; 1.51 to 3.81 and 0.23 to 3.75,
 which end within 0.05 of the instant a fold crosses its rail, it refuses by name: the wall's cut by
 the face posed there is not seeded)

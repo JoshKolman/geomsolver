@@ -915,15 +915,25 @@ fn sewn_by(candidates: &[Brep],meetings: &[Meeting],keep: &Keep,tol: f64,check_o
     for list in on.iter_mut() { list.retain(|&i| !spurious.contains(&roots[i])) }
     let mut members: BTreeMap<usize,Vec<V>> = BTreeMap::new();
     for (i,&r) in roots.iter().enumerate() { members.entry(r).or_default().push(marks[i].p) }
-    // 4. the pieces: each curve cut at its marks
+    // 4. the pieces: each curve cut at its marks; of the marks one vertex is, where it crosses the
+    // side of a face its image on is no curve fitted, if it does. Such an image is read by the foot,
+    // which past the side is the side's own point: a wall's cut by a fan, begun at another cut's
+    // crossing 2.5e-6 short of the wall's rim, stood off its edge by as much there (#1121)
+    let at_side = |i: usize| {
+        let mt = &meetings[marks[i].m];
+        crossed[i].iter().any(|&j| meetings[marks[j].m].uses.iter().any(|b| matches!(b.image,Image::Line {..}) &&
+            mt.uses.iter().any(|a| a.face == b.face && matches!(a.image,Image::Samples(_)))))
+    };
     let mut pieces: Vec<Piece> = Vec::new();
     for (m,list) in on.iter().enumerate() {
         let mut cuts: Vec<(f64,usize)> = Vec::new();
+        let mut sided = false;
         for &i in list {
             let (t,r) = (marks[i].t,roots[i]);
             match cuts.last_mut() {
-                Some(last) if last.1 == r && distance(meetings[m].curve.point(last.0),marks[i].p) <= snap => {}
-                _ => cuts.push((t,r)),
+                Some(last) if last.1 == r && distance(meetings[m].curve.point(last.0),marks[i].p) <= snap =>
+                    if !sided && at_side(i) { last.0 = t; sided = true },
+                _ => { cuts.push((t,r)); sided = at_side(i) }
             }
         }
         for w in cuts.windows(2) {
