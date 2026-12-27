@@ -703,7 +703,9 @@ fn closed_onto(r: &Reading, d: f64) -> Option<Vec<Cond>> {
 /// part as well, at the slowest it left seven eighths of how far each step stood off the set to the
 /// next, and eighty of them ended a hair past the bar: the nearest centre, all but reached, was put
 /// down for one stood on at the start, 0.03 farther (#1771: a ball of 4.25 in a bend of 5, its
-/// centres round an arc of 0.75).
+/// centres round an arc of 0.75).  The part taken only falls, to what the last two steps say lands:
+/// grown back where the set is flat, up to a join past which it curves tightly, the steps swung at
+/// the join for good (#1771: a ball of 0.95 of the bend's radius).
 ///
 /// `under` more than nothing, only whether a point is that near is asked: the steps stop at the
 /// first point they stand on that keeps every condition and is less than `under` from `p`.
@@ -720,7 +722,10 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
     // how much of each step is taken, and the last step whole
     let (mut pace, mut stride) = (1.0, [0.0; 3]);
     let mut cuts: std::collections::VecDeque<(V, f64, bool)> = std::collections::VecDeque::new();
-    for k in 0..80 {
+    for k in 0..STEPS[1] {
+        if k >= STEPS[0] && pace == 1.0 {
+            break;
+        }
         rows.clear();
         let mut off: f64 = 0.0;
         rows.extend(cs.iter().filter_map(|c| {
@@ -766,20 +771,24 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
         };
         let step = norm(sub(y, x));
         last = x;
-        // (a step turning back on the last and no shorter than half of it: the steps swing across
-        // the point they would settle on, and half as much of each is taken from there on)
-        let way = sub(y, x);
-        if !convex && k + 1 >= UNSETTLED && dot(way, stride) < 0.0 && step > 0.5 * norm(stride) {
-            pace = f64::max(0.5 * pace, SLOWEST);
-        }
-        stride = way;
         // (in part along the set alone: the way back onto it, to the linearised conditions' point
         // nearest where the step stands, is taken whole)
-        x = if step <= tol || pace == 1.0 { y } else {
-            let on = project(x, &rows, tol).unwrap_or(x);
-            add(on, scale(sub(y, on), pace))
-        };
-        if step <= tol {
+        let on = if pace == 1.0 { x } else { project(x, &rows, tol).unwrap_or(x) };
+        let way = sub(y, on);
+        // (a step turning back on the last and no shorter than half of it: the steps swing across
+        // the point they would settle on, and from there on each is taken for the part that lands
+        // on it, read off the last two — a step of which `pace` was taken left `left` of it — but
+        // no less than half the part taken so far, and never more again: where the set is flat up
+        // to a join and curved past it, a pace grown back over the flat swings at the join anew)
+        let left = dot(way, stride) / dot(stride, stride);
+        if !convex && k + 1 >= UNSETTLED && left < 0.0 && step > 0.5 * norm(stride) {
+            pace = (pace / (1.0 - left)).max(0.5 * pace).max(SLOWEST);
+        }
+        stride = way;
+        // (taken in part they close on it by a part each, and stop within what is kept)
+        let settled = step <= if pace == 1.0 { tol } else { kept };
+        x = if settled || pace == 1.0 { y } else { add(on, scale(way, pace)) };
+        if settled {
             break;
         }
     }
@@ -796,8 +805,12 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
 const UNSETTLED: usize = 4;
 const CUTS: usize = 24;
 
-/// The least part of a step `nearest` takes.
-const SLOWEST: f64 = 0.125;
+/// The most steps `nearest` takes: each whole, and in part.
+const STEPS: [usize; 2] = [80, 640];
+
+/// The least part of a step `nearest` takes: the part that lands is the radius of the set over that
+/// and how far the point is off it.
+const SLOWEST: f64 = 1.0 / 4096.0;
 
 /// The nearest point to `p` of `{y : a·y ≤ b}` (`= b` where marked), at most three rows active:
 /// each choice of active rows solved exactly, the one keeping every row with non-negative

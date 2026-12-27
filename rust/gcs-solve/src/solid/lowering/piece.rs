@@ -364,6 +364,15 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
         // for whole, a ball rolled against the sheet the face is run on past its edge, which is
         // the face going on tangent where that face is its run-on (a family's wall going on
         // straight from its spline's end): the gate is the judge
+        // (asked for whole, a run of a whole smooth crease is its stretch of that crease's one roll,
+        // whose ball crosses the seam as it does any other, #1771)
+        let crease: Vec<Piece> = if rolls == Rolls::Whole {
+            runs.iter().map_while(|run| rolled_on(body, run, section, rolls).filter(|k| k.whole.is_some()))
+                .map(Piece::Rolled).collect()
+        } else { Vec::new() };
+        if !crease.is_empty() && crease.len() == runs.len() {
+            return Ok(crease);
+        }
         let beyond = chained(spilt.map(Ok)).and_then(|c| c.map(|(c, (p, seams))| {
             runs.iter().map(|run| traced_beyond(body, run, [ga, gb], c, p, seams, within, section)).collect()
         }).transpose());

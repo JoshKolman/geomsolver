@@ -784,7 +784,10 @@ back onto it, to the linearised conditions' point nearest where the step stands,
 Taken in part too, each step at the slowest left seven eighths of how far the last stood off the set,
 and the search ended a hair past its bar and answered with a centre stood on at its start, 0.03
 farther than the nearest: a ball of 4.25 rolled in a bend of 5, its centres round an arc of 0.75,
-its round refused though built right. `pressed_sheet::a_gussets_foot_is_what_its_ball_leaves` is the
+its round refused though built right. The part taken is what the last two steps say lands (one of
+which `p` was taken and that left `-q` of itself lands at `p / (1 + q)`), never less than half the
+last part, and never more again: grown back over a flat stretch of the set, the steps swung for good
+at the join where it curves (a ball of 0.95 of the bend's radius). `pressed_sheet::a_gussets_foot_is_what_its_ball_leaves` is the
 gate. **Where every condition is convex and the steps have not settled in four, each step's
 inequalities are kept as cuts beside the next's** (`conditions::nearest`, the latest 24): a convex
 condition's linearisation anywhere holds all of its points, so the cuts bound the set from outside,

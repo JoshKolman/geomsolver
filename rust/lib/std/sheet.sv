@@ -386,7 +386,7 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
                  punch: Length, die: Length, of: Stock, side: Angle = 0deg, bent: Int = 1) {
   claim punch > 0mm and die > 0mm and side >= 0deg and side <= 60deg
   // its foot goes round the bend, so it is the tighter of the two
-  claim die <= 0.9 * on.r
+  claim die <= 0.95 * on.r
   // the sloping face keeps a flat between the rib's two rounds, and meets each flange past the bend
   claim width > 2 * (punch + of.t) * tan(45deg - side / 2)
   least := on.r * tan(on.angle / 2) * sin(on.angle / 2)

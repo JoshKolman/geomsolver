@@ -333,7 +333,11 @@ one statement makes are of one name, and a word pairs faces of two, so `rims rou
 Where the walls lean unequally the two rounds leave them at two heights, and between those the crease
 is one round's with the other's wall: a pair to be named too (`foot round c`), or it is left sharp.
 Where a flat's construction across a seam (`traced_beyond`) is refused, by its faces or by its
-building, a round asked for whole is tried as the ball's (`piece::run`), the gate its judge.
+building, a round asked for whole is tried as the ball's (`piece::run`), the gate its judge. A run of
+a whole smooth crease is then that crease's stretch first, before the piece across the seam is tried
+again (#1771): built across the seam by the first asking and refused by the gate, it was built the
+same by the second, and the crease's one roll never tried (a gusset's foot in its bend, its sides
+leaning: `pressed_sheet::a_gussets_foot_is_what_its_ball_leaves`).
 Gate: `round_onto_round::a_round_goes_on_down_between_two_rounds_to_a_point`; on sheets, the slow
 `benchy::the_gunwales_rims_are_the_references`.
 

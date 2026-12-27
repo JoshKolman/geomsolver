@@ -278,13 +278,16 @@ fn foot(deep: f64, wide: f64, punch: f64, lean: f64, angle: f64, r: f64, die: f6
 
 /// A gusset's foot fills what its ball leaves (`foot`), up to a ball nearly as wide as the bend
 /// (#1771: its centre round an arc of 0.75, the field's search for the nearest centre gave up a hair
-/// short of it and read a nearer one's metal as none), its sides upright or leaning.
+/// short of it and read a nearer one's metal as none; round an arc of a twentieth of the bend's, it
+/// swung for good at the join of the arc and the flat), its sides upright or leaning: a leaning
+/// side's contact crosses the bend's seam in another section than its edge does, and its stretch of
+/// the bend is cut from the roll round the whole foot.
 #[test]
 fn a_gussets_foot_is_what_its_ball_leaves() {
     for (angle, r, deep, wide, lean, die) in [
         (90.0, 3.0, 8.0, 8.0, 0.0, 2.0), (90.0, 3.0, 8.0, 8.0, 15.0, 2.0),
-        (120.0, 5.0, 10.0, 10.0, 0.0, 4.0), (120.0, 5.0, 10.0, 10.0, 0.0, 4.25),
-        (120.0, 5.0, 10.0, 10.0, 0.0, 4.5),
+        (120.0, 5.0, 10.0, 10.0, 0.0, 4.25), (120.0, 5.0, 10.0, 10.0, 10.0, 1.5),
+        (120.0, 5.0, 10.0, 10.0, 25.0, 4.75), (90.0, 3.0, 8.0, 8.0, 10.0, 2.85), (60.0, 5.0, 10.0, 10.0, 0.0, 4.75),
     ] {
         let at = |die: f64| volume(&with(GUSSET, &[
             ("angle: 90deg, r: 3mm", &format!("angle: {angle}deg, r: {r}mm")),
@@ -307,6 +310,7 @@ fn a_gusset_that_cannot_be_pressed_is_refuted() {
                              ("width: 8mm", "width: 5mm", "rib.width = 5 mm"),
                              ("depth: 8mm", "depth: 2mm", "rib.depth = 2 mm"),
                              ("die: 1mm", "die: 0mm", "rib.die = 0 mm"),
+                             ("die: 1mm", "die: 2.9mm", "rib.die = 2.9 mm"),
                              ("die: 1mm", "die: 3mm", "rib.die = 3 mm"),
                              ("die: 1mm,", "die: 1mm, side: -5deg,", "rib.side = -5 deg")] {
         let e = read(&with(GUSSET, &[(was, now)]));
