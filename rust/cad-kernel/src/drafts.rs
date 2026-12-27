@@ -78,7 +78,7 @@ pub(crate) fn turned_back(base: &Surface,[t0,t1]: [f64;2],d: f64) -> Result<Opti
     let Surface::Extrusion(f,curve) = base else { return Err(()) };
     if d == 0. { return Ok(None) }
     let c = &**curve;
-    let kappa = |t: f64| { let (_,d1,d2) = c.d2(t); dot(cross(d1,d2),f.z)/norm(d1).powi(3) };
+    let kappa = |t: f64| { let (_,d1,d2) = c.d2(t); dot(cross(d1,d2),f.z)/norm(d1).dpowi(3) };
     let one = Iv::point(1.);
     let mut todo = pieces(c,[t0,t1]);
     let mut read = 0;
@@ -157,7 +157,7 @@ pub(crate) fn drafts_meeting(a: &Surface,b: &Surface,tol: f64) -> Option<Vec<Cur
     if [one.ends[0][1],one.ends[1][1],ends[0][1],ends[1][1]].into_iter().any(|d| turned_back(&one.base,one.t,d) != Ok(None)) { return None }
     let ([p,p1],[q,q1]) = (one.ends,ends);
     let (u,w) = ([p1[0]-p[0],p1[1]-p[1]],[q1[0]-q[0],q1[1]-q[1]]);
-    let (lu,lw) = (u[0].hypot(u[1]),w[0].hypot(w[1]));
+    let (lu,lw) = (u[0].dhypot(u[1]),w[0].dhypot(w[1]));
     if !(lu > 0. && lw > 0.) { return None }
     let det = u[0]*w[1]-u[1]*w[0];
     let off = [q[0]-p[0],q[1]-p[1]];
@@ -209,7 +209,7 @@ pub(crate) fn in_normal_plane(curve: &Curve,span: [f64;2],b: &Blend,tol: f64) ->
     let read = |p: V| [dot(sub(p,q),f.z),dot(sub(p,q),n)];
     let [p,p1] = one.ends;
     let u = [p1[0]-p[0],p1[1]-p[1]];
-    let l = u[0].hypot(u[1]);
+    let l = u[0].dhypot(u[1]);
     if !(l > tol) { return None }
     let e = [u[0]/l,u[1]/l];
     let off = |x: [f64;2]| (x[1]-p[1])*e[0]-(x[0]-p[0])*e[1];
@@ -221,7 +221,7 @@ pub(crate) fn in_normal_plane(curve: &Curve,span: [f64;2],b: &Blend,tol: f64) ->
         Curve::Line {p: x,d} => {
             let (x,d) = (read(x),[dot(d,f.z),dot(d,n)]);
             let rate = d[1]*e[0]-d[0]*e[1];
-            if rate.abs() <= slant*d[0].hypot(d[1]) { return None }
+            if rate.abs() <= slant*d[0].dhypot(d[1]) { return None }
             let s = -off(x)/rate;
             let at = [x[0]+s*d[0],x[1]+s*d[1]];
             if on(at) { out.push((s,false)) }
@@ -418,7 +418,7 @@ impl Draft {
     pub(crate) fn offset(&self,e: f64) -> Option<Draft> {
         let [[a,da],[b,db]] = self.ends;
         let (h,k) = (b-a,db-da);
-        let l = h.hypot(k);
+        let l = h.dhypot(k);
         if !(l > 0.) { return None }
         // (a section between two regular ones is regular: `1 + d κ` is linear in `d`)
         let regular = |d: f64| turned_back(&self.base,self.t,d) == Ok(None);

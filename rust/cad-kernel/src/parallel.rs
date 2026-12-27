@@ -283,7 +283,7 @@ fn draft_normal(base: &Surface,e: &Patch<1>) -> Option<(I3,I3)> {
     let [[h0,d0],[h1,d1]] = one.ends;
     let (dh,dd) = (h1-h0,d1-d0);
     if dh == 0. { return None }
-    let l = dh.hypot(dd);
+    let l = dh.dhypot(dd);
     let at = frame_local(f,e.at);
     let d = Iv::point(d0)+(at[2]-Iv::point(h0))*(Iv::point(dd)/Iv::point(dh));
     let [lo,hi] = d.bounds()?;

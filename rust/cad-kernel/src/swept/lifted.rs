@@ -38,6 +38,7 @@
 //!
 //! Not built here: a leading face the slide brings against a trailing one, and a face the silhouette
 //! crosses, which a cut along the silhouette would part in two.
+use crate::util::fmath::Det;
 use super::closed::Unbuilt;
 use crate::affine::Affine;
 use crate::enclose::{c3,cross3,dot3,normal_at,Enclosed};
@@ -264,7 +265,7 @@ fn ahead(a: [V;3],b: [V;3],tol: f64) -> Option<(V,[f64;2])> {
         poly = next;
         if poly.len() < 3 { return None }
     }
-    let round_it: f64 = (0..poly.len()).map(|k| { let (p,q) = (poly[k],poly[(k+1)%poly.len()]); (p[0]-q[0]).hypot(p[1]-q[1]) }).sum();
+    let round_it: f64 = (0..poly.len()).map(|k| { let (p,q) = (poly[k],poly[(k+1)%poly.len()]); (p[0]-q[0]).dhypot(p[1]-q[1]) }).sum();
     if area(&poly) <= tol*round_it { return None }
     // `b`'s height at a place, and so the gap at each corner: affine, so its least and greatest are there
     let up = |r: V| {

@@ -1974,7 +1974,7 @@ fn folded(p: &Piece,surface: &Surface,twist: &Twist,o: V,z: V,tol: f64) -> Vec<P
     // (beside the axis the velocity itself turns about, and `F″` with it: the crossing's, no fold)
     let axis: Vec<f64> = cuts.iter().map(|c| c.0).collect();
     let image = |q: V| meridian_image(q,o,z);
-    let apart = |a: [f64;2],b: [f64;2]| (a[0]-b[0]).hypot(a[1]-b[1]) > tol;
+    let apart = |a: [f64;2],b: [f64;2]| (a[0]-b[0]).dhypot(a[1]-b[1]) > tol;
     for (k,w) in piece_folds(p,surface,twist) {
         let t = k as f64+w;
         if axis.iter().any(|a| (a-t).abs() <= 2.) { continue }

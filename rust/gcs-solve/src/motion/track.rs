@@ -204,7 +204,7 @@ fn controls<const N: usize>(ts: &[f64], values: &[[f64; N]], a: f64, b: f64) -> 
 /// length: the largest of the derivative's own control points.
 fn reach<const N: usize>(c: &[[f64; N]], h: f64) -> f64 {
     let deg = (c.len() - 1) as f64;
-    c.windows(2).map(|w| (0..N).map(|k| (w[1][k] - w[0][k]).powi(2)).sum::<f64>().sqrt())
+    c.windows(2).map(|w| (0..N).map(|k| (w[1][k] - w[0][k]).dpowi(2)).sum::<f64>().sqrt())
         .fold(0.0, f64::max) * deg / h
 }
 
