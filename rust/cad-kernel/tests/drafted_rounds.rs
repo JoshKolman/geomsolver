@@ -180,12 +180,74 @@ fn a_plane_square_to_the_pull_cuts_a_draft_in_its_section() {
     // its length the ellipse's parallel's, `out` from it
     let length = polyline_length(&(0..=4096).map(|k| c.point(period*f64::from(k)/4096.)).collect::<Vec<_>>());
     close("the section's length",length,ellipse_perimeter(60.,40.)+TAU*out(),1e-6);
-    // a plane leaning to the pull, and one past the face, have no such section
+    // a plane leaning to the pull cuts it in no section, but a point a ruling (below)
     let leaning = Surface::Plane(Frame::new([0.;3],[0.02,0.,1.],[0.,1.,0.]));
-    assert!(matches!(intersect(side,&leaning,1e-7),Ssi::Traced));
+    assert!(matches!(intersect(side,&leaning,1e-7),Ssi::Curves(c) if c.len() == 1 && c[0].kind() == "slant"));
     // the foot of the pad on its plate is the section
     let kinds: Vec<&str> = b.edges().iter().map(|e| match &e.curve { EdgeCurve::Curve(c) => c.kind(),_ => "none" }).collect();
     assert!(kinds.contains(&"parallel") && !kinds.contains(&"traced"),"{kinds:?}");
+}
+
+/// **A plane leaning to the pull cuts a draft a point a ruling**: one closed curve, exact on both,
+/// its rate the points' own and its box and enclosure holding it, wherever it is moved or
+/// reflected; a plane clear of the face cuts it nowhere.
+#[test]
+fn a_plane_leaning_to_the_pull_cuts_a_draft_a_point_a_ruling() {
+    use cad_kernel::enclose::Enclosed;
+    let b = padded(ellipse(60.,40.,false));
+    let side = &b.faces().iter().find(|f| f.surface.kind() == "blend").expect("the drafted side").surface;
+    let plane = |z: f64| Surface::Plane(Frame::new([0.,0.,z],[0.1,-0.05,1.],[0.,1.,0.]));
+    let Ssi::Curves(cut) = intersect(side,&plane(15.),1e-7) else { panic!("a leaning cut was traced") };
+    let [c] = &cut[..] else { panic!("{} curves",cut.len()) };
+    let period = c.period().expect("a closed cut");
+    let turned = Rigid {r:[[0.6,-0.8,0.],[0.8,0.6,0.],[0.,0.,1.]],t:[3.,-4.,5.]};
+    let mirror = Rigid {r:[[-0.6,0.8,0.],[0.8,0.6,0.],[0.,0.,1.]],t:[3.,-4.,5.]};
+    let images = [(Rigid::identity(),c.clone()),(turned,c.moved(&turned)),(mirror,c.reflected(&mirror).unwrap())];
+    for (m,x) in &images {
+        for k in 0..96 {
+            // (between the curve's knots, where its second rate steps)
+            let t = period*(k as f64+0.5)/96.;
+            let (p,d) = x.d1(t);
+            let q = c.point(t);
+            assert!(side.implicit(q).abs() <= 1e-11 && plane(15.).implicit(q).abs() <= 1e-11,"{q:?} off the cut");
+            assert!(distance(p,m.point(q)) <= 1e-11,"{p:?} against {:?}",m.point(q));
+            let h = 1e-5;
+            let (a,z) = (x.point(t-h),x.point(t+h));
+            assert!((0..3).all(|i| ((z[i]-a[i])/(2.*h)-d[i]).abs() <= 1e-6*(1.+norm(d))),"its rate at {t}");
+            let e = x.enclose([[t,t+period/96.]]);
+            let (lo,hi) = x.bounds([t,t+period/96.]);
+            for j in 0..=8 {
+                let (p,d) = x.d1(t+period/96.*f64::from(j)/8.);
+                assert!((0..3).all(|i| e.at[i].lo() <= p[i] && p[i] <= e.at[i].hi() && e.d[0][i].lo() <= d[i] && d[i] <= e.d[0][i].hi()),"{p:?} past its enclosure");
+                assert!((0..3).all(|i| lo[i] <= p[i] && p[i] <= hi[i]),"{p:?} past its box");
+            }
+        }
+    }
+    assert!(matches!(intersect(side,&plane(60.),1e-7),Ssi::Curves(c) if c.is_empty()));
+}
+
+/// **Two drafts of one curve meet in its parallel**, whole, where their lines cross, or nowhere;
+/// and a curve that bends both ways is not read so.
+#[test]
+fn two_drafts_of_one_curve_meet_in_its_parallel() {
+    let draft = |edge: ProfileEdge,from: f64,to: f64,degrees: f64| {
+        let p = Profile {origin:[0.;3],normal:[0.,0.,1.],loops:vec![vec![edge]],names:vec![]};
+        let b = drafted(&p,from,to,degrees.to_radians()).unwrap();
+        let side = b.faces().iter().find(|f| f.surface.kind() == "blend").unwrap();
+        side.surface.clone()
+    };
+    let a = draft(ellipse(60.,40.,false),2.,30.,5.);
+    // moved 1 out, and 7 along the pull: still a draft of the ellipse, the other way leaning
+    let b = draft(ellipse(60.,40.,false),2.,30.,-5.).normal_moved(-1.).unwrap().moved(&Rigid {t:[0.,0.,7.],..Rigid::identity()});
+    let Ssi::Curves(met) = intersect(&a,&b,1e-7) else { panic!("two drafts were traced") };
+    let [c] = &met[..] else { panic!("{} curves",met.len()) };
+    let period = c.period().expect("a closed meeting");
+    for k in 0..96 {
+        let p = c.point(period*k as f64/96.);
+        assert!(a.implicit(p).abs() <= 1e-11 && b.implicit(p).abs() <= 1e-11 && (p[2]-c.point(0.)[2]).abs() <= 1e-11,"{p:?} off them");
+    }
+    let clear = b.moved(&Rigid {t:[0.,0.,40.],..Rigid::identity()});
+    assert!(matches!(intersect(&a,&clear,1e-7),Ssi::Curves(c) if c.is_empty()));
 }
 
 /// **A closed curve's parallel is enclosed on the turn its foot is written over**: the pad's foot,

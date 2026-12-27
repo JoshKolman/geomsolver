@@ -89,7 +89,7 @@ fn seeded_short(stated: &str, after: &str) -> Elaborated {
 /// with no direction are given one where it fails (`System::parted`).
 #[test]
 fn a_line_seeded_at_one_point_is_stretched_by_its_rows() {
-    let set_off = "q level(right) p\n  p distance(5mm, along: up) q";
+    let set_off = "q level(u) p\n  p distance(5mm, along: v) q";
     for after in ["t := axis hint(dir: (1, 0, 0))\nt parallel n",
                   "t := axis hint(dir: (1, 0, 0))\nt parallel(sense: same) n",
                   "t := axis hint(dir: (1, 0, 0))\nt angle(30deg) n",
@@ -126,6 +126,16 @@ fn a_line_held_at_one_point_is_refused() {
     assert!(e.errors().any(|d| d.message.contains("has no length in space")), "{:?}", e.diags);
 }
 
+/// One with no name is said by its ends (#1800), where the relation is written.
+#[test]
+fn an_unnamed_line_held_at_one_point_is_said_by_its_ends() {
+    let src = "unit mm\nuse std\nin std.front {\n  p := point\n  fix((0, 0)) p\n  q := point\n  \
+        fix((0, 0)) q\n}\nt := axis hint(dir: (0, 0, 1))\nt parallel line(p, q)\n";
+    let e = crate::common::linked::build(src);
+    let said: Vec<_> = e.errors().map(|d| d.message.as_str()).collect();
+    assert_eq!(said, ["the line from `p` to `q` has no length in space: `p` and `q` stand at one point"]);
+}
+
 /// **A point seeded on the one it is set off starts apart from it** (#1056): `hint(at: a)` puts it
 /// where the square of its distance from `a` is least and the row pulls neither way, so a
 /// distance stated from `a`, alone or beside a line it is on, was a conflict; and so was a circle
@@ -146,13 +156,13 @@ fn a_point_seeded_on_the_one_it_is_set_off_solves() {
     for (stated, p, q) in [
         ("a distance(2) p\n  q coincident p", 2.0, 2.0),
         ("p coincident ab\n  a distance(2) p\n  q coincident ab\n  a distance(0) q", 2.0, 0.0),
-        ("p level(up) a\n  a distance(2) p\n  q level(right) p\n  p distance(3) q",
+        ("p level(v) a\n  a distance(2) p\n  q level(u) p\n  p distance(3) q",
          2.0, 13f64.sqrt()),
-        ("a distance(3) p\n  p level(right) a\n  b distance(10) q\n  a distance(4) q", 3.0, 4.0),
+        ("a distance(3) p\n  p level(u) a\n  b distance(10) q\n  a distance(4) q", 3.0, 4.0),
         ("k := circle(center: a) hint(r: 3)\n  radius(3) k\n  p coincident k\n  \
-          p level(up) a\n  q coincident a", 3.0, 0.0),
+          p level(v) a\n  q coincident a", 3.0, 0.0),
         ("s := point\n  fix((0, 5)) s\n  t := point\n  fix((5, 0)) t\n  \
-          k := arc(center: a, start: t, end: s)\n  p coincident k\n  p level(up) a\n  \
+          k := arc(center: a, start: t, end: s)\n  p coincident k\n  p level(v) a\n  \
           q coincident a", 5.0, 0.0),
         // judged by what is stated, not by how far out the drawing reaches
         ("f := point\n  fix((10000, 0)) f\n  p coincident ab\n  a distance(2) p\n  \

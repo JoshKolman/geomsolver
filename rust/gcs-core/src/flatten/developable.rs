@@ -76,7 +76,8 @@ pub(super) fn sheet_body(lit: &SetLit) -> Option<SheetBody> {
         let on_ruling = w.word.text == "coincident" && w.ops.len() == 2
             && bare(&w.ops[0]) == Some(p)
             && matches!(w.args.as_slice(), [OpArg::Within { key, lo, hi: Some(hi), .. }]
-                if key.text == "t" && lo.0.trim() == "0" && hi.0.trim() == "1");
+                if key.text == "t" && crate::expr::bare(&lo.0) == "0"
+                    && crate::expr::bare(&hi.0) == "1");
         if on_ruling && m.is_none() {
             let [x, y] = decls.get(bare(&w.ops[1])?)?.1?;
             m = Some(x);
@@ -302,7 +303,11 @@ impl Walk<'_> {
         };
         let d = match value_aff(&dev.layer, vals, self.units) {
             Ok(a) if a.dim.fits(crate::units::Dim::LENGTH) => {
-                match a.as_dim(crate::units::Dim::LENGTH).number() {
+                let a = match a.taken(crate::units::Dim::LENGTH, &dev.layer) {
+                    Ok(a) => a,
+                    Err(e) => return self.once(Code::E103, at, format!("`{}`: {e}", dev.layer)),
+                };
+                match a.number() {
                     Some(d) => d,
                     None => return self.once(Code::E040, at, format!("`{}`, the layer a \
                         development lays, is a number the drawing states", dev.layer)),
@@ -541,7 +546,10 @@ impl Walk<'_> {
         };
         let d = match value_read(&text, &*su.u.scope.vals, &self.unknowns, self.units) {
             Ok(v) if v.dim.fits(crate::units::Dim::LENGTH) => {
-                v.as_dim(crate::units::Dim::LENGTH).number()
+                match v.taken(crate::units::Dim::LENGTH, "distance") {
+                    Ok(v) => v.number(),
+                    Err(e) => return self.once(Code::E103, at, format!("`{text}`: {e}")),
+                }
             }
             _ => None,
         };

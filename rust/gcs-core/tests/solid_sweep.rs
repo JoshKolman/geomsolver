@@ -106,6 +106,28 @@ fn a_continuous_sweep_is_meshed_from_its_field() {
     assert!(!solid.mesh().positions.is_empty());
 }
 
+/// A tool that is itself a body, a bored pin turned a little about an axis: its build asked for the
+/// sweep as the drawing holds it, which asked for its build, until the stack ran out.  What is left
+/// of the bore is where the two ends of it overlap.
+#[test]
+fn a_sweep_of_a_cut_body_is_built() {
+    let e = read("unit mm\nuse std\nuse std.solids (cut)\nturn := axis hint(dir: (0, 0, 1))\n\
+        turn parallel(sense: same) std.z\nin std.top {\no := point\np := point\nfix((0, 0)) o\n\
+        o coincident turn\nfix((30, 0)) p\nouter := radius(4) circle(center: p)\n\
+        inner := radius(1.5) circle(center: p)\n}\n\
+        bore := solid(std.solids.Prism(face(inner), from: -1mm, to: 21mm))\n\
+        pin := solid(std.solids.Prism(face(outer), from: 0mm, to: 20mm))\nbore cut pin\n\
+        swept := solid({ p | some t in (0deg, 5deg): p in pin at(under: turn) t })\n");
+    let i = e.map.ent_named("swept").unwrap().i();
+    let built = e.sketch.exact_solid(i).unwrap_or_else(|why| panic!("{why}"));
+    let turn = 5f64.to_radians();
+    let part = 60.0 * (0.5 * turn).sin();
+    let left = 2.0 * 1.5f64.powi(2) * (part / 3.0).acos() - 0.5 * part * (9.0 - part * part).sqrt();
+    let area = 16.0 * std::f64::consts::PI + 0.5 * (34f64.powi(2) - 26f64.powi(2)) * turn - left;
+    let volume = gcs_core::brep::props::volume(&built.brep);
+    assert!((volume - 20.0 * area).abs() < 1e-6 * volume, "{volume} against {}", 20.0 * area);
+}
+
 #[test]
 fn sweep_print_copy_paste_and_delete_preserve_transitive_dependencies() {
     let e = read(&format!("swept := solid({{ p | some t in (-60deg, 60deg): p in tool at(under: generating) t }})\n{SOURCE}"));

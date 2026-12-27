@@ -35,11 +35,16 @@
 //! one's or the other's.  A place of one that the edge runs over is the other's from there on, and goes
 //! no farther than the faster sheet over the cosine between their normals (`Body::facing`).
 //!
+//! **A swept shape** (`swept`) has a face of its tool where the roll begins or ends, and what a face or
+//! an edge of the tool leaves on the way.
+//!
 //! **What is taken and not proved**: that each solid has the faces, the edges and the corners the
 //! kernel built it with, and stands beside or within the other as was judged.  Two faces folded back on
 //! one another, four sheets that cross at a point, and every face that is no side or cap of
-//! an extrusion or a full turn leave the claim as it was judged, and are named.
+//! an extrusion or a full turn, no bound of a set and nothing a tool of these sweeps leave the claim
+//! as it was judged, and are named.
 
+use crate::fmath::Det;
 use super::certified::Boxes;
 use super::*;
 use crate::brep::apart;
@@ -55,6 +60,9 @@ use crate::plane::Basis;
 use crate::solid::faces::{faces_reached, BodyFaces};
 use crate::space::{distance, norm, sub};
 use std::rc::Rc;
+
+mod swept;
+use swept::{Of, Touch};
 
 type V = [f64; 3];
 type I3 = [Iv; 3];
@@ -156,7 +164,7 @@ impl Side {
 
     /// The farthest of its points from the plane's origin.
     fn reach(&self) -> f64 {
-        let n = |p: [f64; 2]| p[0].hypot(p[1]);
+        let n = |p: [f64; 2]| p[0].dhypot(p[1]);
         match self {
             Side::Line([a, b]) => n(a.at).max(n(b.at)),
             Side::Round { c, r, .. } => n(*c) + r,
@@ -172,6 +180,8 @@ enum Key {
     Side { plane: Option<u32>, about: Option<EntRef>, edge: EntRef },
     Bound { on: EntRef, from: Option<u32>, at: f64, free: Option<u32> },
     Cone { axis: u32, angle: f64, free: Option<u32>, off: Off },
+    /// What a sweep's tool touches with on the way: one face of it, or the two about an edge.
+    Swept { solid: usize, by: [usize; 2] },
 }
 
 /// How far off a cone a bound stands, as drawn, and the unknown that sets it, with how many times.
@@ -192,7 +202,8 @@ enum Bound {
 }
 
 /// **A surface the drawing gives a face**: a cap of an extrusion, a side of one, a side of a full
-/// turn, or where a bound of a set is met; and the most any point it carries moves.
+/// turn, where a bound of a set is met, or what a sweep's tool touches with (`touch`); and the most
+/// any point it carries moves, and the sweep it is a face of, where it is one's.
 #[derive(Clone)]
 struct Sheet {
     key: Key,
@@ -201,14 +212,17 @@ struct Sheet {
     side: Option<Side>,
     axis: Option<Axis>,
     bound: Option<Bound>,
+    touch: Option<Rc<Touch>>,
     copy: Option<Rc<Copied>>,
     by: f64,
     reach: f64,
+    of: Option<Of>,
 }
 
 /// **Where a placed copy stands of its source**: the rigid map `x ↦ r x + t` as drawn, each
 /// placement on the way by its motion and how far along; and how far, at most, a point of the copy is
 /// moved by the axes it is placed by (`by`), and a direction turned (`turn`).
+#[derive(Clone)]
 struct Copied {
     on: Vec<(u32, u64)>,
     r: [V; 3],
@@ -376,6 +390,9 @@ impl Sheet {
 
     /// `read`, of a copy's source where it stands.
     fn source<T: Num>(&self, p: [T; 3]) -> (T, [T; 3]) {
+        if let Some(t) = &self.touch {
+            return t.read(p);
+        }
         match &self.bound {
             Some(Bound::Flat { o, n, by }) => {
                 let n = near3(*n, by[1]);
@@ -504,12 +521,12 @@ impl Sheet {
             None => {
                 let q = sub(p, self.plane.at.o);
                 (crate::space::dot(q, self.plane.at.u) - c.at[0])
-                    .hypot(crate::space::dot(q, self.plane.at.v) - c.at[1])
+                    .dhypot(crate::space::dot(q, self.plane.at.v) - c.at[1])
             }
             Some(a) => {
                 let ((t, r, _), (s, q, _)) =
                     (meridian::<f64>(a, p), meridian::<f64>(a, self.plane.at.lift(c.at[0], c.at[1])));
-                (t - s).hypot(r - q)
+                (t - s).dhypot(r - q)
             }
         }
     }
@@ -618,16 +635,16 @@ impl Reader<'_, '_> {
                 let (c, p, q) = (self.corner(c)?, self.corner(p)?, self.corner(q)?);
                 // the centre's foot on the ends' bisector, and how far it moves
                 let chord = [q.at[0] - p.at[0], q.at[1] - p.at[1]];
-                let long = chord[0].hypot(chord[1]);
+                let long = chord[0].dhypot(chord[1]);
                 let along = chord.map(|x| x / long);
                 let from = [0, 1].map(|k| c.at[k] - 0.5 * (p.at[k] + q.at[k]));
                 let g = from[0] * along[0] + from[1] * along[1];
                 let foot = [0, 1].map(|k| c.at[k] - g * along[k]);
                 let turn = turned(p.by + q.by, long);
                 let ends = p.by.max(q.by);
-                let slid = c.by + ends + (from[0].hypot(from[1]) + c.by + ends) * turn;
+                let slid = c.by + ends + (from[0].dhypot(from[1]) + c.by + ends) * turn;
                 let by = up(c.by + slid + (g.abs() + slid) * turn);
-                let r = (p.at[0] - foot[0]).hypot(p.at[1] - foot[1]);
+                let r = (p.at[0] - foot[0]).dhypot(p.at[1] - foot[1]);
                 Side::Round { c: foot, r, by: [by, up(by + p.by)], ends: Some([p, q]) }
             }
             kind => return Err(format!("it is swept from {}", kind.a())),
@@ -640,7 +657,7 @@ impl Reader<'_, '_> {
             EntKind::Line => {
                 let l = &self.sk.lines[axis.i()];
                 let (a, b) = (self.corner(l.p1)?, self.corner(l.p2)?);
-                let n = |c: &Corner| c.at[0].hypot(c.at[1]);
+                let n = |c: &Corner| c.at[0].dhypot(c.at[1]);
                 let (ba, bb) = (plane.lifted(a.by, n(&a)), plane.lifted(b.by, n(&b)));
                 let [a, b] = [a, b].map(|c| plane.at.lift(c.at[0], c.at[1]));
                 let long = distance(a, b);
@@ -677,7 +694,8 @@ impl Reader<'_, '_> {
                     let at = self.plane(plane)?;
                     let reach = far(at.at.o);
                     return Ok(Sheet { key: Key::Cap(plane, ends[k]), plane: at, side: None,
-                                      axis: None, bound: None, copy: None, by: at.lifted(0.0, reach), reach });
+                                      axis: None, bound: None, touch: None, copy: None,
+                                      by: at.lifted(0.0, reach), reach, of: None });
                 }
                 (*f, None)
             }
@@ -702,7 +720,7 @@ impl Reader<'_, '_> {
         let by = axis.map_or(by, |a| a.carried(by, reach + distance(a.a, plane.at.o)));
         let reach = axis.map_or(reach, |a| reach + distance(a.a, plane.at.o));
         Ok(Sheet { key: Key::Side { plane: drawn, about, edge }, plane, side: Some(side), axis,
-                   bound: None, copy: None, by, reach })
+                   bound: None, touch: None, copy: None, by, reach, of: None })
     }
 
     /// Where point `q` of the drawing stands in space, and how far it moves.
@@ -718,7 +736,7 @@ impl Reader<'_, '_> {
         }
         let plane = self.plane(self.sk.plane_of(q as usize).map(|p| p as u32))?;
         let c = self.corner(q)?;
-        Ok((plane.at.lift(c.at[0], c.at[1]), plane.lifted(c.by, c.at[0].hypot(c.at[1]))))
+        Ok((plane.at.lift(c.at[0], c.at[1]), plane.lifted(c.by, c.at[0].dhypot(c.at[1]))))
     }
 
     /// A line of the drawing from its first end, or an axis: where it stands, its unit direction,
@@ -733,6 +751,30 @@ impl Reader<'_, '_> {
         Ok(Axis { a, d: sub(b, a).map(|x| x / long), by: [ba, turned(ba + bb, long)] })
     }
 
+    /// The axis motion `m` turns about or slides along, a joint of stated numbers, and how far it
+    /// moves: or what else the motion is.
+    fn joint(&mut self, m: u32) -> Result<Axis, String> {
+        let node = &self.sk.motions[m as usize];
+        if node.numbers.is_some() {
+            return Err("a joint whose numbers the solve finds".into());
+        }
+        Ok(match node.def {
+            MotionDef::Rotation { axis, .. } | MotionDef::Translation { axis, .. } => {
+                self.line(EntRef::line(axis as usize))?
+            }
+            MotionDef::Joint { axis, .. } => {
+                let page = Plane { at: Basis::page(), o: 0.0, u: 0.0, v: 0.0 };
+                self.axis(EntRef { kind: EntKind::Axis, idx: axis }, &page)?
+            }
+            MotionDef::Turn { centre, .. } => {
+                let p = self.plane(self.sk.plane_of(centre as usize).map(|p| p as u32))?;
+                let (a, b) = self.place(centre)?;
+                Axis { a, d: p.at.normal(), by: [b, up(p.u + p.v)] }
+            }
+            _ => return Err("a motion that is no one joint's".into()),
+        })
+    }
+
     /// **The placements `on`, the outermost first, as one map** (`Copied`), of a body no point of
     /// which is farther than `far` from a place: none where there are none.
     fn copied(&mut self, on: &[(u32, f64)], far: &dyn Fn(V) -> f64)
@@ -744,25 +786,7 @@ impl Reader<'_, '_> {
         let (mut r, mut t) = ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], [0.0; 3]);
         let (mut by, mut turn) = (0.0f64, 0.0f64);
         for &(m, at) in on {
-            let node = &self.sk.motions[m as usize];
-            if node.numbers.is_some() {
-                return Err("it is a placed copy on a joint whose numbers the solve finds".into());
-            }
-            let page = Plane { at: Basis::page(), o: 0.0, u: 0.0, v: 0.0 };
-            let axis = match node.def {
-                MotionDef::Rotation { axis, .. } | MotionDef::Translation { axis, .. } => {
-                    self.line(EntRef::line(axis as usize))?
-                }
-                MotionDef::Joint { axis, .. } => {
-                    self.axis(EntRef { kind: EntKind::Axis, idx: axis }, &page)?
-                }
-                MotionDef::Turn { centre, .. } => {
-                    let p = self.plane(self.sk.plane_of(centre as usize).map(|p| p as u32))?;
-                    let (a, b) = self.place(centre)?;
-                    Axis { a, d: p.at.normal(), by: [b, up(p.u + p.v)] }
-                }
-                _ => return Err("it is a placed copy on a motion that is no one joint's".into()),
-            };
+            let axis = self.joint(m).map_err(|why| format!("it is a placed copy on {why}"))?;
             let pose = crate::motion::Family::read(self.sk, m as usize)?.at(at)?;
             // a turn by one angle about an axis moved: what the axis's place moves twice over, and
             // what its direction does times how far off it the point is; and the slide's own
@@ -804,19 +828,19 @@ impl Reader<'_, '_> {
                 }).to_vec()
             }
             Surface::Cylinder(at, r) => (0..7).map(|k| {
-                let (s, c) = (k as f64).sin_cos();
+                let (s, c) = (k as f64).dsin_cos();
                 let up = if k % 2 == 0 { 0.0 } else { size * mm };
                 std::array::from_fn(|i| at.o[i] + r * (c * at.x[i] + s * at.y[i]) + up * at.z[i])
             }).collect(),
             // two rings of it, on the face's own side of the apex
             Surface::Cone(at, r, a) => {
-                let (sa, ca) = a.sin_cos();
+                let (sa, ca) = a.dsin_cos();
                 let e = *faces.edges_of(f).first().ok_or("it is a cone with no edge")?;
                 let p = faces.middle(e);
                 let p: V = std::array::from_fn(|k| (p[k] - o[k]) * mm - at.o[k]);
                 let side = (r + crate::space::dot(p, at.z) * sa / ca).signum();
                 (0..8).map(|k| {
-                    let (s, c) = (k as f64).sin_cos();
+                    let (s, c) = (k as f64).dsin_cos();
                     let q = side * size * mm * if k % 2 == 0 { 0.5 } else { 1.0 };
                     let v = (q - r) / sa * ca;
                     std::array::from_fn(|i| at.o[i] + q * (c * at.x[i] + s * at.y[i]) + v * at.z[i])
@@ -877,7 +901,7 @@ impl Reader<'_, '_> {
         let made = |about: Axis, by: f64, slid: f64, moved: f64, reach: f64| Sheet {
             key: Key::Cone { axis, angle: at, free: free.map(|f| f.0), off }, plane: page, side: None,
             axis: None, bound: Some(Bound::Cone { axis: about, angle: at, by, off: [off.at, slid] }),
-            copy: None, by: moved, reach,
+            touch: None, copy: None, by: moved, reach, of: None,
         };
         let Some((a, d)) = crate::solid::region::line_of(self.sk, l) else { return Ok(None) };
         let still = made(Axis { a, d, by: [0.0; 2] }, 0.0, 0.0, 0.0, 0.0);
@@ -903,7 +927,8 @@ impl Reader<'_, '_> {
         let held = |s: &Sheet| on.iter().all(|&p| s.read::<f64>(p).0.abs() <= MARGIN * size);
         let page = Plane { at: Basis::page(), o: 0.0, u: 0.0, v: 0.0 };
         let sheet = |key, bound, by, reach| {
-            Sheet { key, plane: page, side: None, axis: None, bound: Some(bound), copy: None, by, reach }
+            Sheet { key, plane: page, side: None, axis: None, bound: Some(bound), touch: None, copy: None,
+                    by, reach, of: None }
         };
         // as drawn first, so that nothing is asked of a bound the face is not on
         let id = free.map(|(q, _)| q);
@@ -970,15 +995,31 @@ impl Reader<'_, '_> {
         let far = |o: V| {
             norm(std::array::from_fn(|k| (hi[k] - o[k]).abs().max((o[k] - lo[k]).abs()))) * 1.01
         };
+        let size = distance(lo, hi);
+        // a sweep's faces have no names, so they are read by where they stand, and any other's of a
+        // body with one is asked whether it stands there
+        let sweeps = swept::sweeps(self.sk, i);
+        let places = if sweeps.is_empty() { Vec::new() } else { swept::places(&faces, size)? };
+        let holds = |s: &Sheet, at: &(V, V)| {
+            let (off, n) = s.read::<f64>(at.0);
+            off.abs() <= MARGIN * size && crate::space::dot(n, at.1).abs() > SMOOTH
+        };
         let sheets = (0..faces.paths().len()).map(|f| {
             let path = &faces.paths()[f];
+            let place = places.get(f).copied().flatten();
             // two operands of one name: the one the face stands on, the first where both do
             let mut read: Result<Sheet, String> = Err(match self.sk.solids[i].def {
                 SolidDef::Mirrored { .. } => "it is a mirror image's".into(),
                 _ => format!("no extrusion, turn or set is reached by `{}`", path.route.join(".")),
             });
             for (n, (p, on)) in faces_reached(self.sk, i, &path.route).into_iter().enumerate() {
-                let one = self.reached(p, &on, &faces, f, &far);
+                if matches!(self.sk.solids[p].def, SolidDef::Swept { .. }) {
+                    continue;
+                }
+                let one = self.reached(p, &on, &faces, f, &far).and_then(|s| match &place {
+                    Some(at) if !holds(&s, at) => Err("it does not stand where its name puts it".into()),
+                    _ => Ok(s),
+                });
                 if n == 0 || one.is_ok() {
                     read = one;
                 }
@@ -986,9 +1027,28 @@ impl Reader<'_, '_> {
                     break;
                 }
             }
-            read.map_err(|why| format!("the face {}: {why}", faces.said(f)))
+            if read.is_ok() || sweeps.is_empty() {
+                return read.map_err(|why| format!("the face {}: {why}", faces.said(f)));
+            }
+            let mut why = Err(String::new());
+            for (p, on) in &sweeps {
+                let name = || format!("a face `{}` sweeps", self.sk.solid_name(*p));
+                if matches!(faces.brep().0.faces()[f].surface, Surface::BSpline(..)) {
+                    return Err(format!("{}: it is built as a spline, near the sweep and not on it", name()));
+                }
+                let Some(at) = place else {
+                    return Err(format!("{}: no place of it is found", name()));
+                };
+                let named = name();
+                let one = self.copied(on, &far).and_then(|copy| self.swept(*p, copy, at, size, &far));
+                match one {
+                    Ok(s) => return Ok(s),
+                    Err(m) => why = why.or(Err(format!("{named}: {m}"))),
+                }
+            }
+            why
         }).collect::<Result<Vec<_>, _>>()?;
-        let mut body = Body { faces, sheets, by: 0.0, size: distance(lo, hi) };
+        let mut body = Body { faces, sheets, by: 0.0, size };
         body.by = body.moves()?;
         if !(body.by <= MARGIN * body.size) {
             return Err("where the solve leaves its numbers is proved too loosely".into());
@@ -1017,7 +1077,7 @@ impl Reader<'_, '_> {
             return m.clone();
         }
         let body = self.body(i)?;
-        let read = body.meshed(2f64.powi(bar)).map(Rc::new)
+        let read = body.meshed(2f64.dpowi(bar)).map(Rc::new)
             .map_err(|why| format!("of `{}`, {why}", self.sk.solid_name(i)));
         self.meshes.insert((i, bar), read.clone());
         read
@@ -1080,11 +1140,30 @@ impl Body {
         Some([way, -way].map(|w| facing(&a, &b, w, reach)))
     }
 
+    /// The normal of the surface face `f` lies on, over the box `p`, either way.
+    fn normal(&self, f: usize, p: I3) -> I3 {
+        if self.sheets[f].touch.is_some() {
+            return self.outward(f, p).unwrap_or([Iv(None); 3]);
+        }
+        self.sheets[f].read(p).1
+    }
+
+    /// The sweep both `f` and `g` are faces of, where one is.
+    fn one_sweep(&self, f: usize, g: usize) -> Option<&Of> {
+        let (s, t) = (self.sheets[f].of.as_ref()?, self.sheets[g].of.as_ref()?);
+        s.same(t).then_some(s)
+    }
+
+    /// Face `f` as a reader knows it: by its name, or by the sweep it is one of.
+    fn said(&self, f: usize) -> String {
+        self.sheets[f].of.as_ref().map_or_else(|| self.faces.said(f), |of| format!("`{}`", of.name))
+    }
+
     /// The most the edge where sheets `f` and `g` cross moves over the stretch `t` of `e`.
     fn crossing(&self, e: usize, [f, g]: [usize; 2], t: [f64; 2], halvings: usize) -> Option<f64> {
         let by = self.sheets[f].by.max(self.sheets[g].by);
         let c = self.along(e, t, MARGIN * self.size).map(|p| {
-            size(dot3(self.sheets[f].read(p).1, self.sheets[g].read(p).1))
+            size(dot3(self.normal(f, p), self.normal(g, p)))
         });
         if let Some(c) = c.filter(|&c| c < CROSS) {
             return Some(up(by * 2f64.sqrt() / (1.0 - c).sqrt()));
@@ -1100,7 +1179,7 @@ impl Body {
     /// **The most any point of the boundary moves** (the module's), or what leaves it unbounded.
     fn moves(&self) -> Result<f64, String> {
         let (b, mm, o) = self.faces.brep();
-        let said = |f: usize| self.faces.said(f);
+        let said = |f: usize| self.said(f);
         let mut most = self.sheets.iter().map(|s| s.by).fold(0.0, f64::max);
         if !most.is_finite() {
             return Err("where the solve leaves its numbers is proved too loosely".into());
@@ -1112,15 +1191,17 @@ impl Body {
         let mut at: Vec<(Vec<usize>, Vec<(usize, Corner)>)> = vec![Default::default(); b.vertices().len()];
         for (e, edge) in b.edges().iter().enumerate() {
             let mut of: Vec<usize> = Vec::new();
+            let middle = self.faces.middle(e as u32);
             for &f in self.faces.faces_of(e as u32) {
-                if !of.iter().any(|&g| self.sheets[g].same(&self.sheets[f])) {
+                if !of.iter().any(|&g| self.one_sheet(g, f, middle)) {
                     of.push(f);
                 }
             }
             for v in edge.v {
                 let sheets = &mut at[v.index()].0;
-                for &f in &of {
-                    if !sheets.iter().any(|&g| self.sheets[g].same(&self.sheets[f])) {
+                let here = std::array::from_fn(|k| b.vertices()[v.index()].p[k] / mm + o[k]);
+                for &f in self.faces.faces_of(e as u32) {
+                    if !sheets.iter().any(|&g| self.one_sheet(g, f, here)) {
                         sheets.push(f);
                     }
                 }
@@ -1149,12 +1230,22 @@ impl Body {
                 }
                 continue;
             }
+            // two faces of one sweep, whose boundary there is one reading's
+            let one = self.one_sweep(f, g).and_then(|of| self.turning(e, [f, g], of, edge.t, HALVED));
+            if let Some(by) = one {
+                most = most.max(by);
+                continue;
+            }
             let faster = self.sheets[f].by.max(self.sheets[g].by);
             // a place of one that the edge runs over is the other's from there on
             let on = self.facing(f, g, self.faces.middle(e as u32)).filter(|&c| c > 0.5)
                 .map(|c| up(faster / c));
             most = most.max(on.or_else(|| self.crossing(e, [f, g], edge.t, HALVED)).ok_or_else(|| {
-                format!("the faces {} and {} are not proved to cross where they meet", said(f), said(g))
+                match self.one_sweep(f, g) {
+                    Some(_) => format!("two faces {} sweeps are not proved to cross where they meet", said(f)),
+                    None => format!("the faces {} and {} are not proved to cross where they meet",
+                                    said(f), said(g)),
+                }
             })?);
         }
         for (v, (sheets, corners)) in at.iter().enumerate() {
@@ -1167,20 +1258,33 @@ impl Body {
                 Iv::point(vertex.p[k]) / Iv::point(mm) + Iv::point(o[k]) + Iv::new(-by, by)
             });
             let fast = sheets.iter().map(|&f| self.sheets[f].by).fold(0.0, f64::max);
-            let normal = |f: usize| self.sheets[f].read(p).1;
+            let here: V = std::array::from_fn(|k| vertex.p[k] / mm + o[k]);
+            // all of one sweep: its own reading's there
+            let whole = sheets.iter().all(|&f| self.one_sweep(sheets[0], f).is_some());
+            if let Some(of) = self.sheets[sheets[0]].of.as_ref().filter(|_| whole) {
+                if let Some(s) = self.slope(sheets, p) {
+                    most = most.max(up(of.by / s));
+                    continue;
+                }
+            }
+            let normal = |f: usize| self.normal(f, p);
             let unread = || {
-                let named: Vec<String> = sheets.iter().map(|&f| said(f)).collect();
+                let mut named: Vec<String> = sheets.iter().map(|&f| said(f)).collect();
+                named.dedup();
+                if let [one] = &named[..] {
+                    return format!("a corner between faces {one} sweeps is not proved to stay one");
+                }
                 format!("the corner between {} is not proved to stay one",
                         named.join(" and "))
             };
             // the faces that run on into one another there, together, or lie in one plane and face
             // one another — a block standing on another and over its edge: of each such, any
-            let here: V = std::array::from_fn(|k| vertex.p[k] / mm + o[k]);
             let mut runs: Vec<Vec<usize>> = Vec::new();
             for &f in sheets {
-                let with = |r: &Vec<usize>| {
-                    r.iter().any(|&g| self.faced(f, g, here).is_some_and(|c| c[0].max(c[1]) > SMOOTH))
-                };
+                let with = |r: &Vec<usize>| r.iter().any(|&g| {
+                    self.one_sweep(f, g).and_then(|_| self.beside([f, g], p)).is_some_and(|c| c > SMOOTH)
+                        || self.faced(f, g, here).is_some_and(|c| c[0].max(c[1]) > SMOOTH)
+                });
                 let (on, off): (Vec<_>, Vec<_>) = runs.into_iter().partition(with);
                 runs = off;
                 runs.push(on.into_iter().flatten().chain([f]).collect());
@@ -1197,7 +1301,7 @@ impl Body {
                         let s = &self.sheets[g];
                         !s.beside(line) || match s.key {
                             Key::Cap(p, _) => about.is_some() || p != plane,
-                            Key::Bound { .. } | Key::Cone { .. } => true,
+                            Key::Bound { .. } | Key::Cone { .. } | Key::Swept { .. } => true,
                             Key::Side { plane: p, about: a, .. } => (p, a) != (plane, about)
                                 || !s.side.as_ref().is_some_and(|s| s.corners().iter().any(|d| d.id == c.id)),
                         }
@@ -1262,8 +1366,11 @@ impl Body {
                 let p = std::array::from_fn(|k| mesh.pts[v as usize][k] / mm + o[k]);
                 let d = self.sheets[f as usize].read::<f64>(p).0.abs();
                 if !(d <= MARGIN * self.size) {
-                    return Err(format!("the face {} is not where its profile puts it",
-                                       self.faces.said(f as usize)));
+                    return Err(match &self.sheets[f as usize].of {
+                        None => format!("the face {} is not where its profile puts it",
+                                        self.faces.said(f as usize)),
+                        Some(of) => format!("a face `{}` sweeps is not built where the sweep puts it", of.name),
+                    });
                 }
                 off = off.max(d);
             }
@@ -1302,9 +1409,9 @@ fn proved(r: &mut Reader, a: usize, b: usize, bar: i32) -> Result<(f64, f64), St
 /// is printed is proved too, and none finer than the doubles the drawing's numbers are.
 pub fn proved_length_text(by: f64) -> String {
     let by = by.max(1e-16);
-    let power = by.log10().floor() as i32 - 1;
+    let power = by.dlog10().floor() as i32 - 1;
     // the figures as a whole number, one more where rounding left them under it
-    let mut n = (by / 10f64.powi(power)).ceil() as i64;
+    let mut n = (by / 10f64.dpowi(power)).ceil() as i64;
     let text = |n: i64| format!("{n}e{power}");
     while text(n).parse::<f64>().is_ok_and(|v| v < by) {
         n += 1;
@@ -1332,11 +1439,11 @@ fn certify(r: &mut Reader, c: &crate::model::SolidClaim, e: &crate::clear::Geome
     let mm = x.faces.brep().1;
     // as near as was measured or nearer, and nearer than the room, and no nearer than is worth it
     let large = x.size.max(y.size) * mm;
-    let finest = (large * FINEST).log2().floor() as i32;
+    let finest = (large * FINEST).dlog2().floor() as i32;
     let asks = e.tolerance().unwrap_or(0.0) * 0.5 * mm;
     let asks = if asks > large * FINEST { asks.min(large * 1e-3) } else { large * 1e-4 };
     let bar = asks.min(room.max(0.0) * mm / 8.0);
-    let bar = if bar > 0.0 { (bar.log2().floor() as i32).max(finest) } else { finest };
+    let bar = if bar > 0.0 { (bar.dlog2().floor() as i32).max(finest) } else { finest };
     let mut err = f64::INFINITY;
     for bar in std::iter::once(bar).chain((bar > finest).then_some(finest)) {
         let (lower, off) = proved(r, a, b, bar)?;

@@ -139,7 +139,7 @@ in std.top {
 /// parameter, whose interval is the spline's own.
 #[test]
 fn a_fraction_is_shared_by_runs_and_not_by_a_spline() {
-    let e = solved(&format!("unit mm\nuse std\nparam s: Scalar hint(0.5)\nin std.top {{\n{QUARTER}  a := point\n  fix((0mm, 0mm)) a\n  b := point\n  fix((40mm, 0mm)) b\n  g := line(a, b)\n  m := point\n  m coincident(t == s) g\n  n := point\n  n coincident(t == s) k\n  m distance(10mm, along: right) b\n}}\n"));
+    let e = solved(&format!("unit mm\nuse std\nparam s: Scalar hint(0.5)\nin std.top {{\n{QUARTER}  a := point\n  fix((0mm, 0mm)) a\n  b := point\n  fix((40mm, 0mm)) b\n  g := line(a, b)\n  m := point\n  m coincident(t == s) g\n  n := point\n  n coincident(t == s) k\n  m distance(10mm, along: u) b\n}}\n"));
     // m stands 10 short of b: three quarters of the way along, and so round the arc
     near(at(&e, "n"), on_quarter(30.0 + 0.75 * 90.0), "n");
     let (prog, errs) = parse("\

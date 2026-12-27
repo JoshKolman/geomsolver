@@ -123,6 +123,36 @@ fn a_sheet_carried_on_is_the_same_sheet() {
     assert!(!same(&on(longer),&on(moved),1e-9));
 }
 
+/// **A crossing is read wherever in space the two curves are** (`query::enclosed_crossings`): the
+/// parabola and the cubic of `splines_lying_in_a_face_cross_where_they_cross`, carried whole to each
+/// of 120 places up to a hundred of their widths off, cross once in each, where they did, carried.
+/// Newton's step was held to a part in 1e15 of the parameter, finer than the points' own rounding
+/// moves it a few widths from the origin, and a crossing that never came to rest was left out: two
+/// rounds' contacts on a boat's wall, 71° apart, whose crossing decides which vertex both have.
+#[test]
+fn splines_cross_wherever_they_are_carried() {
+    use cad_kernel::query::enclosed_crossings;
+    let (mut lo,mut hi) = (0.,1.);
+    for _ in 0..200 { let m = 0.5*(lo+hi); if m*m+m*m*m < 1. { lo = m } else { hi = m } }
+    let x = 0.5*(lo+hi);
+    let a = 1.5;
+    let mut missed = Vec::new();
+    for k in 0..120 {
+        let far = 0.9*k as f64;
+        let by = [far*0.7,-far*0.5,far*0.3];
+        let at = |poles: Vec<V>| poles.into_iter().map(|p| add(p,by)).collect::<Vec<V>>();
+        let parabola = Curve::BSpline(Arc::new(BSpline::new(2,clamped(2),at(vec![[-1.,1.,2.],[0.5,-2.,2.],[2.,4.,2.]])).unwrap()));
+        let cubic = Curve::BSpline(Arc::new(BSpline::new(3,clamped(3),
+            at(vec![[0.,1.,2.],[a/3.,1.,2.],[2.*a/3.,1.,2.],[a,1.-a*a*a,2.]])).unwrap()));
+        for (p,q) in [(&parabola,&cubic),(&cubic,&parabola)] {
+            let found = enclosed_crossings(p,[0.,1.],q,[0.,1.],1e-9).expect("the crossing is read");
+            let want = add([x,x*x,2.],by);
+            if found.len() != 1 || norm(sub(found[0].1,want)) > 1e-12 { missed.push((k,found)) }
+        }
+    }
+    assert!(missed.is_empty(),"{} of 240 missed: {missed:?}",missed.len());
+}
+
 /// **Two splines lying in a face cross where they cross** (`query::enclosed_crossings`, what the
 /// Boolean reads where `crossings_in` has no closed form): neither a line nor a conic, their crossing
 /// found by their enclosures and settled by Gauss–Newton — a parabola `y = x²` and a cubic

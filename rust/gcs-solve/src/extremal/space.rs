@@ -14,8 +14,8 @@
 use crate::fmath::Det;
 use super::flow::Lagrangian;
 use crate::variational::Extremum;
-use super::shoot::{arc, EASY, SEGMENTS, TAUT};
-use super::six::{self, Law, Shot, COLD, N, W};
+use super::shoot::{arc, bracketed, EASY, SEGMENTS, TAUT};
+use super::six::{self, Freed, Law, Shot, COLD, N, W};
 use crate::space::{cross, dot, norm, sub};
 use crate::{ode, tape};
 
@@ -204,6 +204,9 @@ impl ode::Rate for Flow<'_> {
     }
 
     fn rate(&mut self, _s: f64, z: &[f64], out: &mut [f64], jac: Option<&mut [f64]>) -> bool {
+        if !super::asks() {
+            return false;
+        }
         let Some(p) = self.at(&z[..N], jac.is_some()) else { return false };
         out[..N].copy_from_slice(&p.flow());
         let Some(a) = jac else { return true };
@@ -230,11 +233,31 @@ impl ode::Rate for Flow<'_> {
 
 /* -- the shape ---------------------------------------------------------------------------- */
 
-/// A curve's shape between its ends: the segment itself where its length is its chord's.
+/// A curve's shape between its ends: the segment itself where its length is stated its chord's, and
+/// one of the length its energy is stationary in, where nothing holds it.
 #[derive(Clone, Debug)]
 pub enum Hung {
     Taut,
     Shape(Shot<V3>),
+    Found(Shot<V3>),
+}
+
+impl Hung {
+    /// How long the curve of columns `o` is.
+    pub fn len(&self, o: &Outer) -> f64 {
+        match self {
+            Hung::Taut => o[LEN],
+            Hung::Shape(s) | Hung::Found(s) => s.len,
+        }
+    }
+
+    /// The length's derivative in outer column `c`.
+    pub fn len_in(&self, c: usize) -> f64 {
+        match self {
+            Hung::Found(s) => s.len_in::<Freed<Space>>(c),
+            _ => f64::from(u8::from(c == LEN)),
+        }
+    }
 }
 
 type Outer = [f64; OUTER];
@@ -263,6 +286,63 @@ pub fn solve(lag: &Lagrangian, o: &Outer, prev: Option<(&Outer, &Hung)>) -> Opti
     gentle[LEN] = o[LEN].min(EASY * chord);
     let s = seeded(lag, &gentle)?;
     Some(Hung::Shape(six::walk::<Space>(lag, &gentle, &s, o)?))
+}
+
+/// The shape of a curve whose length nothing holds, `o`'s no part of the question: walked from
+/// `prev` where there is one, else from its chord, as in a plane (`shoot::found`).
+pub fn found(lag: &Lagrangian, o: &Outer, prev: Option<(&Outer, &Hung)>) -> Option<Hung> {
+    type Free = Freed<Space>;
+    let (a, b) = ends(o);
+    let chord = norm(sub(b, a));
+    if !(a.iter().chain(&b).all(|x| x.is_finite()) && chord > 0.0) {
+        return None;
+    }
+    if let Some((from, Hung::Found(s))) = prev {
+        if let Some(s) = six::walk::<Free>(lag, from, s, o) {
+            return Some(Hung::Found(s));
+        }
+    }
+    let near = straight(lag, o)
+        .and_then(|(q, t)| six::settle::<Free>(lag, o, q, &[t; SEGMENTS], COLD));
+    if let Some(s) = near {
+        return Some(Hung::Found(s));
+    }
+    let held = |len: f64| { let mut o = *o; o[LEN] = len; o };
+    let mut last: Option<(Outer, Hung)> = None;
+    let len = bracketed(chord, |len| {
+        let o = held(len);
+        last = Some((o, solve(lag, &o, last.as_ref().map(|(o, s)| (o, s)))?));
+        Some(at(lag, &o, &last.as_ref()?.1, 1.0, false)?.h)
+    })?;
+    let Hung::Shape(s) = solve(lag, &held(len), last.as_ref().map(|(o, s)| (o, s)))? else {
+        return None;
+    };
+    let from: Vec<V3> = s.pieces.iter().map(|p| p[0].branch).collect();
+    let q = [s.q.as_slice(), &[len]].concat();
+    Some(Hung::Found(six::settle::<Free>(lag, o, q, &from, COLD)?))
+}
+
+/// The seed of a curve whose length is free: its chord, the force at each piece's start the one that
+/// carries it on that way with `H` none, `λ = −(f t + P f_t)`, `P` across `t`.
+fn straight(lag: &Lagrangian, o: &Outer) -> Option<(Vec<f64>, V3)> {
+    let (a, b) = ends(o);
+    let d = sub(b, a);
+    let chord = norm(d);
+    let t = d.map(|x| x / chord);
+    let mut flow = Space::flow(lag, t);
+    let mut q = Vec::with_capacity(six::Q + 1);
+    for m in 0..SEGMENTS {
+        let p: V3 = std::array::from_fn(|i| a[i] + d[i] * m as f64 / SEGMENTS as f64);
+        let at = flow.partials(t, p, false);
+        let ft = [at.g[0], at.g[1], at.g[2]];
+        let on = at.f - dot(ft, t);
+        if m > 0 {
+            q.extend(p);
+        }
+        q.extend((0..3).map(|i| -(on * t[i] + ft[i])));
+    }
+    q.push(chord);
+    q.iter().all(|x| x.is_finite()).then_some((q, t))
 }
 
 /// The shape from an arc of its length through its ends: in the plane of the chord and the force
@@ -345,10 +425,24 @@ thread_local! {
         const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
 
-/// The shape a curve's problem `k` (its Lagrangian, as `Lagrangian::write` writes it) comes to at
-/// `o`, warm from the nearest remembered — with the Lagrangian.
+/// A curve's problem as its contacts' constants carry it: its Lagrangian, and whether its length is
+/// its own to find.
+pub fn write(lag: &Lagrangian, free: bool, out: &mut Vec<f64>) {
+    lag.write(out);
+    out.push(f64::from(u8::from(free)));
+}
+
+/// The shape a curve's problem `k` (`write`'s) comes to at `o`, warm from the nearest remembered —
+/// with the Lagrangian.
 pub fn shape_for(k: &[f64], o: &Outer) -> Option<(Lagrangian, Hung)> {
-    let (lag, _) = Lagrangian::read(k).filter(|(l, _)| l.spatial())?;
+    let (lag, rest) = Lagrangian::read(k).filter(|(l, _)| l.spatial())?;
+    let free = *rest.first()? != 0.0;
+    // a length the curve finds is no part of what is asked
+    let mut asked = *o;
+    if free {
+        asked[LEN] = 0.0;
+    }
+    let o = &asked;
     let key: Vec<u64> = k.iter().map(|v| v.to_bits()).collect();
     let far = |p: &Outer| p.iter().zip(o).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
     let prev = SEEN.with(|s| s.borrow().get(&key)
@@ -356,7 +450,12 @@ pub fn shape_for(k: &[f64], o: &Outer) -> Option<(Lagrangian, Hung)> {
     if let Some((_, h)) = prev.as_ref().filter(|(p, _)| p == o) {
         return Some((lag, h.clone()));
     }
-    let h = solve(&lag, o, prev.as_ref().map(|(p, h)| (p, h)))?;
+    let from = prev.as_ref().map(|(p, h)| (p, h));
+    if super::refused(&key, o) {
+        return None;
+    }
+    let h = super::bounded(&lag, || if free { found(&lag, o, from) } else { solve(&lag, o, from) });
+    let h = super::remembered(&key, o, h)?;
     SEEN.with(|s| {
         let mut s = s.borrow_mut();
         if s.len() >= super::SEEN_MAX {
@@ -381,9 +480,14 @@ pub struct At {
 }
 
 pub fn at(lag: &Lagrangian, o: &Outer, s: &Hung, u: f64, deriv: bool) -> Option<At> {
-    let len = o[LEN];
+    let len = s.len(o);
     let mut g = [[[0.0; W]; 3]; 2];
-    let Hung::Shape(s) = s else {
+    let r = match s {
+        Hung::Taut => None,
+        Hung::Shape(s) => Some(six::at::<Space>(lag, o, s, u, deriv)?),
+        Hung::Found(s) => Some(six::at::<Freed<Space>>(lag, o, s, u, deriv)?),
+    };
+    let Some(r) = r else {
         let (a, b) = ends(o);
         let d = sub(b, a);
         for i in 0..3 {
@@ -396,7 +500,6 @@ pub fn at(lag: &Lagrangian, o: &Outer, s: &Hung, u: f64, deriv: bool) -> Option<
         return Some(At { c: [std::array::from_fn(|i| a[i] + u * d[i]), d, [0.0; 3]],
                          h: f64::INFINITY, g, gh: [0.0; W] });
     };
-    let r = six::at::<Space>(lag, o, s, u, deriv)?;
     let p = Space::flow(lag, r.branch).at(&r.z, true)?;
     let tz = p.t_z();
     let turn: V3 = std::array::from_fn(|i| (0..N).map(|q| tz[i][q] * r.point.f[q]).sum());
@@ -407,8 +510,8 @@ pub fn at(lag: &Lagrangian, o: &Outer, s: &Hung, u: f64, deriv: bool) -> Option<
             for i in 0..3 {
                 g[0][i][c] = dz(i);
                 g[1][i][c] = len * (0..N).map(|q| tz[i][q] * dz(q)).sum::<f64>();
-                if c == 1 + LEN {
-                    g[1][i][c] += p.t[i];
+                if c > 0 {
+                    g[1][i][c] += p.t[i] * s.len_in(c - 1);
                 }
             }
             gh[c] = (0..N).map(|q| r.point.hz[q] * dz(q)).sum();
@@ -419,8 +522,22 @@ pub fn at(lag: &Lagrangian, o: &Outer, s: &Hung, u: f64, deriv: bool) -> Option<
 }
 
 /// Points conjugate to the curve's start before its end (`six::conjugate`).
-pub fn conjugate(lag: &Lagrangian, o: &Outer, s: &Shot<V3>) -> Option<usize> {
-    six::conjugate::<Space>(lag, o[LEN], s)
+pub fn conjugate(lag: &Lagrangian, s: &Shot<V3>) -> Option<usize> {
+    six::conjugate::<Space>(lag, s)
+}
+
+/// The same where its length is free (`six::crossings`): the costates that turn it by one either way
+/// across its start.
+fn crossings(lag: &Lagrangian, s: &Shot<V3>) -> Option<usize> {
+    let n = s.pieces[0][0];
+    let p = Space::flow(lag, n.branch).at(&n.z, false)?;
+    let [[a, b], [_, c]] = p.inv;
+    let det = a * c - b * b;
+    let stiff = [[c / det, -b / det], [-b / det, a / det]];
+    let turns = stiff.map(|r| std::array::from_fn(|i| {
+        -(r[0] * p.across[0][i] + r[1] * p.across[1][i])
+    }));
+    six::crossings::<Freed<Space>>(lag, s, turns)
 }
 
 /// The gradient of `C''` at `u` over `[u, a, b, L]`, a row a column: the integrand's third derivatives
@@ -436,12 +553,16 @@ pub fn bending(lag: &Lagrangian, o: &Outer, s: &Hung, u: f64) -> Option<[V3; W]>
     let second = |o: &Outer, s: &Hung, u: f64| Some(at(lag, o, s, u, false)?.c[2]);
     let slope = |m: V3, p: V3, d: f64| -> V3 { std::array::from_fn(|i| (p[i] - m[i]) / d) };
     out[0] = slope(second(o, s, lo)?, second(o, s, hi)?, hi - lo);
-    let h = 1e-6 * o[LEN].max(1.0);
+    let h = 1e-6 * s.len(o).max(1.0);
     for c in 0..OUTER {
         let by = |sign: f64| {
             let mut oo = *o;
             oo[c] += sign * h;
-            second(&oo, &solve(lag, &oo, Some((o, s)))?, u)
+            let near = super::bounded(lag, || match s {
+                Hung::Found(_) => found(lag, &oo, Some((o, s))),
+                _ => solve(lag, &oo, Some((o, s))),
+            });
+            second(&oo, &near?, u)
         };
         out[1 + c] = slope(by(-1.0)?, by(1.0)?, 2.0 * h);
     }
@@ -450,13 +571,13 @@ pub fn bending(lag: &Lagrangian, o: &Outer, s: &Hung, u: f64) -> Option<[V3; W]>
 
 /* -- the length and the verdict -------------------------------------------------------------- */
 
-/// The row of a curve whose length nothing holds (`extremal::transversal_res`'s in space): `H` at
-/// its end, over `[a, b, L]`.
+/// The row of a curve whose length nothing holds (`extremal::transversal_res`'s in space): its
+/// length column less the length its problem found, over `[a, b, L]`.
 pub fn transversal_res(n: usize, v: &[f64], k: &[f64], r: &mut [f64]) {
     let nk = k.len() / n.max(1);
     for i in 0..n {
-        r[i] = end_of(&k[nk * i..nk * (i + 1)], &v[OUTER * i..OUTER * (i + 1)], false)
-            .map_or(f64::NAN, |a| a.h);
+        r[i] = whole(&k[nk * i..nk * (i + 1)], &v[OUTER * i..OUTER * (i + 1)])
+            .map_or(f64::NAN, |(o, s)| o[LEN] - s.len(&o));
     }
 }
 
@@ -464,32 +585,33 @@ pub fn transversal_jac(n: usize, v: &[f64], k: &[f64], j: &mut [f64]) {
     let nk = k.len() / n.max(1);
     for i in 0..n {
         let row = &mut j[OUTER * i..OUTER * (i + 1)];
-        match end_of(&k[nk * i..nk * (i + 1)], &v[OUTER * i..OUTER * (i + 1)], true) {
-            Some(a) => row.copy_from_slice(&a.gh[1..]),
-            None => row.fill(f64::NAN),
+        row.fill(f64::NAN);
+        let Some((_, s)) = whole(&k[nk * i..nk * (i + 1)], &v[OUTER * i..OUTER * (i + 1)]) else {
+            continue;
+        };
+        for (c, g) in row.iter_mut().enumerate() {
+            *g = f64::from(u8::from(c == LEN)) - s.len_in(c);
         }
     }
 }
 
-fn end_of(k: &[f64], v: &[f64], deriv: bool) -> Option<At> {
+fn whole(k: &[f64], v: &[f64]) -> Option<(Outer, Hung)> {
     let o: Outer = v.try_into().ok()?;
-    let (lag, s) = shape_for(k, &o)?;
-    at(&lag, &o, &s, 1.0, deriv)
+    Some((o, shape_for(k, &o)?.1))
 }
 
 /// What the stationary shape is, of the Lagrangian as it is minimised (`extremal::verdict`):
 /// Legendre's condition holds wherever a shape was found (`Flow::at`), so a minimum is one with no
-/// point conjugate to its start and, where its length is free, `H` rising as it lengthens.
-pub fn verdict(lag: &Lagrangian, o: &Outer, s: &Hung, free_len: bool) -> Extremum {
-    let Hung::Shape(shot) = s else { return Extremum::Degenerate };
-    let Some(mut index) = conjugate(lag, o, shot) else { return Extremum::Degenerate };
-    if free_len {
-        let Some(a) = at(lag, o, s, 1.0, true) else { return Extremum::Degenerate };
-        let (rise, scale) = (a.gh[1 + LEN], norm([shot.q[0], shot.q[1], shot.q[2]]) / o[LEN]);
-        if !(rise.abs() > 1e-7 * scale) {
-            return Extremum::Degenerate;
-        }
-        index += usize::from(rise < 0.0);
+/// point conjugate to its start, among its neighbours of its own length or, where that is free, of
+/// any.
+pub fn verdict(lag: &Lagrangian, s: &Hung) -> Extremum {
+    match match s {
+        Hung::Taut => None,
+        Hung::Shape(s) => conjugate(lag, s),
+        Hung::Found(s) => crossings(lag, s),
+    } {
+        None => Extremum::Degenerate,
+        Some(0) => Extremum::Minimum,
+        Some(_) => Extremum::Saddle,
     }
-    if index == 0 { Extremum::Minimum } else { Extremum::Saddle }
 }

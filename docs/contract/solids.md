@@ -662,8 +662,18 @@ placement carries inside the blank; CLI test readers zero the offset.
   placement is proved within moves the copy — its place twice over, its direction by the distance off.
   A copy placed on a joint whose numbers the solve finds, or on a motion of more than one step, is
   named as not proved.
+  **A swept shape's face is read as what sweeps it** ([0.398], #1738, `certified_solids/swept.rs`),
+  by where it stands, for a sweep's faces have no names: the tool's own face where the roll begins or
+  ends, and one the motion slides along itself, each a copy; else the envelope of a face, or the
+  track of an edge.  The sweep's boundary is where one reading is nothing, the tool's depth least over
+  the roll, and the reading is moved by no more than the tool and the motion's axis are; so the
+  boundary goes no farther than that over the reading's slope, which is 1 all over a face and where
+  faces of one sweep meet is the shortest vector between their normals (`Body::slope`).  A normal over
+  a box is read of every pose the tool may touch there at (`motion::Family::bounds`), out from the
+  drawn contact to where there is none.  One axis with stated numbers alone: a sweep under any other
+  motion, or one a law drives, is named as not proved, and so is a face built as a spline.
   **What is not proved is named, by the solid and the face**: a face that is no side or cap of an
-  extrusion or a whole turn and no plane, cylinder or cone of a set, or of a mirror image; two faces folded back on one another, or touching where either is no plane
+  extrusion or a whole turn, no plane, cylinder or cone of a set and none a tool sweeps, or of a mirror image; two faces folded back on one another, or touching where either is no plane
   or cylinder; four sheets that cross through a point; a number whose equations are not enclosed; a surface with no
   enclosure; and a room over what is asked that is within the proof's own error.  **What is taken**:
   that the B-rep has the solid's faces and edges, and that the two stand beside or within each other as
@@ -960,9 +970,16 @@ placement carries inside the blank; CLI test readers zero the offset.
   faces would meet in, square to its sloping face**, so it reads one way at any angle of bend, and the
   gusset is given its bend by an interface a `Bend` satisfies (`Elbow`).  **What cannot be pressed is
   claimed, and the claim fails**: numbers that make no rib, over the values (no flat between a
-  gusset's rounds, a slope the bend's own round is in the way of, a foot rounder than 0.8 of the
-  bend, which is this library's limit, a crest its rounds cannot reach), and sheet that is not whole
-  all round the foot (`missing`, `off_sheet`).  `tests/pressed_sheet.rs` is the gate.
+  gusset's rounds, a slope the bend's own round is in the way of, a foot too round for the bend, a
+  crest its rounds cannot reach), and sheet that is not whole all round the foot (`missing`,
+  `off_sheet`). `tests/pressed_sheet.rs` is the gate.
+  **A gusset's foot is claimed no rounder than 0.95 of the bend** (#1771, `die <= 0.95 * on.r`):
+  this library's limit, and no limit of sheet metal. There it is built and holds its closed form at
+  every bend and lean tried (60° to 120°, bends of 1 to 5, sides to 25°), and to 0.97 there. Two
+  limits stand past the claim. At 0.99 of the bend the shape exists and is not built: the ball's
+  centres run round an arc of a hundredth of the bend's radius, and the kernel's one canal round the
+  foot is not fitted there. At the bend's own radius the arc is a point: the ball stands still in
+  the bend, where the kernel rolls none on across a seam.
 - **A mesh is welded, and grouped by face** (`mesh.rs`).
   **Welding** is a T-junction fix and not a vertex merge: `weld` puts the vertices lying on an
   edge's interior into it.  A hash **cell** is sized to the object (`scale / 128`) while the
@@ -1033,7 +1050,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   area** (outer less holes, to `1e-9`).
 - **A face is one loop and a solid's faces are named by path** (§6.8).  A face is a closed loop of
   edges on the one plane every point agrees about — *read* off the memberships, never written on
-  the face.  There are **no holes**: a hole is a solid that `cut`s the body.  An `in` block leaves
+  the face.  It may have holes, `face(outer, holes: a, b)`, each a loop of the same plane; a hole
+  through a body is often better a solid that `cut`s it.  An `in` block leaves
   a face and a solid alone, as it does a datum — they bear no points, and refusing them would
   split the design and the solid it is a section of across blocks.
   A boolean **never renames**: `block.near`, `block.far`, `block.side_l` (a prism), `bore.axis`,
@@ -1197,7 +1215,12 @@ placement carries inside the blank; CLI test readers zero the offset.
   `cli::a_picture_leaves_out_a_round_that_cannot_exist`,
   `cli::a_picture_of_a_part_whose_round_is_refused_is_the_part_without_it`): the field of one may
   take minutes or never close.  Where the rest does not build either it is its field's, as a glTF
-  or a faceted STL of it always is.
+  or a faceted STL of one not finished always is.  **Of a solid whose round cannot exist neither
+  file is written** (#1731, `Sketch::evaluated_for_file`): the glTF or the faceted STL ends at once
+  with the reason, the run failed, its field never meshed.  What the field would draw is no shape
+  there is, and nothing in the file, of the field or of the part without the round, says that it is
+  not the part (`refused_look::a_part_whose_round_cannot_exist_is_written_to_no_file`,
+  `cli::a_picture_of_a_solid_not_built_says_so`).
   `--where` says it too,
   before the measures (#996: a casting's measures waited minutes on a stand-in said nowhere), and
   where the stand-in could not be made says why rather than that the name measures nothing; and
@@ -1302,7 +1325,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   the knot wherever the lengths before it had come to, a rounding's worth of the drawing deciding,
   and the hull's inside, an offset, which reads its wall's slope, moved by 9e-7 mm where its
   drawing moved by 1e-14 (`face_family::a_walls_pieces_end_at_the_knots_its_section_passes`,
-  `benchy::a_solid_moves_no_further_than_its_numbers`).  Each edge is **numbers** (a line its
+  `benchy::a_solid_moves_no_further_than_its_numbers`).  **An arc shrunk to a point at an end
+  that solves turns through the limit of its turns** (`limit_turns`): a point has none, and what
+  the solve leaves there, run into the polynomials, carried the arc's end off its neighbour's
+  (`loft_examples::walls_meet_along_their_rails_beside_an_arc_shrunk_to_a_point`).  Each edge is **numbers** (a line its
   ends; an arc its centre, its radius vectors to its start and a quarter turn on, and its signed
   sweep; a spline its poles and parameter span), and the recipe's `family` node carries them at
   every node (points about `Writer`'s origin, directions scaled), so the solid is a recipe node

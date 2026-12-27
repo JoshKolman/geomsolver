@@ -114,7 +114,7 @@ in std.front {{
   s := fix((34mm, 3mm)) point
   t := point hint((27, 4))
   m := arc(center: o, start: s, end: t)
-  s distance(7mm, along: left) t
+  s distance(-7mm, along: u) t
 }}
 "));
     let mut sk = e.sketch.clone();
@@ -140,7 +140,7 @@ fn a_circle_that_only_touches_on_the_other_side_is_said() {
         "unit mm\nuse std\nin std.front {{\n a := fix((0,0)) point\n b := fix((3mm,-5mm)) point\n \
          b2 := fix((3mm,9mm)) point\n w := line(b, b2)\n q := fix((0mm,3mm)) point\n \
          c := point hint(({x},3))\n k := circle(center: c)\n a coincident k\n \
-         w tangent{side} k\n c level(right) q\n}}\n");
+         w tangent{side} k\n c level(u) q\n}}\n");
     for x in [6.0, 1.0] {
         let mut e = crate::common::build(&doc("(side: right)", x));
         let r = solve(&mut e.sketch, SolveOpts::default());

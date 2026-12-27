@@ -68,6 +68,7 @@ pub(crate) fn of_file(name: &str) -> Option<(Option<usize>, &str)> {
 /// `text` as a reader is shown it: an argument's type and a name's file, which no source writes,
 /// taken off.
 pub(crate) fn shown(text: &str) -> String {
+    let text = &expr::unhomed(text);
     if !text.contains(expr::AS) && !text.contains(FILE) {
         return text.to_string();
     }
@@ -257,25 +258,6 @@ fn joins(word: &str) -> bool {
     matches!(word, "and" | "or" | "not" | "in" | "meets" | "parallel" | "perpendicular")
 }
 
-/// The `)` of the `(` at `open`, and the commas between them that are the call's own.
-fn call_ends(text: &str, open: usize) -> Option<(usize, Vec<usize>)> {
-    let (mut depth, mut commas) = (0usize, Vec::new());
-    for (i, c) in text[open..].char_indices() {
-        match c {
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some((open + i, commas));
-                }
-            }
-            ',' if depth == 1 => commas.push(open + i),
-            _ => {}
-        }
-    }
-    None
-}
-
 impl Pass<'_> {
     fn fault(&mut self, code: Code, span: Span, message: String) {
         Diag::once(&mut self.diags, code, span, message);
@@ -408,7 +390,8 @@ impl Pass<'_> {
             if matches!(st.chained, syntax::Chained::InPlace(_))
                 && function(p, &i.component.text, file).is_some()
             {
-                held.insert(i.name.text.clone(), call_text(p, i));
+                let text = p.homes.wrap(file, i.span, &call_text(p, i));
+                held.insert(i.name.text.clone(), text);
             }
         });
     }
@@ -517,6 +500,7 @@ impl Pass<'_> {
         let text = call_text(self.p, i);
         let lo = i.component.span.lo as usize;
         let span = Span::new(lo, lo + text.len());
+        let text = self.p.homes.wrap(place.file, i.span, &text);
         st.kind = StmtKind::Param(syntax::ParamDecl { name: i.name.clone(), text, span,
                                                       input: None });
     }
@@ -535,7 +519,7 @@ impl Pass<'_> {
                 continue;
             }
             let Some(k) = function(self.p, word, place.file) else { continue };
-            let Some((close, commas)) = call_ends(text, open) else { continue };
+            let Some((close, commas)) = expr::call_ends(text, open) else { continue };
             let mut cuts = vec![open];
             cuts.extend(commas);
             cuts.push(close);
@@ -604,7 +588,9 @@ impl Pass<'_> {
                                                    formals[slot].name.text));
                 continue;
             }
-            given[slot] = Some(self.text(value, at, place).unwrap_or_else(|| value.to_string()));
+            // what is given is said where the call is, and the body it goes into in its own file
+            let value = self.text(value, at, place).unwrap_or_else(|| value.to_string());
+            given[slot] = Some(p.homes.wrap(place.file, at, &value));
         }
         let none = BTreeMap::new();
         for (slot, formal) in formals.iter().enumerate() {
@@ -655,7 +641,8 @@ impl Pass<'_> {
                 }
                 if let Some(open) = n.call {
                     if expr::MEASURES.iter().any(|m| m.0 == word) {
-                        measured = call_ends(text, open).map_or(text.len(), |(close, _)| close);
+                        measured = expr::call_ends(text, open)
+                            .map_or(text.len(), |(close, _)| close);
                     }
                     continue;
                 }
@@ -731,7 +718,7 @@ fn own_word(word: &str) -> Option<&'static str> {
 fn call_text(p: &Program, i: &Instance) -> String {
     let span = Span::new(i.component.span.lo as usize, i.span.hi as usize);
     let text = p.span_text(span).unwrap_or_default();
-    let end = text.find('(').and_then(|open| call_ends(text, open));
+    let end = text.find('(').and_then(|open| expr::call_ends(text, open));
     end.map_or(text, |(close, _)| &text[..=close]).to_string()
 }
 

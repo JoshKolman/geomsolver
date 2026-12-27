@@ -200,7 +200,7 @@ fn ease(sk: &mut Sketch, res: &Resolver, e: &crate::syntax::EaseSpec)
         let v = crate::flatten::value_read(text,&BTreeMap::new(),&sk.declared,sk.units)
             .map_err(|e| format!("a meshing's {what} curvature: {e}"))?;
         let per_length = crate::units::Dim::SCALAR.div(crate::units::Dim::LENGTH);
-        v.dim.require(per_length,&format!("a meshing's {what} curvature"))?;
+        let v = v.taken(per_length,&format!("a meshing's {what} curvature"))?;
         let free = v.free.clone().filter(|_| v.m != 0.0).map(|n| (n,v.m));
         Ok(crate::model::TermNumber {c:v.c,free})
     };
@@ -344,8 +344,7 @@ pub(super) fn set_shape(sk: &mut Sketch, c: &Constraint, e: Reader) -> Result<()
     // where the number sits among the arguments, and which way it runs: an ordinate's from its
     // first point to its second, so the plane is the probe's side of the first point's
     let (at,sign) = match c.kind {
-        CKind::Ordinate => (3,if ent(1).i() == probe as usize { 1.0 } else { -1.0 }
-            * c.side().unwrap_or(1.0)),
+        CKind::Ordinate => (3,if ent(1).i() == probe as usize { 1.0 } else { -1.0 }),
         _ => (2,1.0),
     };
     let origin = (kind == SetKind::Plane).then(|| {

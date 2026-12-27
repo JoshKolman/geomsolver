@@ -25,8 +25,8 @@ fn p_at(e: &Elaborated) -> [f64; 3] {
 fn a_bound_chooses_the_root_the_seed_did_not() {
     let below = solved(CROSSING);
     assert!((p_at(&below)[2] + 4.0).abs() < 1e-9, "{:?}", p_at(&below));
-    let upward = ["a distance(>= 0, along: up) p", "p distance(>= 0mm, along: n) std.top",
-                  "a distance(in: (1, 9), along: up) p"];
+    let upward = ["a distance(>= 0, along: v) p", "p distance(>= 0mm, along: n) std.top",
+                  "a distance(in: (1, 9), along: v) p"];
     for bound in upward {
         let e = solved(&format!("{CROSSING}{bound}\n"));
         let at = p_at(&e);
@@ -34,7 +34,7 @@ fn a_bound_chooses_the_root_the_seed_did_not() {
     }
     // and the other way, from a seed above
     let above = CROSSING.replace("hint((3, -2))", "hint((3, 2))");
-    for bound in ["a distance(<= 0, along: up) p", "p distance(<= 0mm, along: n) std.top"] {
+    for bound in ["a distance(<= 0, along: v) p", "p distance(<= 0mm, along: n) std.top"] {
         let e = solved(&format!("{above}{bound}\n"));
         assert!((p_at(&e)[2] + 4.0).abs() < 1e-9, "{bound}: {:?}", p_at(&e));
     }
@@ -44,7 +44,7 @@ fn a_bound_chooses_the_root_the_seed_did_not() {
 /// it had been seeded there, and a seed read from it follows — before anything is solved.
 #[test]
 fn a_bound_chooses_the_seeds_side() {
-    let src = format!("{CROSSING}a distance(>= 0, along: up) p\n\
+    let src = format!("{CROSSING}a distance(>= 0, along: v) p\n\
                        in std.front {{\n  q := point hint(at: p)\n}}\nq distance(1) p\n");
     let e = read(&src);
     let (p, q) = (p_at(&e), e.sketch.world_point(ent(&e, "q").i()));
@@ -60,11 +60,11 @@ fn a_solve_is_steered_where_the_seeds_were_not() {
         let own = e.sketch.own_params(ent(e, "p"));
         e.sketch.params[own[1] as usize].value = -2.0;
     };
-    let mut e = read(&format!("{CROSSING}a distance(>= 0, along: up) p\n"));
+    let mut e = read(&format!("{CROSSING}a distance(>= 0, along: v) p\n"));
     below(&mut e);
     let r = solve(&mut e.sketch, SolveOpts::default());
     assert!(r.success && (p_at(&e)[2] - 4.0).abs() < 1e-9, "{r:?} {:?}", p_at(&e));
-    let mut e = read(&format!("{CROSSING}a distance(>= 0, along: up) p\n"));
+    let mut e = read(&format!("{CROSSING}a distance(>= 0, along: v) p\n"));
     below(&mut e);
     let r = solve(&mut e.sketch, SolveOpts { retry: false, ..SolveOpts::default() });
     assert!(r.success && (p_at(&e)[2] + 4.0).abs() < 1e-9, "{r:?} {:?}", p_at(&e));
@@ -75,7 +75,7 @@ fn a_solve_is_steered_where_the_seeds_were_not() {
 #[test]
 fn a_bound_adds_no_row() {
     let plain = read(CROSSING);
-    let bounded = read(&format!("{CROSSING}a distance(<= 0, along: up) p\n"));
+    let bounded = read(&format!("{CROSSING}a distance(<= 0, along: v) p\n"));
     let count = |e: &Elaborated| {
         let sys = System::new(&e.sketch);
         (sys.hard_rows().len(), sys.n_free)
@@ -95,15 +95,15 @@ fn a_bound_adds_no_row() {
 /// on holds, and is told as active.
 #[test]
 fn a_bound_no_root_keeps_fails_the_solve() {
-    let mut e = read(&format!("{CROSSING}a distance(>= 10, along: up) p\n"));
+    let mut e = read(&format!("{CROSSING}a distance(>= 10, along: v) p\n"));
     let r = solve(&mut e.sketch, SolveOpts::default());
     assert!(!r.success && r.status == BOUND_BROKEN, "{r:?}");
     let d = diagnose(&mut e.sketch, DiagnoseOptions::default());
     assert_eq!(d.bounds_violated.len(), 1);
     let c = e.sketch.constraint(d.bounds_violated[0]).expect("the bound");
     let said = gcs_core::io::describe_with(c, e.map.word_of(c.id), &|r| e.map.name_of(r).cloned());
-    assert_eq!(said, "a distance(>= 10, along: up) p");
-    let mut e = solved(&format!("{CROSSING}a distance(>= 4, along: up) p\n"));
+    assert_eq!(said, "a distance(>= 10, along: v) p");
+    let mut e = solved(&format!("{CROSSING}a distance(>= 4, along: v) p\n"));
     let d = diagnose(&mut e.sketch, DiagnoseOptions::default());
     assert!(d.bounds_violated.is_empty() && d.bounds_active.len() == 1, "{d:?}");
 }
@@ -111,24 +111,24 @@ fn a_bound_no_root_keeps_fails_the_solve() {
 /// What a bound may be said of, and how.
 #[test]
 fn a_bound_is_said_of_a_measure() {
-    let open = format!("{CROSSING}a distance(> 0, along: up) p\n");
+    let open = format!("{CROSSING}a distance(> 0, along: v) p\n");
     let (_, errs, _) = gcs_core::library::parse_linked(&open);
     assert!(errs.iter().any(|e| e.message.contains("closed")), "{errs:?}");
     refused(&format!("{CROSSING}c := circle(center: a) hint(r: 2) in std.front\nradius(>= 3) c\n"),
             "E040", "a bound is read off", ">=");
-    refused(&format!("{CROSSING}claim a distance(>= 0, along: up) p\n"),
+    refused(&format!("{CROSSING}claim a distance(>= 0, along: v) p\n"),
             "E040", "claim", ">=");
-    refused(&format!("{CROSSING}a distance(in: (5, 1), along: up) p\n"),
+    refused(&format!("{CROSSING}a distance(in: (5, 1), along: v) p\n"),
             "E040", "low end", "in:");
-    refused(&format!("{CROSSING}param w: Length hint(1)\na distance(>= w, along: up) p\n"),
-            "E040", "a bound may not bind", "a distance(>= w, along: up) p");
+    refused(&format!("{CROSSING}param w: Length hint(1)\na distance(>= w, along: v) p\n"),
+            "E040", "a bound may not bind", "a distance(>= w, along: v) p");
     refused(&format!("{CROSSING}a not in b\n"), "E040", "a point not in a set", "a not in b");
 }
 
 /// The source, the program and the document all keep a bound as the bound it is.
 #[test]
 fn a_bound_is_kept() {
-    for bound in ["a distance(>= 0, along: up) p", "a distance(in: (1, 9), along: up) p",
+    for bound in ["a distance(>= 0, along: v) p", "a distance(in: (1, 9), along: v) p",
                   "p distance(<= 6) b"] {
         let src = format!("{CROSSING}{bound}\n");
         let e = solved(&src);

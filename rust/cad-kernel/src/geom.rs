@@ -1718,7 +1718,7 @@ impl Surface {
     /// else a sheet's offset read by its signed distance (`Surface::Offset`), its points and
     /// partials from the sheet's own and its second partials (an offset's offset by the sum) — a
     /// spline or an ellipse swept along a line read as the sheet it is (`swept_net`), and a
-    /// drafted curve's side as the draft it is (`parallel::Draft`: the blend of the curve's
+    /// drafted curve's side as the draft it is (`drafts::Draft`: the blend of the curve's
     /// parallels moved on, exactly). `None` where `offset` has none, where a draft's offset would
     /// fold, and for a kind whose second partials are not read (any other curve swept, a curve
     /// turned, any other blend, a family's wall, an image).
@@ -1728,7 +1728,7 @@ impl Surface {
             Surface::Offset(f,n,e) => Some(Offset::Surface(Surface::Offset(*f,n.clone(),e+d))),
             Surface::Extrusion(_,c) if c.defined::<PlaneParallel>().is_some() => self.normal_moved(d).map(Offset::Surface),
             Surface::Extrusion(f,_) => self.swept_net().map(|n| Offset::Surface(Surface::Offset(*f,Arc::new(n),d))),
-            // a definition's own (a draft's offset is a draft, `parallel::Draft`)
+            // a definition's own (a draft's offset is a draft, `drafts::Draft`)
             Surface::Defined(f,s) => s.parallel(f,d).map(Offset::Surface),
             s => s.offset(d,tol),
         }
@@ -1744,7 +1744,8 @@ impl Surface {
     /// origin falls past the moved apex (a face on it stays on the nappe its parameters reach);
     /// a sheet's offset (`Surface::Offset`); a spline or an ellipse swept along a line or turned
     /// about an axis its profile's parallel swept or turned the same way (`plane_parallel`), the
-    /// normal lying in the profile's plane. `None` where a radius reaches nothing, and for any
+    /// normal lying in the profile's plane; a drafted curve's side the draft it is, moved
+    /// (`drafts::Draft`). `None` where a radius reaches nothing, and for any
     /// other kind.
     pub fn normal_moved(&self,d: f64) -> Option<Surface> {
         if !self.has_normal_moved() { return None }
@@ -1764,14 +1765,16 @@ impl Surface {
     }
     /// Whether `normal_moved` reads the surface moved along its normal with its parameters kept:
     /// the analytic kinds but the affine image, a sheet and its offset, a spline or an ellipse swept
-    /// along a line or turned, and either's parallel.
+    /// along a line or turned, and either's parallel, and a drafted curve's side.
     pub(crate) fn has_normal_moved(&self) -> bool {
         match self {
             Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Sphere(..) | Surface::Torus(..)
                 | Surface::BSpline(..) | Surface::Offset(..) | Surface::Tube(..) => true,
             Surface::Extrusion(_,c) | Surface::Revolution(_,c) => matches!(**c,Curve::BSpline(_) | Curve::Ellipse(..))
                 || c.defined::<PlaneParallel>().is_some(),
-            Surface::Affine(..) | Surface::Defined(..) => false,
+            // (the one definition with an offset of its own, a draft, keeps its parameters)
+            Surface::Defined(_,d) => d.has_parallel(),
+            Surface::Affine(..) => false,
         }
     }
     /// The curve a spline or an ellipse swept along a line (`Extrusion`) is swept from, as a spline:
@@ -2122,14 +2125,21 @@ impl Surface {
     }
     /// **Where parameter `k` crosses a line the surface's curvature may jump across**: a net's
     /// knots, or a swept curve's, of multiplicity its degree less one or more
-    /// (`nurbs::curvature_seams`). None read for any other surface.
+    /// (`nurbs::curvature_seams`). A sheet's offset, and the pipe about a curve, read the normal
+    /// they stand off along, one derivative less smooth than what it is of, so theirs jumps at a
+    /// knot of multiplicity one less: a cubic sheet's offset at every knot. An affine image's are
+    /// its preimage's. None read for any other surface.
     pub(crate) fn curvature_seams(&self,k: usize) -> Vec<f64> {
+        let of = |c: &Curve,order: usize| match c {
+            Curve::BSpline(s) if !s.periodic => super::nurbs::jumps(&s.knots,s.degree,order),
+            _ => Vec::new(),
+        };
         match (self,k) {
-            (Surface::Extrusion(_,c) | Surface::Tube(_,c,_),0) | (Surface::Revolution(_,c),1) => match &**c {
-                Curve::BSpline(s) if !s.periodic => super::nurbs::curvature_seams(&s.knots,s.degree),
-                _ => Vec::new(),
-            },
+            (Surface::Extrusion(_,c),0) | (Surface::Revolution(_,c),1) => of(c,2),
+            (Surface::Tube(_,c,_),0) => of(c,3),
             (Surface::BSpline(_,n),k) => n.curvature_seams(k),
+            (Surface::Offset(_,n,_),k) => n.jumps(k,3),
+            (Surface::Affine(m),k) => m.of.curvature_seams(k),
             _ => Vec::new(),
         }
     }
@@ -2554,6 +2564,38 @@ impl Curve {
         match self { Curve::BSpline(b) => b.point(t),Curve::Traced(c) => c.at(t),
             Curve::Affine(m) => m.point(t),
             Curve::Defined(d) => d.point(t),_ => self.d2(t).0 }
+    }
+    /// **Places over `[a, b]` enough to tell whether the curve lies on an algebraic surface of degree
+    /// `n`**: on it at every one, it lies on it between them. A spline's each span is a polynomial of
+    /// its degree `p` over its weight, so meets such a surface in at most `p n` points or lies on it,
+    /// and is read at one more than that; a line meets it in at most `n`, a conic in at most `2 n`
+    /// round it, fewer than the stretch's sixteenths, read of every curve first (a curve within a reach
+    /// of the surface at so few places may leave it between them, and a surface with no degree says
+    /// nothing). A trace is read at each of its points and between each two. A curve its feature
+    /// defines has no degree: each sixteenth is neared from its start by halves, so no curve that comes
+    /// round on itself at an even step stands at one place of its turn at every one.
+    pub(crate) fn places(&self,[a,b]: [f64;2],n: usize) -> Box<dyn Iterator<Item = f64> + '_> {
+        let even = move |a: f64,b: f64,m: usize| (0..=m).map(move |k| if k == m { b } else { a+(b-a)*k as f64/m as f64 });
+        let sixteenths = even(a,b,16.max(2*n+1));
+        match self {
+            Curve::Line {..} | Curve::Circle(..) | Curve::Ellipse(..) => Box::new(sixteenths),
+            Curve::BSpline(s) => {
+                let m = s.degree*n;
+                let mut cuts = vec![a];
+                cuts.extend(s.breaks([a,b]).into_iter().filter(|&t| a < t && t < b));
+                cuts.push(b);
+                Box::new(sixteenths.chain((1..cuts.len()).flat_map(move |i| even(cuts[i-1],cuts[i],m))))
+            }
+            Curve::Traced(_) => {
+                let (lo,hi) = ((2.*a).ceil() as i64,(2.*b).floor() as i64);
+                Box::new(sixteenths.chain((lo..=hi).map(|k| 0.5*k as f64)))
+            }
+            Curve::Affine(m) => m.places([a,b],n),
+            Curve::Defined(_) => Box::new(sixteenths.chain((0..16).flat_map(move |i| {
+                let (x,step) = (a+(b-a)*i as f64/16.,(b-a)/16.);
+                (1..12).rev().map(move |k| x+step/(1u32 << k) as f64)
+            }))),
+        }
     }
     /// **Its points strictly inside `[a, b]` that say how it runs there**, in order, each with its
     /// parameter: what a chord of it is held to besides its own middle, for a curve whose waves come

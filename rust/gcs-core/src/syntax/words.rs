@@ -5,10 +5,8 @@ use super::Span;
 use crate::constraints::{call_word, is_operator, CKind, Fixity};
 use crate::model::EntKind;
 
-// `port` and `ellipse` are retired and `ring` is not yet (bmander/geomsolver#47), and each is kept
-// here only so a document written with it is told what to write instead of reading the word as a
-// name; `frame`, retired in 0.42, is an element keyword again (#383)
-pub(super) const OPENERS: [&str; 20] = [
+/// The words that open a statement of their own: none names a thing.
+pub(super) const OPENERS: [&str; 18] = [
     "preview",
     "scenario",
     "claim",
@@ -16,7 +14,6 @@ pub(super) const OPENERS: [&str; 20] = [
     "rate",
     "component",
     "interface",
-    "port",
     "unit",
     "style",
     "branch",
@@ -25,7 +22,6 @@ pub(super) const OPENERS: [&str; 20] = [
     "ring",
     "when",
     "use",
-    "ellipse",
     "view",
     "section",
     "dimensions",
@@ -574,7 +570,7 @@ pub fn is_word(s: &str) -> bool {
 
 /// A valid identifier that is not reserved by the grammar — no element keyword, trailing clause
 /// or joint, and none of the words a statement is shaped by.  Used by source edits that
-/// introduce names.  `at` stays reserved so the retired seed spelling gets its diagnostic.
+/// introduce names.
 pub fn is_name(s: &str) -> bool {
     is_word(s)
         && EntKind::parse(s).is_none()

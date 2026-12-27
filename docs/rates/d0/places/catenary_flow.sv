@@ -23,8 +23,8 @@ component Pull(c: Length, v: Length, s: Length) {
   p := point
   q := point
   tl := line(p, q)
-  p distance(c, along: right) q
-  p distance(v + s, along: up) q
+  p distance(c, along: u) q
+  p distance(v + s, along: v) q
 }
 
 component Closed(a: point, c: Length, s: Length) {
@@ -58,13 +58,13 @@ in std.front {
   length(150mm) rope
   n := point
   n coincident rope
-  n level(right) place.p
+  n level(u) place.p
   claim n coincident place.p
   low := point
   low coincident(t == 75mm) cf
   m := point
   m coincident rope
-  m level(right) low
+  m level(u) low
   claim m coincident low
 }
 rope minimizes integral(p.y over p)

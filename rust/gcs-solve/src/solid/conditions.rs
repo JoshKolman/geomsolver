@@ -698,10 +698,21 @@ fn closed_onto(r: &Reading, d: f64) -> Option<Vec<Cond>> {
 /// tighter than the point is far, each as long as the last — are taken in part (`pace`): the steps'
 /// fixed point is the same, and they reach it (Benchy's well, a ball of 0.6 between two rounds of
 /// 1: a centre 0.48 from the point, on offsets of radius 0.4, two points alternated between for
-/// good, and the nearest centre kept was one farther off).
+/// good, and the nearest centre kept was one farther off).  Only the way along the set is taken in
+/// part: the way back onto it is whole, so the steps land on the set as fast at any pace.  Taken in
+/// part as well, at the slowest it left seven eighths of how far each step stood off the set to the
+/// next, and eighty of them ended a hair past the bar: the nearest centre, all but reached, was put
+/// down for one stood on at the start, 0.03 farther (#1771: a ball of 4.25 in a bend of 5, its
+/// centres round an arc of 0.75).  The part taken only falls, to what the last two steps say lands:
+/// grown back where the set is flat, up to a join past which it curves tightly, the steps swung at
+/// the join for good (#1771: a ball of 0.95 of the bend's radius).  Steps taken in part may be many
+/// where the set curves tightly, and are let run while they shorten; where `STALLED` of them have
+/// not halved the shortest, they wander and are ended (a field read about a round refused asks tens
+/// of thousands of these, and most settle nowhere).
 ///
 /// `under` more than nothing, only whether a point is that near is asked: the steps stop at the
-/// first point they stand on that keeps every condition and is less than `under` from `p`.
+/// first point they stand on that keeps every condition and is less than `under` from `p` — but where
+/// they swing, once they settle.
 fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
     let tol = 1e-12 * (1.0 + norm(p));
     let kept = 1e-9 * (1.0 + norm(p));
@@ -714,8 +725,13 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
     let (mut last, mut halved) = (start, 0);
     // how much of each step is taken, and the last step whole
     let (mut pace, mut stride) = (1.0, [0.0; 3]);
+    // the step that last halved the shortest before it: how long, and which
+    let mut shortest = (f64::INFINITY, 0);
     let mut cuts: std::collections::VecDeque<(V, f64, bool)> = std::collections::VecDeque::new();
-    for k in 0..80 {
+    for k in 0..STEPS[1] {
+        if k >= STEPS[0] && pace == 1.0 || pace < 1.0 && k > shortest.1 + STALLED {
+            break;
+        }
         rows.clear();
         let mut off: f64 = 0.0;
         rows.extend(cs.iter().filter_map(|c| {
@@ -741,7 +757,8 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
         }
         if k > 0 && off <= bar {
             let d = norm(sub(x, p));
-            if d < under {
+            // (steps that swing are let settle: one on the set there is only near its nearest)
+            if d < under && pace == 1.0 {
                 return Some(x);
             }
             if kept_at.is_none_or(|(e, _)| d < e) {
@@ -761,15 +778,27 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
         };
         let step = norm(sub(y, x));
         last = x;
+        // (in part along the set alone: the way back onto it, to the linearised conditions' point
+        // nearest where the step stands, is taken whole)
+        let on = if pace == 1.0 { x } else { project(x, &rows, tol).unwrap_or(x) };
+        let way = sub(y, on);
         // (a step turning back on the last and no shorter than half of it: the steps swing across
-        // the point they would settle on, and half as much of each is taken from there on)
-        let way = sub(y, x);
-        if !convex && k + 1 >= UNSETTLED && dot(way, stride) < 0.0 && step > 0.5 * norm(stride) {
-            pace = f64::max(0.5 * pace, SLOWEST);
+        // the point they would settle on, and from there on each is taken for the part that lands
+        // on it, read off the last two — a step of which `pace` was taken left `left` of it — but
+        // no less than half the part taken so far, and never more again: where the set is flat up
+        // to a join and curved past it, a pace grown back over the flat swings at the join anew)
+        let left = dot(way, stride) / dot(stride, stride);
+        if !convex && k + 1 >= UNSETTLED && left < 0.0 && step > 0.5 * norm(stride) {
+            pace = (pace / (1.0 - left)).max(0.5 * pace).max(SLOWEST);
         }
         stride = way;
-        x = if step <= tol || pace == 1.0 { y } else { add(x, scale(way, pace)) };
-        if step <= tol {
+        if step < 0.5 * shortest.0 {
+            shortest = (step, k);
+        }
+        // (taken in part they close on it by a part each, and stop within what is kept)
+        let settled = step <= if pace == 1.0 { tol } else { kept };
+        x = if settled || pace == 1.0 { y } else { add(on, scale(way, pace)) };
+        if settled {
             break;
         }
     }
@@ -786,8 +815,15 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
 const UNSETTLED: usize = 4;
 const CUTS: usize = 24;
 
-/// The least part of a step `nearest` takes.
-const SLOWEST: f64 = 0.125;
+/// The most steps `nearest` takes: each whole, and in part.
+const STEPS: [usize; 2] = [80, 640];
+
+/// How many steps taken in part may pass, none half the shortest before them, till they are ended.
+const STALLED: usize = 40;
+
+/// The least part of a step `nearest` takes: the part that lands is the radius of the set over that
+/// and how far the point is off it.
+const SLOWEST: f64 = 1.0 / 4096.0;
 
 /// The nearest point to `p` of `{y : a·y ≤ b}` (`= b` where marked), at most three rows active:
 /// each choice of active rows solved exactly, the one keeping every row with non-negative
@@ -801,9 +837,12 @@ fn project(p: V, rows: &[(V, f64, bool)], tol: f64) -> Option<V> {
     // program's one answer (it is convex), so the first found is taken: the rest are not tried
     let mut choose = |active: &[usize]| -> Option<V> {
         let (y, lambda) = onto(p, rows, active)?;
-        let keeps = rows.iter().all(|(a, b, eq)| {
+        // (the active ones held as equalities too: where two are one plane but for their last digits
+        // the solve is nearly singular, and may give a point on neither that breaks no row)
+        let keeps = rows.iter().enumerate().all(|(i, (a, b, eq))| {
             let v = dot(*a, y) - b;
-            if *eq { v.abs() <= tol * (1.0 + norm(*a)) * 1e3 } else { v <= tol * (1.0 + norm(*a)) * 1e3 }
+            let bar = tol * (1.0 + norm(*a)) * 1e3;
+            if *eq || active.contains(&i) { v.abs() <= bar } else { v <= bar }
         });
         if !keeps {
             return None;
@@ -956,7 +995,8 @@ impl Rest {
                 _ => return None,
             }
         }
-        if fe.len() < 2 || fe.len() != fm.len() || !fe.iter().all(|f| fm.contains(f)) {
+        // (one face alone: its patch within its surface, which comes to an end all round it)
+        if fe.is_empty() || fe.len() != fm.len() || !fe.iter().all(|f| fm.contains(f)) {
             return None;
         }
         let (edge, meeting) = (edge.clone(), meeting.clone());

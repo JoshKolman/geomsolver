@@ -331,7 +331,9 @@ unless a rule names another.
   unknown's value, else its seed — and the claims' analysis reads the section so too. An unknown
   that is an angle (a tape reads no angle as the drawing holds one) or has no seed is **E040** where
   the section reads it, and one no row binds — no driving row on its frame and no dimension — is
-  **E040** too (`program::beams::sized`): nothing determines it. The kernel solves the structure at
+  **E040** too (`program::beams::sized`): nothing determines it.  Where a row that would bind one is
+  itself refused, that is what is wrong, and it is not said (#1723).
+  The kernel solves the structure at
   the sections the tapes give, and carries each section's rate to the unknowns by the tape's
   gradient (`interior::jac`); the constants carry the tapes after the structure (`Drive::Sized`, the
   head's `over` its unknowns; a row whose sections are columns of their own is `Drive::Stated`).

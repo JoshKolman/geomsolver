@@ -231,7 +231,7 @@ fn pivots(sys: &System, j: &[BTreeMap<usize, Iv>], cols: &[usize]) -> Option<Vec
 }
 
 /// The inverse of the `m × m` matrix `a`, in floats: a guess the test is made with.
-fn inverse(mut a: Vec<f64>, m: usize) -> Option<Vec<f64>> {
+pub(crate) fn inverse(mut a: Vec<f64>, m: usize) -> Option<Vec<f64>> {
     let mut y = vec![0.0; m * m];
     (0..m).for_each(|i| y[i * m + i] = 1.0);
     for c in 0..m {

@@ -290,7 +290,7 @@ fn a_set_is_read_in_space_in_the_view_its_point_is_drawn_in() {
     assert!(b[0] > 0.0, "clockwise of the axis, where it was seeded: {b:?}");
     // a program lifted from it says the angle the way the pose turns, so it stays there
     let lifted = gcs_core::program::to_program(&sk).text().to_string();
-    assert!(lifted.contains("sense: cw"), "{lifted}");
+    assert!(lifted.contains("l0 angle(-30deg)"), "{lifted}");
     let again = solved(&read(&lifted));
     for i in 0..sk.points.len() {
         assert!(norm(sub(sk.world_point(i), again.world_point(i))) < 1e-7, "p{i}\n{lifted}");
@@ -321,10 +321,10 @@ fn a_set_through_a_word_is_read_in_space() {
         let b = at(&solved(&e), &e, "b");
         assert!(b[0] > 0.0, "{more}: {b:?}");
     }
-    // a sense, which an angle in space turns neither way, is refused where the set is used
-    refused(&with("fan := { q | ax angle(30deg, sense: cw) (g := line(ax.p1, q)) }\n\
+    // a sign, which an angle in space has not, is refused where the set is used
+    refused(&with("fan := { q | ax angle(-30deg) (g := line(ax.p1, q)) }\n\
                    b := point hint((20, 40)) in std.front\nb in fan"), "E040",
-            "turn neither way", "in");
+            "unsigned", "b in fan");
 }
 
 /// A tangency at a point drawn in the view both spheres' centres are drawn in: each body on its
@@ -654,7 +654,7 @@ fn what_a_set_refuses() {
     refused(&with("boundary(k) tangent boundary(kc)"), "E040", "which the word names", "tangent");
     // a tangency at a point reads where it stands in space, so not a row over its place in a
     // view: a level along the front's own `up` has no kind in space to read it in
-    refused(&with("shelf := { q | c distance(5, along: up) q }\nm := point hint((3, 35)) in \
+    refused(&with("shelf := { q | c distance(5, along: v) q }\nm := point hint((3, 35)) in \
                    std.front\nshelf tangent(at: m) boundary(k)"), "E040", "reads it in its view",
             "tangent(at: m)");
     refused(&with("claim boundary(k) tangent(at: a) boundary(kc)"), "E040", "stated, not claimed", "tangent");

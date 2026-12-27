@@ -608,7 +608,7 @@ fn a_geometric_seed_may_name_a_point_below_it() {
     let at = |body: String| {
         let e = crate::common::linked::build(&format!(
             "use std\ncomponent b(c: circle, u: Angle) {{\n{body}  p coincident c\n  \
-             c.center level(right) p\n  q coincident c.center\n}}\nin std.front {{\n\
+             c.center level(u) p\n  q coincident c.center\n}}\nin std.front {{\n\
              o := point hint((0, 0))\nbase := circle(center: o) hint(r: 5)\n}}\n\
              w := trace(b(base).p over u in (0deg, 1deg))\n"));
         assert!(e.ok(), "{:?}", e.diags);

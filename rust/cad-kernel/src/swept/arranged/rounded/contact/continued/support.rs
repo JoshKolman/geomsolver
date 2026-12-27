@@ -3,6 +3,7 @@
 //! from station and normal on the first-harmonic chart instead.
 use super::super::native;
 use super::super::partials::{constant3, product, rotate, Angle};
+use crate::util::fmath::Det;
 use super::*;
 use crate::enclose::Patch;
 use crate::geom::{Box3, DefinedSurface, SurfaceDefinition};
@@ -185,7 +186,7 @@ impl hull::Hull {
         let z = (1. + q[2] / h[2]) * 0.5;
         let rates = s.rates.map(|v| add(scale(v[0], q[0]), scale(v[1], q[1])));
         let [_, linear, quadratic] = add(scale(rates[0], 1. - z), scale(rates[1], z));
-        let branch = (linear + 2. * quadratic * (0.5 * law.screws[0].ratio * t).tan()).signum();
+        let branch = (linear + 2. * quadratic * (0.5 * law.screws[0].ratio * t).dtan()).signum();
         let s = Support { chart: Chart::TimedFan(span, branch), time: [0., 1.], ..s };
         if s.enclose(s.domain()).bounded() {
             return Some(s);

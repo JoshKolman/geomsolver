@@ -2,6 +2,7 @@
 
 mod document;
 mod eval;
+mod home;
 mod names;
 mod parser;
 
@@ -13,8 +14,9 @@ pub use eval::{
     judge_measured, room, rooms, reading, whole, to_arg_units, to_user_units, Aff, Env, Measurer,
     READING_SIG,
 };
+pub use home::{bare, explicit, homed, unhomed, Home, Homes, Whose, SEAT, UNIT};
 pub use names::{measure_call, name_at, NameScan, LEXER};
-pub use parser::{is_literal, literal, literal_in, literal_len, names_in, names_unit, NameAt, notation, parse,
+pub use parser::{call_ends, is_literal, literal, literal_in, literal_len, names_in, names_unit, NameAt, notation, parse,
     parse_condition_in, parse_face_condition_in, parse_in, Literal};
 
 use crate::units::Dim;
@@ -221,6 +223,9 @@ pub enum Ast {
     /// what it is called where it is refused.  Written `#as.Type.function.formal(…)`
     /// (`AS`), which no source can spell: a call is written out before anything is read.
     As(Dim, String, Box<Ast>),
+    /// **What a file says, or what stands in it** (`home`): whether a plain number in it is that
+    /// file's, or it only stands there.
+    Of(Home, bool, Box<Ast>),
 }
 
 /// How a text writes `Ast::As`: this, the type's word, then the function's name and the formal's.
@@ -480,6 +485,7 @@ impl Ast {
                 Box::new(b.map_vars(f)),
             ),
             Ast::As(d, w, a) => Ast::As(*d, w.clone(), Box::new(a.map_vars(f))),
+            Ast::Of(h, says, a) => Ast::Of(*h, *says, Box::new(a.map_vars(f))),
             Ast::Num(..) | Ast::Measure(..) => self.clone(),
         }
     }
@@ -493,7 +499,7 @@ impl Ast {
         let reads = |a: &Ast| a.deps().contains(name);
         match self {
             Ast::Num(..) | Ast::Var(_) | Ast::Measure(..) => true,
-            Ast::Neg(a) | Ast::As(_, _, a) => a.affine_in(name),
+            Ast::Neg(a) | Ast::As(_, _, a) | Ast::Of(_, _, a) => a.affine_in(name),
             Ast::Bin(Op::Add | Op::Sub, a, b) => a.affine_in(name) && b.affine_in(name),
             Ast::Bin(Op::Mul, a, b) => {
                 a.affine_in(name) && b.affine_in(name) && !(reads(a) && reads(b))
@@ -522,7 +528,7 @@ impl Ast {
                     out.insert(v.clone());
                 }
             }
-            Ast::Neg(a) | Ast::As(_, _, a) => a.collect_deps(out),
+            Ast::Neg(a) | Ast::As(_, _, a) | Ast::Of(_, _, a) => a.collect_deps(out),
             Ast::Bin(_, a, b) => {
                 a.collect_deps(out);
                 b.collect_deps(out);
@@ -552,7 +558,7 @@ impl Ast {
     fn collect_measures(&self, out: &mut Vec<(Measure, Vec<String>)>) {
         match self {
             Ast::Num(..) | Ast::Var(_) => {}
-            Ast::Neg(a) | Ast::As(_, _, a) => a.collect_measures(out),
+            Ast::Neg(a) | Ast::As(_, _, a) | Ast::Of(_, _, a) => a.collect_measures(out),
             Ast::Bin(_, a, b) => {
                 a.collect_measures(out);
                 b.collect_measures(out);
@@ -575,7 +581,7 @@ impl Ast {
 // Object file schema.
 crate::choice!(Along { Parallel, Perpendicular });
 crate::choice!(Ast { Num(a0, a1), Var(a0), Neg(a0), Bin(a0, a1, a2), Call(a0, a1), Measure(a0, a1), If(a0, a1,
-    a2), As(a0, a1, a2) });
+    a2), As(a0, a1, a2), Of(a0, a1, a2) });
 crate::choice!(Cmp { Lt, Le, Gt, Ge, Eq, Ne });
 crate::choice!(Cond { Cmp(a0, a1, a2), In(a0, a1), Meets(a0, a1), Along(a0, a1, a2), And(a0, a1), Or(a0, a1),
     Not(a0), Every { name, of, cond, text } });

@@ -32,9 +32,23 @@ radius kernel on `L`); with none holding it, the length is the drawing's when th
 determines it (`Sketch::own_held`, a rank question at the pose, contacts seeded first: hold the
 columns the rows reading no free curve determine and the curve's ends, and ask whether a null
 vector still moves `L` — a structural count cannot tell a deck's slide from the length's
-freedom), and only otherwise does the energy's first statement carry the transversality row
-`H = 0` (`variational::rows`/`kernel`, `KernelKey::Stationary`) — when `stationary_length` finds
-one (`Energy::stationary`); else the length is `unsettled`, stated no row (one sent the solve after
+freedom), and only otherwise is it where the energy is stationary in it (`Energy::free_len`,
+`stationary_length`). **A length nothing holds is found with the shape** (#1792, `Ends::free`,
+`shoot::found`): the length is one more unknown of the shooting and `H = 0` at the end one more row,
+and the energy's first statement carries the row "the length column is the one found"
+(`extremal::transversal_res`, `KernelKey::Stationary`), degree 1. It is not looked for by shooting at
+stated lengths, since a straight answer (a ray through a lens's centre, the shortest way with nothing
+in it) is the shortest curve between its ends: no length has it on both sides, and at a stated one
+the costate runs off as the length comes down to the chord. It starts from the chord, each piece with
+the force that carries it on that way (`straight`), and only where that comes to nothing from the
+length bracketed over the chord (`bracketed`). Its verdict counts conjugate points among the
+extremals of `H = 0`, so a straight ray has one. Gates: `extremal::a_straight_ray_finds_its_length_and_its_verdict`,
+`extremal::a_found_length_is_where_the_stated_ones_energy_is_stationary`,
+`extremal::a_found_lengths_derivatives_are_its_differences`, `catenary::a_ray_is_dragged_through_straight`.
+**A search ends, counted and never timed**: one shape's may ask its flow `extremal::ASKED_MAX` times
+(`BENT_MAX` of a curve that bends), past which the curve has none, and a problem found to have none is
+not asked again there (`catenary::a_search_for_a_length_ends_whatever_the_energy`). Where none is
+found the length is `unsettled`, stated no row (one sent the solve after
 ever longer ropes) and left a freedom, W114. A document already refused has none of this settled: the search may have no end worth waiting for, and no solve reads it (`a_refused_document_shapes_no_free_curve`). A held row pressing a curve of held length that is not a peg is E040 (a corner,
 never a tangency); with the length free it is what sets it. **Held is having no freedom left, not the
 `fix`** (#130): against a curve of held length a row's other geometry is held where no motion the
@@ -58,8 +72,8 @@ a free curve's polyline samples each stop's place, so a corner draws sharp. `tes
 `ring.sv`. `Sketch::
 settle_variational` (at `add`/`remove`, the end of `graft`, `from_json`, elaboration) compiles each
 curve's definition (keyed by its terms and peg and slide counts), its stops and free length into
-`Sketch::variational`; `seed_extremals` then seeds lengths (a row's number, else `H = 0` by
-bracketing above the chord) and contacts left at 0. The verdict (`extremal::verdict`: Legendre,
+`Sketch::variational`; `seed_extremals` then seeds lengths (a row's number, else the one
+found) and contacts left at 0. The verdict (`extremal::verdict`: Legendre,
 conjugate points as sign changes of `det ∂p/∂λ₀`, the Hessian in pegs' places and a free length)
 is `Diagnosis::extrema` (`unsolved` where no shape is found, a length under the chord's among
 them; `degenerate` for a **taut** curve, #133: a length within `shoot::TAUT` of the chord with no
@@ -97,7 +111,13 @@ walk takes whole steps or shorter ones, never damped ones, so what has no shape 
 is held at its ends alone**: held geometry pressing it between them (a peg, a held tangent) with its
 length stated, and `touches`, are E040, since the force there is a jump the problem does not carry.
 The verdict takes conjugate points of `det ∂(x, y, θ)/∂(λ, m)` and the Hessian in the free directions
-and length. Gate `tests/elastica.rs`: Euler's closed form in elliptic functions pinned and clamped,
+and length. **An energy may be proven to have no least** (#1763, `variational::without_least`): one
+that only rises with the curvature, or only falls, over every place and heading (`Lagrangian::one_way`,
+the enclosure of its rate by `tape::eval_interval`, of a formula with no corner), of a curve with an
+end free to turn. Its last stretch, bent a little farther the lower way, has less by its length, and
+moves the end by its square alone, so no shape is least, even beside its neighbours: the statement
+conflicts by itself, and its verdict is `no least` (`no greatest` of a `maximizes`), said with why
+(`report::energy_text`; `an_energy_with_no_least_is_named`). Gate `tests/elastica.rs`: Euler's closed form in elliptic functions pinned and clamped,
 the half sine of a small deflection, the rectangular elastica of no stated length, `strip.sv`.
 
 **A free curve in space (§9.10, 0.276, #138, `extremal/space.rs`):** one whose ends no one plane
@@ -109,8 +129,10 @@ curve and whose body is `traced::Body::hung`, its Lagrangian, and the name moves
 other. The state is `(x, y, z, λ)` in the drawing's coordinates, the direction on the sphere the
 minimiser of `H = f(p, t) + λ·t` there; the columns are `[a, b, L]`, seven. The shooting is
 `extremal/six.rs`, one engine for the six-wide laws (`trait Law`), which the curvature's
-`extremal/bend.rs` is written on as well. A free length's row is `H = 0`; a length the drawing
-determines (`own_held`) is held, as in a plane. Its contacts are seeded once it has a shape. Refused by
+`extremal/bend.rs` is written on as well. A length nothing holds is found with the shape, as in a
+plane (`six::Freed`, `Hung::Found`, #1792; `cable::a_ray_in_space_finds_its_length`), its conjugate
+points counted by how many of its neighbours turn over (`six::crossings`): on a sphere both come back
+at once and no determinant changes sign. A length the drawing determines (`own_held`) is held. Its contacts are seeded once it has a shape. Refused by
 name: held geometry on one of held length, `touches`, `kappa`, a face's edge, a path; and `p.z` of a
 curve in a plane. Gate `tests/cable.rs`: the catenary in the upright plane through its posts, a wire in
 a uniform field a helix, every derivative against differences, a tangent at an end, a copy, a component's
@@ -582,6 +604,10 @@ curve has its Jacobian in the profile's columns against central differences; and
   parallel to it), consistent and harmless.  One named line is the chain of itself alone ([0.388],
   `Walk::names_line`; `sections::a_spline_runs_through_one_line`).  `tests/sections.rs` holds the control points to those
   the conditions themselves give (`C'' = 0`; `C' ∥ T`, `C'' · T = 0`), solved apart.
+  **A tangent is a line and not a way along it**: which way the curve runs at its end is the least
+  bending's, and there is no least that is held to run forwards (the curve stops dead there).
+  Where it runs against the line as written the report says so, a note of a solved drawing
+  (`report::against_texts`, `tests/runs_against.rs`).
 - **A spline over curves is a sheet** ([0.235], `flatten::sheets`): a spline whose items name
   splines is set aside (`Walk::sheet_aside`, `Aside::sheets`: one item a spline walked or a
   `through:` fit pending, or one named by nothing yet, so the sheet may be written before its
