@@ -835,7 +835,16 @@ pub fn raise(sk: &mut Sketch) -> bool {
 /// **A drag's frame ended**: the statements met again from where its rows left the drawing, or
 /// the drawing as it stood at `was` where they are not.  Whether the rows are to be compiled again.
 pub fn follow(sk: &mut Sketch, was: &[f64]) -> bool {
-    if stated(sk).is_empty() {
+    let ids = stated(sk);
+    if ids.is_empty() {
+        return false;
+    }
+    // a frame that ended where they were last met is one pose with it to a solve
+    // (`solve::XTOL`): a move begins with one, taking hold of the point where it stands
+    let (x, near) = (sk.get_x(), crate::solve::XTOL * sk.extent().max(1.0));
+    let here = |at: &[f64]| at.len() == x.len()
+        && at.iter().zip(&x).all(|(a, b)| (a - b).abs() <= near);
+    if ids.iter().all(|&id| settled(sk, id).is_some_and(|s| s.verdict.met() && here(&s.at))) {
         return false;
     }
     let rows = sk.leasts.clone();
