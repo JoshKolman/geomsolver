@@ -1705,7 +1705,7 @@ impl Branch {
     fn between(&self,e: &Eqs,a: &Step,b: &Step,within: f64) -> Option<(Step,V)> {
         if a.w != self.w || b.w != self.w { return None }
         let [p,q,r] = self.at;
-        let on = |s: &Step| { let t = s.z[self.k]-s.z[1]; (t-p)*(t-q) <= STEP*(q-p).powi(2) };
+        let on = |s: &Step| { let t = s.z[self.k]-s.z[1]; (t-p)*(t-q) <= STEP*(q-p).dpowi(2) };
         if !on(a) || !on(b) { return None }
         let t = 0.5*(a.z[self.k]-a.z[1]+b.z[self.k]-b.z[1]);
         let by = [(t-q)*(t-r)/((p-q)*(p-r)),(t-p)*(t-r)/((q-p)*(q-r)),(t-p)*(t-q)/((r-p)*(r-q))];
