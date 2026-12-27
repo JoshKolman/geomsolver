@@ -531,3 +531,18 @@ fn a_fans_cut_starts_on_the_rail_it_leaves() {
     }).fold(f64::INFINITY,f64::min);
     assert!(off <= tol,"{off:e} from the nearest corner of the face's rails");
 }
+
+/// **A cut lands on the rim it runs to without running back along it** (#1121): a blend's fan cut
+/// by the blend posed at the start of the roll, which touches the fan all along that rim. The
+/// middle of the cut's last span was read on the rim, behind the point it lands at.
+#[test]
+fn a_cut_lands_on_its_rim_running_on() {
+    use cad_kernel::util::space::{dot,sub};
+    let w = Worm::default();
+    let tool = w.tool().unwrap();
+    let tol = geom::tolerance(tool.size());
+    let (_,cuts) = strips::cuts_of(&tool,&w.motion(),[1.7,2.2],0.01,tol,&|f| f == (24,0)).unwrap();
+    let cut = cuts.iter().find(|c| c.partner == Partner::Pose {end:0,face:9}).unwrap();
+    let back = cut.pts.windows(3).filter(|p| dot(sub(p[1],p[0]),sub(p[2],p[1])) < 0.).count();
+    assert!(cut.pts.len() > 10 && back == 0,"{back} of {} points turn back",cut.pts.len());
+}

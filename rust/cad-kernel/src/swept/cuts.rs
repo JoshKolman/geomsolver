@@ -1596,8 +1596,17 @@ fn laid(base: &Eqs,steps: Vec<Step>,ends: [End;2],leaving: &[Leaving],tol: f64) 
         // trivial branch, is tangent to it there and crosses that plane too, 3e-8 off, but on it
         // the two are one, #1121)
         let parted = instant_at(a.w).filter(|_| leaving.iter().any(|l| l.p == a.x || l.p == b.x));
+        // (and of a face posed at an end, landed on the rim that is the contact itself, by the
+        // sheet's own instant, as `landed_on_contact`: the rim crosses that plane too and is the
+        // meeting everywhere, and the middle was read on it, the cut run back 2e-2 mm along the
+        // rim from there, #1121)
+        let landing = matches!(a.w,Witness::End {end,..} if ((a.z[1]-end).abs() <= tol) != ((b.z[1]-end).abs() <= tol));
         let held = |z: &[f64]| {
             let mut row = vec![0.;z.len()];
+            if landing {
+                row[1] = 1.;
+                return vec![(z[1]-centre[1],row)]
+            }
             if let Some(k) = parted {
                 (row[k],row[1]) = (1.,-1.);
                 return vec![((z[k]-z[1])-(centre[k]-centre[1]),row)]

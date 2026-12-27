@@ -1872,6 +1872,13 @@ meeting with itself, or stopped 0.04 of a radian short. It is landed where the f
 if every point read between stands within a quarter of the tolerance of the posed face, and else
 not. With it the thread is built turned 4 rad, from 1.7 to 4.4, 2.2 to 3.9 and 3.3 to 6.2.
 
+**The last span of a cut landed on a rim that is the contact itself is halved at the sheet's own
+instant held halfway** (`cuts::laid`, #1121), not on the plane square to the span: the sheet touches
+the posed face all along that rim, which crosses the plane too, and turned from 1.7 to 4.4 a middle
+read on it ran an edge 0.02 mm back along the rim, 4e-6 off its faces. A point's depth in the tool
+does not show it, nor did the road's own judge.
+(`swept_folds::thread::a_cut_lands_on_its_rim_running_on`)
+
 **Two cuts running as one between the same two vertices hold a cell between them, and two crossings
 of a curve are one where what crosses at the one passes through the other** (`arranged::sewn`,
 #1121). The two cuts leave the second vertex in the order they leave the first, each end's own ways
