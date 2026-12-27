@@ -385,8 +385,9 @@ interface Elbow {
 component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Length,
                  punch: Length, die: Length, of: Stock, side: Angle = 0deg, bent: Int = 1) {
   claim punch > 0mm and die > 0mm and side >= 0deg and side <= 60deg
-  // its foot goes round the bend, so it is the tighter of the two
-  claim die <= 0.9 * on.r
+  // its foot goes round the bend, and is the tighter of the two: this library's limit, what the
+  // kernel rolls round a bend, and no limit of sheet metal
+  claim die <= 0.8 * on.r
   // the sloping face keeps a flat between the rib's two rounds, and meets each flange past the bend
   claim width > 2 * (punch + of.t) * tan(45deg - side / 2)
   least := on.r * tan(on.angle / 2) * sin(on.angle / 2)

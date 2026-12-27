@@ -960,9 +960,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   faces would meet in, square to its sloping face**, so it reads one way at any angle of bend, and the
   gusset is given its bend by an interface a `Bend` satisfies (`Elbow`).  **What cannot be pressed is
   claimed, and the claim fails**: numbers that make no rib, over the values (no flat between a
-  gusset's rounds, a slope the bend's own round is in the way of, a foot rounder than the bend, a
-  crest its rounds cannot reach), and sheet that is not whole all round the foot (`missing`,
-  `off_sheet`).  `tests/pressed_sheet.rs` is the gate.
+  gusset's rounds, a slope the bend's own round is in the way of, a foot rounder than 0.8 of the
+  bend, which is this library's limit, a crest its rounds cannot reach), and sheet that is not whole
+  all round the foot (`missing`, `off_sheet`).  `tests/pressed_sheet.rs` is the gate.
 - **A mesh is welded, and grouped by face** (`mesh.rs`).
   **Welding** is a T-junction fix and not a vertex merge: `weld` puts the vertices lying on an
   edge's interior into it.  A hash **cell** is sized to the object (`scale / 128`) while the
@@ -1215,7 +1215,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   export refused never writes the field in its place — its file is the build held to the
   tolerance, and a field's mesh is neither — but where the solid's boundary is its field's
   (`Sketch::is_swept`) an exact STL refused is followed by what writes that reading, in the core's
-  words with the host's name for its faceted output (`report::field_read_instead`: "`tumbled` is
+  words with the host's name for its faceted output (`report::field_read_instead`: "`swung` is
   read by its material field, and `--stl-backend mesh` writes that reading instead: …").  The
   faceted STL is the evaluation's, asked of no class: admission gates the exact outputs only
   (`kernel_blank::a_field_read_body_is_offered_its_fields_writing`,
@@ -1293,7 +1293,16 @@ placement carries inside the blank; CLI test readers zero the offset.
   last two) and **checked against a station solved between its last two** — the polynomials
   through the six must pass every edge of it within `EXACT` (1e-10) of the section's size, else
   the piece is cut (as the miss's sixth root says) — an end that will not solve read as its
-  limit, the last piece's nodes stopping `LIMIT_GAP` short.  Each edge is **numbers** (a line its
+  limit, the last piece's nodes stopping `LIMIT_GAP` short.  **A piece ends where a point of the
+  station passes a knot of the spline it runs along** (#1633, `family::passed`, `at_knot`): the
+  stations are smooth to either side of it and no polynomial runs over it, so the running number at
+  which it is passed is solved for and is where the piece ends, whether the place on the spline is
+  a statement's own number (`Constraint::curve_contact`) or a traced body's (`traced::on_spline`:
+  the poles of a sheet's section at a height, `skin at v`).  Left to the check, a piece lay across
+  the knot wherever the lengths before it had come to, a rounding's worth of the drawing deciding,
+  and the hull's inside, an offset, which reads its wall's slope, moved by 9e-7 mm where its
+  drawing moved by 1e-14 (`face_family::a_walls_pieces_end_at_the_knots_its_section_passes`,
+  `benchy::a_solid_moves_no_further_than_its_numbers`).  Each edge is **numbers** (a line its
   ends; an arc its centre, its radius vectors to its start and a quarter turn on, and its signed
   sweep; a spline its poles and parameter span), and the recipe's `family` node carries them at
   every node (points about `Writer`'s origin, directions scaled), so the solid is a recipe node
