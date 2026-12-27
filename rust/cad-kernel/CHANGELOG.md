@@ -403,6 +403,16 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   ends: at one roll in six or so it was laid up to 6e-11 beside them.
 - `query::thickest`: how thick a solid is where it is thickest, the diameter of
   the largest ball found in it.
+- A sheet's meeting with a wall of no closed form, posed at an end of the
+  motion, runs on to the sheet's edge: its last point, on the edge, was taken
+  for a jump and dropped, so the meeting stopped short and cut nothing. A
+  twisted duct turned about an axis is built in more of its places.
+- A tool turned about an axis has each sheet cut exactly where its contact runs
+  along the motion. Such a point midway between two samples was missed, and one
+  found was cut at the sample beside it, so a sheet ran on through its cusp.
+- The meeting of the sheet an edge sweeps with a wall that ends on that edge
+  starts on the edge: it could start 3e-4 mm off it, with the tool placed
+  square to the axes, and the sweep was refused.
 
 ## [0.44.0] - 2026-12-26
 
