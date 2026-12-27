@@ -15,6 +15,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - An edge where an offset spline sheet meets another surface stays on both
   where it crosses a knot of the sheet: it was left up to a thousand
   tolerances off (1.1e-5 mm at a tolerance of 1e-8), and said nothing of it.
+- An assembly's component carries the uses it is within, one by one
+  (`Component::uses`, each an `Occurrence`: its entity and its own name), and
+  one its writer named only by its place in a tree (Open CASCADE's
+  `=>[0:1:1:2]`) is called by its product.
+- A ball wider than the hollow of a face it would touch is refused as
+  `Kind::Impossible`: no ball of that radius touches the face.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
