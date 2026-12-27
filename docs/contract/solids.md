@@ -960,15 +960,16 @@ placement carries inside the blank; CLI test readers zero the offset.
   faces would meet in, square to its sloping face**, so it reads one way at any angle of bend, and the
   gusset is given its bend by an interface a `Bend` satisfies (`Elbow`).  **What cannot be pressed is
   claimed, and the claim fails**: numbers that make no rib, over the values (no flat between a
-  gusset's rounds, a slope the bend's own round is in the way of, a foot too round for
-  the bend, a crest its rounds cannot reach), and sheet that is not whole all round the foot
-  (`missing`, `off_sheet`).  `tests/pressed_sheet.rs` is the gate.
+  gusset's rounds, a slope the bend's own round is in the way of, a foot too round for the bend, a
+  crest its rounds cannot reach), and sheet that is not whole all round the foot (`missing`,
+  `off_sheet`). `tests/pressed_sheet.rs` is the gate.
   **A gusset's foot is claimed no rounder than 0.95 of the bend** (#1771, `die <= 0.95 * on.r`):
-  this library's limit, and no limit of sheet metal.  There it is built and holds its closed form at every bend and lean tried (60° to 120°, bends of 1 to 5,
-  sides to 25°), and to 0.97 there.  Two limits stand past the claim.  At 0.99 of the bend the shape
-  exists and is not built: the ball's centres run round an arc of a hundredth of the bend's radius,
-  and the kernel's one canal round the foot is not fitted there.  At the bend's own radius the arc is
-  a point: the ball stands still in the bend, where the kernel rolls none on across a seam.
+  this library's limit, and no limit of sheet metal. There it is built and holds its closed form at
+  every bend and lean tried (60° to 120°, bends of 1 to 5, sides to 25°), and to 0.97 there. Two
+  limits stand past the claim. At 0.99 of the bend the shape exists and is not built: the ball's
+  centres run round an arc of a hundredth of the bend's radius, and the kernel's one canal round the
+  foot is not fitted there. At the bend's own radius the arc is a point: the ball stands still in
+  the bend, where the kernel rolls none on across a seam.
 - **A mesh is welded, and grouped by face** (`mesh.rs`).
   **Welding** is a T-junction fix and not a vertex merge: `weld` puts the vertices lying on an
   edge's interior into it.  A hash **cell** is sized to the object (`scale / 128`) while the
