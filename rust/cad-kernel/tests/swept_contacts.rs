@@ -601,6 +601,59 @@ fn cone_spun_case() -> Case {
     Case {what:"the spun cone",blank:None,tool,path:turn_about_z(),roll:[0.,150f64.to_radians()],bar:0.002,volume:288.49505,known:1e-5}
 }
 
+/// A cone of base radius 12 at the origin and radius `top` at 30 along y, turned 40° about the upright
+/// line through (60, 0, 0), square to its own axis (#1686), alone or cut from `blank`. Apart from the
+/// build: at `(ρ, z)` the circle about the line is in the cone where a quartic in the half angle's
+/// tangent says, between its roots and the two ends' planes; the arcs it holds swept on by the turn,
+/// the measure of their union times `ρ` integrated over `ρ` and `z` by adaptive Gauss–Kronrod.
+fn cone_turned_case(what: &'static str,top: f64,blank: Option<Brep>,volume: f64) -> Case {
+    let tool = cad_kernel::build::cone([0.;3],[0.,1.,0.],12.,top,30.).unwrap();
+    let path = cad_kernel::trajectory::Trajectory::Twist(Screw {origin:[60.,0.,0.],axis:[0.,0.,1.],ratio:1.,advance:0.});
+    Case {what,blank,tool,path,roll:[0.,40f64.to_radians()],bar:0.01,volume,known:1e-3}
+}
+
+/// The frustum of `cone_turned_case`, 24369.0916 swept.
+fn frustum_turned_case() -> Case { cone_turned_case("the turned frustum",2.,None,24369.0916) }
+
+/// The frustum cut from a block that holds the sweep but for its height, `|z| ≤ 6`: 15764.6829 of the
+/// sweep stands there.
+fn frustum_cutting_case() -> Case {
+    let block = prism(&crate::swept_rings::polygon(&[[-15.,-50.,-6.],[35.,-50.,-6.],[35.,35.,-6.],[-15.,35.,-6.]]),0.,12.).unwrap();
+    cone_turned_case("the frustum turned through a block",2.,Some(block),51000.-15764.6829)
+}
+
+/// The cone of `cone_turned_case` with a point, in contact by its point.
+fn pointed_turned_case() -> Case { cone_turned_case("the turned cone with a point",0.,None,23474.1) }
+
+/// **A cone turned about a line square to its own axis** (#1686): its contact, `cos u (ρ sin α − y cos α)
+/// = 60 sin α`, opens round from its small end's rim and folds twice inside the side, once either
+/// side of the plane both axes are square to; each fold is a corner of the sheets either side of it
+/// (`folded`), the part between them buried. Its base, in a plane through the turn's axis, turns its
+/// rim into a whole tube, in two halves.
+#[test]
+fn a_cone_turned_about_a_line_square_to_its_axis_is_swept_through_the_front_door() {
+    cut_within(&frustum_turned_case(),TOL,|b| TOL*crate::brep::total_area(b));
+}
+
+/// **The same cone cutting a block** (#1686).
+#[test]
+fn a_cone_turned_about_a_line_square_to_its_axis_cuts_a_block_through_the_front_door() {
+    cut_within(&frustum_cutting_case(),TOL,|b| TOL*crate::brep::total_area(b));
+}
+
+/// **A cone with a point, turned so** (#1686): its contact runs from its point round to it again,
+/// beside which the grid read a stub 3e-6 long as a piece of its own, which no curve was fitted to.
+#[test]
+fn a_cone_in_contact_by_its_point_is_swept_through_the_front_door() {
+    cut_within(&pointed_turned_case(),TOL,|b| TOL*crate::brep::total_area(b));
+}
+
+/// **The three at the kernel's own tolerance** (`geom::tolerance`).
+#[test]
+fn the_turned_cones_are_cut_at_the_kernels_own_tolerance() {
+    for case in [frustum_turned_case(),frustum_cutting_case(),pointed_turned_case()] { cut_within_its_area(&case) }
+}
+
 /// The rod of brep-bench's screwed-through-rod cases: radius 5 about z from 0 to 20.
 fn screwed_rod() -> Brep { prism(&disc([0.;3],[0.,0.,1.],5.),0.,20.).unwrap() }
 

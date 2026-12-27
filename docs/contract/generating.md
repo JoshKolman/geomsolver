@@ -1331,8 +1331,17 @@ stand within a tenth of the tolerance of the rim. Two sheets about one axis meet
 arrangement reads in closed form: the turn's givens are the sheets' closed-form meetings less the
 circles both sections end on (shared rails). **A section is cut where its meridian image folds back
 and where it crosses the axis** (`folds`, `folded`): each side its own sheet, the axis point settled
-onto the surface along the axis and the end `Singular`; an end on the axis does not move, its rail a
-degenerate edge, and a pose meeting's branch from one pole to another meets nothing. **A part is
+onto the surface along the axis and the end `Singular`. **A face's contact is cut at its folds
+themselves** (#1686): the roots of `F″` along it, where the motion runs along the contact, each solved
+on the face with `n · v = 0` and put in as a point of the piece (`piece_folds`, `fold_at`). Read off
+the image of the piece's points, a fold two of them stood evenly either side of was lost, and one
+found was cut at the point nearest it, its sheet running round the cusp and back along itself: the
+frustum turned 40° about a line square to its axis, whose contact folds twice, was refused, its rim's
+curve 1.3e-3 off
+(`swept_contacts::a_cone_turned_about_a_line_square_to_its_axis_is_swept_through_the_front_door`).
+**A rim in contact all round that folds nowhere is cut in two**, where it starts and half way round:
+the frustum's base rim, in a plane through the axis, turned into a face over a torus's whole tube,
+whose pieces did not close. An end on the axis does not move, its rail a degenerate edge, and a pose meeting's branch from one pole to another meets nothing. **A part is
 buried where its path dips into the tool on both sides** (`buried`): read at seven inner points to
 second order — the face's normal curvature along the motion against the motion's own — where the
 greatest of the faces' signed distances at the point moved a step either way falls below a

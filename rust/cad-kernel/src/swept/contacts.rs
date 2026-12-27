@@ -498,6 +498,9 @@ pub(crate) fn face_contact_within(tool: &Brep,located: &Located,fi: usize,twist:
     let edges: Vec<u32> = all.iter().copied().filter(|&e| all.iter().filter(|&&x| x == e).count() == 1).collect();
     let along = |x: V| edges.iter().any(|&e| !matches!(tool.edges()[e as usize].curve,crate::topo::EdgeCurve::Degenerate) && located.nearest(e,x).1 <= tol);
     split.retain(|p| { let m = p.points.len(); !(0..=4).all(|k| along(p.points[(k*(m-1))/4])) });
+    // (and a piece no longer than the tolerance is a point: beside a cone's apex the grid's last cell
+    // held a stub of contact 3e-6 long, a branch of nothing, which no curve was fitted to, #1686)
+    split.retain(|p| p.points.iter().any(|&x| distance(x,p.points[0]) > tol));
     // (each point's parameters back in the face's box, as the face reads them)
     for p in &mut split { for uv in &mut p.uv { *uv = wrapped(*uv) } }
     Contact::Pieces(split)
@@ -1909,47 +1912,102 @@ fn folds(at: &dyn Fn(f64) -> V,ts: &[f64],o: V,z: V,tol: f64) -> Vec<(f64,bool)>
     out
 }
 
-/// **A piece of contact cut where its meridian image folds back** under a turn (`folds`, read on its
-/// own points, each cut at the point nearest the fold, `Singular` there), a closed piece opened at
-/// its first fold; whole where it folds nowhere.
-fn folded(p: &Piece,surface: &Surface,o: V,z: V,tol: f64) -> Vec<Piece> {
+/// **A piece of contact cut where its meridian image folds back** under a turn, and where it crosses
+/// the axis (`folds`), each cut a corner (`Singular`) there; a closed piece opened at its first cut;
+/// whole where it folds nowhere.
+///
+/// **The folds are `F″`'s roots along the piece** (`piece_folds`), each solved on the face
+/// (`fold_at`) and put in as a point of its own (#1686). Read off the image of the piece's points,
+/// a fold two of them stand evenly either side of was lost — the image's step between them is
+/// nought, and neither step beside it turns back on it — and one found was cut at the point nearest
+/// it, so the sheet past it ran round the cusp and back along itself. A fold whose image stands
+/// within the tolerance of all of the piece to one side of it cuts nothing.
+fn folded(p: &Piece,surface: &Surface,twist: &Twist,o: V,z: V,tol: f64) -> Vec<Piece> {
     let m = p.points.len();
     if m < 3 { return vec![p.clone()] }
     let at = |t: f64| { let i = (t.floor() as usize).min(m-2); crate::util::space::lerp(p.points[i],p.points[i+1],t-i as f64) };
     let ts: Vec<f64> = (0..m).map(|k| k as f64).collect();
-    let found = folds(&at,&ts,o,z,tol);
-    // (a crossing of the axis put on it, between the two points it lies between, its parameters
-    // there in proportion: the piece's own points stand off it by their spacing)
+    // what is put in after which point, and where between it and the next
+    let mut cuts: Vec<(f64,Uv,V)> = Vec::new();
+    let between = |t: f64| { let i = (t.floor() as usize).min(m-2); let f = t-i as f64;
+        [p.uv[i][0]+f*(p.uv[i+1][0]-p.uv[i][0]),p.uv[i][1]+f*(p.uv[i+1][1]-p.uv[i][1])] };
+    // (a crossing of the axis put on it, settled onto the face's surface along the axis: every point
+    // of it there is in contact, not moving; the chord's own height stood its sag off it, past the
+    // kernel's tolerance)
+    for t in folds(&at,&ts,o,z,tol).into_iter().filter(|x| x.1).map(|x| x.0) {
+        let mut h = crate::util::space::dot(crate::util::space::sub(at(t),o),z);
+        for _ in 0..30 {
+            let x = add(o,scale(z,h));
+            let (f,d) = (surface.implicit(x),crate::util::space::dot(surface.gradient(x),z));
+            if !(d.abs() > 1e-12) { break }
+            let step = f/d;
+            h -= step;
+            if step.abs() <= 1e-15*(1.+h.abs()) { break }
+        }
+        cuts.push((t,between(t),add(o,scale(z,h))));
+    }
+    // (beside the axis the velocity itself turns about, and `F″` with it: the crossing's, no fold)
+    let axis: Vec<f64> = cuts.iter().map(|c| c.0).collect();
+    let image = |q: V| meridian_image(q,o,z);
+    let apart = |a: [f64;2],b: [f64;2]| (a[0]-b[0]).hypot(a[1]-b[1]) > tol;
+    for (k,w) in piece_folds(p,surface,twist) {
+        let t = k as f64+w;
+        if axis.iter().any(|a| (a-t).abs() <= 2.) { continue }
+        let (uv,q) = fold_at(surface,twist,between(t),[p.uv[k],p.uv[k+1]]).unwrap_or_else(|| { let uv = between(t); (uv,surface.point(uv)) });
+        let i = image(q);
+        if !p.closed && !((0..=k).any(|j| apart(image(p.points[j]),i)) && (k+1..m).any(|j| apart(image(p.points[j]),i))) { continue }
+        cuts.push((t,uv,q));
+    }
+    cuts.sort_by(|a,b| a.0.total_cmp(&b.0));
     let mut p = p.clone();
-    let mut shift = 0;
-    let mut cuts: Vec<usize> = Vec::new();
-    for (t,on_axis) in found {
-        let i = (t.floor() as usize).min(m-2)+shift;
-        let f = t-t.floor();
-        if on_axis && f > 1e-9 && f < 1.-1e-9 {
-            let q = at(t);
-            // (settled onto the face's surface along the axis: every point of it there is in contact,
-            // not moving; the chord's own height stood its sag off it, past the kernel's tolerance)
-            let mut h = crate::util::space::dot(crate::util::space::sub(q,o),z);
-            for _ in 0..30 {
-                let x = add(o,scale(z,h));
-                let (f,d) = (surface.implicit(x),crate::util::space::dot(surface.gradient(x),z));
-                if !(d.abs() > 1e-12) { break }
-                let step = f/d;
-                h -= step;
-                if step.abs() <= 1e-15*(1.+h.abs()) { break }
-            }
-            let uv = [p.uv[i][0]+f*(p.uv[i+1][0]-p.uv[i][0]),p.uv[i][1]+f*(p.uv[i+1][1]-p.uv[i][1])];
-            p.points.insert(i+1,add(o,scale(z,h)));
-            p.uv.insert(i+1,uv);
-            shift += 1;
-            cuts.push(i+1);
+    let mut at_points: Vec<usize> = Vec::new();
+    for (t,uv,q) in cuts {
+        let (i,f) = (t.floor() as usize,t-t.floor());
+        let shift = p.points.len()-m;
+        // (one on a point of the piece is that point, moved onto it)
+        if f <= 1e-9 || f >= 1.-1e-9 {
+            let i = i+shift+(f > 0.5) as usize;
+            if i == 0 || i+1 >= p.points.len() { if !p.closed { continue } } else { p.points[i] = q; p.uv[i] = uv; }
+            at_points.push(i.min(p.points.len()-2));
         } else {
-            cuts.push(((t.round() as usize)+shift).clamp(1,p.points.len()-2));
+            p.points.insert(i+shift+1,q);
+            p.uv.insert(i+shift+1,uv);
+            at_points.push(i+shift+1);
         }
     }
-    cuts.dedup();
-    split_at(&p,&cuts)
+    at_points.dedup();
+    if crate::debug() { eprintln!("contacts: a piece {} of {} points, from {:?} ({:?}) to {:?} ({:?}), cut at {:?}",if p.closed { "all round" } else { "with two ends" },p.points.len(),p.points[0],p.ends[0],p.points.last().unwrap(),p.ends[1],at_points.iter().map(|&k| (k,p.points[k])).collect::<Vec<_>>()) }
+    split_at(&p,&at_points)
+}
+
+/// The fold of `surface`'s contact under `twist` nearest `uv`, on the chord between `chord`'s two
+/// parameters: where the contact `n · v` and its rate along the motion (`F″`, `smooth::second_rate`)
+/// are both nought, by Newton with central differences; none where it does not settle, or leaves the
+/// chord by more than its length.
+fn fold_at(surface: &Surface,twist: &Twist,uv: Uv,chord: [Uv;2]) -> Option<(Uv,V)> {
+    let still = Twist {omega:[0.;3],v0:[0.;3]};
+    let read = |x: Uv| Some([surface.normal_velocity(x,twist)?,super::smooth::second_rate(surface,x,twist,&still)?.0]);
+    let span: [f64;2] = std::array::from_fn(|k| (chord[1][k]-chord[0][k]).abs());
+    let reach = span[0].max(span[1]);
+    let h = 1e-4*reach;
+    let mut x = uv;
+    for _ in 0..40 {
+        let f = read(x)?;
+        let col = |k: usize| -> Option<[f64;2]> {
+            let (mut a,mut b) = (x,x);
+            a[k] -= h; b[k] += h;
+            let (a,b) = (read(a)?,read(b)?);
+            Some([(b[0]-a[0])/(2.*h),(b[1]-a[1])/(2.*h)])
+        };
+        let (a,b) = (col(0)?,col(1)?);
+        let det = a[0]*b[1]-b[0]*a[1];
+        if !(det.abs() > 0.) { return None }
+        let step = [(f[0]*b[1]-b[0]*f[1])/det,(a[0]*f[1]-f[0]*a[1])/det];
+        x = [x[0]-step[0],x[1]-step[1]];
+        if (0..2).any(|k| (x[k]-uv[k]).abs() > 2.*reach) || !step[0].is_finite() || !step[1].is_finite() { return None }
+        if step[0].abs().max(step[1].abs()) <= 1e-9*reach { return Some((x,surface.point(x))) }
+    }
+    None
 }
 
 /// `p` cut at its points `cuts` (in order along it), each cut a corner (`Singular`) of the two
@@ -2179,7 +2237,7 @@ pub(crate) fn candidates_beyond(tool: &Brep,path: &crate::trajectory::Trajectory
             }
             Contact::Pieces(pieces) => for p in pieces {
                 junctions.extend([p.points[0],*p.points.last().unwrap()]);
-                let parts = if turn { folded(&p,&tool.faces()[p.face].surface,axis_o,axis_z,tol) }
+                let parts = if turn { folded(&p,&tool.faces()[p.face].surface,&twist,axis_o,axis_z,tol) }
                     else { cut_at_burial(tool,size,&p,&screw).into_iter().flat_map(|q| stretches(&q,size,&screw,Some(&tool.faces()[q.face].surface))).collect() };
                 let whole = parts.len() == 1;
                 // (each part read for burial alone: a piece crossing the turn's axis buried on one side
@@ -2240,7 +2298,10 @@ pub(crate) fn candidates_beyond(tool: &Brep,path: &crate::trajectory::Trajectory
                     if t > r[0]+1e-9*period && t < r[1]-1e-9*period && cuts.iter().all(|&x| distance(at(x),at(t)) > 1e3*tol) { cuts.push(t) }
                 }
                 cuts.sort_by(f64::total_cmp);
-                if cuts.is_empty() { return vec![(r,[End::Boundary;2],whole)] }
+                if cuts.is_empty() && !whole { return vec![(r,[End::Boundary;2],whole)] }
+                // (a run all round that folds nowhere is cut where it starts, and half way round below:
+                // the turned cone's base rim, in a plane through the axis, round a whole tube)
+                if cuts.is_empty() { cuts.push(r[0]) }
                 if whole { cuts.push(cuts[0]+period) }
                 let mut bounds: Vec<(f64,End)> = Vec::new();
                 if !whole { bounds.push((r[0],End::Boundary)) }
