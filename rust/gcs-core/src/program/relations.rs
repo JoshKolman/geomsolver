@@ -1573,7 +1573,7 @@ fn inferred(
         cx.diags.push(Diag::on(Code::E061, st, message));
         return None;
     }
-    match bound_of(sk, &cx.res, r, ckind) {
+    match bound_of(sk, &cx.res, r, ckind, super::ranging::reads(cx, args)) {
         Ok(b) => Some(b),
         Err((span, message)) => {
             let span = span.unwrap_or(st.span);
@@ -1915,14 +1915,15 @@ fn side_of_plane(r: &Relation, w: &crate::syntax::Written) -> Relation {
 }
 
 /// The bound a relation's number is, where it is one (§9.6), and where it is written, checked: a
-/// kind whose reading a solve can be steered along (`CKind::boundable`), not a claim, its
-/// interval's high end a number.  The low end is the constraint's own number, read as any
-/// dimension is.
+/// kind whose reading a solve can be steered along (`CKind::boundable`), not a claim but of a
+/// curve's points (`ranging`, #1669), its interval's high end a number.  The low end is the
+/// constraint's own number, read as any dimension is.
 fn bound_of(
     sk: &Sketch,
     res: &Resolver,
     r: &ResolvedRelation<'_>,
     ckind: CKind,
+    ranging: bool,
 ) -> Result<Option<(crate::constraints::Bound, Option<Span>)>, (Option<Span>, String)> {
     let Some((cmp, hi)) = &r.bound else { return Ok(None) };
     let cmp = *cmp;
@@ -1947,7 +1948,11 @@ fn bound_of(
         }
         _ => {}
     }
-    if r.claim {
+    // — a point bound whose curve was refused is said there
+    let bound = r.written.is_some_and(|w| {
+        w.ops.iter().any(|o| crate::syntax::bound_name(&o.root.text).is_some())
+    });
+    if r.claim && !ranging && !bound {
         let m = "a bound chooses which solution is meant, and a claim asks about the one there \
                  is: write one or the other — a claim over what the solve gives compares its \
                  measurement, `claim distance(a, b) <= 96in` (#940)";

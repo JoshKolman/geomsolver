@@ -23,13 +23,14 @@ import { ObjectBuilds, type BuildRow, type PoolWorker } from './object-builds.js
 import { pageStore, type SurfaceStore } from './surface-store.js';
 import { coreIdentity } from '../core/wasm.js';
 import { SolvedWarnings } from './solved-warnings.js';
+import { ConflictSearch, type ConflictWorker } from './conflict-search.js';
 import { ClaimJudging, type Judging } from './claim-judging.js';
 import { ScenarioReading, type Drawn, type Reading } from './scenario-view.js';
 import type { ScenarioMark } from '../core/scenario.js';
 import * as dim from '../core/callout.js';
 import { Constraint } from '../core/constraints.js';
 import { PlanResult, PlanSolver, asSolveResult } from '../core/decompose.js';
-import { Diagnosis, diagnose } from '../core/diagnose.js';
+import { Diagnosis, diagnose, type FoundConflict } from '../core/diagnose.js';
 import * as io from '../core/io.js';
 import {
   ALL_KINDS, KIND_BIT, Param, Axis, Plane, Point, Primitive, Sketch, toWire,
@@ -676,6 +677,11 @@ export class SketchView {
                             pageStore(coreIdentity()));
   /** The claims about solids, judged in a worker: the diagnosis here leaves them out. */
   readonly claims = new ClaimJudging((j) => this.onClaims(j));
+  /** What conflicts in a drawing that does not solve, looked for in a worker: the diagnosis here says
+   *  only that it is called for. */
+  conflicts = this.searchIn();
+  /** Whether the pose last diagnosed is a solve's answer. */
+  private settled = true;
   /** What is warned of the solved drawing, asked in a worker. */
   readonly solved = new SolvedWarnings((ws) => this.onWarnings(ws), (why) => this.onStatus(why));
   /** The load scenarios' answers and the picture of the one drawn, read in a worker. */
@@ -1379,16 +1385,38 @@ export class SketchView {
     return this.lastResult;
   }
 
-  private rediagnose(system: System | null, settled: boolean): void {
+  private rediagnose(system: System | null, settled: boolean, found: FoundConflict | null = null): void {
     // the claims about solids are the worker's (`claims`): judged here they held the thread
     // for seconds an edit, and nothing else the diagnosis says reads them; and a pose no solve
     // settled at is judged for nothing (#449).  A refused solid is the pool's to say, where
     // there is one: its workers validate each object they build, and validating every solid
     // here — a march along each motion one rolls on — held the thread for seconds an edit
     const refusals = !this.builds.pooled;
+    // and what conflicts in a drawing that does not solve is a worker's to find, where there is one
+    const behind = this.conflicts.able;
+    this.settled = settled;
     this.diagnosis = this.sketch.constraints.length
-      ? diagnose(this.sketch, { system, solidClaims: false, settled, refusals, brief: true }) : null;
+      ? diagnose(this.sketch, { system, solidClaims: false, settled, refusals, behind, found }) : null;
     this.staleDiagnosis = false;
+  }
+
+  /** Look for what conflicts in a worker `spawn` makes (a test's, in place of the page's). */
+  searchIn(spawn?: () => ConflictWorker): ConflictSearch {
+    this.conflicts?.stop();
+    return this.conflicts = new ConflictSearch((found, x) => this.conflictFound(found, x),
+                                               (why) => this.onStatus(why), spawn);
+  }
+
+  /** A worker found what conflicts, or that nothing it tried does: the drawing is diagnosed again
+   *  with that, at the pose it was asked at. */
+  private conflictFound(found: FoundConflict, x: Float64Array): void {
+    if (!this.diagnosis?.searching || this.staleDiagnosis || this.gesture) return;
+    const now = this.sketch.getX();
+    this.sketch.setX(x);
+    this.rediagnose(null, this.settled, found);
+    this.sketch.setX(now);
+    this.onChanged();
+    this.draw();
   }
 
   /** Every mutation ends here.  A failed solve leaves the last good geometry on screen: the
@@ -1435,13 +1463,15 @@ export class SketchView {
   }
 
   /** **Read the drawing again where it stands, off the page's thread**: its objects' exact
-   *  builds, the solid claims' verdicts, what is warned of the drawing and the load scenarios'
+   *  builds, the solid claims' verdicts, what conflicts where it does not solve, what is warned of the drawing and the load scenarios'
    *  answers with the picture of the one drawn.  At the end of an edit and at the release of a
    *  drag, which moves the drawing without one: a build of what the drawing still reads is asked
    *  of no worker again. */
   readBehind(): void {
     this.builds.start(this.doc);
     this.claims.start(this.doc);
+    if (this.diagnosis?.searching && !this.staleDiagnosis) this.conflicts.start(this.doc, this.settled);
+    else this.conflicts.stop();
     this.solved.start(this.doc);
     this.readScenarios();
   }

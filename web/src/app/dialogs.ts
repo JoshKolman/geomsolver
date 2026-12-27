@@ -347,10 +347,10 @@ export async function showDiagnosis(): Promise<void> {
   const sk = view.sketch;
   const ix = new io.Index(sk);
   const lines: string[] = [];
-  const { summary } = await import('../core/diagnose.js');
+  const { conflictSaid, summary } = await import('../core/diagnose.js');
   lines.push(summary(d), '');
   if (d.conflicts?.length) {
-    lines.push('Conflict — remove one of:', ...d.conflicts.map((c) => `   ✗ ${io.describe(c, view.doc)}`), '');
+    lines.push('Conflict — remove one of:', ...conflictSaid(d, view.doc).map((s) => `   ✗ ${s}`), '');
   }
   if (d.undrawable.length) {
     lines.push('Conflict — cannot be drawn:',

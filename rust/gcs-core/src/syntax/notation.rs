@@ -253,6 +253,18 @@ fn statement_end(t: &[T], i: usize) -> usize {
     k
 }
 
+/// Whether the statement from `i` compares two values, `radius(b) >= 3mm`: a sign of it stands
+/// outside every bracket, where a bound's stands inside its relation's.
+fn compares(t: &[T], i: usize) -> bool {
+    let mut depth = 0i32;
+    t[i..statement_end(t, i)].iter().any(|x| match x.0 {
+        Tok::P('(' | '[' | '{') => { depth += 1; false }
+        Tok::P(')' | ']' | '}') => { depth -= 1; false }
+        Tok::P('<' | '>' | '!') | Tok::EqEq => depth == 0,
+        _ => false,
+    })
+}
+
 /// The open bracket each token stands inside, the innermost.
 fn enclosing(t: &[T]) -> Vec<Option<usize>> {
     let mut stack: Vec<usize> = Vec::new();
@@ -435,7 +447,7 @@ impl Lowering<'_> {
     /// Whether the token at `i` stands in a claim: its statement opens with `claim`.
     fn claimed(&self, i: usize) -> bool {
         let t = self.t;
-        let start = (0..i).rev().find(|&k| starts(t, k)).unwrap_or(0);
+        let start = (0..=i).rev().find(|&k| starts(t, k)).unwrap_or(0);
         // or in a claim's block, `claim over r in (a, b) { a inside b }`
         word(t, start) == Some("claim")
             || self.encl[start].is_some_and(|o| punct(t, o, '{') && self.claimed(o))
@@ -582,7 +594,8 @@ impl Lowering<'_> {
         let t = self.t;
         let end = statement_end(t, i);
         let shape = "`every` reads one solid within another, or a curve on a face, claimed, `claim \
-            every q in a: q in b`, or asks a condition of each of a set's faces, `claim every b in \
+            every q in a: q in b`, asks a bound of a curve's points, `claim every q in path: q \
+            distance(<= 2mm) l`, or asks a condition of each of a set's faces, `claim every b in \
             S.faces: area(b) >= 1mm^2`, where `S` alone is points";
         if !self.claimed(i) {
             let faces = past_ref(t, i + 3).is_some_and(|a1| suffix(t, i + 3, a1, "faces"));
@@ -613,6 +626,17 @@ impl Lowering<'_> {
             (b1 == end).then_some((a1, b1))
         })();
         let Some((a1, b1)) = parsed else {
+            // of a drawn curve's points (#1669), what the statement says of them, asked: any
+            // relation but a membership of the point's, and no comparison, which is a face's
+            let q = word(t, i + 1);
+            let of = (i > 0 && word(t, i - 1) == Some("claim") && word(t, i + 2) == Some("in"))
+                .then(|| operand_end(t, i + 3)).flatten()
+                .is_some_and(|x1| punct(t, x1, ':')
+                    && !(word(t, x1 + 1) == q && word(t, x1 + 2) == Some("in"))
+                    && !compares(t, x1 + 1));
+            if of {
+                return self.points(i, out);
+            }
             self.fail(t[i].1, shape);
             return end;
         };

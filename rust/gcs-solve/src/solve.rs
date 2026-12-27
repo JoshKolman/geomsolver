@@ -20,6 +20,7 @@ pub use orientations::{
     broken as orientations_broken, orientations_hold, plane as orientation_plane,
     triangle as orientation_triangle, turn as orientation_turn,
 };
+pub(crate) use orientations::{mirrored as orientation_mirrored, stand as orientations_stand};
 pub use turn::{TurnDrag, Turning};
 
 use crate::curve;
@@ -101,7 +102,7 @@ pub const XTOL: f64 = 1e-12;
 
 /// How many times larger or smaller than the extent a system was compiled at a failed solve's
 /// pose must be for it to be compiled again at that size (`System::resized`).
-const RESIZE: f64 = 4.0;
+pub(crate) const RESIZE: f64 = 4.0;
 
 /// How many times a solve that ends on a root of the constants it was compiled with, and no
 /// root of the drawing's, is solved on from there (`System::solve_unsteered`).
@@ -507,7 +508,8 @@ impl System {
             *self = System::new(sk);
         }
         let steers = opts.document()
-            && (sk.constraints.iter().any(|c| c.bound.is_some()) || !sk.orientations.is_empty());
+            && (sk.constraints.iter().any(|c| c.bound.is_some() && !c.claim)
+                || !sk.orientations.is_empty());
         let start = if opts.document() { sk.get_x() } else { Vec::new() };
         let began = if opts.document() { sk.extent() } else { 0.0 };
         // a surface refused where the drawing stood is asked again, not refused for good (#379)
