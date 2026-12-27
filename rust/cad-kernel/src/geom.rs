@@ -2256,8 +2256,8 @@ impl Traced {
     }
     /// What it reads at its points, once (`traced::read`).
     pub(crate) fn read(&self) -> &super::traced::Read { self.read.get_or_init(|| Arc::new(super::traced::read(self))) }
-    /// The point of both surfaces nearest `q`, by minimum-norm Newton steps, along their shared normal
-    /// where they all but touch.
+    /// The point of both surfaces nearest `q`, by minimum-norm Newton steps, and for a trace with points
+    /// of its own along their shared normal where they all but touch.
     pub fn project(&self,q: V) -> V { self.projected(q,[None,None]).0 }
     /// `project`, each sheet's distance read on the layer of its foot `hint` (`Surface::side_from`),
     /// and the two surfaces' gradients at the point it settles on (read again there only where its
@@ -2281,8 +2281,11 @@ impl Traced {
             // is along it, by the mean of the two distances: the point was left where it was guessed,
             // 2e-7 off at a sine of 7e-5. Only where the two ask for one move: where they do not the
             // surfaces stand apart there, as beside a touch short by a few tolerances, and the mean is
-            // off both)
+            // off both; and only for a trace with points of its own, which its guess stands beside: a
+            // march's probe has none, and is to be told it can stand on no point there — a round's spine
+            // led on past where its sides come tangent, a thicker hull's well was refused)
             let shared = || {
+                if self.pts.is_empty() { return None }
                 let way = if dot(ga,gb) < 0. { -1. } else { 1. };
                 if (fa-way*fb).abs() > SHARED*off { return None }
                 let n = add(ga,scale(gb,way));

@@ -4945,10 +4945,13 @@ fn pieces_between_seams(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) ->
         }
         before = after;
     }
-    // (one within an eighth of a step of an end, or of another, is there: `fitted_smooth`'s finest gap)
+    // (one no farther from an end, or from another, than a curve on both stands off is there. Two
+    // crossed within an eighth of a step, each more than that from the other, are each a break: the
+    // second passed over, a rim's meeting with its deck was fitted across it, 30 tolerances off)
     cuts.sort_by(f64::total_cmp);
-    cuts.retain(|&x| x > 0.125 && x < last as f64-0.125);
-    cuts.dedup_by(|x,y| *x-*y < 0.125);
+    let there = |x: f64,p: V| distance(at(x),p) <= tol.on_curve();
+    cuts.retain(|&x| !there(x,t.pts[0]) && !there(x,t.pts[last]));
+    cuts.dedup_by(|x,y| there(*x,at(*y)));
     if cuts.is_empty() { return None }
     let ends: Vec<(f64,V)> = std::iter::once((0.,t.pts[0])).chain(cuts.into_iter().map(|x| (x,at(x)))).chain([(last as f64,t.pts[last])]).collect();
     let mut joined: Option<super::nurbs::BSpline> = None;
@@ -5040,8 +5043,9 @@ fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option
     // beside an end (a vertex the fit passes through, between two traced points) would crowd it
     let middle = |a: f64,b: f64| { let m = ((a+b)/2.).floor(); if b-a >= 2. && (m-a).min(b-m) >= (b-a)/4. { m } else { (a+b)/2. } };
     let debug = super::debug();
-    // of the fits the trace's check accepted, the fewest gaps left off the surfaces
-    let mut fewest = usize::MAX;
+    // of the fits the trace's check accepted, the fewest gaps left off the surfaces, and the least
+    // their farthest stood
+    let (mut fewest,mut least) = (usize::MAX,f64::INFINITY);
     for round in 0..24 {
         let pts: Vec<V> = at.iter().map(|&x| point(x)).collect();
         let mut s = vec![0.];
@@ -5070,17 +5074,21 @@ fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option
         // was read at may still stray between them (one through a trace that cut a sharp rim's
         // turn ran 3.4e-6 off its fan), and a gap off the surfaces is split as one that misses
         // (its width no bar: the trace's noise is a quarter of this). Only while that brings
-        // fewer off: a gap narrower than the trace's noise lets the cubic wiggle between points
-        // crowded closer each split (a chamfer's foot on a sheet, 1.4e-6 off in a gap a
-        // twentieth of a step wide, doubled its strays every round), and there no fit is as near
-        // both as the trace
+        // fewer off, or the farthest of them to half of what it was (a bend sharper than the rest of
+        // its trace, a gap of it off ten times less each round and as many of them): a gap narrower
+        // than the trace's noise lets the cubic wiggle between points crowded closer each split (a
+        // chamfer's foot on a sheet, 1.4e-6 off in a gap a twentieth of a step wide, doubled its
+        // strays every round), and there no fit is as near both as the trace
+        let mut farthest = 0_f64;
         if near {
             // (a gap is on them as nearly as the points it passes through are: a trace carried to a
             // touch a few tolerances off a surface ends off it by as much, and no fit is nearer)
             let ends: Vec<f64> = pts.iter().map(|&p| off_both(&t.a,&t.b,p)).collect();
             for k in 0..split.len() {
                 let held = tol.pad().max(ends[k]).max(ends[k+1]);
-                split[k] = !(1..4).all(|j| off_both(&t.a,&t.b,super::geom::Curve::point(&fit,s[k]+(s[k+1]-s[k])*j as f64/4.)) <= held);
+                let off = [1.,2.,3.].map(|j| off_both(&t.a,&t.b,super::geom::Curve::point(&fit,s[k]+(s[k+1]-s[k])*j/4.)));
+                split[k] = !off.iter().all(|&x| x <= held);
+                if split[k] { farthest = off.into_iter().fold(farthest,|a,b| if a >= b { a } else { b }) }
             }
         }
         let missed = split.iter().filter(|&&x| x).count();
@@ -5090,8 +5098,8 @@ fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option
         }
         if missed == 0 { return Some(fit) }
         if near {
-            if missed >= fewest { break }
-            fewest = missed;
+            if missed >= fewest && !(farthest <= 0.5*least) { break }
+            (fewest,least) = (fewest.min(missed),least.min(farthest));
         }
         // graded: a gap more than twice a neighbour's length (as that neighbour will be) is split too
         loop {
