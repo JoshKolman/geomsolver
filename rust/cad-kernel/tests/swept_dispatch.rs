@@ -76,11 +76,11 @@ fn a_chamfered_mills_slabs_end_where_its_chamfer_does() {
 /// sweeps for itself, one whole and one in halves, and by as many spans as its own regions asked for:
 /// the two stood up to the fit's bar off each other between the places they were read at, a thousand
 /// tolerances, and the second cut had a ring of slivers to part. Every rim of the one at the height
-/// they share lies on the other's, of a foot leaning in and one leaning out (whose wider rings ask for
+/// they share lies on the other's wherever there is blank, of a foot leaning in and one leaning out (whose wider rings ask for
 /// more spans at the second bar), whole rings and stretches across a block alike, and the plate the
 /// two are cut from in turn is the closed form. Turned about one axis the rim is a circle, laid as
-/// one in both and not fitted (#880); about two it is no circle, and where the block's sides cut it
-/// the foot's is no cone's whole ring: both have the one spline.
+/// one in both and not fitted (#880), where the block's sides cut it too; about two it is no circle,
+/// and both have the one spline.
 #[test]
 fn two_slabs_cutters_meet_in_one_curve() {
     use cad_kernel::boolean::{combined,Op};
@@ -115,12 +115,14 @@ fn two_slabs_cutters_meet_in_one_curve() {
             level.then(|| (c.clone(),e.t))
         }).collect() };
         let (low,high) = (rim(&cutters[0]),rim(&cutters[1]));
-        // (a block's sides cut the foot's arcs at another angle at each height: no cone from one angle
-        // to another, so its slab is fitted, and the upright one with it)
-        let kind = if d == 0. && half == pi { "circle" } else { "bspline" };
+        // (a block's sides cut the foot's arcs at another angle at each height: each runs on past the
+        // block to one angle, a cone's still, and its rim a circle's arc)
+        let kind = if d == 0. { "circle" } else { "bspline" };
         assert!(high.iter().filter(|(c,_)| c.kind() == kind).count() >= 2,"{:?}",high.iter().map(|(c,_)| c.kind()).collect::<Vec<_>>());
         assert!(high.iter().all(|(c,_)| c.kind() == kind || c.kind() == "line"));
         let off = |a: &[(Curve,[f64;2])],on: &[(Curve,[f64;2])]| a.iter().flat_map(|(c,t)| (0..=1000).map(move |k| c.point(t[0]+(t[1]-t[0])*k as f64/1000.)))
+            // (where there is blank to cut: an arc run on past it is no part of the other's rim)
+            .filter(|p| (0..2).all(|i| blank.0[i] <= p[i] && p[i] <= blank.1[i]))
             .map(|p| on.iter().map(|(g,t)| {
                 // (a circle's angle read into the edge's own turn)
                 let u = g.inverse(p);

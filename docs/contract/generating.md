@@ -6391,7 +6391,14 @@ size, it is a circle's edge in an upright slab, and in a drafted one, where at e
 an arc about one centre through one turn with its radius straight in the height, the cone's side as
 a rational surface; where the other slab has the shared stretch otherwise, both are fitted. A
 fitted circle wobbles about the true one, and one running along the blank's own rim crossed it all
-round, 69 faces for six, or was refused (`planar_subtraction::a_foot_that_sweeps_along_the_rim_keeps_it`). Admission reads its stations within the box grown by each of
+round, 69 faces for six, or was refused (`planar_subtraction::a_foot_that_sweeps_along_the_rim_keeps_it`).
+**An arc the box cuts runs on past the box to one angle at every height** (`region::rounds`, #880): the
+box about the blank cuts the circles of a leaning side each at an angle of its own, so from cut to cut
+the side is no cone from one angle to another, and fitted it crossed the rim it ran along ("a plane's
+pieces do not close"). Taken to the farthest angle it is the cone's; the box's side beside it then runs
+from the arc's new end, held at every station to stand outside the box and to cross neither arc, else
+the stretch is fitted as before. What is added is where there is no blank, and an end at a corner of
+the region's own stays where it is (`planar_subtraction::a_leaning_foot_along_a_trimmed_rim_keeps_it`). Admission reads its stations within the box grown by each of
 `GROWN` in turn until they are alike (#612): the box's sides lie outside the blank, so a change of
 shape only where they cut the region is the box's — the measured handle's hub ring, narrowing
 with the draft, crosses them 48 mm about the wheel's centre. A change in every box is the blank's
