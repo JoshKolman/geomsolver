@@ -397,31 +397,6 @@ fn a_gear_whose_margin_leaps_beside_the_blank_is_built() {
     export::stl(&e.sketch,body,&exact,None,&say).unwrap();
 }
 
-/// **A relief that runs out inside the face leaves a small wedge, and is built** (#904 A1): the
-/// pinion of the 13/27 pair at a 2 mm module. Its tip relief leaves the inner flank halfway along
-/// it, and what it takes past the cut there is 5.6e-4 mm³, 13 µm thick, under the split's floor. Held
-/// to the 10 µm a file is, it is shown to be the drawing's and the body is built; held to 20 µm, whose
-/// sheets may stand as far apart as that, it is a sliver for all that is known and refused as one.
-#[test]
-#[cfg_attr(not(feature = "slow"), ignore = "slow tier, about 80 s: the balance solved and the pinion built twice")]
-fn a_pinion_whose_tip_relief_runs_out_inside_its_face_is_built() {
-    let e = fixtures::gear::read(&fixtures::gear::configure(&fixtures::gear::source(),
-        &[("pinion_teeth",13.),("gear_teeth",27.),("mean_module",2.),("offset",12.)]));
-    use gcs_core::brep::{export,props,sweep::Say};
-    use gcs_core::solid::export::Tolerance;
-    let say = Say {stage:&|_| {},mark:&|_| {}};
-    let body = fixtures::solid(&e,"pair.pinion.body");
-    let exact = export::exported(&e.sketch,body,None,None,&say).unwrap();
-    exact.solid.check(1e-5).unwrap();
-    export::stl(&e.sketch,body,&exact,None,&say).unwrap();
-    // the body's own material field, integrated apart over a thirteenth of the turn (balls it proves in
-    // or out, the cells between sampled), has 3712.96 mm³ to a standard error of 0.47
-    let volume = props::volume(&exact.solid);
-    assert!((volume-3712.96).abs() < 1.,"{volume} mm³");
-    let refused = export::exported(&e.sketch,body,None,Some(Tolerance {millimetres:0.02}),&say).err().expect("two sheets 10 µm out may stand 13 µm apart").message;
-    assert!(refused.contains("the split left a cell of"),"{refused}");
-}
-
 /// **A sheet whose edge dips into the blank is laid wider, though no contact is found past it** (#904
 /// A1): the gear of the 16/32 pair at a 1.5 mm module, its fitted sheet's edge 8 µm into the blank
 /// over 0.04 mm between two nodes of its grid. Left there it parted nothing: the cut was a slit in

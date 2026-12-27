@@ -103,15 +103,19 @@ fn judge(volumes: &[f64],sampled: Vec<Vec<(V,f64)>>,field: &Millimetres<Material
     Ok((kept,removed))
 }
 
-/// `cells` as the cell contract reads them. One under its floor whose faces two different sweeps
-/// cut says how thick it is: asked of no other, a sliver between two of one sweep's own placements
-/// among them.
+/// How thick `cell` is where it is thickest, where two different sweeps cut its faces, `swept` the
+/// sweep a face's solid is a placement of: asked of no other, a sliver between two placements of one
+/// sweep among them.
+pub fn wedge(cell: &Brep,swept: impl Fn(&str) -> Option<usize>) -> Result<Option<f64>,String> {
+    let cuts: std::collections::BTreeSet<usize> = cell.faces().iter().filter_map(|f| swept(&f.name.solid)).collect();
+    (cuts.len() > 1).then(|| thickest(cell,WEDGE_SAG).map_err(String::from)).transpose()
+}
+
+/// `cells` as the cell contract reads them, one under its floor with its thickness (`wedge`).
 fn measured(split: &[Brep],cells: &[Cell],recipe: &StaticRecipe) -> Result<Vec<contracts::CellVolume>,String> {
     cells.iter().map(|c| {
         let wedge = if c.volume < contracts::LEAST_CELL {
-            let cuts: std::collections::BTreeSet<usize> = split[c.index].faces().iter()
-                .filter_map(|f| recipe.sweeps.iter().find(|s| s.key == f.name.solid)).map(|s| s.swept).collect();
-            (cuts.len() > 1).then(|| thickest(&split[c.index],WEDGE_SAG)).transpose()?
+            wedge(&split[c.index],|key| recipe.sweeps.iter().find(|s| s.key == key).map(|s| s.swept))?
         } else { None };
         Ok(contracts::CellVolume {volume:c.volume,point:c.point,wedge})
     }).collect()

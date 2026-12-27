@@ -96,6 +96,20 @@ fn a_small_cell_passes_only_as_a_wedge_two_sweeps_leave() {
         assert!(read(small,bar).unwrap_err().contains("floor"),"{small:?} at a bar of {bar}");
     }
     assert!(contracts::cells(&[kept,cell(5.6e-4,Some(1.))],&[cut],&[1],0.005).unwrap_err().contains("floor"));
+    // the pinion's own, square of corner: 5 mm long, legs of 13.4 µm and 17 µm, its two cut faces
+    // placements of two sweeps, or of one, or one of them the blank's
+    use gcs_core::brep::{build::{prism,Profile,ProfileEdge},props,sweep::sector::wedge};
+    let (a,b): (f64,f64) = (0.0134,0.017);
+    let at = [[0.,0.,0.],[a,0.,0.],[0.,b,0.]];
+    let sides = (0..3).map(|i| ProfileEdge::Line {a:at[i],b:at[(i+1)%3]}).collect();
+    let mut cut = prism(&Profile {origin:[0.;3],normal:[0.,0.,1.],loops:vec![sides],names:Vec::new()},0.,5.).unwrap();
+    let mut k = 0;
+    cut.rename_faces(|_,name| { name.solid = ["flank 3","relief 3"].get(k).unwrap_or(&"blank").to_string(); k += 1; });
+    let read = |sweeps: [Option<usize>;2]| wedge(&cut,|key| match key { "flank 3" => sweeps[0],"relief 3" => sweeps[1],_ => None }).unwrap();
+    assert!(props::volume(&cut) < contracts::LEAST_CELL);
+    let (thick,ball) = (read([Some(4),Some(7)]).unwrap(),a+b-a.hypot(b));
+    assert!(thick <= ball && thick > ball-2e-4,"{thick} against {ball}");
+    assert_eq!((read([Some(4),Some(4)]),read([Some(4),None])),(None,None));
 }
 
 /// **A piece left out whole is not written** (#699): a V groove's block with a pin standing on it that

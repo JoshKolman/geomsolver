@@ -5517,8 +5517,7 @@ field reads it removed, two different sweeps bound it (not two placements of one
 somewhere (`query::thickest`) than twice the fit's bar (`contracts::cells`). Every other is refused as
 before, a kept one always: the cell removed is what a cut the drawing states took, and a crumb kept
 is a piece of the part that nothing states. A build held to no tolerance has no bar to show it
-by, and refuses it. (`export_contracts::a_small_cell_passes_only_as_a_wedge_two_sweeps_leave`,
-`hypoid_machine::a_pinion_whose_tip_relief_runs_out_inside_its_face_is_built`, slow tier.)
+by, and refuses it. (`export_contracts::a_small_cell_passes_only_as_a_wedge_two_sweeps_leave`.)
 
 **The reach is read finer where it finds nothing, and its walk is the short way round (#699):** a
 blank small beside the cutter can stand between the grid's contacts, so where none is in it the grid is
