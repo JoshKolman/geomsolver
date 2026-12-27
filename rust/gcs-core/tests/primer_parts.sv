@@ -1386,3 +1386,93 @@ R := point hint((0, 48, 0))
 //// as in rust/examples/shaft_drive/drive.sv
 //// pinion_flank regular(>= 0.3, by: gear_tooth.crown) pinion_blank.material
 //// in the Formate pair
+//// two := std.sheet.Bend(one.body, left_fold, back, front, angle: 90deg, r: 3mm, of: steel)
+unit mm
+use std
+use std.solids
+use std.place (horizontal, vertical)
+use std.sheet
+in std.top {
+  p1 := point hint((-50, -20))
+  p2 := point hint((50, -20))
+  p3 := point hint((50, 20))
+  p4 := point hint((-50, 20))
+  outline := horizontal (front := line(p1, p2)) -> vertical (right := line(p2, p3)) ->
+             horizontal (back := line(p3, p4)) -> vertical (left := line(p4, p1)) -> close
+  construction diagonal := line(p1, p3)
+  std.top.origin midpoint diagonal
+  front distance(40mm) back
+  hole := radius(4mm) circle(center: std.top.origin)
+  a := point hint((28, -20))
+  b := point hint((28, 20))
+  c := point hint((-28, 20))
+  d := point hint((-28, -20))
+  a coincident front
+  b coincident back
+  c coincident back
+  d coincident front
+  right_fold := vertical line(a, b)
+  left_fold := vertical line(c, d)
+}
+//// here
+two.far_corner distance(25mm, along: two.out) p1
+//// bead := std.sheet.Bead(blank, rib, depth: 2mm, punch: 2mm, die: 2mm, of: steel)
+unit mm
+use std
+use std.solids
+use std.sheet
+steel := {t: 2mm, k: 0.44}
+in std.top {
+  p1 := fix((-60, -20)) point
+  p2 := fix((60, -20)) point
+  p3 := fix((60, 20)) point
+  p4 := fix((-60, 20)) point
+  front := line(p1, p2)
+  right := line(p2, p3)
+  back := line(p3, p4)
+  left := line(p4, p1)
+  a := fix((0, -20)) point
+  b := fix((0, 20)) point
+  mid := fix((0, 0)) point
+  fold := line(a, b)
+  ra := fix((-45, -8)) point
+  rb := fix((-25, 8)) point
+  rib := line(ra, rb)
+}
+blank := solid(std.solids.Prism(face(front, right, back, left), from: -steel.t, to: 0mm))
+one := std.sheet.Bend(blank, fold, front, back, angle: 90deg, r: 3mm, of: steel)
+//// here
+//// up := std.sheet.Bend(blank, first, back, rim, angle: 90deg, r: 3mm, of: steel)
+unit mm
+use std
+use std.solids
+use std.place (horizontal, vertical)
+use std.sheet
+steel := {t: 2mm, k: 0.44}
+in std.top {
+  p0 := point hint((0, 0))
+  p1 := point hint((20, 0))
+  p2 := point hint((20, 80))
+  p3 := point hint((0, 80))
+  p0 coincident std.top.origin
+  horizontal (tip := line(p0, p1)) -> vertical (rim := line(p1, p2)) ->
+    horizontal (root := line(p2, p3)) -> vertical (back := line(p3, p0)) -> close
+  length(20mm) tip
+  length(80mm) rim
+  a0 := point hint((0, 52))
+  b0 := point hint((20, 52))
+  a1 := point hint((0, 35))
+  b1 := point hint((20, 35))
+  a0 coincident back
+  b0 coincident rim
+  a1 coincident back
+  b1 coincident rim
+  p0 distance(52mm, along: v) a0
+  p0 distance(35mm, along: v) a1
+  first := horizontal line(a0, b0)
+  second := horizontal line(a1, b1)
+}
+blank := solid(std.solids.Prism(face(tip, rim, root, back), from: -steel.t, to: 0mm))
+//// here
+//// use gearbox                          // gearbox.step: a housing, two bolts, an input shaft of a gear and a key
+//// here

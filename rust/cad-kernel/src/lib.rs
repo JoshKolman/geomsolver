@@ -84,6 +84,7 @@ mod creased;
 #[doc(hidden)] pub mod trochoid;
 #[doc(hidden)] pub mod chained;
 pub(crate) mod parallel;
+pub(crate) mod plane_parallel;
 pub(crate) mod traced;
 #[doc(hidden)] pub mod zero_set;
 
@@ -123,7 +124,7 @@ pub(crate) mod traced;
 #[doc(inline)] pub use offset::{grown,normal_sweep,sheet_of,shelled,shrunk,thickened,Join,Side};
 // measures, queries and the mesh
 #[doc(inline)] pub use props::{area,volume};
-#[doc(inline)] pub use query::{Located,Place};
+#[doc(inline)] pub use query::{Distances,Feature,Located,Nearest,Place};
 #[doc(inline)] pub use mesh::{mesh,mesh_faces,Mesh};
 // motions a sweep follows
 #[doc(inline)] pub use trajectory::{Along,Guide,Motion,Pace,Path,Piece,Pieces,Pose,Screw,Stretch,

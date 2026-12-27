@@ -7,6 +7,22 @@ names the tests that hold it, by module and name — in this crate's `tests/` un
 solver's suite, which is geomsolver's `rust/gcs-core/tests`. An issue number (#n) says where a rule
 came from; what a case read before the rule held is in [history.md](history.md).
 
+## Even steps along a curve are no evidence of how it runs
+
+**Gate:** `waves::a_tool_beside_a_wavy_wall_is_cut_as_the_wall_stands`,
+`waves::a_wavy_edge_is_meshed_as_it_runs`, `waves::a_wavy_rim_is_written_as_it_runs`.
+
+**Even steps along a curve are no evidence of how it runs**: a rim of sixteen waves stands on one line at
+its every sixteenth, and one of sixty-four too. Whether a chord follows a curve is asked at the curve's own
+**marks** besides (`Curve::marks`): each of a spline's spans' ends and as many places evenly between them as
+its degree, a trace's own points, and every eighth of a turn of a curve that turns as it runs
+(`CurveDefinition::turning`, which a definition that comes round answers) — a line has none, nor a circle or
+an ellipse, whose chord stands off it in its middle until it is a whole turn. What asks it: a face's outline
+(`query::Outline`), an edge's mesh (`mesh::edge_params`), and a pcurve's fit (`step`'s). A claim about the
+whole of a stretch — that an edge lies on a face, or along a meeting, or that a curve never leaves a vertex
+— is read at even steps and then at every mark (`Curve::read_over`). A loop's area says which way it turns by `topo::green_area`, never by a polygon of fixed
+steps.
+
 ## An affine map carries a solid onto its image exactly
 
 **Gate:** `affine::a_kind_is_its_own_image_where_it_has_one`,
@@ -188,7 +204,8 @@ normal there (just past a cone's apex it reads the other nappe's), and the point
 **Gate:** `enclosures::every_kind_of_curve_is_held_by_its_enclosure`,
 `enclosures::every_kind_of_surface_is_held_by_its_enclosure`,
 `enclosures::a_sheets_offset_is_held_by_its_enclosure_to_its_poles`,
-`enclosures::a_long_curves_kept_span_forms_enclose_as_its_spans_blossomed`.
+`enclosures::a_long_curves_kept_span_forms_enclose_as_its_spans_blossomed`,
+`enclosures::a_box_across_a_repeated_knot_closes_on_the_nets_point`.
 
 **What a kind of geometry is** (`enclose::Enclosed`): each `Curve` and `Surface` kind encloses,
 once, its point and first derivatives over a box of its parameters — a non-rational B-spline curve
@@ -197,7 +214,10 @@ spans' Bézier forms restricted to the box: their control points blossoms of its
 ends (the patch over the box in their hull), its partials' the difference nets' alike, each hull
 widened by a bound on its rounding (`Net::restricted`, `BSpline::restricted`) — tighter than de Boor
 read in intervals, which loses the blending's dependence on the one parameter, and read in floats;
-over many spans the hulls of its poles and their differences (`Net::hulled`); a long curve's spans
+over many spans the hulls of its poles and their differences (`Net::hulled`), the spans counted and
+never the knots between, so a box a hair wide across a knot five times over is read as its two
+spans' and closes on the point as it narrows
+(`enclosures::a_box_across_a_repeated_knot_closes_on_the_nets_point`); a long curve's spans
 it covers whole read off their Bézier forms blossomed once for the curve and kept
 (`enclose::span_forms`, the same enclosure,
 `enclosures::a_long_curves_kept_span_forms_enclose_as_its_spans_blossomed`); a stretch a rounding
@@ -1070,15 +1090,15 @@ the foot stands within that of the nearest span's box, the box is the proof; els
 whose boxes are nearer are read by their Bézier points. A patch comes no nearer than `t` where every
 Bernstein coefficient of `g = |A|² − t² w²` is nought or more, `A` its points about the point asked
 in homogeneous coordinates and `w` its weight, or where `g` is convex over it and its tangent plane
-at the foot is, or where `g` less the square of `A` along the way the patch runs longest is nought
+at its least is, or where `g` less the square of `A` along the way the patch runs longest is nought
 or more, the patch as far off across that way alone; one none settles is halved, and Newton's method
 started from its corners nearer than the foot. Each is held past the rounding of its terms. The
 slack ends the halving, so there is no budget and no answer unproved. **No caller asking for the nearest is given a looser one**: a
 foot decides a side, a distance or a seed wherever it is asked. A foot carried on from a hint is
 another question (`Surface::inverse_near`): it is the hint's own where that is on the patch, within a
 millionth of its size, and the nearest otherwise. **B-spline sheets only, so far**: a face family's
-wall and a blend's keep a warm foot within a thousandth of their size of the point (`NEAR`), an
-offset's one that stands its distance off to that, and none of the three is proved.
+wall and a blend's keep a warm foot within a thousandth of their size of the point (`NEAR`), and
+neither is proved; an offset's has its own rule (**a point on a sheet's offset is read there**, below).
 
 The first foot settled on inside the domain was taken: of points by a folded sheet a third were read
 on another fold, a fifth of its size off at the worst, and the Benchy hull's lip round 21.29 off
@@ -1088,7 +1108,15 @@ The last reading is for a sheet whose two rates run together along a line inside
 its parameters it hardly moves, each place of it as near the point, and by the first two alone a foot
 beside it took 50,000 patches, and a Boolean hours
 (`a_foot_beside_rates_run_together_is_proved_in_a_moment`).
-Gates: also `a_point_on_a_sheet_is_read_there`, `a_canals_foot_on_its_collapsed_edge_is_found`,
+**A proof reads few patches**: of a net of 32,000 spans the boxes of 600 come nearer a far point than
+its foot does, and a span is passed over by its own poles, all past a plane, before it is written by
+its Bézier points (`a_far_points_foot_on_a_net_of_many_spans_reads_few_of_them`). And a convex patch's
+plane is taken at its least, found by Newton's method: a foot a hair across a knot is not over the
+neighbouring span's least where the sheet's rates lean, and by the plane there the span was halved
+some twenty times over (`a_foot_a_hair_across_a_knot_halves_its_neighbour_little`). Nothing is carried
+from one point to the next, so a proof turns on nothing asked before.
+Gates: also `of_two_layers_a_hair_apart_the_points_own_is_read`,
+`a_point_on_a_sheet_is_read_there`, `a_canals_foot_on_its_collapsed_edge_is_found`,
 `a_foot_along_an_edge_is_not_the_corner`, `a_foot_is_proved_where_every_place_is_as_near`.
 
 ## A sheet's offset at a pole is the limit of its normal along the collapsed row
@@ -1152,6 +1180,26 @@ Newton's method from a hint, and where it comes to rest within the sheet's domai
 the sheet stands still it is stepped across as the sheet's own is (`nearer_beside`, the rule above)
 and goes on. Held there, a point 0.6 off a sheet run on from its last row again, its foot just
 short of that row, read its foot 0.01 off the true one.
+
+## A point on a sheet's offset is read there, though another part of the sheet is nearer
+
+**Gate:** `net_inverse::a_point_on_an_offset_is_read_there`.
+
+**A point on a sheet's offset is read there, though another part of the sheet is nearer**
+(`geom::offset_foot`, `geom::proved::standing`; #1104): the sheet's nearest foot is not the one a
+point on its offset stands `d` off along the normal where the sheet comes nearer elsewhere, and of
+points on the offsets of crumpled sheets, a twentieth of their size off, 395 of 960 were read off
+their own offset. Where the foot in hand does not stand `d` off to a billionth of the size, every
+place within the sheet's domain the point stands square to is weighed, and the one it stands nearest
+`d` off, along the normal, is the foot, if any does so better than the foot in hand and to a
+thousandth of the size. None is missed: a patch is passed over only by its Bernstein coefficients,
+where all of it is nearer the point than such a place could be or all farther; where the distance
+rises or falls all across it one way; where the point is on the offset's other side of it all; or
+where it holds one place square to the point at most (`single`: the distance's two rates take no
+value twice over it) and that one is known. Any other is halved. The last reading is what makes the
+search cheap, most being asked of a foot already right to a millionth. **Not weighed**: a place on
+the sheet's edge the point is not square to, and one on the sheet carried on past its domain, which
+is still found from the last foot or the sheet's own.
 
 ## A point's distance from an offset is read from its foot on the offset's side
 

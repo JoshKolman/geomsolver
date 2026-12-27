@@ -195,7 +195,10 @@ impl ExtrudedField {
 }
 
 impl RegionField { pub(super) fn along(&self,a: [f64;3],b: [f64;3]) -> Range { by_ends(self.value(a),self.value(b),dist(a,b)) } }
-impl BuiltField { pub(super) fn along(&self,a: [f64;3],b: [f64;3]) -> Range { by_ends(self.value(a),self.value(b),dist(a,b)) } }
+impl BuiltField { pub(super) fn along(&self,a: [f64;3],b: [f64;3]) -> Range {
+    let [lo,hi] = by_ends(self.value(a),self.value(b),dist(a,b));
+    [lo-self.over(),hi+self.over()]
+} }
 
 impl super::SpatialField {
     /// A number the field is nowhere below on the segment from `a` to `b`, and one it is nowhere
@@ -207,6 +210,7 @@ impl super::SpatialField {
             Node::Extruded(f) => f.along(a,b),
             Node::Region(f) => f.along(a,b),
             Node::Built(f) => f.along(a,b),
+            Node::Swept(f) => by_ends(f.value(a,[0.;2]),f.value(b,[0.;2]),dist(a,b)),
             Node::Transformed {source,pose} => source.along(pose.inverse_point_mid(a),pose.inverse_point_mid(b)),
             Node::Union(f,g) => lesser(f.along(a,b),g.along(a,b)),
             Node::Intersection(f,g) => greater(f.along(a,b),g.along(a,b)),
@@ -219,7 +223,7 @@ impl super::SpatialField {
         match self.node() {
             Node::Revolved(f) => f.chorded(),
             Node::Extruded(f) => f.chorded(),
-            Node::Region(_) | Node::Built(_) => false,
+            Node::Region(_) | Node::Built(_) | Node::Swept(_) => false,
             Node::Transformed {source,..} => source.chorded(),
             Node::Union(f,g) | Node::Intersection(f,g) | Node::Difference(f,g) => f.chorded() && g.chorded(),
         }

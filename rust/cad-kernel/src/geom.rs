@@ -1,6 +1,7 @@
 //! The analytic geometry a B-rep face and edge lie on: frames, surfaces with their natural
 //! parameterisations and closed-form inverses, and curves. Every surface is parameterised as
 //! OCCT (and STEP) parameterise it, so a face written out is the face read in.
+use crate::plane_parallel::PlaneParallel;
 use crate::KernelError;
 #[allow(unused_imports)]
 use crate::util::fmath::Det;
@@ -550,7 +551,7 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     let beyond = |f: &(Uv,[V;6])| d != 0. && off(f).1.is_some_and(|a| (a+d).abs() <= near);
     let on = |uv: Uv| continued_jet(n,p,uv).unwrap_or_else(|| (uv,n.d2_continued(uv[0],uv[1])));
     let warm = get(Kind::Net,key).and_then(|s| continued_jet(n,p,s)).filter(stands);
-    let foot = warm.unwrap_or_else(|| {
+    let found = warm.unwrap_or_else(|| {
         let f = on(net_inverse(n,p));
         if beyond(&f) { on(net_search(n,p,false)) } else { f }
     });
@@ -561,19 +562,26 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     // where the two are one point**: a round carried on past its end may cross the sheet elsewhere,
     // whose foot there is as near and another place (3DBenchy's hull, its well's foot rounded 1.3)
     let past = |uv: Uv| (0..2).any(|k| { let [a,z] = n.domain()[k]; let edge = BESIDE*(z-a); uv[k] < a-edge || uv[k] > z+edge });
-    let foot = if n.weights.is_none() || !past(foot.0) { foot } else {
+    let found = if n.weights.is_none() || !past(found.0) { found } else {
         // (the search's foot settled as the rest are, unless that carries it off the sheet)
         let held = net_search(n,p,false);
         let settled = on(held);
         let held = (held,n.d2_continued(held[0],held[1]));
         let hair = 1e-9*(1.+norm(p));
-        let least = off(&foot).0+hair;
+        let least = off(&found).0+hair;
         // (a thousand times the slack the gaps have: two feet settled on one point stand that near)
-        let one = |f: &(Uv,[V;6])| crate::util::space::distance(f.1[0],foot.1[0]) <= 1e3*hair;
+        let one = |f: &(Uv,[V;6])| crate::util::space::distance(f.1[0],found.1[0]) <= 1e3*hair;
         let as_near = |f: &(Uv,[V;6])| off(f).0 <= least && one(f) && (d == 0. || stands(f));
         let own = |f: &(Uv,[V;6])| !past(f.0) && as_near(f);
-        if own(&settled) { settled } else if own(&held) { held } else if as_near(&settled) { settled } else { foot }
+        if own(&settled) { settled } else if own(&held) { held } else if as_near(&settled) { settled } else { found }
     };
+    // **a point on the offset of a part of the sheet that is not its nearest has its foot there**
+    // (`proved::standing`): where the foot in hand, the last one's or the sheet's own, does not stand
+    // `d` off to a billionth of the size, a place that stands nearer it, to `near`, is the foot
+    let slack = NEAREST_BY*net_size(n);
+    let short = off(&found).1.map_or(near,|a| (a-d).abs().min(near));
+    let better = if d == 0. || short <= slack { None } else { proved::standing(n,p,d,found.0,short-slack,slack) };
+    let foot = better.map_or(found,|(_,uv)| (uv,n.d2_continued(uv[0],uv[1])));
     // (a start for the next search, and no answer to one of the sheet's own: the foot of no point)
     put(Kind::Net,key,foot.0,[f64::NAN;3]);
     foot
@@ -871,10 +879,12 @@ fn net_inverse(net: &std::sync::Arc<super::nurbs::Net>,p: V) -> Uv { net_search(
 /// **A B-spline sheet run on past each edge along its tangents** as far as its poles are wide
 /// (`Net::run_on`): the continuation it is cut by (`sheet_net`) and a ball rolls on past its patch
 /// over (`fillet::smooth`). `None` for a rational sheet or one not clamped.
-pub(crate) fn run_on_net(n: &super::nurbs::Net) -> Option<super::nurbs::Net> {
-    let reach = diagonal(hull(n.poles.iter().flatten().copied())).max(f64::MIN_POSITIVE);
-    let mut net = n.clone();
-    for k in 0..2 {
+pub(crate) fn run_on_net(n: &super::nurbs::Net) -> Option<super::nurbs::Net> { run_on_across(n.clone(),&[0,1]) }
+
+/// `run_on_net`, past the edges across the parameters `ways` alone.
+fn run_on_across(mut net: super::nurbs::Net,ways: &[usize]) -> Option<super::nurbs::Net> {
+    let reach = diagonal(hull(net.poles.iter().flatten().copied())).max(f64::MIN_POSITIVE);
+    for &k in ways {
         for high in [false,true] {
             // (the sheet's rate across the edge, at the edge's middle)
             let [[u0,u1],[v0,v1]] = net.domain();
@@ -894,9 +904,31 @@ pub(crate) fn run_on_side(n: &std::sync::Arc<super::nurbs::Net>,p: V) -> (f64,V)
     patch_side(p,net_inverse(n,p),n.domain(),&|[u,v]| n.d1(u,v))
 }
 
-/// `run_on_net` of `n`, kept in it (`util::kept`): one net for every ball rolled on the sheet.
+/// **A sheet closing round its first parameter, run on round itself** half a turn either way: the
+/// line it is joined to itself along is no edge of it, and run on along its tangents from there it
+/// would stand off itself, in the way of a ball rolled anywhere outside it (a foot fitted round a post
+/// on a sloping top, #948). `None` for a sheet that does not close so, its poles' first row its last
+/// and its rates across them one way, to a millionth.
+fn run_round(n: &super::nurbs::Net) -> Option<super::nurbs::Net> {
+    let size = diagonal(hull(n.poles.iter().flatten().copied()));
+    let (first,last) = (n.poles.first()?,n.poles.last()?);
+    if n.poles.len() < 4 || first.iter().zip(last).any(|(&p,&q)| crate::util::space::distance(p,q) > 1e-9*size) { return None }
+    let [[u0,u1],v] = n.domain();
+    for i in 0..=16 {
+        let at = v[0]+(v[1]-v[0])*i as f64/16.;
+        let (a,b) = (n.d1(u0,at).1,n.d1(u1,at).1);
+        if norm(cross(a,b)) > 1e-6*norm(a)*norm(b) || dot(a,b) <= 0. { return None }
+    }
+    let half = 0.5*(u0+u1);
+    n.segment([half,u1],v).joined_u(&n.segment([u0,u1],v),1e-9*size)?.joined_u(&n.segment([u0,half],v),1e-9*size)
+}
+
+/// `run_on_net` of `n`, or `run_round` where it closes on itself and run on past its other edges, kept
+/// in it (`util::kept`): one net for every ball rolled on the sheet.
 pub(crate) fn run_on_kept(n: &super::nurbs::Net) -> Option<std::sync::Arc<super::nurbs::Net>> {
-    n.kept().run_on.get(|| run_on_net(n).map(std::sync::Arc::new)).clone()
+    // (a rational one, run on along no tangents, round itself alone)
+    let round = || run_round(n).map(|n| run_on_across(n.clone(),&[1]).unwrap_or(n));
+    n.kept().run_on.get(|| round().or_else(|| run_on_net(n)).map(std::sync::Arc::new)).clone()
 }
 
 /// `net_inverse`, from the thread's last foot on the sheet and keeping this one (`warmed`), or
@@ -1691,6 +1723,7 @@ impl Surface {
         match self {
             Surface::BSpline(f,n) => Some(Offset::Surface(Surface::Offset(*f,n.clone(),d))),
             Surface::Offset(f,n,e) => Some(Offset::Surface(Surface::Offset(*f,n.clone(),e+d))),
+            Surface::Extrusion(_,c) if c.defined::<PlaneParallel>().is_some() => self.normal_moved(d).map(Offset::Surface),
             Surface::Extrusion(f,_) => self.swept_net().map(|n| Offset::Surface(Surface::Offset(*f,Arc::new(n),d))),
             // a definition's own (a draft's offset is a draft, `parallel::Draft`)
             Surface::Defined(f,s) => s.parallel(f,d).map(Offset::Surface),
@@ -1706,9 +1739,10 @@ impl Surface {
     /// along its axis with its radius there grown by `d cos α` — the generator through `u` carried
     /// along its own normal, `v` kept, its radius at the origin less than nothing where the
     /// origin falls past the moved apex (a face on it stays on the nappe its parameters reach);
-    /// a sheet's offset (`Surface::Offset`), a spline swept along a line read as its sheet
-    /// (`swept_net`, both its parameters its own). `None` where a radius reaches nothing, and
-    /// for any other kind.
+    /// a sheet's offset (`Surface::Offset`); a spline or an ellipse swept along a line or turned
+    /// about an axis its profile's parallel swept or turned the same way (`plane_parallel`), the
+    /// normal lying in the profile's plane. `None` where a radius reaches nothing, and for any
+    /// other kind.
     pub fn normal_moved(&self,d: f64) -> Option<Surface> {
         if !self.has_normal_moved() { return None }
         match *self {
@@ -1717,18 +1751,24 @@ impl Surface {
                 let (sa,ca) = a.dsin_cos();
                 Some(Surface::Cone(Frame {o:f.at([0.,0.,-d*sa]),..f},r+d*ca,a))
             }
+            // the normal lies in the profile's plane: `C' × z` on a curve swept along `z`, `y × C'`
+            // on one turned about it, standing in the half-plane of `x`
+            Surface::Extrusion(f,ref c) => PlaneParallel::moved_by(c,f.z,d).map(|c| Surface::Extrusion(f,Arc::new(c))),
+            Surface::Revolution(f,ref c) => PlaneParallel::moved_by(c,scale(f.y,-1.),d).map(|c| Surface::Revolution(f,Arc::new(c))),
             // the rest as `parallel` reads them, a radius taken to nothing none
             _ => self.parallel(d,0.).and_then(Offset::surface),
         }
     }
     /// Whether `normal_moved` reads the surface moved along its normal with its parameters kept:
-    /// the analytic kinds but the affine image, a sheet and its offset, a spline swept along a line.
+    /// the analytic kinds but the affine image, a sheet and its offset, a spline or an ellipse swept
+    /// along a line or turned, and either's parallel.
     pub(crate) fn has_normal_moved(&self) -> bool {
         match self {
             Surface::Plane(_) | Surface::Cylinder(..) | Surface::Cone(..) | Surface::Sphere(..) | Surface::Torus(..)
                 | Surface::BSpline(..) | Surface::Offset(..) | Surface::Tube(..) => true,
-            Surface::Extrusion(_,c) => matches!(**c,Curve::BSpline(_)),
-            Surface::Affine(..) | Surface::Revolution(..) | Surface::Defined(..) => false,
+            Surface::Extrusion(_,c) | Surface::Revolution(_,c) => matches!(**c,Curve::BSpline(_) | Curve::Ellipse(..))
+                || c.defined::<PlaneParallel>().is_some(),
+            Surface::Affine(..) | Surface::Defined(..) => false,
         }
     }
     /// The curve a spline or an ellipse swept along a line (`Extrusion`) is swept from, as a spline:
@@ -2510,6 +2550,50 @@ impl Curve {
         match self { Curve::BSpline(b) => b.point(t),Curve::Traced(c) => c.at(t),
             Curve::Affine(m) => m.point(t),
             Curve::Defined(d) => d.point(t),_ => self.d2(t).0 }
+    }
+    /// **Its points strictly inside `[a, b]` that say how it runs there**, in order, each with its
+    /// parameter: what a chord of it is held to besides its own middle, for a curve whose waves come
+    /// round with an even step stands on one line at every such step. A spline's, at each of its spans'
+    /// ends and as many even steps between them as its degree; a trace's own points; and a curve that
+    /// turns as it runs (`CurveDefinition::turning`), at every eighth of a turn. None of a line, nor of a
+    /// circle or an ellipse, whose chord stands off it in its middle until it is a whole turn.
+    pub(crate) fn marks(&self,[a,b]: [f64;2]) -> Vec<(f64,V)> {
+        let read = |mut ts: Vec<f64>| -> Vec<(f64,V)> {
+            ts.retain(|&t| t > a && t < b);
+            ts.sort_by(f64::total_cmp); ts.dedup();
+            ts.into_iter().map(|t| (t,self.point(t))).collect()
+        };
+        match self {
+            Curve::Line {..} | Curve::Circle(..) | Curve::Ellipse(..) => Vec::new(),
+            Curve::Traced(c) => c.points_within([a,b]).into_iter().map(|(t,i)| (t,c.pts[i])).collect(),
+            Curve::Affine(m) => m.marks([a,b]),
+            Curve::BSpline(s) => {
+                let mut ends = vec![a];
+                ends.extend(s.breaks([a,b]).into_iter().filter(|&t| t > a && t < b));
+                ends.push(b);
+                read(ends.windows(2).flat_map(|w| (0..s.degree).map(move |k| w[0]+(w[1]-w[0])*k as f64/s.degree as f64)).collect())
+            }
+            Curve::Defined(_) => {
+                let n = (self.turning()*(b-a)/std::f64::consts::FRAC_PI_4).ceil().min(65536.) as usize;
+                read(self.breaks([a,b]).into_iter().chain((1..n).map(|k| a+(b-a)*k as f64/n as f64)).collect())
+            }
+        }
+    }
+    /// **Its points over `[a, b]` a claim about the whole stretch is read at** — that it lies on a face,
+    /// along another curve, about a point: at `n` even steps, a claim that fails failing there mostly,
+    /// and then at every mark (`marks`), read only where the claim holds at them all.
+    pub(crate) fn read_over(&self,[a,b]: [f64;2],n: usize) -> impl Iterator<Item = V> + '_ {
+        (0..=n).map(move |k| self.point(a+(b-a)*k as f64/n as f64))
+            .chain(std::iter::once(()).flat_map(move |()| self.marks([a.min(b),a.max(b)])).map(|m| m.1))
+    }
+    /// How far it turns as its parameter runs one unit on (`CurveDefinition::turning`).
+    pub(crate) fn turning(&self) -> f64 {
+        match self {
+            Curve::Circle(..) | Curve::Ellipse(..) => 1.,
+            Curve::Affine(m) => m.of.turning()/m.at[0].abs(),
+            Curve::Defined(d) => d.turning(),
+            _ => 0.,
+        }
     }
     pub fn tangent(&self,t: f64) -> V { self.d1(t).1 }
     /// `C`, `C'`: `d2`'s, a B-spline's second derivative not read.

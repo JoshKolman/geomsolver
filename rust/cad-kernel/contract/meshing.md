@@ -15,7 +15,7 @@ parameter — a swept curve's, a cylinder's or a cone's `v`, a sheet one linear 
 triangulated with that parameter's scale shrunk (`STRAIGHT`), so its triangles join neighbouring
 rulings across the face and only the curved way is refined; every triangle is still held to the bar
 in space. An edge's samples are its chords within the bar at their middles, their quarter points and
-every knot they span (one inflection at most a cubic's span), not a cut at every knot: a fitted
+every mark they span (`Curve::marks`, [geometry.md](geometry.md)), not a cut at every knot: a fitted
 curve of hundreds of spans is sampled as finely as it bends.
 
 ## The mesher is a constrained Delaunay triangulation refined for sag and for a facet turned from its surface
@@ -114,6 +114,15 @@ its ramp folding against the wall its side sweeps over about a tenth of a microm
 chords those facets stand on halved, and the faces are meshed again with the edges so sampled, up to
 `TURNED_ROUNDS` times (`closed_characteristics::the_drum_screwed_bores_its_helical_groove`, its STL
 agreeing with the field).
+
+## A sector's two sides are halved together
+
+**Gate:** `mesh_sides::a_sectors_sides_are_halved_together`.
+
+A pattern's sector is sampled again as any solid is: a chord asked of either of its sides is halved
+on both, the far side's new sample the near one's turned, so neighbouring copies still meet sample
+for sample. Left as they were first sampled, a hypoid's twelve-tooth pinion was refused for one
+facet a tooth facing against its surface (#904 A1).
 
 ## A boundary chord that sags across its face is halved
 

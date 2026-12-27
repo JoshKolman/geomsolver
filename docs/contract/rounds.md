@@ -441,7 +441,13 @@ there a point's distance from either face is its distance from the seam, so the 
   run ends on, glued to the run on that section (`Piece::Along`'s run, `Partner::Run`). The
   crossing may lie past the end the run is carried from — then the piece beyond starts there,
   beyond that end's planes, which cut it, and there is no run — but not past the end the touch goes
-  on past, within the stretch carried past it (refused). The seam is read once
+  on past, within the stretch carried past it (refused). Where the edge's own line meets the seam
+  within that carry (#1656: a rib whose end stands half a millimetre short of its wall's rounded
+  corner), the piece is carried a quarter as far, and so on (`spill::round_beyond`), while its caps
+  lie past the planes that cut it; an edge ending nearer the seam than its section leans over the end
+  is refused by name ("comes back short of the seam"). Gates:
+  `seam_aslant::a_round_whose_edge_ends_a_little_short_of_a_seam_is_built`,
+  `seam_aslant::a_round_whose_section_leans_past_the_seam_is_refused_by_name`. The seam is read once
   (`piece::seam_beside`, its pieces one line, `seam_line`), and its crossing decides: at infinity
   — the line leaving the edge's section by no more over its length than a billionth of its place
   (`crosses_nowhere`) — the seam is along the edge, as above; where the crossing lies short of
@@ -1388,8 +1394,11 @@ for one cutting across alone); a ball a hair under the fill's radius (its centre
 no section is carried past where the seams cut the rolled run off, `cannot roll on past`, or off the
 fill's axis its contact crossing the seam in another section, `seam_aligned`: the rolled canal
 between the two runs' last sections, divided as above, is not built yet); the chamfer (`no stretch
-of a flat closing to a point is cut off yet`); and a ball wider than the fill, which never touches
-its face — what none reaches runs along the fill without end, as up a pocket's corner — saying both:
+of a flat closing to a point is cut off yet`); a ball smaller than the fill that leaves the floor
+for it short of the floor's edge's end (`hollow there to a radius of …, it takes the ball over`: a
+ball does fit there, so the refusal says it is not built, never that none stands); and a ball wider
+than the fill, which never touches its face — what none reaches runs along the fill without end, as
+up a pocket's corner — saying both:
 `… of radius 2.1, is larger than `…round` can hold, curved round it to a radius of 2`. The convex
 twin, a boss across an edge rounded convex, is an ordinary ball rolled against the round's
 cylinder (its offset never closes), built where the contacts stand on the seams. A tray's pocket
