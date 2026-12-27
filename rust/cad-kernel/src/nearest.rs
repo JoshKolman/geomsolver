@@ -19,6 +19,7 @@
 //! (a point on an axis, every place as near) ends too.
 use super::enclose::{c3,dot3,sub3,Patch,I3};
 use super::geom::V;
+use crate::util::bvh::{Bounds,Bvh};
 use crate::util::interval::Iv;
 use crate::util::kept::{Kept,Room};
 use crate::util::space::{cross,distance,dot,norm,sub};
@@ -170,7 +171,7 @@ pub(crate) fn gap(at: &I3,p: V) -> f64 {
 /// distance convex over it — or there are `TILES`. Read once of a shape and kept with it, with what
 /// each part encloses, and each part a search cuts one into after, while there is `room`: none of it
 /// is of the point sought from, so one part enclosed serves every point beside it.
-pub(crate) struct Tiles<const P: usize> { pieces: Vec<[[f64;2];P]>,parts: Vec<Part<P>>,room: Room }
+pub(crate) struct Tiles<const P: usize> { pieces: Vec<[[f64;2];P]>,parts: Vec<Part<P>>,tree: Option<Bvh<3>>,room: Room }
 
 /// A part of the piece `of`, and what the shape encloses over it.
 pub(crate) struct Part<const P: usize> {
@@ -212,12 +213,15 @@ const TILES: usize = 1024;
 /// The most parts kept with a shape beside those, a few megabytes of them.
 const KEPT: usize = 1 << 13;
 
+/// The fewest parts found through a tree.
+const TREED: usize = 32;
+
 /// How far a box runs in space, corner to corner.
 fn across(at: &I3) -> f64 { at.iter().map(|x| (x.hi()-x.lo()).powi(2)).sum::<f64>().sqrt() }
 
 impl<const P: usize> Tiles<P> {
     /// The pieces alone, of a shape that finds its parts itself (`Shape::near`).
-    pub(crate) fn alone(pieces: Vec<[[f64;2];P]>) -> Tiles<P> { Tiles {pieces,parts:Vec::new(),room:Room::new(KEPT)} }
+    pub(crate) fn alone(pieces: Vec<[[f64;2];P]>) -> Tiles<P> { Tiles {pieces,parts:Vec::new(),tree:None,room:Room::new(KEPT)} }
     pub(crate) fn of(s: &dyn Shape<P>,pieces: Vec<[[f64;2];P]>,size: f64) -> Tiles<P> {
         let mut left: std::collections::VecDeque<(usize,[[f64;2];P])> = pieces.iter().copied().enumerate().collect();
         let mut parts = Vec::new();
@@ -235,7 +239,31 @@ impl<const P: usize> Tiles<P> {
                 None => parts.push(Part::read(of,over,patch)),
             }
         }
-        Tiles {pieces,parts,room:Room::new(KEPT)}
+        let tree = (parts.len() >= TREED && parts.iter().all(|t| t.patch.at.iter().all(|x| x.bounds().is_some())))
+            .then(|| Bvh::new(parts.iter().map(|t| Bounds {lo:t.patch.at.map(|x| x.lo()),hi:t.patch.at.map(|x| x.hi())})));
+        Tiles {pieces,parts,tree,room:Room::new(KEPT)}
+    }
+    /// **The parts that may come nearer `p` than `need`**, the nearest last: none that stands farther
+    /// than the far corner of another, which holds a place of the shape no farther than that.
+    fn near(&self,p: V,need: f64) -> Vec<&Part<P>> {
+        let need = std::cell::Cell::new(need);
+        let mut near: Vec<(f64,usize)> = Vec::new();
+        let mut read = |i: usize| {
+            let at = &self.parts[i].patch.at;
+            let g = gap(at,p);
+            if g >= need.get() { return }
+            near.push((g,i));
+            let far = norm(std::array::from_fn(|k| (p[k]-at[k].lo()).abs().max((at[k].hi()-p[k]).abs())));
+            // (a margin its rounding does not pass)
+            need.set(need.get().min(far+1e-12*(far+norm(p))));
+        };
+        match &self.tree {
+            Some(tree) => tree.query_nearest(|b| norm(std::array::from_fn(|k| (b.lo[k]-p[k]).max(p[k]-b.hi[k]).max(0.)))*(1.-1e-12),|| need.get(),read),
+            None => (0..self.parts.len()).for_each(&mut read),
+        }
+        near.retain(|x| x.0 < need.get());
+        near.sort_by(|a,b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        near.into_iter().map(|(_,i)| &self.parts[i]).collect()
     }
 }
 
@@ -286,9 +314,7 @@ pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64)
     let mut proved = true;
     // the parts that may come nearer, the nearest last, so read first
     let mut left: Vec<Left<P>> = s.near(p,d-slack).map_or_else(|| {
-        let mut near: Vec<(f64,&Part<P>)> = tiles.parts.iter().map(|t| (gap(&t.patch.at,p),t)).filter(|g| g.0 < d-slack).collect();
-        near.sort_by(|a,b| b.0.total_cmp(&a.0));
-        near.into_iter().map(|(_,t)| Left::Kept(t)).collect()
+        tiles.near(p,d-slack).into_iter().map(Left::Kept).collect()
     },|own| own.into_iter().map(Left::Named).collect());
     let mut read = 0;
     while let Some(next) = left.pop() {
