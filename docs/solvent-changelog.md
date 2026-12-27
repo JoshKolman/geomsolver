@@ -4,6 +4,12 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.398] Swept shapes certified** (#1738). A claim between solids at the drawn pose is certified also
+where one is what a tool sweeps, turned about one axis, slid along one or screwed, or is cut by it. A
+sweep on any other motion, or of a tool that is not itself read, says so after `not certified:`. A
+claim over a motion, `claim … over t in (a, b)`, is sampled as it was. No verdict and no spelling
+changes.
+
 **[0.397] A meshing's `lag` is an angle, and an interval's ends are what the place is** (#61).
 `Q coincident(t == 0deg, lag == 3mm) contact` was read as a lag of 3 degrees, and
 `p coincident(t in (0, 5mm)) l` as up to five lengths of the line. Both are E103 now, as `t == 5mm`
