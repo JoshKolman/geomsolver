@@ -15,6 +15,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   inner side of a torus as far through a face, or past an edge, is cut as well:
   it was refused, "a torus's pieces do not close", its seam read crossing the
   face to either side of where the two touch.
+- An assembly's component carries the uses it is within, one by one
+  (`Component::uses`, each an `Occurrence`: its entity and its own name), and
+  one its writer named only by its place in a tree (Open CASCADE's
+  `=>[0:1:1:2]`) is called by its product.
+- A ball wider than the hollow of a face it would touch is refused as
+  `Kind::Impossible`: no ball of that radius touches the face.
 - A STEP file's curve in a spline face's parameters stays on the sheet beside
   a corner the sheet is collapsed at. Where an edge stood a little off the
   sheet there, the curve ran up to thousands of the sheet's widths off it:
