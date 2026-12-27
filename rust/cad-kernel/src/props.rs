@@ -179,6 +179,9 @@ fn cut_where_sharp(net: &Net) -> Option<&std::sync::Arc<Net>> {
 /// where the rule and its Kronrod extension part by more than `within`, on pieces of the length the set
 /// rule takes. Each cut is of the sharpest piece left, `CUTS` at most, and no piece's error is chased
 /// that `UNHELPED` halvings running have not halved: beside a pole the integrand is its own rounding.
+/// Nor one no more than the piece's own noise makes (`noise`), wherever that stands above `within`: a
+/// surface whose points are solved for (a swept face's contact) reads to 1e-11, not to rounding, and two
+/// rules part by that however short the piece.
 fn sharp_cuts(a: f64,b: f64,pieces: usize,within: f64,f: &mut dyn FnMut(f64) -> f64) -> Vec<f64> {
     let mut off = |a: f64,b: f64| -> f64 {
         let (mid,h) = ((a+b)/2.,(b-a)/2.);
@@ -186,7 +189,8 @@ fn sharp_cuts(a: f64,b: f64,pieces: usize,within: f64,f: &mut dyn FnMut(f64) -> 
         let mut n = 0;
         let ten = gauss(a,b,1,&mut |t| { let y = f(t); at[n] = y; n += 1; y });
         let k = at.iter().zip(&KRONROD_GAUSS).map(|(y,w)| w*y).sum::<f64>()+KRONROD.iter().map(|&(x,w)| w*f(mid+x*h)).sum::<f64>();
-        (k*h-ten).abs()
+        let off = (k*h-ten).abs();
+        if off > within && off <= noise(a,b,&at,f)*(b-a) { 0. } else { off }
     };
     let h = (b-a)/pieces as f64;
     let mut left: Vec<(f64,f64,f64,usize)> = (0..pieces).map(|i| { let (x,y) = (a+i as f64*h,a+(i+1) as f64*h); (x,y,off(x,y),0) }).collect();
@@ -205,6 +209,17 @@ fn sharp_cuts(a: f64,b: f64,pieces: usize,within: f64,f: &mut dyn FnMut(f64) -> 
     // (cut at all, the set rule's own pieces are cuts of it too)
     if !cuts.is_empty() { cuts.extend((1..pieces).map(|i| a+i as f64*h)) }
     cuts
+}
+
+/// **What a function's values over `[a, b]` are known to**: its second difference about each of the
+/// ten-point rule's nodes (`at` its values there), a step apart so short that no feature a rule reads over the
+/// piece shows in it, and of the ten the middle one, so that a turn standing at a few of them says nothing.
+fn noise(a: f64,b: f64,at: &[f64;10],f: &mut dyn FnMut(f64) -> f64) -> f64 {
+    let (mid,h) = ((a+b)/2.,(b-a)/2.);
+    let step = 1e-8*(b-a);
+    let mut off: [f64;10] = std::array::from_fn(|i| { let t = mid+GAUSS[i].0*h; (f(t-step)-2.*at[i]+f(t+step)).abs() });
+    off.sort_by(f64::total_cmp);
+    off[5]
 }
 
 /// The most cuts `unseen` makes of a curve: two runs, each a hair from its knot, on some forty spans.
