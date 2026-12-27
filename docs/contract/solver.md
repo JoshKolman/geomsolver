@@ -137,6 +137,9 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   finished** (#1751; `TrustRegion::crept`, `newton::finish`): once a whole step has done what its
   model said and left more than `CREEP` of the error, the next is taken on by conjugate gradients
   on `J p ≈ −r`, the factorisation in hand their preconditioner, measured on the residual.
+  One that comes to a direction J is short of rank in, or does not settle in `FINISH_MAX`
+  corrections, is left as it was (`sheet/hook.sv` again, which creeps over such directions: run to
+  the end of thirty-two it was a quarter more work for the same step).
   `meshing_problem.sv`, λ about ε/800, was taken 4% of the way a step and stopped at the iteration
   limit, `UNSOLVED` with every row reading as holding
   (`meshing_problem::the_drawing_opens_solved`).  A solve that does not creep is left alone, on

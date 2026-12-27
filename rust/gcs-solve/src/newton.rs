@@ -15,7 +15,7 @@
 use crate::fmath::Det;
 use crate::linalg::{absmax, dot, lu_solve, min_norm_lstsq, norm, Mat};
 use crate::sparse::Ata;
-use crate::system::{System, DENSE_MAX};
+use crate::system::{System, DENSE_MAX, RANK_TOL};
 
 const EPS_REL: f64 = 1e-12;
 /// How far the regularisation may hold a document solve's step back — `ε‖d‖` against `‖g‖`, the
@@ -27,11 +27,12 @@ const REFINE_MAX: usize = 32;
 /// it, and left more than `CREEP` of the error where it was.  Only a regularised step does both.
 const AS_SAID: f64 = 0.25;
 const CREEP: f64 = 0.25;
-/// What of `‖r‖` a correction of a creeping solve's step (`finish`) must still take off, and the
-/// least of J's scale a direction counts as one J moves in, squared: the dense path's cut
-/// (`min_norm_step`), below which a direction is of J's null space and is given no step.
+/// What of `‖r‖` a correction of a creeping solve's step (`finish`) must still take off, how many
+/// there may be, and the least `λ` a direction of JᵀJ counts with, of its largest diagonal: the
+/// diagnosis's rank tolerance, squared, under which J is short of rank there.
 const FINISH_TOL: f64 = 1e-6;
-const NULL_REL: f64 = 1e-24;
+const FINISH_MAX: usize = 8;
+const NULL_REL: f64 = RANK_TOL * RANK_TOL;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Method {
@@ -221,9 +222,10 @@ pub(crate) fn refine(ata: &Ata, eps: f64, g: &[f64], p: &mut [f64]) {
 /// needs: one column at a seed's near-singular place makes `ε` larger than every other column's
 /// scale, and the whole Gauss–Newton step is then a leap out of its linear reach.
 ///
-/// `Jᵀ` has nothing along J's null space, so no correction has, and one that comes to such a
-/// direction by rounding (`NULL_REL`) ends it.  A step whose corrections do not settle in
-/// `REFINE_MAX` is left as it was.
+/// One `ε` holds back in a direction or two settles in as many corrections and a few for rounding
+/// (three to seven over the library).  A step that comes to a direction J is short of rank in
+/// (`NULL_REL`), or does not settle in `FINISH_MAX`, is left as it was: the corrections are then
+/// chasing directions the rows say nothing about.
 fn finish(sys: &System, eps: f64, r: &[f64], p: &mut [f64]) {
     let Some(ata) = sys.ata().filter(|_| eps.is_finite()) else { return };
     let (bar, least) = ((FINISH_TOL * norm(r)).powi(2), NULL_REL / EPS_REL * eps);
@@ -234,17 +236,20 @@ fn finish(sys: &System, eps: f64, r: &[f64], p: &mut [f64]) {
     let (mut s, mut d) = (vec![0.0; p.len()], vec![0.0; p.len()]);
     let mut jd = vec![0.0; r.len()];
     let mut was = 0.0;
-    for _ in 0..REFINE_MAX {
+    for _ in 0..FINISH_MAX {
         sys.jt_mul_sparse(&left, &mut s);
         let mut c = s.clone();
         ata.resolve(&mut c);
         let gain = dot(&s, &c);
+        if !(gain > bar) {
+            p.copy_from_slice(&whole);
+            return;
+        }
         let beta = if was > 0.0 { gain / was } else { 0.0 };
         d.iter_mut().zip(&c).for_each(|(d, c)| *d = c + beta * *d);
         sys.j_mul_sparse(&d, &mut jd);
         let bend = dot(&jd, &jd);
-        if !(gain > bar) || !(bend > least * dot(&d, &d)) {
-            p.copy_from_slice(&whole);
+        if !(bend > least * dot(&d, &d)) {
             return;
         }
         let step = gain / bend;
