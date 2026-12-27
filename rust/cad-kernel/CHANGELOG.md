@@ -421,6 +421,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   across a block's edge, a rim waving about a bore and a sheet's side rippling
   across a plane were refused, and of two crossings of a line by a curve dipping
   to it between them (`query::crossings_in`) one was lost.
+- A meeting of two surfaces no cubic follows is carried as its own trace, on
+  both surfaces wherever it is read. The nearest fit was given instead, off
+  them by up to millimetres, and nothing said so. Where the two all but touch
+  the trace is on both too: it was left up to 2e-7 off.
+  A trace of an offset sheet that folds over itself is read on the layer it
+  runs on, not from the sheet's nearest foot.
 
 ## [0.44.0] - 2026-12-26
 
