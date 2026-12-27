@@ -37,6 +37,47 @@ fn lowered(e: &Elaborated) -> (usize, usize) {
     (built, empty)
 }
 
+/// **A round's field does not jump** (#880): beside where a slab's rounded corner runs into its
+/// side, the nearest point its ball's centre may stand at is on the corner's surface and the side's
+/// plane at once, which are there one plane but for their last digits.  A step solved on the two
+/// went 9 mm off, and the field read 0.9 apart at points a millionth apart.
+#[test]
+fn a_round_reads_on_across_where_a_corner_meets_its_side() {
+    let e = solved("unit mm\nuse std\nuse std.rounds (round)\nuse std.solids\n\
+        lean := plane(v: hint(dir: std.y)) hint(origin: (0, 0, 0))\n\
+        lean.origin coincident std.origin\nlean.v parallel(sense: same) std.y\n\
+        std.x angle(-5.5deg, about: std.y) lean.u\nlean.u perpendicular lean.v\n\
+        in lean {\n\
+        a := fix((0, 0)) point\nb := fix((10, 1)) point\nc := fix((10, 9)) point\nd := fix((0, 8)) point\n\
+        plan := (s := line(a, b)) -> round(r: 1.4mm) (f := line(b, c)) -> round(r: 1.4mm) \
+        (p := line(c, d)) -> round(r: 1.4mm) (k := line(d, a)) -> round(r: 1.4mm) close\n}\n\
+        slab := solid(std.solids.Prism(plan, from: 0mm, to: 3mm))\nslab.far round(r: 0.4mm) slab\n");
+    let (sn, cs) = 5.5f64.to_radians().sin_cos();
+    // along the side from the corner at `b`, and square into the slab: 1.4 / tan(θ / 2) is where
+    // its round ends
+    let l = 101f64.sqrt();
+    let (side, into) = ([-10.0 / l, -1.0 / l], [-1.0 / l, 10.0 / l]);
+    let ends = 1.4 / (0.5 * (-1.0 / l).acos()).tan();
+    let (mut read, mut jumps) = (0, Vec::new());
+    for k in (0..e.sketch.solids.len()).filter(|&k| e.sketch.solids[k].name.ends_with(".taken")) {
+        let f = MaterialField::read(&e.sketch, k, 1e-10).unwrap();
+        for (i, j) in (1..12).flat_map(|i| (1..12).map(move |j| (i, j))) {
+            let (n, z) = (0.035 * i as f64, 3.0 - 0.035 * j as f64);
+            for t in [ends - 1e-4, ends, ends + 1e-4] {
+                let [x, y] = [0, 1].map(|c| [10.0, 1.0][c] + t * side[c] + n * into[c]);
+                let p = [x * cs - z * sn, y, x * sn + z * cs];
+                let (v, w) = (f.value(p), f.value([p[0] + 1e-6, p[1], p[2]]));
+                read += 1;
+                if (v - w).abs() > 1e-5 {
+                    jumps.push((e.sketch.solids[k].name.clone(), p, v, w));
+                }
+            }
+        }
+    }
+    assert!(read > 1000, "{read} places");
+    assert!(jumps.is_empty(), "{} of {read}: {:?}", jumps.len(), jumps[0]);
+}
+
 /// `block.sv`: its near rim's four runs mitred at the corners (each a prism whose face is a
 /// cylinder), its far rim's four flats; every fill at a convex edge holds nowhere, and the near
 /// face and the far face, which do not meet, make nothing (#625). The volume is the block less the four runs' sections along the
