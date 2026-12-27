@@ -184,8 +184,8 @@ test('a curve is drawn on the chords the worker traced', () => {
 use std
 component Bow(q: point, d: Length) {
   p := point hint((30mm + d, d))
-  q distance(d, along: right) p
-  q distance(d * d / 20mm, along: up) p
+  q distance(d, along: u) p
+  q distance(d * d / 20mm, along: v) p
 }
 in std.front {
   b := point hint((30, 0))

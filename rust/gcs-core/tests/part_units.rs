@@ -174,8 +174,8 @@ unit mm
 use std
 at := {x: 12, y: 5}
 b beyond(d) a := {
-  a distance(d, along: right) b
-  a distance(0, along: up) b
+  a distance(d, along: u) b
+  a distance(0, along: v) b
 }
 b past(d) a := {
   b beyond(d) a
