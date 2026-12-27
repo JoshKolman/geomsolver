@@ -733,7 +733,17 @@ the meridians joined end to end and closed along the line; else each half-plane 
 is asked: each face's meridian carried into it (a `Chart`), or a plane's line across it, split
 where another meets it, and the pieces whose middles lie on their faces of the B-rep kept and
 joined into loops, so a crown bounded by its neighbour (the spiral bevel's and the hypoid's
-cutters) is sectioned by its faces as its recipe's Boolean was.  `SweptCut::cutter` takes the
+cutters) is sectioned by its faces as its recipe's Boolean was.  A face about a line the half-plane
+passes, a hole's wall beside the axis, is met on both sides of that line, going in and coming out
+(`planar::Chart::near`), and a section is closed along the axis wherever the cutter is solid there:
+read coming out alone and left open, a cutter holed beside its axis was sectioned wrongly at half of
+all half-planes, and one face left alone was a panic (#699).  A wall grazed no deeper than the
+tolerance is met on neither side; a face's reach past an edge no circle about its line makes is read
+finely and carried on (`SPAN_PAST`), the face beside it parting it; and a section still open, by more
+than two tangent faces' hairline, is refused by name.  The walk opens at every stretch of the axis,
+and names each meeting of a face apart, over all its walks.  (The kernel's
+`axis_sections::a_cutter_holed_beside_its_axis_is_sectioned_whole`, eleven cutters by the solid's own
+membership at 420 half-planes.)  `SweptCut::cutter` takes the
 B-rep's prism, else its cutter of revolutions, and reads no recipe: `Cutter::read` and its recipe
 prism are retired, and `Sectioned::of` a recipe stays only as the oracle the B-rep's sections
 are held to.  The gate is
@@ -2651,6 +2661,18 @@ sweeps touch round the section at the corner, read there within the tolerance; a
 back along the last within a tenth of a degree is refused there. Refused: a turn about a
 line the axis meets where the blank reaches past the mill's top (the top rim's sphere, which no
 section carries; the closed class refuses it as `Curved`).
+
+**A smooth run that comes back over itself is parted where it does** (`pieces::meets_itself`, #931):
+a run's sweep is a strip the tool's reach `R` either side of its middle line and half the tool past
+each end, and sewn as one its faces cross where that covers a place twice: refused `Wrong` before (an
+arc of radius 4 by 270° under a mill of radius 3, a teardrop crossing its own way in). No arc of a run
+turns tighter than `R`, so it covers a place twice only where two places `πR` or more apart along the
+line stand nearer than `2R` (nearer along it, its chord is no shorter than the circle's); every two
+moves are read for it by halving their lengths. A run that does ends before the move that comes back,
+which starts a sweep of its own, and an arc that comes back over itself alone is two halves. A run
+closing on itself is measured the shorter way round, and stays a ring
+(`swept_over_itself::an_arc_whose_end_comes_back_over_its_start_cuts_what_it_passes_over`, held to
+the arc's closed form; `swept_over_itself::a_smooth_path_over_itself_is_its_moves_cut_one_at_a_time`).
 
 **A ball-end mill's run at a slant** (`swept::raster`, the pieces' road's sweep of slides at a slant
 one after another; brep-bench's `cnc/ball-end-surface-raster`, 944 moves whose one arrangement ran
@@ -5482,10 +5504,22 @@ one instant such a patch is as wide as any. The fitted sheet must run through ev
 its foot within four times the error the sheet was measured to have at its own withheld contacts
 (the contacts found are far the denser, and read up to 2.8 of it on a sheet they are all on), never
 past the tolerance the file is held to, and not the gross fit's bar, which can pass a small blank
-whole; and its normal within half a right angle (`sheet::left_off`). Where one is off it and the
+whole; and its normal within half a right angle (`sheet::left_off`). Of those off it, one that is buried bounds nothing and is passed over (`Cutter::buried`):
+the cutter holds, at some other instant of the roll, all that the envelope may pass of the least cell
+the contact was found in, whole or an eighth at a time, so what the sweep removes holds that part of
+the patch and the material about it. A hole through a ring has thousands such on its wall, swept over
+by the rest of the ring; a part of a cell no instant holds keeps its contact
+(`contact_trace::contacts_of_a_hole_the_ring_sweeps_over_are_buried`). A band the cutter's hole stands beside is
+stepped out of the blank more finely where a step runs into the hole and cannot be traced
+(`BAND_STEPS`), and one a single station wide, which has no width to be laid wider by, by a step of
+its columns (`contact_trace::contacts_of_every_hole_the_ring_sweeps_over_are_buried`, slow). Where one is off it and the
 sheet's own edge dips into the blank between two nodes of its grid, the sheet is laid wider
 (`trace::WIDER`) and asked again: its contacts run on past that edge
-(`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in). Contacts it
+(`union_tools::the_rolled_union_cuts_what_its_members_cut_in_turn`, the edge 5.6 µm in), whether or
+not one found is there, for a sheet ending in the blank is a slit in it and parts nothing
+(`hypoid_machine::a_gear_whose_sheets_edge_dips_into_its_blank_is_built`, slow: 8 µm in over 0.04 mm,
+between the contacts found). A sheet that holds every contact found is let go for none but one clear
+of the blank. Contacts it
 still does not run through are another patch's, and are given a sheet of their own, below; one no
 sheet runs through refuses the cut by name, at the contact ("an envelope passing the blank in two
 patches"), with why its own could not be laid. A patch that passes between every edge of the cells
@@ -5601,8 +5635,14 @@ blank". The rows are then leaned (`Shear`: row `x` at station angle `a` is walk 
 keeps the nearest leap furthest outside the rows the blank holds once leaned, where that is further
 than none keeps it and at least a row and a half (`sheared`), up to `SHEARS` times; the columns are
 traced again over the leaned span, and every station a finer grid or a withheld contact asks for
-is read leaned alike (`Layout::station`, `Layout::at`, `Anchors` in row coordinates). Rows never
-pinned are not leaned, and their sheet is traced as it was; rows a widened margin once carried past
+is read leaned alike (`Layout::station`, `Layout::at`, `Anchors` in row coordinates). **They lean too
+where the margin column beside the blank's own is torn** (`torn`): it leaps on a row the blank holds
+elsewhere, no row is trimmed in the blank so none is pinned, and the column cannot be dropped, the
+sheet having no other outside the blank there. Kept, it ran 24 mm between two rows 0.15 mm apart
+beside it and folded the fit where the contacts are flat
+(`contact_trace::rows_a_torn_margin_would_leap_on_are_leaned_clear_of_it`;
+`hypoid_machine::a_gear_whose_margin_leaps_beside_the_blank_is_built`, slow). Rows neither pinned
+nor torn are not leaned, and their sheet is traced as it was; rows a widened margin once carried past
 their pin (the drive's gear relief, at its fourth margin) are leaned at the first instead. A leaned
 sheet is said so (`its rows leaned … to leave the blank before a leap`). A leap within the rows a
 column itself holds in the blank is no lean's to clear, and stays the chart contract's
@@ -6401,7 +6441,10 @@ grazes the held one or its contact leaves it at its corner just before, stated a
 **Export tolerance ([plan](../native-hypoid-plan.md)):** `solventc --tolerance [LENGTH]` (default
 0.01 mm; bare number in document units); `solid::export::Tolerance` states every bar once. Sheets
 pass within half of it of withheld contacts (`contact_trace::Withheld::Sides`), normals within
-`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, ≤4 times, 480×400). The STL's measured sag is
+`Tolerance::turn`, refined where they miss (`marked`, `Grid::refined`, 480×400 at most; past 4 times only while each
+round leaves at most half the contacts the last one missed: #904 A1, a 12/24 hypoid's pinion one
+contact in 3,494 and 0.13 µm from its bar after the fourth,
+`hypoid_machine::a_pinion_of_twelve_teeth_is_written_unasked`, slow). The STL's measured sag is
 within half, float32 rounding counted with it (`mesh::stl_rounding`,
 `brep::export::written_within`: far from the origin refused, #60); the mesh contract counts clusters
 (`TinyTriangles::clustered`); the field is probed at max(2 tol, 2 µm).
