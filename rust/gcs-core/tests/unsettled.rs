@@ -182,3 +182,23 @@ fn a_drawing_that_ran_off_is_not_solved() {
         }
     }
 }
+
+/// **Nor by how fast what is left of it falls** (#1798): with the first cone at 24° and less the
+/// second, free, runs off until its tip stands some 200 m away and it opens 0.006°.  A tangency to
+/// a cone is a rate of its angle, which falls faster than the distance, so it read as touching.
+/// There is a cone that touches at 24°, 48.55° wide (`asin(25 cos² 24° / r)`), and it is found
+/// from hints near it.
+#[test]
+fn a_cone_run_off_does_not_touch() {
+    let src = include_str!("../../examples/sphere_cone_cylinder.sv");
+    let leaning = |half: f64| src.replacen("half: 30deg", &format!("half: {half}deg"), 1);
+    for half in [25.0, 24.0, 23.0, 20.0] {
+        let (e, r) = solved(&leaning(half));
+        assert!(!r.success, "{half}: {} over {}", r.outcome(), e.sketch.extent());
+    }
+    let near = leaning(24.0).replacen("hint(38deg)", "hint(48.5deg)", 1)
+        .replacen("M := point hint((-25, 61))", "M := point hint((-17.4, 68.4))", 1);
+    let (e, r) = solved(&near);
+    assert!(r.settled() && e.sketch.extent() < 200.0, "{} over {}", r.outcome(),
+            e.sketch.extent());
+}
