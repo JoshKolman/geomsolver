@@ -965,7 +965,9 @@ break within their step.
 ## A face is gathered along a sharp section by no set rule
 
 **Gate:** `sharp_sections::a_prism_over_a_sharp_conic_is_measured_right`,
-`sharp_sections::a_ring_of_a_sharp_conic_is_measured_right`.
+`sharp_sections::a_ring_of_a_sharp_conic_is_measured_right`,
+`sharp_sections::a_net_sharp_between_its_knots_is_measured_right`,
+`sharp_sections::a_sheet_off_a_sharp_net_is_measured_right`.
 
 **What stands between a rule's nodes is never read as if nothing did.** Green's `G` was gathered along the
 parameter a face spans less, by forty nodes where no closed form or table reads it, whatever the section: one
@@ -981,16 +983,23 @@ prism 20 tall over a conic of weight 1,000 was measured 30% off, one of weight 3
   round the boundary needs. A face with nothing sharp has none, and is read as it always was, to the bit.
   - **Two rules agree on what neither sees, and the ends do not**: a stretch is halved while the ten-point
     rule's integral of the surface's rate along it is not the way between its ends, to a part in 1e9
-    (`props::unseen`). An edge on a rational spline is cut so too.
+    (`props::unseen`). An edge on a rational spline is cut so too, but only where the checked reading it
+    is given (the rule, where its extension agrees, else each half's) would itself miss the way: an arc of 170° in one
+    span is read whole.
   - What is left is halved while the rule and its 21-point Kronrod extension part by more than 1e-13 of
     `∫|g|` (`props::sharp_cuts`).
   - A turned face's cuts are its section's own: its `g` at any turn is a combination of five turns'. Any
     other face is probed along five lines across it.
+- **A rational net is cut where its spans hide a sharp turn** (`props::cut_where_sharp`, #1770), once a net and
+  kept in it: a knot more wherever `unseen` cuts one of its lines, by its cells' own reading, at each knot across and
+  midway between.
+  Knots put in leave the surface point for point, so its cells, and an offset sheet's, are read as any net's
+  are. It is asked only where one weight stands over four times another; any other net is read to the bit as
+  before. A prism 20 tall whose side is such a net of weight 1,000 was measured 30% off, its cells' two
+  rules both stepping over the turn and agreeing.
 - **Known limits**, where a volume or an area may be wrong with nothing saying so:
-  - **A net's face is read cell by cell between its knots**, each cell by rules that may both step over a
-    sharp turn inside it: a prism 20 tall whose side is a rational net of weight 1,000 is 30% off, of weight
-    100 by 9e-4, of weight 30 by 1.1e-5. A standing-off (offset) sheet is read by the same cells.
-  - A sharp feature that stands between the five lines is not seen.
+  - A sharp feature that stands between the five lines is not seen; nor one that leaves a stretch's end and
+    comes back to the same place between a rule's nodes.
   - `sharp_cuts` stops at 128 cuts of a line, and at a piece four halvings running have not bettered, and
     the piece is read as it stands.
 

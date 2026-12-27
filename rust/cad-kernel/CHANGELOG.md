@@ -363,6 +363,15 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   little off it. One with a point, in contact by its point, is built too. A
   turned cone or cylinder that is refused names a point on it, where the point
   was not a number.
+- `props::volume` and `props::area` are right where a face's section runs or
+  turns nearly all at once. Such a section was read by a set rule that stepped
+  over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
+  weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
+  themselves right. A solid of sharp rational splines measured before is worth
+  measuring again.
+- A rational spline sheet's face as sharp between its knots, and a sheet
+  standing off one, are measured right too: a prism's side given so was 30% off
+  at weight 1,000, 9e-4 at 100 and 1.1e-5 at 30.
 
 ## [0.44.0] - 2026-12-26
 
