@@ -261,11 +261,12 @@ fn a_ramp_turning_a_corner_in_plan_is_cut_right() {
 
 /// **A ramp of any slope is cut right or refused by name** (#931), by a flat end mill, a bull-nose of
 /// corner radius 1 and a ball: at 0.001° the bull-nose's panicked, a vertex laid at 1e17 where the
-/// plunge's side touches the ramp's wall. The ball's are cut at every slope.
+/// plunge's side touches the ramp's wall. The flat mill's and the
+/// ball's are cut at every slope.
 #[test]
 #[cfg_attr(not(feature = "slow"),ignore = "slow tier, about 25 min: ramps down to 0.0003 degrees by three mills")]
 fn a_ramp_of_any_slope_is_cut_right_or_refused_by_name() {
     for deg in [0.2,0.1,0.03,0.01,0.003,0.001,0.0003] {
-        for c in [0.,1.,3.] { assert!(ramp_cut_right(c,deg,0.) || c < 3.,"a ball's ramp of {deg}° refused") }
+        for c in [0.,1.,3.] { assert!(ramp_cut_right(c,deg,0.) || c == 1.,"corner {c}, a ramp of {deg}° refused") }
     }
 }
