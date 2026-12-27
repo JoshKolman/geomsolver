@@ -671,7 +671,10 @@ corner would pass. Where a face is cut and one of its edges is loose, its pieces
   two pieces share leaves nothing. Where `n` lines end within `d` of a vertex, their closings bound no
   more than `n d²`. The rest is the measuring's: each use's budget, and the strip a loose edge may run
   outside its sheet unseen, at worst its gap by its length, most of the allowance (30 mm² of a face of 3,417 in
-  CADGenBench 211, whose pieces came within 3e-4). An outline wrong by less than that is not caught.
+  CADGenBench 211, whose pieces came within 3e-4). An outline wrong by less than that is not caught. The areas are
+  read to a thousandth of what the outlines may differ by and no nearer (`props::area_to`): read to a
+  measure's last digits, an edge fitted with 5,000 knots took half the build of a part (brep-bench's
+  `integration/nist-ctc-05`), eight readings of it at 0.6 s.
 
 A face its cut leaves whole, or cut along one line twice, passes both: nothing is lost. What refuses it
 is the selection, where a shell is kept on one side of a face and dropped on the other, before a face of the

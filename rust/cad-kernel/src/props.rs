@@ -236,15 +236,16 @@ const UNHELPED: usize = 4;
 /// columns (`Cells`) are read so: a span across a fold of a sheet trimmed there (`|S_u × S_v|`
 /// kinked, beyond the face, where the table's whole cells cancel) refined to its last bits, a
 /// column's span by span inside a column's node by node, read a face of the crossed forward member
-/// 1.23e9 times.
-fn checked_halves(a: f64,b: f64,f: &mut dyn FnMut(f64) -> f64) -> f64 {
+/// 1.23e9 times. They agree to `bar` of the integral of the size of `f` (`EXACT`, or what is asked
+/// of a reading: `area_to`).
+fn checked_halves(a: f64,b: f64,bar: f64,f: &mut dyn FnMut(f64) -> f64) -> f64 {
     let (mid,h) = ((a+b)/2.,(b-a)/2.);
     let mut at = Vec::with_capacity(GAUSS.len());
     let ten = gauss(a,b,1,&mut |t| { let y = f(t); at.push(y); y });
     let (mut k,mut size) = (0.,0.);
     for (&y,&w) in at.iter().zip(&KRONROD_GAUSS) { k += w*y; size += w*y.abs(); }
     for &(x,w) in &KRONROD { let y = f(mid+x*h); k += w*y; size += w*y.abs(); }
-    if (k*h-ten).abs() <= 1e-13*size*h.abs() { return ten }
+    if (k*h-ten).abs() <= bar*size*h.abs() { return ten }
     let kronrod = |a: f64,b: f64,f: &mut dyn FnMut(f64) -> f64| {
         let (mid,h) = ((a+b)/2.,(b-a)/2.);
         let mut k = 0.;
@@ -254,6 +255,10 @@ fn checked_halves(a: f64,b: f64,f: &mut dyn FnMut(f64) -> f64) -> f64 {
     };
     kronrod(a,mid,f)+kronrod(mid,b,f)
 }
+
+/// How near a cell's two rules agree for the first to be taken (`checked_halves`), and the least part of
+/// a face's own size its integrals are settled to (`integrated`), where a measure is read.
+const EXACT: f64 = 1e-13;
 
 /// The two-point Gauss rule over `[a, b]`: exact for a cubic.
 fn gauss2(a: f64,b: f64,mut f: impl FnMut(f64) -> f64) -> f64 {
@@ -1167,6 +1172,22 @@ pub fn area(b: &Brep,f: &Face) -> f64 {
     integrated(b,f,What::Area).iter().flatten().map(|t| t.0+t.1).sum::<f64>().abs()
 }
 
+/// How many of an edge's curve's own spans are read as one where its face's area is read only so near
+/// (`area_to`): the rules' 21 nodes put one or more in each.
+const RUN: usize = 16;
+
+/// The most of a face's own size a cell's reading may be off by, however much is allowed (`area_to`).
+const COARSEST: f64 = 1e-6;
+
+/// **A face's area read only as near as it is asked** (`area`): a net's cells (`by_cells`) each to
+/// `within` over the face's own size, for a check that allows far more than a measure's last digits.
+/// The errors of the cells a face is read by come to a few times `within` at most, and a surface
+/// that is no net is read as `area` reads it. A loft of 515 spans, its area read
+/// to compare two sums that may differ by 6e-3 of 269 mm², took two thirds of a second a reading.
+pub(crate) fn area_to(b: &Brep,f: &Face,within: f64) -> f64 {
+    integrated_to(b,f,What::Area,within).iter().flatten().map(|t| t.0+t.1).sum::<f64>().abs()
+}
+
 /// The ten monomials' powers of `t₀`, `t₁` and `t₂`, in `moments`' order.
 const POWERS: [[i32;3];10] = [[0,0,0],[1,0,0],[0,1,0],[0,0,1],[2,0,0],[0,2,0],[0,0,2],[1,1,0],[1,0,1],[0,1,1]];
 
@@ -1310,6 +1331,8 @@ struct Cells<'a> {
     vs: Vec<f64>,
     /// The `u` knot nearest the face's middle.
     base: usize,
+    /// How near each cell's reading is held (`checked_halves`).
+    bar: f64,
     /// Per strip, once asked for, `H_j` at the `v` knots `lo..` (its first, `lo`'s, nought).
     h: Vec<Option<(usize,Vec<f64>)>>,
 }
@@ -1324,7 +1347,7 @@ impl<'a> Cells<'a> {
         let base = (0..us.len()).min_by(|&a,&b| (us[a]-mid).abs().total_cmp(&(us[b]-mid).abs())).unwrap_or(0);
         let kept = |n: &&Net| n.basis(0,n.uknots[0]).is_some() && n.basis(1,n.vknots[0]).is_some();
         let net = matches!(s,Surface::BSpline(..)).then_some(net).filter(kept);
-        Cells {s,net,what,us,vs,base,h}
+        Cells {s,net,what,us,vs,base,bar:EXACT,h}
     }
     /// The knot `G` is read from at `u`: the side of its strip toward the middle.
     fn knot(&self,u: f64) -> usize { let i = span(&self.us,u); if i >= self.base { i } else { i+1 } }
@@ -1351,18 +1374,18 @@ impl<'a> Cells<'a> {
             integrand_of(x,su,sv,what)
         };
         let cuts = s.breaks(0,[a,u]);
-        if cuts.is_empty() { return checked_halves(a,u,&mut at_u) }
+        if cuts.is_empty() { return checked_halves(a,u,self.bar,&mut at_u) }
         let mut at = vec![a];
         if u >= a { at.extend(cuts) } else { at.extend(cuts.into_iter().rev()) }
         at.push(u);
-        at.windows(2).map(|w| checked_halves(w[0],w[1],&mut at_u)).sum()
+        at.windows(2).map(|w| checked_halves(w[0],w[1],self.bar,&mut at_u)).sum()
     }
     /// `∫ I_j dv` from `a` to `b` (within a cell).
     fn column(&self,j: usize,a: f64,b: f64) -> f64 {
         if a == b { return 0. }
         let k = self.us[j+1];
         let mut across = Across::default();
-        checked_halves(a,b,&mut |v| self.g_kept(j,k,v,Some(&mut across)))
+        checked_halves(a,b,self.bar,&mut |v| self.g_kept(j,k,v,Some(&mut across)))
     }
     /// The columns of strip `j` over the whole cells `ks` along `v`, in their order: on every core
     /// where they are many (`MANY_CELLS`), each read as one thread reads it, and the integrand's
@@ -1425,8 +1448,9 @@ impl Across {
 
 /// `terms` of a face on a net (`Surface::BSpline` or `Offset`) read cell by cell (`Cells`): each use's
 /// stretches and the closings between uses, each read from its knot, and the columns where the knot
-/// changes, each added to the term of the stretch it leaves.
-fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>]) -> Vec<Vec<(f64,f64)>> {
+/// changes, each added to the term of the stretch it leaves. Each reading is held to `within` over the
+/// face's own size where that is more than a measure's (`area_to`).
+fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>],within: f64) -> Vec<Vec<(f64,f64)>> {
     let s = &f.surface;
     let mut cells = Cells::new(s,net,what,mid);
     // the way the loops run round the parameters: counter-clockwise, the face on their left
@@ -1450,7 +1474,9 @@ fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>]
         let size = (0..4).flat_map(|i| (0..4).map(move |j| (i,j))).map(|(i,j)| crate::util::space::distance(at[i],at[j])).fold(0.,f64::max);
         (corners.iter().map(|&[u,v]| cells.g(cells.base,u,v).abs()).fold(0.,f64::max)*(hi[1]-lo[1]),size)
     } else { (0.,0.) };
-    let floor = |tol: f64| scale*if size > 0. { (1e-4*tol/size).max(1e-13) } else { 1e-13 };
+    cells.bar = if scale > 0. { (within/scale).clamp(EXACT,COARSEST) } else { EXACT };
+    let bar = cells.bar;
+    let floor = move |tol: f64| scale*if size > 0. { (1e-4*tol/size).max(bar) } else { bar };
     let mut out: Vec<Vec<(f64,f64)>> = Vec::new();
     for (l,uvs) in f.loops.iter().zip(uvs) {
         let mut row: Vec<(f64,f64)> = Vec::new();
@@ -1492,6 +1518,9 @@ fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>]
             // and where the latter crosses one of the net's knot lines (`crossings`; a line's at
             // every knot line, in closed form, so each stretch lies in one cell)
             let mut breaks = if let EdgeCurve::Curve(c) = &e.curve { c.breaks(e.t) } else { vec![] };
+            // (read less near than a measure, the curve's own knots a run at a time: `checked` settles
+            // a run its rules part over)
+            if cells.bar > EXACT && breaks.len() > RUN { breaks = breaks.into_iter().step_by(RUN).collect(); }
             if let Pcurve::Curve(p) = &c.pcurve { breaks.extend(p.breaks(e.t)); }
             if let Pcurve::Line {a,b:z} = c.pcurve {
                 let xs = knotted(a,z);
@@ -1576,14 +1605,17 @@ fn read_whole(c: &Curve,what: What) -> bool {
 }
 
 /// `terms`, of what `what` integrates.
-fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
+fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> { integrated_to(b,f,what,0.) }
+
+/// `integrated`, a net's face read by cells as near as `within` asks (`area_to`): a measure's, for none.
+fn integrated_to(b: &Brep,f: &Face,what: What,within: f64) -> Vec<Vec<(f64,f64)>> {
     // (a net whose spans hide a sharp turn is read as the same surface with those spans cut)
     if let Surface::BSpline(_,n) | Surface::Offset(_,n,_) = &f.surface { if let Some(cut) = cut_where_sharp(n) {
         let surface = match &f.surface {
             Surface::Offset(frame,_,d) => Surface::Offset(*frame,cut.clone(),*d),
             s => Surface::BSpline(*s.frame(),cut.clone()),
         };
-        return integrated(b,&Face {surface,..f.clone()},what)
+        return integrated_to(b,&Face {surface,..f.clone()},what,within)
     } }
     {
         let mut out: Vec<Vec<(f64,f64)>> = Vec::new();
@@ -1667,7 +1699,7 @@ fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
         // a net's face read cell by cell (`by_cells`) — but a polynomial one's flux, which its table
         // reads exactly, and a face reaching a collapsed row, read along the parameter collapsed
         if let (Surface::BSpline(_,n) | Surface::Offset(_,n,_),None) = (s,collapsed) {
-            if !(matches!(s,Surface::BSpline(..)) && !n.is_rational() && matches!(what,What::Flux)) { return by_cells(b,f,what,n,from[0],&uvs) }
+            if !(matches!(s,Surface::BSpline(..)) && !n.is_rational() && matches!(what,What::Flux)) { return by_cells(b,f,what,n,from[0],&uvs,within) }
         }
         let mut prefix = match s {
             Surface::BSpline(_,n) if !n.is_rational() && matches!(what,What::Flux) && collapsed != Some(1) => Some(Prefix::new(n,from[0])),

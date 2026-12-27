@@ -1001,7 +1001,7 @@ fn healed(edges: &[WEdge],pool: &Pool,mut faces: Vec<Face>,mut history: Vec<Face
     // a loop through a pole of its surface, a meeting arriving there, closed along it (#797)
     result.close_poles();
     // (the loose edges ending there measured again, their pcurves' ends seated on the pole's row)
-    result.measure_merged(&loose,pool.tol.length());
+    result.measure_merged_at_poles(&loose,pool.tol.length());
     super::query::certify_shells(result.finish())
 }
 
@@ -1126,6 +1126,9 @@ const LEANING: f64 = 0.1;
 /// What part of a face's area a use's integral is settled to, a tolerance over the solid's size of it:
 /// the measuring's own bar (`props::integrated`), which a face's pieces add up to it within.
 const MEASURED: f64 = 1e-4;
+/// How near a face's area and its pieces' are read to be compared, over what their outlines may differ
+/// by (`Arrangement::adding_up`).
+const READ_TO: f64 = 1e-3;
 
 /// How many gaps from a loose edge's vertex the ways round it are read: the gap turns one by no more
 /// than an eighth there.
@@ -3746,8 +3749,6 @@ impl<'a> Arrangement<'a> {
         // cut was refused, CADGenBench 211 through its middle, no small body known to show it)
         ed.close_poles();
         let laid = ed.finish();
-        let whole = super::props::area(self.solids[s],f);
-        let sum: f64 = laid.faces().iter().map(|g| super::props::area(&laid,g)).sum();
         let mut ends: BTreeMap<u32,(usize,f64)> = BTreeMap::new();
         let (mut strips,mut uses) = (0.,0);
         for h in halves() {
@@ -3763,6 +3764,10 @@ impl<'a> Arrangement<'a> {
             strips += gap(h).max(tol)*along;
         }
         let corners: f64 = ends.values().map(|&(n,d)| n as f64*d*d).sum();
+        // (each area read to a thousandth of what the outlines may differ by, and no nearer)
+        let most = READ_TO*(corners+2.*strips);
+        let whole = super::props::area_to(self.solids[s],f,most);
+        let sum: f64 = laid.faces().iter().map(|g| super::props::area_to(&laid,g,most)).sum();
         let budget = MEASURED*whole*uses as f64*tol/self.solids[s].size().max(tol);
         let within = corners+2.*strips+budget;
         if self.say.debug { eprintln!("pieces: of operand {} face {fi}, loose, add up to {sum:e} of {whole:e}: {:e} off, within {within:e}",s.0,sum-whole) }
