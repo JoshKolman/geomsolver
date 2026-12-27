@@ -677,6 +677,11 @@ nearer piece, that seam is what both are carried past beside the plate. Each car
 edges, the farther was carried past the corner at its far end, by the cylinder itself, and the
 plate's own points stood outside the lug: a ball along the plate's rim was refused as 1.17 past it
 (`rim_rounds::a_rim_running_on_into_a_lug_in_two_pieces_is_its_section_along_the_side`).
+Its pieces apart are one patch as well, where the face's smooth chain reaches them through its other
+faces: a boss across a frame's filled inside edge leaves the fill in two, the floor going on into
+both. Read off the farther alone, past its crease with the boss, the fill's cylinder went on over the
+floor, and a ball smaller than the fill was refused as standing too near it
+(`round_onto_round::a_ball_smaller_than_the_fill_rolls_on_over_it`).
 **Two faces lie on one surface where their surfaces are one and their outward normals one** (#994,
 `BodyFaces::same_surface`: the kernel's `fillet::one_surface`, `ssi::same` at the boundary's tolerance, read once a body, `surface_of`) —
 one rule for the field's pieces of a surface (`BodyFaces::pieces`), a face going
