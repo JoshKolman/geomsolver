@@ -300,6 +300,19 @@ fn a_gussets_foot_is_what_its_ball_leaves() {
     }
 }
 
+/// The roundest foot a gusset claims it can have is built, at any size and turn of its bend.
+#[test]
+fn a_gusset_as_round_at_its_foot_as_it_claims_is_built() {
+    for r in [1.0, 3.0, 5.0] {
+        for angle in [60, 90, 120] {
+            volume(&with(GUSSET, &[
+                ("angle: 90deg, r: 3mm", &format!("angle: {angle}deg, r: {r}mm")),
+                ("depth: 8mm, width: 8mm, punch: 1mm, die: 1mm",
+                 &format!("depth: 10mm, width: 10mm, punch: 1mm, die: {}mm", 0.95 * r))]), "rib.body");
+        }
+    }
+}
+
 /// What a gusset cannot be is refuted in its own numbers: too narrow to keep a flat between its
 /// rounds, too shallow to clear the bend's, with no round at its foot or one the bend is tighter
 /// than; and one that runs past the end of a flange, off the side of the sheet by its foot alone, or
