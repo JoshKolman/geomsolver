@@ -1848,8 +1848,11 @@ it, or was left 0.18 of a radian short of its rim. Two fans' cut ends at the cor
 (`corner`) whichever it runs out of first, its sheet or its partner's edge: past the edge the way on
 is a third fan's through that corner, which at equal instants meets this one all along the corner's
 path. A trace beside where its rail is left (`met`) is that corner's though its witness reads
-turned there: the two rates that say so vanish together at it. With these the thread is built turned
-from 0.8 to 4.9 and from 0 to 6.2.
+turned there: the two rates that say so vanish together at it. A posed face's cut passes onto no
+instant of that face's own wall past the face's rim (`past_rim`), where the face was covered by
+itself beside the end: from 0.3 to 1.3 a fan's went on 1.9e-3 so, a lens of 1e-6 beside the fan's
+cut by the wall, and the shell was left open. With these the thread is built turned from 0.8 to 4.9
+and from 0 to 6.2.
 
 **Where a wall holds to its own face posed at an end, its cut by that face runs to the rim**
 (`cuts::landed_past`, `held_past`, #1121). Beside a swallowtail of the wall's fold the wall stands

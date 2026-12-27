@@ -537,6 +537,22 @@ fn edge_rate(e: &Eqs,z: &[f64],read: &Smooth,face: usize) -> Option<f64> {
     Some(dot(read.located.outward(face,p)?,twist.velocity(p)))
 }
 
+/// **Whether a posed face's cut comes, at `z`, to that face's own wall past the face's rim**
+/// (#1121): there the face posed at the end was covered by itself at the instants beside it, so what
+/// a cut would go on along is no boundary. A fan's went on 1.9e-3 to the rail the fan starts at,
+/// a lens of 1e-6 beside the fan's cut by the wall, on the tapered worm turned from 0.3 to 1.3.
+fn past_rim(e: &Eqs,own: Option<Partner>,w: Witness,read: &Smooth,z: &[f64]) -> bool {
+    let (Some(Partner::Pose {end,face}),Witness::Face {face:met}) = (own,w) else { return false };
+    if face != met { return false }
+    let at = e.roll[end];
+    let rate = || -> Option<f64> {
+        let p = e.pose(at)?.point(e.a.point([z[0],z[1]]));
+        Some(dot(read.located.outward(face,p)?,crate::trajectory::Twist::body(e.path.at(at).ok()?).velocity(p)))
+    };
+    // (drawing back at the roll's last instant, or advancing at its first)
+    rate().is_some_and(|r| r*(at-e.roll[1-end]) < 0.)
+}
+
 /// The fan and the adjacent wall have a common tangent at their
 /// junction. Eliminate the wall's foot using the edge and append
 /// just its contact equation to the fan's three positional rows.
@@ -1011,6 +1027,8 @@ fn traced(base: &Eqs,z0: Vec<f64>,inside: [Uv;2],read: &Smooth,own: Option<Partn
                         }
                         continue
                     }
+                    // (nor onto the wall its own posed face is carried along, past the face's rim)
+                    if past_rim(&eqs,own,w2,read,&zn) { continue }
                     // (a junction on the rim of a sheet on a face it is carried from — the trivial
                     // branch there, which the cut reaches where it leaves it — is not the cut's: the
                     // cut is landed on that rim from the next witness instead)
