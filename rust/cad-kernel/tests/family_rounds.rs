@@ -145,6 +145,28 @@ fn the_rounds_of_a_boats_two_sides_meet_at_its_stem_at_any_radius() {
     }
 }
 
+/// **A round running into an earlier round's end rolls on its circles** (`fillet::smooth`,
+/// `Ball::offset`): the transom's foot rounded to 2, then the corner above it to 1, whose ball goes
+/// on over the first round's canal, a rational sheet, past where its patch ends. Read there along its
+/// tangents the canal leaves its circles, and the second round was refused. On the boat as a family
+/// and as its nets sewn, one solid of one volume.
+#[test]
+fn a_round_goes_on_into_an_earlier_rounds_canal() {
+    let took = [family(),sewn()].map(|b| {
+        let tol = tolerance(b.size());
+        let cut = |s: &Brep,p: V,r: f64| {
+            let out = combined(s,&roll(s,p,r,tol).unwrap_or_else(|e| panic!("to {r}: {e}")).piece,Op::Cut,0.).unwrap();
+            out.check(1e-6).unwrap();
+            out
+        };
+        let foot = cut(&b,[0.;3],2.);
+        [volume(&b)-volume(&foot),volume(&foot)-volume(&cut(&foot,rails(1.)[0].point(0.4),1.))]
+    });
+    let [[f0,c0],[f1,c1]] = took;
+    assert!(f0 > 1. && c0 > 1.,"the rounds take something: {f0}, {c0}");
+    assert!((f0-f1).abs() <= 1e-6*f0 && (c0-c1).abs() <= 1e-6*c0,"the family's {f0}, {c0}, its nets' {f1}, {c1}");
+}
+
 /// **A solid's nets are read once and kept in it** (`fit::on_nets`, `util::kept`'s way): asked
 /// again, the family on its nets is the one read the first time, the same solid, and so is its
 /// copy's, a copy being the same boundary; a solid changed in place (its faces renamed) forgets what

@@ -869,8 +869,9 @@ fn nearer_beside(n: &super::nurbs::Net,p: V,uv: Uv) -> Option<Uv> {
 fn net_inverse(net: &std::sync::Arc<super::nurbs::Net>,p: V) -> Uv { net_search(net,p,true) }
 
 /// **A B-spline sheet run on past each edge along its tangents** as far as its poles are wide
-/// (`Net::run_on`): the continuation it is cut by (`sheet_net`) and a ball rolls on past its patch
-/// over (`fillet::smooth`), a rational sheet's too (`Net::run_past`). `None` for one not clamped.
+/// (`Net::run_on`; a rational sheet's too, `Net::run_past`): the continuation it is cut by
+/// (`sheet_net`), and one of no weights has a ball roll on past its patch over (`fillet::smooth`).
+/// `None` for one not clamped.
 pub(crate) fn run_on_net(n: &super::nurbs::Net) -> Option<super::nurbs::Net> {
     let reach = diagonal(hull(n.poles.iter().flatten().copied())).max(f64::MIN_POSITIVE);
     let mut net = n.clone();

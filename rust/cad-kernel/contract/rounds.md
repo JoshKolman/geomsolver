@@ -65,6 +65,10 @@ edge goes on straight, the greatest rise of a weight taken out of the rate, whic
 and the tangent at the edge as they are and lets the line reach as far as it is asked to. Left
 unextended, the ball past an arc's end stood on the sheet's edge and the piece's face up to 0.2 mm
 off its own surface. **Gate:** `family_rounds::a_ball_rolls_on_a_lofts_wall_over_an_arc`.
+A ball going on across a smooth seam (`fillet::smooth`, `Ball::offset`) reads a rational sheet past
+its patch by the sheet's own polynomials instead: the arcs of an earlier round's canal go on as the
+circles they are, which their tangents leave, and a round running into that canal was refused for
+it (a boat's transom and its corner). **Gate:** `family_rounds::a_round_goes_on_into_an_earlier_rounds_canal`.
 
 ## A ball rolls on a drafted curve's face on the draft's exact offset, its spine closing with the curve
 
