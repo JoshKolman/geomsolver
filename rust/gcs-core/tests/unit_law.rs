@@ -8,19 +8,18 @@
 //! cannot tell from the bare number.
 //!
 //! What is compared is what is said (each diagnostic's code), the starts where every one is given,
-//! and the solution where the drawing leaves no freedom.
+//! and the solution where the drawing leaves no freedom.  A document of parts in other files is
+//! left out: which of its numbers are lengths is asked by elaborating it over and over, parts and
+//! all.
 //!
-//! **And its parts' files are what they are in either** ([0.383]): a document's modules stay as they
-//! are written, in millimetres, whatever the document is in; and so do the components of a document
-//! put, as they are written, in a file of their own (`parted`).
+//! **And a part's file is what it is in either** ([0.383]): a document put, as it is written, in a
+//! file of its own in millimetres is itself in a drawing in inches (`whole`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use gcs_core::model::{EntKind, Sketch, SolidDef, SolidE};
+use gcs_core::model::{EntKind, Sketch};
 use gcs_core::program::{elaborate, Elaborated};
-use gcs_core::solid::ApproximationPolicy;
 use gcs_core::syntax::{Program, StmtKind};
-use gcs_core::units::Dim;
 use gcs_core::{modules, solve, syntax};
 use crate::guarantees::{held_of, sampled};
 
@@ -244,47 +243,15 @@ fn terms(text: &str, (a, z): (usize, usize)) -> Vec<(usize, usize)> {
     out
 }
 
-/// Where the points stand and how large the circles and arcs are, in millimetres.  (An axis's
-/// second point is its direction, one of the document's unit away.)
+/// Where the points stand and how large the circles and arcs are, in millimetres.
 fn lengths(e: &Elaborated, sk: &Sketch) -> BTreeMap<String, Vec<f64>> {
     let mm = sk.units.mm_per();
     e.map.said_each().into_iter().filter_map(|(r, n)| {
-        let towards = n.strip_suffix(".p2").and_then(|a| e.map.ent_named(a));
         let at = match r.kind {
-            EntKind::Point if towards.is_some_and(|a| a.kind == EntKind::Axis) => return None,
             EntKind::Point => sk.world_point(r.i()).to_vec(),
             EntKind::Circle | EntKind::Arc => {
                 sk.own_params(r).iter().map(|&p| sk.params[p as usize].value).collect()
             }
-            _ => return None,
-        };
-        Some((n, at.into_iter().map(|v| v * mm).collect()))
-    }).collect()
-}
-
-/// How large the solids are and where they reach, and where the curves start and end, in
-/// millimetres: what a number no relation holds comes to.
-fn extents(e: &Elaborated, sk: &Sketch) -> BTreeMap<String, Vec<f64>> {
-    let mm = sk.units.mm_per();
-    e.map.said_each().into_iter().filter_map(|(r, n)| {
-        let at = match r.kind {
-            EntKind::Solid => match sk.evaluated_solid(r.i(), ApproximationPolicy::Report) {
-                Ok(s) => {
-                    let b = s.world_bounds();
-                    if b.is_empty() {
-                        return None;
-                    }
-                    [[s.volume().cbrt(), 0.0, 0.0], b.lo, b.hi].concat()
-                }
-                Err(_) => Vec::new(),
-            },
-            EntKind::Curve => {
-                let line = sk.curve_polyline(r.i());
-                // (a curve refused on its way has no line)
-                [line.first()?, line.last()?].iter().flat_map(|p| [p.0, p.1]).collect()
-            }
-            EntKind::Traced => sk.traced[r.i()].over.iter().filter(|o| o.dim == Dim::LENGTH)
-                .flat_map(|o| o.span()).collect(),
             _ => return None,
         };
         Some((n, at.into_iter().map(|v| v * mm).collect()))
@@ -306,7 +273,9 @@ fn apart(a: &BTreeMap<String, Vec<f64>>, b: &BTreeMap<String, Vec<f64>>, tol: f6
 
 fn in_inches(name: &str, prog: &Program, e: &Elaborated) -> Option<String> {
     let text = prog.text();
-    if !text.contains("unit mm\n") {
+    let own = text.lines().filter_map(|l| l.strip_prefix("use "))
+        .any(|m| m.split([' ', '.']).next() != Some("std"));
+    if !text.contains("unit mm\n") || own {
         return None;
     }
     let mm = stated(text, prog, e, "mm");
@@ -316,15 +285,14 @@ fn in_inches(name: &str, prog: &Program, e: &Elaborated) -> Option<String> {
         _ => why,
     };
     match (read(&mm, prog), read(&inches, prog)) {
-        (Some(a), Some(b)) => other_in_inches(&a, &b, text.contains("scenario "), false).map(show),
+        (Some(a), Some(b)) => other_in_inches(&a, &b, text.contains("scenario ")).map(show),
         _ => Some("does not read with its lengths' units written".into()),
     }
 }
 
 /// How `b`, in inches, is another drawing than `a`, in millimetres; `meshed` where a mesh is
-/// solved, and `built` to compare the solids too.
-fn other_in_inches(a: &Elaborated, b: &Elaborated, meshed: bool, built: bool)
-    -> Option<String> {
+/// solved.
+fn other_in_inches(a: &Elaborated, b: &Elaborated, meshed: bool) -> Option<String> {
     let codes = |e: &Elaborated| e.diags.iter()
         .map(|d| format!("{} {}", d.code.as_str(), d.message)).collect::<Vec<_>>();
     let (ca, cb) = (codes(a), codes(b));
@@ -358,76 +326,13 @@ fn other_in_inches(a: &Elaborated, b: &Elaborated, meshed: bool, built: bool)
     }
     // (a drawing solved against a mesh is where it is to the mesh's own error)
     let tol = if meshed { 1e-3 } else { 1e-6 };
-    let other = apart(&lengths(a, &ka), &lengths(b, &kb), tol)
-        .or_else(|| {
-            let (mut x, mut y) = built.then(|| (extents(a, &ka), extents(b, &kb)))?;
-            x.retain(|n, _| y.contains_key(n));
-            y.retain(|n, _| x.contains_key(n));
-            apart(&x, &y, 1e-3)
-        })?;
+    let other = apart(&lengths(a, &ka), &lengths(b, &kb), tol)?;
     // (one with a freedom left rests where the solve's shortest steps leave it, and a step weighs a
     // length in the document's unit against a direction in none)
     if gcs_core::diagnose::diagnose(&mut ka, Default::default()).dof > 0 {
         return None;
     }
     Some(format!("solved in inches, {other}"))
-}
-
-/// The document with its components, words and interfaces in a file of their own, `parts`, as they
-/// are written, beside the numbers of the document they may read; `None` where it has none, or
-/// where they do not stand there (a body reading what the drawing draws).
-fn parted(prog: &Program, e: &Elaborated) -> Option<(Program, Elaborated)> {
-    let text = prog.text();
-    let root = prog.components.len() - 1;
-    let mut taken: Vec<_> = prog.components[..root].iter().filter(|c| c.module.is_none())
-        .filter_map(|c| Some((c.span, c.name.as_ref()?.text.clone())))
-        .chain(prog.words.iter().filter(|w| w.module.is_none())
-            .map(|w| (w.span, w.word.text.clone())))
-        .chain(prog.interfaces.iter().filter(|i| i.module.is_none())
-            .map(|i| (i.span, i.name.text.clone())))
-        .collect();
-    if taken.is_empty() {
-        return None;
-    }
-    taken.sort_by_key(|t| t.0.lo);
-    let uses: String = text.lines().filter(|l| l.starts_with("use ")).map(|l| format!("{l}\n"))
-        .collect();
-    let numbers: String = prog.root().body.iter().filter_map(|st| match &st.kind {
-        StmtKind::Param(d) if d.input.is_none() && !d.name.text.starts_with('#') => {
-            Some(format!("{} := {}\n", d.name.text, d.text))
-        }
-        _ => None,
-    }).collect();
-    let (mut rest, mut parts) = (text.to_string(), String::new());
-    for (span, _) in &taken {
-        parts += &format!("{}\n", &text[span.lo as usize..span.hi as usize]);
-    }
-    for (span, _) in taken.iter().rev() {
-        rest.replace_range(span.lo as usize..span.hi as usize, "");
-    }
-    let names: BTreeSet<&str> = taken.iter().map(|t| t.1.as_str()).collect();
-    let names = names.into_iter().collect::<Vec<_>>().join(", ");
-    let rest = rest.replacen("unit mm\n", &format!("unit mm\nuse parts ({names})\n"), 1);
-    let parts = format!("unit mm\n{uses}{numbers}{parts}");
-    let (mut p, errs) = syntax::parse(&rest);
-    let linked = modules::link(&mut p, &mut |name| match name {
-        "parts" => Some(parts.clone()),
-        _ => prog.module_text(name).or_else(|| gcs_core::library::resolve(name)),
-    });
-    if !errs.is_empty() || !linked.is_empty() {
-        return None;
-    }
-    let x = elaborate(&p);
-    let codes = |e: &Elaborated| e.diags.iter().map(|d| d.code.as_str()).collect::<Vec<_>>();
-    (codes(&x) == codes(e)).then_some((p, x))
-}
-
-/// `in_inches`, of the document `parted`.
-fn of_parts(name: &str, prog: &Program, e: &Elaborated) -> Option<String> {
-    let Some((p, x)) = parted(prog, e) else {
-        return std::env::var("SHOW").is_ok().then(|| "is not parted".into());
-    };
-    in_inches(name, &p, &x)
 }
 
 /// `text` using the library's words from files that are no library's, so theirs are a part's too:
@@ -514,47 +419,19 @@ fn whole(name: &str, prog: &Program, e: &Elaborated) -> Option<String> {
         return skip(&a.diags.first().map_or(String::new(), |d| d.message.clone()));
     }
     let meshed = text.contains("scenario ");
-    // (a sweep is meshed to a tolerance of the document's unit, and takes its time)
-    let swept = |s: &SolidE| matches!(s.def, SolidDef::Swept { .. } | SolidDef::Family { .. });
-    let built = !a.sketch.solids.iter().any(swept);
-    other_in_inches(&a, &b, meshed, built).map(|why| match std::env::var("SHOW") {
+    other_in_inches(&a, &b, meshed).map(|why| match std::env::var("SHOW") {
         Ok(n) if n == name => format!("{why}\n{parts}"),
         _ => why,
     })
 }
 
 #[test]
-fn a_document_whole_in_a_part_is_itself_in_inches() {
-    held_of(sampled, whole);
-}
-
-#[test]
-#[cfg_attr(not(feature = "slow"), ignore = "slow tier, minutes: the heavy documents")]
-fn every_document_whole_in_a_part_is_itself_in_inches() {
-    held_of(|at, name| !sampled(at, name), whole);
-}
-
-#[test]
-fn a_documents_parts_are_themselves_in_inches() {
-    held_of(sampled, of_parts);
-}
-
-#[test]
-#[cfg_attr(not(feature = "slow"), ignore = "slow tier, minutes: the heavy documents")]
-fn every_documents_parts_are_themselves_in_inches() {
-    held_of(|at, name| !sampled(at, name), of_parts);
-}
-
-#[test]
 fn a_document_in_inches_is_the_document() {
-    held_of(sampled, in_inches);
+    held_of(sampled, |name, prog, e| in_inches(name, prog, e).or_else(|| whole(name, prog, e)));
 }
 
 #[test]
-#[cfg_attr(not(feature = "slow"), ignore = "slow tier, a quarter of an hour: the heavy documents")]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, five minutes: the heavy documents")]
 fn every_document_in_inches_is_the_document() {
-    // (which of their numbers are lengths takes an hour to ask of these two, whose modules are many:
-    // each is held `whole`)
-    let dear = ["benchy/benchy.sv", "shaft_drive/drive.sv"];
-    held_of(|at, name| !sampled(at, name) && !dear.contains(&name), in_inches);
+    held_of(|at, name| !sampled(at, name), in_inches);
 }

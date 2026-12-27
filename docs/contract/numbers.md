@@ -103,7 +103,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   of a file in another unit, naming it and its line.  A text kept past the elaborator, where
   nothing knows a file, is said whole by `expr::explicit` (`own_units::kept`), `(2 * r) * 1mm`.
   A number a word's use gives is the use's file's wherever the word's body is (`Aff::given`).
-  `tests/part_units.rs` holds each of these, and `tests/unit_law.rs` the library's documents: one put
+  `tests/part_units.rs` holds each of these, and `tests/unit_law.rs` a quarter of the library: one put
   whole in a part's file in millimetres, every slot it fills with a bare number a part's, is the
   same drawing used from one in inches.
   **A number is checked wherever it is stated**: a set's body bounds its point and is no row, and
