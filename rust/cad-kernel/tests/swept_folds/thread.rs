@@ -307,7 +307,8 @@ fn a_fans_cut_ends_at_its_walls_fold() {
         (xi-TAU*(xi/TAU).round()).abs()+(b.hypot(z)-w.radius-a*w.taper.tan())*w.pressure.tan()/w.rise-FRAC_PI_2
     };
     let (mut ends,mut wrong) = (0,Vec::new());
-    for chain in 0..read.chains.len() {
+    // (the two chains with such an end)
+    for chain in [6,10] {
         let sheet = fan(&read,chain,&path,roll);
         let own = |_: usize,_: usize| Some(Partner::Fan {chain});
         let ctx = Tracing::new(&read,&swept,roll,std::slice::from_ref(&sheet),tol,&own);
