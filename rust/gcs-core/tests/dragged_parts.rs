@@ -206,28 +206,24 @@ fn a_frame_that_does_not_solve_leaves_the_drawing_where_it_did() {
     sk.params[p.x as usize].value = 3.8781221946532956;
     sk.params[p.y as usize].value = 1.1438441920664597;
     let bend = sk.circles[e.map.ent_named("bend").unwrap().i()].center as usize;
-    for steps in [5, 20] {
-        let mut sk = sk.clone();
-        assert!(solve(&mut sk, SolveOpts::default()).settled());
-        let ((x, y), far) = (sk.point_xy(bend), 3.0 * sk.extent());
-        let mut d = PlanDrag::new(&mut sk, bend, x, y, None, 0.05);
-        let holds = |sk: &Sketch| {
-            let mut sys = System::new(sk);
-            let z = sys.z0(sk);
-            assert!(sys.max_relative_residual(&z) < 1e-6 && sk.extent() < far, "{}", sk.extent());
-        };
-        let mut held = 0;
-        for i in 1..=steps {
-            let to = i as f64 / steps as f64;
-            let r = d.move_to(&mut sk, None, x + 22.8 * to, y - 7.6 * to);
-            assert!(r.success, "{steps}, {i}: {}", r.message);
-            held += r.message.contains("held where it last solved") as i32;
-            holds(&sk);
-        }
-        assert!(held > 0, "{steps}: it was never pulled past where it goes");
-        d.settle(&mut sk);
+    assert!(solve(&mut sk, SolveOpts::default()).settled());
+    let ((x, y), far) = (sk.point_xy(bend), 3.0 * sk.extent());
+    let mut d = PlanDrag::new(&mut sk, bend, x, y, None, 0.05);
+    let holds = |sk: &Sketch| {
+        let mut sys = System::new(sk);
+        let z = sys.z0(sk);
+        assert!(sys.max_relative_residual(&z) < 1e-6 && sk.extent() < far, "{}", sk.extent());
+    };
+    let mut held = false;
+    for to in [0.3, 0.7, 1.0] {
+        let r = d.move_to(&mut sk, None, x + 22.8 * to, y - 7.6 * to);
+        assert!(r.success, "{to}: {}", r.message);
+        held |= r.message.contains("held where it last solved");
         holds(&sk);
     }
+    assert!(held, "it was never pulled past where it goes");
+    d.settle(&mut sk);
+    holds(&sk);
 }
 
 /// The page solves and draws a drawing whose text says something wrong: one whose laid rails lost

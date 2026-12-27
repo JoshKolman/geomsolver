@@ -907,8 +907,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   changes, till the new answer comes.  A warning of the solved drawing belongs in
   `program.rs`'s `warnings`, which both front ends read.  Gate: `solved-warnings.test.ts`.
 - **A drag whose moves are slow is made in a worker** (`app/drags-behind.ts`, #1761;
-  `app/drag-work.ts` its other half): a move, its curves traced again with it, holds the page for no
-  more than `HOLD_S`, 50 ms.  A drawing any of whose moves took longer has its drags made there; till
+  `app/drag-work.ts` its other half): a move, its curves traced again with it, is to hold the page for no
+  more than `HOLD_S`, 50 ms, and only the first slow one of a drawing that opened quickly does.  A
+  drawing any of whose moves took longer has its drags made there; till
   one has moved, what the drawing took to read and solve says which it is, and the slowest move of a
   drag says it from then on, either way.  The worker reads such a drawing ahead of the press
   (`readBehind`) and takes hold of the same thing at the page's own pose, branches and meshes, so
