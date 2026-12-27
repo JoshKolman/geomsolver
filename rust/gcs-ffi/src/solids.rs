@@ -600,7 +600,7 @@ pub unsafe extern "C" fn gcs_solid_stl(h: *mut Sketch, idx: i32, unit: f64) -> *
             set_error(message);
             return std::ptr::null_mut();
         }
-        match s.evaluated_solid(i, gcs_core::solid::ApproximationPolicy::from_unit(unit)).and_then(|s| s.stl()) {
+        match s.evaluated_for_file(i, gcs_core::solid::ApproximationPolicy::from_unit(unit)).and_then(|s| s.stl()) {
             Ok(bytes) => out_bytes(bytes),
             Err(message) => { set_error(message); std::ptr::null_mut() }
         }

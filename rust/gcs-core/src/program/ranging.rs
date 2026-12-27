@@ -77,15 +77,35 @@ pub(super) fn member(cx: &mut Elab<'_>, r: &Relation, st: &Statement) -> bool {
     true
 }
 
+/// The point bound along a curve that `e` is, where it is one: read in another plane, it is a twin
+/// of it (§6.7).
+fn bound_at(cx: &Elab<'_>, e: EntRef) -> Option<usize> {
+    if e.kind != EntKind::Point || cx.ranging.is_empty() {
+        return None;
+    }
+    cx.sk.twin_group(e.i()).into_iter().find(|p| cx.ranging.contains_key(p))
+}
+
+/// Whether a relation over `args` reads a point bound along a curve.
+pub(super) fn reads(cx: &Elab<'_>, args: &[crate::constraints::Arg]) -> bool {
+    args.iter().any(|a| match a {
+        crate::constraints::Arg::Ent(e) => bound_at(cx, *e).is_some(),
+        _ => false,
+    })
+}
+
 /// `c`, where it reads a point bound along a curve, made a bound along it; or why it is none.
 pub(super) fn range(cx: &Elab<'_>, c: &mut Constraint) -> Result<(), String> {
     if cx.ranging.is_empty() {
         return Ok(());
     }
-    // read in another plane, it is a twin of the point bound (§6.7)
-    let found = c.entities().into_iter().filter(|e| e.kind == EntKind::Point)
-        .find_map(|e| cx.sk.twin_group(e.i()).into_iter().find(|p| cx.ranging.contains_key(p)));
+    let found = c.entities().into_iter().find_map(|e| bound_at(cx, e));
     let Some(q) = found else { return Ok(()) };
+    if c.witness.is_some() {
+        return Err("what holds of a curve's points is claimed by itself, `claim every q in path: q \
+            distance(<= 2mm) l`, and not in a `claim { … }` block, which draws what it asks of"
+            .into());
+    }
     if c.bound.is_none() {
         return Err("what holds of a curve's points is a bound, which gives a distance or an angle \
             room — `distance(<= 2mm)`, `distance(>= 2mm)`, `distance(in: (1mm, 2mm))`: an equation \

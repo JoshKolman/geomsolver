@@ -1476,6 +1476,23 @@ impl System {
         gmax <= STATIONARY_TOL * jmax * rmax
     }
 
+    /// The residuals at `z`, a soft row's as none.
+    pub(crate) fn hard_residuals(&mut self, z: &[f64]) -> Vec<f64> {
+        let mut r = self.residuals(z);
+        for (v, _) in r.iter_mut().zip(&self.hard).filter(|(_, hard)| !**hard) {
+            *v = 0.0;
+        }
+        r
+    }
+
+    /// `J(z)ᵀ r`, the residuals as given.
+    pub(crate) fn pulled(&mut self, z: &[f64], r: &[f64]) -> Vec<f64> {
+        self.compute_csr(z);
+        let mut out = vec![0.0; self.n_free];
+        self.jt_mul_sparse(r, &mut out);
+        out
+    }
+
     /// max |residual| / (that row's units) over the hard rows — dimensionless, so one threshold
     /// judges every kernel.  This is what "solved" means.  A row's units are its kernel's power
     /// of its *own* size (`row_size`, #492), not of the drawing's extent, which one far-out
@@ -1490,12 +1507,6 @@ impl System {
     /// of the row's own size instead (`row_size`): what "solved" judges.  NaN stays NaN.
     pub fn judged(&self, row: usize, r: f64) -> f64 {
         r.abs() * self.judged[row]
-    }
-
-    /// How many numbers one evaluation reads, its rows' unknowns and constants: what it costs, a
-    /// row on a traced curve reading the whole of its mechanism.
-    pub fn reads(&self) -> usize {
-        self.blocks.iter().map(|b| b.gidx.len() + b.consts.len()).sum()
     }
 
     /// max |residual| per constraint, in block order (`self.cids`), each in its own units.
