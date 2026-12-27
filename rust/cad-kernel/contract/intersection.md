@@ -147,6 +147,10 @@ sheet's offset turns its curvature at once at every simple knot. The Benchy's we
 cut by its deck, was left 9.3e-7 off at such a knot, over ten of its body's tolerances, and the
 edge said nothing of it. An affine image's seams are its preimage's.
 
+A trace that crosses more such lines than it has steps is not cut at them: the surface is knotted
+finer than the trace is read, and no stretch lies between two lines for a piece to follow. (A round's
+canal on a sheet run on past its seam, 540 lines, crossed 150 of them a step: it was cut without end.)
+
 ## A near-contact the unseen search cannot resolve off either face is clear, not refused
 
 **Gate:** in the solver's suite `countersink::a_face_is_clear_only_off_it_and_away_from_its_edges`,

@@ -4955,25 +4955,38 @@ fn fitted(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<Curve>
 }
 
 /// `t` fitted between its crossings of its surfaces' curvature seams (`fitted`), and how many gaps
-/// of the pieces are off the surfaces; none where it crosses none, or a piece has no fit.
+/// of the pieces are off the surfaces; none where it crosses none, or more than it has steps, or a
+/// piece has no fit.
 fn pieces_between_seams(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<(Curve,usize)> {
-    let lines: Vec<(&Surface,usize,f64)> = [&t.a,&t.b].into_iter()
-        .flat_map(|s| (0..2).flat_map(move |k| s.curvature_seams(k).into_iter().map(move |x| (s,k,x)))).collect();
+    let lines: Vec<(&Surface,Vec<(usize,f64)>)> = [&t.a,&t.b].into_iter()
+        .map(|s| (s,(0..2).flat_map(|k| s.curvature_seams(k).into_iter().map(move |x| (k,x))).collect::<Vec<_>>()))
+        .filter(|(_,l)| !l.is_empty()).collect();
     if lines.is_empty() { return None }
     let last = t.pts.len()-1;
-    let sides = |p: V| -> Vec<bool> { lines.iter().map(|&(s,k,x)| s.inverse(p)[k] > x).collect() };
+    // (one foot a surface, whatever its lines: a fitted sheet's offset has one at every knot)
+    let sides = |p: V| -> Vec<bool> {
+        lines.iter().flat_map(|(s,l)| { let uv = s.inverse(p); l.iter().map(move |&(k,x)| uv[k] > x) }).collect()
+    };
+    let one = |p: V,mut j: usize| -> bool {
+        let mut of = lines.iter();
+        let (s,(k,x)) = loop { let (s,l) = of.next().expect("a line of these"); if j < l.len() { break (s,l[j]) } j -= l.len(); };
+        s.inverse(p)[k] > x
+    };
     let at = |x: f64| t.at(t.parameter_at_index(x));
     // where the trace crosses each, by the index of its points, halved to a point of its own
     let mut cuts: Vec<f64> = Vec::new();
-    let mut before = sides(t.pts[0]);
-    for i in 1..=last {
-        let after = sides(t.pts[i]);
-        for j in (0..lines.len()).filter(|&j| before[j] != after[j]) {
-            let (mut a,mut b) = ((i-1) as f64,i as f64);
-            while b-a > part::PARAM_SLACK { let m = 0.5*(a+b); if sides(at(m))[j] == before[j] { a = m } else { b = m } }
-            cuts.push(0.5*(a+b));
-        }
-        before = after;
+    let on: Vec<Vec<bool>> = t.pts.iter().map(|&p| sides(p)).collect();
+    let crossed: Vec<(usize,usize)> = (1..=last).flat_map(|i| {
+        let (before,after) = (&on[i-1],&on[i]);
+        (0..before.len()).filter(|&j| before[j] != after[j]).map(move |j| (i,j))
+    }).collect();
+    // (more of them than steps: the surface is knotted finer than the trace is read, and has no
+    // stretch between two for a piece to follow)
+    if crossed.len() > last { return None }
+    for (i,j) in crossed {
+        let (mut a,mut b) = ((i-1) as f64,i as f64);
+        while b-a > part::PARAM_SLACK { let m = 0.5*(a+b); if one(at(m),j) == on[i-1][j] { a = m } else { b = m } }
+        cuts.push(0.5*(a+b));
     }
     // (one within an eighth of a step of an end, or of another, is there: `fitted_smooth`'s finest gap)
     cuts.sort_by(f64::total_cmp);
