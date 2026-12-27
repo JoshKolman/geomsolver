@@ -1187,7 +1187,12 @@ placement carries inside the blank; CLI test readers zero the offset.
   `cli::a_picture_leaves_out_a_round_that_cannot_exist`,
   `cli::a_picture_of_a_part_whose_round_is_refused_is_the_part_without_it`): the field of one may
   take minutes or never close.  Where the rest does not build either it is its field's, as a glTF
-  or a faceted STL of it always is.
+  or a faceted STL of one not finished always is.  **Of a solid whose round cannot exist neither
+  file is written** (#1731, `Sketch::evaluated_for_file`): the glTF or the faceted STL ends at once
+  with the reason, the run failed, its field never meshed.  What the field would draw is no shape
+  there is, and nothing in the file, of the field or of the part without the round, says that it is
+  not the part (`refused_look::a_part_whose_round_cannot_exist_is_written_to_no_file`,
+  `cli::a_picture_of_a_solid_not_built_says_so`).
   `--where` says it too,
   before the measures (#996: a casting's measures waited minutes on a stand-in said nowhere), and
   where the stand-in could not be made says why rather than that the name measures nothing; and
