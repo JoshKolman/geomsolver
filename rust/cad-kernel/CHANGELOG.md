@@ -145,11 +145,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   lay between the two: at most a sliver as wide as the file left the looser
   edge off its faces, along the edge (0.002 of 2 mm³ at 0.01 mm off, 0.044 at
   0.2 mm). They are two now.
-- Where a file's loose edges come together, a cut is walked round their corner
-  in order, and a side ending short of the point its face narrows to is joined
-  to its own end of it.
-- A loose edge says a gap `Brep::check` never reads past: measured from other
-  seeds, it was refused by 7e-12 of 5.4e-3 on a body a Boolean built right.
 - A tool carried a hair off a wall is proven clear of it along its whole path
   at once, however long and near the wall is.
 - A body whose edges a file left off their faces is cut across them: the
@@ -261,6 +256,63 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A sector leaned across the line its blank's own wall starts at is patterned: its sides met that line
   at two heights, and it was refused ("a vertex of the far side is … from every near one turned"). A
   wall so parted inside a sector is one face of the whole, not a piece to each copy.
+- A point on the offset of a B-spline sheet is read there where another part of
+  the sheet is nearer it: its foot was found from the sheet's nearest, whose
+  own offset the point is off, for 395 of 960 points by crumpled sheets.
+- A face of an ellipse swept along a line, or of a spline or an ellipse
+  turned about an axis, is moved along its normal, whole or cut aslant:
+  thickened, grown, shrunk and shelled, where all but a whole elliptic
+  cylinder was refused.
+- A cutter of revolutions with a hole or a groove beside its axis is
+  sectioned whole by each half-plane (`Sectioned::of_boundary`): the
+  hole's wall was read where the half-plane comes out of it and not
+  where it goes in, and a cutter solid at its axis was left open along
+  it. One face left alone was a panic, "index out of bounds"; a section
+  that does not close is now refused by name.
+  `region::Chart` has a new field, `near`: the side of its line it reads.
+- A contact of a swept cutter that the cutter itself removes at another
+  instant is passed over, where it was taken for a patch of the envelope
+  needing a sheet: a ring with a hole bored through it, rolled past a
+  post, is cut.
+- An upright mill's smooth toolpath that comes back over itself is cut: an
+  arc whose end stands over its start (radius 4 by 270° under a mill of
+  radius 3), a path crossing its own way in, a loop run on past where it
+  began. They were refused as `Wrong`, or left to a slower road that ran out
+  of its budget, though the same moves cut one at a time.
+- It is built over more of its rolls: where a wall's fold crosses its rail
+  the two and the cut that leaves there have one corner, where each was
+  solved by itself and they stood up to 1e-5 apart. 2.5 and 3.5 radians, and
+  2 to 6, were refused.
+- A pattern's sector is meshed as any solid is where a facet beside one of its
+  edges faces against its surface, or an edge's chord sags across a face: the
+  chord is halved, on both the sector's sides where it is on one. It was left
+  as first sampled, and `Mesh::turned` counted the facets, once a copy.
+- A swept cut's sheet held to a tolerance is refined past the fourth time while
+  each round at least halves the contacts it misses: one a contact and 0.13 µm
+  from its bar was refused.
+- A swept cut's sheet whose own edge dips into the blank is laid wider whether
+  or not a contact is found past the dip. It was left as a slit in the blank,
+  and the next sheet refused for two faces coinciding along an edge.
+- A swept cut's sheet whose margin leaps to another contact right beside the
+  blank is laid with its rows leaned clear of the leap, as one whose rows a
+  leap stops in the blank is: the fit ran through the leap and was refused as
+  folded.
+- An edge closing round a loop is rounded where the ball passes on and off a
+  round that closes on itself (a plate's rim beside the filled foot of a post
+  standing on it): it was refused as running into a sharp edge. A ball rolled
+  on a sheet that closes on itself reads it round itself, where it read it run
+  on along its tangents from the line it is joined along.
+- A lowered round or chamfer whose rolled pieces do not join its others says
+  which it is, by its radius and where it stands, and that it is not built yet,
+  before "two pieces joined at a section share no face there".
+- A face family whose last section is its first is a ring with no caps. Its
+  caps were built lying on each other, a cut of no thickness through the
+  solid. One whose section comes back turned is refused, saying so.
+- Where a file's loose edges come together, a cut is walked round their corner
+  in order, and a side ending short of the point its face narrows to is joined
+  to its own end of it.
+- A loose edge says a gap `Brep::check` never reads past: measured from other
+  seeds, it was refused by 7e-12 of 5.4e-3 on a body a Boolean built right.
 
 ## [0.44.0] - 2026-12-26
 
