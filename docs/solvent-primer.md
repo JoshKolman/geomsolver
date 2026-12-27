@@ -3286,7 +3286,8 @@ one.far_corner distance(25mm, along: one.out) p2                // the right one
   kept`); and a flange that passes through the part, even on the way (`volume(…) clash`). The edges a
   bend runs between are straight. The bend's own numbers are claimed first: `angle` past 0° and up to
   180°, `r` not negative, `down` 0 or 1, and `k` from 0 to 1.
-- **Not built yet:** a hole through a bend, and a hem closed flat, `r: 0mm` (E080).
+- **A hem closed flat** is `angle: 180deg, r: 0mm`.
+- **Not built yet:** a hole through a bend.
 
 **Ribs pressed into the sheet** (0.389) stiffen it. The sheet keeps its thickness, so there is no exact
 flat pattern: with `bent: 0` the rib adds nothing, and its line or point shows where it goes.
