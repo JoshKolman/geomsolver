@@ -604,7 +604,7 @@ pub(crate) fn field_only_reasons(sk: &Sketch, operands: &std::collections::BTree
         }
     };
     let (shells, under) = shells_among(sk, operands);
-    // a sweep of a sweep before the sweep it is of, which is the lesser half of why
+    // a sweep of a body with a sweep in it before the sweep it is of, which is the lesser half of why
     let (twice, once): (Vec<usize>, Vec<usize>) = operands.iter().filter(|i| !under.contains(i))
         .partition(|&&i| matches!(sk.solids[i].def, SolidDef::Swept { .. }) && cad::swept_twice(sk, i).is_some());
     let mut out: Vec<lowering::Refusal> = twice.into_iter().chain(once).filter_map(why).collect();

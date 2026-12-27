@@ -4220,8 +4220,9 @@ reach := solid({ p | some t in (0deg, 90deg): p in turned at(under: shoulder) t 
 `solventc --where reach` reads its volume and size off a mesh of its field, and says so, and that a
 pass of the tool too brief for the outer roll's search to meet is not ruled out; a guard is
 held clear of it with `claim guard clear(5mm) reach`. Three sweeps deep at most. It is slow, a minute
-or two for this one where `turned` alone is a second. No exact build is made of it, so the workspace
-draws neither it nor a body it cuts, and a STEP file of either is refused by name.
+or two for this one where `turned` alone is a second. Its exact build is a second's work, so the
+workspace draws it, and a body it cuts, and a STEP file holds them. A sweep of a *body* with a sweep
+among its terms has no exact build: neither is drawn there, and a STEP file is refused by name.
 
 **Envelopes in the plane are curves the solve sees.** Over a tool of the sheet (a point, line,
 circle, arc, spline, formula or traced curve) and a planar motion, `flank := envelope(rack_flank over t in (-25deg,

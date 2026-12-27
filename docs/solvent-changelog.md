@@ -21,6 +21,11 @@ E103, saying to write the law inside `Station` or to name the station, `st := St
 sweep `st.sec`, which built what was meant and still does. A traced call that reads the number it
 runs, where the document has another of the name, is refused alike.
 
+**[0.390] A sweep of a sweep is built exactly** (#1548), where the kernel builds each of the two: the
+tool of the outer is the solid the inner is built as. So the workspace draws it and a body it cuts,
+its volume and size are the solid's, and a STEP file holds it. It was read from its field alone, and a
+STEP file of it was refused. A sweep of a body with a sweep among its terms still is.
+
 **[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
 punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or
 with `down: 1` down, and `std.sheet.Gusset(one.body, one, at: p, depth: 8mm, width: 8mm, punch: 1mm,
