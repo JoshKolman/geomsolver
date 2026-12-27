@@ -31,6 +31,7 @@ use crate::system::{System, DENSE_MAX, RANK_TOL};
 use crate::units::Dim;
 
 mod band;
+mod core;
 
 /// How many steps are taken toward a least.
 const STEPS: usize = 200;
@@ -301,13 +302,15 @@ fn pressed(sk: &Sketch, held: &[Held], inside: Option<(usize, f64)>) -> Sketch {
 }
 
 /// The solve a step ends with: from where it stands, and no farther afield.
+/// One that settles is met in a few iterations; one that does not went too far, and is halved, so it
+/// is not gone on with: where a row is a search over a surface, each iteration is half a second.
 const BACK: SolveOpts = SolveOpts {
     method: crate::newton::Method::DogLeg,
     tol: 1e-14,
     acceptance_tol: 1e-9,
     max_nfev: 0,
     writeback: true,
-    max_iter: 60,
+    max_iter: 20,
     dense: None,
     rehome: true,
     retry: false,
@@ -379,8 +382,18 @@ pub fn value(sk: &Sketch, cid: u32) -> Option<(f64, Dim)> {
 
 /// `L` lowered from where `sk` stands to its least, the drawing left there; every other statement
 /// in `sk.leasts` held by its rows.  Of the bounds broken there, `late` names those `L` may fall
-/// before it meets: each is a bound like any other from where it first holds.
-fn lower(sk: &mut Sketch, cid: u32, mut late: Vec<usize>) -> Settled {
+/// before it meets: each is a bound like any other from where it first holds.  Read over what its
+/// bounds depend on (`core`), and where that does not answer over everything, `all` allowing.
+fn lower(sk: &mut Sketch, cid: u32, late: Vec<usize>, all: bool) -> Settled {
+    match core::lower(sk, cid, &late) {
+        Some(s) => s,
+        None if all => lower_all(sk, cid, late),
+        None => Settled::none(cid, Verdict::Lost, sk),
+    }
+}
+
+/// `lower`, every unknown fastened to `L` read at each step.
+fn lower_all(sk: &mut Sketch, cid: u32, mut late: Vec<usize>) -> Settled {
     sk.leasts.retain(|s| s.cid != cid);
     let Some((p, dim)) = named(sk, cid) else {
         return Settled::none(cid, Verdict::Unmoved, sk);
@@ -771,16 +784,17 @@ pub(crate) fn lowers(sk: &Sketch) -> bool {
 /// lowered with those before it held by their rows, and every one asked again once all are.  Where
 /// one is not met the drawing is left as it was.  Whether all are met.
 pub fn settle(sk: &mut Sketch) -> bool {
-    settle_past(sk, Vec::new())
+    settle_past(sk, Vec::new(), true)
 }
 
-/// `settle`, from where the drawing breaks the bounds `late` (`lower`).
-fn settle_past(sk: &mut Sketch, late: Vec<usize>) -> bool {
+/// `settle`, from where the drawing breaks the bounds `late`, and over everything only where `all`
+/// (`lower`).
+fn settle_past(sk: &mut Sketch, late: Vec<usize>, all: bool) -> bool {
     let ids = stated(sk);
     let was = sk.get_x();
     sk.leasts.clear();
     for &id in &ids {
-        let s = lower(sk, id, late.clone());
+        let s = lower(sk, id, late.clone(), all);
         let met = s.verdict.met();
         sk.leasts.push(s);
         if !met {
@@ -795,7 +809,7 @@ fn settle_past(sk: &mut Sketch, late: Vec<usize>) -> bool {
             alone.leasts.clear();
             let here = alone.get_x();
             let l = named(&alone, id).map(|n| alone.params[n.0 as usize].value);
-            lower(&mut alone, id, Vec::new());
+            lower(&mut alone, id, Vec::new(), all);
             let to = named(&alone, id).map(|n| alone.params[n.0 as usize].value);
             let off = l.zip(to).map_or(0.0, |(a, b)| (a - b).abs());
             // held along a curve it is least to within what a bound is held to
@@ -820,8 +834,9 @@ fn settle_past(sk: &mut Sketch, late: Vec<usize>) -> bool {
 /// has nothing to hold it to its hint while they are solved, and may be carried to where the drawing
 /// breaks its bounds.  Each declared unknown the rows can do without (`spare`) is held at its hint,
 /// the rows solved from the pose `drawn`, the unknowns let go, and each least lowered from there.
-/// Not tried where the part of the drawing its bounds read has more than `DENSE_BACK` unknowns: each
-/// step reads that part densely (`Local::read`), and a drawing that fails would be long in saying so.
+/// Not tried where what its bounds depend on has more than `DENSE_BACK` unknowns, and not over the
+/// whole of what they are fastened to where that has: each step reads it densely (`Local::read`), and
+/// a drawing that fails would be long in saying so.
 /// What the rows' solve came to where all are met with every bound and orientation kept; `None`,
 /// the drawing as it was, where not.
 pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
@@ -831,7 +846,8 @@ pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
     from.set_x(drawn);
     crate::expr::sync_free(&mut from);
     let held = spare(&from);
-    if held.is_empty() || widest(&from) > DENSE_BACK {
+    let (core, whole) = core::widest(&from);
+    if held.is_empty() || core > DENSE_BACK {
         return None;
     }
     for &p in &held {
@@ -853,30 +869,12 @@ pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
     }
     raise(&mut from);
     let late = (0..from.constraints.len()).filter(|&c| breaks(&from, c)).collect();
-    let met = settle_past(&mut from, late);
+    let met = settle_past(&mut from, late, whole <= DENSE_BACK);
     if !(met && crate::solve::bounds_hold(&from) && orientations_hold(&from)) {
         return None;
     }
     *sk = from;
     Some(crate::solve::SolveResult { success: true, ..res })
-}
-
-/// How many unknowns the widest part of the drawing has that a bound reading a `least`'s number reads.
-fn widest(sk: &Sketch) -> usize {
-    let own: Vec<u32> = stated(sk).into_iter().filter_map(|id| named(sk, id)).map(|n| n.0).collect();
-    let sys = System::new(sk);
-    let (adj, _) = sys.structure();
-    let mut left: std::collections::BTreeSet<usize> = sk.constraints.iter()
-        .filter(|c| c.bound.is_some() && c.free.is_some_and(|f| own.contains(&f.param)))
-        .flat_map(|c| c.params(sk))
-        .filter_map(|p| usize::try_from(sys.col_of[p as usize]).ok()).collect();
-    let mut most = 0;
-    while let Some(at) = left.pop_first() {
-        let (_, cols) = part_of(&adj, sys.n_free, at);
-        cols.iter().for_each(|c| { left.remove(c); });
-        most = most.max(cols.len());
-    }
-    most
 }
 
 /// The declared unknowns of the drawing its rows can do without, in the order they are declared:

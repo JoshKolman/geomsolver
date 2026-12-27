@@ -463,8 +463,16 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   tried once more, each declared unknown its rows can do without (`spare`, by matching) held at its
   hint; they are let go, and `L` is lowered from there.  A bound the hints break stops no step until
   it holds, and is a bound like any other from then; kept only where every bound holds at the end, and
-  never tried where the first solve succeeds, nor where the part of the drawing its bounds read has
-  more than `DENSE_BACK` unknowns (`widest`), which each step would read densely.
+  never tried where the first solve succeeds, nor where what its bounds depend on has more than
+  `DENSE_BACK` unknowns (`core::widest`), which each step would read densely.
+  **`L` is lowered over what its bounds depend on, and what stands on that is solved after, once**
+  (#1783, `least/core.rs`): each row is given an unknown of its own by a matching that leaves the
+  free ones to the bounds reading `L`, and the core is what those reach by the rows their unknowns
+  are the own of.  A row left over has its unknown outside, so it takes no freedom from the core.  A
+  bound the rest breaks joins what the core answers to, and it is lowered again.  The structure is
+  not trusted where the numbers part from it: where the rest is not met, an orientation turns or a
+  bound `L` stands on reads otherwise in the whole, `L` is lowered over everything fastened to it.
+  A drawing with a bound `ranged` or `over` is lowered whole.
   **A step's rows are met whatever the size of what they state** (`back`): the sparse step squares
   them, so a stated hundredth of a millimetre in a drawing of hundreds is closed on by a part at a
   time and is not met; a step's solve that fails is made again by the orthogonal step, up to
