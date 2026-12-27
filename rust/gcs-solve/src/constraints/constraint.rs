@@ -259,7 +259,9 @@ impl Constraint {
                 break;
             }
         }
-        Some(d1)
+        // a magnitude's row in its square holds at the number's negative too, and is found there
+        // from a stated number below nothing
+        Some(if self.reading_range().0 == 0.0 { d1.abs() } else { d1 })
     }
 
     /// A constraint of `kind` over the arguments given, **and the defaults for any the caller

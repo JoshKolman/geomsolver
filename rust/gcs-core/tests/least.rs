@@ -990,8 +990,9 @@ fn a_stated_hundredth_of_a_millimetre_stops_no_step() {
     assert!((of(&sk, "L") - 20.0).abs() < 1e-6, "{}", of(&sk, "L"));
 }
 
-/// `n` points drawn 400 mm out whose distances from one middle all read `s`, hinted 10 mm.
-fn a_ring_far_out(n: usize) -> Sketch {
+/// `n` points drawn 400 mm out whose distances from one middle all read `s`, hinted 10 mm, and the
+/// `least L` two of them come within, or where `all`, each two that follow.
+fn a_ring_far_out(n: usize, all: bool) -> Sketch {
     let mut body = String::from("\
   o := point hint((0, 0))
   fix((0, 0)) o
@@ -1002,21 +1003,85 @@ fn a_ring_far_out(n: usize) -> Sketch {
                          400.0 * turn.cos(), 400.0 * turn.sin(), 0.01 * i as f64);
     }
     body += "  l0 := line(o, p0)\n  length(<= 20mm) l0\n  p1 distance(>= 4) p0\n  \
-             o distance(>= 5) p0\n  p0 distance(<= L) p1";
-    drawn(&doc("param s: Length hint(10mm)", &body).replace("L: Length hint(30)", "L: Length hint(5)"))
+             o distance(>= 5) p0\n";
+    for i in 0..if all { n - 1 } else { 1 } {
+        body += &format!("  p{i} distance(<= L) p{}\n", i + 1);
+    }
+    drawn(&doc("param s: Length hint(10mm)", &body)
+        .replace("L: Length hint(30)", "L: Length hint(5)"))
 }
 
-/// **A drawing too wide to be tried again answers as before** (#904 A2, `DENSE_BACK`): forty points
-/// are brought in from their hints and `L` lowered; three hundred and twenty, more unknowns than a
-/// step may read densely, end where the first solve does, the bound broken and no least found.
+/// **`L` is lowered over what its bounds depend on, however much stands beside it** (#1783): of
+/// three hundred and twenty points only `s` and two say what `L` is, and it is lowered as it is
+/// among forty, every other point brought to where its own row puts it.
+#[test]
+fn what_stands_on_the_part_is_not_read() {
+    for n in [40, 320] {
+        let mut sk = a_ring_far_out(n, false);
+        let r = solve(&mut sk, SolveOpts::default());
+        assert!(r.success, "{n}: {}", r.message);
+        assert!((of(&sk, "L") - 4.0).abs() < 1e-6, "{n}: {}", of(&sk, "L"));
+        for i in 0..n {
+            let ((x, y), (a, b)) = (sk.point_xy(i + 1), sk.point_xy(0));
+            let far = of(&sk, "s") + 0.01 * i as f64;
+            assert!(((x - a).hypot(y - b) - far).abs() < 1e-6, "{n}: point {i}");
+        }
+    }
+}
+
+/// **A bound on what stands on the part is one `L` stops at** (#1783): `r` hangs from `q` and says
+/// nothing of `L`, but may come no nearer `o` than 15, so `q` stops 5 from it and not at the 3 its
+/// own bound allows.
+#[test]
+fn a_bound_on_what_stands_on_the_part_holds() {
+    let body = "\
+  o := point hint((0, 0))
+  fix((0, 0)) o
+  q := point hint((12, 1))
+  o distance(<= L) q
+  o distance(>= 3) q
+  r := point hint((22, 1))
+  q distance(10, along: u) r
+  q distance(0, along: v) r
+  o distance(>= 15) r";
+    let (sk, _) = solved(&doc("", body));
+    assert!((of(&sk, "L") - 5.0).abs() < 1e-6, "{}", of(&sk, "L"));
+    // no nearer than 15 where no `q` puts it: every row is met, and the bound is what is said
+    let mut sk = drawn(&doc("", &body.replace("(>= 3) q", "(>= 3) q\n  o distance(<= 4) q")));
+    let r = solve(&mut sk, SolveOpts::default());
+    assert!(r.status == gcs_core::solve::BOUND_BROKEN && r.max_residual < 1e-9, "{}", r.message);
+    let d = diagnose(&mut sk, Default::default());
+    assert!(d.conflicts.is_none() && d.bounds_violated.len() == 1);
+    assert_eq!(sk.leasts[0].verdict, Verdict::Lost);
+}
+
+/// **A distance is read as no negative number, whatever its bound states** (#1783): `L` far above
+/// what it bounds is lowered in growing steps, and one that takes it past nothing breaks the bound:
+/// 12 mm was read as -12 there, under -8.5, and no least was found.
+#[test]
+fn a_slack_hint_is_not_lowered_past_nothing() {
+    for hint in [13, 30, 300] {
+        let text = doc("", "\
+  o := point hint((0, 0))
+  fix((0, 0)) o
+  q := point hint((12, 1))
+  o distance(<= L) q
+  o distance(>= 3) q
+  r := point hint((22, 1))
+  q distance(10, along: u) r
+  q distance(0, along: v) r").replace("L: Length hint(30)", &format!("L: Length hint({hint})"));
+        let (sk, _) = solved(&text);
+        assert!((of(&sk, "L") - 3.0).abs() < 1e-6, "{hint}: {}", of(&sk, "L"));
+    }
+}
+
+/// **A drawing too wide to be tried again answers as before** (#904 A2, #1783, `DENSE_BACK`): where
+/// `L` depends on every one of three hundred and twenty points, more unknowns than a step may read
+/// densely, it ends where the first solve does, the bound broken and no least found.
 #[test]
 fn a_part_too_wide_is_not_held_at_its_hints() {
-    let mut sk = a_ring_far_out(40);
+    let mut sk = a_ring_far_out(320, true);
     let r = solve(&mut sk, SolveOpts::default());
-    assert!(r.success, "{}", r.message);
-    assert!((of(&sk, "L") - 4.0).abs() < 1e-6, "{}", of(&sk, "L"));
-    let mut sk = a_ring_far_out(320);
-    let r = solve(&mut sk, SolveOpts::default());
-    assert!(!r.success, "{:?}", sk.leasts);
+    assert!(!r.success);
     assert_eq!(r.status, gcs_core::solve::BOUND_BROKEN);
 }
