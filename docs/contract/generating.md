@@ -5558,8 +5558,21 @@ there are at most `PATCHES` to a cut. Refused by name: a patch on two faces of t
 roll ends in the blank, one whose edge does not leave it. The blank is split by all the sheets at
 once, whole and not by the sector, and none may be left with an edge in it (`sector::loose`): a sheet
 3.6 µm short of the blank's rim parted nothing, and the cell with both sides in it was judged by a
-few points. A piece under the split's floor (`contracts::LEAST_CELL`) is still refused.
+few points. A piece under the split's floor is still refused.
 (`contact_trace::a_second_patch_of_contacts_has_a_sheet_of_its_own`.)
+
+**A small cell of the geometry's own, shown to be so, is no sliver** (#904 A1). The split's floor
+(`contracts::LEAST_CELL`, 0.001 mm³) is there because two sheets that ought to be one surface, or to
+touch, part a cell between them that is nothing but their two fits. A second cut that runs out inside
+the first's face parts a small cell too, and that one is the drawing's: the tip relief of the 13/27
+pinion leaves its inner flank halfway along it, and takes 5.6e-4 mm³ past the cut there, a wedge 5 mm
+long and 13 µm thick. What tells the two apart is how thick the cell is, never how large: two fits of
+one surface stand no further apart than their two bars. So a cell under the floor passes where the
+field reads it removed, two different sweeps bound it (not two placements of one), and it is thicker
+somewhere (`query::thickest`) than twice the fit's bar (`contracts::cells`). Every other is refused as
+before, a kept one always: the cell removed is what a cut the drawing states took, and a crumb kept
+is a piece of the part that nothing states. A build held to no tolerance has no bar to show it
+by, and refuses it. (`export_contracts::a_small_cell_passes_only_as_a_wedge_two_sweeps_leave`.)
 
 **The reach is read finer where it finds nothing, and its walk is the short way round (#699):** a
 blank small beside the cutter can stand between the grid's contacts, so where none is in it the grid is

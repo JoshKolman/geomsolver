@@ -401,6 +401,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   last digit is the processor's. Last digits of what is built may move.
 - Two sheets a screw sweeps that share a path at their ends are given it on the
   ends: at one roll in six or so it was laid up to 6e-11 beside them.
+- `query::thickest`: how thick a solid is where it is thickest, the diameter of
+  the largest ball found in it.
 
 ## [0.44.0] - 2026-12-26
 
