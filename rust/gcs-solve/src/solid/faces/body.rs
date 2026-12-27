@@ -1755,6 +1755,28 @@ impl BodyFaces {
             .any(|f| crate::brep::fillet::goes_on(b, f, p, m))
     }
 
+    /// **Where one side of run `run` stands out over the other at its end `vid`** (#422): the run's
+    /// side that goes on there tangent across a seam, the face it goes on into, the run's other side,
+    /// and that one's neighbour hanging over the face gone on into — tangent to it at the vertex and
+    /// facing it, the gap between the two closing to nothing.  A boss stood on a plate's face, its
+    /// foot out past where the plate's rim is rounded: the crease stops, and nothing cuts it off.
+    pub fn hangs_over(&self, run: &[u32], vid: u32) -> Option<[usize; 4]> {
+        let e = self.run_edge_at(run, vid)?;
+        let &[fa, fb] = self.faces_of(e) else { return None };
+        let b = &self.loc.b;
+        let p = b.vertices()[vid as usize].p;
+        let out = |f: usize| crate::space::unit(b.faces()[f].outward_gradient(p));
+        let others = crate::brep::fillet::others_at(b, &self.bounding, &[fa, fb], vid);
+        [[fa, fb], [fb, fa]].into_iter().find_map(|[on, own]| {
+            let reads = |f: usize| crate::space::dot(out(on), out(f));
+            let next = others.iter().copied().find(|&f| 1.0 - reads(f) <= 1e-9
+                && self.edges_between(&[on], &[f]).iter().any(|&s| self.seam(s)))?;
+            let over = others.iter().copied().find(|&f| 1.0 + reads(f) <= 1e-9
+                && !self.edges_between(&[own], &[f]).is_empty())?;
+            Some([on, next, own, over])
+        })
+    }
+
     /// A run's sides at its end `vid`, as the kernel reads them (`fillet`'s `meeting`): every face
     /// on the surface of either face of the run's edge there (`same_surface`), and those two
     /// surfaces' unit normals at the vertex (millimetres).  `None` where no edge of the run ends
