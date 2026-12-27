@@ -8,6 +8,7 @@
 //! Nothing here names the solver or Solvent, nor could: this crate depends on neither.  What
 //! elaborates a document to reach the kernel is the solver's, in `rust/gcs-core/tests`.
 
+mod pokes;
 mod burial;
 mod corners_near_edges;
 mod cuts;

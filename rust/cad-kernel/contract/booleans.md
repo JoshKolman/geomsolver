@@ -348,6 +348,20 @@ edge**, in the plane across it (`complex::standing`), not where a step in its ow
 that runs along the edge too, by the square of the step and by no two surfaces alike, and at a
 hundredth of the radius put the ball outside its cylinder.
 
+## An edge's faces are read no farther in than a quarter of the radius it bends in
+
+**Gate:** `pokes::a_ball_a_few_tolerances_through_a_cubes_faces_is_cut`.
+
+**An edge's faces are read no farther in than a quarter of the radius it bends in** (#711,
+`complex::room`: the circle through its points a quarter, a half and three quarters along). Two
+surfaces meeting in a ring meet again across it. A ball two tolerances through a plane leaves it in a
+ring 1e-4 of its radius across, and read a hundredth of that radius in the two were past the ring's
+far side, in the other order. Neither the sixty-four tolerances the nearest step is nor the least
+radius of the faces says how small a ring is.
+
+**Not yet**: a cone's tip 5 to 8 tolerances through a plane is refused, "a cone's pieces do not
+close": near enough the plane to touch it, too far from the ring to be a point of it.
+
 ## Two ways in that a step in turns the other way round are one way where they stood apart within the tolerance
 
 **Gate:**
@@ -359,7 +373,10 @@ than that reach** (#942, `complex::turned_back`): `g` apart at the edge and `h` 
 step `s` in, their curvatures `2 (g − h) / s` apart across it bring them back across one another
 having stood apart in the edge's order by `g² s / 4 (g − h)` at most, and within `ON_CURVE`
 tolerances, the reach an edge along the one is an edge along the other at (#976), that
-order is none the complex holds — they are ordered as a run of tangent ways, a step in, however far
+order is none the complex holds (`h` is `g` and what the step turned it by, the least way round:
+a wall's two sides, half a turn apart and a rounding more a step in, have not turned back on one
+another, `bored_block_grown::a_bore_grown_by_about_its_radius_is_measured_either_side_of_the_horn`)
+— they are ordered as a run of tangent ways, a step in, however far
 apart they leave the edge.
 `arrangement::a_sheet_tangent_to_a_face_at_the_tolerance_is_ordered_round_its_rim_by_a_step_in` (a
 quadratic sheet leaning 2e-4 under a plane at its rim, the wedge under it a cell) and

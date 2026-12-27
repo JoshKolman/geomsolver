@@ -314,6 +314,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - An edge where an offset spline sheet meets another surface stays on both
   where it crosses a knot of the sheet: it was left up to a thousand
   tolerances off (1.1e-5 mm at a tolerance of 1e-8), and said nothing of it.
+- A ball or a cone's tip a few tolerances through a flat face is united, cut
+  and kept in common (#711). It was refused, "two of its cells joined round an
+  edge": the ring it leaves the face in was read past its far side, missed
+  where the ball's seam crosses it, or taken the wrong way round. A torus as
+  far through a face, or past an edge, is still refused by name.
 
 ## [0.44.0] - 2026-12-26
 

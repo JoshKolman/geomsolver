@@ -269,7 +269,12 @@ pub fn curve_curve(a: &Curve,ta: [f64;2],b: &Curve,tb: [f64;2],tol: f64) -> Opti
                 let c = dot(f1.z,f2.z);
                 let den = 1.-c*c;
                 let p = add(scale(f1.z,(h1-h2*c)/den),scale(f2.z,(h2-h1*c)/den));
-                line_circle(p,d,f1.o,f1.z,r1)
+                // (**along the circle the line passes the nearer the middle of** (#711): read along
+                // one it all but touches, the two points it crosses at are one touch between them,
+                // on that circle within the tolerance and on the other not — a ball's seam, a
+                // plane two tolerances under its pole, and the ring the plane cuts from the ball)
+                let middle = |o: V,r: f64| distance(add(p,scale(d,dot(sub(o,p),d))),o)/r.abs().max(part::NOUGHT);
+                if middle(f2.o,r2) < middle(f1.o,r1) { line_circle(p,d,f2.o,f2.z,r2) } else { line_circle(p,d,f1.o,f1.z,r1) }
             }
         }
         // a circle and an ellipse in one plane (#780 C3: a leaning drum at an end pose cut by a
@@ -2903,9 +2908,13 @@ impl Outline {
     /// and its curve's marks).
     pub(crate) fn sag(&self) -> f64 { self.sag }
 
-    /// The loops' signed area in the parameters, counter-clockwise positive.
+    /// The loops' signed area in the parameters, counter-clockwise positive, each read from its own
+    /// first point (`topo::green_area`).
     pub(crate) fn area(&self) -> f64 {
-        self.loops.iter().map(|l| (0..l.len()).map(|i| { let (a,b) = (l[i],l[(i+1)%l.len()]); a[0]*b[1]-a[1]*b[0] }).sum::<f64>()).sum::<f64>()/2.
+        self.loops.iter().map(|l| (0..l.len()).map(|i| {
+            let [a,b] = [l[i],l[(i+1)%l.len()]].map(|p| [p[0]-l[0][0],p[1]-l[0][1]]);
+            a[0]*b[1]-a[1]*b[0]
+        }).sum::<f64>()).sum::<f64>()/2.
     }
 
     /// How many times the loops wind about `p`, counter-clockwise in the parameters.

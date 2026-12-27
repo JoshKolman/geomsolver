@@ -635,6 +635,16 @@ bounds. A wall bending half way round a hull fills a box the size of the hull, a
 the deck was within the box of nearly every wall of it: a field reading the faces near a point read
 the feet of thirty of them, where two were near.
 
+## Two circles in two planes are read along the one their planes' line passes nearer the middle of
+
+**Gate:** `pokes::a_ball_a_few_tolerances_through_a_cubes_faces_is_cut`.
+
+**Two circles in two planes are read along the one their planes' line passes nearer the middle of**
+(#711, `query::curve_curve`), as a part of its radius. Along a circle the line all but touches, its two
+crossings are one touch between them, on that circle within the reach and on the other not: a ball's
+seam, whose pole is two tolerances past a plane, was found to cross the ring the plane cuts from the
+ball nowhere, and the ball was never cut along it.
+
 ## Two circles in one plane meet as far apart as they stand
 
 **Gate:** `brep_lobes::two_circles_overlapping_a_few_tolerances_cross_twice`; in the solver's suite
