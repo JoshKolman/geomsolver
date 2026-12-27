@@ -256,8 +256,9 @@ fn a_pocket_is_drawn_coarsely_to_its_closed_form() {
 }
 
 #[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, a sweep of a sweep drawn finely")]
 fn a_pocket_is_drawn_to_its_closed_form() {
-    let (v,exact) = (drawn(&read(POCKET),"pocket",0.7),pocket_volume());
+    let (v,exact) = (drawn(&read(POCKET),"pocket",1.),pocket_volume());
     assert!((v-exact).abs() < 1e-3*exact,"{v} for {exact}");
 }
 
