@@ -261,7 +261,8 @@ pipe (`Surface::Tube`), the torus's own continuation, scaled, reflected and encl
 
 ## A plane's cut of a screwed sheet is read at its nearest point
 
-**Gate:** `nearest_census::a_threads_cut_edge_is_read_at_its_nearest_point`.
+**Gate:** `nearest_census::a_threads_cut_edge_is_read_at_its_nearest_point`,
+`enclosures::a_planes_cut_beside_a_ruling_it_holds_is_enclosed_as_finely_as_it_is_read`.
 
 A `SheetCut`'s foot is the nearest there is over `[0, 1]`, searched whole (`nearest`, #699) by its
 enclosure and its second rate, `C″ = 2 u′ S_uv + u″ S_u + S_vv`. Where the cut runs off to infinity
@@ -271,6 +272,13 @@ rested on another of the turns the cut runs through: a hobbing worm's flank cut 
 244 points about it, was given a farther place of the cut or of its edge in 115 of 488 readings. A
 point beside that worm read 12.17 from an edge 9.64 off, so another edge as its nearest feature, and
 10.8 inside a tool it stands outside.
+
+**Beside a ruling the plane holds, the cut is enclosed by its divided differences** (`SheetCut::u_held`):
+`α` and `β` both vanish there, and `−α/β` in intervals divides their rounding by the way from the
+ruling, its rate by the square of it, however short the stretch. Within a tenth of a radian `α/δ` and
+`β/δ` are enclosed instead, from the series of `α` and `β` about the ruling with their remainder. Without
+it a point 1e-9 to 3e-8 off the cut of a screwed bar's side was read against a million parts, seven
+seconds, and its foot not proved.
 
 ## The point of a cone or a torus nearest a point is read across its axis
 
