@@ -47,8 +47,8 @@ pub enum CKind {
     /// coefficient.  The terms over one curve are its energy, compiled into its definition
     /// (`Sketch::settle_variational`), whose shape is the solution of its Euler–Lagrange
     /// equation (`extremal.rs`).  It compiles no row, but the first of a curve's terms carries
-    /// one where nothing holds the curve's length: transversality, `H = 0` at the end — the
-    /// energy stationary in the length too.  Its kernel is built from the curve.
+    /// one where nothing holds the curve's length: the length is the one the energy is
+    /// stationary in, transversality (`H = 0` at the end).  Its kernel is built from the curve.
     Stationary,
     /// **A free curve pressed onto a held line where it chooses** (`rope touches floor`, #149):
     /// a corner on the line, the curve two arcs there, its place along the line where no force
