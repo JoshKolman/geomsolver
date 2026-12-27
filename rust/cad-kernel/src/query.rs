@@ -11,7 +11,7 @@ use crate::{KernelError,Kind,Witness};
 use crate::util::fmath::Det;
 use super::geom::{curve_domain,Curve,Surface,Uv,V};
 use super::nurbs::{blossom,net_index};
-use super::topo::{nearest_on,unwrap,Brep,EdgeCurve,EdgeId,Face,FaceId,Margin,ShellId,VertexId};
+use super::topo::{nearest_on,nearest_within,unwrap,Brep,EdgeCurve,EdgeId,Face,FaceId,Margin,ShellId,VertexId};
 use super::plane2::{chord,Chord,Touch};
 use crate::util::isolate::GaveUp;
 use crate::util::interval::{Iv,Num};
@@ -182,8 +182,8 @@ pub fn curve_curve(a: &Curve,ta: [f64;2],b: &Curve,tb: [f64;2],tol: f64) -> Opti
     let on = |c: &Curve,q: V| match *c {
         Curve::Line {p,d} => norm(cross(sub(q,p),d)) <= tol.length(),
         Curve::Circle(f,r) => dot(sub(q,f.o),f.z).abs() <= tol.length() && (distance(q,f.o)-r).abs() <= tol.length(),
-        Curve::Ellipse(..) => distance(c.point(c.inverse(q)),q) <= tol.length(),
-        Curve::Defined(ref d) if d.of::<crate::turned::Turned>().is_some() => distance(c.point(c.inverse(q)),q) <= tol.length(),
+        Curve::Ellipse(..) => c.passes(q,tol.length()),
+        Curve::Defined(ref d) if d.of::<crate::turned::Turned>().is_some() => c.passes(q,tol.length()),
         _ => false,
     };
     let points: Vec<V> = match (a,b) {
@@ -3351,6 +3351,12 @@ impl<'a> Located<'a> {
         nearest_on(&e.curve,e.t,self.b.vertices()[e.v[0].index()].p,p)
     }
 
+    /// `nearest`, where the edge comes within `reach` of `p`.
+    pub(crate) fn nearest_within(&self,e: u32,p: V,reach: f64) -> Option<(f64,f64)> {
+        let e = &self.b.edges()[e as usize];
+        nearest_within(&e.curve,e.t,self.b.vertices()[e.v[0].index()].p,p,reach)
+    }
+
     /// **Whether face `fi` holds `p`, a point of a surface the same as the face's** (`ssi::same`):
     /// in the face (`face_place`), which holds a point only on the face's own patch where its
     /// surface has a rim. A sheet lying in a plane is that plane over its patch alone (#780 C4):
@@ -3395,7 +3401,8 @@ impl<'a> Located<'a> {
         // (whether a degenerate edge, a pole or an apex, is within the near-edge reading's reach)
         let mut pole = false;
         for l in &f.loops { for c in l {
-            let (t,d) = self.nearest(c.edge.raw(),p);
+            // (an edge farther than any reading below asks for is as far as any other)
+            let (t,d) = self.nearest_within(c.edge.raw(),p,near.max(self.tol.length())).unwrap_or((0.,f64::INFINITY));
             if !self.seams[fi].contains(&c.edge) { boundary = boundary.min(d); }
             if closest.is_none_or(|(best,_,_)| d < best) { closest = Some((d,c,t)); }
             pole |= d <= near && matches!(self.b.edges()[c.edge.index()].curve,EdgeCurve::Degenerate);

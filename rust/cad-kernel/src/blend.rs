@@ -1033,11 +1033,17 @@ impl SheetCut {
     }
     /// The curve moved by `m`.
     pub(crate) fn moved(&self,m: &Rigid) -> SheetCut { self.on(self.blend.moved(m),m) }
-    /// Its point nearest `p` over `t`, begun from the nearer end, `tiles` that stretch's.
-    fn nearest_of(&self,[a,b]: [f64;2],p: V,tiles: &Tiles<1>) -> f64 {
+    /// The nearer of its places at `ts`, and how far off `p` it is.
+    fn nearer(&self,[a,b]: [f64;2],p: V) -> ([f64;1],f64) {
         let far = |t: f64| { let d = crate::util::space::distance(self.point(t),p); if d.is_finite() { d } else { f64::MAX } };
         let (da,db) = (far(a),far(b));
-        nearest(self,p,if da <= db { ([a],da) } else { ([b],db) },tiles,self.blend.reach_kept()).at[0]
+        if da <= db { ([a],da) } else { ([b],db) }
+    }
+    /// Its parts over `[0, 1]`, as a search reads them.
+    fn whole(&self) -> &Tiles<1> { self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],self.blend.reach_kept())) }
+    /// Its point nearest `p` over `t`, begun from the nearer end, `tiles` that stretch's.
+    fn nearest_of(&self,t: [f64;2],p: V,tiles: &Tiles<1>) -> f64 {
+        nearest(self,p,self.nearer(t,p),tiles,self.blend.reach_kept()).at[0]
     }
     /// The curve on its sheet's image `blend` under `m`: its plane and held rulings carried with it.
     fn on(&self,blend: Blend,m: &Rigid) -> SheetCut {
@@ -1083,6 +1089,11 @@ impl Shape<1> for Iso {
     }
 }
 
+impl Iso {
+    /// Its parts, as a search reads them.
+    fn whole(&self) -> &Tiles<1> { self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],self.blend.reach_kept())) }
+}
+
 impl CurveDefinition for Iso {
     fn kind(&self) -> &'static str { "iso" }
     fn whose(&self) -> &'static str { "a loft's rail's" }
@@ -1120,9 +1131,11 @@ impl CurveDefinition for Iso {
     // seeds each `u`, then Newton (#886), and the whole rail searched for a nearer (`nearest`, #699)
     fn inverse(&self,p: V) -> f64 {
         let t = newton(&|t| self.d2(t),p,self.blend.nearest_v(self.u,p,32).1,Some([0.,1.]));
-        let size = self.blend.reach_kept();
-        let tiles = self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],size));
-        nearest(self,p,([t],crate::util::space::distance(self.point(t),p)),tiles,size).at[0]
+        nearest(self,p,([t],crate::util::space::distance(self.point(t),p)),self.whole(),self.blend.reach_kept()).at[0]
+    }
+    fn foot_beside(&self,p: V,t: f64) -> f64 { crate::nearest::newton(self,p,[t],[[0.,1.]]).0[0] }
+    fn passes(&self,p: V,reach: f64) -> Option<bool> {
+        crate::nearest::passes(self,p,reach,([0.],crate::util::space::distance(self.point(0.),p)),self.whole(),self.blend.reach_kept())
     }
     fn moved(&self,m: &Rigid) -> Curve { Iso::curve(Arc::new(self.blend.moved(m)),self.u) }
     fn reflected(&self,m: &Rigid) -> Result<Curve,crate::KernelError> {
@@ -1151,7 +1164,7 @@ impl Shape<1> for SheetCut {
         let two = du.times(2.);
         Some([[std::array::from_fn(|k| uv[k]*two+su[k]*ddu+vv[k])]])
     }
-    fn clear(&self,[t]: [[f64;2];1],p: V) -> f64 { self.clear_of(t,p) }
+    fn off(&self,[t]: [[f64;2];1]) -> Option<(crate::enclose::I3,f64)> { self.runs_off(t) }
 }
 
 impl CurveDefinition for SheetCut {
@@ -1187,7 +1200,11 @@ impl CurveDefinition for SheetCut {
     /// Newton's method from the sheet's own `v` at the point alone rested on another of the turns a
     /// cut runs through, or ran off where the cut does.
     fn inverse(&self,p: V) -> f64 {
-        self.nearest_of([0.,1.],p,self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],self.blend.reach_kept())))
+        self.nearest_of([0.,1.],p,self.whole())
+    }
+    fn foot_beside(&self,p: V,t: f64) -> f64 { crate::nearest::newton(self,p,[t],[[0.,1.]]).0[0] }
+    fn passes(&self,p: V,reach: f64) -> Option<bool> {
+        crate::nearest::passes(self,p,reach,self.nearer([0.,1.],p),self.whole(),self.blend.reach_kept())
     }
     // (an edge's foot is asked for thousands of times over the one stretch, and a point whose whole
     // cut's foot stands past it was read against the stretch enclosed anew each time)

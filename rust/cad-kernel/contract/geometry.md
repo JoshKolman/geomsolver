@@ -181,6 +181,26 @@ buried 0.30 deep in a coil's wire 0.2 through
 **The side of a patch keeps the foot the searches settle on**: it is of the patch carried on past its
 edges, not of its nearest point (`Surface::side`, through `SurfaceDefinition::foot`).
 
+**An edge's own point is Newton's from its hint up to ten times that far off** (`Surface::inverse_beside`), or
+to the edge's gap: an edge laid to the tolerance stood three times the millionth off a small patch, and a
+search of the whole patch proved Newton's place the nearest at each of 18,000 such places.
+
+## A point held to a bar asks whether a curve passes within it, and not for its foot
+
+**Gate:** `nearest_census::a_threads_cut_edge_is_read_at_its_nearest_point`,
+`nearest_census::a_splines_needle_is_read_at_its_nearest_point`,
+`nearest_census::a_many_turned_rail_is_read_at_its_nearest_point`.
+
+`Curve::passes(p, reach)` says whether any place of the curve is as near (`nearest::passes`, #699): one is
+the proof that it does, and that none is asks only that each part stand as far as `reach`, most by their
+boxes. Its foot (`Curve::inverse_within`) is sought where it does. The Boolean holds points to its tolerance
+by the ten thousand, nearly all far from the curve asked of, and a proof of each one's foot took half of a
+screwed box's build. A foot whose distance is used, or compared with another's, is `inverse`'s.
+
+A walk that alternates between two curves takes each foot beside the last (`Curve::foot_beside`): it goes
+down to the crossing it set out by, and another begins from every pair of chords that come near. Where it
+arrives its feet are `inverse`'s, so a crossing's last digits are not of the way it was walked to.
+
 ## A rolled polyhedron's contact patches are read at their nearest point
 
 **Gate:** `contact_feet::a_contact_patchs_foot_is_its_nearest_point`.
@@ -271,7 +291,8 @@ pipe (`Surface::Tube`), the torus's own continuation, scaled, reflected and encl
 A `SheetCut`'s foot is the nearest there is over `[0, 1]`, searched whole (`nearest`, #699) by its
 enclosure and its second rate, `C″ = 2 u′ S_uv + u″ S_u + S_vv`. Where the cut runs off to infinity
 nothing encloses it, and how near it comes is told from below by its ruling: `|u| ≥ |α|/|β|` lengths
-of it from its start (`SheetCut::clear_of`). Newton's method from the sheet's own `v` at the point
+of it from its start (`SheetCut::runs_off`), read once a part and kept; a part four times the sheet's size off
+is cut no finer. Newton's method from the sheet's own `v` at the point
 rested on another of the turns the cut runs through: a hobbing worm's flank cut off square, read at
 244 points about it, was given a farther place of the cut or of its edge in 115 of 488 readings. A
 point beside that worm read 12.17 from an edge 9.64 off, so another edge as its nearest feature, and

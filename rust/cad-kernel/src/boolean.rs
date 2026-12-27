@@ -1169,7 +1169,7 @@ fn loose_reach(own: f64,sine: f64,tol: Tol) -> f64 {
 fn runs_along(c: &Curve,on: &Curve,tol: Tol) -> bool {
     super::geom::curve_domain(c).is_some_and(|[t0,t1]| (0..=16).all(|k| {
         let p = c.point(t0+(t1-t0)*k as f64/16.);
-        distance(on.point(on.inverse(p)),p) <= tol.on_curve()
+        on.passes(p,tol.on_curve())
     }))
 }
 
@@ -2136,7 +2136,7 @@ impl<'a> Arrangement<'a> {
             && at.iter().all(|&p| touching_between(&a,&b,p,k.point(k.inverse(p)),tol));
         let (beside,kept): (Vec<Curve>,Vec<Curve>) = found.into_iter().partition(|k| !settled.contains(k) && is_edge(k));
         if beside.is_empty() && !settled.is_empty() { return }
-        if matches!(&beside[..],[k] if at.iter().all(|&p| distance(k.point(k.inverse(p)),p) <= tol.length())) { return }
+        if matches!(&beside[..],[k] if at.iter().all(|&p| k.passes(p,tol.length()))) { return }
         if super::debug() { eprintln!("brep: an edge of {} near {:?} is the meeting of the two surfaces touching along it, for {} found",s.name(),at[2],beside.len()) }
         self.shared.settle(i,j,c.clone(),kept);
     }
@@ -2436,14 +2436,14 @@ impl<'a> Arrangement<'a> {
                         let EdgeCurve::Curve(gc) = &theirs[g].curve else { continue };
                         let mut last = None;
                         for root in roots? {
-                            let lies = |q: V| distance(gc.point(gc.inverse(q)),q) <= tol.on_curve();
+                            let lies = |q: V| gc.passes(q,tol.on_curve());
                             let (t,q) = self.on_settled((c,&bounded[s][i],s),(&lies,&bounded[other][g.index()],other),root);
                             // (either edge's own corner, where the crossing is one its end stands past)
                             let lean = |q: V| {
                                 let (a,b) = (c.tangent(c.inverse(q)),gc.tangent(gc.inverse(q)));
                                 norm(crate::util::space::cross(a,b))/(norm(a)*norm(b))
                             };
-                            let on = |q: V| distance(c.point(c.inverse(q)),q) <= tol.on_curve();
+                            let on = |q: V| c.passes(q,tol.on_curve());
                             let (t,q) = match (self.past_its_end(s,i,q,&lies,&lean),self.past_its_end(other,g.index(),q,&on,&lean)) {
                                 (Some((k,p)),_) => (e.t[k],p),
                                 (_,Some((_,p))) => { let u = c.inverse(p); (c.period().map_or(u,|period| around(u,t-0.5*period,period)),p) }
@@ -2607,7 +2607,7 @@ impl<'a> Arrangement<'a> {
             let known: Vec<bool> = bounding.iter().filter_map(|&h| {
                 let k = self.surface_index(l.side,h);
                 let curves = self.shared.exact_curves(k,j);
-                (!curves.is_empty()).then(|| curves.iter().any(|g| distance(g.point(g.inverse(q)),q) <= tol.on_curve()))
+                (!curves.is_empty()).then(|| curves.iter().any(|g| g.passes(q,tol.on_curve())))
             }).collect();
             let on_given = !known.is_empty() && known.iter().all(|&on| on);
             if on_given { continue }
@@ -2837,7 +2837,7 @@ impl<'a> Arrangement<'a> {
                     if span == b.domain() { return Some((c,x)) }
                     let c = Curve::BSpline(std::sync::Arc::new(b.segment(span)));
                     // (its crossings with the meeting's other curves, those on the stretch kept)
-                    let x = x.into_iter().filter(|&q| distance(c.point(c.inverse(q)),q) <= self.tol.on_curve()).collect();
+                    let x = x.into_iter().filter(|&q| c.passes(q,self.tol.on_curve())).collect();
                     Some((c,x))
                 }).unzip()
             };
@@ -3385,13 +3385,13 @@ impl<'a> Arrangement<'a> {
             if places[k] != Place::Out { continue }
             let (s,fi) = (faces.s[k],faces.f[k]);
             let boundary = || self.solids[s].faces()[fi].loops.iter().flatten().map(|co| co.edge);
-            let off = |p: V| boundary().map(|e| self.located[s].nearest(e.raw(),p).1)
+            let off = |p: V| boundary().filter_map(|e| self.located[s].nearest_within(e.raw(),p,reach)).map(|x| x.1)
                 .fold(f64::INFINITY,f64::min);
             if !super::tolerant::along_boundary(c,t,self.tol,off) { continue }
             // an edge it lies along that phase 1 laid in the other face as it is: the span is that
             // edge, already laid
             let (other,of) = (faces.s[1-k],faces.f[1-k]);
-            let laid = boundary().filter(|&e| self.located[s].nearest(e.raw(),m).1 <= reach)
+            let laid = boundary().filter(|&e| self.located[s].nearest_within(e.raw(),m,reach).is_some())
                 .all(|e| crossings.along_face[other][of].contains(&self.working(s,e.index())));
             if !laid { places[k] = Place::On }
         }
@@ -3510,7 +3510,7 @@ impl<'a> Arrangement<'a> {
         let mut touches = Touches::new(self,faces,&stretches);
         // a seed on a curve of the meeting traced for two other faces on these surfaces is on it, or
         // on a ridge's branch
-        let on_known = |p: V| known.iter().any(|c| distance(c.point(c.inverse(p)),p) <= tol.on_curve())
+        let on_known = |p: V| known.iter().any(|c| c.passes(p,tol.on_curve()))
             || super::meeting::on_a_branch(&self.solids[faces.s[0]].faces()[faces.f[0]].surface,&self.solids[faces.s[1]].faces()[faces.f[1]].surface,ridged,p,tol);
         seeds.retain(|&p| !touches.touching(p) && !on_known(p));
         let started = crate::util::clock::Instant::now();
@@ -3582,7 +3582,7 @@ impl<'a> Arrangement<'a> {
             if sa.implicit(q).abs() > tol.on_curve() || sb.implicit(q).abs() > tol.on_curve() { continue }
             let sine = [p,q].map(|x| norm(crate::util::space::cross(sa.gradient(x),sb.gradient(x)))).into_iter().fold(1.,f64::min);
             let reach = loose_reach(own,sine,tol)+tol.length();
-            if distance(p,q) > reach || traced.iter().any(|c| distance(c.point(c.inverse(p)),p) <= reach) { continue }
+            if distance(p,q) > reach || traced.iter().any(|c| c.passes(p,reach)) { continue }
             // (a march from where the edge crosses a little past the face may run back over one that ended at the
             // face's side: of two along one stretch the longer is the meeting, the other laid no second time)
             for c in super::ssi::trace_landing(sa,sb,&[q],met,lo,hi,tol)? {
@@ -3860,16 +3860,16 @@ impl<'a> Arrangement<'a> {
 /// the crossing; one too short to tell is not taken for it.
 pub fn along_one_another(a: &Curve,ta: [f64;2],b: &Curve,tb: [f64;2],reach: f64) -> bool {
     const N: usize = 16;
-    let mut along: Vec<V> = Vec::new();
+    let round = |u: f64| b.period().map_or(u,|period| around(u,tb[0],period));
+    let inside = |u: f64| u >= tb[0] && u <= tb[1];
+    // the points on it first, and only where those tell it lies along, whether another strays: most
+    // pairs asked of have none, and are told so with no far point's foot
+    let (mut along,mut off): (Vec<V>,Vec<V>) = (Vec::new(),Vec::new());
     for k in 0..=N {
         let p = a.point(ta[0]+(ta[1]-ta[0])*k as f64/N as f64);
-        let mut u = b.inverse(p);
-        if let Some(period) = b.period() { u = around(u,tb[0],period); }
-        if !(u >= tb[0] && u <= tb[1]) { continue }
-        if !(distance(b.point(u),p) <= reach) { return false }
-        along.push(p);
+        match b.inverse_within(p,reach) { None => off.push(p),Some(u) if inside(round(u)) => along.push(p),Some(_) => () }
     }
-    along.len() >= 3 && distance(along[0],along[along.len()-1]) > 64.*reach
+    along.len() >= 3 && distance(along[0],along[along.len()-1]) > 64.*reach && !off.into_iter().any(|p| inside(round(b.inverse(p))))
 }
 
 /// Whether a curve comes nowhere near the box `[lo, hi]` (a far crossing of two nearly parallel
@@ -4264,7 +4264,7 @@ fn at_its_ends(meets: Meets,c: &Curve,t: [f64;2],surface: &Surface,by_face: &[Ve
     let reach = tol.on_curve();
     let on_each = |s: f64| {
         let p = c.point(s);
-        by_face.iter().all(|cs| cs.iter().any(|g| distance(g.point(g.inverse(p)),p) <= reach))
+        by_face.iter().all(|cs| cs.iter().any(|g| g.passes(p,reach)))
     };
     // (the surface's sign at the end, and as far past the crossing)
     let crosses = |end: f64,s: f64| {
@@ -4448,7 +4448,7 @@ fn on_known(c: &Curve,t: [f64;2],speed: f64,curves: &[Curve],touches: &[V],given
     let lies_along = |g: &Curve| {
         let [g0,g1] = domain(g);
         // (a line, a circle or an ellipse is where quadrics meet; any other, read as closely)
-        c.places(t,2).all(|s| { let p = c.point(s); distance(g.point(g.inverse(p).clamp(g0,g1)),p) <= reach })
+        c.places(t,2).all(|s| { let p = c.point(s); g.inverse_within(p,reach).is_some_and(|u| distance(g.point(u.clamp(g0,g1)),p) <= reach) })
     };
     if curves.iter().any(lies_along) { return Meets::Along }
     // (a touch where the run is longer than the step a crossing's touch is read across, below)
@@ -4490,7 +4490,7 @@ fn on_known(c: &Curve,t: [f64;2],speed: f64,curves: &[Curve],touches: &[V],given
     // edge hugs the surface: the first of 64 places on from the end standing off it by more than
     // `reach`, halved back to where it stands off by `reach` (the first of them neared by doubling: a
     // helix of so many turns stands on its axis's plane at every one)
-    let on_meeting = |x: V| curves.iter().any(|g| { let [g0,g1] = domain(g); distance(g.point(g.inverse(x).clamp(g0,g1)),x) <= reach });
+    let on_meeting = |x: V| curves.iter().any(|g| { let [g0,g1] = domain(g); g.inverse_within(x,reach).is_some_and(|u| distance(g.point(u.clamp(g0,g1)),x) <= reach) });
     let off = |s: f64| surface.implicit(c.point(s)).abs() > reach;
     let hugged = |end: f64,other: f64| -> Option<f64> {
         if !on_meeting(c.point(end)) { return None }
@@ -4664,7 +4664,7 @@ fn signed_roots(c: &Curve,[a,b]: [f64;2],surface: &Surface,curves: &[&Curve],rea
     }
     if reads[SIGNED_READS].1 == 0. { roots.push((b,false)) }
     // (a touch: a least of the size between two places of one sign, nearer the meeting than `reach`)
-    let near = |s: f64| { let p = c.point(s); curves.iter().any(|g| distance(g.point(g.inverse(p)),p) <= reach) };
+    let near = |s: f64| { let p = c.point(s); curves.iter().any(|g| g.passes(p,reach)) };
     for k in 1..SIGNED_READS {
         let ((_,fl),(_,fm),(_,fr)) = (reads[k-1],reads[k],reads[k+1]);
         if (fl < 0.) != (fm < 0.) || (fm < 0.) != (fr < 0.) || fm.abs() > fl.abs() || fm.abs() > fr.abs() { continue }
@@ -4712,13 +4712,12 @@ fn run_along(c: &Curve,t: [f64;2],speed: f64,g: &Curve,[g0,g1]: [f64;2],reach: f
     if !(g0.is_finite() && g1.is_finite() && t[0].is_finite() && t[1].is_finite()) { return None }
     let period = c.period();
     // (its ends first: a meeting crossing the edge leaves it at one of them)
-    let near = |x: f64| { let p = g.point(x); distance(c.point(c.inverse(p)),p) <= reach };
+    let near = |x: f64| { let p = g.point(x); c.passes(p,reach) };
     if !(near(g0) && near(g1)) { return None }
     let mut feet: Vec<f64> = Vec::with_capacity(17);
     for k in 0..=16 {
         let p = g.point(g0+(g1-g0)*k as f64/16.);
-        let mut s = c.inverse(p);
-        if distance(c.point(s),p) > reach { return None }
+        let mut s = c.inverse_within(p,reach)?;
         // (each foot the one nearest the last, about a closed edge's period)
         if let (Some(period),Some(&last)) = (period,feet.last()) { s = around(s,last-0.5*period,period) }
         feet.push(s);
@@ -5705,7 +5704,7 @@ fn merged(out: &[WEdge],between: &[Vec<&Surface>],bounded: &[Vec<(Side,usize)>],
                         Alike::Beside => ei.v.map(|v| tols[v as usize]).into_iter().fold(0.,f64::max)+tol.length(),
                         Alike::No => return None,
                     };
-                    let beside = |k: usize| { let p = ci.point(ei.t[0]+(ei.t[1]-ei.t[0])*k as f64/8.); distance(cj.point(cj.inverse(p)),p) <= reach };
+                    let beside = |k: usize| { let p = ci.point(ei.t[0]+(ei.t[1]-ei.t[0])*k as f64/8.); cj.passes(p,reach) };
                     if !(1..8).all(beside) { return None }
                     same(reach-tol.length())
                 }) else { continue };
@@ -5750,7 +5749,7 @@ fn crossings_among(surface: &super::geom::Surface,curves: &[super::geom::Curve],
     // turns into at the kernel's tolerance, wander about one another within it and read crossings
     // where they run together)
     // whether `c` at `t` stands more than eight tolerances off `other`
-    let off = |c: &super::geom::Curve,t: f64,other: &super::geom::Curve| { let p = c.point(t); distance(other.point(other.inverse(p)),p) > tol.on_curve() };
+    let off = |c: &super::geom::Curve,t: f64,other: &super::geom::Curve| { let p = c.point(t); !other.passes(p,tol.on_curve()) };
     let parts = |c: &super::geom::Curve,other: &super::geom::Curve,q: V| -> bool {
         let t = c.inverse(q);
         let dt = tol.near()/c.speed().max(part::NOUGHT);
@@ -5824,7 +5823,7 @@ fn ends_on_one_another(curves: &[super::geom::Curve],crossed: &mut [Vec<V>],tol:
             _ => continue,
         };
         for p in ends {
-            let on: Vec<usize> = (0..curves.len()).filter(|&j| j != i && distance(curves[j].point(curves[j].inverse(p)),p) <= tol.on_curve()).collect();
+            let on: Vec<usize> = (0..curves.len()).filter(|&j| j != i && curves[j].passes(p,tol.on_curve())).collect();
             if reaching && on.is_empty() { continue }
             crossed[i].push(p);
             for j in on { crossed[j].push(p) }
@@ -6447,7 +6446,7 @@ mod reading {
     use super::{at,at_point_near,param,Half,Pool,WEdge};
     use super::super::geom::{hull,Uv,V};
     use super::super::query::{beside,Outline};
-    use super::super::topo::nearest_on;
+    use super::super::topo::nearest_within;
     use super::super::topo::Face;
     use crate::util::space::distance;
 
@@ -6490,9 +6489,11 @@ mod reading {
     /// the nearest is a vertex or a pole nearer than that.
     pub(super) fn judged(cycles: &[Vec<Half>],outline: &Outline,f: &Face,out: &[WEdge],pool: &Pool,uv: Uv,p: V) -> Option<bool> {
         let mut near: Option<(f64,u32,f64)> = None;
+        // (a half past where its side is read is as far as any other)
+        let reach = pool.tol.length().max(2.*outline.sag());
         for h in cycles.iter().flatten() {
             let e = &out[h.edge as usize];
-            let (t,d) = nearest_on(&e.curve,e.t,pool.pts[e.v[0] as usize],p);
+            let (t,d) = nearest_within(&e.curve,e.t,pool.pts[e.v[0] as usize],p,reach).unwrap_or((e.t[0],f64::INFINITY));
             if near.is_none_or(|(best,_,_)| d < best) { near = Some((d,h.edge,t)); }
         }
         let (d,edge,t) = near?;

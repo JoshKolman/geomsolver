@@ -400,6 +400,13 @@ fn nearest_held(b: &Arc<BSpline>,p: V) -> f64 {
     })
 }
 
+/// Whether `b` passes within `reach` of `p` (`Curve::passes`).
+fn spline_passes(b: &BSpline,p: V,reach: f64) -> Option<bool> {
+    let parts = b.kept().parts.get(|| SplineParts::of(b));
+    let t = b.domain()[0];
+    crate::nearest::passes(&Spans(b,parts),p,reach,([t],distance(b.point(t),p)),&parts.tiles,parts.size)
+}
+
 /// **A spline's spans as a search of its nearest point reads them** (`nearest_held`, #699), kept in it:
 /// each boxed by its poles, through a tree where it has many, and what each has been read to enclose.
 pub(crate) struct SplineParts {
@@ -1538,6 +1545,20 @@ impl Surface {
             Surface::Affine(m) => m.off_patch(p),
             _ => None,
         }
+    }
+    /// `inverse_near` of an edge's point, the edge known to stand within `gap` of the surface: Newton's
+    /// place from the hint is the edge's own where it is as near, or within ten times what any point's
+    /// is taken from (`ON_PATCH`: an edge laid to the tolerance, its gap not kept, stood three times
+    /// that off a small patch at 18,000 places of a face's boundary, and Newton's place was the
+    /// nearest at each).
+    pub(crate) fn inverse_beside(&self,p: V,hint: Uv,gap: f64) -> Uv {
+        if let Surface::Defined(_,d) = self {
+            if d.of::<crate::family::Sheet>().is_none() {
+                let uv = d.newton(p,hint);
+                if crate::util::space::distance(d.d1(uv).0,p) <= gap.max(10.*ON_PATCH*d.reach()) { return uv }
+            }
+        }
+        self.inverse_near(p,hint)
     }
     /// **The parameters of a point of the surface where `hint` is on it**, carried on from one place
     /// to the next along a curve on the surface; `inverse` is the nearest point's. A sheet's, a
@@ -2773,6 +2794,38 @@ impl Curve {
                 }
                 wrap(t)
             }
+        }
+    }
+    /// **Whether it passes within `reach` of `p`** (#699), its foot's place asked for by nobody: what a
+    /// reader that only holds a point to a bar asks. Any place of it as near is the answer, and a point
+    /// far off, as most are, is told so by the curve's boxes and not by a proof of its foot
+    /// (`nearest::passes`).
+    #[doc(hidden)]
+    pub fn passes(&self,p: V,reach: f64) -> bool {
+        self.told(p,reach).unwrap_or_else(|| crate::util::space::distance(self.point(self.inverse(p)),p) <= reach)
+    }
+    /// `passes`, where it is told for less than the foot.
+    pub(crate) fn told(&self,p: V,reach: f64) -> Option<bool> {
+        match self { Curve::BSpline(b) => spline_passes(b,p,reach),Curve::Defined(d) => d.passes(p,reach),_ => None }
+    }
+    /// `inverse`, where the curve passes within `reach` of `p`.
+    pub(crate) fn inverse_within(&self,p: V,reach: f64) -> Option<f64> {
+        if self.told(p,reach) == Some(false) { return None }
+        Some(self.inverse(p)).filter(|&t| crate::util::space::distance(self.point(t),p) <= reach)
+    }
+    /// **The foot of `p` beside the place `t`**, for a walk down to where two curves cross, which needs
+    /// the foot on the branch it is on and not the nearest there is: Newton's method from `t` where the
+    /// nearest is searched for, else `inverse`.
+    pub(crate) fn foot_beside(&self,p: V,t: f64) -> f64 {
+        match self {
+            Curve::BSpline(b) => {
+                let [lo,hi] = b.domain();
+                let to = crate::nearest::newton(&Spans(b,b.kept().parts.get(|| SplineParts::of(b))),p,[t],[[lo,hi]]).0[0];
+                // (a closed curve's foot past its seam)
+                if self.period().is_none() || to > lo && to < hi { to } else { self.inverse(p) }
+            }
+            Curve::Defined(d) => d.foot_beside(p,t),
+            _ => self.inverse(p),
         }
     }
     /// **The foot of `p` Newton's method on half the square of the distance comes to from `held`** (a

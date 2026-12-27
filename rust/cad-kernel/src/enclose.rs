@@ -1293,17 +1293,14 @@ impl SheetCut {
         if be.v.has_zero() { return None }
         Some((u,du,-((al.dd+(du*be.d).times(2.)+u*be.dd)/be.v)))
     }
-    /// **No more than how near `p` the cut comes over `[a, b]`, told where it runs off to infinity**,
-    /// where nothing encloses it: `|u|` at least `|α|` over `|β|` lengths of the ruling from its
-    /// start. Nought where `α` may vanish too.
-    pub(crate) fn clear_of(&self,[a,b]: [f64;2],p: V) -> f64 {
+    /// **How far off the cut stands over `[a, b]`, told where it runs off**, to infinity it may be,
+    /// where nothing encloses it: `|u|` is at least `|α|` over `|β|`, so many lengths of the ruling from its start —
+    /// the ruling's start boxed, and that. None where `α` may vanish too.
+    pub(crate) fn runs_off(&self,[a,b]: [f64;2]) -> Option<(I3,f64)> {
         let ((al,be),..) = self.centred([a,b]);
-        if al.v.has_zero() || !be.v.has_zero() { return 0. }
+        if al.v.has_zero() || !be.v.has_zero() { return None }
         let least = al.v.lo().abs().min(al.v.hi().abs());
-        let start = self.blend.enclose([[0.;2],[a,b]]).at;
-        let far = (0..3).map(|k| (start[k]-Iv::point(p[k])).mag().dpowi(2)).sum::<f64>().sqrt();
-        let near = least/be.v.mag()*self.run()*(1.-1e-12)-far*(1.+1e-12);
-        if near > 0. { near } else { 0. }
+        Some((self.blend.enclose([[0.;2],[a,b]]).at,least/be.v.mag()*self.run()*(1.-1e-12)))
     }
     /// **`u` and its two rates over `[a, b]` beside a held ruling `r`**, whether the stretch holds it or
     /// not; none where it reaches past `HELD` of a turn's radian from it, or `B` may vanish. `α` and `β`

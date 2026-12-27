@@ -48,6 +48,9 @@ pub(crate) trait Shape<const P: usize> {
     /// How near a box comes to `p` at the nearest, where that is told for less than its enclosure:
     /// never more than it does.
     fn clear(&self,_bx: [[f64;2];P],_p: V) -> f64 { 0. }
+    /// Of a box that runs off, to infinity it may be, where nothing encloses it: a box in space and no more than
+    /// how far every place of it stands from any point of that box, where that is told.
+    fn off(&self,_bx: [[f64;2];P]) -> Option<(I3,f64)> { None }
     /// The parts that may come nearer `p` than `need`, the nearest last, where the shape finds them
     /// itself; else its `Tiles` are read.
     fn near<'s>(&'s self,_p: V,_need: f64) -> Option<Vec<Named<'s,P>>> { None }
@@ -167,16 +170,26 @@ pub(crate) fn gap(at: &I3,p: V) -> f64 {
     norm(d)
 }
 
+/// How far the farthest corner of a box stands from `p`.
+fn corner(at: &I3,p: V) -> f64 { norm(std::array::from_fn(|k| (p[k]-at[k].lo()).abs().max((at[k].hi()-p[k]).abs()))) }
+
+/// Whether a part's place is enclosed.
+fn boxed<const P: usize>(patch: &Patch<P>) -> bool { patch.at.iter().all(|x| x.bounds().is_some()) }
+
 /// **A shape cut into parts to begin a search from**: the pieces it is smooth within, each halved
 /// until a point as near a part as the part is across has one foot on it at most, the squared
-/// distance convex over it — or there are `TILES`. Read once of a shape and kept with it, with what
-/// each part encloses, and each part a search cuts one into after, while there is `room`: none of it
-/// is of the point sought from, so one part enclosed serves every point beside it.
-pub(crate) struct Tiles<const P: usize> { pieces: Vec<[[f64;2];P]>,parts: Vec<Part<P>>,tree: Option<Bvh<3>>,room: Room }
+/// distance convex over it, or it stands off (`Shape::off`) by `AWAY` sizes — or there are `TILES`; a
+/// curve's no finer than a sixteenth of its size. Read once of a shape and kept with it, with what each
+/// part encloses, and each part a search cuts one into after, while there is `room`: none of it is of
+/// the point sought from, so one part enclosed serves every point beside it. Its tree is of the parts
+/// that are boxed, named beside it, and then those that are not.
+pub(crate) struct Tiles<const P: usize> { pieces: Vec<[[f64;2];P]>,parts: Vec<Part<P>>,tree: Option<(Bvh<3>,Vec<u32>,Vec<u32>)>,room: Room }
 
 /// A part of the piece `of`, and what the shape encloses over it.
 pub(crate) struct Part<const P: usize> {
     of: usize,over: [[f64;2];P],patch: Patch<P>,
+    /// Where it runs off (`Shape::off`).
+    off: Option<(I3,f64)>,
     /// Its middle's point and rates.
     mid: Kept<(V,[V;P])>,
     /// Its second rates, where its rates turn little over it.
@@ -186,9 +199,18 @@ pub(crate) struct Part<const P: usize> {
 }
 
 impl<const P: usize> Part<P> {
-    fn new(s: &dyn Shape<P>,of: usize,over: [[f64;2];P]) -> Part<P> { Part::read(of,over,s.over(over)) }
-    fn read(of: usize,over: [[f64;2];P],patch: Patch<P>) -> Part<P> {
-        Part {of,over,patch,mid:Kept::new(),bent:Kept::new(),halves:Kept::new(),edges:std::array::from_fn(|_| [Kept::new(),Kept::new()])}
+    fn new(s: &dyn Shape<P>,of: usize,over: [[f64;2];P]) -> Part<P> {
+        let patch = s.over(over);
+        let off = if boxed(&patch) { None } else { s.off(over) };
+        Part::read(of,over,patch,off)
+    }
+    fn read(of: usize,over: [[f64;2];P],patch: Patch<P>,off: Option<(I3,f64)>) -> Part<P> {
+        Part {of,over,off,patch,mid:Kept::new(),bent:Kept::new(),halves:Kept::new(),edges:std::array::from_fn(|_| [Kept::new(),Kept::new()])}
+    }
+    /// No more than how near it comes to `p`.
+    fn gap(&self,p: V) -> f64 {
+        let boxed = gap(&self.patch.at,p);
+        self.off.as_ref().map_or(boxed,|(from,least)| { let far = corner(from,p); boxed.max(least*(1.-1e-12)-far*(1.+1e-12)) })
     }
     fn mid(&self,s: &dyn Shape<P>) -> &(V,[V;P]) { self.mid.get(|| s.at(self.over.map(|x| 0.5*(x[0]+x[1])))) }
     fn bent(&self,s: &dyn Shape<P>) -> Option<&[[I3;P];P]> {
@@ -211,6 +233,13 @@ enum Left<'a,const P: usize> { Named(Named<'a,P>),Kept(&'a Part<P>),Own(Box<Part
 /// The most parts a shape is cut into before any point is asked of it, beside one a piece.
 const TILES: usize = 1024;
 
+/// The most a curve is: finer, and each of some hundred cuts of a sweep took longer to cut into parts
+/// than all its points to answer.
+const CURVED: usize = 512;
+
+/// How many of a shape's sizes off a part stands that is cut no finer before it is asked for.
+const AWAY: f64 = 4.;
+
 /// The most parts kept with a shape beside those, a few megabytes of them.
 const KEPT: usize = 1 << 13;
 
@@ -229,19 +258,29 @@ impl<const P: usize> Tiles<P> {
         while let Some((of,over)) = left.pop_front() {
             let patch = s.over(over);
             let wide = across(&patch.at);
-            let bent = if wide <= size/4. && mild(over,&patch) { s.bent(over) } else { None };
-            let one = bent.is_some_and(|b| {
+            // (a curve, most of whose points are held to a bar and passed by its boxes, in parts a
+            // sixteenth of its size, no finer until a search halves one, and `CURVED` of them)
+            let short = P == 1 && wide <= size/16.;
+            let bent = if P > 1 && wide <= size/4. && mild(over,&patch) { s.bent(over) } else { None };
+            let one = short || bent.is_some_and(|b| {
                 let (r,half) = (Iv::new(-wide,wide),over.map(|x| 0.5*(x[1]-x[0])));
                 let turned = |i: usize,j: usize| (dot3(patch.d[i],patch.d[j])+dot3([r;3],b[i][j])).times(half[i]*half[j]);
                 least::<P>(&std::array::from_fn(|i| std::array::from_fn(|j| turned(i,j)))) > 0.
             });
-            match (!one && left.len()+parts.len() < TILES).then(|| halves(over,&patch)).flatten() {
+            // (nor is one cut that stands off by more than any place asked of: a plane's cut of a sheet
+            // by its pole was cut a quarter of its size apiece all the way it runs off)
+            let off = if wide <= size/4. { None } else { s.off(over) };
+            let away = off.as_ref().is_some_and(|x| x.1 >= AWAY*size);
+            match (!one && !away && left.len()+parts.len() < if P == 1 { CURVED } else { TILES }).then(|| halves(over,&patch)).flatten() {
                 Some([a,b]) => { left.push_back((of,a)); left.push_back((of,b)) }
-                None => parts.push(Part::read(of,over,patch)),
+                None => parts.push(Part::read(of,over,patch,off)),
             }
         }
-        let tree = (parts.len() >= TREED && parts.iter().all(|t| t.patch.at.iter().all(|x| x.bounds().is_some())))
-            .then(|| Bvh::new(parts.iter().map(|t| Bounds {lo:t.patch.at.map(|x| x.lo()),hi:t.patch.at.map(|x| x.hi())})));
+        let (held,loose): (Vec<u32>,Vec<u32>) = (0..parts.len() as u32).partition(|&i| boxed(&parts[i as usize].patch));
+        let tree = (held.len() >= TREED).then(|| (Bvh::new(held.iter().map(|&i| {
+            let at = &parts[i as usize].patch.at;
+            Bounds {lo:at.map(|x| x.lo()),hi:at.map(|x| x.hi())}
+        })),held,loose));
         Tiles {pieces,parts,tree,room:Room::new(KEPT)}
     }
     /// **The parts that may come nearer `p` than `need`**, the nearest last: none that stands farther
@@ -250,16 +289,18 @@ impl<const P: usize> Tiles<P> {
         let need = std::cell::Cell::new(need);
         let mut near: Vec<(f64,usize)> = Vec::new();
         let mut read = |i: usize| {
-            let at = &self.parts[i].patch.at;
-            let g = gap(at,p);
+            let g = self.parts[i].gap(p);
             if g >= need.get() { return }
             near.push((g,i));
-            let far = norm(std::array::from_fn(|k| (p[k]-at[k].lo()).abs().max((at[k].hi()-p[k]).abs())));
+            let far = corner(&self.parts[i].patch.at,p);
             // (a margin its rounding does not pass)
             need.set(need.get().min(far+1e-12*(far+norm(p))));
         };
         match &self.tree {
-            Some(tree) => tree.query_nearest(|b| norm(std::array::from_fn(|k| (b.lo[k]-p[k]).max(p[k]-b.hi[k]).max(0.)))*(1.-1e-12),|| need.get(),read),
+            Some((tree,held,loose)) => {
+                tree.query_nearest(|b| norm(std::array::from_fn(|k| (b.lo[k]-p[k]).max(p[k]-b.hi[k]).max(0.)))*(1.-1e-12),|| need.get(),|i| read(held[i] as usize));
+                loose.iter().for_each(|&i| read(i as usize));
+            }
             None => (0..self.parts.len()).for_each(&mut read),
         }
         near.retain(|x| x.0 < need.get());
@@ -307,20 +348,36 @@ impl<const P: usize> Foot<P> {
 /// read by its parts' middles alone, each piece in `BLIND` a way, and its foot counted in the
 /// build's profile as not proved.
 pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64),tiles: &Tiles<P>,size: f64) -> Foot<P> {
+    search(s,p,found,tiles,size,None).noted()
+}
+
+/// **Whether `s` passes within `reach` of `p`** (#699): any place of it as near says it does, and that
+/// it does not is said by parts that stand no nearer than `reach`, most of them by their boxes, where
+/// `nearest` proves a far point's own foot. None where the search is no proof. Read as `nearest` is.
+pub(crate) fn passes<const P: usize>(s: &dyn Shape<P>,p: V,reach: f64,found: ([f64;P],f64),tiles: &Tiles<P>,size: f64) -> Option<bool> {
+    let foot = search(s,p,found,tiles,size,Some(reach));
+    if foot.d <= reach { Some(true) } else { foot.proved.then_some(false) }
+}
+
+/// The search of `nearest`, or, given a `reach`, of `passes`.
+fn search<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64),tiles: &Tiles<P>,size: f64,reach: Option<f64>) -> Foot<P> {
     let (mut best,mut d) = found;
     let slack = SLACK*size+16.*f64::EPSILON*(norm(p)+size);
+    // how near a place ends it, and how near a part must come to be read
+    let enough = reach.map_or(slack,|r| r.max(slack));
+    let sought = |d: f64| reach.map_or(d-slack,|r| r.max(slack).min(d-slack));
     // (a point that is no number has no foot: none is sought)
-    if !d.is_finite() { return Foot {at:best,d,proved:false}.noted() }
-    if d <= slack { return Foot {at:best,d,proved:true} }
+    if !d.is_finite() { return Foot {at:best,d,proved:false} }
+    if d <= enough { return Foot {at:best,d,proved:true} }
     let mut proved = true;
     // the parts that may come nearer, the nearest last, so read first
-    let mut left: Vec<Left<P>> = s.near(p,d-slack).map_or_else(|| {
-        tiles.near(p,d-slack).into_iter().map(Left::Kept).collect()
+    let mut left: Vec<Left<P>> = s.near(p,sought(d)).map_or_else(|| {
+        tiles.near(p,sought(d)).into_iter().map(Left::Kept).collect()
     },|own| own.into_iter().map(Left::Named).collect());
     let mut read = 0;
     while let Some(next) = left.pop() {
-        if d <= slack { break }
-        let need = d-slack;
+        if d <= enough { break }
+        let need = sought(d);
         if matches!(&next,Left::Named(n) if n.gap >= need) { continue }
         read += 1;
         if read > MOST { proved = false; break }
@@ -334,7 +391,7 @@ pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64)
             },
         };
         let (bx,patch,whole) = (part.over,&part.patch,&tiles.pieces[part.of]);
-        if gap(&patch.at,p) >= need { proved &= patch.proved; continue }
+        if part.gap(p) >= need { proved &= patch.proved; continue }
         let e = sub3(patch.at,c3(p));
         let g: [Iv;P] = std::array::from_fn(|i| dot3(e,patch.d[i]));
         // its slope: `f` rising along a parameter
@@ -364,9 +421,9 @@ pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64)
         }) { proved &= patch.proved; continue }
         if far < d {
             let to = newton(s,p,c,*whole);
-            if to.1 < d { (best,d) = to; if d <= slack { break } }
+            if to.1 < d { (best,d) = to; if d <= enough { break } }
         }
-        let want = 0.5*(d-slack)*(d-slack);
+        let want = 0.5*sought(d)*sought(d);
         let slope: f64 = (0..P).map(|i| if half[i] > 0. { g[i].mag()*half[i] } else { 0. }).sum();
         if 0.5*far*far-slope >= want { proved &= patch.proved; continue }
         if let Some(bent) = part.bent(s) {
@@ -383,8 +440,8 @@ pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64)
                 // (from the foot in hand, where the part holds it)
                 let from = if (0..P).all(|i| best[i] >= bx[i][0] && best[i] <= bx[i][1]) { best } else { c };
                 let (y,near) = newton(s,p,from,bx);
-                if near < d { (best,d) = (y,near); if d <= slack { break } }
-                let want = 0.5*(d-slack)*(d-slack);
+                if near < d { (best,d) = (y,near); if d <= enough { break } }
+                let want = 0.5*sought(d)*sought(d);
                 let (x,r) = s.at(y);
                 let off = sub(x,p);
                 let mut low = 0.5*near*near-taken(std::array::from_fn(|i| (bx[i][1]-y[i]).max(y[i]-bx[i][0])));
@@ -408,7 +465,7 @@ pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64)
             }
         }
     }
-    Foot {at:best,d,proved}.noted()
+    Foot {at:best,d,proved}
 }
 
 /// `over` cut at each of `breaks` strictly inside it.

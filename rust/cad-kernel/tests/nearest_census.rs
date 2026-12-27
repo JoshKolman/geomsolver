@@ -161,7 +161,7 @@ fn a_threads_cut_edge_is_read_at_its_nearest_point() {
             for (what,d,[a,b]) in [("the edge",located.nearest(i as u32,p).1,e.t),("the cut",distance(c.point(c.inverse(p)),p),[0.,1.])] {
                 let least = scanned(&at,[a,b],p,2000).0;
                 read += 1;
-                if d > least+BAR*size { wrong.push((i,what,p,d,least)) }
+                if d > least+BAR*size || what == "the cut" && !passed(c,p,d,size) { wrong.push((i,what,p,d,least)) }
             }
         }
     }
@@ -169,8 +169,15 @@ fn a_threads_cut_edge_is_read_at_its_nearest_point() {
     assert!(wrong.is_empty(),"{} of {read} (edge, of what, point, distance given, nearest): {:?}",wrong.len(),&wrong[..wrong.len().min(6)]);
 }
 
+/// Whether `c` tells right that it passes within a little more than `d` of `p`, its nearest `d` off, and
+/// not within a little less (`Curve::passes`).
+fn passed(c: &cad_kernel::geom::Curve,p: V,d: f64,size: f64) -> bool {
+    let by = 1e-3*d+BAR*size;
+    c.passes(p,d+by) && (d <= by || !c.passes(p,d-by))
+}
+
 /// `c`'s feet over `span` at `n` points about it held to a scan of `steps` places: how many were read,
-/// and those farther than the nearest (point, distance given, nearest).
+/// and those farther than the nearest, or told wrong of (`passed`; point, distance given, nearest).
 fn feet_wrong(c: &cad_kernel::geom::Curve,span: [f64;2],n: usize,steps: usize,rng: &mut Rng) -> Vec<(V,f64,f64)> {
     let ends: Vec<V> = (0..=32).map(|k| c.point(span[0]+(span[1]-span[0])*k as f64/32.)).collect();
     let size = ends.iter().map(|&p| distance(p,ends[0])).fold(0.,f64::max);
@@ -180,7 +187,7 @@ fn feet_wrong(c: &cad_kernel::geom::Curve,span: [f64;2],n: usize,steps: usize,rn
         let p = add(on,[0;3].map(|_| off*rng.uniform(-1.,1.)));
         let d = distance(c.point(c.inverse(p)),p);
         let least = scanned(&|t| c.point(t),span,p,steps).0;
-        (d > least+BAR*size).then_some((p,d,least))
+        (d > least+BAR*size || !passed(c,p,d,size)).then_some((p,d,least))
     }).collect()
 }
 
@@ -226,7 +233,7 @@ fn a_many_turned_rail_is_read_at_its_nearest_point() {
                     let p = [rng.uniform(-1.,1.),rng.uniform(-1.,1.),rng.uniform(-0.3,1.3)*advance];
                     let d = distance(c.point(c.inverse(p)),p);
                     let least = scanned(&|t| c.point(t),[0.,1.],p,400).0;
-                    if d > least+BAR*advance.max(3.) { wrong.push((turns,advance,u,(p,d,least))) }
+                    if d > least+BAR*advance.max(3.) || !passed(&c,p,d,advance.max(3.)) { wrong.push((turns,advance,u,(p,d,least))) }
                 }
             }
         }
