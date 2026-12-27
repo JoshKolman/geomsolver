@@ -550,8 +550,16 @@ fn turned_contacts(tw: &Twist,cand: &mut Candidates,round: &Round,at_ends: &Ends
     for side in [1.,-1.] {
         let contact = Contact {o:g.local(f.o),a:g.dir_local(a),r,sa,ca,side};
         let turned = Turned::meridian(g,contact,span);
-        let at = g.at(contact.point(Jet::at(0.5*(lo+hi))).0.map(|j| j.v));
-        if !turned.defined(span) { return Err(Unbuilt::Curved {at}) }
+        if !turned.defined(span) {
+            // (a point of its contact on the face, the nearest its middle; where it has none — the
+            // rings there touched nowhere, #1686 — the face's own there)
+            let middle = 0.5*(lo+hi);
+            let at = (0..=SITES).map(|i| lo+(hi-lo)*within(i)).chain([middle])
+                .map(|v| (v,g.at(contact.point(Jet::at(v)).0.map(|j| j.v)))).filter(|(_,x)| x.iter().all(|x| x.is_finite()))
+                .min_by(|p,q| (p.0-middle).abs().total_cmp(&(q.0-middle).abs()))
+                .map_or_else(|| add(f.o,add(scale(a,middle*ca),scale(unit(f.x),r+middle*sa))),|(_,x)| x);
+            return Err(Unbuilt::Curved {at})
+        }
         let sites: Vec<(V,V)> = (0..=SITES).flat_map(|i| {
             let x = g.at(contact.point(Jet::at(lo+(hi-lo)*within(i))).0.map(|j| j.v));
             carried(x)

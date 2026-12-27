@@ -358,6 +358,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - Two solids sharing a plane and a wall are joined where an edge a file left
   loose, in that plane, ends just past the wall or beside its corner. They
   were refused: "a plane's pieces do not close".
+- A cone turned about a line square to its own axis is built: its contact folds
+  back twice inside the face, and one fold was missed and the other cut a
+  little off it. One with a point, in contact by its point, is built too. A
+  turned cone or cylinder that is refused names a point on it, where the point
+  was not a number.
 
 ## [0.44.0] - 2026-12-26
 
