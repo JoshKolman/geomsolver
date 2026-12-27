@@ -550,7 +550,10 @@ fn a_document_in_inches_is_the_document() {
 }
 
 #[test]
-#[cfg_attr(not(feature = "slow"), ignore = "slow tier, five minutes: the heavy documents")]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, a quarter of an hour: the heavy documents")]
 fn every_document_in_inches_is_the_document() {
-    held_of(|at, name| !sampled(at, name), in_inches);
+    // (which of their numbers are lengths takes an hour to ask of these two, whose modules are many:
+    // each is held `whole`)
+    let dear = ["benchy/benchy.sv", "shaft_drive/drive.sv"];
+    held_of(|at, name| !sampled(at, name) && !dear.contains(&name), in_inches);
 }
