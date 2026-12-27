@@ -292,6 +292,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A face family whose last section is its first is a ring with no caps. Its
   caps were built lying on each other, a cut of no thickness through the
   solid. One whose section comes back turned is refused, saying so.
+- Where a file's loose edges come together, a cut is walked round their corner
+  in order, and a side ending short of the point its face narrows to is joined
+  to its own end of it.
+- A loose edge says a gap `Brep::check` never reads past: measured from other
+  seeds, it was refused by 7e-12 of 5.4e-3 on a body a Boolean built right.
 
 ## [0.44.0] - 2026-12-26
 

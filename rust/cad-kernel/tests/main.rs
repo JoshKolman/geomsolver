@@ -114,8 +114,10 @@ mod flat_stretches;
 mod net_ends;
 mod knot_seams;
 mod lip_overruns;
+mod loose_corners;
 mod loose_edges;
 mod loose_slivers;
+mod loose_walks;
 mod measured_gaps;
 mod measured_past_the_border;
 mod seam_overruns;
@@ -235,4 +237,3 @@ fn every_file_is_a_module() {
     assert!(missing.is_empty(), "tests/main.rs does not declare {missing:?}");
 }
 mod waves;
-mod loose_corners;
