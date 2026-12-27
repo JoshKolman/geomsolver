@@ -623,7 +623,7 @@ fn frustum_cutting_case() -> Case {
 }
 
 /// The cone of `cone_turned_case` with a point, in contact by its point.
-fn pointed_turned_case() -> Case { cone_turned_case("the turned cone with a point",0.,None,23474.1) }
+fn pointed_turned_case() -> Case { cone_turned_case("the turned cone with a point",0.,None,23474.104236) }
 
 /// **A cone turned about a line square to its own axis** (#1686): its contact, `cos u (ρ sin α − y cos α)
 /// = 60 sin α`, opens round from its small end's rim and folds twice inside the side, once either
@@ -641,8 +641,10 @@ fn a_cone_turned_about_a_line_square_to_its_axis_cuts_a_block_through_the_front_
     cut_within(&frustum_cutting_case(),TOL,|b| TOL*crate::brep::total_area(b));
 }
 
-/// **A cone with a point, turned so** (#1686): its contact runs from its point round to it again,
-/// beside which the grid read a stub 3e-6 long as a piece of its own, which no curve was fitted to.
+/// **A cone with a point, turned so** (#1686): its contact runs from its point round to it again, one
+/// piece with two ends and not a loop, its corner the point's; and no node of the grid is read on
+/// the point, where a rounding of it off the parameters' side gave a normal of either sign and a
+/// stub of contact beside it 3e-6 long.
 #[test]
 fn a_cone_in_contact_by_its_point_is_swept_through_the_front_door() {
     cut_within(&pointed_turned_case(),TOL,|b| TOL*crate::brep::total_area(b));

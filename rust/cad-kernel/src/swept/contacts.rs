@@ -96,7 +96,25 @@ pub(crate) fn face_contact_within(tool: &Brep,located: &Located,fi: usize,twist:
     // and the walk read a crossing as two pieces of no length)
     let line = |k: usize,i: usize| -> f64 { if i == 0 { lo[k] } else if i == n[k] { hi[k] } else { lo[k]+span[k]*(i as f64+GRID_OFF)/n[k] as f64 } };
     let node = |i: usize,j: usize| -> Uv { [line(0,i),line(1,j)] };
-    let values: Vec<Vec<Option<f64>>> = crate::util::par::indices(n[0]+1,|i| (0..=n[1]).map(|j| g(node(i,j))).collect());
+    // (no node on a cone's apex, a side of the parameters one point in space whose normal is not
+    // defined there: a rounding of the apex off the side read one, of either sign, so that the row
+    // before it held a contact that is none — a stub 3e-6 long beside the point of the cone turned
+    // about a line square to its axis, #1686)
+    let poled: Vec<(usize,f64)> = (0..2).filter(|&k| !whole[k]).flat_map(|k| [(k,lo0[k]),(k,hi0[k])]).filter(|&(k,at)| {
+        let side = |x: f64| { let mut uv = [0.;2]; uv[k] = at; uv[1-k] = lo0[1-k]+x*span[1-k]; surface.point(uv) };
+        let p0 = side(0.);
+        (1..=8).all(|i| distance(side(i as f64/8.),p0) <= tol)
+    }).collect();
+    // (a ball's pole is no such point, one normal all round it: told apart by the normals a
+    // millionth of the box inside)
+    let points: Vec<(usize,f64)> = poled.iter().copied().filter(|&(k,at)| {
+        let inside = |x: f64| { let mut uv = [0.;2]; uv[k] = at+1e-6*span[k]*if at == lo0[k] { 1. } else { -1. }; uv[1-k] = lo0[1-k]+x*span[1-k]; surface.normal(uv) };
+        let Some(n0) = inside(0.) else { return true };
+        !(1..=8).all(|i| inside(i as f64/8.).is_some_and(|n| distance(n,n0) <= 1e-3))
+    }).collect();
+    let on_pole = |i: usize,j: usize| points.iter().any(|&(k,at)| { let x = [i,j][k]; x == 0 && at == lo[k] || x == n[k] && at == hi[k] });
+    let values: Vec<Vec<Option<f64>>> = crate::util::par::indices(n[0]+1,|i| (0..=n[1])
+        .map(|j| if on_pole(i,j) { None } else { g(node(i,j)) }).collect());
     let most = values.iter().flatten().flatten().fold(0f64,|m,x| m.max(x.abs()));
     // the motion keeps the face in its own surface: in contact everywhere
     let speed = {
@@ -248,12 +266,7 @@ pub(crate) fn face_contact_within(tool: &Brep,located: &Located,fi: usize,twist:
     // point in space — a cone's apex — the normal is not defined, `g` is read on no node of that side,
     // and a branch reaching the pole ended a cell short of it (the cone spun about a line through
     // it, whose generators in the plane through the turn's axis are in contact to the apex); such an
-    // end, within two cells of the side, is carried on to it along the piece's last chord
-    let poled: Vec<(usize,f64)> = (0..2).filter(|&k| !whole[k]).flat_map(|k| [(k,lo0[k]),(k,hi0[k])]).filter(|&(k,at)| {
-        let side = |x: f64| { let mut uv = [0.;2]; uv[k] = at; uv[1-k] = lo0[1-k]+x*span[1-k]; surface.point(uv) };
-        let p0 = side(0.);
-        (1..=8).all(|i| distance(side(i as f64/8.),p0) <= tol)
-    }).collect();
+    // end, within two cells of the side (`poled`), is carried on to it along the piece's last chord
     for p in &mut pieces {
         for end in 0..2 {
             if p.uv.len() < 2 || !matches!(p.ends[end],End::Singular) { continue }
@@ -288,8 +301,10 @@ pub(crate) fn face_contact_within(tool: &Brep,located: &Located,fi: usize,twist:
         head.uv.extend(tail.uv);
         head.ends[1] = tail.ends[1];
     }
+    // (nor is a piece from a pole round to it again closed there: it turns a corner at it, the cone
+    // turned about a line square to its axis, in contact by its point, #1686)
     for p in &mut pieces {
-        if !p.closed && p.uv.len() > 2 && on_box(p.uv[0]) { let e = ends_of(p); if near(e[0],e[1]) { p.closed = true; } }
+        if !p.closed && p.uv.len() > 2 && on_box(p.uv[0]) && !at_pole(p.uv[0]) { let e = ends_of(p); if near(e[0],e[1]) { p.closed = true; } }
     }
     // **a piece ending on the face's boundary ends at `g`'s root along that edge** (#880 Q1b S6): its
     // end placed by halving across the boundary in the face's own parameters stood off the root a
@@ -498,9 +513,6 @@ pub(crate) fn face_contact_within(tool: &Brep,located: &Located,fi: usize,twist:
     let edges: Vec<u32> = all.iter().copied().filter(|&e| all.iter().filter(|&&x| x == e).count() == 1).collect();
     let along = |x: V| edges.iter().any(|&e| !matches!(tool.edges()[e as usize].curve,crate::topo::EdgeCurve::Degenerate) && located.nearest(e,x).1 <= tol);
     split.retain(|p| { let m = p.points.len(); !(0..=4).all(|k| along(p.points[(k*(m-1))/4])) });
-    // (and a piece no longer than the tolerance is a point: beside a cone's apex the grid's last cell
-    // held a stub of contact 3e-6 long, a branch of nothing, which no curve was fitted to, #1686)
-    split.retain(|p| p.points.iter().any(|&x| distance(x,p.points[0]) > tol));
     // (each point's parameters back in the face's box, as the face reads them)
     for p in &mut split { for uv in &mut p.uv { *uv = wrapped(*uv) } }
     Contact::Pieces(split)
