@@ -60,6 +60,16 @@ r²` from `x = 0` to the wall, `ȳ` its middle's depth, to 1e-9 of the slab. The
 rolled on past the caps, is its sections integrated on the dome's tangent extension past them, to
 1e-7 (it reads 7e-9), its canal no more than 160 poles along.
 
+A rational sheet is run on so too (`Net::run_past`): each line of its homogeneous poles across the
+edge goes on straight, the greatest rise of a weight taken out of the rate, which leaves the point
+and the tangent at the edge as they are and lets the line reach as far as it is asked to. Left
+unextended, the ball past an arc's end stood on the sheet's edge and the piece's face up to 0.2 mm
+off its own surface. **Gate:** `family_rounds::a_ball_rolls_on_a_lofts_wall_over_an_arc`.
+A ball going on across a smooth seam (`fillet::smooth`, `Ball::offset`) reads a rational sheet past
+its patch by the sheet's own polynomials instead: the arcs of an earlier round's canal go on as the
+circles they are, which their tangents leave, and a round running into that canal was refused for
+it (a boat's transom and its corner). **Gate:** `family_rounds::a_round_goes_on_into_an_earlier_rounds_canal`.
+
 ## A ball rolls on a drafted curve's face on the draft's exact offset, its spine closing with the curve
 
 **Gate:** `drafted_rounds::a_drafted_pad_is_filled_into_its_plate`,
@@ -136,7 +146,8 @@ cubics both ways, the arc fitted and every stretch doubled from 64, was 257 × 6
 **Gate:** `brep::a_rounds_piece_gives_its_canals_contacts`,
 `family_rounds::a_rounds_piece_gives_its_contact_with_a_sheet`,
 `family_rounds::a_smooth_creases_piece_gives_its_contact_with_a_sheet`,
-`family_rounds::a_smooth_creases_piece_gives_where_its_canal_crosses_a_side_past_it`.
+`family_rounds::a_smooth_creases_piece_gives_where_its_canal_crosses_a_side_past_it`,
+`family_rounds::a_round_goes_on_into_an_earlier_rounds_canal`.
 
 **A round's piece gives the Booleans its contacts** (`fillet::canal_given`, `Brep::given`): the
 canal touches each face it rounds along its contact and, rolling on that face all along, meets its
@@ -144,8 +155,11 @@ surface nowhere else — the ball lies on one side of the surface where it touch
 an arc of the ball — so the
 piece carries each contact as the canal's whole meeting with the face's surface (a
 `topo::Given`), where that surface is analytic or a drafted curve's side, or where the contact lies
-on it all along, read at the contact's knots and thrice between (`lies_on`): a sheet the run is
-carried on past the domain of is left there by its contact, and is read as any meeting is. A well's
+on it, read at the contact's knots and thrice between (`lies_on`): where the run is carried on past
+an edge of a sheet the contact is cut there (`on_sheet`), the sheet ending too, and what is left is
+their whole meeting still. (Dropped instead, a second round's cut marched along the first's contact
+with the transom, and was refused as nearly touching or not by a shift of 1e-8.) A contact that
+leaves its sheet anywhere else is read as any meeting is. A well's
 transom, splines and lines swept straight, against the round of its side was searched for places the
 two touch a hundredth of a millimetre at a time, minutes on end or not at all by the last digits of
 its walls. A canal rolled along a smooth crease (`smooth::roll_on`) gives its contact with each

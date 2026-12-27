@@ -443,6 +443,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   such sweeps 68 build; the rest are refused by name.
 - Two faces handed the same spline edge are sewn along it as given, however
   short it is beside another edge.
+- A ball rolls on a face family's wall over an arc (a loft of arcs, a turbine
+  blade's airfoil): the wall is put on its own exact rational net, as one over a
+  line or a spline was. A wall closed on itself is still refused.
+- A ball rolls past the end of a rational sheet on the sheet run on along its
+  tangents, as past any other's, and such a sheet cuts a piece off: past an
+  arc's end the piece was laid up to 0.2 mm off the wall.
 
 ## [0.44.0] - 2026-12-26
 
