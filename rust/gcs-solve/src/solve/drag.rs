@@ -71,6 +71,20 @@ pub(super) const NO_REHOME: SolveOpts = SolveOpts {
 const PULL_ITER: i32 = 4; // the pull is a soft compromise; polish makes it exact
 pub(super) const POLISH_ITER: i32 = 20;
 
+/// **A frame that does not solve leaves the drawing where the last one did**: whether `sk`, put back
+/// to where the frame began, holds `polish`'s rows, `r` then saying so.  A drawing that held nowhere
+/// has no such place, and is left where its solve got to, which may be nearer.
+pub(super) fn stood(polish: &mut System, sk: &Sketch, tol: f64, r: &mut SolveResult) -> bool {
+    polish.refresh_consts(sk);
+    let z = polish.z0(sk);
+    let off = polish.max_relative_residual(&z);
+    if off < tol {
+        (r.success, r.max_residual) = (true, off);
+        r.message = "held where it last solved".to_string();
+    }
+    off < tol
+}
+
 impl PullPolish {
     pub fn new(sk: &mut Sketch, target: Constraint, method: Method) -> PullPolish {
         crate::least::read(sk); // a part of a drawing carries none of its rows (#74)
@@ -138,7 +152,8 @@ impl PullPolish {
 
     /// A frame whose `least`s are held by the rows they have, and not yet asked for (`ask`).
     fn framed(&mut self, sk: &mut Sketch) -> SolveResult {
-        self.asked.get_or_insert_with(|| sk.get_x());
+        let was = sk.get_x();
+        self.asked.get_or_insert_with(|| was.clone());
         self.pull.update_consts(sk, self.target);
         if self.posed {
             self.pull.refresh_consts(sk);
@@ -171,6 +186,15 @@ impl PullPolish {
                 break;
             }
             r = self.polish_held(sk, &ends, opts);
+        }
+        if !r.success {
+            let left = sk.get_x();
+            sk.set_x(&was);
+            self.rehome(sk);
+            if !stood(&mut self.polish, sk, opts.acceptance_tol, &mut r) {
+                sk.set_x(&left);
+                self.rehome(sk);
+            }
         }
         r
     }

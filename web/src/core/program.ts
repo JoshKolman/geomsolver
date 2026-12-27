@@ -21,7 +21,7 @@ import { Kind, KINDS, Primitive, Sketch, fromWire, toWire } from './model.js';
 import type { SweepEnd, Way } from './model.js';
 import type { Row } from './outline.js';
 import type { Word, WordRequest } from './lexicon.js';
-import type { SolveResult } from './system.js';
+import { now, type SolveResult } from './system.js';
 import { core, lastError, takeBytes, takeJson, takeStr, withBuf, withJson, withStr } from './wasm.js';
 
 /** Where a statement sits in the program text, plus the line and column the core worked out, so
@@ -183,6 +183,9 @@ export class Document {
   /** The source.  Replaced in place only by `retext`, for an edit the core called `numeric`. */
   text: string;
   readonly sketch: Sketch;
+  /** How long it took to read, in seconds, any curve found by its energy found with it; none where
+   *  it was restored. */
+  readS = 0;
   readonly ok: boolean;
   diagnostics: Diagnostic[];
   map: SourceMap;
@@ -238,9 +241,12 @@ export class Document {
    *  back with the other twenty drawn and the diagnostics beside them, because a panel has to show
    *  the drawing *and* the error.  Whether to adopt it is the caller's, from `ok`. */
   static read(text: string): Document {
+    const t0 = now();
     const h = withStr(text, (p, n) => core().gcs_program_elaborate(p, n));
     if (!h) throw new Error(lastError() || 'could not read the program');
-    return new Document(h, text);
+    const doc = new Document(h, text);
+    doc.readS = now() - t0;
+    return doc;
   }
 
   /** Compile with the modules currently supplied, including the default solve if settled. */

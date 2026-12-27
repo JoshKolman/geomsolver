@@ -30,6 +30,7 @@ export interface Abi {
   gcs_sketch_to_json(h: number, indent: number): number;
   gcs_sketch_to_program(h: number): number;
   gcs_curve_polyline(h: number, idx: number, out: number, cap: number): number;
+  gcs_curve_take_polyline(h: number, idx: number, pts: number, n: number): number;
   gcs_envelope_sample(h: number, idx: number, u: number, v: number, roll: number, out: number): number;
   gcs_surface_domain(h: number, idx: number, out: number): number;
   gcs_surface_profile_bounds(h: number, idx: number, uMin: number, uMax: number, out: number): number;

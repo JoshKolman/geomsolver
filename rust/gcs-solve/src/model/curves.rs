@@ -823,12 +823,39 @@ impl Sketch {
             return self.curve_polyline(r).into_iter().map(self.turn_in_view(&t)).collect();
         }
         let (a, b) = self.curve_domain(i);
-        // what the polyline is a function of: the curve's variables at the interval's start
-        // (the parameter first, then every coordinate it reads), the interval, the anchor, its
-        // definition, a free curve's pegs and the anchor pose — the same reading `curve_point`
-        // and `sweep` take.  A point followed along a parameter stands where the whole drawing
-        // puts it (#391 S4), and is drawn from its march: the drawing at home, wherever it is
-        // shown standing (#398 L)
+        let key = self.polyline_key(i);
+        if let Some((k, poly)) = self.caches.polyline.borrow().get(&i) {
+            if *k == key {
+                return poly.clone();
+            }
+        }
+        // a trim may run against its curve's sense: swept the curve's way, then read backwards
+        let poly = if a <= b { self.curve_polyline_uncached(i, a, b) } else {
+            let mut p = self.curve_polyline_uncached(i, b, a);
+            p.reverse();
+            p
+        };
+        self.caches.polyline.borrow_mut().insert(i, (key, poly.clone()));
+        poly
+    }
+
+    /// **Curve `i`'s chords as another reading of this drawing found them** (`curve_polyline`), at the
+    /// pose this one stands in: tracing a curve can cost more than the solve that moved it, so a
+    /// worker that made the move traces it too (#1761).  A turned curve is its original's.
+    pub fn take_curve_polyline(&self, i: usize, poly: Vec<(f64, f64)>) {
+        if self.curve_turn(i).is_none() {
+            self.caches.polyline.borrow_mut().insert(i, (self.polyline_key(i), poly));
+        }
+    }
+
+    /// What the polyline of `i` is a function of: the curve's variables at the interval's start
+    /// (the parameter first, then every coordinate it reads), the interval, the anchor, its
+    /// definition, a free curve's pegs and the anchor pose — the same reading `curve_point`
+    /// and `sweep` take.  A point followed along a parameter stands where the whole drawing
+    /// puts it (#391 S4), and is drawn from its march: the drawing at home, wherever it is
+    /// shown standing (#398 L)
+    fn polyline_key(&self, i: usize) -> Vec<f64> {
+        let (a, b) = self.curve_domain(i);
         let followed = self.curve_followed(i);
         let mut key: Vec<f64> = if followed {
             let home = self.standing.as_ref().map_or_else(|| self.get_x(), |s| s.home.clone());
@@ -850,19 +877,7 @@ impl Sketch {
         key.extend(self.tool_anchor(i).into_iter().flat_map(|a| std::iter::once(a.home).chain(a.tail)));
         // a laid rail is a function of its panel's rails besides (#645)
         key.extend(self.developed_consts(i).unwrap_or_default());
-        if let Some((k, poly)) = self.caches.polyline.borrow().get(&i) {
-            if *k == key {
-                return poly.clone();
-            }
-        }
-        // a trim may run against its curve's sense: swept the curve's way, then read backwards
-        let poly = if a <= b { self.curve_polyline_uncached(i, a, b) } else {
-            let mut p = self.curve_polyline_uncached(i, b, a);
-            p.reverse();
-            p
-        };
-        self.caches.polyline.borrow_mut().insert(i, (key, poly.clone()));
-        poly
+        key
     }
 
     /// The curve over its interval as chords no further than `tol` from it, with each sample's
