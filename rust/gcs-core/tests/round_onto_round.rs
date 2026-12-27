@@ -272,7 +272,9 @@ fn a_round_onto_a_round_not_built_yet_is_refused_saying_why() {
     let why = refused(&framed(&round_boss(12.0, -20.0, 6.0), 2.0, "round(r: 1.999mm)"));
     assert!(why.contains("cannot roll on past where `frame.floor` and `frame.wall` cut it off"), "{why}");
     let why = refused(&framed(&round_boss(14.0, -20.0, 6.0), 2.0, "round(r: 1.9mm)"));
-    assert!(why.contains("its contact crosses their seam in another section than its edge does"), "{why}");
+    // (its runs are each built, stretches of the one roll round the boss's foot (#1771), and refused
+    // where they are joined, as a ball of 1.8 there is)
+    assert!(why.contains("two pieces joined at a section share no face there"), "{why}");
     let why = refused(&framed(&round_boss(12.0, -20.0, 6.0), 2.0, "chamfer(d: 2mm)"));
     assert!(why.contains("no stretch of a flat closing to a point is cut off yet"), "{why}");
     let why = refused(&framed(&round_boss(13.0, 5.5, 6.0), 2.0, "round(r: 2mm)"));

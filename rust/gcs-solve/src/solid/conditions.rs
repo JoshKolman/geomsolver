@@ -708,7 +708,8 @@ fn closed_onto(r: &Reading, d: f64) -> Option<Vec<Cond>> {
 /// the join for good (#1771: a ball of 0.95 of the bend's radius).
 ///
 /// `under` more than nothing, only whether a point is that near is asked: the steps stop at the
-/// first point they stand on that keeps every condition and is less than `under` from `p`.
+/// first point they stand on that keeps every condition and is less than `under` from `p` — but where
+/// they swing, once they settle.
 fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
     let tol = 1e-12 * (1.0 + norm(p));
     let kept = 1e-9 * (1.0 + norm(p));
@@ -751,7 +752,8 @@ fn nearest(cs: &[Cond], p: V, start: V, under: f64) -> Option<V> {
         }
         if k > 0 && off <= bar {
             let d = norm(sub(x, p));
-            if d < under {
+            // (steps that swing are let settle: one on the set there is only near its nearest)
+            if d < under && pace == 1.0 {
                 return Some(x);
             }
             if kept_at.is_none_or(|(e, _)| d < e) {
