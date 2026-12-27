@@ -469,6 +469,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   to the wall's own face at the end of the roll is run to its rim. 4, 5, 5.6
   and 6.2 radians, and 0.1 to 0.7, 1.7 to 4.4 and 3.3 to 6.2, were refused;
   1.51 to 3.81 still is.
+- The lemon of a torus whose tube is wider than its middle circle does not
+  meet a cylinder, or another torus, touching it round a meridian anywhere
+  beside that: it was given its outer sheet's crossing, points up to twice
+  the middle circle's radius off it.
 
 ## [0.44.0] - 2026-12-26
 

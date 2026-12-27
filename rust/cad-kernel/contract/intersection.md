@@ -2052,7 +2052,8 @@ turned from a creased profile is not read for corners.
 ## A cylinder touching a torus round a meridian meets it there and crosses it beside the meridian
 
 **Gate:** `swept_door::a_bull_nose_along_a_line_an_arc_and_a_line_through_the_door_is_its_sweep`,
-`touch_curves::each_closed_form_for_a_touch_is_held_to_the_general_method`; in the solver's suite
+`touch_curves::each_closed_form_for_a_touch_is_held_to_the_general_method`,
+`touch_curves::a_spindles_lemon_is_not_crossed_where_its_outer_sheet_is`; in the solver's suite
 `flat_faces::a_bull_nose_mill_slid_to_a_stop_inside_the_block`.
 
 **A cylinder touching a torus round a meridian meets it there** (`ssi::tube_along_torus`): of the
@@ -2064,7 +2065,11 @@ and the cylinder its meridian sweeps under a slide,
 meridian** (#880 K1), where the middle circle bends away from the tangent: at the height `h` across
 the tube the cylinder's line `q = √(r² − h²)` in from the axis meets the torus's circle of radius
 `R + q` at `±2√(Rq)` along the tangent, two curves from the meridian's lowest point to its highest
-in closed form, laid through their points with their ends there.
+in closed form, laid through their points with their ends there. A spindle's lemon is crossed nowhere: at
+each level it is the one circle of radius `q − R`, which the line `q` in touches at the meridian. It
+was given its outer sheet's crossing, and a cylinder's edge ran by that to the lemon's corner and
+back (brep-bench's `integration/nist-ctc-02`). Two tori touching round a meridian (`tori_touching`)
+are read so too, a lemon's crossing on the part of a circle that is its own left to the march.
 
 ## A level circle screwed meets what the screw's axis runs along in closed form
 

@@ -448,3 +448,39 @@ fn two_cylinders_crossed_a_hair_deep_meet_in_their_one_shallow_loop() {
         }
     }
 }
+
+/// **A torus touched round its meridian is crossed on the sheet it is** (`tube_along_torus`,
+/// `tori_touching`; brep-bench's `integration/nist-ctc-02`): a ring torus, a spindle's outer sheet and
+/// its lemon beside a cylinder, a ring and a lemon beside other tori, every curve laid through points
+/// standing on both surfaces. The lemon was given the crossing of its outer sheet, up to twice the middle
+/// circle's radius off it, and a corner's edge run to its pole and back.
+#[test]
+fn a_spindles_lemon_is_not_crossed_where_its_outer_sheet_is() {
+    use cad_kernel::ssi::{intersect,Ssi};
+    let z = [0.,0.,1.];
+    let about = |o: V| Frame::about(o,z);
+    let laid = |a: &Surface,b: &Surface| -> Option<(usize,f64)> {
+        let Ssi::Curves(curves) = intersect(a,b,1e-7) else { return None };
+        let (mut n,mut off) = (0,0f64);
+        for c in &curves { if let Curve::Traced(c) = c { n += 1; for &p in &c.pts { for s in [a,b] { off = off.max(s.implicit(p).abs()) } } } }
+        Some((n,off))
+    };
+    // a cylinder along the middle circle, of the tube's radius 8
+    for (big,crossings) in [(12.,2),(1.164,2),(-1.164,0)] {
+        let side = Surface::Cylinder(Frame::about([0.,1.164f64.max(f64::abs(big)),0.],[1.,0.,0.]),8.);
+        for (a,b) in [(Surface::Torus(about([0.;3]),big,8.),side.clone()),(side.clone(),Surface::Torus(about([0.;3]),big,8.))] {
+            let (n,off) = laid(&a,&b).unwrap_or_else(|| panic!("middle radius {big}: no closed form"));
+            assert_eq!(n,crossings,"middle radius {big}");
+            assert!(off <= 1e-9,"middle radius {big}: {off:e} off");
+        }
+    }
+    // two tori, their middle circles touching from outside and from inside (a lemon's crossing on
+    // part of its sheet has no closed form)
+    let mut read = 0;
+    for (big,bog) in [(12.,20.),(12.,-5.),(-3.,20.),(-3.,-5.)] { for gap in [f64::abs(big)+f64::abs(bog),(f64::abs(big)-f64::abs(bog)).abs()] {
+        let Some((n,off)) = laid(&Surface::Torus(about([gap,0.,0.]),big,8.),&Surface::Torus(about([0.;3]),bog,8.)) else { continue };
+        read += n;
+        assert!(off <= 1e-9,"middle radii {big} and {bog}, {gap} apart: {off:e} off");
+    } }
+    assert!(read >= 6,"{read} crossings read");
+}

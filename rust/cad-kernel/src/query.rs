@@ -2910,6 +2910,9 @@ impl Outline {
                 let mut deepest = 0;
                 while let Some((a,ua,z,uz,depth,before)) = stack.pop() {
                     let m = (a+z)/2.;
+                    // (two marks a rounding apart have no place between them, and a chord from one to
+                    // the other is cut no further)
+                    let whole = m <= a || m >= z;
                     let (um,pm) = run(m,[(ua[0]+uz[0])/2.,(ua[1]+uz[1])/2.]);
                     let mut off = distance(surface.point([(ua[0]+uz[0])/2.,(ua[1]+uz[1])/2.]),pm);
                     // (one to be taken by its middle, asked at its quarter too)
@@ -2941,7 +2944,7 @@ impl Outline {
                         stack.push((s,us,z,uz,depth+1,f64::INFINITY)); stack.push((a,ua,s,us,depth+1,f64::INFINITY));
                         continue
                     }
-                    if depth < 2 || (off > bar && depth < 20 && going && settling) { stack.push((m,um,z,uz,depth+1,off)); stack.push((a,ua,m,um,depth+1,off)); }
+                    if !whole && (depth < 2 || (off > bar && depth < 20 && going && settling)) { stack.push((m,um,z,uz,depth+1,off)); stack.push((a,ua,m,um,depth+1,off)); }
                     else { sag = sag.max(off); deepest = deepest.max(depth); if z < 1. { pts.push(uz); } }
                 }
                 crate::util::meter::outline_depth(deepest);

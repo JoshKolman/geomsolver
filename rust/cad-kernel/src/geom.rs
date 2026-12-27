@@ -576,6 +576,7 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     let beyond = |f: &(Uv,[V;6])| d != 0. && off(f).1.is_some_and(|a| (a+d).abs() <= near);
     let on = |uv: Uv| continued_jet(n,p,uv).unwrap_or_else(|| (uv,n.d2_continued(uv[0],uv[1])));
     let warm = get(Kind::Net,key).and_then(|s| continued_jet(n,p,s)).filter(stands);
+    let led = warm.is_some();
     let found = warm.unwrap_or_else(|| {
         let f = on(net_inverse(n,p));
         if beyond(&f) { on(net_search(n,p,false)) } else { f }
@@ -602,10 +603,13 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     };
     // **a point on the offset of a part of the sheet that is not its nearest has its foot there**
     // (`proved::standing`): where the foot in hand, the last one's or the sheet's own, does not stand
-    // `d` off to a billionth of the size, a place that stands nearer it, to `near`, is the foot
+    // `d` off to a billionth of the size, a place that stands nearer it, to `near`, is the foot. Where
+    // the last one's leads there, only a place the point is on the offset of: a march's next point is
+    // off the offset it follows till it is settled, and is not another part's for standing nearer that
+    // one's by a hair (brep-bench's 3DBenchy, its hull's rounds led onto another part)
     let slack = NEAREST_BY*net_size(n);
     let short = off(&found).1.map_or(near,|a| (a-d).abs().min(near));
-    let better = if d == 0. || short <= slack { None } else { proved::standing(n,p,d,found.0,short-slack,slack) };
+    let better = if d == 0. || short <= slack { None } else { proved::standing(n,p,d,found.0,if led { slack } else { short-slack },slack) };
     let foot = better.map_or(found,|(_,uv)| (uv,n.d2_continued(uv[0],uv[1])));
     // (a start for the next search, and no answer to one of the sheet's own: the foot of no point)
     put(Kind::Net,key,foot.0,[f64::NAN;3]);

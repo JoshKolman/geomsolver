@@ -5,8 +5,9 @@ use super::side_by_side::{body,V};
 use cad_kernel::boolean::{boolean,Op};
 use cad_kernel::build::{prism,Profile,ProfileEdge};
 use cad_kernel::geom::{tolerance,Curve,Frame,Surface};
-use cad_kernel::nurbs::{interpolate,interpolate_net,Parametrization};
+use cad_kernel::nurbs::{interpolate,BSpline,interpolate_net,Parametrization};
 use cad_kernel::props::volume;
+use cad_kernel::query::{Located,Place};
 use cad_kernel::trochoid::{Term,Trochoid};
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -117,4 +118,21 @@ fn a_side_rippling_across_a_plane_does_not_lie_in_it() {
     let c = boolean(&b,&tool,Op::Cut,tol).unwrap_or_else(|e| panic!("{e}"));
     c.check(tol).unwrap();
     assert!((volume(&b)-volume(&c)-over).abs() < 1e-3*over,"{} for {over} over",volume(&b)-volume(&c));
+}
+
+/// **An edge with two marks a rounding apart is drawn** (`query::Outline::of`): a block whose top is a
+/// line, straight but for two spikes of a hundredth among five knots with no number between any two.
+/// A chord from one to the next misses its middle, its halves had no length, and the marks between
+/// the ends of one were asked for: a panic (brep-bench's `integration/benchy`).
+#[test]
+fn an_edge_with_marks_a_rounding_apart_is_drawn() {
+    let k: Vec<f64> = std::iter::successors(Some(0.3f64),|x| Some(x.next_up())).take(5).collect();
+    let knots = [vec![0.,0.],k,vec![1.,1.]].concat();
+    let top = BSpline::new(1,knots,vec![[0.,1.,0.],[1.2,1.,0.],[1.2,1.01,0.],[1.2,1.,0.],[1.2,1.01,0.],[1.2,1.,0.],[4.,1.,0.]]).unwrap();
+    let line = |a: V,b: V| ProfileEdge::Line {a,b};
+    let p = Profile {origin:[0.;3],normal:[0.,0.,1.],names:vec![],loops:vec![vec![ProfileEdge::Spline(Arc::new(top)),
+        line([4.,1.,0.],[4.,0.,0.]),line([4.,0.,0.],[0.;3]),line([0.;3],[0.,1.,0.])]]};
+    let b = prism(&p,0.,1.).unwrap();
+    let l = Located::new(&b,tolerance(b.size()));
+    for (q,place) in [([2.,0.5,0.5],Place::In),([1.,1.2,0.5],Place::Out),([3.,0.9,0.5],Place::In)] { assert_eq!(l.solid_place(q),place,"{q:?}") }
 }

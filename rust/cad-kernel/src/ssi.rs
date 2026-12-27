@@ -1847,9 +1847,10 @@ fn ball_in_tube(sp: &Frame,r: f64,t: &Frame,big: f64,small: f64,tol: Tol) -> Opt
 /// `(R − q)² + s² = (R + q)²`, `s = ±2√(Rq)` along the tangent, and no other pair but the touching
 /// ones meets. So the crossing is two curves, `c + (R − q) w ± 2√(Rq) a + h z`, each from the
 /// meridian's lowest point to its highest, exactly on both, laid through its points with their
-/// ends there (a turn's ring torus beside the slide into it, the crossing left out, parted the
-/// cells inside the slide's corner from those beside it nowhere: a 0.35 too much at each join of a
-/// bull nose's slide and turn). The meridian and the crossing, or none for any other cylinder.
+/// ends there. A spindle's outer sheet has both; its lemon (`R < 0`) has the circle `q − R` alone,
+/// which the line `−q` off touches at the meridian, and no crossing. (A turn's ring torus beside the
+/// slide into it, the crossing left out, parted the cells inside the slide's corner from those
+/// beside it nowhere: a 0.35 too much at each join of a bull nose's slide and turn.) The meridian and the crossing, or none for any other cylinder.
 #[allow(clippy::too_many_arguments)]
 fn tube_along_torus(sa: &Surface,sb: &Surface,cy: &Frame,r: f64,t: &Frame,big: f64,small: f64,tol: Tol) -> Option<Vec<Curve>> {
     let (z,a) = (unit(t.z),unit(cy.z));
@@ -1858,10 +1859,13 @@ fn tube_along_torus(sa: &Surface,sb: &Surface,cy: &Frame,r: f64,t: &Frame,big: f
     let foot = add(cy.o,scale(a,dot(sub(t.o,cy.o),a)));
     let rel = sub(foot,t.o);
     if dot(rel,z).abs() > tol.length() || (norm(rel)-big.abs()).abs() > tol.length() || dot(unit(rel),a).abs() > part::ALIGNED { return None }
-    let (rr,big) = (small.abs(),big.abs());
+    let (rr,big,lemon) = (small.abs(),big.abs(),big < 0.);
     let w = unit(sub(rel,scale(z,dot(rel,z))));
     let along = unit(cross(z,w));
     let mut out = vec![Curve::Circle(Frame::new(foot,a,unit(rel)),r.abs())];
+    // (a spindle torus's lemon is at each level the one circle of radius `q − R`, which the line `−q`
+    // off touches at the meridian and the other never reaches: nothing crosses there)
+    if lemon { return Some(out) }
     // the crossing's points over the angle `φ` round the meridian from its lowest point (`h = −r cos φ`),
     // drawn in toward both ends, where `s` parts as `√φ`
     const N: usize = 512;
@@ -1894,7 +1898,7 @@ fn tube_along_torus(sa: &Surface,sb: &Surface,cy: &Frame,r: f64,t: &Frame,big: f
 /// where they turn. The meridian and the crossing's branches, or none for any other two tori.
 fn tori_touching(a: &Surface,b: &Surface,(t,big,small): (&Frame,f64,f64),(u,bog,smell): (&Frame,f64,f64),tol: Tol) -> Option<Vec<Curve>> {
     let z = unit(t.z);
-    let (r,big,bog) = (small.abs(),big.abs(),bog.abs());
+    let (r,big,bog,lemons) = (small.abs(),big.abs(),bog.abs(),[big < 0.,bog < 0.]);
     if norm(cross(z,u.z)) > part::PARALLEL || (r-smell.abs()).abs() > tol.length() || dot(sub(u.o,t.o),z).abs() > tol.length() { return None }
     let d = sub(u.o,t.o);
     let d = sub(d,scale(z,dot(d,z)));
@@ -1925,6 +1929,10 @@ fn tori_touching(a: &Surface,b: &Surface,(t,big,small): (&Frame,f64,f64),(u,bog,
     for (s1,s2) in [(1.,1.),(1.,-1.),(-1.,1.),(-1.,-1.)] {
         let (r1,r2) = (big+s1*r,bog+s2*r);
         if ((r1-r2).abs()-gap).abs() <= tol.length() || (r1+r2-gap).abs() <= tol.length() { continue }
+        // (a spindle torus's lemon has no circle `R + q`, and its circles `R − q` are the lemon's where
+        // `q > R` and its outer sheet's where not: a crossing on one of those is left to the march)
+        if (lemons[0] && s1 > 0.) || (lemons[1] && s2 > 0.) { continue }
+        if (lemons[0] && s1 < 0.) || (lemons[1] && s2 < 0.) { return None }
         let coefficients = |v: f64| {
             let (_,q) = level(v);
             let (r1,r2) = (big+s1*q,bog+s2*q);
