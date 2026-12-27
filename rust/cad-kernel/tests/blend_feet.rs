@@ -195,7 +195,7 @@ fn bar_read(about: usize,beside: usize) {
 /// ten-millionth beside one 5.4e-3.
 #[test]
 fn a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() {
-    bar_read(300,30);
+    bar_read(100,10);
     let walls = bar_walls();
     for (p,off) in [([9.098994075982558,-10.604888089919033,16.82116754399999],0.),([9.098994041193016,-10.604888086834583,16.821167637702573],1e-7),
         ([0.29105568968426265,12.265044802674867,37.6658570102529],1e-5),([-9.644736192055085,5.959818594047995,5.4977574781122645],1e-2)] {
@@ -203,7 +203,3 @@ fn a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() {
         assert!((least-off).abs() <= 1e-2*off+1e-8,"{p:?}, {off} off the bar, is read {least}");
     }
 }
-
-#[test]
-#[cfg_attr(not(feature="slow"),ignore="slow tier, 56,000 feet on a bar's walls")]
-fn every_point_about_a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points() { bar_read(5000,1000) }

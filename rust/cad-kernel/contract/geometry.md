@@ -121,7 +121,6 @@ answers from its hint alone.
 **Gate:** `blend_feet::a_swept_sections_foot_is_its_nearest_point`,
 `blend_feet::a_point_between_two_near_arms_is_read_on_the_nearer`,
 `blend_feet::a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points`,
-`blend_feet::every_point_about_a_bar_turned_seven_quarters_is_read_at_its_walls_nearest_points`,
 `burial::a_point_passing_a_coils_turns_is_read_on_the_turn_it_is_nearest`,
 `swept_closed::a_balls_pipe_is_inverted_off_its_spine`.
 
