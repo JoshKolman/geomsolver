@@ -76,6 +76,12 @@ pub fn radius_negative(sk: &Sketch) -> bool {
 /// The status of a solve that ended where no `least` the document states is met (§9.13, #74).
 pub const NOT_LEAST: i32 = 11;
 
+/// `res`, of a drawing whose rows it met and whose `least` is not.
+pub(crate) fn unleast(res: SolveResult) -> SolveResult {
+    SolveResult { success: false, status: NOT_LEAST,
+                  message: "no least of a number the drawing states is found".into(), ..res }
+}
+
 /// A `SolveResult::status` of its own: every row holds, and a limit along a parameter does not, or
 /// has no answer (§9.6, #74).
 pub const LIMIT_BROKEN: i32 = 10;
@@ -228,12 +234,14 @@ fn unless_collapsed(sk: &Sketch, mut res: SolveResult) -> SolveResult {
 /// so one that comes to a number and not to nothing as a point goes to infinity — `|p − q| − d`
 /// with `p` and `d` going together, 1.5 mm off at every size — reads as holding from far enough
 /// out.  So a document solve that ended more than `RESIZE` times as wide as it `began` holds only
-/// where what it is off by, over the size it began at, is within the tolerance too.  A drawing that
-/// grew to its own size from a heap of seeds has converged, and is off by rounding.
+/// where what it is off by would be within the tolerance too had it been let fall as the square of
+/// how far the drawing ran: a length left over falls as that distance, and a rate of an angle, which
+/// a tangency to a set stated by one is, faster (a cone's tip 196 m off read as touching, #1798).  A
+/// drawing that grew to its own size from a heap of seeds has converged, and is off by rounding.
 fn unless_run_off(sk: &Sketch, mut res: SolveResult, began: f64) -> SolveResult {
     let (began, now) = (began.max(1.0), sk.extent());
     if res.success && now > RESIZE * began
-        && !(res.max_residual * now <= SOLVED * RESIZE * began)
+        && !(res.max_residual * (now / (RESIZE * began)).powi(2) <= SOLVED)
     {
         res.success = false;
         res.status = RUN_OFF;
@@ -575,9 +583,7 @@ impl System {
             *self = System::new(sk);
         } else if least && res.success {
             if !crate::least::settle(sk) {
-                res.success = false;
-                res.status = NOT_LEAST;
-                res.message = "no least of a number the drawing states is found".into();
+                res = unleast(res);
             }
             *self = System::new(sk);
         }

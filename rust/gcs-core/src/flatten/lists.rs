@@ -61,13 +61,18 @@ impl Walk<'_> {
 /// Anything else is left as it was, `fix_spelling`'s to refuse.
 pub(super) fn whole_vector(a: &mut OpArg, vals: &Vals) {
     let OpArg::Dim(text, span) = a else { return };
-    let name = text.trim();
+    let name = crate::expr::bare(text);
     let members: Vec<String> = vals.under(&format!("{name}.")).into_keys().collect();
     let axes = ["x", "y", "z"].map(|c| format!("{name}.{c}"));
     if !(members.len() == 2 || members.len() == 3) || members[..] != axes[..members.len()] {
         return;
     }
-    let part = |text: String| Arg::SeedExpr { text, pinned: true, span: *span };
+    // (each where the whole stands, `own_units`)
+    let stands = |axis: String| match text.rfind(&name) {
+        Some(at) => format!("{}{axis}{}", &text[..at], &text[at + name.len()..]),
+        None => axis,
+    };
+    let part = |axis: String| Arg::SeedExpr { text: stands(axis), pinned: true, span: *span };
     *a = OpArg::Vector { key: None, parts: members.into_iter().map(part).collect(), span: *span };
 }
 

@@ -5,7 +5,7 @@
 //! primitives recreate them, and neither are soft ones (a drag target saved mid-drag would come
 //! back as geometry the user never drew).
 
-use crate::constraints::{seed_omitted, Arg, CKind, Constraint, SpecKind};
+use crate::constraints::{seed_omitted, side_word, Arg, CKind, Constraint, SpecKind};
 use crate::decompose;
 use crate::expr::{self, reading, READING_SIG};
 use crate::json::{fmt_g, object, parse, Json};
@@ -20,17 +20,18 @@ fn class_json(c: &Classes) -> Json {
     Json::Arr(c.0.iter().map(|s| Json::Str(s.clone())).collect())
 }
 
-/// The classes a stored entity carries, and the one key that is read and never written:
-/// `"construction": true` loads as the class `construction`, so an export from before there
-/// were classes still opens.  JSON is the export format, not the document.
-fn read_class(v: &Json) -> Classes {
-    if let Some(Json::Arr(a)) = v.get("class") {
-        return Classes(a.iter().map(|x| x.as_str().to_string()).collect());
+/// The classes a stored entity carries.  `construction` on the entity itself was the one flag
+/// there was before there were classes; it is refused rather than passed over, as a key nothing
+/// reads is, because the drawing would open without what it said (#76).
+fn read_class(v: &Json) -> Result<Classes, String> {
+    if v.get("construction").is_some() {
+        return Err("an entity has no `construction` key: `\"class\": [\"construction\"]` says it"
+            .into());
     }
-    if v.get("construction").map(|x| x.as_bool()).unwrap_or(false) {
-        return Classes::one("construction");
-    }
-    Classes::default()
+    Ok(match v.get("class") {
+        Some(Json::Arr(a)) => Classes(a.iter().map(|x| x.as_str().to_string()).collect()),
+        _ => Classes::default(),
+    })
 }
 
 /// Whether an image of this kind stands beside what it is of unless the document says otherwise:
@@ -133,15 +134,7 @@ fn arg_from_json(sk: &Sketch, kind: SpecKind, v: &Json) -> Result<Arg, String> {
         }
         SpecKind::Int => Arg::Int(v.as_i64()),
         SpecKind::Bool => Arg::Bool(v.as_bool()),
-        // a word slot given a number is a document written before the word existed — `side: -1`
-        // for a tangency, which is `side: right` now (issue #48, item 4).  The `"construction":
-        // true` bargain: read, never written.
-        SpecKind::Str => match v {
-            Json::Int(_) | Json::Num(_) => {
-                Arg::Str(crate::constraints::side_word(v.as_f64() as i64).to_string())
-            }
-            _ => Arg::Str(v.as_str().to_string()),
-        },
+        SpecKind::Str => Arg::Str(v.as_str().to_string()),
         // a hidden unknown arrives as its number, or `{"value", "pinned"}` when the document
         // said it was worked out rather than solved for; `Sketch::add` consumes both halves
         SpecKind::Param => match v.get("shared") {
@@ -638,6 +631,12 @@ fn dual_from_json(sk: &Sketch, j: &Json) -> Result<(usize, crate::model::Toward,
 }
 
 pub fn from_json(d: &Json) -> Result<Sketch, String> {
+    // where callouts sit, in a table of their own keyed by place in the constraint list, until
+    // each rode in its statement (§13.1): passed over, the callouts would move and nothing say it
+    if d.get("placements").is_some() {
+        return Err("a sketch has no `placements` table: a callout's place is written in its \
+            constraint, `\"place\": [t, r]`".into());
+    }
     let mut sk = Sketch::new();
     // the unit first, for `elaborate`'s reason: it is document preamble, and every number read
     // below — a dimension's text above all — is read in it.  Set after the evaluation at the
@@ -676,7 +675,7 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
             ),
         };
         let ln = sk.line(index(p1, np, "line.p1")?, index(p2, np, "line.p2")?);
-        sk.lines[ln].class = read_class(l);
+        sk.lines[ln].class = read_class(l)?;
     }
     for c in d.get("circles").unwrap_or(&empty).arr() {
         let centre = c.get("center").map(|v| v.as_i64()).unwrap_or(0);
@@ -684,7 +683,7 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
         let ci = sk.circle(centre, c.get("r").map(|v| v.as_f64()).unwrap_or(0.0), "");
         let rp = sk.circles[ci].radius as usize;
         sk.params[rp].fixed = c.get("fixed").map(|v| v.as_bool()).unwrap_or(false);
-        sk.circles[ci].class = read_class(c);
+        sk.circles[ci].class = read_class(c)?;
     }
     for a in d.get("arcs").unwrap_or(&empty).arr() {
         let g = |k: &str| index(a.get(k).map(|v| v.as_i64()).unwrap_or(0), np, k);
@@ -692,7 +691,7 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
         let rp = sk.arcs[ai].radius as usize;
         sk.params[rp].value = a.get("r").map(|v| v.as_f64()).unwrap_or(0.0);
         sk.params[rp].fixed = a.get("fixed").map(|v| v.as_bool()).unwrap_or(false);
-        sk.arcs[ai].class = read_class(a);
+        sk.arcs[ai].class = read_class(a)?;
         if a.get("reversed").is_some_and(|v| v.as_bool()) {
             sk.reversed.insert(ai as u32);
         }
@@ -721,7 +720,7 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
                 crate::curve::DEGREE
             )
         })?;
-        sk.splines[si].class = read_class(s);
+        sk.splines[si].class = read_class(s)?;
     }
     // an ellipse is a library component now (`use std`, `curve e = Ellipse(f, a: …, b: …).p
     // over u in (0, 360)` — issue #47, item 4) and a sketch document cannot say so, so one that
@@ -744,7 +743,7 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
             let v = r.get(key).map(|v| v.arr()).unwrap_or_default();
             [0, 1, 2].map(|k| v.get(k).is_some_and(|x| x.as_bool()))
         };
-        let ri = sk.axis_restored(three("d"), flags("fixed"), read_class(r));
+        let ri = sk.axis_restored(three("d"), flags("fixed"), read_class(r)?);
         places.push((ri, three("a"), flags("a_fixed")));
     }
     // the planes over their axes, each with its origin a point already read
@@ -754,7 +753,7 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
     for p in d.get("planes").unwrap_or(&empty).arr() {
         // a frame declared bare (#383)
         if p.get("bare").is_some_and(|v| v.as_bool()) {
-            sk.frames.push(crate::model::FrameE { class: read_class(p), ..crate::model::FrameE::bare() });
+            sk.frames.push(crate::model::FrameE { class: read_class(p)?, ..crate::model::FrameE::bare() });
             continue;
         }
         let g = |key: &str, n: usize| index(p.get(key).map(|v| v.as_i64()).unwrap_or(0), n, key);
@@ -769,8 +768,8 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
         };
         let (u, v, origin) = (g("u", nr)?, g("v", nr)?, g("origin", np)?);
         let pi = match at {
-            Some(f) => sk.datum_restored(u, v, f, origin, read_class(p)),
-            None => sk.plane_restored(u, v, o, held, origin, read_class(p)),
+            Some(f) => sk.datum_restored(u, v, f, origin, read_class(p)?),
+            None => sk.plane_restored(u, v, o, held, origin, read_class(p)?),
         };
         if p.get("square").is_some_and(|v| v.as_bool()) {
             sk.square_chart(pi);
@@ -860,7 +859,17 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
             return Err(format!("{name}: expected {} args, got {}", spec.len(), raw.len()));
         }
         let mut args = Vec::with_capacity(spec.len());
-        for (i, (_, k)) in spec.iter().enumerate().take(raw.len()) {
+        for (i, (attr, k)) in spec.iter().enumerate().take(raw.len()) {
+            // a word is never read off a number: which side was a sign before it was a word (#76)
+            if let (SpecKind::Str, Json::Int(_) | Json::Num(_)) = (k, &raw[i]) {
+                let n = raw[i].as_f64();
+                let meant = if *attr == "side" {
+                    format!(": \"{}\" is what {} meant", side_word(n as i64), fmt_g(n, READING_SIG))
+                } else {
+                    String::new()
+                };
+                return Err(format!("{name}: `{attr}` is a word, not a number{meant}"));
+            }
             // a slot the core infers may be left out — a projection's planes — and holds a
             // placeholder until `seed_omitted` fills it
             if kind.infers_arg(i) && omitted(raw.get(i)) {
@@ -961,19 +970,6 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
         sk.materials.insert(m.name.clone(), m);
     }
     expr::evaluate(&mut sk);   // every expression against the whole document, in order
-    // a document written before §13.1: placements in a table of their own, keyed by position in
-    // the constraint list.  Read, never written — a document does not have to be re-saved to be
-    // readable, and a placement that has already moved onto its constraint wins.
-    if let Some(Json::Obj(kv)) = d.get("placements") {
-        for (k, v) in kv {
-            let a = v.arr();
-            if let (Ok(i), 2) = (k.parse::<usize>(), a.len()) {
-                if let Some(&id) = ids.get(i) {
-                    sk.placements.entry(id).or_insert((a[0].as_f64(), a[1].as_f64()));
-                }
-            }
-        }
-    }
     for (field, to) in [("branches", &mut sk.branches), ("orientations", &mut sk.orientations)] {
         let Some(Json::Obj(kv)) = d.get(field) else { continue };
         for (k, v) in kv {
@@ -982,7 +978,7 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
             // against it (`decompose::branch_record`) — so a key that names its three points in
             // some other order is re-recorded here rather than kept as a second record nothing
             // will look up.  Untrusted input, and a document written before the rule, come to the
-            // same thing: the `"construction": true` bargain again (issue #48, item 4).
+            // same thing (issue #48, item 4).
             match decompose::branch_key_points(k) {
                 Some(p) => {
                     let (k, v) = decompose::branch_record(p, v >= 0);
@@ -1204,14 +1200,6 @@ fn read_literals(text: &str) -> String {
 /// constraint list — is where a formula prints both.
 pub fn dimension_text(c: &Constraint) -> Option<String> {
     let (i, _, kind) = c.dimensions().into_iter().next()?;
-    // a drawing shows the number the statement *makes*: an angle written `angle(a, sense: cw)`
-    // states −a, and the arc beside the label sweeps that way, so the two must agree (§9.4).  The
-    // side of a distance (`side: right`) and the way of a run (`along: left`) share the table
-    // but not the rule: the figure is drawn where the word puts it and its label is the
-    // magnitude, which is how a drawing has always dimensioned an offset.
-    if c.kind == CKind::Angle && c.sense() < 0.0 {
-        return Some(arg_text(kind, &Arg::Num(-c.args[i].num())));
-    }
     // a dimension the elaborator worked out from a name is drawn with the name — `w`, not the
     // `100` the flattener settled it to — and verbatim: it names something, so no degree sign
     if let Some(w) = &c.written {

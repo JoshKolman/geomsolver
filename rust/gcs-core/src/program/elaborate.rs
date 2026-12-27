@@ -785,7 +785,10 @@ fn seen_by_blocks(cx: &mut Elab<'_>, flat: &Flat<'_>) {
 /// stand among the diagnostics, returned: each later reading's stand there (`place_planes`).
 fn seeds(cx: &mut Elab<'_>, deferred: &[Deferred], held: &BTreeSet<u32>) -> Range<usize> {
     let first = cx.diags.len();
-    settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut cx.diags);
+    let mut said = Vec::new();
+    settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut said);
+    super::no_run::behind(cx, deferred, &mut said);
+    cx.diags.append(&mut said);
     first..cx.diags.len()
 }
 
@@ -1098,6 +1101,7 @@ fn place_planes(
             // each reading's findings stand where the first's did
             let mut again = Vec::new();
             settle_deferred(&mut cx.sk, &cx.res, deferred, held, &mut again);
+            super::no_run::behind(cx, deferred, &mut again);
             let found = settled.start..settled.start + again.len();
             cx.diags.splice(settled, again);
             settled = found;
@@ -1418,13 +1422,17 @@ fn finish(mut cx: Elab<'_>, flat: &Flat<'_>) -> Elaborated {
     cx.sk.beams = super::beams::beams(&cx.sk, &cx.res, &flat.body, &mut cx.diags);
     cx.res.beams = cx.sk.beams.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect();
     // what a beam or a solid is made of, stated of the drawing (#510): read once the beams are
+    let before = cx.diags.len();
     let measures = super::measures::measures(&mut cx.sk, &cx.res, &mut cx.map, &flat.stating,
                                              &mut cx.diags);
     let mut scenarios = super::scenarios::scenarios(&cx.sk, &cx.res, &flat.body, &mut cx.diags);
     // a driving deflection of a frame is a row (#510 S1), and the unknowns its sections read
     // are then bound: one a section reads that nothing binds is said
     super::scenarios::drive(&mut cx.sk, &mut cx.map, &flat.body, &mut scenarios, &mut cx.diags);
-    super::beams::sized(&cx.sk, &flat.body, &mut cx.diags);
+    // — unless a row that would bind one was refused, which is what is wrong (#1723)
+    if !cx.diags[before..].iter().any(|d| d.code == Code::E040) {
+        super::beams::sized(&cx.sk, &flat.body, &mut cx.diags);
+    }
     // each solid a closed instance made, stamped with its binding (#566), any made since included
     super::bound::stamp(&mut cx.sk, &cx.res, &flat.expansion.instances, &flat.expansion.rings);
     // a claim over measurements names geometry that has the measure it asks (#940)

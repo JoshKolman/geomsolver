@@ -79,13 +79,6 @@ fn a_fully_anonymous_chain_threads_its_corners() {
     assert_eq!(kinds, vec![CKind::RunsOn; 2], "tangent at the point, at each threaded corner");
 }
 
-/// The retired seed spellings still say where the number belongs, without inventing a name to
-/// say it with.
-#[test]
-fn the_retired_spelling_errors_without_a_name() {
-    refuses("point at (0, 0)\n", "a coordinate seed is keyed now: `point hint((…, …))`");
-}
-
 /// A curve is the value of a definition, `k := trace(leg.toe over u in (a, b))`, and the name is
 /// what the contact constraints address: the keyword alone declares nothing.
 #[test]

@@ -619,11 +619,9 @@ impl Body {
 
     /// **A free curve in space** (#138): its energy's Lagrangian, `None` until one is stated, read
     /// by `extremal::space` over its ends' lifts and its length.
-    pub fn hung(lag: Option<&crate::extremal::Lagrangian>) -> Body {
+    pub fn hung(problem: Option<Vec<f64>>) -> Body {
         let mut flat = vec![HUNG];
-        if let Some(l) = lag {
-            l.write(&mut flat);
-        }
+        flat.extend(problem.into_iter().flatten());
         Body { flat }
     }
 

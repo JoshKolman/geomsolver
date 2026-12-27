@@ -626,7 +626,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   ink, weight and dash (`paint.ts` asks `styleNamed`, holding no callout ink).  Never by position
   in a list, entity index, type-and-arguments selector or minted id — each fails silently or
   collides.  A placement goes with its dimension (`Sketch::remove`; in the source, the splice).
-  `io::from_json` *reads* the old position-keyed `placements` table and never writes one.
+  A table of them keyed by position, from before that, is refused by name ([0.393], #76;
+  `order::a_table_of_placements_keyed_by_position_is_refused`).
   The stated number comes from `io::dimension_text`; a bare number is read through `expr::reading`
   (`READING_SIG`, six digits) for the callout, `arg_text` and `describe`, since `syntax::num` is
   the *source* printer.  A literal naming its unit (`60deg`) is drawn as written with no second
@@ -908,14 +909,30 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   `program.rs`'s `warnings`, which both front ends read.  Gate: `solved-warnings.test.ts`.
 - **What conflicts in a drawing that does not solve** is looked for by a worker
   (`app/conflict-search.ts`), which searches to the end as `solventc` does: seconds on a large
-  drawing, so no edit waits on it.  The page's diagnosis is made without (`behind`,
+  drawing, so no edit waits on it. The page's diagnosis is made without (`behind`,
   `Diagnosis.searching`) and says that it is being looked for; the worker names the statements it
-  found by where they are in the text (`Document.said`), since a constraint's id is one reading's (a figure's own rows by where
-  the figure is; a stated turn by its three points, which every reading numbers alike), and the page reads its drawing again with them (`found`), so the status, the colours and the words
-  are still one diagnosis of the core's (`diagnose_found`, solver.md).  Asked where the claims are
-  (`readBehind`) and only where the diagnosis calls for it.  **A search cannot be asked to end**, so a
-  worker in one is let go where the drawing moves on, and the next search makes another.  With no
-  workers the page's own diagnosis searches.  Gate: `conflict-search.test.ts`.
+  found by where they are in the text (`Document.said`), since a constraint's id is one reading's (a
+  figure's own rows by where the figure is; a stated turn by its three points, which every reading
+  numbers alike), and the page reads its drawing again with them (`found`), so the status, the
+  colours and the words are still one diagnosis of the core's (`diagnose_found`, solver.md). Asked
+  where the claims are (`readBehind`) and only where the diagnosis calls for it. **A search cannot
+  be asked to end**, so a worker in one is let go where the drawing moves on, and the next search
+  makes another. With no workers the page's own diagnosis searches. The footer says it is looking
+  for as long as it is. Gate: `conflict-search.test.ts`.
+- **A drag whose moves are slow is made in a worker** (`app/drags-behind.ts`, #1761;
+  `app/drag-work.ts` its other half): a move, its curves traced again with it, is to hold the page for no
+  more than `HOLD_S`, 50 ms, and only the first slow one of a drawing that opened quickly does.  A
+  drawing any of whose moves took longer has its drags made there; till
+  one has moved, what the drawing took to read and solve says which it is, and the slowest move of a
+  drag says it from then on, either way.  The worker reads such a drawing ahead of the press
+  (`readBehind`) and takes hold of the same thing at the page's own pose, branches and meshes, so
+  its drag is the core's one drag.  Only the last place the pointer came to is asked for; each answer
+  is the pose, and **the chords of its curves** (`Sketch::take_curve_polyline`), which the page would
+  trace again to draw.  Let go, the gesture stays (`Gesture.landing`) until the worker has settled
+  it, and only then is it written down; whatever is done before that, a press or a key anywhere,
+  commits it first where it was last shown (`landNow`), which solved.  A worker that dies leaves the
+  drag there, and the page makes the next.  With no workers the page makes them all.  Gate:
+  `drags-behind.test.ts`.
 - **The timeline** (#398 L, [0.146]; `app/timeline.ts`, `SketchView.instant`, `showInstant`):
   a row per declared parameter the drawing itself reads — in a relation or a placement's value
   (`follow::runs`, `SketchView.played`) — in the viewport's lower left: one only a solid is built

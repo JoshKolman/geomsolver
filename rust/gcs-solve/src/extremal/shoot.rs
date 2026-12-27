@@ -10,6 +10,12 @@
 //! a point force — and the direction with it: a corner.  Square, solved by a damped Newton over
 //! its dense Jacobian, which the pieces' sensitivities give exactly.
 //!
+//! **A length nothing holds is one more unknown**, and `H = 0` where the curve ends one more row
+//! (#1792): the energy is stationary in the length too.  It is not found by solving for the shape
+//! at one length after another.  A straight answer, a ray through the centre of a lens, is the
+//! shortest curve there is between its ends, so no length has it on both sides, and the shape at a
+//! stated length turns without bound as that length comes down to the chord.
+//!
 //! A stop is a **peg**, a held point, or a **slide** (#149), a held line the curve touches where
 //! it chooses: there the place on the line is one more unknown, and the force along the line
 //! none one more row — the jump in the costate (the gradient of the energy in where the corner
@@ -35,6 +41,9 @@ pub struct Ends {
     /// The directions it leaves its start in and comes to its end in, radians, of a curve whose
     /// energy reads its curvature (`bend`); it touches no line.
     pub turns: Option<[f64; 2]>,
+    /// Whether the length is the curve's to find, where its energy is stationary in it: `len` is
+    /// then no question's (0), and the shape says what it is (`Shape::len`).
+    pub free: bool,
 }
 
 impl Ends {
@@ -60,7 +69,12 @@ impl Ends {
     /// The ends from the curve's columns, `a`, `b`, the length and `slides` lines' points.
     pub fn of(o: &[f64], slides: usize) -> Ends {
         let lines = (0..slides).map(|k| std::array::from_fn(|c| o[5 + 4 * k + c])).collect();
-        Ends { a: [o[0], o[1]], b: [o[2], o[3]], len: o[4], lines, turns: None }
+        Ends { a: [o[0], o[1]], b: [o[2], o[3]], len: o[4], lines, turns: None, free: false }
+    }
+
+    /// These ends, the length the curve's to find.
+    pub fn freed(self) -> Ends {
+        Ends { len: 0.0, free: true, ..self }
     }
 
     /// Line `k`: its start, its unit direction, and its length (no direction where it has none).
@@ -79,7 +93,7 @@ impl Ends {
     /// Whether the length is the chord's (`TAUT`), with no line touched on the way.
     pub fn taut(&self) -> bool {
         let (c, _) = self.chord();
-        self.lines.is_empty() && c > 0.0 && (self.len - c).abs() <= TAUT * c
+        !self.free && self.lines.is_empty() && c > 0.0 && (self.len - c).abs() <= TAUT * c
     }
 
     /// `u` of the way along the segment between the ends.
@@ -204,11 +218,13 @@ pub fn within(lag: &Lagrangian, piece: &Piece, s: f64, scale_len: f64, sens: boo
 /// Where the unknowns sit, for its stops (`slides[j]` whether stop `j` is a slide): arc 0's
 /// starting costate, then per arc after a stop its place, its place on a slide's line and its
 /// starting costate, and per arc each later piece's starting state.  With `held` places (the
-/// verdict's re-solves) neither place is an unknown and their rows are not stated.
+/// verdict's re-solves) neither place is an unknown and their rows are not stated — of a curve whose
+/// length is `free`, only a slide's along its line, and the length is the last unknown.
 #[derive(Clone, Debug)]
 pub struct Layout {
     pub slides: Vec<bool>,
     pub held: bool,
+    pub free: bool,
 }
 
 /// What a quantity depends on: an unknown, an outer column (`a`, `b`, the length), or nothing.
@@ -220,8 +236,8 @@ enum Var {
 
 impl Layout {
     /// The layout over `stops`.
-    pub fn of(stops: &[Stop], held: bool) -> Layout {
-        Layout { slides: stops.iter().map(Stop::slides).collect(), held }
+    pub fn of(stops: &[Stop], held: bool, free: bool) -> Layout {
+        Layout { slides: stops.iter().map(Stop::slides).collect(), held, free }
     }
 
     pub fn stops(&self) -> usize {
@@ -230,7 +246,7 @@ impl Layout {
 
     /// The places heading arc `j ≥ 1` that are unknowns: along the curve, and along a slide's line.
     fn places_at(&self, j: usize) -> usize {
-        if self.held { 0 } else { 1 + usize::from(self.slides[j - 1]) }
+        usize::from(self.free || !self.held) + usize::from(!self.held && self.slides[j - 1])
     }
 
     fn arc_start(&self, j: usize) -> usize {
@@ -243,7 +259,7 @@ impl Layout {
 
     /// Arc `j`'s place (j ≥ 1), when it is an unknown.
     fn place(&self, j: usize) -> Option<usize> {
-        (j >= 1 && !self.held).then(|| self.arc_start(j))
+        (j >= 1 && (self.free || !self.held)).then(|| self.arc_start(j))
     }
 
     /// Arc `j`'s place on its slide's line (j ≥ 1), when it is an unknown.
@@ -261,8 +277,13 @@ impl Layout {
         self.lambda(j) + 2 + 4 * (m - 1)
     }
 
+    /// The length, when it is an unknown.
+    fn length(&self) -> Option<usize> {
+        self.free.then(|| self.arc_start(self.stops() + 1))
+    }
+
     pub fn len(&self) -> usize {
-        self.arc_start(self.stops() + 1)
+        self.arc_start(self.stops() + 1) + usize::from(self.free)
     }
 }
 
@@ -285,6 +306,22 @@ pub struct Shape {
     pub taut: bool,
     /// The shape of a curve whose energy reads its curvature (`bend`), which has none of these.
     pub bent: Option<super::bend::Bent>,
+}
+
+impl Shape {
+    /// How long the curve is: as long as asked, or as it was found to be.
+    pub fn len(&self) -> f64 {
+        self.places.last().copied().unwrap_or(self.ends.len)
+    }
+
+    /// The length's derivative in outer column `c`: its own column's alone, or what it was found
+    /// to be as the ends move.
+    pub fn len_in(&self, c: usize) -> f64 {
+        match self.ends.free && !self.taut {
+            true => self.dq[self.dq.len() - self.ends.width() + c],
+            false => f64::from(u8::from(c == 4)),
+        }
+    }
 }
 
 /// Each piece's direction where it starts — where the next solve's start from.
@@ -349,7 +386,7 @@ fn turn(d: [f64; 2], l: f64) -> [[f64; 2]; 2] {
 impl<'a> Problem<'a> {
     /// The problem with every stop's place free.
     fn free(lag: &'a Lagrangian, ends: &'a Ends, stops: &'a [Stop]) -> Problem<'a> {
-        Problem { lag, ends, stops, lay: Layout::of(stops, false), held: &[], pull: &[] }
+        Problem { lag, ends, stops, lay: Layout::of(stops, false, ends.free), held: &[], pull: &[] }
     }
 
     fn places(&self, q: &[f64]) -> Vec<f64> {
@@ -362,7 +399,7 @@ impl<'a> Problem<'a> {
                 None => self.held[j - 1][0],
             });
         }
-        p.push(self.ends.len);
+        p.push(self.lay.length().map_or(self.ends.len, |i| q[i]));
         p
     }
 
@@ -380,7 +417,7 @@ impl<'a> Problem<'a> {
         if j == 0 {
             None
         } else if j == self.lay.stops() + 1 {
-            Some(Var::O(4))
+            Some(self.lay.length().map_or(Var::O(4), Var::Q))
         } else {
             self.lay.place(j).map(Var::Q)
         }
@@ -463,7 +500,7 @@ impl<'a> Problem<'a> {
                 let dz0 = &dz0;
                 let th = thetas.get(j * SEGMENTS + m).copied().unwrap_or(0.0);
                 let piece = integrate(self.lag, places[j] + h * m as f64, z0, th, h, scale_len, jac)?;
-                if m == 0 && j > 0 && !self.lay.held {
+                if m == 0 && self.lay.place(j).is_some() {
                     let p = Flow::new(self.lag, piece.nodes[0].theta).at(&z0, false)?;
                     h_starts.push((p.h, p.h_z(), dz0.clone()));
                 }
@@ -491,7 +528,7 @@ impl<'a> Problem<'a> {
                         e.push(n, end.z[c] - p[c], scale_len, dend(c).chain(dp[c].iter().map(|&(v, w)| (v, -w))));
                     }
                     // H unbroken across the stop, where its place is free: −H at this end here
-                    if !self.lay.held {
+                    if self.lay.place(j + 1).is_some() {
                         let hz = pe.h_z();
                         let deps = (0..4).flat_map(|c| dend(c).map(move |(v, f)| (v, -hz[c] * f)));
                         h_rows.push(e.push(n, -pe.h, lam_scale.max(pe.h.abs()), deps));
@@ -514,6 +551,12 @@ impl<'a> Problem<'a> {
                 } else {
                     for c in 0..2 {
                         e.push(n, end.z[c] - self.ends.b[c], scale_len, dend(c).chain([(Var::O(2 + c), -1.0)]));
+                    }
+                    // and, of a length nothing holds, the energy stationary in it
+                    if self.lay.free {
+                        let hz = pe.h_z();
+                        let deps = (0..4).flat_map(|c| dend(c).map(move |(v, f)| (v, hz[c] * f)));
+                        e.push(n, pe.h, lam_scale.max(pe.d.f.abs()), deps);
                     }
                 }
                 e.pieces.push(piece);
@@ -669,6 +712,9 @@ pub fn solve(lag: &Lagrangian, ends: &Ends, stops: &[Stop], prev: Option<&Shape>
     if !stops.is_empty() {
         return pressed(lag, ends, stops);
     }
+    if ends.free {
+        return found(lag, ends);
+    }
     let chord = (ends.b[0] - ends.a[0]).dhypot(ends.b[1] - ends.a[1]);
     let short = chord * EASY;
     if ends.len <= short {
@@ -677,6 +723,45 @@ pub fn solve(lag: &Lagrangian, ends: &Ends, stops: &[Stop], prev: Option<&Shape>
     let easy = cold(lag, &Ends { len: short, ..ends.clone() })?;
     walk(lag, &easy, ends, &[])
 }
+
+/// A curve with no stops whose length is its own to find, from nothing: from the chord, each piece
+/// on it with the force that would carry it on that way (`straight`); else from the shape of the
+/// length that brackets to its own (`bracketed`).
+fn found(lag: &Lagrangian, ends: &Ends) -> Option<Shape> {
+    let from = |q, thetas: &[f64]| settle(&Problem::free(lag, ends, &[]), q, thetas, NEWTON_MAX);
+    if let Some((s, _)) = straight(lag, ends).and_then(|(q, thetas)| from(q, &thetas)) {
+        return Some(s);
+    }
+    let held = |len: f64| Ends { len, free: false, ..ends.clone() };
+    let mut last: Option<Shape> = None;
+    let len = bracketed(ends.chord().0, |len| {
+        last = Some(solve(lag, &held(len), &[], last.as_ref())?);
+        Some(at(lag, last.as_ref()?, 1.0, false)?.point.h)
+    })?;
+    let s = solve(lag, &held(len), &[], last.as_ref()).filter(|s| !s.taut)?;
+    Some(from([s.q.as_slice(), &[len]].concat(), &thetas(&s.pieces))?.0)
+}
+
+/// The length at which `h` — `H` at the end of the curve of that length — is none: bracketed
+/// walking up from just over the chord, the slack doubling, then by Illinois' regula falsi
+/// (`roots::bracketed_root`).
+pub fn bracketed(chord: f64, mut h: impl FnMut(f64) -> Option<f64>) -> Option<f64> {
+    let mut lo: Option<(f64, f64)> = None;
+    for n in 0..LENGTHS {
+        let len = chord * (1.0 + 1e-3 * 2f64.powi(n));
+        let Some(at) = h(len) else { continue };
+        match lo {
+            Some((a, ha)) if at.signum() != ha.signum() => {
+                return Some(crate::roots::bracketed_root(h, a, ha, len, at, 1e-12 * chord));
+            }
+            _ => lo = Some((len, at)),
+        }
+    }
+    None
+}
+
+/// How many lengths are tried, the last of them some thirty chords.
+const LENGTHS: i32 = 16;
 
 /// How near its chord a curve's length is the chord itself, relative to it: what a solve leaves
 /// of the rows that place its ends and hold its length.  Longer by this, a curve strays from the
@@ -737,7 +822,7 @@ fn pressed(lag: &Lagrangian, ends: &Ends, stops: &[Stop]) -> Option<Shape> {
     if near.windows(2).any(|w| w[1].0 <= w[0].0) || near.iter().any(|n| n.0 <= 0.0 || n.0 >= 1.0) {
         return None;
     }
-    let len = ends.len;
+    let len = free.len();
     let real: Vec<Stop> = near.iter().map(|n| n.1).collect();
     let mut pins = Vec::with_capacity(real.len());
     for &(u, s) in &near {
@@ -750,8 +835,11 @@ fn pressed(lag: &Lagrangian, ends: &Ends, stops: &[Stop]) -> Option<Shape> {
             }
         });
     }
-    let lay = Layout::of(&pins, false);
+    let lay = Layout::of(&pins, false, ends.free);
     let mut q = vec![0.0; lay.len()];
+    if let Some(i) = lay.length() {
+        q[i] = len;
+    }
     let mut thetas = Vec::with_capacity((stops.len() + 1) * SEGMENTS);
     let mut virtual_pegs = Vec::with_capacity(stops.len());
     let mut places = vec![0.0];
@@ -788,11 +876,14 @@ fn pressed(lag: &Lagrangian, ends: &Ends, stops: &[Stop]) -> Option<Shape> {
 /// line the peg bore, then that force walked down to none — a corner on a line pushed along it
 /// and eased off.
 fn release(lag: &Lagrangian, pinned: &Shape, stops: &[Stop]) -> Option<Shape> {
-    let (old, lay) = (Layout::of(&pinned.stops, false), Layout::of(stops, false));
+    let (old, lay) = (Layout::of(&pinned.stops, false, pinned.ends.free), Layout::of(stops, false, pinned.ends.free));
     let k = stops.len();
     let mut q = vec![0.0; lay.len()];
     let mut pull = vec![0.0; k];
     q[..2].copy_from_slice(&pinned.q[..2]);
+    if let Some(i) = lay.length() {
+        q[i] = pinned.len();
+    }
     for j in 0..=k {
         if j > 0 {
             q[lay.place(j)?] = pinned.q[old.place(j)?];
@@ -879,7 +970,7 @@ fn walk(lag: &Lagrangian, p: &Shape, ends: &Ends, stops: &[Stop]) -> Option<Shap
     let at = |f: f64| -> (Ends, Vec<Stop>) {
         let o: Vec<f64> = o0.iter().zip(&o1).map(|(a, b)| a + f * (b - a)).collect();
         let st = p.stops.iter().zip(stops).map(|(a, b)| a.toward(b, f)).collect();
-        (Ends::of(&o, ends.lines.len()), st)
+        (Ends { free: ends.free, ..Ends::of(&o, ends.lines.len()) }, st)
     };
     let mut cur = p.clone();
     let mut done_last = true;
@@ -921,14 +1012,15 @@ fn correct(lag: &Lagrangian, cur: &Shape, ends: &Ends, stops: &[Stop]) -> Option
 }
 
 /// The shape re-solved with its stops' places held at `held` — along the curve, and along a
-/// slide's line — the verdict's question of how the energy changes as they move.
+/// slide's line — the verdict's question of how the energy changes as they move.  Of a curve whose
+/// length is free only a slide's along its line are.
 pub fn solve_held(lag: &Lagrangian, from: &Shape, held: &[[f64; 2]]) -> Option<Shape> {
-    let pb = Problem { lag, ends: &from.ends, stops: &from.stops, lay: Layout::of(&from.stops, true), held, pull: &[] };
+    let pb = Problem { lag, ends: &from.ends, stops: &from.stops, lay: Layout::of(&from.stops, true, from.ends.free), held, pull: &[] };
     // the free layout's unknowns less the places
-    let free = Layout::of(&from.stops, false);
+    let free = Layout::of(&from.stops, false, from.ends.free);
     let k = from.stops.len();
     let q: Vec<f64> = (0..from.q.len())
-        .filter(|&i| !(1..=k).any(|j| free.place(j) == Some(i) || free.sigma(j) == Some(i)))
+        .filter(|&i| !(1..=k).any(|j| (!free.free && free.place(j) == Some(i)) || free.sigma(j) == Some(i)))
         .map(|i| from.q[i])
         .collect();
     Some(settle(&pb, q, &thetas(&from.pieces), CORRECT_MAX)?.0)
@@ -962,6 +1054,30 @@ pub(super) fn on_arc(p: [f64; 2], th0: f64, k: f64, s: f64) -> ([f64; 2], f64) {
     let (s0, c0) = th0.dsin_cos();
     let (s1, c1) = th.dsin_cos();
     ([p[0] + (s1 - s0) / k, p[1] - (c1 - c0) / k], th)
+}
+
+/// The seed of a curve whose length is free: its chord, and at each piece's start the force that
+/// carries it on that way with `H` and `H_θ` none, `λ = −(f t + f_θ n)`.  It is the answer where the
+/// answer is straight.
+fn straight(lag: &Lagrangian, ends: &Ends) -> Option<(Vec<f64>, Vec<f64>)> {
+    let (chord, th) = ends.chord();
+    let (sn, cs) = th.dsin_cos();
+    let lay = Layout::of(&[], false, true);
+    let mut q = vec![0.0; lay.len()];
+    q[lay.length()?] = chord;
+    let mut flow = Flow::new(lag, th);
+    for m in 0..SEGMENTS {
+        let p = ends.along(m as f64 / SEGMENTS as f64);
+        let d = flow.partials(th, p[0], p[1], false);
+        let force = [d.t * sn - d.f * cs, -d.t * cs - d.f * sn];
+        if m == 0 {
+            q[..2].copy_from_slice(&force);
+        } else {
+            let nd = lay.node(0, m);
+            q[nd..nd + 4].copy_from_slice(&[p[0], p[1], force[0], force[1]]);
+        }
+    }
+    (chord > 0.0 && q.iter().all(|v| v.is_finite())).then(|| (q, vec![th; SEGMENTS]))
 }
 
 const SEED_SAMPLES: usize = 256;
@@ -1012,7 +1128,7 @@ fn seed(lag: &Lagrangian, ends: &Ends) -> Option<(Vec<f64>, Vec<f64>)> {
     if !(lam0[0].is_finite() && lam0[1].is_finite()) {
         return None;
     }
-    let lay = Layout::of(&[], false);
+    let lay = Layout::of(&[], false, false);
     let mut q = vec![0.0; lay.len()];
     q[..2].copy_from_slice(&lam0[..2]);
     let mut thetas = Vec::with_capacity(SEGMENTS);
@@ -1043,9 +1159,14 @@ pub struct At {
     pub point: flow::Point,
 }
 
+/// What positions along a shape are measured against.
+fn scale(sh: &Shape) -> f64 {
+    sh.ends.scale().max(sh.len())
+}
+
 /// Where `u` is: its arc length `s`, and the arc and piece it falls in.
 fn locate(sh: &Shape, u: f64) -> (f64, usize, usize) {
-    let len = sh.ends.len;
+    let len = sh.len();
     let s = (u * len).clamp(0.0, len);
     let j = (1..=sh.stops.len()).rev().find(|&j| s >= sh.places[j]).unwrap_or(0);
     let h = (sh.places[j + 1] - sh.places[j]) / SEGMENTS as f64;
@@ -1056,10 +1177,10 @@ pub fn at(lag: &Lagrangian, sh: &Shape, u: f64, deriv: bool) -> Option<At> {
     if sh.taut {
         return Some(at_taut(lag, &sh.ends, u, deriv));
     }
-    let len = sh.ends.len;
+    let len = sh.len();
     let (s, j, m) = locate(sh, u);
     let piece = &sh.pieces[j * SEGMENTS + m];
-    let node = within(lag, piece, s, sh.ends.scale(), deriv)?;
+    let node = within(lag, piece, s, scale(sh), deriv)?;
     let p = Flow::new(lag, node.theta).at(&node.z, false)?;
     let f = p.flow();
     let wo = sh.ends.width();
@@ -1074,7 +1195,7 @@ pub fn at(lag: &Lagrangian, sh: &Shape, u: f64, deriv: bool) -> Option<At> {
             let row = &mut dz[i * stride..(i + 1) * stride];
             row[0] = f[i] * len;
             // and s = uL itself moves with the length
-            row[5] += f[i] * u;
+            (0..wo).for_each(|c| row[1 + c] += f[i] * u * sh.len_in(c));
             let deps = dz0.iter().enumerate().flat_map(|(c, d)| d.iter().map(move |&(v, w)| (v, w * node.phi[i * 4 + c])));
             let places = wts.iter().filter_map(|&(pv, wt)| pv.map(|v| (v, -f[i] * wt)));
             for (v, x) in deps.chain(places) {
@@ -1137,6 +1258,6 @@ pub fn position(lag: &Lagrangian, sh: &Shape, u: f64) -> Option<[f64; 2]> {
         return heading(lag, sh, u).map(|(p, _)| p);
     }
     let (s, j, m) = locate(sh, u);
-    let n = within(lag, &sh.pieces[j * SEGMENTS + m], s, sh.ends.scale(), false)?;
+    let n = within(lag, &sh.pieces[j * SEGMENTS + m], s, scale(sh), false)?;
     Some([n.z[0], n.z[1]])
 }

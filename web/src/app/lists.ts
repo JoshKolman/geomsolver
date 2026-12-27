@@ -131,6 +131,8 @@ export function refreshStatus(): void {
   // left is simply every free parameter — there are no equations for one to be spent on
   const state = conflict ? '⚠ CONFLICT'
       : unsolved ? `⚠ NOT CONVERGED${r ? `  max|r|=${r.maxResidual.toExponential(1)}` : ''}`
+          // a worker's search takes seconds on a large drawing, and says so while it runs
+          + (d?.searching && !view.staleDiagnosis ? ' — looking for what conflicts…' : '')
       : `DOF ${d ? d.dof : view.sketch.freeIndices().length}`;
   stats(state);
   refreshMeasure();

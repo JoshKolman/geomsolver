@@ -34,6 +34,8 @@ pub struct PullPolish {
     pub active: bool,
     /// Whether a frame may turn what some row's constants are read off (`moves_what_is_read`).
     posed: bool,
+    /// The pose the drawing's `least`s were last asked at, where a step since has left them unasked.
+    asked: Option<Vec<f64>>,
 }
 
 /// Whether the drawing has a row whose constants are read off a pose that may move: one of
@@ -69,6 +71,20 @@ pub(super) const NO_REHOME: SolveOpts = SolveOpts {
 const PULL_ITER: i32 = 4; // the pull is a soft compromise; polish makes it exact
 pub(super) const POLISH_ITER: i32 = 20;
 
+/// **A frame that does not solve leaves the drawing where the last one did**: whether `sk`, put back
+/// to where the frame began, holds `polish`'s rows, `r` then saying so.  A drawing that held nowhere
+/// has no such place, and is left where its solve got to, which may be nearer.
+pub(super) fn stood(polish: &mut System, sk: &Sketch, tol: f64, r: &mut SolveResult) -> bool {
+    polish.refresh_consts(sk);
+    let z = polish.z0(sk);
+    let off = polish.max_relative_residual(&z);
+    if off < tol {
+        (r.success, r.max_residual) = (true, off);
+        r.message = "held where it last solved".to_string();
+    }
+    off < tol
+}
+
 impl PullPolish {
     pub fn new(sk: &mut Sketch, target: Constraint, method: Method) -> PullPolish {
         crate::least::read(sk); // a part of a drawing carries none of its rows (#74)
@@ -76,7 +92,7 @@ impl PullPolish {
         let posed = moves_what_is_read(sk);
         let id = sk.add(target);
         let pull = System::new(sk);
-        PullPolish { polish, pull, target: id, method, active: true, posed }
+        PullPolish { polish, pull, target: id, method, active: true, posed, asked: None }
     }
 
     /// Rebuild both systems around the target that is already in the sketch — `polish` has to
@@ -121,7 +137,23 @@ impl PullPolish {
 
     /// One frame: push the target's new value in, pull, then make the hard ones exact.
     pub fn pull_polish(&mut self, sk: &mut Sketch) -> SolveResult {
+        let r = self.framed(sk);
+        self.ask(sk);
+        r
+    }
+
+    /// Each `least` where the last frame ended (`least::follow`).
+    fn ask(&mut self, sk: &mut Sketch) {
+        // a `least`'s rows are the drawing's where it stood: taken again where the frame ends
+        if self.asked.take().is_some_and(|was| crate::least::follow(sk, &was)) {
+            self.recompile(sk);
+        }
+    }
+
+    /// A frame whose `least`s are held by the rows they have, and not yet asked for (`ask`).
+    fn framed(&mut self, sk: &mut Sketch) -> SolveResult {
         let was = sk.get_x();
+        self.asked.get_or_insert_with(|| was.clone());
         self.pull.update_consts(sk, self.target);
         if self.posed {
             self.pull.refresh_consts(sk);
@@ -155,11 +187,23 @@ impl PullPolish {
             }
             r = self.polish_held(sk, &ends, opts);
         }
-        // a `least`'s rows are the drawing's where it stood: taken again where the frame ends
-        if crate::least::follow(sk, &was) {
-            self.recompile(sk);
+        if !r.success {
+            let left = sk.get_x();
+            sk.set_x(&was);
+            self.rehome(sk);
+            if !stood(&mut self.polish, sk, opts.acceptance_tol, &mut r) {
+                sk.set_x(&left);
+                self.rehome(sk);
+            }
         }
         r
+    }
+
+    /// The drag let go where it stands: what its last frame read rather than found is met in full
+    /// (`least::let_go`).
+    fn settle(&mut self, sk: &mut Sketch) {
+        self.end(sk);
+        crate::least::let_go(sk);
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {
@@ -269,10 +313,14 @@ impl Drag {
         }
     }
 
-    fn step(&mut self, sk: &mut Sketch, x: f64, y: f64) -> SolveResult {
+    fn aim(&self, sk: &mut Sketch, x: f64, y: f64) {
         if let Some(c) = sk.constraint_mut(self.pp.target) {
             c.set_target(x, y);
         }
+    }
+
+    fn step(&mut self, sk: &mut Sketch, x: f64, y: f64) -> SolveResult {
+        self.aim(sk, x, y);
         self.pp.pull_polish(sk)
     }
 
@@ -317,7 +365,8 @@ impl Drag {
         let mut budget = 12; // cap the sub-steps a single frame may spend
         let (px, py) = self.at(sk);
         self.last_good = sk.get_x();
-        let mut res = self.step(sk, px, py);
+        self.aim(sk, px, py);
+        let mut res = self.pp.framed(sk);
         for (tx, ty) in increments(px, py, x, y, self.max_step) {
             res = self.step(sk, tx, ty);
             if !self.guards.is_empty() && !self.flipped(sk).is_empty() {
@@ -332,11 +381,18 @@ impl Drag {
             }
             self.last_good = sk.get_x();
         }
+        self.pp.ask(sk);
         if self.flips.len() > n_flips {
             res.message =
                 format!("order-type flip in {} triangle(s)", self.flips.len() - n_flips);
         }
         res
+    }
+
+    /// The drag ended, and the drawing left where it is let go (`PullPolish::settle`).
+    pub fn settle(&mut self, sk: &mut Sketch) {
+        self.pp.settle(sk);
+        self.end(sk);
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {
@@ -379,6 +435,11 @@ impl RadiusDrag {
             c.set_num("r", v);
         }
         self.pp.pull_polish(sk)
+    }
+
+    /// The drag ended, and the drawing left where it is let go (`PullPolish::settle`).
+    pub fn settle(&mut self, sk: &mut Sketch) {
+        self.pp.settle(sk)
     }
 
     pub fn end(&mut self, sk: &mut Sketch) {

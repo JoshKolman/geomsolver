@@ -154,7 +154,16 @@ fn solid_claim(
                             .require(crate::units::Dim::LENGTH, word.as_str())
                             .is_ok() =>
                 {
-                    let gap = Length::written(v.c, text.trim().to_string()).unwrap();
+                    let length = crate::units::Dim::LENGTH;
+                    let read = v.taken(length, word.as_str())
+                        .and_then(|v| Ok((v.c, crate::own_units::kept(sk, text, length)?)));
+                    let gap = match read {
+                        Ok((v, text)) => Length::written(v, text.trim().to_string()).unwrap(),
+                        Err(m) => {
+                            say(Code::E103, *span, format!("`{text}`: {m}"));
+                            return;
+                        }
+                    };
                     match word {
                         crate::constraints::SolidWord::Fits => SolidRequirement::Fits { gap },
                         crate::constraints::SolidWord::Clear => SolidRequirement::Clear { gap },
@@ -404,7 +413,15 @@ fn sweep_of_claim(
             return None;
         };
         match crate::flatten::value_aff(text, &BTreeMap::new(), sk.units) {
-            Ok(v) if v.c.is_finite() && v.dim.require(dimension, &name).is_ok() => Some(v.c),
+            Ok(v) if v.c.is_finite() && v.dim.require(dimension, &name).is_ok() => {
+                match v.taken(dimension, &name) {
+                    Ok(v) => Some(v.c),
+                    Err(m) => {
+                        say(Code::E103, *span, format!("`{text}`: {m}"));
+                        None
+                    }
+                }
+            }
             Ok(_) => {
                 say(
                     Code::E103,

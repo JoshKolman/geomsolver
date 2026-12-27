@@ -280,6 +280,9 @@ impl crate::ode::Rate for Flow<'_> {
     }
 
     fn rate(&mut self, _s: f64, z: &[f64], out: &mut [f64], jac: Option<&mut [f64]>) -> bool {
+        if !super::asks() {
+            return false;
+        }
         let Some(p) = self.at(&z[..4], jac.is_some()) else { return false };
         out[..4].copy_from_slice(&p.flow());
         let Some(a) = jac else { return true };

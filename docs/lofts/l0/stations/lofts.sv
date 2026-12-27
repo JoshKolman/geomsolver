@@ -68,7 +68,7 @@ component Screwed(ax: axis, base: plane, pitch: Length, turns: Scalar, s: Scalar
     r0 := point
     r0 on_u(d: 10mm) base
     ref := line(base.origin, r0)
-    ref angle(360deg * turns * s, sense: ccw) out
+    ref angle(360deg * turns * s) out
   }
   n := plane
   n.u parallel out

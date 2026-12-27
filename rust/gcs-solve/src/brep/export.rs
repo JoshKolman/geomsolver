@@ -180,7 +180,8 @@ fn own(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tolerance
 /// one as it is published, whatever it is.
 fn static_part(sk: &Sketch,body: usize,say: &Say) -> Result<Exact,ExportRefusal> {
     let started = crate::clock::Instant::now();
-    let built = on_bodies(sk,body) || mirrored_within(sk,body);
+    // (a sweep of its own stands on its tool as a body, and is what `Sketch::exact_solid` asks here for)
+    let built = on_bodies(sk,body) && !cad::contains_sweep(sk,body) || mirrored_within(sk,body);
     let solid = if built {
         let x = sk.exact_solid(body).at(Stage::Blank)?;
         x.halved(&super::geom::Rigid {t:x.origin.map(|k| k*x.mm),..super::geom::Rigid::identity()})

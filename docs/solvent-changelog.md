@@ -4,6 +4,41 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.398] Swept shapes certified** (#1738). A claim between solids at the drawn pose is certified also
+where one is what a tool sweeps, turned about one axis, slid along one or screwed, or is cut by it. A
+sweep on any other motion, or of a tool that is not itself read, says so after `not certified:`. A
+claim over a motion, `claim … over t in (a, b)`, is sampled as it was. No verdict and no spelling
+changes.
+
+**[0.397] A meshing's `lag` is an angle, and an interval's ends are what the place is** (#61).
+`Q coincident(t == 0deg, lag == 3mm) contact` was read as a lag of 3 degrees, and
+`p coincident(t in (0, 5mm)) l` as up to five lengths of the line. Both are E103 now, as `t == 5mm`
+is ([0.380]), and so is a length for the roll a flank is touched at (`hint(t1: 3mm)`). A plain number
+is what it was.
+
+**[0.395] Which way along is the number's sign** (#76). `along: right`, `left`, `up` and `down`,
+the same four words in `level(…)`, and `sense:` beside an angle's number said a sign a second time:
+`distance(-5, along: left)` ran right, and `angle(-30deg, sense: cw)` turned counter-clockwise. They
+are E040, each naming the statement to write. `distance(d, along: right)` is `distance(d, along: u)`,
+`left` is `distance(-d, along: u)`, `up` and `down` the same along `v`; `level(up)` is `level(v)` and
+`level(right)` is `level(u)`; `angle(30deg, sense: cw)` is `angle(-30deg)`, about an axis too. The
+words are free: `up := axis` may stand in `along: up` and `level(up)`. `side:` of a line stays, a
+distance from one being a magnitude, and so does `sense:` where no number has a sign:
+`arc(sense: cw)`, `perpendicular(sense: cw)`, `l1 angle(l3, l4, sense: cw) l2`.
+`port` and `ellipse` are names as any other, and the seed spellings of 0.6 (`hint at (0, 0)`,
+`at (0, 0)`) are refused as any clause the language has not.
+
+**[0.393] What the JSON of a sketch read and never wrote is refused** (#76). Three forms from before
+the ones in use, each refused by name with what is written now:
+
+- `"construction": true` on an entity, which was read as the class: `"class": ["construction"]`. The
+  role `construction` a statement carries, in the `roles` table, is as it was;
+- a `placements` table keyed by a constraint's place in the list: a callout's place is in its
+  constraint, `"place": [t, r]`;
+- a number where a relation's argument is a word, `-1` for a side: `"right"`, and `1` is `"left"`.
+
+No spelling of the language changes.
+
 **[0.392] What a call written in place gives stands still** (#1728). In `some s: p in Station(fold,
 wide: 20mm - 5mm * s, s: s).sec at s` the `s` of `wide:` was read once, where the document's own `s`
 stands, so the taper was not built and nothing said so; so was a line the parameter moves. Both are
@@ -68,6 +103,22 @@ naming some other statement), and drawn at the top level: the last arc's ends sa
 What a declaration builds and the others imply at every pose is no fact too many now. Nor does it
 place anything: a corner left free to run round the circle was hidden by it, and is E108 now. A
 statement that repeats what others written say is E109 as before, and is the one named. (#1688)
+
+**[0.383] A part's file keeps its own unit** (#61). A bare number in a file a document uses was read
+in the document's unit, so a bar drawn 10 wide in millimetres was 10 inches wide in a drawing in
+inches, and the file's own `unit` line said nothing. It is read now in the unit of the file it is
+written in: its `unit` line, the one in its `preview` where that is the only one, else millimetres.
+A number handed across a call is in the caller's. A file of `std` that names no unit takes its
+caller's, as before.
+
+A bare number of a file in another unit is refused where it is taken for a length,
+`distance(2 * dims.bore)` (E103, naming the number and its line): write its unit, `bore := 10mm`. As
+a count, a ratio, a `Scalar` or in a condition it is what it was, and so is any number between files
+of one unit. A document whose files are all of one unit reads as it did; a part that relied on a
+drawing in inches wants a `unit in` line.
+
+An area is refused as a distance (E103) in a set's body and at an interval's high end too,
+`{ q | o distance(<= 3mm * 1mm) q }`, `distance(in: (0mm, 3mm * 1mm))`, as it is in a row.
 
 **[0.382] A strict comparison does not hold of one number.** `claim n > 0` and `claim n < 0` were both
 theorems of `n := 0`: a claim's strict comparison was read as its closed one, `>=` and `<=`. Two

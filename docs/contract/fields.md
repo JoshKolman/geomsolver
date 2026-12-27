@@ -274,9 +274,13 @@ by name.
 
 **Meshing speed (2026-09-25):** sweeps read from adaptive distance fields (`solid/field/adf.rs`,
 `SweptField::cached`, `Source::Cached`): an octree per sweep and `Resolution`, exact corners,
-trilinear between, split while wider than a facet or its centre, or a face's, reads off by over a
-tenth of the facet distance (the centre alone passed cells 0.17 off beside others split, #961:
-`refused_look::a_round_read_from_its_distance_field_is_near_it_all_round`). Readings, never claims;
+trilinear between, split while wider than a facet or its centre, or the centre of a face the
+surface may cross, reads off by over a tenth of the facet distance (the centre alone passed cells
+0.17 off beside others split, #961:
+`refused_look::a_round_read_from_its_distance_field_is_near_it_all_round`). The surface may cross
+no cell and no face with every corner farther from it, one way, than half its diagonal, nor one
+whose corners and cell's centre are all past 0.56 of its side; such a cell is not split and such a
+face not asked, for each exact reading is a search (#1731). Readings, never claims;
 creases and admission read exactly. Sweep readings are one `RollSearch` (`swept.rs`) under a `Goal`;
 clones share `SweepCaches`; keys and locks in `field/memo.rs` (immutable). Root finders are
 `crate::roots`. A body's cuts are one union (`document.rs`, `Spread` lower bounds);

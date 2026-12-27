@@ -18,7 +18,7 @@ component TwistedSquare(g: line, up: axis, half: Length, twist: Angle, s: Scalar
     k on_u(d: half) st.n
     t := point
     st.n.origin distance(half) t
-    (square := line(st.n.origin, k)) angle(twist * s, sense: ccw) (turned := line(st.n.origin, t))
+    (square := line(st.n.origin, k)) angle(twist * s) (turned := line(st.n.origin, t))
   }
   tw := std.Turned(st.n.origin, t) in st.n
   in st.n {

@@ -32,19 +32,21 @@ pub use shoot::{Ends, Shape, Stop};
 
 /// A curve's problem, as its contacts' constants carry it: the Lagrangian, then the pegs (each
 /// where it is), then how many lines it touches — whose points are its columns (`Ends::lines`),
-/// not constants, so a line the drawing does not hold moves with the solve.
-pub fn write(lag: &Lagrangian, pegs: &[[f64; 2]], slides: usize, out: &mut Vec<f64>) {
+/// not constants, so a line the drawing does not hold moves with the solve — and whether its
+/// length is its own to find (`Ends::free`).
+pub fn write(lag: &Lagrangian, pegs: &[[f64; 2]], slides: usize, free: bool, out: &mut Vec<f64>) {
     lag.write(out);
     out.push(pegs.len() as f64);
     for p in pegs {
         out.extend_from_slice(p);
     }
     out.push(slides as f64);
+    out.push(f64::from(u8::from(free)));
 }
 
 /// How many numbers `write` writes.
 pub fn width(lag: &Lagrangian, pegs: usize) -> usize {
-    1 + lag.tapes.iter().map(|t| 1 + t.len()).sum::<usize>() + 2 + 2 * pegs
+    1 + lag.tapes.iter().map(|t| 1 + t.len()).sum::<usize>() + 3 + 2 * pegs
 }
 
 /// What `write` wrote: the Lagrangian and the stops, pegs first, then each slide.
@@ -57,22 +59,23 @@ pub fn read(k: &[f64]) -> Option<(Lagrangian, Vec<Stop>)> {
     Some((lag, stops))
 }
 
-/// Whether the problem `k`'s curve bends, its directions two columns past the length, and how many
-/// lines it touches, four columns each.
-fn slides_in(k: &[f64]) -> Option<(bool, usize)> {
+/// Whether the problem `k`'s curve bends, its directions two columns past the length, how many
+/// lines it touches, four columns each, and whether its length is free.
+fn slides_in(k: &[f64]) -> Option<(bool, usize, bool)> {
     let (lag, rest) = Lagrangian::read(k)?;
     let n = *rest.first()? as usize;
-    Some((lag.bends(), *rest.get(1 + 2 * n)? as usize))
+    Some((lag.bends(), *rest.get(1 + 2 * n)? as usize, *rest.get(2 + 2 * n)? != 0.0))
 }
 
 /// The ends a contact's columns (`a`, `b`, the length, the lines' points) come to, where there are
 /// enough of them.
 fn ends_in(k: &[f64], theta: &[f64]) -> Option<Ends> {
-    let (bends, s) = slides_in(k)?;
+    let (bends, s, free) = slides_in(k)?;
     if bends {
         return (theta.len() >= bend::OUTER).then(|| Ends::bent(theta));
     }
-    (theta.len() >= 5 + 4 * s).then(|| Ends::of(theta, s))
+    let ends = (theta.len() >= 5 + 4 * s).then(|| Ends::of(theta, s))?;
+    Some(if free { ends.freed() } else { ends })
 }
 
 /* -- the memo ----------------------------------------------------------------------------- */
@@ -86,6 +89,63 @@ thread_local! {
     /// rejected trial step beside the pose it was tried from.
     static SEEN: std::cell::RefCell<std::collections::BTreeMap<Vec<u64>, Vec<Shape>>> =
         std::cell::RefCell::new(std::collections::BTreeMap::new());
+    /// And where each problem was last found to have none, until it is next solved somewhere (a
+    /// shape to start from it had not): a search that comes to nothing is the longest there is, and
+    /// every row and picture asks it over.
+    static NONE: std::cell::RefCell<std::collections::BTreeMap<Vec<u64>, Vec<f64>>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+}
+
+/// How much one search for a shape may ask of its flow: some fifty times what the longest in the
+/// library asks.  A search with nothing to find has no end of its own worth waiting for — each
+/// length is walked to in ever shorter steps, each integrated ever finer — so it ends here, counted
+/// and never timed, and the curve has no shape (#1792).
+const ASKED_MAX: u64 = 2_000_000;
+/// The same of a curve that bends, which is walked to its directions as well: a strip clamped to
+/// posts asks a third of this.
+const BENT_MAX: u64 = 6_000_000;
+
+thread_local! {
+    /// What the search under way may still ask; no bound outside one.
+    static LEFT: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
+}
+
+/// `search` for a curve of `lag` run under its bound.
+pub(crate) fn bounded<T>(lag: &Lagrangian, search: impl FnOnce() -> T) -> T {
+    let was = LEFT.with(|l| l.replace(if lag.bends() { BENT_MAX } else { ASKED_MAX }));
+    let out = search();
+    LEFT.with(|l| l.set(was));
+    out
+}
+
+/// One evaluation of a flow, and whether there is one left to make.
+fn asks() -> bool {
+    LEFT.with(|l| {
+        let left = l.get();
+        l.set(left.saturating_sub(u64::from(left != u64::MAX)));
+        left > 0
+    })
+}
+
+/// Whether problem `key` was last found to have no shape at `o`.
+fn refused(key: &[u64], o: &[f64]) -> bool {
+    NONE.with(|n| n.borrow().get(key).is_some_and(|at| at == o))
+}
+
+/// Remember what came of solving `key` at `o`, and hand it on.
+fn remembered<T>(key: &[u64], o: &[f64], found: Option<T>) -> Option<T> {
+    NONE.with(|n| {
+        let mut n = n.borrow_mut();
+        if found.is_some() {
+            n.remove(key);
+        } else {
+            if n.len() >= SEEN_MAX {
+                n.clear();
+            }
+            n.insert(key.to_vec(), o.to_vec());
+        }
+    });
+    found
 }
 
 const SEEN_MAX: usize = 1024;
@@ -109,7 +169,10 @@ pub fn shape_for(k: &[f64], ends: &Ends) -> Option<(Lagrangian, Shape)> {
     if let Some(p) = prev.as_ref().filter(|p| p.ends == *ends) {
         return Some((lag, p.clone()));
     }
-    let sh = shoot::solve(&lag, ends, &stops, prev.as_ref())?;
+    if refused(&key, &o) {
+        return None;
+    }
+    let sh = remembered(&key, &o, bounded(&lag, || shoot::solve(&lag, ends, &stops, prev.as_ref())))?;
     SEEN.with(|s| {
         let mut s = s.borrow_mut();
         if s.len() >= SEEN_MAX {
@@ -138,7 +201,7 @@ fn read_at(lag: &Lagrangian, sh: &Shape, u: f64, deriv: bool) -> Option<Read> {
         return read_bent(lag, &sh.ends, b, u, deriv).map(|r| r.0);
     }
     let at = shoot::at(lag, sh, u, deriv)?;
-    let len = sh.ends.len;
+    let len = sh.len();
     let (sn, cs) = at.theta.dsin_cos();
     let tz = at.point.theta_z();
     // dθ/ds, and dθ over the columns
@@ -163,8 +226,11 @@ fn read_at(lag: &Lagrangian, sh: &Shape, u: f64, deriv: bool) -> Option<Read> {
                 g[1][i][3 + i] = 1.0;
             }
         } else {
-            g[1][0][5] += cs;
-            g[1][1][5] += sn;
+            for c in 0..n - 1 {
+                let dl = sh.len_in(c);
+                g[1][0][1 + c] += dl * cs;
+                g[1][1][1 + c] += dl * sn;
+            }
         }
     }
     let k2 = len * len * rate;
@@ -284,12 +350,13 @@ pub fn kernel_frame(k: &[f64], u: f64, theta: &[f64], need: u8) -> Frame {
         d2[0][0] = val.d3[0];
         d2[1][0] = val.d3[1];
         let o = sh.ends.outer();
-        let h = 1e-6 * sh.ends.len.abs().max(1.0);
+        let h = 1e-6 * sh.len().abs().max(1.0);
         for c in 0..o.len() {
             let at = |sign: f64| -> Option<[f64; 2]> {
                 let mut oo = o.clone();
                 oo[c] += sign * h;
-                let s = shoot::solve(&lag, &Ends::of(&oo, sh.ends.lines.len()), &sh.stops, Some(&sh))?;
+                let ends = Ends { free: sh.ends.free, ..Ends::of(&oo, sh.ends.lines.len()) };
+                let s = bounded(&lag, || shoot::solve(&lag, &ends, &sh.stops, Some(&sh)))?;
                 Some(read_at(&lag, &s, u, false)?.c[2])
             };
             if let (Some(p), Some(m)) = (at(1.0), at(-1.0)) {
@@ -301,37 +368,32 @@ pub fn kernel_frame(k: &[f64], u: f64, theta: &[f64], need: u8) -> Frame {
     Frame { val, d1, d2 }
 }
 
-/* -- the length's stationarity ------------------------------------------------------------ */
+/* -- a length nothing holds --------------------------------------------------------------- */
 
-/// The transversality row of a curve whose length nothing holds (`variational::kernel`): `H` at
-/// its end, over `[a, b, L, lines…]` — the energy's rate in the length, zero where the length is
-/// where the energy is stationary in it.
+/// The row of a curve whose length nothing holds (`variational::kernel`), over `[a, b, L,
+/// lines…]`: its length column is the length its problem found, where its energy is stationary in
+/// it (`Ends::free`).
 pub fn transversal_res(n: usize, v: &[f64], k: &[f64], r: &mut [f64]) {
     let nk = k.len() / n.max(1);
     let w = v.len() / n.max(1);
     for i in 0..n {
-        let ki = &k[nk * i..nk * (i + 1)];
-        r[i] = ends_in(ki, &v[w * i..w * (i + 1)])
-            .and_then(|ends| shape_for(ki, &ends))
-            .and_then(|(lag, sh)| shoot::at(&lag, &sh, 1.0, false))
-            .map_or(f64::NAN, |a| a.point.h);
+        let (ki, vi) = (&k[nk * i..nk * (i + 1)], &v[w * i..w * (i + 1)]);
+        let sh = ends_in(ki, vi).and_then(|ends| shape_for(ki, &ends));
+        r[i] = sh.map_or(f64::NAN, |(_, sh)| vi[4] - sh.len());
     }
 }
 
-/// Its gradient: `∂H/∂z · dz/d(a, b, L, lines…)` at the end, `H_θ` being zero.
+/// Its gradient: the column's own, less the found length's as the ends move.
 pub fn transversal_jac(n: usize, v: &[f64], k: &[f64], j: &mut [f64]) {
     let nk = k.len() / n.max(1);
     let w = v.len() / n.max(1);
     for i in 0..n {
         let row = &mut j[w * i..w * (i + 1)];
         row.fill(f64::NAN);
-        let ki = &k[nk * i..nk * (i + 1)];
-        let Some(ends) = ends_in(ki, &v[w * i..w * (i + 1)]) else { continue };
-        let Some((lag, sh)) = shape_for(ki, &ends) else { continue };
-        let Some(a) = shoot::at(&lag, &sh, 1.0, true) else { continue };
-        let hz = a.point.h_z();
-        for c in 0..w.min(a.stride - 1) {
-            row[c] = (0..4).map(|q| hz[q] * a.dz[q * a.stride + 1 + c]).sum();
+        let (ki, vi) = (&k[nk * i..nk * (i + 1)], &v[w * i..w * (i + 1)]);
+        let Some((_, sh)) = ends_in(ki, vi).and_then(|ends| shape_for(ki, &ends)) else { continue };
+        for (c, g) in row.iter_mut().enumerate() {
+            *g = f64::from(u8::from(c == 4)) - sh.len_in(c);
         }
     }
 }
@@ -432,6 +494,11 @@ pub fn points(lag: &Lagrangian, sh: &Shape, a: f64, b: f64, n: usize) -> Vec<(f6
 ///   slide's line for its place on the line, and `H` at the end for the length — re-solved with
 ///   the places held.
 ///
+/// Of a curve whose length its problem found (`Ends::free`) every arc's length is free already, and
+/// a stop's place along it with them: its neighbours from the start are those with `H` none too,
+/// and only a slide's place on its line is left to move.  It has a verdict where it is straight,
+/// which has no shorter curve beside it.
+///
 /// The Morse index is the conjugate points counted and the places' negative directions; a
 /// minimum has none and Legendre's sign positive, a maximum none of the opposite.  A taut curve
 /// has no neighbour of its length to be less or more than: degenerate (#133).
@@ -443,7 +510,7 @@ pub fn verdict(lag: &Lagrangian, sh: &Shape, free_len: bool, free_turns: [bool; 
         // Legendre's condition holds wherever the shape was found (`bend::Flow::at`); its ends
         // held in place and direction, then let turn, and its length let go
         let eigs = bend::choices(lag, &sh.ends, b, free_turns, free_len);
-        let (Some(index), Some(eigs)) = (bend::conjugate(lag, &sh.ends, b), eigs) else {
+        let (Some(index), Some(eigs)) = (bend::conjugate(lag, b), eigs) else {
             return Extremum::Degenerate;
         };
         let scale = eigs.iter().fold(1e-300f64, |a, e| a.max(e.abs()));
@@ -465,7 +532,7 @@ pub fn verdict(lag: &Lagrangian, sh: &Shape, free_len: bool, free_turns: [bool; 
             None => return Extremum::Degenerate,
         }
     }
-    match places(lag, sh, free_len) {
+    match places(lag, sh, free_len && !sh.ends.free) {
         Some(eigs) => {
             let scale = eigs.iter().fold(0.0f64, |a, e| a.max(e.abs()));
             for e in eigs {
@@ -510,10 +577,27 @@ fn legendre(lag: &Lagrangian, sh: &Shape) -> Option<f64> {
 
 /// Points conjugate to arc `j`'s start, counted: sign changes of `det ∂p/∂λ(start)` along it,
 /// sampled at every step and between.  `None` where the arc's end is itself conjugate.
+///
+/// Where the length is free the neighbours are the extremals of `H = 0`, their costate turned
+/// across the start's direction, and a point is conjugate where one crosses: how far off it stands
+/// across the curve, over how far it would by going straight.
 fn conjugate(lag: &Lagrangian, sh: &Shape, j: usize) -> Option<usize> {
-    let scale = sh.ends.len.abs().max(1e-9);
+    let scale = sh.len().abs().max(1e-9);
     let mut psi = shoot::IDENTITY;
-    let det_of = |m: &[f64; 16]| {
+    let first = sh.pieces[j * shoot::SEGMENTS].nodes[0];
+    let across = {
+        let (s, c) = first.theta.dsin_cos();
+        [-s, c]
+    };
+    let stiff = flow::Flow::new(lag, first.theta).at(&first.z, false)?.htt;
+    let det_of = |m: &[f64; 16], n: &shoot::Node| {
+        if sh.ends.free {
+            let off: [f64; 2] =
+                std::array::from_fn(|i| m[4 * i + 2] * across[0] + m[4 * i + 3] * across[1]);
+            let (s, c) = n.theta.dsin_cos();
+            let run = n.s - first.s;
+            return if run > 0.0 { (off[0] * s - off[1] * c) * stiff / run } else { 0.0 };
+        }
         let (a, b, c, d) = (m[2], m[3], m[6], m[7]);
         let n = a.dhypot(c) * b.dhypot(d);
         if n == 0.0 { 0.0 } else { (a * d - b * c) / n }
@@ -530,18 +614,18 @@ fn conjugate(lag: &Lagrangian, sh: &Shape, j: usize) -> Option<usize> {
     for m in 0..shoot::SEGMENTS {
         let piece = &sh.pieces[j * shoot::SEGMENTS + m];
         let start = psi;
-        let mut samples: Vec<[f64; 16]> = Vec::new();
+        let mut samples: Vec<shoot::Node> = Vec::new();
         for w in piece.nodes.windows(2) {
             for q in 1..4 {
                 let s = w[0].s + (w[1].s - w[0].s) * q as f64 / 4.0;
                 let n = shoot::within(lag, piece, s, scale, true)?;
-                samples.push(n.phi);
+                samples.push(n);
             }
-            samples.push(w[1].phi);
+            samples.push(w[1]);
         }
-        for phi in samples {
-            let total = mul(&phi, &start);
-            let d = det_of(&total);
+        for n in samples {
+            let total = mul(&n.phi, &start);
+            let d = det_of(&total, &n);
             if d.abs() > 1e-9 {
                 if last != 0.0 && d.signum() != last.signum() {
                     changes += 1;
@@ -561,8 +645,10 @@ fn conjugate(lag: &Lagrangian, sh: &Shape, j: usize) -> Option<usize> {
 fn places(lag: &Lagrangian, sh: &Shape, free_len: bool) -> Option<Vec<f64>> {
     let k = sh.stops.len();
     // the places, in order: each stop's along the curve, then a slide's along its line
-    let vars: Vec<(usize, bool)> =
-        (0..k).flat_map(|j| std::iter::once((j, false)).chain(sh.stops[j].slides().then_some((j, true)))).collect();
+    let vars: Vec<(usize, bool)> = (0..k)
+        .flat_map(|j| (!sh.ends.free).then_some((j, false)).into_iter()
+            .chain(sh.stops[j].slides().then_some((j, true))))
+        .collect();
     let n = vars.len() + usize::from(free_len);
     if n == 0 {
         return Some(Vec::new());
@@ -595,7 +681,7 @@ fn places(lag: &Lagrangian, sh: &Shape, free_len: bool) -> Option<Vec<f64>> {
         Some(g)
     };
     let held: Vec<[f64; 2]> = (0..k).map(|j| [sh.places[j + 1], sh.sigmas[j]]).collect();
-    let h = 1e-5 * sh.ends.len.abs().max(1e-9);
+    let h = 1e-5 * sh.len().abs().max(1e-9);
     let mut hess = vec![0.0; n * n];
     for c in 0..n {
         let solve = |sign: f64| -> Option<Vec<f64>> {

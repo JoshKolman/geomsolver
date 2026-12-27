@@ -10,20 +10,25 @@ came from.
   d` (`kernels::point_line_magnitude`, degree 1 — **not** the squared form, whose gradient vanishes
   at `distance(0)`), both sides are solutions, and the seed picks.  `side: left|right` pins one, and
   then the *signed* kernel runs with the word's sign. `CKind::side_words` is the one table of words
-  and signs (`left`: +1 of a line, −1 along the page).  A negative magnitude is E040 **by value**,
+  and signs (`left`: +1 of a line).  A negative magnitude is E040 **by value**,
   so `p distance(-hw) axis` is refused, and **a station is held to it too** (#630,
   `follow::negative`): a magnitude read off a running number that comes to less than nothing there
   (a side of `20mm * (1 - s)` past `s = 1`) refuses the station, where its row would square the sign
   away (`tests/face_family.rs`).  Where a sign is arithmetic, use a signed datum ordinate. The
-  run, the rise and the directed angle keep their signs and gain `along: right|left|up|down` and
-  `sense: cw|ccw`.  A line's tangency to a round names its side the same way ([0.361]): with no
+  run, the rise and the directed angle are signed, and no word says the sign again ([0.395], #76):
+  `along: right|left|up|down`, those words in `level(…)` and `sense:` beside an angle's number are
+  E040, each naming the statement to write (`constraints::RETIRED`, `Written::assemble`; gate
+  `refusals::a_run_and_a_turn_are_signed`).  `sense:` stays where no number has a sign: a quarter turn, two
+  angles made equal, two directions made parallel.  An axis or a line may be called by those words.
+  A line's tangency to a round names its side the same way ([0.361]): with no
   `side:` it is `|g| − r` (`TangentLineCircleMagnitude`, and `TangentLineCircle3Magnitude` in space;
   the plan reads the side drawn, `Constraint::drawn_side`), where the side was `left` by default.  A
   tool that states one with none says the side it is drawn on (`on_drawn_side`), so what the page
   writes has its `side:`; `tests/radius_sign.rs` is the gate.  `io::dimension_text` draws the number the statement **makes**.  A component
   takes a side as `Ty::Side` — a word in `Scope::sides`, never a ±1 in `vals`.  `cgraph`'s PL edge
   asks `Constraint::signed_gap`: the word where pinned, the *pose* where not. `tests/refusals.rs` is
-  the gate.
+  the gate.  The JSON of a sketch holds the word too, and a number in a word's place is refused with
+  the word it meant ([0.393], #76; `io::a_number_where_a_word_goes_is_refused`).
 - **A distance the drawing finds is a length** ([0.260]).  Between two points, over an unknown,
   `distance` is the specification's own row, `|p − q| − d` (`kernels::distance_found`,
   `distance3_found`, degree 1), **not** the squared form the stated one takes: `|p − q|² = d²` holds
@@ -128,7 +133,7 @@ came from.
   is a dimension whatever it comes to, a literal zero as much as a name for one or `(x0 + x1) / 2` (Solvent
   [0.188]: through 0.187 the literal was E040, naming the level, so a component placing a point
   by its ordinates had to branch on each being zero); `a horizontal b`
-  is `std.place`'s word for `level(up)` (`use std.place (horizontal)`, §9.9), and the printer
+  is `std.place`'s word for `level(v)` (`use std.place (horizontal)`, §9.9), and the printer
   (`print::ordinate_text`) spells each case back.  `tests/ordinate.rs` is the gate.
 
 - **`distance` relates two things; `length` measures one** (#269, Solvent 0.90).  A path's

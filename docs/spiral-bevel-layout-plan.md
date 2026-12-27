@@ -198,7 +198,7 @@ about M that both axes touch:
 ```
 V on hinge
 V on foot
-gear.to_apex angle(pinion_angle, sense: cw) gear.to_foot
+gear.to_apex angle(-pinion_angle) gear.to_foot
 virtual_line angle(pinion_angle) virtual_axis
 axis tangent(side: right) pitch_radius
 virtual_axis tangent(side: right) pitch_radius

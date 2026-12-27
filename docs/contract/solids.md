@@ -662,8 +662,18 @@ placement carries inside the blank; CLI test readers zero the offset.
   placement is proved within moves the copy — its place twice over, its direction by the distance off.
   A copy placed on a joint whose numbers the solve finds, or on a motion of more than one step, is
   named as not proved.
+  **A swept shape's face is read as what sweeps it** ([0.398], #1738, `certified_solids/swept.rs`),
+  by where it stands, for a sweep's faces have no names: the tool's own face where the roll begins or
+  ends, and one the motion slides along itself, each a copy; else the envelope of a face, or the
+  track of an edge.  The sweep's boundary is where one reading is nothing, the tool's depth least over
+  the roll, and the reading is moved by no more than the tool and the motion's axis are; so the
+  boundary goes no farther than that over the reading's slope, which is 1 all over a face and where
+  faces of one sweep meet is the shortest vector between their normals (`Body::slope`).  A normal over
+  a box is read of every pose the tool may touch there at (`motion::Family::bounds`), out from the
+  drawn contact to where there is none.  One axis with stated numbers alone: a sweep under any other
+  motion, or one a law drives, is named as not proved, and so is a face built as a spline.
   **What is not proved is named, by the solid and the face**: a face that is no side or cap of an
-  extrusion or a whole turn and no plane, cylinder or cone of a set, or of a mirror image; two faces folded back on one another, or touching where either is no plane
+  extrusion or a whole turn, no plane, cylinder or cone of a set and none a tool sweeps, or of a mirror image; two faces folded back on one another, or touching where either is no plane
   or cylinder; four sheets that cross through a point; a number whose equations are not enclosed; a surface with no
   enclosure; and a room over what is asked that is within the proof's own error.  **What is taken**:
   that the B-rep has the solid's faces and edges, and that the two stand beside or within each other as
@@ -1033,7 +1043,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   area** (outer less holes, to `1e-9`).
 - **A face is one loop and a solid's faces are named by path** (§6.8).  A face is a closed loop of
   edges on the one plane every point agrees about — *read* off the memberships, never written on
-  the face.  There are **no holes**: a hole is a solid that `cut`s the body.  An `in` block leaves
+  the face.  It may have holes, `face(outer, holes: a, b)`, each a loop of the same plane; a hole
+  through a body is often better a solid that `cut`s it.  An `in` block leaves
   a face and a solid alone, as it does a datum — they bear no points, and refusing them would
   split the design and the solid it is a section of across blocks.
   A boolean **never renames**: `block.near`, `block.far`, `block.side_l` (a prism), `bore.axis`,

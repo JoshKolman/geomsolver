@@ -89,9 +89,9 @@ fn the_component_comes_with_its_curve() {
 fn what_a_component_reads_comes_with_it() {
     let defs = "use std.place (offset)\nunused := 5mm\nrise := 3mm\ntwo := 2 * rise\n\
         component Never(o: point) {\n  z := point hint((3, 0))\n  z offset(dx: 1mm, dy: 0mm) o\n}\n\
-        a spaced(d) b := {\n  a distance(d, along: right) b\n}\n\
+        a spaced(d) b := {\n  a distance(d, along: u) b\n}\n\
         component Foot(o: point, t: Length) {\n  p := point hint((3, 0))\n  o spaced(t) p\n  \
-        o distance(two, along: up) p\n}\n\
+        o distance(two, along: v) p\n}\n\
         component Leg(o: point, t: Length) {\n  foot := Foot(o, t: t)\n  \
         tip := point hint((4, 4))\n  tip offset(dx: 1mm, dy: 2 * t) foot.p\n}\n";
     let e = read(&format!("use std\n{defs}in std.front {{\n  o := point\n  fix((0, 0)) o\n}}\n\
@@ -132,21 +132,21 @@ fn a_name_taken_there_is_another() {
 #[test]
 fn a_bare_length_keeps_its_unit() {
     let e = read("unit in\nuse std\ncomponent Arm(o: point, t: Length) {\n  \
-        p := point hint((2, 1))\n  o distance(t, along: right) p\n  \
-        o distance(2 * 1.5, along: up) p\n  q := point hint((2, 5))\n  \
-        p distance(0.5, along: up) q\n  p distance(t / 2, along: right) q\n}\n\
+        p := point hint((2, 1))\n  o distance(t, along: u) p\n  \
+        o distance(2 * 1.5, along: v) p\n  q := point hint((2, 5))\n  \
+        p distance(0.5, along: v) q\n  p distance(t / 2, along: u) q\n}\n\
         in std.front {\n  o := point\n  fix((0, 0)) o\n}\n\
         k := trace(Arm(o).q over t in (-1, 1))\n");
     let c = clip(&e, &["k"]);
     let done = took(paste(&read("use std\n"), &c, 0.0, 0.0));
-    assert!(done.text.contains("distance(0.5in, along: up)"), "{}", done.text);
+    assert!(done.text.contains("distance(0.5in, along: v)"), "{}", done.text);
     assert!(done.text.contains("(2 * 1.5) * 1in,") && done.text.contains("(t / 2,"), "{}", done.text);
     near(&spans(&read(&done.text).sketch), &[(76.2, 0.0)]);
     // a linkage's lengths are all of them wrong or all of them right, and its angles, counts and
     // ratios are no lengths
     let e = read("unit in\nuse std\nbase := 5\ncomponent Bars(o: point, th: Angle) {\n  \
         a := point hint((1, 1.7))\n  b := point hint((5, 3))\n  c := point hint((5, 0))\n  \
-        o distance(base, along: right) c\n  o distance(0, along: up) c\n  \
+        o distance(base, along: u) c\n  o distance(0, along: v) c\n  \
         crank := line(o, a)\n  length(2) crank\n  rail := line(o, c)\n  rail angle(th) crank\n  \
         a distance(4) b\n  c distance(6 / 2) b\n  \
         d := point hint((6, 4))\n  e := line(b, d)\n  length(1) e\n  rail angle(45) e\n}\nin std.front {\n  o := point\n  \
@@ -161,8 +161,8 @@ fn a_bare_length_keeps_its_unit() {
 #[test]
 fn a_drawn_instances_curve_stands_alone() {
     let e = read("use std\ncomponent Arm(o: point, t: Length, h: Length) {\n  \
-        p := point hint((3, 4))\n  o distance(t, along: right) p\n  o distance(h, along: up) p\n  \
-        q := point hint((3, 9))\n  p distance(5mm + t, along: up) q\n  p distance(h, along: right) q\n\
+        p := point hint((3, 4))\n  o distance(t, along: u) p\n  o distance(h, along: v) p\n  \
+        q := point hint((3, 9))\n  p distance(5mm + t, along: v) q\n  p distance(h, along: u) q\n\
         }\nin std.front {\n  o := point\n  fix((0, 0)) o\n  \
         d := Arm(o, t: 1mm, h: hint(4mm))\n}\nk := trace(d.q over t in (0mm, 10mm))\n");
     let c = clip(&e, &["k"]);

@@ -183,7 +183,7 @@ fn family(
         ops.iter().map(|e| e.idx).collect()
     };
     let (face, held) = (faces[0], f.held.clone()?);
-    let ends = [&f.domain.0, &f.domain.1].map(|t| crate::expr::literal(t));
+    let ends = [&f.domain.0, &f.domain.1].map(|t| crate::expr::literal(&crate::expr::unhomed(t)));
     let [Some(a), Some(b)] = ends else {
         say(Code::E103, st.span, "a face family's interval is two numbers".into());
         return None;
@@ -458,8 +458,9 @@ fn extent(
         return Err(format!("`{what}` is not a number"));
     };
     let v = crate::flatten::value_aff(text, &BTreeMap::new(), units)
+        .and_then(|v| v.taken(dim, what))
         .map_err(|e| format!("`{text}`: {e}"))?;
-    v.dim.require(dim, what)?;
+    let text = crate::expr::explicit(text, dim, units, &|_| None)?;
     if !v.c.is_finite() { return Err(format!("`{what}` must be finite")); }
     Ok(Extent { text: text.trim().to_string(), value: v.c })
 }
@@ -593,6 +594,7 @@ fn follows_path(sk: &Sketch, m: usize, depth: usize) -> bool {
 /// 57th of the way along.  Nothing is nothing in either.
 fn said_in_an_angle(units: crate::units::Units, a: &Arg) -> Result<(), String> {
     let Arg::Dim { text, .. } = a else { return Ok(()) };
+    let text = &crate::expr::unhomed(text);
     match crate::flatten::value_aff(text, &BTreeMap::new(), units) {
         Ok(v) if v.dim.is_scalar() && v.c != 0.0 => {
             let t = text.trim();

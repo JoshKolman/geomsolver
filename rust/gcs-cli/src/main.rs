@@ -1321,7 +1321,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                 }
             }
             // a solid's failure at an unsolved pose is said once, under `NOT_BUILT` below
-            for w in d.warnings.iter().filter(|w| !unbuilt.iter().any(|u| &u.message == *w)) {
+            // — and one the document names nowhere, by the names of those that are
+            let said = |w: &str| unbuilt.iter().any(|u| u.message == w)
+                || !unbuilt.is_empty() && w.starts_with("`#");
+            for w in d.warnings.iter().filter(|w| !said(w)) {
                 println!("  note: {w}");
             }
         }

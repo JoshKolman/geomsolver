@@ -25,12 +25,12 @@ in std.front {
   o := point
   fix((0mm, 0mm)) o
   e := point
-  o distance(a, along: right) e
-  o level(up) e
+  o distance(a, along: u) e
+  o level(v) e
   rail := line(o, e)
   top := point
-  o distance(a, along: up) top
-  o level(right) top
+  o distance(a, along: v) top
+  o level(u) top
   down := line(top, o)
   drag := std.curves.Towed(rail, down, a: a, u: 0)
 }
@@ -41,13 +41,13 @@ in std.front {
   m := point hint((14, 16))
   m coincident(t == u1) tractrix             // the curve's point at u1...
   q1 := point hint((36, 0))
-  q1 level(up) o
-  o distance(a * u1, along: right) q1        // ...the string's end there...
+  q1 level(v) o
+  o distance(a * u1, along: u) q1            // ...the string's end there...
   k := point hint((20, 10))
   tl := line(m, k)
   length(10mm) tl
   tractrix tangent(at: m) tl                 // ...and the curve's tangent there,
-  m distance(>= 0mm, along: right) k         // drawn on toward the string's end
+  m distance(>= 0mm, along: u) k             // drawn on toward the string's end
   string1 := line(m, q1)
   claim length(a) string1                    // the body's row holds where the flow took it
   claim tl parallel string1                  // and its rate row: the tangent is the string
