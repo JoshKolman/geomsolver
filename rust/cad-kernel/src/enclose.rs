@@ -1301,7 +1301,7 @@ impl SheetCut {
         if al.v.has_zero() || !be.v.has_zero() { return 0. }
         let least = al.v.lo().abs().min(al.v.hi().abs());
         let start = self.blend.enclose([[0.;2],[a,b]]).at;
-        let far = (0..3).map(|k| (start[k]-Iv::point(p[k])).mag().powi(2)).sum::<f64>().sqrt();
+        let far = (0..3).map(|k| (start[k]-Iv::point(p[k])).mag().dpowi(2)).sum::<f64>().sqrt();
         let near = least/be.v.mag()*self.run()*(1.-1e-12)-far*(1.+1e-12);
         if near > 0. { near } else { 0. }
     }
