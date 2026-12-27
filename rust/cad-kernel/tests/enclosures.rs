@@ -1115,3 +1115,39 @@ fn a_rational_splines_smooth_knot_is_enclosed_as_beside_it() {
         }
     }
 }
+
+/// **A point carried back over a stretch of a carry is boxed**, and closely (`enclose::carried_back`,
+/// what a swept section's nearest point is sought by): every place of the stretch is in the box, a
+/// slide's and a screw's, over a sliver and over several turns, and over a short stretch no side of
+/// it runs farther past them than its bow, the square of its turn.
+#[test]
+fn a_point_carried_back_over_a_stretch_is_boxed() {
+    use cad_kernel::enclose::{carried_back,middle_turn};
+    let mut rng = Rng::new(1699);
+    let mut any = |r: f64| -> V { std::array::from_fn(|_| rng.uniform(-r,r)) };
+    for i in 0..400 {
+        let (p,center,axis,delta) = (any(20.),any(5.),unit(any(1.)),any(8.));
+        let [x,y,w] = any(1.);
+        let (angle,advance) = (20.*x,6.*y);
+        let v = { let a = 0.5*(w+1.); [a,a+if i%2 == 0 { 1e-3 } else { 1.-a }] };
+        for carry in [Carry::Line {delta},Carry::Screw {center,axis,angle,advance}] {
+            let bx = carried_back(&carry,v,middle_turn(&carry,v),p);
+            let (mut lo,mut hi) = ([f64::INFINITY;3],[f64::NEG_INFINITY;3]);
+            for j in 0..=200 {
+                let at = v[0]+(v[1]-v[0])*j as f64/200.;
+                let q = match carry {
+                    Carry::Line {delta} => std::array::from_fn(|k| p[k]-delta[k]*at),
+                    Carry::Screw {center,axis,angle,advance} => Carry::Screw {center,axis,angle:-angle*at,advance:-advance*at}.at(p,1.),
+                };
+                for k in 0..3 {
+                    assert!(bx[k][0] <= q[k] && q[k] <= bx[k][1],"{carry:?} over {v:?}: {q:?} out of {bx:?}");
+                    (lo[k],hi[k]) = (lo[k].min(q[k]),hi[k].max(q[k]));
+                }
+            }
+            if i%2 == 0 {
+                let bow = 1e-9+100.*(1e-3*angle).powi(2);
+                for k in 0..3 { assert!(lo[k]-bx[k][0] <= bow && bx[k][1]-hi[k] <= bow,"{carry:?} over {v:?}: {bx:?} about {lo:?} to {hi:?}") }
+            }
+        }
+    }
+}
