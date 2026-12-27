@@ -1163,3 +1163,29 @@ fn a_motion_held_where_it_cannot_go_is_blocked() {
         }
     }
 }
+
+/// **How far the screen steps follows what moves** (#1723): a crank and two rods laid in line, a
+/// double root, and two short rods swinging from their joint.  Stepped by a part of the drawing's
+/// size, a rod shorter than the step swung round past where it set out, and the two rods read as
+/// three ways to go and nothing blocked; so one number answered for a drawing and another for the
+/// same with a point standing far off.  Whatever the rods' length, and whatever stands beside them,
+/// one motion is blocked, two are left, and the three lengths in line are no surplus.
+#[test]
+fn a_short_rod_beside_a_double_root_hides_nothing() {
+    let far = "  f := fix((60, 40)) point\n  g := fix((120, 40)) point\n  fg := line(f, g)\n  \
+               horizontal fg\n";
+    let farther = "  f := fix((600, 400)) point\n";
+    for beside in ["", far, farther] {
+        for r in [45.0, 5.0, 3.0, 2.0, 1.0, 0.7, 0.5, 0.3, 0.2, 0.1, 0.05] {
+            let (_, d) = told(&format!(
+                "unit mm\nuse std\nin std.front {{\n  o := fix((0, 0)) point\n  \
+                 q := fix((20, 0)) point\n  a := point hint((10, 0))\n  b := point hint((45, 0))\n  \
+                 crank := line(o, a)\n  horizontal crank\n  o distance(10mm) a\n  \
+                 a distance(35mm) b\n  q distance(25mm) b\n  s := point hint((45, {r}))\n  \
+                 t := point hint((45, -{r}))\n  b distance({r}mm) s\n  b distance({r}mm) t\n\
+                 {beside}}}\n"));
+            assert_eq!((d.dof, d.shaky, d.over.len()), (2, 1, 0), "{r} beside `{beside}`: {}",
+                       gcs_core::diagnose::summary(&d));
+        }
+    }
+}
