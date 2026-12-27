@@ -22,7 +22,7 @@ fn hanging() -> Lagrangian {
 /// Ends `a` to `b`, `len` long, touching the line through `o` along `d` (a point 30 along it the
 /// line's second).
 fn touching(a: [f64; 2], b: [f64; 2], len: f64, o: [f64; 2], d: [f64; 2]) -> Ends {
-    Ends { a, b, len, lines: vec![[o[0], o[1], o[0] + 30.0 * d[0], o[1] + 30.0 * d[1]]], turns: None }
+    Ends { a, b, len, lines: vec![[o[0], o[1], o[0] + 30.0 * d[0], o[1] + 30.0 * d[1]]], turns: None, free: false }
 }
 
 /// The catenary `y = y0 + a cosh((x − x0)/a)` through `p` and `q` of length `len`: `(a, x0, y0)`.

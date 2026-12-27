@@ -148,7 +148,7 @@ impl Extremal {
     /// A contact's constants on this definition: the Lagrangian, then the pegs and how many
     /// slides (`extremal::write`).
     pub fn n_const(&self) -> usize {
-        self.lag.as_ref().map_or(5 + 2 * self.pegs, |l| crate::extremal::width(l, self.pegs))
+        self.lag.as_ref().map_or(6 + 2 * self.pegs, |l| crate::extremal::width(l, self.pegs))
     }
 }
 
@@ -473,7 +473,7 @@ impl Sketch {
     /// The problem of free curve `i` in space, as its contacts' constants carry it.
     pub fn hung_consts(&self, i: usize) -> Option<Vec<f64>> {
         let mut k = Vec::new();
-        self.extremal_lagrangian(i)?.write(&mut k);
+        crate::extremal::space::write(self.extremal_lagrangian(i)?, self.finds_length(i), &mut k);
         Some(k)
     }
 
@@ -495,13 +495,20 @@ impl Sketch {
     }
 
     /// A free curve's problem as its contacts' constants carry it (`extremal::write`): its
-    /// Lagrangian, where its pegs are, and how many lines it touches.
+    /// Lagrangian, where its pegs are, how many lines it touches, and whether its length is its own
+    /// to find.
     pub fn extremal_consts(&self, i: usize) -> Option<Vec<f64>> {
         let lag = self.extremal_lagrangian(i)?;
         let pegs: Vec<[f64; 2]> = self.curves[i].pegs.iter().map(|&p| self.point_xy(p as usize).into()).collect();
         let mut k = Vec::new();
-        crate::extremal::write(lag, &pegs, self.curves[i].slides.len(), &mut k);
+        crate::extremal::write(lag, &pegs, self.curves[i].slides.len(), self.finds_length(i), &mut k);
         Some(k)
+    }
+
+    /// Whether free curve `i`'s length is its problem's to find (`extremal::Ends::free`): nothing in
+    /// the drawing holds it.  One that bends states a row for it instead (`extremal::chosen`).
+    fn finds_length(&self, i: usize) -> bool {
+        self.curves[i].turns.is_none() && self.energy_of(i).is_some_and(|e| e.free_len)
     }
 
     /// A free curve's ends as its problem reads them, from its columns now.
@@ -509,7 +516,10 @@ impl Sketch {
         let v = self.curve_vars(i, 0.0);
         match self.curves[i].turns {
             Some(_) => crate::extremal::Ends::bent(&v[1..]),
-            None => crate::extremal::Ends::of(&v[1..], self.curves[i].slides.len()),
+            None => {
+                let ends = crate::extremal::Ends::of(&v[1..], self.curves[i].slides.len());
+                if self.finds_length(i) { ends.freed() } else { ends }
+            }
         }
     }
 
@@ -992,7 +1002,7 @@ impl Sketch {
         {
             if poly.len() == CURVE_STEPS + 1 && b > a {
                 for s in sh.places[1..sh.places.len() - 1].iter().rev() {
-                    let u = s / sh.ends.len;
+                    let u = s / sh.len();
                     if u > a && u < b {
                         let k = (((u - a) / (b - a) * CURVE_STEPS as f64).floor() as usize + 1).min(CURVE_STEPS);
                         if let Some(p) = crate::extremal::shoot::position(&lag, &sh, u) {

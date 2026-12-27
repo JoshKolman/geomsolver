@@ -265,3 +265,43 @@ fn what_a_rope_in_space_does_not_take_is_refused() {
                 fix((60, 0)) b\n  k := curve(a, b)\n}\nk minimizes integral(p.z over p)\n";
     refused(flat, "E101", "no `z`", "p.z");
 }
+
+/// **A ray in space whose length nothing holds** (#1792): through a lens it is the great circle of the
+/// sphere, straight through the centre, its length found with it.  Past the antipode the sphere
+/// brings back every neighbour at once, both ways across the ray, and it is a saddle for that.
+#[test]
+fn a_ray_in_space_finds_its_length() {
+    let src = |a: &str, b: &str, energy: &str| format!(
+        "unit mm\nuse std\nR := 50mm\na := point\nb := point\nfix({a}) a\nfix({b}) b\nray := curve(a, b)\n\
+         ray minimizes integral({energy} over p)\n");
+    let lens = "2 / (1 + (p.x^2 + p.y^2 + p.z^2) / R^2)";
+    for (a, b, energy, want) in [
+        ("(0mm, 0mm, 0mm)", "(40mm, 30mm, 10mm)", lens, Extremum::Minimum),
+        ("(-20mm, -15mm, 5mm)", "(20mm, 15mm, 10mm)", lens, Extremum::Minimum),
+        ("(-50mm, 0mm, 0mm)", "(49mm, 0mm, 0mm)", lens, Extremum::Minimum),
+        ("(-50mm, 0mm, 0mm)", "(50mm, 0mm, 0mm)", lens, Extremum::Degenerate),
+        ("(-50mm, 0mm, 0mm)", "(80mm, 0mm, 0mm)", lens, Extremum::Saddle),
+        ("(-50mm, 0mm, 0mm)", "(80mm, 30mm, 10mm)", lens, Extremum::Saddle),
+        ("(0mm, 0mm, 0mm)", "(40mm, 30mm, 10mm)", "1", Extremum::Minimum),
+    ] {
+        let (e, sk) = read_solved(&src(a, b, energy));
+        assert_eq!(judged(&sk), (0, 0, vec![want]), "{a} to {b}");
+        crate::common::fd_jacobian(&sk, 1e-6);
+        let (p, q) = (space_of(&e, &sk, "a"), space_of(&e, &sk, "b"));
+        let (_, o, s) = sk.hung_shape(0).unwrap();
+        let chord = (0..3).map(|i| (q[i] - p[i]).powi(2)).sum::<f64>().sqrt();
+        // the circle of radius `ρ`, `|c|² + R² = ρ²`: in the plane of the centre and both ends the
+        // chord's distance `d` from the centre and its middle's place along it `m` give `ρ`
+        let mid = (0..3).map(|i| (q[i] * q[i] - p[i] * p[i]) / (2.0 * chord)).sum::<f64>();
+        let reach = (0..3).map(|i| p[i] * p[i]).sum::<f64>();
+        let d = (reach - (mid - 0.5 * chord).powi(2)).max(0.0).sqrt();
+        let arc = if energy == "1" || d < 1e-9 { chord } else {
+            // the centre stands `y` past the chord, `2c·p = |p|² − R²`
+            let y = (reach - 2500.0 - 2.0 * mid * (mid - 0.5 * chord)) / (2.0 * d);
+            let rho = (2500.0 + mid * mid + y * y).sqrt();
+            2.0 * rho * (0.5 * chord / rho).asin()
+        };
+        assert!((s.len(&o) - arc).abs() < 1e-8, "{a} to {b}: {} against {arc}", s.len(&o));
+        assert!((length(&sk, 0) - arc).abs() < 1e-8, "{a} to {b}: {}", length(&sk, 0));
+    }
+}
