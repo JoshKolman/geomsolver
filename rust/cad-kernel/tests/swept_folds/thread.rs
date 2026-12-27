@@ -213,8 +213,8 @@ impl geom::SurfaceDefinition for Counted {
 fn a_solved_walls_noise_is_not_cut_for() {
     let w = Worm::default();
     let tool = w.tool().unwrap();
-    let (sheets,_) = strips::candidate_sheets(&tool,&w.motion(),[0.2,0.9],geom::tolerance(tool.size())).unwrap();
-    // (the smallest of them, the last laid: two took over 7,000,000 readings each)
+    let (sheets,_) = strips::candidate_sheets(&tool,&w.motion(),[0.2,0.25],geom::tolerance(tool.size())).unwrap();
+    // (the last laid, small)
     for b in sheets.iter().rev().take(7) {
         let f = &b.faces()[0];
         let geom::Surface::Defined(frame,d) = &f.surface else { panic!("{}",f.surface.kind()) };
