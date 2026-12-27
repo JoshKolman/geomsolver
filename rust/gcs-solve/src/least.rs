@@ -27,7 +27,7 @@ use crate::model::Sketch;
 use crate::rng::Rng;
 use crate::solve::{bound_reading, bound_tol, collapsed, negative_radii, orientations_hold,
                    radius_negative, BlockMode, SolveOpts, COLLAPSE_TOL};
-use crate::system::{System, RANK_TOL};
+use crate::system::{System, DENSE_MAX, RANK_TOL};
 use crate::units::Dim;
 
 mod band;
@@ -323,6 +323,28 @@ const BACK: SolveOpts = SolveOpts {
     blocks: BlockMode::Off,
 };
 
+/// The most unknowns a step's solve is made again over densely (`back`).
+const DENSE_BACK: usize = 600;
+
+/// **A step's rows are met whatever the size of what they state** (#904 A2).  The sparse step
+/// squares its rows (`JᵀJ + εI`), so one whose rate is under a millionth of the largest — a stated
+/// hundredth of a millimetre in a drawing of hundreds — is closed on by a part of what is left at
+/// each step, and is not met in `BACK`'s.  A solve that is not is made again from where it began by
+/// the orthogonal step, which squares nothing.  Whether the rows are met.
+fn back(sys: &mut System, sk: &mut Sketch) -> bool {
+    let from = sk.get_x();
+    if sys.solve(sk, BACK).success {
+        return true;
+    }
+    if !(DENSE_MAX + 1..=DENSE_BACK).contains(&sys.n_free) {
+        return false;
+    }
+    sk.set_x(&from);
+    crate::expr::sync_free(sk);
+    *sys = System::new(sk);
+    sys.solve(sk, SolveOpts { dense: Some(true), ..BACK }).success
+}
+
 /// The unknown statement `cid` names, and what it is a number of: as declared, or in a part of a
 /// drawing, which carries no declaration, as what reads it.
 fn named(sk: &Sketch, cid: u32) -> Option<(u32, Dim)> {
@@ -365,8 +387,9 @@ pub fn value(sk: &Sketch, cid: u32) -> Option<(f64, Dim)> {
 }
 
 /// `L` lowered from where `sk` stands to its least, the drawing left there; every other statement
-/// in `sk.leasts` held by its rows.
-fn lower(sk: &mut Sketch, cid: u32) -> Settled {
+/// in `sk.leasts` held by its rows.  Of the bounds broken there, `late` names those `L` may fall
+/// before it meets: each is a bound like any other from where it first holds.
+fn lower(sk: &mut Sketch, cid: u32, mut late: Vec<usize>) -> Settled {
     sk.leasts.retain(|s| s.cid != cid);
     let Some((p, dim)) = named(sk, cid) else {
         return Settled::none(cid, Verdict::Unmoved, sk);
@@ -495,13 +518,13 @@ fn lower(sk: &mut Sketch, cid: u32) -> Settled {
                 continue;
             };
             trust = if k > 0 { scale * len } else if full { trust } else { 2.0 * trust };
-            match broken(&next, &held) {
+            match broken(&next, &passed(&held, &late)) {
                 None => put(sk, &next),
                 // the first bound broken is held where it is met: from there on `L` runs along it
                 Some(h) => {
                     held.push(h);
                     let mut met = pressed(sk, &held, None);
-                    let ok = System::new(&met).solve(&mut met, BACK).success
+                    let ok = back(&mut System::new(&met), &mut met)
                         && upright(sk, &mut met);
                     if !ok || value(&met) > value(sk) + 1e-9 * size {
                         held.pop();
@@ -512,6 +535,7 @@ fn lower(sk: &mut Sketch, cid: u32) -> Settled {
                 }
             }
             went = true;
+            late.retain(|&c| breaks(sk, c));
             break;
         }
         // stopped, or only creeping at what stops it
@@ -534,7 +558,7 @@ fn past(on: &Sketch, p: u32, v: f64) -> Option<Sketch> {
     out.params[p as usize].value = v;
     out.params[p as usize].fixed = true;
     crate::expr::sync_free(&mut out);
-    let met = System::new(&out).solve(&mut out, BACK).success;
+    let met = back(&mut System::new(&out), &mut out);
     out.params[p as usize].fixed = false;
     (met && upright(on, &mut out) && spent(&out, true).is_none()).then_some(out)
 }
@@ -553,7 +577,7 @@ fn moved(on: &Sketch, cols: &[usize], by: &[f64]) -> Option<Sketch> {
     let mut there = z.clone();
     cols.iter().zip(by).for_each(|(&c, d)| there[c] += d);
     out.set_x(&sys.full_x(&there));
-    if !sys.solve(&mut out, BACK).success {
+    if !back(&mut sys, &mut out) {
         return None;
     }
     let end = sys.z0(&out);
@@ -650,6 +674,16 @@ fn broken(sk: &Sketch, held: &[Held]) -> Option<Held> {
         .max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
 }
 
+/// The bounds a step is not stopped by: those held, and those `late`.
+fn passed(held: &[Held], late: &[usize]) -> Vec<Held> {
+    held.iter().copied().chain(late.iter().map(|&c| Held { c, hi: false })).collect()
+}
+
+/// Whether the drawing breaks its constraint at `c`, a bound.
+fn breaks(sk: &Sketch, c: usize) -> bool {
+    bound_reading(sk, &sk.constraints[c], bound_tol(sk)).is_some_and(|r| !r.holds)
+}
+
 /// Whether `there` keeps every bound, and every orientation where the drawing did.
 fn keeps(there: &Sketch, held: &[Held], turned: bool) -> bool {
     broken(there, held).is_none() && (!turned || orientations_hold(there))
@@ -660,7 +694,7 @@ fn keeps(there: &Sketch, held: &[Held], turned: bool) -> bool {
 fn lets_go(sk: &Sketch, held: &[Held], k: usize, p: u32) -> bool {
     let by = 1e-5 * sk.extent().max(1.0);
     let mut inside = pressed(sk, held, Some((k, by)));
-    System::new(&inside).solve(&mut inside, BACK).success
+    back(&mut System::new(&inside), &mut inside)
         && inside.params[p as usize].value < sk.params[p as usize].value - 1e-6 * by
 }
 
@@ -746,11 +780,16 @@ pub(crate) fn lowers(sk: &Sketch) -> bool {
 /// lowered with those before it held by their rows, and every one asked again once all are.  Where
 /// one is not met the drawing is left as it was.  Whether all are met.
 pub fn settle(sk: &mut Sketch) -> bool {
+    settle_past(sk, Vec::new())
+}
+
+/// `settle`, from where the drawing breaks the bounds `late` (`lower`).
+fn settle_past(sk: &mut Sketch, late: Vec<usize>) -> bool {
     let ids = stated(sk);
     let was = sk.get_x();
     sk.leasts.clear();
     for &id in &ids {
-        let s = lower(sk, id);
+        let s = lower(sk, id, late.clone());
         let met = s.verdict.met();
         sk.leasts.push(s);
         if !met {
@@ -765,7 +804,7 @@ pub fn settle(sk: &mut Sketch) -> bool {
             alone.leasts.clear();
             let here = alone.get_x();
             let l = named(&alone, id).map(|n| alone.params[n.0 as usize].value);
-            lower(&mut alone, id);
+            lower(&mut alone, id, Vec::new());
             let to = named(&alone, id).map(|n| alone.params[n.0 as usize].value);
             let off = l.zip(to).map_or(0.0, |(a, b)| (a - b).abs());
             // held along a curve it is least to within what a bound is held to
@@ -783,6 +822,97 @@ pub fn settle(sk: &mut Sketch) -> bool {
     let x = sk.get_x();
     sk.leasts.iter_mut().for_each(|s| s.at = x.clone());
     true
+}
+
+/// **Every `least` met from where the drawing's own numbers put it** (#904 A2), for a drawing whose
+/// other rows, solved alone, came to nothing a least can be sought from: an unknown they leave free
+/// has nothing to hold it to its hint while they are solved, and may be carried to where the drawing
+/// breaks its bounds.  Each declared unknown the rows can do without (`spare`) is held at its hint,
+/// the rows solved from the pose `drawn`, the unknowns let go, and each least lowered from there.
+/// Not tried where the part of the drawing its bounds read has more than `DENSE_BACK` unknowns: each
+/// step reads that part densely (`Local::read`), and a drawing that fails would be long in saying so.
+/// What the rows' solve came to where all are met with every bound and orientation kept; `None`,
+/// the drawing as it was, where not.
+pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
+    -> Option<crate::solve::SolveResult> {
+    let mut from = sk.clone();
+    from.leasts.clear();
+    from.set_x(drawn);
+    crate::expr::sync_free(&mut from);
+    let held = spare(&from);
+    if held.is_empty() || widest(&from) > DENSE_BACK {
+        return None;
+    }
+    for &p in &held {
+        from.params[p as usize].fixed = true;
+    }
+    // the rows are what must hold: a bound that reads `L` holds once `L` is raised to it, and one
+    // broken where the hints put the drawing `L` may fall inside of (`lower`'s `late`)
+    let mut rows = from.clone();
+    let own: Vec<u32> = stated(sk).into_iter().filter_map(|id| named(sk, id)).map(|n| n.0).collect();
+    rows.constraints.retain(|c| c.kind != CKind::Least
+        && !(c.bound.is_some() && c.free.is_some_and(|f| own.contains(&f.param))));
+    let res = System::new(&rows).solve(&mut rows, opts);
+    if !res.success && res.status != crate::solve::BOUND_BROKEN {
+        return None;
+    }
+    put(&mut from, &rows);
+    for &p in &held {
+        from.params[p as usize].fixed = false;
+    }
+    raise(&mut from);
+    let late = (0..from.constraints.len()).filter(|&c| breaks(&from, c)).collect();
+    let met = settle_past(&mut from, late);
+    if !(met && crate::solve::bounds_hold(&from) && orientations_hold(&from)) {
+        return None;
+    }
+    *sk = from;
+    Some(crate::solve::SolveResult { success: true, ..res })
+}
+
+/// How many unknowns the widest part of the drawing has that a bound reading a `least`'s number reads.
+fn widest(sk: &Sketch) -> usize {
+    let own: Vec<u32> = stated(sk).into_iter().filter_map(|id| named(sk, id)).map(|n| n.0).collect();
+    let sys = System::new(sk);
+    let (adj, _) = sys.structure();
+    let mut left: std::collections::BTreeSet<usize> = sk.constraints.iter()
+        .filter(|c| c.bound.is_some() && c.free.is_some_and(|f| own.contains(&f.param)))
+        .flat_map(|c| c.params(sk))
+        .filter_map(|p| usize::try_from(sys.col_of[p as usize]).ok()).collect();
+    let mut most = 0;
+    while let Some(at) = left.pop_first() {
+        let (_, cols) = part_of(&adj, sys.n_free, at);
+        cols.iter().for_each(|c| { left.remove(c); });
+        most = most.max(cols.len());
+    }
+    most
+}
+
+/// The declared unknowns of the drawing its rows can do without, in the order they are declared:
+/// each, held with those before it, leaves as many rows an unknown of their own.  None a `least`
+/// is of.
+fn spare(sk: &Sketch) -> Vec<u32> {
+    let sys = System::new(sk);
+    let (mut adj, _) = sys.structure();
+    let rank = |adj: &[Vec<usize>]| {
+        crate::graph::hopcroft_karp(adj, sys.n_free).0.iter().filter(|&&c| c >= 0).count()
+    };
+    let all = rank(&adj);
+    let own: Vec<u32> = stated(sk).into_iter().filter_map(|id| named(sk, id)).map(|n| n.0).collect();
+    let mut free: Vec<u32> = sk.free_vars.values().copied().filter(|p| !own.contains(p)).collect();
+    free.sort_unstable();
+    free.dedup();
+    free.retain(|&p| {
+        let Ok(at) = usize::try_from(sys.col_of[p as usize]) else { return false };
+        let less: Vec<Vec<usize>> = adj.iter()
+            .map(|r| r.iter().copied().filter(|&c| c != at).collect()).collect();
+        let spared = rank(&less) == all;
+        if spared {
+            adj = less;
+        }
+        spared
+    });
+    free
 }
 
 /// **A drawing that is followed keeps the least of a whole motion**: one whose bounds are read along

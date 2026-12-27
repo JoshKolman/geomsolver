@@ -492,6 +492,7 @@ impl System {
         // until then (#74)
         let least = opts.document() && crate::least::lowers(sk)
             && !crate::least::kept(sk);
+        let drawn = if least { sk.get_x() } else { Vec::new() };
         if least && !sk.leasts.is_empty() {
             sk.leasts.clear();
             *self = System::new(sk);
@@ -567,7 +568,12 @@ impl System {
                 }
             }
         }
-        if least && res.success {
+        // where the rows alone lead to no start for it, the numbers they leave free are held first
+        let held = (least && !res.success).then(|| crate::least::from_hints(sk, &drawn, opts));
+        if let Some(met) = held.flatten() {
+            res = met;
+            *self = System::new(sk);
+        } else if least && res.success {
             if !crate::least::settle(sk) {
                 res.success = false;
                 res.status = NOT_LEAST;

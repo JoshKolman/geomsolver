@@ -533,6 +533,18 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   them** (`least::keep`) and does not lower `L` again at each station; a number a march holds is not
   lowered at all.  One that falls by less than a bound's tolerance in `CREEPS` steps is left there and
   said to fall still (`Verdict::Slow`), never called least, and takes only what its places hold.
+  **Where the other rows lead to no start, the numbers they leave free are held first** (#904 A2,
+  `least::from_hints`): an unknown no row holds may be carried off its hint while they are solved, to
+  where a bound breaks and no steer mends it.  A drawing with a `least` whose first solve fails is
+  tried once more, each declared unknown its rows can do without (`spare`, by matching) held at its
+  hint; they are let go, and `L` is lowered from there.  A bound the hints break stops no step until
+  it holds, and is a bound like any other from then; kept only where every bound holds at the end, and
+  never tried where the first solve succeeds, nor where the part of the drawing its bounds read has
+  more than `DENSE_BACK` unknowns (`widest`), which each step would read densely.
+  **A step's rows are met whatever the size of what they state** (`back`): the sparse step squares
+  them, so a stated hundredth of a millimetre in a drawing of hundreds is closed on by a part at a
+  time and is not met; a step's solve that fails is made again by the orthogonal step, up to
+  `DENSE_BACK` unknowns.
   The verdicts are `least::Verdict`, said by `report::least_text`; W125 where nothing moves `L`.
   `tests/least.rs` is the gate.
 - A **bound** (Solvent §9.6, 0.60, #109) *chooses the root*: `distance(>= d)`, `distance(<= d)`,

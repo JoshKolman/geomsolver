@@ -361,3 +361,40 @@ fn at_no_offset_the_pinions_two_flanks_tie() {
     let (shift,least) = balanced(&fixtures::gear::read(&text),"24/48 E0",["pinion_inner","pinion_outer"]);
     assert!((shift+1.195399).abs() < 1e-4 && (least-0.423065).abs() < 1e-5,"{shift}° {least}");
 }
+
+/// **The greatest least margin, asked for as that, finds each offset's own tie** (#904 A2): `loss`,
+/// how far the flank nearest undercut falls short of rolling without sliding, is the least that all
+/// four flanks keep, and no line says which two tie.  At the document's offset it comes to the tie the
+/// document states, the pinion's inner flank and the gear's outer; at none, to the pinion's own two.
+/// The shift, held by no row, is hinted 10° in both, where at no offset the pinion's outer flank is
+/// undercut.
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, about 26 s: the pair lowered to its least at two offsets")]
+fn the_greatest_least_margin_finds_the_tie_at_either_offset() {
+    let flank = |name: &str,by: &str,of: &str,margin: &str|
+        format!("pair.margins.{name} regular({margin}, by: pair.margins.{by}) pair.margins.{of}");
+    let asked = [("pinion_inner","pinion_cut","pinion"),("pinion_outer","pinion_cut","pinion"),
+        ("gear_outer","gear_outer_cut","gear"),("gear_inner","gear_inner_cut","gear")]
+        .map(|(n,by,of)| flank(n,by,of,">= 1 - loss")).join("\n");
+    let [inner,outer] = [("pinion_inner","pinion_cut","pinion"),("gear_outer","gear_outer_cut","gear")]
+        .map(|(n,by,of)| flank(n,by,of,"pair.least"));
+    for (offset,shift,least,tied) in [(25.,SHIFT,LEAST,["pinion_inner","gear_outer"]),
+        (0.,-1.195399,0.423065,["pinion_inner","pinion_outer"])] {
+        let text = fixtures::gear::configure(&fixtures::gear::source(),&[("offset",offset)]);
+        assert!(text.contains(&inner) && text.contains(&outer),"the document ties two flanks");
+        let text = text.replace(&inner,&format!("param loss: Scalar hint(0.5)\nleast loss\n{asked}"))
+            .replace(&outer,"").replace("least: hint(0.5)","least: 0");
+        let mut e = fixtures::gear::unsolved(&text);
+        let r = gcs_core::solve::solve(&mut e.sketch,fixtures::accurate());
+        assert!(r.success,"E{offset}: {}: {:?}",r.message,e.sketch.leasts);
+        let (found,margin) = (unknown(&e,"pair.pressure_shift"),1.-unknown(&e,"loss"));
+        let read = margins(&e);
+        eprintln!("E{offset}: the shift {found:.6}°, the greatest least margin {margin:.6}: {read:?}");
+        assert!((found-shift).abs() < 1e-4 && (margin-least).abs() < 1e-5,"E{offset}: {found}° {margin}");
+        assert_eq!(read.len(),4,"E{offset}: every flank is read");
+        for (name,m) in &read {
+            let ties = tied.contains(&name.as_str());
+            assert!(if ties { (m-margin).abs() < 1e-8 } else { *m > margin },"E{offset}: {name} reads {m}");
+        }
+    }
+}
