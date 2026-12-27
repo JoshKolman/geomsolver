@@ -25,7 +25,7 @@ component Throttle(c: point, ref: line, phi: Angle) {
     tip := point hint((c.x + lev * sin(phi), c.y + lev * cos(phi)))
     lever := line(c, tip)
     c distance(lev) tip
-    ref angle(phi, sense: cw) lever
+    ref angle(-phi) lever
     knob := circle(center: tip) hint(r: 2.5mm)
     radius(2.5) knob
     hub := circle(center: c) hint(r: hubr)

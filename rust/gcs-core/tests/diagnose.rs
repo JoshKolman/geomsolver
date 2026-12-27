@@ -605,11 +605,11 @@ fn what_is_met_only_at_infinity_is_a_conflict() {
 #[test]
 fn a_rope_that_hangs_nowhere_is_named() {
     let src = include_str!("../../examples/sag.sv");
-    let (status, mut said) = blamed(src, "a distance(100mm, along: right) b", "a distance(50mm, along: right) b");
+    let (status, mut said) = blamed(src, "a distance(100mm, along: u) b", "a distance(50mm, along: u) b");
     said.sort();
     assert_eq!(status, State::Conflict);
-    assert_eq!(said, ["a distance(30mm, along: down) low", "a distance(50mm, along: right) b",
-                      "a distance(50mm, along: right) low", "a horizontal b", "low coincident rope"]);
+    assert_eq!(said, ["a distance(-30mm, along: v) low", "a distance(50mm, along: u) b",
+                      "a distance(50mm, along: u) low", "a horizontal b", "low coincident rope"]);
 }
 
 /// **An energy with no least is what conflicts, and is said to have none** (#1763): one that only rises

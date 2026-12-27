@@ -26,8 +26,8 @@ use std
 component Front(c: point, a: Length, b: Length, d: Length, u: Angle) {
   p := point
   initially {
-    c distance(a * cos(u), along: right) p
-    c distance(b * sin(u), along: up) p
+    c distance(a * cos(u), along: u) p
+    c distance(b * sin(u), along: v) p
   }
   k := point
   nl := line(p, k)

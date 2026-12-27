@@ -57,7 +57,7 @@ use std.shapes
 in std.front {
 private mid := point hint((0, -6))
 std.origin vertical mid
-std.origin distance(6mm, along: down) mid
+std.origin distance(-6mm, along: v) mid
 private outline := std.shapes.CenteredRectangle(mid, w: 40mm, h: 12mm)
 }
 block := solid(std.solids.Prism(outline.loop, from: -20mm, to: 20mm))

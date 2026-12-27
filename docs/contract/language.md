@@ -43,8 +43,8 @@ module names its own bare.
 `component_id` is program-wide identity (keys `CurveDef`s). `Walk::used_params` qualifies module
 numbers (`module_params` keeps the module's own); groups register under their path.
 
-**Relation words (§9.9, #94):** `a horizontal b := a level(up) b`, `flat(d) l := …`, `a above(d)
-b := b distance(d, along: up) a` at a file's top level (`syntax::WordDef`, `Program::words`,
+**Relation words (§9.9, #94):** `a horizontal b := a level(v) b`, `flat(d) l := …`, `a above(d)
+b := b distance(d, along: v) a` at a file's top level (`syntax::WordDef`, `Program::words`,
 parsed by `parser/definitions.rs`: `word_definition_ahead`, `defined_prefix_ahead` before a call,
 `word_args` keeping labelled texts). The flattener applies a use (`flatten/words.rs`,
 `Walk::apply_word`, over `flatten/apply.rs`, #103): params by label (E004/E040) — but a word of
@@ -90,7 +90,7 @@ no `Constraint` holds one** (#108), so a row met without its source — a grafte
 `constraints::builtin_word` — names twice E001) is asked of
 every definition (`program/words.rs`) and blocks its expansion. A body is one relation or several
 with their declarations (#103); none is defined in a body. `horizontal`/`vertical` between points
-live in `rust/lib/std/place.sv`; the printer writes `level(up)` (`print::ordinate_text`).
+live in `rust/lib/std/place.sv`; the printer writes `level(v)` (`print::ordinate_text`).
 `tests/relation_words.rs` is the gate. E071 is a component defined twice in one file, the document's
 own included (a value twice is E001). `std.front` needs the document's own `use std` — a
 definition's body, its file's ([0.167]). A drawn callout drops a module path
@@ -1170,7 +1170,7 @@ before ports 0.9 s to 0.4 s.
   thing is made of; the `hint(…)` is where the solve begins.**  §4.3's rule is lexical: *a number
   inside a `hint(…)` is a seed, and every other number is not*.  The four retired spellings (`at (0,
   0)`, `hint at (0, 0)`, a scalar in a constructor arg, and `hint at REF [bearing (…)]`) do **not**
-  parse, and each errors saying where the number belongs.
+  parse, and no message names them ([0.395], #76).
   **A place is two keys of the same clause** (issue #47, item 2): `point b hint(at: orbit, bearing:
   u + f.angle)`, `point p hint(at: pin)`. `hint_body` reads `at:` as a reference (`Hint::place`),
   and the declaration's trailer loop is the one table that takes it, into `Decl::seed_at` (an
@@ -1436,7 +1436,7 @@ before ports 0.9 s to 0.4 s.
 - **`port` is retired** (issue #47, item 1).  Everything an instance makes is reached by its dotted
   name (`five.s[0].p1`).  The **computed point** is `p := point(x: xexpr, y: yexpr)`
   (`Decl::computed`), refused on the sheet by the flattener and compiled to two tapes when traced.
-  The parser keeps the word in `OPENERS` only to refuse it.  Aliasing is untouched: it is argument
+  `port` and `ellipse` are names like any other ([0.395], #76).  Aliasing is untouched: it is argument
   passing (`bind_instance`).
 - **A class stands on a relation and on an instance, and `display: none` hides** (Solvent §13.2).
   `Relation::class` is parsed in both trailing-clause loops (a chain's and a lone relation's, before

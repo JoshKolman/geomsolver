@@ -556,10 +556,14 @@ fn in_plane_angle(sk: &Sketch, c: &Constraint) -> Option<Constraint> {
     }
     let run = |[p, q]: [usize; 2]| sub(sk.world_point(q), sk.world_point(p));
     let turn = dot(cross(run(ends[0]), run(ends[1])), sk.basis(plane).normal());
-    let sense = if turn < 0.0 { CArg::Str("cw".into()) } else { CKind::Angle.default_arg(3) };
+    let theta = match theta {
+        _ if turn >= 0.0 => theta.clone(),
+        CArg::Expr(e) => CArg::Expr(crate::expr::Expr { text: crate::syntax::negated(&e.text), value: -e.value, ..e.clone() }),
+        n => CArg::Num(-n.num()),
+    };
     Some(Constraint {
         kind: CKind::Angle,
-        args: vec![CArg::Ent(*a), CArg::Ent(*b), theta.clone(), sense],
+        args: vec![CArg::Ent(*a), CArg::Ent(*b), theta],
         ..c.clone()
     })
 }

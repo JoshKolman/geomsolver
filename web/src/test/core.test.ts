@@ -2035,14 +2035,14 @@ test('two points can be levelled without a line between them', () => {
   drawnInFront(sk, a, b, c);
   a.x.fixed = true;
   a.y.fixed = true;
-  // level along the view's `up`, `a level(up) b`, and along its `right`, `a level(right) c`; the
+  // level along the view's `v`, `a level(v) b`, and along its `u`, `a level(u) c`; the
   // core reads the axis off the view the two are drawn in
-  sk.add(new C.Level(a, b, null, 'up'), new C.Level(a, c, null, 'right'));
+  sk.add(new C.Level(a, b, null, 'v'), new C.Level(a, c, null, 'u'));
   assert.ok(solve(sk).success);
   assert.ok(Math.abs(b.y.value - a.y.value) < 1e-9);
   assert.ok(Math.abs(c.x.value - a.x.value) < 1e-9);
   // and it is the same statement either way round, so a duplicate is caught
-  assert.ok(C.sameConstraint(new C.Level(a, b, null, 'up'), new C.Level(b, a, null, 'up')));
+  assert.ok(C.sameConstraint(new C.Level(a, b, null, 'v'), new C.Level(b, a, null, 'v')));
   sk.dispose();
 });
 

@@ -18,8 +18,8 @@ component Chain(c: Length, v: Length, s: Length) {
   p := point
   q := point
   tl := line(p, q)
-  p distance(c, along: right) q              // the pull at p: its run...
-  p distance(v + s, along: up) q             // ...and its rise, the weight below added
+  p distance(c, along: u) q                  // the pull at p: its run...
+  p distance(v + s, along: v) q              // ...and its rise, the weight below added
   rate(p over s) parallel tl                 // the chain runs along the pull
   rate(p over s) distance(1, along: tl)      // at unit speed: s is arc length
 }

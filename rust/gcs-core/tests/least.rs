@@ -547,7 +547,7 @@ fn a_radius_passed_through_nothing_is_no_negative_one() {
         p := fix((10, 0)) point
         far := fix((15, 5)) point
         c := point hint((5, 0))
-        c distance(0, along: up) o
+        c distance(0, along: v) o
         k := circle(center: c) hint(r: 5)
         p coincident k
         c distance(L) far"));
@@ -855,7 +855,7 @@ fn the_least_a_whole_turn_lets_a_guard_stand() {
         mid midpoint rod
         guard := point hint(y: 60)
         fix(x == 0) guard
-        o distance(L, along: up) guard"))));
+        o distance(L, along: v) guard"))));
     assert!((of(&sk, "L") - 15.5).abs() < 1e-6, "{}", of(&sk, "L"));
     assert_eq!((d.dof, &d.leasts[0].verdict), (0, &Verdict::Least));
     assert_eq!(d.leasts[0].held_by.len(), 1);

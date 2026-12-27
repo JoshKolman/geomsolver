@@ -540,8 +540,8 @@ in std.front {
   m := point hint((50, -30))
   fix((0, 0)) a
   fix((100, 0)) b
-  a distance(50, along: right) m
-  a distance(30, along: down) m
+  a distance(50, along: u) m
+  a distance(-30, along: v) m
   rope := curve(a, b)
   m coincident rope
 }
@@ -594,7 +594,7 @@ fn a_dragged_end_keeps_the_sag_point() {
 #[test]
 fn a_held_deck_the_rope_touches_sets_its_length() {
     let src = SAG.replace("  m := point hint((50, -30))\n", "").replace(
-        "  a distance(50, along: right) m\n  a distance(30, along: down) m\n",
+        "  a distance(50, along: u) m\n  a distance(-30, along: v) m\n",
         "  f0 := point\n  f1 := point\n  fix((20, -30)) f0\n  fix((90, -30)) f1\n  deck := line(f0, f1)\n",
     ).replace("  m coincident rope\n", "  rope tangent deck\n");
     let mut e = solved(&src);

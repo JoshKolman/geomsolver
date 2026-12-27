@@ -1247,7 +1247,7 @@ fn trace_ordinate(
             let p = ent(0).filter(|e| e.kind == EntKind::Point).ok_or_else(in_space)?;
             TraceOrdinate::Coordinate(p.i(), usize::from(word == Some(Toward::PlaneV)))
         }
-        // between two points `u` and `v` are the view's, as `right` and `up` are
+        // between two points `u` and `v` are the view's
         (None, Some(t), _) if t.in_view() == Some(Toward::PageU) => {
             TraceOrdinate::Form(OrdinateForm::PageU)
         }

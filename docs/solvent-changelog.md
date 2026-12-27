@@ -16,6 +16,18 @@ changes.
 is ([0.380]), and so is a length for the roll a flank is touched at (`hint(t1: 3mm)`). A plain number
 is what it was.
 
+**[0.395] Which way along is the number's sign** (#76). `along: right`, `left`, `up` and `down`,
+the same four words in `level(…)`, and `sense:` beside an angle's number said a sign a second time:
+`distance(-5, along: left)` ran right, and `angle(-30deg, sense: cw)` turned counter-clockwise. They
+are E040, each naming the statement to write. `distance(d, along: right)` is `distance(d, along: u)`,
+`left` is `distance(-d, along: u)`, `up` and `down` the same along `v`; `level(up)` is `level(v)` and
+`level(right)` is `level(u)`; `angle(30deg, sense: cw)` is `angle(-30deg)`, about an axis too. The
+words are free: `up := axis` may stand in `along: up` and `level(up)`. `side:` of a line stays, a
+distance from one being a magnitude, and so does `sense:` where no number has a sign:
+`arc(sense: cw)`, `perpendicular(sense: cw)`, `l1 angle(l3, l4, sense: cw) l2`.
+`port` and `ellipse` are names as any other, and the seed spellings of 0.6 (`hint at (0, 0)`,
+`at (0, 0)`) are refused as any clause the language has not.
+
 **[0.393] What the JSON of a sketch read and never wrote is refused** (#76). Three forms from before
 the ones in use, each refused by name with what is written now:
 

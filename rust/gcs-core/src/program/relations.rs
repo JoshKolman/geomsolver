@@ -45,7 +45,7 @@ pub(crate) fn settle(
         _ => None,
     });
     if let Some(v) = along.filter(|v| !matches!(v, Arg::Ref(_) | Arg::Word(_))) {
-        let m = no_direction(&crate::syntax::sel_text(v));
+        let m = no_direction(&crate::syntax::sel_text(v), Some(w));
         return Err((w.key_span("along").unwrap_or(w.word.span), m));
     }
     let kinds: Vec<Option<EntKind>> = w.ops.iter().map(kind_of).collect();
@@ -1283,7 +1283,7 @@ fn arguments(
                     Arg::Ref(r) => crate::syntax::ref_text(r),
                     other => crate::syntax::sel_text(other),
                 };
-                let message = no_direction(&what);
+                let message = no_direction(&what, r.written);
                 // a retired word is said at the key, as every word the slot will not take is
                 // (#268); `level(x)` has none, and is said at the word
                 let at = match crate::constraints::retired_word(&what) {
@@ -1447,21 +1447,28 @@ fn refused_value(
     // negative is refused below, whatever it was arrived at: a component handed `v: -hw` is
     // caught at the call rather than quietly placed on the other side.  Where the sign is
     // *arithmetic* — the run and the rise, measured from the first point to the second, and the
-    // directed angle — the word (`along: left`, `sense: cw`) is the spelling a drawing should
-    // use, and the minus stays legal, because there a component computes it: `dy` is a
-    // coordinate and `alphaL` is a bank leaning the other way, and by the time a statement is
-    // settled the flattener has folded both into a number that no longer says how it was
-    // written.
+    // directed angle — the number is signed and no word says it again (#76), because there a
+    // component computes it: `dy` is a coordinate and `alphaL` is a bank leaning the other way.
+    // two directions in space turn neither way: the cosine their angle is read by is even, and a
+    // sign would go nowhere (#76)
+    if ckind == CKind::Angle3 && written_number(&args[2], sk).unwrap_or(args[2].num()) < 0.0 {
+        let at = r.args.get(2).and_then(|a| a.as_ref()).and_then(arg_span)
+            .filter(|s| s.lo < s.hi).unwrap_or(st.span);
+        cx.diags.push(Diag::within(Code::E040, at, st.id, "the angle between two directions in space \
+            is unsigned, and cannot be negative: with an axis to read the turn about it has a \
+            sign, `angle(-30deg, about: a)`".to_string()));
+        return true;
+    }
     if ckind.magnitude() {
         if let Some(i) = spec.iter().position(|(_, k)| *k == SpecKind::Length) {
             let v = written_number(&args[i], sk).unwrap_or(args[i].num());
             if v < 0.0 {
                 // where the type has a side to name, the minus was *saying* which side, and the
-                // word is where that belongs now (issue #48, item 4) — so the message names it
+                // word is where that belongs (issue #48, item 4) — so the message names it
                 // rather than leaving a reader to guess what a positive would have meant
                 let fix = match ckind.side_words() {
                     // the word that means what the minus meant — the one the table gives −1 — and
-                    // the key it is written under, which is `side` of a line and `along` the page
+                    // the key it is written under
                     Some((slot, table)) => format!(
                         ", and which way is a word: write `{}({}, {}: {})`",
                         ckind.operator().map(|(w, _)| w).unwrap_or("distance"),
@@ -2111,13 +2118,24 @@ pub(crate) fn written_zero(text: &str, units: crate::units::Units) -> bool {
             .is_some_and(|v| v == 0.0)
 }
 
-/// What `along:` is, refusing what it is not.
-fn no_direction(what: &str) -> String {
-    // a retired word is said as what it became: `x` is the view's `u`, `y` its `v` (#268)
-    if let Some(now) = crate::constraints::retired_word(what) {
+/// What `along:` is, refusing what it is not, `w` the statement it was written in.
+fn no_direction(what: &str, w: Option<&crate::syntax::Written>) -> String {
+    // a retired word is said as what it became: `x` is the view's `u` (#268), `left` that with
+    // the number's sign turned (#76)
+    if let Some((now, turned)) = crate::constraints::retired_word(what) {
+        let number = w.and_then(|w| w.dim()).map(|(t, _)| match turned {
+            true => crate::syntax::negated(t),
+            false => t.trim().to_string(),
+        });
+        let write = match (w.map(|w| w.word.text.as_str()), number) {
+            (Some("level"), _) => format!("`level({now})`"),
+            (Some(word), Some(n)) => format!("`{word}({n}, along: {now})`"),
+            _ if turned => format!("`{now}`, the number's sign turned"),
+            _ => format!("`{now}`"),
+        };
         return format!(
             "`{what}` is no longer a direction word: a view's own directions are `u` and `v`, as \
-             a plane's are, and `right`, `left`, `up` and `down` say the sign — write `{now}`"
+             a plane's are, and which way along one is the number's sign — write {write}"
         );
     }
     let words = crate::syntax::one_of(&crate::constraints::ALONG_WORDS);

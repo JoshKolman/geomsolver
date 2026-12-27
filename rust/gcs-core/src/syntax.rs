@@ -193,8 +193,8 @@ pub enum AlongBy {
     Chart(u8),
 }
 
-/// **A relation word defined in the language** (§9.9): `a horizontal b := a level(up) b`, `flat
-/// l := l perpendicular t`, `a above(d) b := b distance(d, along: up) a`.  Written at the top of
+/// **A relation word defined in the language** (§9.9): `a horizontal b := a level(v) b`, `flat
+/// l := l perpendicular t`, `a above(d) b := b distance(d, along: v) a`.  Written at the top of
 /// a file, as a component is; a statement writing the word is the body with the operands and the
 /// parameters put in, expanded by the flattener where the statement stands
 /// (`flatten::words`).
@@ -2107,7 +2107,7 @@ pub struct Ref {
 
 impl Ref {
     /// The direction word this reference is, where it is a bare one of `constraints::ALONG` —
-    /// `level(up)`'s `up`, which names a direction and no entity.
+    /// `level(v)`'s `v`, which names a direction and no entity.
     pub fn direction_word(&self) -> Option<&str> {
         let w = self.root.text.as_str();
         (self.path.is_empty() && crate::constraints::Toward::of(w).is_some()).then_some(w)

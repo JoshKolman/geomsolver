@@ -964,10 +964,6 @@ impl Constraint {
     /// type states its own number and reads it straight.
     pub fn signed_gap(&self, sk: &Sketch) -> f64 {
         let d = self.dimensions().first().map_or(0.0, |&(i, _, _)| self.args[i].num());
-        // an ordinate is signed already, its word turning it: there is no line to read a side off
-        if self.kind == CKind::Ordinate {
-            return self.side().unwrap_or(1.0) * d;
-        }
         // a side with no number to sign — which way a direction runs (#535) — signs nothing
         if self.kind.side_slot().is_none() || self.dimensions().is_empty() {
             return d;
@@ -1006,8 +1002,8 @@ impl Constraint {
             || self.rate_source().is_some_and(|s| !s.planar())
     }
 
-    /// Which way an angle turns: `sense: cw` is the minus a drawing no longer writes (§9.4), and
-    /// an angle with no sense written turns the way the language counts, counter-clockwise.
+    /// Which way a quarter turn or the second pair of an equal angle goes: `sense: cw` is −1, and
+    /// with no sense written it turns the way the language counts, counter-clockwise (§9.4).
     pub fn sense(&self) -> f64 {
         self.side().unwrap_or(1.0)
     }

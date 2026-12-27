@@ -679,14 +679,14 @@ fn a_statement_may_stand_above_what_it_reads() {
         // a traced component, its body's points below the line over them
         format!("unit mm\nuse std\n{pin}component Pin(o: point, th: Angle) {{\n  \
                  p := point hint((30, 0))\n  s := line(p, o)\n  \
-                 o distance(30mm * cos(th), along: right) p\n  \
-                 o distance(30mm * sin(th), along: up) p\n}}\n\
+                 o distance(30mm * cos(th), along: u) p\n  \
+                 o distance(30mm * sin(th), along: v) p\n}}\n\
                  k := trace(Pin(o, th: 0deg).p over th in (0deg, 90deg))\n"),
         // and one with a rate and where it starts
         format!("unit mm\nuse std\n{pin}component Drag(o: point, a: Length, u: Scalar) {{\n  \
                  p := point hint((0, 30))\n  q := point\n  string := line(p, q)\n  \
-                 length(a) string\n  q level(up) o\n  o distance(a * u, along: right) q\n  \
-                 rate(p over u) parallel string\n  initially {{ p level(right) o }}\n}}\n\
+                 length(a) string\n  q level(v) o\n  o distance(a * u, along: u) q\n  \
+                 rate(p over u) parallel string\n  initially {{ p level(u) o }}\n}}\n\
                  both_ways := trace(Drag(o, a: 30mm, u: 0).p over u in (-3, 3))\n"),
         // a line over the end another line mints, over a third's
         "use std\nin std.front {\nl := line(hint((0, 0)), hint((3, 0)))\n\

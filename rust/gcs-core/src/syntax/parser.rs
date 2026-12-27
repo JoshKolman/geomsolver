@@ -340,7 +340,7 @@ fn parse_at(src: &str, base: usize, first_id: u32, limits: ParseLimits) -> (Prog
             }
             continue;
         }
-        // `a horizontal b := a level(up) b` — a relation word, defined at the top of a file as
+        // `a horizontal b := a level(v) b` — a relation word, defined at the top of a file as
         // a component is (§9.9)
         if let Some(fixity) = st.word_definition_ahead() {
             if !st.take_statement(st.here()) {

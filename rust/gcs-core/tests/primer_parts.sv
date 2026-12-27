@@ -245,7 +245,7 @@ in std.front {
   fix((0, 0)) centres.p1
   fix((80, 0)) centres.p2
 }
-//// a distance(in: (1, 9), along: up) p
+//// a distance(in: (1, 9), along: v) p
 //// each
 use std
 P := plane
