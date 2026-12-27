@@ -421,12 +421,14 @@ fn write_value(
     // a claim and a bound compile to no rows, so an unknown read here would sit in no equation
     // at all — a degree of freedom minted by a statement that promised to add nothing.  A bound
     // may read one the drawing's rows bind already (a cone's half, its side chosen, §9.6): it
-    // reads it as solved, and mints nothing — `evaluate` asks the bounds last for that
+    // reads it as solved, and mints nothing — `evaluate` asks the bounds last for that — and so
+    // may a claim of a curve's points, which is a bound asked (#1669)
     let con = &sk.constraints[ci];
     let reader = !con.states_rows();
     if reader {
         let read = sk.free_vars.contains_key(&name) && bound.contains_key(&name);
-        if con.claim || !read {
+        let claim = con.claim && con.ranged.is_none();
+        if claim || !read {
             let what = if con.claim { "a claim" } else { "a bound" };
             return Err(ExprError::new(
                 Fault::ClaimFree,

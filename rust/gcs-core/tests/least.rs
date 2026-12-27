@@ -907,3 +907,86 @@ fn a_least_misplaced_says_what_to_write() {
     let m = m.join("; ");
     assert!(m.contains("a declared number") && m.contains("`least L`"), "{m}");
 }
+
+/// Two points whose distances read `s`, which nothing holds, drawn far out.
+const CARRIED: &str = "\
+  o := point hint((0, 0))
+  fix((0, 0)) o
+  p := point hint((95, 30))
+  q := point hint((-95, -30))
+  o distance(s) p
+  o distance(<= 20mm) p
+  o distance(s + 1mm) q
+  o distance(<= 21mm) q
+  q distance(>= 4) p
+  o distance(>= 5) p
+  p distance(<= L) q";
+
+/// **Numbers the rows leave free are held at their hints where the rows alone lead to no start**
+/// (#904 A2): `s` is read by both distances and held by neither, so the points, drawn far out, carry
+/// it from its hint of 10 mm to where the bounds on them break.  Held first, the rows bring the points
+/// in, and `L` is lowered from there to the 4 mm the two may come within.
+#[test]
+fn a_number_carried_off_its_hint_is_held_and_l_lowered_from_there() {
+    let (sk, _) = solved(&doc("param s: Length hint(10mm)", CARRIED));
+    assert!((of(&sk, "L") - 4.0).abs() < 1e-6, "{}", of(&sk, "L"));
+    assert!((5.0 - 1e-6..=20.0).contains(&of(&sk, "s")), "{}", of(&sk, "s"));
+}
+
+/// **A step meets a row whatever the size of what it states** (#904 A2): a chain of seventy links, one
+/// in six of them 0.0125 mm long, in a drawing a metre across.  The sparse step, which squares its
+/// rows, closes on those by a part at a time, and no step of the lowering was met.
+#[test]
+fn a_stated_hundredth_of_a_millimetre_stops_no_step() {
+    let mut body = String::from("\
+  o := point hint((0, 0))
+  fix((0, 0)) o
+  a := point hint((90, 40))
+  o distance(100) a
+  o distance(<= L, along: u) a
+  o distance(>= 20, along: u) a
+  far := point hint((1000, 0))
+  o distance(1000) far
+  o distance(0, along: v) far
+");
+    let mut last = String::from("a");
+    for i in 0..70 {
+        let long = if i % 6 == 3 { 0.0125 } else { 3.0 };
+        body += &format!("  p{i} := point hint(({}, 40))\n  {last} distance({long}) p{i}\n  \
+                          {last} distance({}, along: v) p{i}\n", 90 + 3 * i, 0.6 * long);
+        last = format!("p{i}");
+    }
+    let (sk, _) = solved(&doc("", &body));
+    assert!((of(&sk, "L") - 20.0).abs() < 1e-6, "{}", of(&sk, "L"));
+}
+
+/// `n` points drawn 400 mm out whose distances from one middle all read `s`, hinted 10 mm.
+fn a_ring_far_out(n: usize) -> Sketch {
+    let mut body = String::from("\
+  o := point hint((0, 0))
+  fix((0, 0)) o
+");
+    for i in 0..n {
+        let turn = std::f64::consts::TAU * i as f64 / n as f64 + 0.3;
+        body += &format!("  p{i} := point hint(({:.3}, {:.3}))\n  o distance(s + {:.2}mm) p{i}\n",
+                         400.0 * turn.cos(), 400.0 * turn.sin(), 0.01 * i as f64);
+    }
+    body += "  l0 := line(o, p0)\n  length(<= 20mm) l0\n  p1 distance(>= 4) p0\n  \
+             o distance(>= 5) p0\n  p0 distance(<= L) p1";
+    drawn(&doc("param s: Length hint(10mm)", &body).replace("L: Length hint(30)", "L: Length hint(5)"))
+}
+
+/// **A drawing too wide to be tried again answers as before** (#904 A2, `DENSE_BACK`): forty points
+/// are brought in from their hints and `L` lowered; three hundred and twenty, more unknowns than a
+/// step may read densely, end where the first solve does, the bound broken and no least found.
+#[test]
+fn a_part_too_wide_is_not_held_at_its_hints() {
+    let mut sk = a_ring_far_out(40);
+    let r = solve(&mut sk, SolveOpts::default());
+    assert!(r.success, "{}", r.message);
+    assert!((of(&sk, "L") - 4.0).abs() < 1e-6, "{}", of(&sk, "L"));
+    let mut sk = a_ring_far_out(320);
+    let r = solve(&mut sk, SolveOpts::default());
+    assert!(!r.success, "{:?}", sk.leasts);
+    assert_eq!(r.status, gcs_core::solve::BOUND_BROKEN);
+}
