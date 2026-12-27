@@ -450,15 +450,20 @@ distance to the apex, and behind it and beside it the distance to the face's own
 ## A point is read against a face by one drawing of its boundary
 
 **Gate:** `brep::a_point_is_placed_right_beside_an_edge_that_bends_both_ways`,
-`brep::a_small_ball_beside_a_slant_cut_bars_edge_is_combined_right`.
+`brep::a_small_ball_beside_a_slant_cut_bars_edge_is_combined_right`,
+`waves::a_tool_beside_a_wavy_wall_is_cut_as_the_wall_stands`.
 
 **A point is read against a face by one drawing of its boundary** (`query::Outline`): each edge cut
-in chords until every chord's middle and its quarter lie within a bar of the edge in space, carrying
-its `sag`, how far a chord strays there at most. The middle alone says nothing of a chord across a
+in chords until every chord's middle, its quarter and every mark of the edge's curve it spans
+(`Curve::marks`, [geometry.md](geometry.md)) lie within a bar of the edge in space, carrying
+its `sag`, how far a chord strays there at most. (At a mark, within the edge's own distance off the
+face where that is more: no chord on the face comes nearer.) The middle alone says nothing of a chord across a
 stretch that bends one way and then the other, its middle on the edge wherever the rest of it
 stands: a bar sawn aslant had its wall drawn 0.03 of its radius off the cut, and a point between the
 two was read out of the solid it was in, so a small ball there was combined with the bar as if it
-stood on the other side of its wall, a wrong solid and nothing said (#699 E). Its winding says
+stood on the other side of its wall, a wrong solid and nothing said (#699 E). Nor do both say anything of
+a curve that comes round with the halving: a rim of sixteen waves was drawn as the line its every
+sixteenth stands on, and a tool in the open beside a wave came back as material (#993). Its winding says
 inside only for a point clear of every edge by more than the sag; nearer, the side of the nearest
 edge says (`Located::face_place`, and `boolean`'s `reading`: a piece's inner points, a hole's host).
 
@@ -2311,3 +2316,29 @@ stretches under the same carry (a blend's sections stand in space; its frame pla
 face of a round's piece lying on the drafted side it rolls on, a copy of that side's surface —
 where only two sheets of one screwed circle were known for one, and the two faces were traced
 against one another from no seed, their shared stretch left an edge with one use.
+
+## How far a point stands from a solid is proved to within a slack, whatever its walls
+
+**Gate:** `distances::a_twisted_bars_distance_is_its_nearest_points`,
+`distances::a_leaning_round_towers_distance_is_its_nearest_circles`,
+`distances::a_bored_wall_is_read_only_where_it_is_left`,
+`distances::a_point_is_read_the_same_whatever_was_read_before`.
+
+**How far a point stands from a solid is proved to within a slack, whatever its walls** (#243;
+`query::Distances`): a wall whose nearest point is no closed form (a blend, a family's wall) has
+several feet, and Newton finds one of them; on a bar turned three times and a half, one point in
+twenty near it was read at the wrong one. Its parameters are halved instead, the nearest tile first,
+and a tile is left out only by proof, in intervals: no point of it is nearer than one found; or the
+distance runs one way across it, and it holds no foot; or the squared distance is convex over it, and
+its own nearest point is walked to and read. Only a foot is read, the way to it square to the wall: a
+tile's nearest point on its rim is the tile's beside it or the edge's, and the wall's normal there
+would say the wrong side of a corner. A foot past the face's edges is not read, the way to it from
+any point the face has there crossing an edge nearer. Edges are sought the same way,
+lines and circles in closed form, so no point of the boundary is nearer than the one given by more
+than the slack. Points near each other start from what may hold the nearest point of any point of their
+cell of space (`Cell`), by the same bounds: what stands farther from the cell's middle than the
+boundary does, and the cell is across, is no nearer to any point in it. What is read does not depend on
+what was read before: the tiles kept, and a cell's, are the same whichever point asks for them. The slack is the one asked, or, where an edge stands farther off its faces by the
+B-rep's own measure, that (`slack()`). A surface or a curve not enclosed with a proof, a face without
+end, and an edge farther off its face than its tolerance says are refused by name when it is made; a
+point whose side of the solid no ray settles is read as nothing.
