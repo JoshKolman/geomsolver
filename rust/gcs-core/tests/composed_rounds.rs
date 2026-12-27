@@ -218,7 +218,7 @@ fn a_foot_hanging_over_a_round_is_refused_by_name() {
     let src = spilled(21.7).replace("round(r: 3mm)", "round(r: 3.75mm)");
     for (word, what) in [("chamfer(d: 2mm)", "chamfer"), ("round(r: 2mm)", "round")] {
         let e = solved(&src.replace("chamfer(d: 2mm)", word));
-        let why = gcs_core::solid::exact_solid(&e.sketch, ent(&e, "boss").i()).err().expect(word);
+        let why = e.sketch.exact_solid(ent(&e, "boss").i()).err().expect(word);
         for said in ["`foot` stands out over that, `near` hanging clear", &format!("so the {what} has nothing to end on")] {
             assert!(why.contains(said), "{word}: {why}");
         }
