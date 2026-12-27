@@ -118,7 +118,7 @@ pub fn patches(tube: &Tube,chart: Chart) -> Patches {
     match chart {
         Chart::Sheet(_) => Patches {chart,us:parts(u0,u1,4),vs:turned(tube,[v0,v1]),periodic},
         Chart::End(_) => Patches {chart,us:parts(u0,u1,4),vs:parts(v0,v1,4),periodic},
-        Chart::Collar | Chart::Band(..) => Patches {chart,us:vec![u0,u1],vs:vec![v0,v1],periodic},
+        Chart::Collar(_) | Chart::Band(..) => Patches {chart,us:vec![u0,u1],vs:vec![v0,v1],periodic},
     }
 }
 

@@ -237,6 +237,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A solid with an edge that is one point in space and a bent curve in its face's
   parameters is measured right: `props::volume`, and the area and moments,
   left that curve out.
+- A whole torus swept by two turns is built in more places: where two or more
+  instants touch one of its meridians whole, and where its boundary folds
+  through a swallowtail point beside one or inside the solid. Of 119 random
+  such sweeps 73 build, where 56 did; the rest are refused by name.
+- Two faces handed the same spline edge are sewn along it as given, however
+  short it is beside another edge.
 
 ## [0.44.0] - 2026-12-26
 

@@ -9,6 +9,10 @@
 //!   B-spline's poles there, its hull holding it; any other curve sampled) is a surface's pole, a
 //!   degenerate edge its one face uses once;
 //! - **a point onto a vertex** (`tolerant::Pool`): the pieces' vertices merged;
+//! - **an edge given twice**: two boundary edges on one and the same spline over one stretch
+//!   between the same vertices — a builder's own arc, the two faces it parts handed it — are one
+//!   edge, two only, before anything is cut: what the builder says is not asked of the geometry,
+//!   which beside a swallowtail's point cannot tell an arc 1e-4 long from the rim it leaves (#880);
 //! - **a vertex onto an edge** (`tolerant::on_stretch`): a boundary edge is cut at another's vertex
 //!   within `8 tol` of its curve inside its stretch and clear of its ends by as much
 //!   (`boolean::cut_with`), so a side holding in pieces what the other holds whole pairs one to one;
@@ -54,6 +58,7 @@ pub fn sewn(pieces: &[Brep],tol: f64) -> Result<Brep,KernelError> {
     if b.faces().is_empty() { return Err(KernelError::new(Kind::Open,"no faces to sew")) }
     poles(&mut b,tol);
     merge_vertices(&mut b,tol);
+    pair_shared(&mut b,tol);
     split_at_vertices(&mut b,tol,None,None);
     pair_edges(&mut b,tol,false,None)?;
     b.compacted();
@@ -221,6 +226,26 @@ fn split_at_vertices(b: &mut Editor,tol: Tol,across: Option<&dyn Fn(Uv) -> Optio
     }
     for at in cuts.values_mut() { at.sort_by(|x,y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1))); }
     b.cut_edges(&cuts);
+}
+
+/// Each two boundary edges, and two only, on one shared spline over one stretch between the same
+/// vertices made one (the module's rule of an edge given twice).
+fn pair_shared(b: &mut Editor,tol: Tol) {
+    let uses = b.uses().to_vec();
+    let free = free(b.as_brep(),&uses,None);
+    let mut given: BTreeMap<(usize,[u64;2],[VertexId;2]),Vec<usize>> = BTreeMap::new();
+    for (i,e) in b.edges().iter().enumerate().filter(|&(i,_)| free[i]) {
+        let EdgeCurve::Curve(Curve::BSpline(s)) = &e.curve else { continue };
+        given.entry((std::sync::Arc::as_ptr(s) as usize,e.t.map(f64::to_bits),e.v)).or_default().push(i);
+    }
+    // (in the edges' order, not their addresses')
+    let mut pairs: Vec<[usize;2]> = given.into_values().filter_map(|g| <[usize;2]>::try_from(g).ok()).collect();
+    pairs.sort_unstable();
+    for [i,j] in pairs {
+        let rank = |e: usize| (std::cmp::Reverse(b[uses[e][0].face].surface.inversion()),uses[e][0].face);
+        let (keep,drop) = if rank(j) < rank(i) { (j,i) } else { (i,j) };
+        joined(b,keep,drop,true,uses[drop][0],tol);
+    }
 }
 
 /// Each two boundary edges lying along one another made one (the module's rules).
