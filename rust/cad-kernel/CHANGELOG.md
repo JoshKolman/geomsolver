@@ -387,6 +387,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - An edge of one solid laid along a face of another states how far it stands
   off that face. Where that was more than the tolerance the solid was built
   and failed `Brep::check`.
+- `boolean::combined_written` refused is asked once more, to a quarter of the
+  tolerance, unless an operand is a loose one: two walls
+  from under one to a few micrometres apart, nearer than one step told apart and
+  farther than another, were refused as "a plane's pieces do not close". What
+  builds at the first asking is as it was; a refusal takes longer to say.
 
 ## [0.44.0] - 2026-12-26
 

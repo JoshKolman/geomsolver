@@ -650,16 +650,61 @@ pub fn combined_known(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,f
 /// but flush with a plane of the solid moved onto it first (`flush::flushed`), at the tolerance the
 /// Boolean is made to, so the two are one plane and leave no sliver. What reads the faces a body
 /// makes (a round's fill and cut) is built on them already, and is combined by `combined_known`.
+///
+/// **Refused, it is asked once more to a finer tolerance** (`FINER`, #1785): a gap of a few tolerances is
+/// one the reaches read as nothing in one step and as something in the next, and to a quarter of them
+/// it is a gap in every one. The numbers a drawing gives are exact, so it means the finer reading as
+/// much as the first. Only where no operand is looser than this kernel's own joining leaves it (an
+/// edge says how far off it stands, and is read by that at any tolerance; `held_within`), and none
+/// where the caller's own `floor` stands over the size's tolerance; what is built is checked to the
+/// finer tolerance (`checked_combination`). A solid touching itself (`Kind::NotManifold`) is not asked
+/// again: a touch to the tolerance is a touch. The first refusal is the one said.
 pub fn combined_written(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,floor: f64)
     -> Result<(Brep,Known),super::KernelError> {
-    let tol = Tol::of_size(solid.size().max(operand.size()),floor);
+    let size = solid.size().max(operand.size());
+    let tol = Tol::of_size(size,floor);
+    let (why,asked) = match written_at(solid,known,operand,op,tol) { Ok(made) => return Ok(made),Err(e) => *e };
+    if matches!(why.kind,crate::Kind::Failed|crate::Kind::Open) && tol == Tol::of_size(size,0.)
+        && [solid,operand].iter().all(|b| held_within(b,2.*tol.on_curve())) {
+        crate::util::meter::go_on()?;
+        match written_at(solid,known,operand,op,Tol::new(tol.length()/FINER)) {
+            Ok(made) => return Ok(made),
+            Err(e) if e.0.kind == crate::Kind::Stopped => return Err(e.0),
+            Err(_) => {}
+        }
+    }
+    told_refused(&why,asked,op,tol);
+    Err(why)
+}
+
+/// By how much finer a written Boolean refused is asked again: a quarter of its tolerance brings a
+/// reach of eight to two, under every gap #976's drawings leave.
+const FINER: f64 = 4.;
+
+/// Whether every edge and vertex of `b` stands within `reach` of what it bounds, as each says of itself.
+fn held_within(b: &Brep,reach: f64) -> bool {
+    b.edges().iter().map(|e| e.tol()).chain(b.vertices().iter().map(|v| v.tol())).all(|t| t <= reach)
+}
+
+/// Why a Boolean was refused, and the operands it was refused of, as they were put to it.
+type Unmade = Box<(KernelError,[Brep;2])>;
+
+/// `combined_written` to `tol`, its faces flushed to it.
+fn written_at(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol) -> Result<(Brep,Known),Unmade> {
     // a tube all but tangent to the other's at a seam on it (`flush::tubes_flushed`, #996): a solid
     // so moved is no longer the one its faces' boxes were known for
     let (tubed_solid,tubed) = super::flush::tubes_flushed(solid,operand,tol);
     let (solid,known) = match &tubed_solid { Some(s) => (s,None),None => (solid,known) };
     let operand = tubed.as_ref().unwrap_or(operand);
     let flush = super::flush::flushed_within(solid,operand,tol);
-    combined_at(solid,known,flush.as_ref().unwrap_or(operand),op,tol)
+    combination(solid,known,flush.as_ref().unwrap_or(operand),op,tol,&std::cell::Cell::new(false))
+}
+
+/// A Boolean refused, handed to the context's watch (`Refused`).
+fn told_refused(why: &KernelError,operands: [Brep;2],op: Op,tol: Tol) {
+    if why.kind != crate::Kind::Stopped {
+        crate::util::context::refused(|| Refused {operands,op,tol:tol.length(),why:why.to_string()});
+    }
 }
 
 /// `combined_known` at `tol`, counted under the context (`Counts::combined`: what a test holds a
@@ -672,6 +717,12 @@ fn combined_at(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol
 /// `combined_at`, `read` set once any try at it reads the operation (`boolean_known`).
 fn combined_reading(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol,read: &std::cell::Cell<bool>)
     -> Result<(Brep,Known),super::KernelError> {
+    combination(solid,known,operand,op,tol,read).map_err(|e| { let (why,asked) = *e; told_refused(&why,asked,op,tol); why })
+}
+
+/// `combined_reading`, its refusal told to nobody yet.
+fn combination(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol,read: &std::cell::Cell<bool>)
+    -> Result<(Brep,Known),Unmade> {
     crate::util::context::count(crate::util::context::Count::Combined,1);
     // a face family's wall beside a sheet is put on its own exact net (`fit::beside_sheets`): a
     // round rolled on the wall has its side there, and the two are one surface only so charted
@@ -680,13 +731,8 @@ fn combined_reading(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol
     // `on_nets` may hand back borrowed, kept in the solid)
     let (solid,known) = if std::ptr::eq(&*charted,solid) { (solid,known) } else { (&*charted,None) };
     let operand = &*operand;
-    let made = with_projection_retry(solid,operand,|| checked_combination(solid,known,operand,op,tol,read));
-    if let Err(why) = &made {
-        if why.kind != crate::Kind::Stopped {
-            crate::util::context::refused(|| Refused {operands:[solid.clone(),operand.clone()],op,tol:tol.length(),why:why.to_string()});
-        }
-    }
-    made
+    with_projection_retry(solid,operand,|| checked_combination(solid,known,operand,op,tol,read))
+        .map_err(|why| Box::new((why,[solid.clone(),operand.clone()])))
 }
 
 /// **A Boolean refused, as it was asked** (`Context::watching`): its operands, the meetings each
