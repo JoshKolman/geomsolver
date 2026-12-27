@@ -1699,6 +1699,29 @@ struct Piece {
     nodes: Vec<Node>,
 }
 
+/// **An arc shrunk to a point at an end turns through the limit of its turns** (#243): a point has
+/// no turn, and what the solve leaves there (a corner of `square_to_circle`, a quarter turn at every
+/// station, came out 260°) is no number of the wall's — run into the last piece's polynomials it
+/// carried the arc's end off its neighbour's between the nodes, and the pieces were cut to nothing
+/// closing in on it. Read off the piece's other nodes, `at` theirs and the end's.
+fn limit_turns(runs: &Runs, at: &[f64; 6], nodes: &mut [Node], vanish: f64) {
+    let (before, end) = nodes.split_at_mut(5);
+    for (l, edges) in runs.iter().enumerate() {
+        for (e, (run, _)) in edges.iter().enumerate() {
+            let n = &mut end[0].numbers[l][e];
+            let long = |k: usize| norm([n[k], n[k + 1], n[k + 2]]);
+            if !matches!(run, Run::Round) || long(3).max(long(6)) > vanish {
+                continue;
+            }
+            n[9] = (0..5).map(|i| {
+                let w: f64 = (0..5).filter(|&j| j != i)
+                    .map(|j| (at[5] - at[j]) / (at[i] - at[j])).product();
+                w * before[i].numbers[l][e][9]
+            }).sum();
+        }
+    }
+}
+
 /// How near a piece's end a place on a spline stands at a knot to be there, as a fraction of the
 /// spline's domain: the knot the piece was ended at, to the solve's own rounding.
 const AT_KNOT: f64 = 1e-9;
@@ -1817,14 +1840,15 @@ fn at_knot(sk: &mut Sketch, rd: &Reading, place: &Place, k: f64, (a, b): (&Node,
 
 /// The pieces from the node the part stands at (`start`) on to the end `to`, each as long as its
 /// polynomials stay within `tol` of a station solved between its nodes; an end that will not solve
-/// read as its limit (the last piece's nodes stop `LIMIT_GAP` short of it).
+/// read as its limit (the last piece's nodes stop `LIMIT_GAP` short of it), and an arc no longer
+/// than `vanish` there turned through the limit of its turns (`limit_turns`).
 ///
 /// **A piece ends where a place on a spline passes a knot** (`passed`): the stations are smooth to
 /// either side of it and no polynomial runs over it.  Left to the check alone, a piece lay across
 /// it wherever the lengths before it had come to, themselves read off misses down in the rounding:
 /// a drawing moved by a few parts in `1e15` moved the wall there within its bar still, and the
 /// wall's offset, which reads its slope, by `9e-7` mm (#1633).
-fn pieces(sk: &mut Sketch, rd: &Reading, runs: &Runs, start: Node, to: f64, tol: f64)
+fn pieces(sk: &mut Sketch, rd: &Reading, runs: &Runs, start: Node, to: f64, tol: f64, vanish: f64)
     -> Result<Vec<Piece>, String> {
     use crate::brep::family::NODES;
     let dir = (to - start.s).signum();
@@ -1878,6 +1902,9 @@ fn pieces(sk: &mut Sketch, rd: &Reading, runs: &Runs, start: Node, to: f64, tol:
                         break 'tries None;
                     }
                 }
+            }
+            if end == to {
+                limit_turns(runs, &at, &mut nodes, vanish);
             }
             // a station solved between the last two nodes, held to the polynomials
             let s = here.s + (reach - here.s) * CHECKED_AT;
@@ -1987,8 +2014,8 @@ fn stepped_walls(sk: &Sketch, si: usize, fam: &Family) -> Result<Walls, String> 
         }
         let centre = Node { s: first, x: ps.get_x(), numbers: numbers(ps, rd, first)? };
         let tol = EXACT * spread(&runs, &centre.numbers).max(f64::MIN_POSITIVE);
-        let up = pieces(ps, rd, &runs, centre.clone(), leg.to, tol)?;
-        let down = if carried { Vec::new() } else { pieces(ps, rd, &runs, centre, leg.from, tol)? };
+        let up = pieces(ps, rd, &runs, centre.clone(), leg.to, tol, fam.tol)?;
+        let down = if carried { Vec::new() } else { pieces(ps, rd, &runs, centre, leg.from, tol, fam.tol)? };
         // the part left where the leg ends, for the next to start from
         if let Some(end) = up.last().and_then(|p| p.nodes.last()) {
             put(ps, &end.x);
