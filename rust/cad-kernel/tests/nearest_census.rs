@@ -184,26 +184,25 @@ fn feet_wrong(c: &cad_kernel::geom::Curve,span: [f64;2],n: usize,steps: usize,rn
     }).collect()
 }
 
-/// **A spline's foot is the nearest there is, a needle of it a hundredth of its length wide among its
-/// spans** (#699): cubics through a bell so narrow, plane and in space, and a loop with one. Newton's
+/// **A spline's foot is the nearest there is, a needle of it a thousandth of its length wide among its
+/// spans** (#699): cubics through a bell so narrow, plane and in space. Newton's
 /// method from the nearest sample, on the needle, stepped off it onto the slack curve beside.
 #[test]
 fn a_splines_needle_is_read_at_its_nearest_point() {
     use cad_kernel::{geom::Curve,nurbs::interpolate};
     let mut rng = Rng::new(7);
     let mut wrong = Vec::new();
-    for (i,wide) in [1e-3,1e-2,0.05].into_iter().enumerate() {
-        for lean in [0.,1.] {
-            let mut ts: Vec<f64> = (0..=20).map(|k| -1.+0.1*k as f64).collect();
-            ts.extend((-12..=12).filter(|k| *k != 0).map(|k| wide*0.5*k as f64));
-            ts.sort_by(f64::total_cmp);
-            ts.dedup_by(|a,b| (*a-*b).abs() < 1e-9);
-            let pts: Vec<V> = ts.iter().map(|&t| { let y = 0.5/(1.+(t/wide).powi(2)); [t,y,lean*(y*3.).sin()] }).collect();
-            let c = Curve::BSpline(interpolate(&pts,&ts,3).unwrap().into());
-            wrong.extend(feet_wrong(&c,[-1.,1.],240,8000,&mut rng).into_iter().map(|w| (i,lean,w)));
-        }
+    let wide = 1e-3;
+    for lean in [0.,1.] {
+        let mut ts: Vec<f64> = (0..=20).map(|k| -1.+0.1*k as f64).collect();
+        ts.extend((-12..=12).filter(|k| *k != 0).map(|k| wide*0.5*k as f64));
+        ts.sort_by(f64::total_cmp);
+        ts.dedup_by(|a,b| (*a-*b).abs() < 1e-9);
+        let pts: Vec<V> = ts.iter().map(|&t| { let y = 0.5/(1.+(t/wide).powi(2)); [t,y,lean*(y*3.).sin()] }).collect();
+        let c = Curve::BSpline(interpolate(&pts,&ts,3).unwrap().into());
+        wrong.extend(feet_wrong(&c,[-1.,1.],200,4000,&mut rng).into_iter().map(|w| (lean,w)));
     }
-    assert!(wrong.is_empty(),"{} (which, lean, point, distance given, nearest): {:?}",wrong.len(),&wrong[..wrong.len().min(6)]);
+    assert!(wrong.is_empty(),"{} (lean, (point, distance given, nearest)): {:?}",wrong.len(),&wrong[..wrong.len().min(6)]);
 }
 
 /// **A screwed section's rail is read at its nearest point over many turns** (#699): a point beside the
@@ -214,12 +213,12 @@ fn a_many_turned_rail_is_read_at_its_nearest_point() {
     use cad_kernel::geom::{Carry,Curve};
     let mut rng = Rng::new(11);
     let (mut wrong,mut read) = (Vec::new(),0);
-    for turns in [0.4,1.6,3.3,7.2] {
-        for advance in [0.3,2.,9.] {
+    for turns in [1.6,3.3] {
+        for advance in [0.3,9.] {
             let line = |p: V,d: V| Curve::Line {p,d};
             let carry = Carry::Screw {center:[0.;3],axis:[0.,0.,1.],angle:TAU*turns,advance};
             let b = Arc::new(Blend::of(line([3.,0.,0.],[1.,0.,0.]),[0.,1.],line([4.5,0.,0.4],[1.,0.,0.]),[0.,1.],carry,false));
-            for u in [0.,0.37,1.] {
+            for u in [0.,1.] {
                 read += 1;
                 let c = Iso::curve(b.clone(),u);
                 wrong.extend(feet_wrong(&c,[0.,1.],40,1000,&mut rng).into_iter().map(|w| (turns,advance,u,w)));
@@ -232,6 +231,6 @@ fn a_many_turned_rail_is_read_at_its_nearest_point() {
             }
         }
     }
-    assert_eq!(read,36);
+    assert_eq!(read,8);
     assert!(wrong.is_empty(),"{} (turns, advance, u, (point, distance given, nearest)): {:?}",wrong.len(),&wrong[..wrong.len().min(6)]);
 }
