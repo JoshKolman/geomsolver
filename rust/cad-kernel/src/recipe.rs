@@ -741,15 +741,26 @@ pub(crate) fn body_by<'b,E: From<KernelError>>(n: &Body,built_names: &BTreeMap<i
     stock: &mut dyn FnMut() -> Result<Brep,E>,fetch: &mut dyn FnMut(i64,Op,&Brep) -> Result<Fetched<'b>,E>) -> Result<Brep,E> {
     let floor = floor.max(n.floor);
     // a body nothing goes on from is built straight into its own B-rep, kept nowhere
-    if n.on_late.is_empty() && n.cut_late.is_empty() && !strata.holds(n,floor) {
+    if n.is_written() && !strata.holds(n,floor) {
         let mut solid = stock()?;
         combined_sets_by(n,false,&mut solid,&mut None,built_names,floor,fetch)?;
         return Ok(solid)
     }
     let stratum = written_by(n,built_names,floor,strata,stock,fetch)?;
     let (mut solid,mut known) = (stratum.solid.clone(),stratum.known.clone());
+    if !n.taken_out.is_empty() { (solid,known) = (rounds_out(&solid,&n.taken_out,floor)?,None) }
     combined_sets_by(n,true,&mut solid,&mut known,built_names,floor,fetch)?;
     Ok(solid)
+}
+
+/// `solid` with the rounds through the points `on` taken out, to its own tolerance and never under
+/// `floor`. Made once of a body (`Brep::kept_of`): the construction gated is the one built.
+pub fn rounds_out(solid: &Brep,on: &[V],floor: f64) -> Built {
+    let tol = floor.max(super::geom::tolerance(solid.size()));
+    solid.kept_of(format!("taken out|{on:?}|{tol:?}"),|| {
+        let faces = super::query::faces_through(solid,on).map_err(|e| e.saying(|e| format!("recipe: a round taken out: {e}")))?;
+        super::taken_out::taken_out(solid,&faces,tol)
+    }).map(|b| (*b).clone())
 }
 
 /// Body `n`'s written terms built (`Stratum`): `strata`'s where this build has made them, else made

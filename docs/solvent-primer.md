@@ -1355,7 +1355,7 @@ use std.place (horizontal, vertical)   // and import those two words bare
 | `std.place` | words: `horizontal`, `vertical`, `offset`, `right_of`, `left_of`, `above`, `below`, `coords`, `on_u`, `on_v`, `skew`, `turned`, `square`, `aligned`, `leans`, `faces`, `seats`, `stands`, `raised` |
 | `std.shapes` | `CenteredRectangle`, `Ellipse`, `Polygon`, `Hex`; the word `hangs` (1.10) |
 | `std.sets` | `Sphere`, `Cylinder`, `Cone`, `ConeThrough`, `HalfSpace`, `Offset` (1.13); the word `on_sphere` |
-| `std.rounds` | the words `round`, `chamfer`, `shell`; `Rounded`, `Chamfered`, `Grown` and the sets the words make (1.14) |
+| `std.rounds` | the words `round`, `chamfer`, `shell`, `sharp`; `Rounded`, `Chamfered`, `Grown` and the sets the words make (1.14) |
 | `std.panels` | `Developable`, `Development` (1.14) |
 | `std.sheet` | a part cut flat and bent along lines: `Stock`, `Bend`, `Carried`; ribs pressed into it: `Bead`, `Gusset` (1.14) |
 | `std.solids` | `Prism`, `Between`, `Drafted`, `Revolution`, `Through`, `Countersink`: solids as sets (1.14) |
@@ -3692,6 +3692,26 @@ shell(t: 1.5mm) float            // sealed: a hollow inside, every face closed
   faces they line (`….cavity.south`), the rounds in reflex corners `round`. A wall standing on a
   face left open (a boss on an open top), a turned or drafted body with a boss, or a face of a cut
   left open is read point by point, and an exact export (`--step`, `--stl`) says so by name.
+
+**Rounds taken off** (0.394). `use std.rounds (sharp)`:
+
+```sv part
+walls := { q | q in part.faces; (q in part.block.south or q in part.block.east) }
+blend := { q | q in part.faces; on_blend in q }     // the round, told by a point on it
+walls sharp blend                                   // the edge sharp again, its walls run on until they meet
+tip := solid(part)
+tip.part.block.south round(r: 8mm) tip.part.block.east   // and rounded anew
+```
+
+- `W sharp R` is the body the faces are of without the rounds `R`, each run back to the edge or the
+  foot its two walls make. `R` lists every round taken off and `W` the walls they lie between: a
+  round that goes on into a face in neither is refused, naming it.
+- It acts on the body after its other terms, as a round does. Round the edge again over a solid of
+  the result, as above: a second term reading the same faces of the same body is refused.
+- The walls keep their names, and each is one face.
+- A wall that is a file's spline ends where its round began. It is run on along its tangent there,
+  and a note says so every time (N081): the file does not say how the surface went on.
+- Where the walls do not meet past the round the whole word is refused. Nothing is approximated.
 
 #### Reports and refusals
 

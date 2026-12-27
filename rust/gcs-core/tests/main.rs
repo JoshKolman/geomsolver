@@ -358,6 +358,7 @@ mod set_traces;
 mod sets;
 mod shallow_ends;
 mod shared_contact;
+mod sharp;
 mod sheet;
 mod sheets_over_curves;
 mod shell;

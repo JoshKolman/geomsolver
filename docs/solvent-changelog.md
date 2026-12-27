@@ -4,6 +4,16 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.394] Rounds are taken off: `walls sharp rounds`** (#993). A word of `std.rounds`. The body the
+faces are of, without the rounds listed: the walls either side of each run on until they meet, so the
+corner a round took off its edge is given back and what it filled of a foot is taken away. A body a
+file gives has its round laid at another radius by the two statements it takes, `walls sharp blend`
+and `tip.side round(r: 14mm) tip.nose` over `tip := solid(part)`. What each word means is a set
+written in Solvent, and an exact build is made of it for as many rounds as are taken off one body. A
+wall whose surface stops where its round began, as a file's spline does, is run on along its tangent,
+and that is said every time (N081). A round that goes on into a face not listed, one whose walls do
+not meet, and a second term reading the same faces are refused by name.
+
 **[0.392] What a call written in place gives stands still** (#1728). In `some s: p in Station(fold,
 wide: 20mm - 5mm * s, s: s).sec at s` the `s` of `wide:` was read once, where the document's own `s`
 stands, so the taper was not built and nothing said so; so was a line the parameter moves. Both are

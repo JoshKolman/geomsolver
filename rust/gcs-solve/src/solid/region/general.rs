@@ -454,9 +454,21 @@ fn measured(sk: &Sketch, of: &[(crate::model::Target, f64)], sets: &[Option<Resu
     let mut rest: Vec<Option<std::sync::Arc<crate::solid::conditions::Rest>>> = vec![None; of.len()];
     for (i, (ti, ci)) in of.iter().enumerate() {
         for (j, (tj, cj)) in of.iter().enumerate() {
-            let (Target::Set { terms: e, .. }, Target::Set { terms: m, .. }) = (ti, tj) else { continue };
-            let (Some(Ok(edge)), Some(Ok(meeting))) = (&sets[i], &sets[j]) else { continue };
-            if *ci > 0.0 && (ci + cj).abs() <= 1e-12 * ci.abs() && rest[j].is_none() {
+            let Target::Set { terms: m, .. } = tj else { continue };
+            if !(*ci > 0.0 && (ci + cj).abs() <= 1e-12 * ci.abs() && rest[j].is_none()) { continue }
+            // (a face alone is the set of the points on it)
+            let on;
+            let (e, edge) = match ti {
+                Target::Set { terms, .. } => (terms, sets[i].clone()),
+                Target::Face(f) if !f.surface => {
+                    on = vec![RegionTerm { shape: RegionShape::Measured { of: vec![(ti.clone(), 1.0)] }, cmp: Cmp::Le,
+                        lo: crate::model::TermNumber { c: 0.0, free: None }, hi: None, grow: None, name: String::new() }];
+                    let set = crate::solid::conditions::SetDistance::of(sk, &on, read);
+                    (&on, Some(set.map(Set::from)))
+                }
+                _ => continue,
+            };
+            if let (Some(Ok(edge)), Some(Ok(meeting))) = (&edge, &sets[j]) {
                 rest[j] = crate::solid::conditions::Rest::of(sk, e, m, edge, meeting, read)
                     .map(std::sync::Arc::new);
             }

@@ -726,6 +726,31 @@ in std.front {
 }
 tray := solid(std.solids.Prism(sec, from: -40, to: 0))
 float := solid(std.solids.Prism(sec, from: -40, to: 0))
+//// tip.part.block.south round(r: 8mm) tip.part.block.east   // and rounded anew
+unit mm
+use std
+use std.solids
+use std.rounds (round, sharp)
+in std.top {
+  a := point
+  b := point
+  c := point
+  d := point
+  fix((0, 0)) a
+  fix((40, 0)) b
+  fix((40, 30)) c
+  fix((0, 30)) d
+  south := line(a, b)
+  east := line(b, c)
+  north := line(c, d)
+  west := line(d, a)
+  sec := face(south, east, north, west)
+}
+block := solid(std.solids.Prism(sec, from: 0, to: 20))
+block.south round(r: 5mm) block.east
+part := solid(block)
+on_blend := point
+fix((40 - 5 * (1 - 1 / sqrt(2)), 5 * (1 - 1 / sqrt(2)), 10)) on_blend
 //// claim mode(plate, 1) >= 120Hz          // judged, never solved for
 use std
 use std.shapes

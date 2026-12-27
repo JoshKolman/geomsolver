@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.392 — December 2026**
+**Specification, Draft 0.394 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -1136,6 +1136,22 @@ body grown about its faces turned inside out, where that construction builds (pl
 corners of three faces: a boss put on a body, a pocket cut from it); elsewhere, and where a wall
 stands on a face left open, it is read point by point, and an exact export refuses it in those
 words.
+
+**Rounds taken off** **[0.394]** is a word of the standard library over §6.21's sets, not a feature
+of the kernel: `walls sharp rounds` gives the body the faces are of without the rounds `rounds`. For
+each round `g` and each two of `walls`, `a` and `b`, that meet it, the body is united with the points
+of `a.side` and `b.side` past `g`, and less the points of neither that are in `g.side` — kept between
+the ends of `g`'s edges with `a` and `b`, on the walls' side of every further one of `walls` meeting
+`g`, and where `distance(p, g) <= distance(p, reach)`, `reach` the points of `boundary(g.side)`
+between the same ends. The last keeps the corner apart from the rest of the body, which is on the
+same sides. So a round in a convex edge has its corner given back, and one in a foot what it filled
+taken away. It acts on the body after its other terms, as a round does (the stratum, above). Where a
+wall's surface ends at the round it goes on along its tangent, and an implementation says so. A round
+that goes on tangent into a face that is in neither set, walls that do not meet past a round, and
+another term of the body reading the same faces are refused by name, never approximated.
+*Non-normative:* the rounds taken off a body are built together, by running the faces round them on
+until they meet, held to the point-by-point reading beside every face made; so each wall is one face
+and keeps its name.
 
 **The brackets are what the thing is made of** (§4.3, §6.2): a set, or the solids of a body. **[0.199]** `solid(…)` takes no labels. Through 0.198 a face was swept by labels of the constructor — `from:`, `to:`, `depth:`, **[0.80]** `draft:`, `through:`, `about:`, `sweep:` and `sense:` (**[0.100]** `along:` retired before them, below) — and each is now **E001** at the label, its message naming the replacement written from the document's own arguments: `solid(sec, depth: 30mm)` is "a solid is the points of a set, and `solid(…)` takes no labels (#737): write `solid(std.solids.Prism(sec, from: -30mm, to: 0))`, with `use std.solids`"; `from:`/`to:` are `Prism`'s (with `draft:`, `Drafted`'s); `about:`, `sweep:` and `sense:` are `Revolution`'s, `sense: cw` its interval below nothing (`from: -90deg, to: 0deg`); `through: B` is `Through(F)`, cut from `B`.
 
@@ -4136,7 +4152,7 @@ by its dotted path, asked for by its own `use` and named by that path (`use std.
 | `std.place` | where points, lines and planes stand: `horizontal`, `vertical`, `offset`, `right_of`, `left_of`, `above`, `below`, `coords`, `on_u`, `on_v`, `skew`, `turned`, `square`, `aligned`, `leans`, `faces` **[0.238]**, `seats`, `stands` **[0.300]**, `raised` |
 | `std.shapes` | figures drawn in a plane: `CenteredRectangle`, `Ellipse`, `Polygon`, `Hex`; and `hangs` |
 | `std.sets` | surfaces as sets (§6.21): `Sphere`, `Cylinder`, `Cone`, `ConeThrough`, `HalfSpace`, `Offset`; and `on_sphere` |
-| `std.rounds` | rounds and chamfers (§6.9): `round`, `chamfer`, `Run`, `Fill`, `Corner`, `CornerFill`, `Flat`, `FlatFill`, `Rounded`, `Chamfered`, `Grown`, `shell` |
+| `std.rounds` | rounds and chamfers (§6.9): `round`, `chamfer`, `Run`, `Fill`, `Corner`, `CornerFill`, `Flat`, `FlatFill`, `Rounded`, `Chamfered`, `Grown`, `shell`, `sharp` |
 | `std.panels` | developable panels: `Developable`, `Development` |
 | `std.sheet` | **[0.357]** a part cut flat from sheet and bent along lines across its outline: `Stock`, `Bend`, `Flange`, `Carried`; **[0.389]** ribs pressed into it: `Bead`, `Gusset`, `Elbow` |
 | `std.solids` | **[0.199]** the solids a drawing makes of its faces, each a set (§6.9): `Prism`, `Drafted`, `Revolution`, `Through`; **[0.201]** `Countersink`; **[0.246]** `Between`; **[0.263]** `Tube` |

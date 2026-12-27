@@ -365,6 +365,8 @@ struct Walk<'a> {
     sweeps: Vec<SweptCut>,
     /// Each body's cuts of sweeps, by the operand cut: the chains its graph writes.
     chains: BTreeMap<usize,Vec<u32>>,
+    /// Each body's rounds taken off (`unrounded`), read on its first visit.
+    unrounded: BTreeMap<usize,std::rc::Rc<super::unrounded::Unrounded>>,
     /// The body written as its terms alone (`recipe_of_terms`): what reads its faces left out.
     terms_of: Option<usize>,
     /// The body whose late term the root is, built on its own over that body as its other terms make
@@ -377,7 +379,7 @@ impl<'a> Walk<'a> {
         let mut users: BTreeMap<u32,usize> = Default::default();
         for s in &sk.solids { for o in s.operands() { *users.entry(o).or_default() += 1; } }
         Walk {sk,static_only,users,groups:Default::default(),routes:Default::default(),bodies:Default::default(),sweeps:Vec::new(),
-            chains:Default::default(),terms_of:None,own:None,over:None}
+            chains:Default::default(),unrounded:Default::default(),terms_of:None,own:None,over:None}
     }
 
     /// Solid `o`'s route, where it is a region.
@@ -451,6 +453,19 @@ impl<'a> Walk<'a> {
             true => (Vec::new(),Vec::new()),
             false => (self.lump(i,on_late),self.lump(i,cut_late)),
         };
+        // the rounds taken off the body its other terms make are one construction of it
+        // (`unrounded`), no operand of a Boolean; a body cutting a sweep takes them off its
+        // static remainder, which is that body only where nothing of the sweep reaches them
+        let taken = |o: &u32| super::unrounded::of_body(sk,*o as usize) == Some(i);
+        if on_late.iter().chain(&cut_late).any(taken) {
+            if !swept.is_empty() {
+                return Err(format!("`{}`: a body a sweep cuts has its rounds taken off before it is cut: write the cut over the \
+                    body this makes",sk.solid_name(i)))
+            }
+            let u = super::unrounded::taken_off(sk,i).expect("a term says so").map_err(|e| said(sk,i,e))?;
+            self.unrounded.insert(i,u);
+        }
+        let [on_late,cut_late] = [on_late,cut_late].map(|v| v.into_iter().filter(|o| !taken(o)).collect::<Vec<u32>>());
         let dependencies = std::iter::once(*stock).chain(on.iter().copied()).chain(cut.iter().copied())
             .chain(bound.iter().copied()).chain(on_late.iter().copied()).chain(cut_late.iter().copied()).collect();
         self.bodies.insert(i,([on,cut,on_late,cut_late],swept));
@@ -509,7 +524,8 @@ impl<'a> Walk<'a> {
                 let all = std::iter::once(stock).chain(&on).chain(&cut).chain(bound)
                     .chain(&on_late).chain(&cut_late);
                 let steps = all.map(|&o| (o as i64,super::step_through(solid,&sk.solids[o as usize]))).collect();
-                Node::Body(recipe::Body {on_late:ids(&on_late),cut_late:ids(&cut_late),steps,
+                let taken_out = self.unrounded.get(&i).map_or(Vec::new(),|u| u.out.iter().map(|&p| w.point(p)).collect());
+                Node::Body(recipe::Body {taken_out,on_late:ids(&on_late),cut_late:ids(&cut_late),steps,
                     ..body_terms(*stock,&on,&cut,bound)})
             }
             // a region: built as its route says (`region::route`)
@@ -567,6 +583,8 @@ impl<'a> Walk<'a> {
                 // within reach of a body: the body and what lies within reach of each face, edge
                 // and corner, glued to it
                 super::region::Route::Grown(g) => g.map_err(|e| said(sk,i,e))?.node(w),
+                super::region::Route::Unrounded(u) => return Err(said(sk,i,u.err().unwrap_or_else(||
+                    "a round taken off is built with the body it is taken off, not alone".into()))),
                 super::region::Route::Field(why) => return Err(said(sk,i,why)),
                 // the inside of a closed shell (#953): its faces and panels sewn
                 super::region::Route::Enclosed(s) => s.node(sk,w)?,
