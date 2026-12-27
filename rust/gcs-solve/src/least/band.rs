@@ -12,6 +12,7 @@
 //! again, each place followed along its curve (`curvature`).  The rows it comes to are the places'
 //! gradients and the freedoms that curve up, so there are as many as the freedoms it takes.
 
+use crate::fmath::Det;
 use super::*;
 use crate::linalg::{orthonormalize, rank_and_nullspace};
 use crate::solve::ranged::{freedoms, gradients, least_step, overs, peaks, places, touches, Touch};
@@ -411,7 +412,7 @@ impl Bends {
 
     /// `y`'s share of the second order, each way counted as if it curved up.
     fn cost(&self, y: &[f64]) -> f64 {
-        self.d.iter().zip(&self.along).map(|(d, v)| d.abs() * dot(v, y).powi(2)).sum()
+        self.d.iter().zip(&self.along).map(|(d, v)| d.abs() * dot(v, y).dpowi(2)).sum()
     }
 }
 

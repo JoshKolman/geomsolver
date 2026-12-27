@@ -143,7 +143,7 @@ pub fn tube(path: &Trajectory, ball: V, r: f64, face: &str, [from, to]: [f64; 2]
                 let off = sub(l.centre, k.origin);
                 let out = norm(sub(off, scale(k.axis, dot(off, k.axis))));
                 if k.angle == 0.0 || out == 0.0 { continue }
-                let radius = out + (k.advance / k.angle).powi(2) / out;
+                let radius = out + (k.advance / k.angle).dpowi(2) / out;
                 if radius <= r * (1.0 + 1e-9) {
                     return Err(Why::Refused(Refusal { row: Row::Curvature, seen: Seen::Turns { radius, at: l.at },
                         samples: 0, witness: l.centre }));
@@ -439,8 +439,8 @@ fn rows(path: &Centre, r: f64, [from, to]: [f64; 2], closed: bool) -> Result<Opt
         let (a, b) = (&pts[i.saturating_sub(1)], &pts[(i + 1).min(pts.len() - 1)]);
         let rate = scale(sub(b.2, a.2), 1.0 / (b.0 - a.0));
         let bend = norm(cross(v, rate));
-        if bend > 0.0 && speed.powi(3) / bend <= r * (1.0 + 1e-9) {
-            return Err(refused(Row::Curvature, Seen::Turns { radius: speed.powi(3) / bend, at: s }, p));
+        if bend > 0.0 && speed.dpowi(3) / bend <= r * (1.0 + 1e-9) {
+            return Err(refused(Row::Curvature, Seen::Turns { radius: speed.dpowi(3) / bend, at: s }, p));
         }
         if normal.is_none() && bend > 1e-9 * speed * speed {
             let t = scale(v, 1.0 / speed);

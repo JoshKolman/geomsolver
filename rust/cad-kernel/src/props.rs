@@ -1029,7 +1029,7 @@ pub fn volume(b: &Brep) -> f64 {
     let (mut lo,mut hi) = ([f64::INFINITY;3],[f64::NEG_INFINITY;3]);
     for v in b.vertices() { for k in 0..3 { lo[k] = lo[k].min(v.p[k]); hi[k] = hi[k].max(v.p[k]); } }
     let c: V = std::array::from_fn(|k| 0.5*(lo[k]+hi[k]));
-    let size = (0..3).map(|k| (hi[k]-lo[k]).powi(2)).sum::<f64>().sqrt();
+    let size = (0..3).map(|k| (hi[k]-lo[k]).dpowi(2)).sum::<f64>().sqrt();
     volume_about(b,if b.vertices().is_empty() || !(norm(c) > 10.*size) { [0.;3] } else { c })
 }
 
@@ -1129,7 +1129,7 @@ fn strips(b: &Brep,f: &Face,n: usize,to: &dyn Fn(V,V,&mut [f64])) -> (Vec<f64>,f
                 to(scale(add(add(v,a),b),1./3.),m,&mut out);
             }
             let r = [g,h,p,q].into_iter().map(|x| distance(x,v)).fold(0.,f64::max);
-            tube += 4./3.*std::f64::consts::PI*r.powi(3);
+            tube += 4./3.*std::f64::consts::PI*r.dpowi(3);
         }
     }
     (out,tube,wide)
@@ -1173,7 +1173,7 @@ pub fn moments_within(b: &Brep,c: V,h: f64,want: [bool;10]) -> ([f64;10],[f64;10
     let t = move |x: V| -> V { std::array::from_fn(|k| (x[k]-c[k])/h) };
     let along = |k: usize,x: V| -> f64 {
         let (t,n) = (t(x),POWERS[k]);
-        h*t[0].powi(n[0]+1)*t[1].powi(n[1])*t[2].powi(n[2])/(n[0]+1) as f64
+        h*t[0].dpowi(n[0]+1)*t[1].dpowi(n[1])*t[2].dpowi(n[2])/(n[0]+1) as f64
     };
     let over = |f: &Face,field: &(dyn Fn(V) -> V + Sync)| integrated(b,f,What::Field(field)).iter().flatten().map(|t| t.0+t.1).sum::<f64>();
     let read = |k: usize| -> f64 {
@@ -1239,7 +1239,7 @@ pub fn face_moments(b: &Brep,f: &Face,c: V,h: f64,want: [bool;10]) -> [f64;10] {
     let t = move |x: V| -> V { std::array::from_fn(|k| (x[k]-c[k])/h) };
     let read = |k: usize| {
         let n = POWERS[k];
-        let weight = |x: V| { let t = t(x); t[0].powi(n[0])*t[1].powi(n[1])*t[2].powi(n[2]) };
+        let weight = |x: V| { let t = t(x); t[0].dpowi(n[0])*t[1].dpowi(n[1])*t[2].dpowi(n[2]) };
         integrated(b,f,What::Weighed(&weight)).iter().flatten().map(|t| t.0+t.1).sum::<f64>()
     };
     let area = read(0);

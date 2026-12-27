@@ -1173,7 +1173,7 @@ pub fn undrawable_text(sk: &Sketch, e: EntRef) -> String {
     }
     let at = |p: u32| sk.point_xy(p as usize);
     let c = at(arc.center);
-    let far = [arc.start, arc.end].map(at).map(|(x, y)| (x - c.0).hypot(y - c.1));
+    let far = [arc.start, arc.end].map(at).map(|(x, y)| (x - c.0).dhypot(y - c.1));
     let read = far.map(|r| {
         crate::expr::reading(crate::constraints::SpecKind::Length, r).parse().unwrap_or(r)
     });
