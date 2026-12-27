@@ -473,6 +473,9 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   not trusted where the numbers part from it: where the rest is not met, an orientation turns or a
   bound `L` stands on reads otherwise in the whole, `L` is lowered over everything fastened to it.
   A drawing with a bound `ranged` or `over` is lowered whole.
+  **A drawing whose least is not met stands with its rows met**: where the first solve left a row far
+  off and the rows are met from the hints, it is left there and the bound or the least is what is
+  said, so a diagnosis seeks no conflict among rows that agree.
   **A step's rows are met whatever the size of what they state** (`back`): the sparse step squares
   them, so a stated hundredth of a millimetre in a drawing of hundreds is closed on by a part at a
   time and is not met; a step's solve that fails is made again by the orthogonal step, up to

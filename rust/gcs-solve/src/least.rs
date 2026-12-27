@@ -837,8 +837,10 @@ fn settle_past(sk: &mut Sketch, late: Vec<usize>, all: bool) -> bool {
 /// Not tried where what its bounds depend on has more than `DENSE_BACK` unknowns, and not over the
 /// whole of what they are fastened to where that has: each step reads it densely (`Local::read`), and
 /// a drawing that fails would be long in saying so.
-/// What the rows' solve came to where all are met with every bound and orientation kept; `None`,
-/// the drawing as it was, where not.
+/// What the rows' solve came to where all are met with every bound and orientation kept.  Where not,
+/// `None`, and the drawing as it was where its rows hold; where they don't, but do from its hints, it
+/// is left there and that is said (#1783): what fails is a bound or the least, and a pose with a row
+/// far off would have a diagnosis look for a conflict among rows that agree.
 pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
     -> Option<crate::solve::SolveResult> {
     let mut from = sk.clone();
@@ -855,10 +857,7 @@ pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
     }
     // the rows are what must hold: a bound that reads `L` holds once `L` is raised to it, and one
     // broken where the hints put the drawing `L` may fall inside of (`lower`'s `late`)
-    let mut rows = from.clone();
-    let own: Vec<u32> = stated(sk).into_iter().filter_map(|id| named(sk, id)).map(|n| n.0).collect();
-    rows.constraints.retain(|c| c.kind != CKind::Least
-        && !(c.bound.is_some() && c.free.is_some_and(|f| own.contains(&f.param))));
+    let mut rows = without(&from);
     let res = System::new(&rows).solve(&mut rows, opts);
     if !res.success && res.status != crate::solve::BOUND_BROKEN {
         return None;
@@ -867,14 +866,35 @@ pub(crate) fn from_hints(sk: &mut Sketch, drawn: &[f64], opts: SolveOpts)
     for &p in &held {
         from.params[p as usize].fixed = false;
     }
+    let hinted = from.get_x();
     raise(&mut from);
     let late = (0..from.constraints.len()).filter(|&c| breaks(&from, c)).collect();
     let met = settle_past(&mut from, late, whole <= DENSE_BACK);
     if !(met && crate::solve::bounds_hold(&from) && orientations_hold(&from)) {
-        return None;
+        let mut sys = System::new(sk);
+        let z = sys.z0(sk);
+        if sys.max_relative_residual(&z) <= opts.acceptance_tol {
+            return None;
+        }
+        sk.set_x(&hinted);
+        crate::expr::sync_free(sk);
+        // none is found from here, and a diagnosis need not look again (`read`)
+        sk.leasts = stated(sk).first().map(|&id| Settled::none(id, Verdict::Lost, sk))
+            .into_iter().collect();
+        return Some(if res.success { crate::solve::unleast(res) } else { res });
     }
     *sk = from;
     Some(crate::solve::SolveResult { success: true, ..res })
+}
+
+/// The drawing without its leasts, nor the bounds that read what they lower.
+fn without(sk: &Sketch) -> Sketch {
+    let own: Vec<u32> = stated(sk).into_iter().filter_map(|id| named(sk, id)).map(|n| n.0).collect();
+    let mut out = sk.clone();
+    out.leasts.clear();
+    out.constraints.retain(|c| c.kind != CKind::Least
+        && !(c.bound.is_some() && c.free.is_some_and(|f| own.contains(&f.param))));
+    out
 }
 
 /// The declared unknowns of the drawing its rows can do without, in the order they are declared:
@@ -987,7 +1007,9 @@ pub fn read(sk: &mut Sketch) -> bool {
         return false;
     }
     let mut there = sk.clone();
-    let met = settle(&mut there);
+    // where that is more than a step may read densely, what its bounds depend on answers or nothing
+    let all = core::widest(&there).1 <= DENSE_BACK;
+    let met = settle_past(&mut there, Vec::new(), all);
     let off = there.get_x().iter().zip(&x).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
     if met && off > 1e-6 * sk.extent().max(1.0) {
         sk.leasts.clear();

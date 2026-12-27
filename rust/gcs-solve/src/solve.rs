@@ -75,6 +75,12 @@ pub fn radius_negative(sk: &Sketch) -> bool {
 /// The status of a solve that ended where no `least` the document states is met (§9.13, #74).
 pub const NOT_LEAST: i32 = 11;
 
+/// `res`, of a drawing whose rows it met and whose `least` is not.
+pub(crate) fn unleast(res: SolveResult) -> SolveResult {
+    SolveResult { success: false, status: NOT_LEAST,
+                  message: "no least of a number the drawing states is found".into(), ..res }
+}
+
 /// A `SolveResult::status` of its own: every row holds, and a limit along a parameter does not, or
 /// has no answer (§9.6, #74).
 pub const LIMIT_BROKEN: i32 = 10;
@@ -573,9 +579,7 @@ impl System {
             *self = System::new(sk);
         } else if least && res.success {
             if !crate::least::settle(sk) {
-                res.success = false;
-                res.status = NOT_LEAST;
-                res.message = "no least of a number the drawing states is found".into();
+                res = unleast(res);
             }
             *self = System::new(sk);
         }

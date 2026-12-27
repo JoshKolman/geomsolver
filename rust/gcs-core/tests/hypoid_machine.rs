@@ -398,3 +398,76 @@ fn the_greatest_least_margin_finds_the_tie_at_either_offset() {
         }
     }
 }
+
+/// The document `name` with its two tied flanks, `tied`, taken for all four at or above `1 - loss`,
+/// the least that is, and that beside `more`.
+fn asked_the_least(name: &str,tied: [&str;2],more: &str) -> (String,String) {
+    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples").join(name);
+    let text = std::fs::read_to_string(&base).unwrap();
+    let flanks = [("pinion_inner","pinion_cut","pinion"),("pinion_outer","pinion_cut","pinion"),
+        ("gear_outer","gear_outer_cut","gear"),("gear_inner","gear_inner_cut","gear")];
+    let said = |(n,by,of): (&str,&str,&str),margin: &str|
+        format!("pair.margins.{n} regular({margin}, by: pair.margins.{by}) pair.margins.{of}\n");
+    let mut out = text.replace("least: hint(0.5)","least: 0");
+    for (k,f) in flanks.iter().filter(|f| tied.contains(&f.0)).enumerate() {
+        let tie = said(*f,"pair.least");
+        assert!(out.contains(&tie),"{name} ties {}",f.0);
+        let all: String = flanks.iter().map(|f| said(*f,">= 1 - loss")).collect();
+        out = out.replace(&tie,&if k == 0 { format!("param loss: Scalar hint(0.5)\nleast loss\n{all}{more}") }
+            else { String::new() });
+    }
+    (text,out)
+}
+
+fn read_beside(name: &str,text: &str) -> Elaborated {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples").join(name);
+    let prog = crate::guarantees::linked(text,name,path.parent().unwrap());
+    gcs_core::program::elaborate(&prog)
+}
+
+/// **A drive built on the pair finds its tie by a least as the pair does** (#1783): the pair is a
+/// twentieth of the shaft drive's unknowns, `loss` is lowered over it alone, and the rest is solved
+/// from there, every number of the drawing where the tie puts it.
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, minutes: two drives solved by their ties and by a least")]
+fn a_drive_finds_its_tie_by_a_least() {
+    for (name,tied) in [("hypoid_drive/drive.sv",["pinion_inner","gear_outer"]),
+        ("shaft_drive/drive.sv",["pinion_inner","pinion_outer"])] {
+        let (tie,least) = asked_the_least(name,tied,"");
+        let [t,l] = [&tie,&least].map(|text| {
+            let mut e = read_beside(name,text);
+            let r = gcs_core::solve::solve(&mut e.sketch,gcs_core::solve::SolveOpts::default());
+            assert!(r.success,"{name}: {}: {:?}",r.message,e.sketch.leasts);
+            e
+        });
+        let (shift,margin) = (unknown(&t,"pair.pressure_shift"),unknown(&t,"pair.least"));
+        let (found,read) = (unknown(&l,"pair.pressure_shift"),1.-unknown(&l,"loss"));
+        eprintln!("{name}: the tie {shift:.6}°, {margin:.6}; the least {found:.6}°, {read:.6}");
+        assert!((found-shift).abs() < 1e-5 && (read-margin).abs() < 1e-6,"{name}: {found}° {read}");
+        assert_eq!(t.sketch.points.len(),l.sketch.points.len());
+        for i in 0..t.sketch.points.len() {
+            let ((x,y),(a,b)) = (t.sketch.point_xy(i),l.sketch.point_xy(i));
+            assert!((x-a).hypot(y-b) < 1e-4,"{name}: point {i}");
+        }
+    }
+}
+
+/// **A least that is not met leaves its rows met, and the bound is what is said** (#1783): with a
+/// margin on one flank no shift gives, the shaft drive stands where its hints put it and not at a
+/// failed solve's pose with a row far off, where a diagnosis sought a conflict among rows that agree
+/// for longer than anyone waits.
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, minutes: the shaft drive asked what no shift gives")]
+fn a_drive_whose_least_is_not_met_says_which_bound() {
+    let name = "shaft_drive/drive.sv";
+    let (_,text) = asked_the_least(name,["pinion_inner","pinion_outer"],
+        "pair.margins.gear_outer regular(>= 0.95, by: pair.margins.gear_outer_cut) pair.margins.gear\n");
+    let mut e = read_beside(name,&text);
+    let r = gcs_core::solve::solve(&mut e.sketch,gcs_core::solve::SolveOpts::default());
+    assert!(!r.success && r.status == gcs_core::solve::BOUND_BROKEN,"{}",r.message);
+    assert!(r.max_residual < 1e-6,"{}",r.max_residual);
+    let stood = e.sketch.leasts[0].verdict.clone();
+    let d = gcs_core::diagnose::diagnose(&mut e.sketch,Default::default());
+    assert!(d.conflicts.is_none() && !d.bounds_violated.is_empty());
+    assert_eq!((stood,e.sketch.leasts.len()),(gcs_core::least::Verdict::Lost,1),"and is not looked for again");
+}
