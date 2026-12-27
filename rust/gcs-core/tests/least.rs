@@ -4,7 +4,7 @@
 use gcs_core::constraints::CKind;
 use gcs_core::diagnose::{diagnose, Diagnosis};
 use gcs_core::least::Verdict;
-use gcs_core::model::Sketch;
+use gcs_core::model::{EntKind, EntRef, Sketch};
 use gcs_core::newton::Method;
 use gcs_core::program;
 use gcs_core::solve::{solve, Drag, SolveOpts, NOT_LEAST};
@@ -718,6 +718,36 @@ fn the_flattest_stance_of_three_rods() {
     assert!(f.singular.is_none());
     let l = sk.free_vars["L"] as usize;
     assert!(f.stations.iter().all(|s| (s.x[l] - of(&sk, "L")).abs() < 1e-9));
+}
+
+/// **A least at the limit of the motion says so** (#1799): with the crank pin 70 mm from the knee
+/// the foot's band goes on narrowing as the rod `g` shortens, up to where the heel's two rods come
+/// into one line, past which the leg cannot be turned through the stance.  By circles, apart from
+/// the solver, the back stands farthest from the knee with the crank straight out from the pivot,
+/// `theta` nothing.
+#[test]
+fn a_least_at_the_limit_of_the_motion_says_what_comes_into_line() {
+    let src = include_str!("../../examples/generation/flattest_stride.sv");
+    let src = src.replace("k := 61.9 ", "k := 70 ");
+    let e = crate::common::linked::build(&src);
+    assert!(e.ok(), "{:?}", e.diags);
+    let mut sk = e.sketch.clone();
+    assert_eq!(solve(&mut sk, SolveOpts::default()).status, NOT_LEAST);
+    let d = diagnose(&mut sk, Default::default());
+    let Verdict::Halts { on, at, bars: Some(bars) } = d.leasts[0].verdict.clone() else {
+        panic!("{:?}", d.leasts)
+    };
+    assert_eq!(at.kind, gcs_core::follow::Kind::Limit);
+    assert!(at.at.abs() < 0.5, "stops at {}", at.at);
+    let line = |i: u32| e.map.said(EntRef::new(EntKind::Line, i as usize));
+    let mut bars = bars.map(|b| line(b).expect("named"));
+    bars.sort();
+    assert_eq!(bars, ["leg.lg", "leg.rod_f"]);
+    assert_eq!(e.map.said(EntRef::new(EntKind::Curve, on as usize)).as_deref(), Some("stance"));
+    let said = gcs_core::report::least_text(&sk, &d.leasts[0], &|r| e.map.said(r));
+    for word in ["no least eps", "`stance`", "leg.lg", "leg.rod_f", "in one line"] {
+        assert!(said.contains(word), "{word}: {said}");
+    }
 }
 
 /// The least of `f` a simplex comes to from `at` (Nelder and Mead), begun again where it stops.

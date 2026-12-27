@@ -555,7 +555,12 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   `L` fell and nothing is broken.  **A step holds each bound at places evenly along its curve too, and
   closer about each touch** (`ranged::places`): a path nearly level is nearest to breaking its bound at
   places that run far as it moves.  The verdict is judged at the touches alone, each let move along its
-  curve (`peaks`).  Its rows are over the numbers the places read, and where nothing else holds `L` up
+  curve (`peaks`).  **One lost at the limit of a motion says so** (#1799, `Verdict::Halts`): where a
+  search is lost and a trace a bound is read along stops short of its interval a little farther the
+  way `L` falls (`band::limit_below`), the verdict is that curve, the instant its block stops at
+  (`Sketch::curve_halted`, `locus::halted`) and the two drawn lines nearest to one line there,
+  within `IN_LINE` (`least::a_least_at_the_limit_of_the_motion_says_what_comes_into_line`).  Its
+  rows are over the numbers the places read, and where nothing else holds `L` up
   they are the same wherever the drawing stands (`Settled::closed`), so **a drawing followed keeps
   them** (`least::keep`) and does not lower `L` again at each station; a number a march holds is not
   lowered at all.  One that falls by less than a bound's tolerance in `CREEPS` steps is left there and

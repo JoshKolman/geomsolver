@@ -1954,7 +1954,8 @@ many free numbers may be left `as low as is told`, still falling by less than a 
 and keeps that freedom. Say what else is wanted of the drawing: the least of one number gives up all
 that nothing states, the step a leg takes too. Where there is none the solve fails and says which
 way: `it falls without end as b runs off`, `nothing holds L up, it shrinks to nothing`, `the least L
-is exactly nothing: state it 0`. Where the rest settles `L` already, W125. Two in one drawing must
+is exactly nothing: state it 0`, or that `L` falls until a traced path would stop short, with where
+along it and the two bars that come into one line there. Where the rest settles `L` already, W125. Two in one drawing must
 share no freedom. For the greatest of a number there is no word.
 
 **A bound at every point of a curve, or at some** (0.350):

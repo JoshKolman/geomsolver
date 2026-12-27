@@ -78,6 +78,9 @@ pub enum Verdict {
     Shrinks(u32),
     /// `L` falls until a stated orientation would turn over.
     Turns,
+    /// `L` falls until the trace of curve `on`, which a bound is read along, would stop short: the
+    /// motion comes to a limit at `at`, where the two lines of `bars` come into one.
+    Halts { on: u32, at: crate::follow::Singular, bars: Option<[u32; 2]> },
     /// Another `least`, by its constraint, moves by a freedom this one takes.
     Shared(u32),
     /// The second order of the statement `.0` is not surely known.
