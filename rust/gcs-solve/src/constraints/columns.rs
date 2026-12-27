@@ -677,8 +677,7 @@ impl Constraint {
             | CKind::MappedSimilar
             | CKind::MappedCircle
             | CKind::Fix
-            | CKind::Ccw
-            | CKind::Cw => &[],
+            | CKind::Ccw => &[],
         };
         slots.iter().filter_map(|&i| match self.args.get(i) {
             Some(Arg::Ent(e)) if e.kind == EntKind::Line => Some(e.i()),
@@ -695,6 +694,14 @@ impl Constraint {
             Arg::Param(p) => Some((self.args[curve].ent().i(), p)),
             _ => None,
         }
+    }
+
+    /// The traced body this constraint is a contact with, and the two Params holding its place on it
+    /// (a curve's second held at none).
+    pub(crate) fn traced_place(&self) -> Option<(usize, [u32; 2])> {
+        let body = self.traced_of()?.i();
+        let mut at = self.args.iter().filter_map(|a| match a { Arg::Param(p) => Some(*p), _ => None });
+        Some((body, [at.next()?, at.next()?]))
     }
 
     /// The parametric entity this constraint runs along, of *either* family, and the Param
@@ -1296,7 +1303,7 @@ impl Constraint {
                 let v = self.attitude_read(sk).expect("a circle in space is drawn in a plane");
                 [self.lifted_columns(sk), vec![rad(1)], plane_columns(sk, v)[3..].to_vec()].concat()
             }
-            CKind::Fix | CKind::Ccw | CKind::Cw => {
+            CKind::Fix | CKind::Ccw => {
                 unreachable!("{:?} is a gauge and is never in a sketch", self.kind)
             }
         }

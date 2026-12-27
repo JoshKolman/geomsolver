@@ -42,6 +42,8 @@ const BRIDGE_READS: usize = 8;
 /// (`Tracer::unit`). A contact curve is traced on a grid of a quarter row.
 pub(crate) const ROW_SPACING: f64 = 0.15;
 pub(crate) const COLUMN_SPACING: f64 = 0.5;
+/// How many times as finely a band that cannot be traced is stepped out of the blank, in turn.
+const BAND_STEPS: [f64;2] = [4.,16.];
 /// The length of the faces a cut's walk runs over (`Loop::walked`) at unit one, in millimetres:
 /// the configured hypoid pinion's crown tooth's at the mill its balance of profile radii found
 /// (11.2527°, before #904), the cut the lengths of this construction were set on, kept as the unit
@@ -688,10 +690,24 @@ impl Tracer<'_> {
     /// A sheet's columns traced and read at even walk lengths (`layout`'s first part), which every
     /// row placement is laid out from (`Columns::layout`): a second placement of the same columns
     /// traces nothing again.
+    ///
+    /// The band runs on out of the blank a step at a time, and a step may carry it into another part of
+    /// the cutter, a hole beside the band, where no contact runs on from its neighbour's: a band that
+    /// cannot be traced is stepped out again more finely (`BAND_STEPS`), and what the first said is said
+    /// where none can (#699).
     pub fn columns<'t,'s>(&'t self,station_at: &'t StationAt<'t,'s>,band: Band,margin: f64,
         station_margin: f64) -> Result<Columns<'t,'s>,TraceError> {
+        let of = |finer: f64| self.columns_of(station_at,band,finer,margin,station_margin);
+        of(1.).or_else(|e| match e {
+            TraceError::Failed(_) => BAND_STEPS.iter().find_map(|&finer| of(finer).ok()).ok_or(e),
+            _ => Err(e),
+        })
+    }
+    /// `columns` of the band stepped out `finer` times as finely.
+    fn columns_of<'t,'s>(&'t self,station_at: &'t StationAt<'t,'s>,band: Band,finer: f64,margin: f64,
+        station_margin: f64) -> Result<Columns<'t,'s>,TraceError> {
         let inside = self.inside;
-        let step = (band.stations[1]-band.stations[0]).max(COLUMN_SPACING*self.unit/band.radius);
+        let step = (band.stations[1]-band.stations[0]).max(COLUMN_SPACING*self.unit/band.radius)/finer;
         let [mut lo,mut hi] = band.stations;
         while self.reaches(&station_at(lo-station_margin)?)? {
             lo -= step; if hi-lo > band.limit { return Err(KernelError::failed("the sheet's band of stations does not leave the blank").into()); }
@@ -1098,9 +1114,20 @@ pub fn traced_sheet(name: &str,scale: f64,cutter: &Cutter,chart: Chart,inside: I
     let reach = cutter.reach(&tracer).at(Stage::Reach)?;
     let mut fitted = sheet_over(name,cutter,&mut tracer,&reach,1.,near,tolerance,face_name,say)?;
     let held = cutter.held(&tracer,near,&reach).at(Stage::Reach)?;
+    // (`sheet_over` sets the tracer's unit, which these are not read by)
+    let tracer_at = Tracer {..tracer};
     let contacts: Vec<(V,V)> = held.iter().map(|c| (c.found.position,c.found.normal)).collect();
-    let off = |fitted: &Fitted,unit: f64| super::sheet::left_off(fitted,&contacts,unit,tolerance);
-    let mut apart = off(&fitted,tracer.unit);
+    // the contacts off a sheet, but those the sweep buries (`Cutter::buried`), each asked of once
+    let mut buried: Vec<Option<bool>> = vec![None;held.len()];
+    let mut off = |fitted: &Fitted,unit: f64| -> Result<Vec<usize>,Refused> {
+        let mut left = super::sheet::left_off(fitted,&contacts,unit,tolerance);
+        let asked: Vec<usize> = left.iter().copied().filter(|&i| buried[i].is_none()).collect();
+        let found = cutter.buried(&tracer_at,&asked.iter().map(|&i| held[i].clone()).collect::<Vec<_>>()).at(Stage::Reach)?;
+        for (&i,b) in asked.iter().zip(found) { buried[i] = Some(b) }
+        left.retain(|&i| buried[i] == Some(false));
+        Ok(left)
+    };
+    let mut apart = off(&fitted,tracer.unit)?;
     let dips = |fitted: &Fitted| -> Result<bool,Refused> {
         Ok(!super::sheet::edge_in_blank(&fitted.face,fitted.sheet.rows.max(fitted.sheet.columns),inside).at(Stage::Reach)?.is_empty())
     };
@@ -1114,7 +1141,7 @@ pub fn traced_sheet(name: &str,scale: f64,cutter: &Cutter,chart: Chart,inside: I
         (say.stage)(&format!("`{name}`: its contacts run on past the sheet's edge in the blank; laid {wider} times as far out of it"));
         let Ok(laid) = sheet_over(name,cutter,&mut tracer,&reach,wider,near,tolerance,face_name,say) else { break };
         dipping = dips(&laid)?;
-        let left = off(&laid,tracer.unit);
+        let left = off(&laid,tracer.unit)?;
         if left.is_empty() && (!dipping || !apart.is_empty()) { return Ok(laid) }
         // (one that holds every contact found is let go for none but a sheet clear of the blank)
         if !apart.is_empty() { apart = left; fitted = laid; }
@@ -1124,12 +1151,12 @@ pub fn traced_sheet(name: &str,scale: f64,cutter: &Cutter,chart: Chart,inside: I
     let mut why = String::new();
     while fitted.patches.len()+1 < PATCHES {
         let over = format!("{name} (patch {})",fitted.patches.len()+2);
-        let rest: Vec<Held> = apart.iter().map(|&i| held[i]).collect();
+        let rest: Vec<Held> = apart.iter().map(|&i| held[i].clone()).collect();
         let (more,unit) = match super::other_patch::sheet(&over,cutter,&tracer,&rest,near,tolerance,face_name,say) {
             Ok(laid) => laid,
             Err(e) => { why = format!(" ({})",e.message); break }
         };
-        let gone = off(&more,unit);
+        let gone = off(&more,unit)?;
         let left: Vec<usize> = apart.iter().copied().filter(|i| gone.binary_search(i).is_ok()).collect();
         (say.stage)(&format!("`{over}`: holds {} of the {} contacts off the sheets before it",apart.len()-left.len(),apart.len()));
         if left.len() == apart.len() { break }
@@ -1182,7 +1209,11 @@ fn sheet_over(name: &str,cutter: &Cutter,tracer: &mut Tracer,reach: &super::cutt
     let columns: std::cell::RefCell<Option<((f64,f64),Columns)>> = std::cell::RefCell::new(None);
     let widened = |placement: Rows| -> Result<(Layout,Sheet),KernelError> {
         // a curve first runs a millimetre out of the blank at unit one
-        let (mut margin,mut station_margin) = (wider*unit,wider*(reach.stations[1]-reach.stations[0])*0.15);
+        // (a band no wider than a step of its columns, one station's it may be, has no width to widen by:
+        // laid wider, it is run out by that step)
+        let step = COLUMN_SPACING*unit/reach.radius;
+        let narrow = if width < step { (wider-1.)*step } else { 0. };
+        let (mut margin,mut station_margin) = (wider*unit,wider*width*0.15+narrow);
         for _ in 0..6 {
             let layout = {
                 let mut traced = columns.borrow_mut();
@@ -1217,7 +1248,10 @@ fn sheet_over(name: &str,cutter: &Cutter,tracer: &mut Tracer,reach: &super::cutt
                 } }
                 (say.stage)(&format!("`{name}`: the sheet's edge is in the blank (first row {}, last row {}, first column {}, last column {} \
                     points); widening its margins",within[0],within[1],within[2],within[3]));
-                margin *= 1.6; station_margin *= 1.6; continue
+                margin *= 1.6;
+                // (run out by a step already, only where its own ends are what is in the blank)
+                if narrow == 0. || within[2]+within[3] > 0 { station_margin *= 1.6 }
+                continue
             }
             if let Some(fault) = sheet.chart_fault(inside)? { return Err(KernelError::failed(format!("`{name}`: the sheet is not one regular chart: {fault}"))) }
             (say.stage)(&format!("`{name}`: sheet {}x{}, one chart{}",sheet.rows,sheet.columns,layout.shear.said(cutter.revolved())));
