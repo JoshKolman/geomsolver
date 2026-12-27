@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.392 — December 2026**
+**Specification, Draft 0.394 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -24,7 +24,7 @@ Passing an entity as an instance argument makes two names refer to *one* entity 
 **P2 — Component bodies are unordered.**
 Statements within a component body form a set. Reordering the statements of a body MUST NOT change the meaning of a program. Statements interact only through the entities they name. The only ordered contexts in the language are the interiors of single statements where order is semantic (a chain's links, a face's walk, argument lists).
 
-**[0.278]** So a statement may stand above anything it reads — a set, a chain, a line whose end it is drawn over, a contact it is stated at — in the document, a component's body, a traced body or a block. What the document leaves open is not covered: a point nothing seeds starts where the implementation puts it (one stated at a known place on a path, `m coincident(t == 0.3) g`, at that place **[0.334]**), and a drawing with more than one solution, started from such points, may come to another of them when the statements are reordered. Seed the point to choose.
+**[0.278]** So a statement may stand above anything it reads — a set, a chain, a line whose end it is drawn over, a contact it is stated at — in the document, a component's body, a traced body or a block. What the document leaves open is not covered: a point nothing seeds starts where the implementation puts it (one stated at a known place on a path, `m coincident(t == 0.3) g`, at that place **[0.334]**; one stated by both its coordinates in the plane it is drawn in, `p coords(du: 20, dv: 5) P`, there **[0.391]**), and a drawing with more than one solution, started from such points, may come to another of them when the statements are reordered. Seed the point to choose.
 
 **[0.2]** P2 binds the *document* as well as the program text: every piece of state a document carries MUST be attached to the statement it qualifies, and MUST NOT be keyed by a statement's position in a body or by an entity's index (§13.1). Without that rule P2 is an assertion an implementation can satisfy in the parser and lose in the file format — and it fails silently, which is the worst way for it to fail.
 
@@ -1136,6 +1136,22 @@ body grown about its faces turned inside out, where that construction builds (pl
 corners of three faces: a boss put on a body, a pocket cut from it); elsewhere, and where a wall
 stands on a face left open, it is read point by point, and an exact export refuses it in those
 words.
+
+**Rounds taken off** **[0.394]** is a word of the standard library over §6.21's sets, not a feature
+of the kernel: `walls sharp rounds` gives the body the faces are of without the rounds `rounds`. For
+each round `g` and each two of `walls`, `a` and `b`, that meet it, the body is united with the points
+of `a.side` and `b.side` past `g`, and less the points of neither that are in `g.side` — kept between
+the ends of `g`'s edges with `a` and `b`, on the walls' side of every further one of `walls` meeting
+`g`, and where `distance(p, g) <= distance(p, reach)`, `reach` the points of `boundary(g.side)`
+between the same ends. The last keeps the corner apart from the rest of the body, which is on the
+same sides. So a round in a convex edge has its corner given back, and one in a foot what it filled
+taken away. It acts on the body after its other terms, as a round does (the stratum, above). Where a
+wall's surface ends at the round it goes on along its tangent, and an implementation says so. A round
+that goes on tangent into a face that is in neither set, walls that do not meet past a round, and
+another term of the body reading the same faces are refused by name, never approximated.
+*Non-normative:* the rounds taken off a body are built together, by running the faces round them on
+until they meet, held to the point-by-point reading beside every face made; so each wall is one face
+and keeps its name.
 
 **The brackets are what the thing is made of** (§4.3, §6.2): a set, or the solids of a body. **[0.199]** `solid(…)` takes no labels. Through 0.198 a face was swept by labels of the constructor — `from:`, `to:`, `depth:`, **[0.80]** `draft:`, `through:`, `about:`, `sweep:` and `sense:` (**[0.100]** `along:` retired before them, below) — and each is now **E001** at the label, its message naming the replacement written from the document's own arguments: `solid(sec, depth: 30mm)` is "a solid is the points of a set, and `solid(…)` takes no labels (#737): write `solid(std.solids.Prism(sec, from: -30mm, to: 0))`, with `use std.solids`"; `from:`/`to:` are `Prism`'s (with `draft:`, `Drafted`'s); `about:`, `sweep:` and `sense:` are `Revolution`'s, `sense: cw` its interval below nothing (`from: -90deg, to: 0deg`); `through: B` is `Through(F)`, cut from `B`.
 
@@ -3309,7 +3325,7 @@ every q in path: ground distance(in: (0mm, 0.25mm), along: std.z) q
 some q in path: q distance(<= 2mm) peg                       // the path comes within 2 of peg
 ```
 
-  `q` is a point of the curve and no unknown of the drawing: it is named by the statement alone, takes a name nothing in scope has, and is not drawn. The statement states no equation and takes no freedom, and is met or broken as one: at the place of `c` that comes nearest to breaking `B` for `every`, nearest to holding it for `some`. It is met by what `c` is drawn from: where the solution breaks it, a solver moves the drawing along the freedom its equations leave, to the nearest pose it finds where every bound and orientation holds, and fails the solve where it finds none (`a bound does not hold`). An implementation that reads `c` at some of its places MUST say so beside the verdict, as it does of a claim over an interval (§9.7). A relation that is no bound is **E040**, as is a `c` that is no curve and, in an `in P { … }` block, a `c` that is not drawn in `P`; one statement binds one point (**E001**).
+  `q` is a point of the curve and no unknown of the drawing: it is named by the statement alone, takes a name nothing in scope has, and is not drawn. The statement states no equation and takes no freedom, and is met or broken as one: at the place of `c` that comes nearest to breaking `B` for `every`, nearest to holding it for `some`. It is met by what `c` is drawn from: where the solution breaks it, a solver moves the drawing along the freedom its equations leave, to the nearest pose it finds where every bound and orientation holds, and fails the solve where it finds none (`a bound does not hold`). An implementation that reads `c` at some of its places MUST say so beside the verdict, as it does of a claim over an interval (§9.7). **[0.387]** `claim` before either asks the same and moves nothing (§9.7). A relation that is no bound is **E040**, as is a `c` that is no curve and, in an `in P { … }` block, a `c` that is not drawn in `P`; one statement binds one point (**E001**).
 - **[0.369] All along a parameter** a bound is a **limit**, and moves the drawing's numbers. `over t { m distance(>= 3mm, along: std.z) guard }`, over a declared parameter (`param t: Angle over (a, b)`, §6.3) or an increasing stretch of it, `over t in (a, b) { … }`, requires each bound of its body at every instant of the stretch. It is `claim over t { … }` (§9.8) without the `claim`: that judges what the drawing comes to, and this changes it.
   - **What moves:** the drawing's free numbers, `param h: Length` with no value, and the free coordinates of a point no relation ties to what the parameter moves: the height of a guard. Each is one number however the parameter runs, and everything else follows the parameter, a number the drawing works out (`a distance(h) b` between two points otherwise placed) among it. A drawing left with any other freedom, or that does not move with its free numbers held, is not followed, and the limit has no answer. A limit that holds MUST move nothing. Otherwise the numbers move, the relations of the drawing holding, to the nearest to where they stood that meet every limit, near by least squares over how far a unit of each moves the drawing.
   - **It states no row:** the freedoms left are the drawing's still, and are counted. Where fewer places are met than there are freedoms the answer rests on the hints, and an implementation MUST say so.
@@ -3343,6 +3359,14 @@ A claim MUST be judged. At a solution, diagnosis classifies each claim as exactl
 * **violated** — the claim does not hold at this solution;
 * **consuming** — the claim holds, but its rows add rank: only the pose satisfies it, and
   enforcing it would have removed a freedom. The claim claims too much.
+
+**[0.387] A claim of a curve's points.** `claim every q in c: B` and `claim some q in c: B`, `c` and `B` as §9.6 has them, ask whether the bound holds along the curve as the drawing has it. Each MUST be reported as one of three:
+
+* **holds**, a theorem: for `every`, shown of every point of `c`; for `some`, shown at a point, which is named;
+* **refuted**, violated: for `every`, at a point that breaks `B`, which MUST be named with what is measured there and how far past its edge it is; for `some`, shown of every point of `c`, with the nearest named;
+* **not proved**, neither of them: with the place and why.
+
+What is said of every point MUST be shown over the whole of `c`, by an enclosure that covers it: a reading at some of its places may refute an `every` and may not pass one. An implementation MAY judge to the tolerance it holds a stated bound to. A drawing is judged where its solution puts it, in the numbers that solution is held in. `B` may read an unknown the drawing settles, as a stated bound may. Such a claim is written by itself, and not in a `claim { … }` block or a `claim over t { … }` (**E040**).
 
 **Certified. [0.347]** Whether a claim holds, and what rank it adds, are read in floating point, to
 a tolerance. A theorem MAY besides be **certified to X**: near the drawn pose there is one at which
@@ -4136,7 +4160,7 @@ by its dotted path, asked for by its own `use` and named by that path (`use std.
 | `std.place` | where points, lines and planes stand: `horizontal`, `vertical`, `offset`, `right_of`, `left_of`, `above`, `below`, `coords`, `on_u`, `on_v`, `skew`, `turned`, `square`, `aligned`, `leans`, `faces` **[0.238]**, `seats`, `stands` **[0.300]**, `raised` |
 | `std.shapes` | figures drawn in a plane: `CenteredRectangle`, `Ellipse`, `Polygon`, `Hex`; and `hangs` |
 | `std.sets` | surfaces as sets (§6.21): `Sphere`, `Cylinder`, `Cone`, `ConeThrough`, `HalfSpace`, `Offset`; and `on_sphere` |
-| `std.rounds` | rounds and chamfers (§6.9): `round`, `chamfer`, `Run`, `Fill`, `Corner`, `CornerFill`, `Flat`, `FlatFill`, `Rounded`, `Chamfered`, `Grown`, `shell` |
+| `std.rounds` | rounds and chamfers (§6.9): `round`, `chamfer`, `Run`, `Fill`, `Corner`, `CornerFill`, `Flat`, `FlatFill`, `Rounded`, `Chamfered`, `Grown`, `shell`, `sharp` |
 | `std.panels` | developable panels: `Developable`, `Development` |
 | `std.sheet` | **[0.357]** a part cut flat from sheet and bent along lines across its outline: `Stock`, `Bend`, `Flange`, `Carried`; **[0.389]** ribs pressed into it: `Bead`, `Gusset`, `Elbow` |
 | `std.solids` | **[0.199]** the solids a drawing makes of its faces, each a set (§6.9): `Prism`, `Drafted`, `Revolution`, `Through`; **[0.201]** `Countersink`; **[0.246]** `Between`; **[0.263]** `Tube` |

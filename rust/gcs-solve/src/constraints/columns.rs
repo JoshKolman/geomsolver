@@ -1,6 +1,7 @@
 //! What a constraint reads: its constants and its columns, a lift's and an axis's
 //! included.
 
+use crate::fmath::Det;
 use super::*;
 
 /// A line's two ends lifted, three columns each.
@@ -156,7 +157,7 @@ impl Constraint {
             let now = || {
                 let c = &sk.curves[self.args[0].ent().i()];
                 let (f, g) = (sk.point_xy(c.args[0].i()), sk.point_xy(c.args[1].i()));
-                (g.0 - f.0).hypot(g.1 - f.1)
+                (g.0 - f.0).dhypot(g.1 - f.1)
             };
             return vec![len.unwrap_or_else(now)];
         }
@@ -1530,7 +1531,8 @@ impl Constraint {
     /// for it (E060), so the row states nothing and has no columns to ask for.
     pub fn round_unplaced(&self, sk: &Sketch) -> bool {
         matches!(self.kind, CKind::PointOnCircle3 | CKind::PointAlongArc3 | CKind::ArcFraction
-            | CKind::TangentCircleAt3 | CKind::TangentLineCircle3) && self.attitude_read(sk).is_none()
+            | CKind::TangentCircleAt3 | CKind::TangentLineCircle3 | CKind::RunsOn3)
+            && self.attitude_read(sk).is_none()
             || self.kind == CKind::PlaneTangentRound
                 && sk.plane_of(sk.round_center(self.args[1].ent())).is_none()
     }

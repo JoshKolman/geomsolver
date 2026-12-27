@@ -512,12 +512,18 @@ of a block of that size with a blind pocket and a boss, mm³.
 | boss 10 taller / 3 shorter | 24823.1 / 23802.1 | – | 24823.1 / 23802.1 |
 | the boss's top alone deleted (the box-top case) | refused | – | no body |
 | one of a pipe's two opposite holes | 21991.1, **both filled** | 21849.24 | 21849.24 |
-| a rounded edge deleted | refused, no end | 24037.70 | 24037.70 |
+| a rounded edge deleted | 24037.70, by `sharp` | 24037.70 | 24037.70 |
 
-The last two are the limit. A set of sides may be several separate places. The pipe's holes are on
-the same side of every face round them; a round's ball touches both its neighbours, so the corner it
-rounds and the rest of the block are too. A bound that tells the places apart mends the pipe
+The pipe's row is the limit. A set of sides may be several separate places, and the pipe's holes are
+on the same side of every face round them. A bound that tells the places apart mends it
 (`given_bodies::a_piece_said_by_sides_is_every_place_on_them`).
+
+**A round's corner has such a bound, and needs no `piece`** ([0.394]; this section said until then
+that a rounded edge could not be deleted by sides). The corner a round took off its edge and the rest
+of the block are on the same sides of the two walls, but only the corner's points are nearest, of all
+the round's surface between its ends, to the round itself: `distance(p, g) <= distance(p, reach)`.
+`std.rounds`' `walls sharp rounds` says so, of a round in a convex edge and, every side turned round,
+of one in a foot (contract/rounds.md, "Rounds taken off").
 
 **`Bounded`, the body a set of faces bounds**, would say it whole: the faces left out are missing,
 those beside them run on, and a surface may be given in their place. It rests on one notion the

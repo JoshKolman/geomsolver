@@ -4,12 +4,34 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.394] Rounds are taken off: `walls sharp rounds`** (#993). A word of `std.rounds`. The body the
+faces are of, without the rounds listed: the walls either side of each run on until they meet, so the
+corner a round took off its edge is given back and what it filled of a foot is taken away. A body a
+file gives has its round laid at another radius by the two statements it takes, `walls sharp blend`
+and `tip.side round(r: 14mm) tip.nose` over `tip := solid(part)`. What each word means is a set
+written in Solvent, and an exact build is made of it for as many rounds as are taken off one body. A
+wall whose surface stops where its round began, as a file's spline does, is run on along its tangent,
+and that is said every time (N081). A round that goes on into a face not listed, one whose walls do
+not meet, and a second term reading the same faces are refused by name.
+
 **[0.392] What a call written in place gives stands still** (#1728). In `some s: p in Station(fold,
 wide: 20mm - 5mm * s, s: s).sec at s` the `s` of `wide:` was read once, where the document's own `s`
 stands, so the taper was not built and nothing said so; so was a line the parameter moves. Both are
 E103, saying to write the law inside `Station` or to name the station, `st := Station(…, s: s)`, and
 sweep `st.sec`, which built what was meant and still does. A traced call that reads the number it
 runs, where the document has another of the name, is refused alike.
+
+**[0.391] A point stated by its coordinates starts there** (#1723). A point nothing seeds, stated by
+both its coordinates in the plane it is drawn in (`p coords(du: 20, dv: 5) P`, `on_u`, `on_v`),
+starts at them. It started where it was made and was moved there by the solve, which could carry a
+hinted point drawn over it to another root: `twist_drill/wheel.sv` with its round at 2.8 mm solved
+with the round's centre on the wrong side of its ends. No spelling changes; a drawing with several
+solutions may come to another of them.
+
+**[0.390] A sweep of a sweep is built exactly** (#1548), where the kernel builds each of the two: the
+tool of the outer is the solid the inner is built as. So the workspace draws it and a body it cuts,
+its volume and size are the solid's, and a STEP file holds it. It was read from its field alone, and a
+STEP file of it was refused. A sweep of a body with a sweep among its terms still is.
 
 **[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
 punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or
@@ -25,6 +47,19 @@ is added.
 line, is the cubic between its two ends, along `u` at the first and `v` at the last, and straight out
 of an end given neither: a chain of one link, which could not be written and was refused ("`l` is
 not one"). In a plane and in space alike. No spelling changes.
+
+**[0.387] What holds of a curve's points may be claimed** (#1669). `claim every q in path: q
+distance(<= 2mm) l` and `claim some q in path: …` ask of the drawing there is what the same
+statement without `claim` ([0.350]) moves it to keep. They were refused (E001, E040). The verdict is
+of the whole curve and no sample of it: the curve and the bound are enclosed over stretches that
+cover it, rounding included. It holds where every stretch keeps the bound; it is refuted by a place
+that breaks it, named with what it measures there and how far past its edge; and it is **not
+proved**, which is no pass, where neither is shown, with the place and the reason. Lines, arcs,
+circles, splines, computed curves and the traces of points held by plain relations are read so. A
+curve that states a rate, an envelope, a free curve and a panel's edge laid flat are not yet, and
+say so. A bound a curve only just keeps holds to the tolerance a stated one is held to. An
+`every` or a `some` written on the line after a claim was taken for one of the claim's, and is read
+by itself now.
 
 **[0.386] `cw(a, b, c)` is written `ccw(b, a, c)`** (#76). The two said one thing: `c` to the right
 of the ray from `a` to `b` is to its left from `b` to `a`. `cw` is refused where it is written, with

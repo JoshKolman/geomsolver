@@ -1743,6 +1743,25 @@ test('a least is met, said in the core\'s words, and kept by a drag', () => {
   sk.dispose();
 });
 
+test("a claim of a curve's points comes with its verdict and its place", () => {
+  const head = 'unit mm\nuse std\nin std.front {\n  a := fix((0, 0)) point\n  b := fix((40, 0)) point\n'
+    + '  l := line(a, b)\n}\n';
+  const told = (claim: string) => {
+    const doc = Document.read(`${head}${claim}\n`);
+    assert.ok(solve(doc.sketch).success);
+    const d = diagnose(doc.sketch);
+    assert.equal(d.claimsAlong.length, 1);
+    return { d, c: d.claimsAlong[0] };
+  };
+  const held = told('claim every q in l: q distance(<= 41mm) a');
+  assert.equal(held.c.holds, true);
+  assert.deepEqual(held.d.claimsTheorem, [held.c.constraint]);
+  const broken = told('claim every q in l: q distance(<= 39mm) a');
+  assert.equal(broken.c.holds, false);
+  assert.deepEqual(broken.d.claimsViolated, [broken.c.constraint]);
+  assert.ok(Math.abs(broken.c.past! - 1) < 1e-6 && Math.abs(broken.c.point![0] - 40) < 1e-6);
+});
+
 test('a claim reads as one, and a claimed dimension is drawn as a reference dimension', () => {
   // what the app puts in a constraint row and on a callout comes from the core, so both
   // bindings say the same thing about a claim and neither has a rule of its own

@@ -2,6 +2,7 @@
 //! may write, what the file calls it, and where the file stands it — which of four bolts
 //! `gearbox.bolt[2]` is.  Asked of the file and not of the drawing, whose solids are only those it
 //! reads.
+use crate::fmath::Det;
 use super::faces::{number, triple};
 use crate::json::{object, Json};
 use crate::syntax::Program;
@@ -39,7 +40,7 @@ pub fn given_parts(p: &Program, units: crate::units::Units, asked: &dyn Fn(&str)
                 x if x.abs() < 1e-9 * h => 0.0,
                 x => x / mm,
             });
-            out.push(PartRead { name, written: part.written.clone(), volume: m[0] / mm.powi(3),
+            out.push(PartRead { name, written: part.written.clone(), volume: m[0] / mm.dpowi(3),
                                 about });
         }
     }

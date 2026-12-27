@@ -187,6 +187,66 @@ A chamfer(d) B := {
 }
 chamfer(d) X := X chamfer(d: d) X
 
+// -- rounds taken off ---------------------------------------------------------------------------
+//
+// `walls sharp rounds`: the body the faces are of without the rounds `rounds`, the walls either
+// side of each run on until they meet.  A round took a corner off the edge its two walls make, or
+// filled the foot between them; the corner is given back, the foot taken away.  Each round is
+// listed, and the walls beside it, so nothing between two walls is taken for a round that is not
+// said to be one.  A wall whose surface stops where its round begins (a file's spline) is run on
+// along its tangent.  The rounds of a body a file gives are laid again, or at another radius, by
+// `round` over the body this makes:
+//
+//   walls sharp blend
+//   tip := solid(part)
+//   tip.side round(r: 14mm) tip.nose
+
+// What a round's face `g` took off the edge its walls `a` and `b` make: within both walls' sides
+// and past the round, only where the point's nearest point of the round's surface, short of where
+// the round ends, is on the round itself.
+component Unrounded(g: face, a: face, b: face) := { p |
+  p in a.side
+  p in b.side
+  p not in g.side
+  along_a := { q | q in g; q in a }
+  along_b := { q | q in g; q in b }
+  p in along_a.ends
+  p in along_b.ends
+  reach := { q | q in boundary(g.side); q in along_a.ends; q in along_b.ends }
+  distance(p, g) <= distance(p, reach)
+}
+
+// The same at a round in a concave edge, every side turned round: what the round filled.
+component Unfilled(g: face, a: face, b: face) := { p |
+  p not in a.side
+  p not in b.side
+  p in g.side
+  along_a := { q | q in g; q in a }
+  along_b := { q | q in g; q in b }
+  p in along_a.ends
+  p in along_b.ends
+  reach := { q | q in boundary(g.side); q in along_a.ends; q in along_b.ends }
+  distance(p, g) <= distance(p, reach)
+}
+
+walls sharp rounds := {
+  repeat g in rounds {
+    beside := { w | w in walls.faces; w meets g }
+    repeat a in beside {
+      others := { w | w in walls.faces; w meets g; w != a }
+      repeat b in others {
+        thirds := { w | w in walls.faces; w meets g; w != a; w != b }
+        corner := Unrounded(g, a, b)
+        cornered := solid({ p | p in corner; repeat c in thirds { p in c.side } })
+        g.body or { p | p in cornered }
+        foot := Unfilled(g, a, b)
+        footed := solid({ p | p in foot; repeat c in thirds { p not in c.side } })
+        g.body and { p | p not in footed }
+      }
+    }
+  }
+}
+
 // -- a solid grown ------------------------------------------------------------------------------
 //
 // `B` grown by `d` all round, as a solid of its own (`.body`): the points within `d` of it, so a

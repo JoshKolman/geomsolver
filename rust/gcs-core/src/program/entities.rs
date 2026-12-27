@@ -1708,6 +1708,46 @@ pub(super) fn stated_on_curves(
     }
 }
 
+/// **A point nothing seeds, stated by both its coordinates, starts there** (`p coords(du: 20, dv: 5)
+/// P`, `p on_u(d: 20) P`, #1723), drawn in the plane they are measured in, the numbers known.
+/// Scattered, it is carried there by the solve, which moves with it whatever is drawn over it: an
+/// arc whose ends came in so had its centre, hinted on its root, carried across to the other.
+/// Whether any was moved.
+pub(super) fn stated_in_frames(
+    sk: &mut Sketch, deferred: &[Deferred], held: &BTreeSet<u32>,
+) -> bool {
+    use crate::constraints::{Arg, CKind, OrdinateForm};
+    let loose = unseeded(sk, deferred);
+    let mut stated: BTreeMap<usize, [Option<f64>; 2]> = BTreeMap::new();
+    for c in sk.constraints.iter().filter(|c| c.states_rows()) {
+        let axis = match c.form() {
+            Some(OrdinateForm::CoordU) => 0,
+            Some(OrdinateForm::CoordV) => 1,
+            _ => continue,
+        };
+        let Arg::Ent(p) = c.args[1] else { continue };
+        let at = match c.kind {
+            CKind::Level => Some(0.0),
+            _ => super::regions::settled_number(&c.args[3], sk)
+                .map(|d| c.side().unwrap_or(1.0) * d),
+        };
+        if let Some(at) = at.filter(|_| loose.contains(&p.i())) {
+            // of two that disagree neither is met: the first said
+            stated.entry(p.i()).or_default()[axis].get_or_insert(at);
+        }
+    }
+    let seeds = Seeds::new(sk, held);
+    let mut any = false;
+    for (p, at) in stated {
+        let [Some(x), Some(y)] = at else { continue };
+        for (q, v) in sk.entity_params(EntRef::point(p)).into_iter().zip([x, y]) {
+            seeds.write(sk, q, v);
+        }
+        any = true;
+    }
+    any
+}
+
 /// Where a relation that says how far along a path its point is puts it, the number known: as the
 /// path stands.
 fn stated_place(sk: &Sketch, c: &crate::constraints::Constraint) -> Option<[f64; 3]> {
@@ -1739,7 +1779,7 @@ fn stated_place(sk: &Sketch, c: &crate::constraints::Constraint) -> Option<[f64;
             // (its radius by the point it starts at: the number is the solve's to settle)
             let (x, y) = sk.point_xy(of);
             let (sx, sy) = sk.point_xy(sk.arcs[on.i()].start as usize);
-            let r = (sx - x).hypot(sy - y);
+            let r = (sx - x).dhypot(sy - y);
             flat(of).then(|| sk.world_in(sk.plane_of(of), (x + r * cos, y + r * sin)))
         }
         CKind::PointOnSpline => {

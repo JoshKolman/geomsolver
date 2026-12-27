@@ -181,3 +181,34 @@ fn the_square_to_the_circle_is_its_areas_integral() {
     let e = determined(include_str!("../../examples/lofts/square_to_circle.sv"));
     holds(&e, "transition", 8000.0 + 1000.0 * PI);
 }
+
+/// **An arc that shrinks to a point has no turn of its own there** (#243): along every rail of
+/// `square_to_circle.sv`, closest of all beside the end its corners' arcs are points at, the walls
+/// either side stand on each other. The turn the solve left such an arc carried its end 6.5e-7 mm off
+/// its neighbour's inside the last piece, and the walls were run in pieces a ten-millionth of the
+/// loft long.
+#[test]
+fn walls_meet_along_their_rails_beside_an_arc_shrunk_to_a_point() {
+    use gcs_core::brep::Pcurve;
+    let e = determined(include_str!("../../examples/lofts/square_to_circle.sv"));
+    let x = e.sketch.exact_solid(index(&e, "transition")).unwrap_or_else(|m| panic!("{m}"));
+    let b = &x.brep;
+    let mut read = 0;
+    for f in b.faces() {
+        for c in f.loops.iter().flatten() {
+            let Pcurve::Line { a, b: z } = &c.pcurve else { continue };
+            let edge = &b[c.edge];
+            read += 1;
+            for i in 0..=2000 {
+                let t = (i as f64 / 2000.0).powi(4);
+                for t in [t, 1.0 - t] {
+                    let on = f.surface.point([a[0] + t * (z[0] - a[0]), a[1] + t * (z[1] - a[1])]);
+                    let p = edge.point(edge.t[0] + t * (edge.t[1] - edge.t[0]), b.vertices());
+                    let off = gcs_core::space::distance(on, p);
+                    assert!(off <= 1e-11 * b.size(), "`{}` at {t:e} of an edge: {off:e} off", f.name);
+                }
+            }
+        }
+    }
+    assert!(read > 0, "no wall was read on its own parameters");
+}

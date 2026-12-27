@@ -1,7 +1,8 @@
 //! **A smooth toolpath that comes back over itself** (#931, `swept::pieces`): a run of slides and
 //! turns that join smoothly is sewn as one sweep, its sides between half the tool at either end, and
 //! where the run came back over its own way those faces crossed one another and the cut was refused
-//! as wrong. The run is parted there. Upright mills of radius 3, flat, bull-nosed and ball-ended, in
+//! as wrong. The run is parted there. And so an arc no wider than the tool, which passes over its own
+//! centre all along: the tool at either end and what it turns through between. Upright mills of radius 3, flat, bull-nosed and ball-ended, in
 //! a block 100 by 80 by 20, its top at nought.
 use cad_kernel::build::{prism,revolve,Profile,ProfileEdge};
 use cad_kernel::geom::{tolerance,Frame,V};
@@ -105,6 +106,70 @@ fn a_smooth_path_over_itself_is_its_moves_cut_one_at_a_time() {
             for m in moves { (left,tip) = run(&left,c,tip,&[*m]); }
             let (v,want) = (volume(&whole),volume(&left));
             assert!((v-want).abs() <= 1e-9*want,"{what}, corner {c}: {v} at once, {want} move by move");
+        }
+    }
+}
+
+/// The area a disc of radius `r` sweeps, its centre `a` from the point it turns by `turn` about: past
+/// that point, the arc of radius `a + r` between the two ends' discs, and beyond them the nearer end's
+/// disc, each read by its farthest point each way round; short of it, the ring's sector between two
+/// half discs, less what the two share.
+fn turned_area(a: f64,r: f64,turn: f64) -> f64 {
+    if r >= a {
+        let far = |phi: f64| a*phi.cos()+(r*r-(a*phi.sin()).powi(2)).max(0.).sqrt();
+        let (n,past) = (400,PI-0.5*turn);
+        let beyond: f64 = (0..=n).map(|k| far(past*k as f64/n as f64).powi(2)*if k == 0 || k == n { 1. } else if k%2 == 1 { 4. } else { 2. }).sum();
+        return 0.5*turn*(a+r).powi(2)+beyond*past/(3.*n as f64)
+    }
+    let apart = 2.*a*(0.5*turn).sin();
+    let shared = if turn > PI && apart < 2.*r { 2.*r*r*(0.5*apart/r).acos()-0.5*apart*(4.*r*r-apart*apart).sqrt() } else { 0. };
+    2.*a*r*turn+PI*r*r-shared
+}
+
+/// **An arc no wider than the tool cuts what it passes over** (#931): a mill of radius 3 on arcs of
+/// radius 0.3 to 2.9. Those of a bull-nose or a ball mill were refused, as one path and move by move, where
+/// the contact round the corner's arc jumped (`Curved`). Held to the area swept at each height
+/// (`turned_area`), summed down the tool's corner.
+#[test]
+fn an_arc_no_wider_than_the_tool_cuts_what_it_passes_over() {
+    let blank = block();
+    for (c,rho,deg) in [(0.,1.,90_f64),(0.,2.9,270.),(1.,0.3,45.),(1.,2.5,90.),(1.,1.5,360.),(3.,1.,90.),(3.,2.9,200.),(3.,2.5,270.),(3.,2.,360.)] {
+        let turn = deg.to_radians();
+        // (over the corner's angle, cut where the disc reaches the centre of the turn, and slowed at
+        // either end of each stretch for the root there)
+        let height = |s: f64| turned_area(rho,R-c+c*s.sin(),turn)*c*s.sin();
+        let cut = if c > 0. { ((rho-R+c)/c).clamp(0.,1.).asin() } else { 0. };
+        let n = 1000;
+        let corner: f64 = [[0.,cut],[cut,FRAC_PI_2]].iter().map(|[p,q]| (1..n).map(|k| {
+            let u = PI*k as f64/n as f64;
+            height(p+(q-p)*0.5*(1.-u.cos()))*(q-p)*0.5*u.sin()*PI/n as f64*if k%2 == 1 { 4./3. } else { 2./3. }
+        }).sum::<f64>()).sum();
+        let whole = if deg == 360. { PI*(rho+R)*(rho+R) } else { turned_area(rho,R,turn) };
+        let want = 160000.-whole*(DEEP-c)-corner;
+        let (left,_) = run(&blank,c,[40.,20.,5.],&[To([40.,20.,-DEEP]),Round([40.,20.+rho],turn)]);
+        left.check(tolerance(blank.size())).unwrap();
+        let v = volume(&left);
+        assert!((v-want).abs() <= 2e-6,"corner {c}, {deg}° at {rho}: {v} against {want}");
+    }
+}
+
+/// **And in a path**: slides into and out of such an arc, to either hand and back beside the way in,
+/// are the moves cut one at a time.
+#[test]
+fn a_path_round_corners_no_wider_than_the_tool_is_its_moves_cut_one_at_a_time() {
+    let blank = block();
+    for c in [0.,1.,3.] {
+        for (rho,turn) in [(1.,FRAC_PI_2),(2.5,PI),(3.,-FRAC_PI_2)] {
+            let start = [20.,30.,5.];
+            let side = f64::signum(turn);
+            let end = if turn == PI { [25.,30.+2.*rho,-DEEP] } else { [40.+rho,30.+side*15.,-DEEP] };
+            let moves = [To([20.,30.,-DEEP]),To([40.,30.,-DEEP]),Round([40.,30.+side*rho],turn),To(end),To([end[0],end[1],5.])];
+            let (whole,_) = run(&blank,c,start,&moves);
+            let (mut left,mut tip) = (blank.clone(),start);
+            for mv in &moves { (left,tip) = run(&left,c,tip,std::slice::from_ref(mv)); }
+            whole.check(tolerance(blank.size())).unwrap();
+            let (v,want) = (volume(&whole),volume(&left));
+            assert!((v-want).abs() <= 1e-9*want,"corner {c}, {rho} by {turn}: {v} at once, {want} move by move");
         }
     }
 }

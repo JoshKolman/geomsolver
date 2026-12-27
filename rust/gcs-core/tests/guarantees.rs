@@ -237,7 +237,7 @@ fn start_as(sk: &mut Sketch, e: &Elaborated, from: &Elaborated, back: &BTreeMap<
 pub(crate) type Law = fn(&str, &Program, &Elaborated) -> Option<String>;
 
 /// The documents whose elaboration, solve or diagnosis takes seconds, held in the slow tier.
-const HEAVY: &[&str] = &[
+pub(crate) const HEAVY: &[&str] = &[
     "benchy/benchy.sv", "box_barge.sv", "conrod/rod.sv", "engine.sv",
     "hub_motor/hub_motor.sv", "hydrostatics/centre_of_mass.sv", "hydrostatics/cylinder.sv",
     "hydrostatics/equilibrium.sv", "hydrostatics/heeled_wedge.sv", "hypoid_drive/drive.sv",

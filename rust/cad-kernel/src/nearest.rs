@@ -17,6 +17,7 @@
 //!
 //! A part none of them discards is halved. `SLACK` of the shape's size ends the halving, so a tie
 //! (a point on an axis, every place as near) ends too.
+use crate::util::fmath::Det;
 use super::enclose::{c3,dot3,sub3,Patch,I3};
 use super::geom::V;
 use crate::util::interval::Iv;
@@ -106,7 +107,7 @@ fn least<const P: usize>(h: &[[Iv;P];P]) -> f64 {
     let mid = |i: usize,j: usize| 0.5*(h[i][j].lo()+h[i][j].hi());
     let off = |i: usize,j: usize| 0.5*(h[i][j].hi()-h[i][j].lo());
     let (a,b,c) = (mid(0,0),mid(0,1),mid(1,1));
-    let l = 0.5*(a+c)-(0.5*(a-c)).hypot(b);
+    let l = 0.5*(a+c)-(0.5*(a-c)).dhypot(b);
     let wide = (off(0,0)+off(0,1)).max(off(1,1)+off(0,1));
     l-wide-8.*f64::EPSILON*(a.abs()+b.abs()+c.abs())
 }
@@ -131,7 +132,7 @@ struct Part<const P: usize> { of: usize,over: [[f64;2];P],patch: Patch<P>,bent: 
 const TILES: usize = 1024;
 
 /// How far a box runs in space, corner to corner.
-fn across(at: &I3) -> f64 { at.iter().map(|x| (x.hi()-x.lo()).powi(2)).sum::<f64>().sqrt() }
+fn across(at: &I3) -> f64 { at.iter().map(|x| (x.hi()-x.lo()).dpowi(2)).sum::<f64>().sqrt() }
 
 impl<const P: usize> Tiles<P> {
     pub(crate) fn of(s: &dyn Shape<P>,pieces: Vec<[[f64;2];P]>,size: f64) -> Tiles<P> {

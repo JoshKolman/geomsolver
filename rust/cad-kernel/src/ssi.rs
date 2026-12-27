@@ -708,9 +708,9 @@ fn net_on_quadric(n: &super::nurbs::Net,f: &dyn Fn(V) -> f64,r: f64,tol: Tol) ->
     };
     let (nu,nv) = (n.poles.len(),n.poles[0].len());
     let (ku,kv) = (2*n.du+1,2*n.dv+1);
-    let lebesgue = |k: usize| 2.*(k as f64).ln()/std::f64::consts::PI+1.;
+    let lebesgue = |k: usize| 2.*(k as f64).dln()/std::f64::consts::PI+1.;
     let chebyshev = |[a,b]: [f64;2],k: usize| -> Vec<f64> {
-        (0..k).map(|i| 0.5*(a+b)+0.5*(b-a)*(((2*i+1) as f64)*std::f64::consts::PI/(2*k) as f64).cos()).collect()
+        (0..k).map(|i| 0.5*(a+b)+0.5*(b-a)*(((2*i+1) as f64)*std::f64::consts::PI/(2*k) as f64).dcos()).collect()
     };
     // (the most `|W² F|` may read at a node and the sheet still stand within `tol`: past it at any
     // node, it does not — a sheet off the quadric is answered at its first node)
@@ -1135,8 +1135,10 @@ pub enum Recognised {
     PlaneQuadric,
     /// A plane holding a rail of a ruled sheet (`rail_in_plane`).
     RailInPlane,
-    /// A plane square to a draft's pull: its section (`parallel::Draft::cut`).
+    /// A plane and a draft: its section, or its leaning cut (`drafts::Draft::cut`, `slanted`).
     DraftCut,
+    /// Two faces leaning off one curve: its parallel where they cross (`drafts::drafts_meeting`).
+    Drafts,
     /// A swept section's patch under a screw or carried round a cylinder about its axis
     /// (`screwed_meeting`, `carried_round`).
     Screwed,
@@ -1234,6 +1236,7 @@ const REVOLUTION: Kinds = &["revolution"];
 const BSPLINE: Kinds = &["bspline"];
 const BLEND: Kinds = &["blend"];
 const FAMILY: Kinds = &["family"];
+const DRAFTED: Kinds = &["blend","extrusion"];
 
 /// Whether a surface of kind `kind` is of `kinds`.
 fn is(kinds: Kinds,kind: &str) -> bool { kinds.is_empty() || kinds.contains(&kind) }
@@ -1310,6 +1313,8 @@ const FORMS: &[Form] = &[
     Form(PLANE,TORUS,Way::Both,Recognised::TorusMeridian,torus_meridian),
     Form(PLANE,CONE,Way::Both,Recognised::PlaneCone,plane_cone),
     Form(PLANE,EXTRUSION,Way::Both,Recognised::PlaneExtrusion,plane_extrusion),
+    // two drafts of one curve, or a draft and a parallel of its curve swept along the pull
+    Form(BLEND,DRAFTED,Way::Both,Recognised::Drafts,|x,y,p| crate::drafts::drafts_meeting(x,y,p.tol.length()).map(Ssi::Curves)),
     Form(EXTRUSION,ANY,Way::Both,Recognised::Extruded,|x,y,p| {
         let Surface::Extrusion(e,c) = x else { return None };
         extruded(e,c,y,p.tol).map(Ssi::Curves)
@@ -1358,11 +1363,13 @@ const FORMS: &[Form] = &[
         let Surface::Plane(pl) = x else { return None };
         rail_in_plane(pl,y.defined::<super::blend::Blend>()?,p.tol).map(Ssi::Curves)
     }),
-    // a draft cut square to its pull: its section there, the curve's exact parallel
+    // a draft cut square to its pull, its section there, the curve's exact parallel; or by a plane
+    // leaning to it, each ruling's one point
     Form(PLANE,BLEND,Way::Both,Recognised::DraftCut,|x,y,p| {
         let Surface::Plane(pl) = x else { return None };
-        let section = crate::parallel::Draft::of(y.defined::<super::blend::Blend>()?)?.cut(pl.o,pl.z,p.tol.length())?;
-        Some(Ssi::Curves(vec![section]))
+        let draft = crate::drafts::Draft::of(y.defined::<super::blend::Blend>()?)?;
+        let cut = draft.cut(pl.o,pl.z,p.tol.length()).or_else(|| draft.slanted(pl.o,pl.z))?;
+        Some(Ssi::Curves(cut.into_iter().collect()))
     }),
     // (a section the closed forms do not read, carried round a cylinder about its axis: its paths)
     Form(BLEND,ANY,Way::One,Recognised::Screwed,|_,_,p| {
@@ -1861,7 +1868,7 @@ fn tube_along_torus(sa: &Surface,sb: &Surface,cy: &Frame,r: f64,t: &Frame,big: f
     const DEEP: i32 = 40;
     let mut phis: Vec<f64> = (0..=N).map(|k| std::f64::consts::PI*k as f64/N as f64).collect();
     for j in 1..DEEP {
-        let f = std::f64::consts::PI/N as f64*0.5f64.powi(j);
+        let f = std::f64::consts::PI/N as f64*0.5f64.dpowi(j);
         phis.extend([f,std::f64::consts::PI-f]);
     }
     phis.sort_by(f64::total_cmp);
@@ -2101,13 +2108,14 @@ fn crossed_cylinders(a: &Surface,b: &Surface,tol: Tol) -> Option<Vec<Curve>> {
 }
 
 /// The feet of the common normal of two cylinders' axes (frames `f` and `g`, leaning apart): how
-/// far along each axis, from its frame's origin, it stands.
+/// far along each axis, from its frame's origin, it stands. Read by the axes' cross product, whose
+/// square is the lean's: `1 - cos²`, a difference of ones, kept ten digits fewer than the lean has at
+/// a tenth of a degree, and axes that cross were read a nanometre apart.
 fn axes_feet(f: &Frame,g: &Frame) -> [f64;2] {
     let (za,zb) = (unit(f.z),unit(g.z));
-    let w = sub(g.o,f.o);
-    let (k,d1,d2) = (dot(za,zb),dot(za,w),dot(zb,w));
-    let den = 1.-k*k;
-    [(d1-k*d2)/den,(k*d1-d2)/den]
+    let (w,n) = (sub(g.o,f.o),cross(za,zb));
+    let den = dot(n,n);
+    [dot(cross(w,zb),n)/den,dot(cross(w,za),n)/den]
 }
 
 /// `crossed_cylinders`' loops: the graph of the meeting of cylinder `a` (frame `f`, radius `r`) with
@@ -2826,9 +2834,9 @@ fn screwed_circle_level(sheet: &Surface,blend: &std::sync::Arc<super::blend::Ble
         let at = |n: usize| { let x = (start+n) as f64/N as f64; x };
         let (u0,u1) = (refine(at(first),at(first)-1./N as f64),refine(at(i-1),at(i)));
         let mut run: Vec<f64> = vec![u0];
-        run.extend((1..24).map(|q| u0+(at(first)-u0)*0.5f64.powi(24-q)).filter(|&u| u > u0 && u < at(first)));
+        run.extend((1..24).map(|q| u0+(at(first)-u0)*0.5f64.dpowi(24-q)).filter(|&u| u > u0 && u < at(first)));
         run.extend((first..i).map(at).filter(|&u| u > u0 && u < u1));
-        run.extend((1..24).rev().map(|q| u1-(u1-at(i-1))*0.5f64.powi(24-q)).filter(|&u| u > at(i-1) && u < u1));
+        run.extend((1..24).rev().map(|q| u1-(u1-at(i-1))*0.5f64.dpowi(24-q)).filter(|&u| u > at(i-1) && u < u1));
         run.push(u1);
         run.sort_by(f64::total_cmp);
         run.dedup();
@@ -3155,16 +3163,16 @@ fn branches(m: &Branches,traced: &dyn Fn(Vec<V>,bool) -> Curve) -> Vec<Curve> {
         let v1 = hi_v.or(hi_w.map(|w| w-hair)).unwrap_or(vs[end]);
         // the stretch's samples, ends included
         let mut stretch: Vec<f64> = vec![v0];
-        if let Some(w) = lo_w { stretch.extend((1..24).map(|j| w+(vs[start]-w)*0.5f64.powi(24-j)).filter(|&v| v > v0 && v < vs[start])) }
+        if let Some(w) = lo_w { stretch.extend((1..24).map(|j| w+(vs[start]-w)*0.5f64.dpowi(24-j)).filter(|&v| v > v0 && v < vs[start])) }
         stretch.extend(vs[start..=end].iter().copied().filter(|&v| v > v0 && v < v1));
-        if let Some(w) = hi_w { stretch.extend((1..24).rev().map(|j| w-(w-vs[end])*0.5f64.powi(24-j)).filter(|&v| v > vs[end] && v < v1)) }
+        if let Some(w) = hi_w { stretch.extend((1..24).rev().map(|j| w-(w-vs[end])*0.5f64.dpowi(24-j)).filter(|&v| v > vs[end] && v < v1)) }
         // and beside a turn, where the roots part as the square root of the way from it
-        if let Some(t) = lo_v { stretch.extend((1..DEEP).map(|j| t+(vs[start]-t)*0.5f64.powi((DEEP-j) as i32)).filter(|&v| v > v0 && v < vs[start])) }
-        if let Some(t) = hi_v { stretch.extend((1..DEEP).rev().map(|j| t-(t-vs[end])*0.5f64.powi((DEEP-j) as i32)).filter(|&v| v > vs[end] && v < v1)) }
+        if let Some(t) = lo_v { stretch.extend((1..DEEP).map(|j| t+(vs[start]-t)*0.5f64.dpowi((DEEP-j) as i32)).filter(|&v| v > v0 && v < vs[start])) }
+        if let Some(t) = hi_v { stretch.extend((1..DEEP).rev().map(|j| t-(t-vs[end])*0.5f64.dpowi((DEEP-j) as i32)).filter(|&v| v > vs[end] && v < v1)) }
         // and toward the sheet's own edge, where the roots may meet as at a turn (two tori's crossing
         // circles touching at the top of their tubes)
-        if lo_v.is_none() && lo_w.is_none() && start < end { stretch.extend((1..DEEP).map(|j| v0+(vs[start+1]-v0)*0.5f64.powi((DEEP-j) as i32)).filter(|&v| v > v0 && v < vs[start+1])) }
-        if hi_v.is_none() && hi_w.is_none() && start < end { stretch.extend((1..DEEP).rev().map(|j| v1-(v1-vs[end-1])*0.5f64.powi((DEEP-j) as i32)).filter(|&v| v > vs[end-1] && v < v1)) }
+        if lo_v.is_none() && lo_w.is_none() && start < end { stretch.extend((1..DEEP).map(|j| v0+(vs[start+1]-v0)*0.5f64.dpowi((DEEP-j) as i32)).filter(|&v| v > v0 && v < vs[start+1])) }
+        if hi_v.is_none() && hi_w.is_none() && start < end { stretch.extend((1..DEEP).rev().map(|j| v1-(v1-vs[end-1])*0.5f64.dpowi((DEEP-j) as i32)).filter(|&v| v > vs[end-1] && v < v1)) }
         stretch.sort_by(f64::total_cmp);
         stretch.dedup();
         stretch.push(v1);
@@ -3267,7 +3275,7 @@ fn plane_quadric(pl: &Frame,rf: &Frame,c: &Curve,tol: Tol) -> Option<Vec<Curve>>
     let mut misfit = 0_f64;
     for &[r,z] in &samples {
         let g = r*r+beta*z*z+gamma*z+delta;
-        let grad = (4.*r*r+(2.*beta*z+gamma).powi(2)).sqrt();
+        let grad = (4.*r*r+(2.*beta*z+gamma).dpowi(2)).sqrt();
         if !(g.abs() <= part::PART*size*grad.max(part::NOUGHT)) { return None }
         misfit = misfit.max(g.abs());
     }
@@ -3369,39 +3377,52 @@ fn plane_quadric(pl: &Frame,rf: &Frame,c: &Curve,tol: Tol) -> Option<Vec<Curve>>
 /// (`plane_cylinder`): a thousandth, nothing beside what an edge is read on its faces to.
 const LINED: f64 = 1e-3;
 
+/// What an affine map makes of a cylinder and a plane it carries into space: a length along the
+/// cylinder's rulings `ruling` times as long, a distance off the plane `off` times as far; and the
+/// tolerance there.
+#[derive(Clone,Copy)]
+struct Under { ruling: f64,off: f64,tol: Tol }
+
 /// A plane `n·x = h` and a cylinder: lines where the plane runs along the axis (one where it
 /// touches), else an ellipse about where the axis pierces it, its minor axis the radius square to
 /// both.
-fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> {
+fn plane_cylinder(n: V,h: f64,c: &Frame,r: f64,tol: Tol) -> Vec<Curve> { plane_cylinder_under(n,h,c,r,tol,None) }
+
+/// `plane_cylinder` of the preimages of a plane and a cylinder's image under `map`, `tol` the
+/// tolerance shrunk by the map's greatest stretch and the map's own beside it (`Under`): how long the
+/// ellipse is, and whether the plane touches, are asked of the two in space.
+fn plane_cylinder_under(n: V,h: f64,c: &Frame,r: f64,tol: Tol,under: Option<Under>) -> Vec<Curve> {
+    let Under {ruling,off,tol:space} = under.unwrap_or(Under {ruling:1.,off:1.,tol});
     let cos = dot(n,c.z);
     // (or so near it that the ellipse is longer than any vertex may stand (`part::FARTHEST`): its
     // parameter read a point of it to no nearer than millimetres, and its start, laid where no edge
     // crossed it, was a vertex 6e13 off, #3DBenchy's rim cut at 1.3e-12 of its sheer's axis)
-    let along = cos.abs() <= part::PARALLEL || r/cos.abs() > part::FARTHEST;
+    let long = r/cos.abs()*ruling;
+    let along = cos.abs() <= part::PARALLEL || long > part::FARTHEST;
     // (or so long that its parameter reads a point of it to no nearer than the tolerance, #948)
-    if along || f64::EPSILON*r/cos.abs() > tol.length() {
+    if along || f64::EPSILON*long > space.length() {
         let across = norm(cross(c.z,n));
         let dist = (h-dot(n,c.o))/across;
         let e = scale(sub(n,scale(c.z,cos)),1./across);
         let foot = add(c.o,scale(e,dist));
         let w = unit(cross(c.z,n));
         // (touching: by the gap, as for two cylinders)
-        match plane2::chord(dist,r,plane2::Touch::Gap(tol.on_curve())) {
+        match plane2::chord(dist,r,plane2::Touch::Gap(space.on_curve()/off)) {
             plane2::Chord::Miss if along => return vec![],
             // (a plane leaning a hair touches along the ruling as one along the axis does, where
             // with its lean over the part it stands within that gap of it from end to end: the
             // ellipse, a tight turn some 1e11 off, is nothing of the part's. Kept, it was a cut
             // edge of both faces beside the one they do share, and #3DBenchy's roof, its side 3e-12
             // off its rim's round's axis, was refused)
-            plane2::Chord::Touch if along || (dist.abs()-r).abs()+cos.abs()/across*tol.length()/part::PART <= tol.on_curve() =>
+            plane2::Chord::Touch if along || (dist.abs()-r).abs()+cos.abs()/across*space.length()/part::PART/ruling <= space.on_curve()/off =>
                 return vec![Curve::Line {p:foot,d:c.z}],
             // each line leaning as the plane does and round the cylinder as the chord's end goes:
             // the ellipse's tangent, off it by the square of what the plane leans over the part,
             // which `tol` says the size of (`geom::tolerance`)
             plane2::Chord::Cross(half) => {
                 let slope = cos/across;
-                let over = slope*tol.length()/part::PART;
-                if along || over*over*r*r/(2.*half.powi(3)) <= LINED*tol.length() {
+                let over = slope*space.length()/part::PART/ruling;
+                if along || over*over*r*r/(2.*half.dpowi(3)) <= LINED*tol.length() {
                     let line = |s: f64| Curve::Line {p:add(foot,scale(w,s*half)),
                         d:unit(add(c.z,add(scale(e,-slope),scale(w,s*slope*dist/half))))};
                     return vec![line(1.),line(-1.)]
@@ -3441,14 +3462,94 @@ fn pulled_back(a: &Surface,b: &Surface,tol: Tol,meet: bool) -> Option<Ssi> {
     let back = other.mapped(&m.back).0;
     if matches!(back,Surface::Affine(_)) {
         let one = matches!(other,Surface::Affine(n) if matches!((m.quadric,n.quadric),(Some(p),Some(q)) if p.same(&q,tol.length())));
-        return Some(if one { Ssi::Same } else { Ssi::Traced })
+        if one { return Some(Ssi::Same) }
+        let bypassed = crate::util::bypass::current() & Recognised::CrossedCylinders.bit() != 0;
+        let met = if meet && !bypassed { between_two_planes(a,b,tol) } else { None };
+        return Some(met.map_or(Ssi::Traced,Ssi::Curves))
     }
+    let space = tol;
     let tol = tol.length()/m.stretch[1];
     if !meet { return Some(if same(&m.of,&back,tol) { Ssi::Same } else { Ssi::Traced }) }
-    Some(match intersect(&m.of,&back,tol) {
+    // (a plane and a cylinder's image: a shear along the axis, a ramp's of 0.001 degrees, stretches a
+    // ruling 57,000 times and not the plane's distance off it)
+    let bypassed = crate::util::bypass::current() & Recognised::PlaneCylinder.bit() != 0;
+    let met = match (&m.of,&back) {
+        (Surface::Cylinder(c,r),Surface::Plane(pl)) if !bypassed => Ssi::Curves(plane_cylinder_under(pl.z,dot(pl.z,pl.o),c,*r,Tol::new(tol),
+            Some(Under {ruling:norm(m.map.vector(c.z)),off:1./norm(m.map.normal(pl.z)),tol:space}))),
+        _ => intersect(&m.of,&back,tol),
+    };
+    Some(match met {
         Ssi::Curves(cs) => Ssi::Curves(cs.iter().map(|c| c.mapped(&m.map).0).collect()),
         met => met,
     })
+}
+
+/// The linear form `w · a(v)` as one of `v`, `a`'s own part of the map: its transpose's image of `w`.
+fn form_through(a: &crate::affine::Affine,w: V) -> V {
+    [0,1,2].map(|j| dot([a.m[0][j],a.m[1][j],a.m[2][j]],w))
+}
+
+/// A cylinder, round or an affine image of a round one: a point of its axis, the axis's direction
+/// (unit), and the two linear forms `a` and `b` its points are `(a · w)² + (b · w)² = 1` by, `w` from
+/// the axis; and its widest half axis. `None` where the surface is no cylinder.
+fn cylinder_forms(s: &Surface) -> Option<(V,V,[V;2],f64)> {
+    match s {
+        Surface::Cylinder(c,r) => Some((c.o,unit(c.z),[scale(c.x,1./r),scale(c.y,1./r)],r.abs())),
+        Surface::Affine(m) => {
+            let (Surface::Cylinder(c,r),Some(crate::affine::Quadric::Cylinder(_,e))) = (&m.of,m.quadric) else { return None };
+            let form = |w: V| scale(form_through(&m.back,w),1./r);
+            Some((m.map.point(c.o),unit(m.map.vector(c.z)),[form(c.x),form(c.y)],e[0].max(e[1])))
+        }
+        _ => None,
+    }
+}
+
+/// **Two cylinders standing between the same two parallel planes meet in two plane sections**
+/// (#931), whatever their sections: `n` square to both axes, each is `(n · w / h)² + l(w)² = 1`
+/// with `l` linear and nought along its own axis, and where the first terms are one the meeting is
+/// `l₁ = ±l₂`, two planes. Two round cylinders of one radius whose axes cross are such a pair
+/// (`crossed_cylinders`), and so is a round wall and the oblique one its rim makes, carried along a
+/// line: an upright mill plunged and then fed down a ramp, or down one and up the next. Their rim is
+/// one of the two sections and an ellipse the other.
+///
+/// Off by `e`, in half width or between the axes, a section of the one stands off the other by no
+/// more than `e` times its widest half axis over `h`; held to the tolerance, and on a lean under
+/// `SHALLOW` to it times the lean, as round ones are. `None` where the two are not two cylinders
+/// leaning apart, or not between one pair of planes: traced.
+fn between_two_planes(s: &Surface,t: &Surface,tol: Tol) -> Option<Vec<Curve>> {
+    let ((o,z,a,wide),(p,y,b,broad)) = (cylinder_forms(s)?,cylinder_forms(t)?);
+    let lean = cross(z,y);
+    let sine = norm(lean);
+    if !(sine > part::PARALLEL) { return None }
+    // each's forms turned to the one along `n` (nought along the other's axis too), its length the
+    // half width's inverse, and the one that parts the two
+    let turned = |[f,g]: [V;2],along: V| {
+        let (c,d) = (dot(f,along),dot(g,along));
+        let e = c.dhypot(d);
+        (1./norm(sub(scale(f,d/e),scale(g,c/e))),add(scale(f,c/e),scale(g,d/e)))
+    };
+    let ((h,l),(k,q)) = (turned(a,y),turned(b,z));
+    let off = (h-k).abs()+(dot(sub(p,o),lean)/sine).abs();
+    let within = if sine >= SHALLOW { tol.length() } else { tol.length()*sine };
+    if !(off*wide.max(broad) <= within*h.min(k)) { return None }
+    // each a plane's section of one of them: of the round one, where one is
+    let on = if matches!(t,Surface::Cylinder(..)) { t } else { s };
+    let sections = |n: V,at: f64| match on {
+        Surface::Cylinder(c,r) => plane_cylinder(n,at,c,*r,tol),
+        Surface::Affine(m) => {
+            let Surface::Cylinder(c,r) = &m.of else { return vec![] };
+            let back = form_through(&m.map,n);
+            let len = norm(back);
+            plane_cylinder(scale(back,1./len),(at-dot(n,m.map.t))/len,c,*r,Tol::new(tol.length()/m.stretch[1]))
+                .iter().map(|c| c.mapped(&m.map).0).collect()
+        }
+        _ => vec![],
+    };
+    Some([1.,-1.].into_iter().flat_map(|sign| {
+        let n = sub(l,scale(q,sign));
+        let len = norm(n);
+        sections(scale(n,1./len),(dot(l,o)-sign*dot(q,p))/len)
+    }).collect())
 }
 
 /// An axis both surfaces may turn about: a surface of revolution's own (a sphere lends the other's),
@@ -4947,25 +5048,37 @@ fn fitted(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<Curve>
 }
 
 /// `t` fitted between its crossings of its surfaces' curvature seams (`fitted`); none where it
-/// crosses none, or a piece has no fit.
+/// crosses none, or more than it has steps, or a piece has no fit.
 fn pieces_between_seams(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<Curve> {
-    let lines: Vec<(&Surface,usize,f64)> = [&t.a,&t.b].into_iter()
-        .flat_map(|s| (0..2).flat_map(move |k| s.curvature_seams(k).into_iter().map(move |x| (s,k,x)))).collect();
+    let lines: Vec<(&Surface,Vec<(usize,f64)>)> = [&t.a,&t.b].into_iter()
+        .map(|s| (s,(0..2).flat_map(|k| s.curvature_seams(k).into_iter().map(move |x| (k,x))).collect::<Vec<_>>()))
+        .filter(|(_,l)| !l.is_empty()).collect();
     if lines.is_empty() { return None }
     let last = t.pts.len()-1;
-    let sides = |p: V| -> Vec<bool> { lines.iter().map(|&(s,k,x)| s.inverse(p)[k] > x).collect() };
+    // (one foot a surface, whatever its lines: a fitted sheet's offset has one at every knot)
+    let sides = |p: V| -> Vec<bool> {
+        lines.iter().flat_map(|(s,l)| { let uv = s.inverse(p); l.iter().map(move |&(k,x)| uv[k] > x) }).collect()
+    };
+    let one = |p: V,mut j: usize| -> bool {
+        let mut of = lines.iter();
+        let (s,(k,x)) = loop { let (s,l) = of.next().expect("a line of these"); if j < l.len() { break (s,l[j]) } j -= l.len(); };
+        s.inverse(p)[k] > x
+    };
     let at = |x: f64| t.at(t.parameter_at_index(x));
     // where the trace crosses each, by the index of its points, halved to a point of its own
     let mut cuts: Vec<f64> = Vec::new();
-    let mut before = sides(t.pts[0]);
-    for i in 1..=last {
-        let after = sides(t.pts[i]);
-        for j in (0..lines.len()).filter(|&j| before[j] != after[j]) {
-            let (mut a,mut b) = ((i-1) as f64,i as f64);
-            while b-a > part::PARAM_SLACK { let m = 0.5*(a+b); if sides(at(m))[j] == before[j] { a = m } else { b = m } }
-            cuts.push(0.5*(a+b));
-        }
-        before = after;
+    let on: Vec<Vec<bool>> = t.pts.iter().map(|&p| sides(p)).collect();
+    let crossed: Vec<(usize,usize)> = (1..=last).flat_map(|i| {
+        let (before,after) = (&on[i-1],&on[i]);
+        (0..before.len()).filter(|&j| before[j] != after[j]).map(move |j| (i,j))
+    }).collect();
+    // (more of them than steps: the surface is knotted finer than the trace is read, and has no
+    // stretch between two for a piece to follow)
+    if crossed.len() > last { return None }
+    for (i,j) in crossed {
+        let (mut a,mut b) = ((i-1) as f64,i as f64);
+        while b-a > part::PARAM_SLACK { let m = 0.5*(a+b); if one(at(m),j) == on[i-1][j] { a = m } else { b = m } }
+        cuts.push(0.5*(a+b));
     }
     // (one no farther from an end, or from another, than a curve on both stands off is there. Two
     // crossed within an eighth of a step, each more than that from the other, are each a break: the

@@ -37,7 +37,7 @@ use super::geom::{Curve,Frame,Surface,Uv,V};
 use super::topo::{reverse_loop,Brep,Coedge,EdgeCurve,EdgeId,Face,Pcurve,VertexId};
 use super::KernelError;
 use crate::util::fmath::Det;
-use crate::util::space::{add,cross,dot,scale,segment_distance,sub,unit};
+use crate::util::space::{add,cross,distance,dot,scale,segment_distance,sub,unit};
 use std::f64::consts::{FRAC_PI_2,TAU};
 
 /// **`solid` with `faces` deleted** (the module's account), to `tol`.
@@ -339,6 +339,15 @@ pub(crate) fn sheet(s: &Surface,reversed: bool,u: [f64;2],v: [f64;2]) -> Result<
     let iso = |b: &mut super::topo::Editor,along_u: bool,at: f64,ends: [VertexId;2]| -> Result<EdgeId,KernelError> {
         let t = if along_u { u } else { v };
         if along_u && pole(at) { return Ok(b.edge(EdgeCurve::Degenerate,t,ends)) }
+        // a draft's own section, over its curve's parameters, and its ruling, by its length
+        if let Some(d) = s.defined::<super::blend::Blend>().filter(|_| super::drafts::Draft::of_surface(s)) {
+            let (c,t) = if !along_u {
+                let (p,q) = (s.point([at,v[0]]),s.point([at,v[1]]));
+                (Curve::Line {p,d:unit(sub(q,p))},[0.,distance(p,q)])
+            } else if at == 0. { (d.a.clone(),d.ta) } else if at == 1. { (d.b.clone(),d.tb) }
+            else { return Err(KernelError::failed("a draft's section between its ends is not drawn")) };
+            return Ok(b.edge(EdgeCurve::Curve(c),t,ends))
+        }
         Ok(b.edge(EdgeCurve::Curve(parameter_line(s,along_u,at)?),t,ends))
     };
     let bottom = iso(&mut b,true,v[0],[c00,c10])?;

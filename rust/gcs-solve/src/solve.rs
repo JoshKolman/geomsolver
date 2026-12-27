@@ -13,6 +13,7 @@ mod orientations;
 pub mod ranged;
 mod turn;
 
+use crate::fmath::Det;
 pub use bounds::cross_bounds;
 pub use bounds::{bound_reading, bound_tol, bounds_hold, BoundReading};
 pub use drag::{Drag, PullPolish, RadiusDrag, Triangle};
@@ -20,6 +21,7 @@ pub use orientations::{
     broken as orientations_broken, orientations_hold, plane as orientation_plane,
     triangle as orientation_triangle, turn as orientation_turn,
 };
+pub(crate) use orientations::{mirrored as orientation_mirrored, stand as orientations_stand};
 pub use turn::{TurnDrag, Turning};
 
 use crate::curve;
@@ -95,7 +97,7 @@ pub const XTOL: f64 = 1e-12;
 
 /// How many times larger or smaller than the extent a system was compiled at a failed solve's
 /// pose must be for it to be compiled again at that size (`System::resized`).
-const RESIZE: f64 = 4.0;
+pub(crate) const RESIZE: f64 = 4.0;
 
 /// How many times a solve that ends on a root of the constants it was compiled with, and no
 /// root of the drawing's, is solved on from there (`System::solve_unsteered`).
@@ -172,7 +174,7 @@ fn at_cusps(sk: &Sketch) -> Vec<u32> {
             v[ends..].copy_from_slice(&[0.0, 0.0, d[0], d[1]]);
             c.residual(sk, &v)[1]
         };
-        let speed = across([1.0, 0.0]).hypot(across([0.0, 1.0]));
+        let speed = across([1.0, 0.0]).dhypot(across([0.0, 1.0]));
         speed * (to - from).abs() <= floor
     };
     sk.constraints.iter().filter(|c| c.acts() && c.along.is_none() && slow(c)).map(|c| c.id)
@@ -491,6 +493,7 @@ impl System {
         // until then (#74)
         let least = opts.document() && crate::least::lowers(sk)
             && !crate::least::kept(sk);
+        let drawn = if least { sk.get_x() } else { Vec::new() };
         if least && !sk.leasts.is_empty() {
             sk.leasts.clear();
             *self = System::new(sk);
@@ -500,7 +503,8 @@ impl System {
             *self = System::new(sk);
         }
         let steers = opts.document()
-            && (sk.constraints.iter().any(|c| c.bound.is_some()) || !sk.orientations.is_empty());
+            && (sk.constraints.iter().any(|c| c.bound.is_some() && !c.claim)
+                || !sk.orientations.is_empty());
         let start = if opts.document() { sk.get_x() } else { Vec::new() };
         let began = if opts.document() { sk.extent() } else { 0.0 };
         // a surface refused where the drawing stood is asked again, not refused for good (#379)
@@ -565,7 +569,12 @@ impl System {
                 }
             }
         }
-        if least && res.success {
+        // where the rows alone lead to no start for it, the numbers they leave free are held first
+        let held = (least && !res.success).then(|| crate::least::from_hints(sk, &drawn, opts));
+        if let Some(met) = held.flatten() {
+            res = met;
+            *self = System::new(sk);
+        } else if least && res.success {
             if !crate::least::settle(sk) {
                 res.success = false;
                 res.status = NOT_LEAST;

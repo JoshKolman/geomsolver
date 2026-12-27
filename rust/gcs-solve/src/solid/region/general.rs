@@ -258,8 +258,8 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
                     let q = sub(p, a);
                     let z = dot(q, d);
                     let (x, y) = (dot(q, e0), dot(q, e1));
-                    let rho = x.hypot(y);
-                    let phi = if whole { 0.0 } else { y.atan2(x) };
+                    let rho = x.dhypot(y);
+                    let phi = if whole { 0.0 } else { y.datan2(x) };
                     let mut best = f64::INFINITY;
                     for (side, offset) in [(1.0, 0.0), (-1.0, std::f64::consts::PI)] {
                         let m = crate::space::add(a, crate::space::add(scale(d, z), scale(e0, side * rho)));
@@ -269,8 +269,8 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
                             // the roll this side of the line is turned to, within the interval
                             let tau = std::f64::consts::TAU;
                             let th = (phi - offset - t0).rem_euclid(tau) + t0;
-                            if th <= t1 { -rho * (th - t0).min(t1 - th).min(FRAC_PI_2).sin() }
-                            else { rho * (th - t1).min(t0 + tau - th).min(FRAC_PI_2).sin() }
+                            if th <= t1 { -rho * (th - t0).min(t1 - th).min(FRAC_PI_2).dsin() }
+                            else { rho * (th - t1).min(t0 + tau - th).min(FRAC_PI_2).dsin() }
                         };
                         best = best.min(inside.max(wedge));
                     }
@@ -454,9 +454,21 @@ fn measured(sk: &Sketch, of: &[(crate::model::Target, f64)], sets: &[Option<Resu
     let mut rest: Vec<Option<std::sync::Arc<crate::solid::conditions::Rest>>> = vec![None; of.len()];
     for (i, (ti, ci)) in of.iter().enumerate() {
         for (j, (tj, cj)) in of.iter().enumerate() {
-            let (Target::Set { terms: e, .. }, Target::Set { terms: m, .. }) = (ti, tj) else { continue };
-            let (Some(Ok(edge)), Some(Ok(meeting))) = (&sets[i], &sets[j]) else { continue };
-            if *ci > 0.0 && (ci + cj).abs() <= 1e-12 * ci.abs() && rest[j].is_none() {
+            let Target::Set { terms: m, .. } = tj else { continue };
+            if !(*ci > 0.0 && (ci + cj).abs() <= 1e-12 * ci.abs() && rest[j].is_none()) { continue }
+            // (a face alone is the set of the points on it)
+            let on;
+            let (e, edge) = match ti {
+                Target::Set { terms, .. } => (terms, sets[i].clone()),
+                Target::Face(f) if !f.surface => {
+                    on = vec![RegionTerm { shape: RegionShape::Measured { of: vec![(ti.clone(), 1.0)] }, cmp: Cmp::Le,
+                        lo: crate::model::TermNumber { c: 0.0, free: None }, hi: None, grow: None, name: String::new() }];
+                    let set = crate::solid::conditions::SetDistance::of(sk, &on, read);
+                    (&on, Some(set.map(Set::from)))
+                }
+                _ => continue,
+            };
+            if let (Some(Ok(edge)), Some(Ok(meeting))) = (&edge, &sets[j]) {
                 rest[j] = crate::solid::conditions::Rest::of(sk, e, m, edge, meeting, read)
                     .map(std::sync::Arc::new);
             }

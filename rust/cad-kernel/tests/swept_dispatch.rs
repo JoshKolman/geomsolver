@@ -71,6 +71,81 @@ fn a_chamfered_mills_slabs_end_where_its_chamfer_does() {
     }
 }
 
+/// **Two slabs' cutters meet in one curve** (#993): a mill's rim at z −0.1, where a leaning foot runs
+/// into its side, bounds the drafted slab's cutter and the upright one's. Each fitted the ring it
+/// sweeps for itself, one whole and one in halves, and by as many spans as its own regions asked for:
+/// the two stood up to the fit's bar off each other between the places they were read at, a thousand
+/// tolerances, and the second cut had a ring of slivers to part. Every rim of the one at the height
+/// they share lies on the other's wherever there is blank, of a foot leaning in and one leaning out (whose wider rings ask for
+/// more spans at the second bar), whole rings and stretches across a block alike, and the plate the
+/// two are cut from in turn is the closed form. Turned about one axis the rim is a circle, laid as
+/// one in both and not fitted (#880), where the block's sides cut it too; about two it is no circle,
+/// and both have the one spline.
+#[test]
+fn two_slabs_cutters_meet_in_one_curve() {
+    use cad_kernel::boolean::{combined,Op};
+    use cad_kernel::geom::{tolerance,Curve};
+    use cad_kernel::topo::EdgeCurve;
+    let plate = Boxed([-15.,-15.,-1.],[15.,15.,1.]);
+    let names = Names {sweep:"groove".into(),tool:"tool".into(),motion:"turn".into()};
+    let pi = std::f64::consts::PI;
+    // a turn seen from another twice as fast about (d, 0): the mill's axis goes round once, off a circle
+    // by the second's harmonic
+    let from = |d: f64| Trajectory::Relative {source:Box::new(turn()),
+        observer:Box::new(Trajectory::Twist(Screw {origin:[d,0.,0.],axis:[0.,0.,1.],ratio:2.,advance:0.}))};
+    for (path,d) in [(turn(),0.),(from(0.5),0.5)] {
+    for (blank,half,foot,fit) in [(&plate,pi,0.5,1e-4),(&plate,pi,3.,1e-4),(&plate,pi,3.,4.671e-4),(&BLOCK,pi/3.,0.5,1e-4)] {
+        let mill = {
+            let at = |[r,z]: [f64;2]| [10.+r,0.,z];
+            let outline = [[0.,-0.6],[foot,-0.6],[1.,-0.1],[1.,1.5],[0.,1.5]];
+            let half = Profile {origin:[10.,0.,0.],normal:[0.,1.,0.],
+                loops:vec![(0..5).map(|k| ProfileEdge::Line {a:at(outline[k]),b:at(outline[(k+1)%5])}).collect()],names:Vec::new()};
+            revolve(&half,[10.,0.,0.],[0.,0.,1.],std::f64::consts::TAU).unwrap()
+        };
+        let s = Sweep {tool:Ok(&mill),path:&path,roll:[-half,half],mm:1.,names:&names,pocketed:false};
+        let admitted = dispatch::sweep(&s,blank,&Ask {poses:&[Motion::identity()],revolved:None,sampling:Sampling::default(),margin:1e-6}).unwrap();
+        let Class::Subtraction(found) = &admitted.class else { panic!("{:?}",admitted.class) };
+        let cutters = found.cutters(1.,fit,"groove").unwrap();
+        assert_eq!(cutters.len(),2);
+        // the edges of each at the height they share (a drafted cutter's step along the block's box a
+        // spline too, the upright one's a line)
+        let rim = |b: &Brep| -> Vec<(Curve,[f64;2])> { b.edges().iter().filter_map(|e| {
+            let EdgeCurve::Curve(c) = &e.curve else { return None };
+            let level = (0..=4).all(|k| (c.point(e.t[0]+(e.t[1]-e.t[0])*k as f64/4.)[2]+0.1).abs() < 1e-9);
+            level.then(|| (c.clone(),e.t))
+        }).collect() };
+        let (low,high) = (rim(&cutters[0]),rim(&cutters[1]));
+        // (a block's sides cut the foot's arcs at another angle at each height: each runs on past the
+        // block to one angle, a cone's still, and its rim a circle's arc)
+        let kind = if d == 0. { "circle" } else { "bspline" };
+        assert!(high.iter().filter(|(c,_)| c.kind() == kind).count() >= 2,"{:?}",high.iter().map(|(c,_)| c.kind()).collect::<Vec<_>>());
+        assert!(high.iter().all(|(c,_)| c.kind() == kind || c.kind() == "line"));
+        let off = |a: &[(Curve,[f64;2])],on: &[(Curve,[f64;2])]| a.iter().flat_map(|(c,t)| (0..=1000).map(move |k| c.point(t[0]+(t[1]-t[0])*k as f64/1000.)))
+            // (where there is blank to cut: an arc run on past it is no part of the other's rim)
+            .filter(|p| (0..2).all(|i| blank.0[i] <= p[i] && p[i] <= blank.1[i]))
+            .map(|p| on.iter().map(|(g,t)| {
+                // (a circle's angle read into the edge's own turn)
+                let u = g.inverse(p);
+                let u = if g.kind() == "circle" { t[0]+(u-t[0]).rem_euclid(2.*pi) } else { u };
+                cad_kernel::space::distance(g.point(u.clamp(t[0],t[1])),p)
+            }).fold(f64::INFINITY,f64::min))
+            .fold(0.,f64::max);
+        let apart = [off(&high,&low),off(&low,&high)];
+        assert!(apart.iter().all(|&x| x < 1e-9),"a foot of {foot} fitted within {fit:e}: rims {apart:?} apart");
+        if half < pi { continue }
+        let mut left = prism(&disc([0.;3],[0.,0.,1.],15.),-1.,1.).unwrap();
+        for c in &cutters { left = combined(&left,c,Op::Cut,0.).unwrap(); }
+        left.check(tolerance(left.size())).unwrap();
+        // the groove is as long as the axis' path, 2 r across at half width r: over the side's 1.1,
+        // and the foot's 0.5
+        let long = (0..1000).map(|k| { let t = 2.*pi*k as f64/1000.; (10.-2.*d*t.cos()).hypot(2.*d*t.sin()) }).sum::<f64>()*2.*pi/1000.;
+        let want = pi*225.*2.-2.*long*1.1-2.*long*0.5*(foot+1.)*0.5;
+        let got = cad_kernel::props::volume(&left);
+        assert!((got-want).abs() < 1e-5*want,"a foot of {foot}: {got} against {want}");
+    }
+    }
+}
+
 /// **A drum is its set, however it was built**: radius 1 and 1 high, standing 10 from z, built as a
 /// disc's prism and as a rectangle's revolution about its axis. Read from its B-rep each stands
 /// along z, which the turn keeps every plane square to, so the planar subtraction class (asked

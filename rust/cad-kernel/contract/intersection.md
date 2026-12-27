@@ -163,6 +163,9 @@ trace that itself stands off a surface** — a touch it was carried to, a few to
 fit is held to no less than that: it passes through the point, and none is nearer there. A fit is refined
 while fewer of its gaps are off or the farthest of them falls by half, and the pieces break at every seam
 the trace crosses, two crossed in one of its steps each a break of its own.
+A trace that crosses more such lines than it has steps is not cut at them: the surface is knotted
+finer than the trace is read, and no stretch lies between two lines for a piece to follow. (A round's
+canal on a sheet run on past its seam, 540 lines, crossed 150 of them a step: it was cut without end.)
 
 **A trace of an offset sheet is read on the layer its points are on** (`Traced::feet`), as one of the
 sheet itself is: an offset by more than its sheet's radius folds over itself, and the sheet's foot nearest
@@ -535,6 +538,16 @@ from each of its uses, was read beside neither and out of the face: a block bore
 refused, its bore's rim read off its wall. Farther than a quarter period round from every use of
 the seam, the winding of the loops, which run along both, decides.
 
+## Near an edge in space is not near it on a wall folded nearly flat
+
+**Gate:** `raster_moves::an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over`.
+
+**A point is read by the side of the edge nearest it only where the way to it in the face's parameters
+stays by the point** (`Located::face_place`, #931): on a sheet, and on a round surface's image, that
+edge may stand on the other leaf of a fold, and there the winding of the loops decides. The oblique
+wall a mill's rim makes, fed 0.1° down, is 6 mm across and 0.01 thick. An ellipse on its one leaf was
+read inside a face on its other by the rim a hundredth away, and the face's pieces did not close.
+
 ## A face is held on every branch of its surface's periods its loops reach
 
 **Gate:** `many_turns::a_wall_of_more_than_a_turn_is_read_all_the_way_round`,
@@ -669,6 +682,16 @@ bounds. A wall bending half way round a hull fills a box the size of the hull, a
 the deck was within the box of nearly every wall of it: a field reading the faces near a point read
 the feet of thirty of them, where two were near.
 
+## Two circles in two planes are read along the one their planes' line passes nearer the middle of
+
+**Gate:** `pokes::a_ball_a_few_tolerances_through_a_cubes_faces_is_cut`.
+
+**Two circles in two planes are read along the one their planes' line passes nearer the middle of**
+(#711, `query::curve_curve`), as a part of its radius. Along a circle the line all but touches, its two
+crossings are one touch between them, on that circle within the reach and on the other not: a ball's
+seam, whose pole is two tolerances past a plane, was found to cross the ring the plane cuts from the
+ball nowhere, and the ball was never cut along it.
+
 ## Two circles in one plane meet as far apart as they stand
 
 **Gate:** `brep_lobes::two_circles_overlapping_a_few_tolerances_cross_twice`; in the solver's suite
@@ -688,7 +711,8 @@ hole next to it (a turned rim's chamfer from 32 out,
 **Gate:** `meeting::a_plane_a_hair_off_a_cylinders_axis_meets_it_in_two_lines`,
 `meeting::a_cylinder_cut_a_hair_off_its_axis_is_the_leaning_segments_volume`,
 `meeting::a_plane_touching_a_cylinder_a_hair_off_its_axis_touches_it_in_one_line`,
-`meeting::a_slabs_rim_is_cut_to_its_round_though_its_side_leans_a_hair`.
+`meeting::a_slabs_rim_is_cut_to_its_round_though_its_side_leans_a_hair`,
+`crossed_cylinders::a_plane_touching_an_oblique_cylinder_touches_it_in_one_line`.
 
 **A plane parallel to a cylinder's axis, or leaning so little that a point of their ellipse is read
 to no nearer than the tolerance, its parameter's rounding times its length, meets it in two lines**
@@ -706,6 +730,14 @@ does: where the ruling, with what the plane leans over the part, stands within t
 at (the next rule's) from end to end. Their ellipse was kept there, 1e11 long, a cut edge of both
 faces beside the one they share: moved by 1e-11 of its size, the 3DBenchy's roof was refused its rim's
 round.
+
+**Of a cylinder's image under an affine map, both are asked in space** (`Under`): how long the ellipse is
+by what the map makes of a ruling's length, whether the plane touches by what it makes of a distance off
+the plane. Asked of the preimages at the shrunk tolerance, a ramp down 0.001° met the side of the plunge
+beside it in an ellipse just short enough there, and 57,000 times as long in space (#931).
+
+**A closed meeting that no edge crosses and that begins past any part is refused by name**
+(`Arrangement::meetings`): its one vertex would be laid there. No test reaches it.
 
 ## A plane a hair off square to a cylinder's axis meets it in a circle
 
@@ -1848,6 +1880,20 @@ axes, the meeting moves by `e / sin θ` along the two, so `e` is held to the tol
 sine. A ball-end mill's half cylinders, a move and the next `3.8e-3` apart in their slopes, were
 refused there as nearly touching.
 
+## Two cylinders between the same two planes meet in two plane sections
+
+**Gate:** `crossed_cylinders::cylinders_between_the_same_two_planes_meet_in_two_sections`,
+`raster_moves::an_end_mill_fed_down_a_ramp_and_up_again_cuts_what_it_passes_over`.
+
+**Two cylinders of any section, elliptic ones among them, that stand between the same two parallel
+planes meet in two plane sections** (`ssi::between_two_planes`, #931). With `n` square to both axes,
+each is `(n · w / h)² + l(w)² = 1`, `l` linear and nought along its own axis; where the first terms
+are one, the meeting is `l₁ = ±l₂`. An upright mill plunged and fed down a ramp leaves such a pair,
+the round wall and the oblique one its rim makes, meeting in the rim and an ellipse; traced, the
+ellipse was not found at a ramp of 1° and the cut was refused. The half widths and the axes may part
+by the tolerance times `h` over the widest half axis, and times the lean's sine under `SHALLOW`; past
+it the pair is traced.
+
 ## Whether crossed cylinders' discriminant D keeps above nothing is proved from its enclosures, not sampled
 
 **Gate:** `crossed_cylinders::rods_crossing_square_at_radii_nearly_equal`,
@@ -2334,19 +2380,47 @@ refused there as a near touch. `brep::a_ball_cut_through_its_poles_is_its_part`,
 `meetings_through_a_balls_pole_split_it` and `a_cone_cut_through_its_apex_is_its_part` are the gate,
 each case to its closed forms to 1e-9 and meshed closed at the bench's sag.
 
-## A plane square to a draft's pull cuts it in its section, the curve's exact parallel
+## A plane cuts a draft in its section where it is square to the pull, and in a curve exact over its own parameter where it leans
 
-**Gate:** `drafted_rounds::a_plane_square_to_the_pull_cuts_a_draft_in_its_section`.
+**Gate:** `drafted_rounds::a_plane_square_to_the_pull_cuts_a_draft_in_its_section`,
+`drafted_rounds::a_plane_leaning_to_the_pull_cuts_a_draft_a_point_a_ruling`,
+`profile_offsets::a_drafted_ellipse_cut_aslant_is_shrunk`.
 
-**A plane square to a draft's pull cuts it in its section** (#1097; `parallel::Draft::cut`, in
+**A plane square to a draft's pull cuts it in its section** (#1097; `drafts::Draft::cut`, in
 `ssi::intersect`): a drafted curve's side (`blend::Blend` read as a draft,
 [geometry.md](geometry.md)) meets a plane square to its pull in the curve's parallel at that
-ordinate — `parallel::Parallel`, exact, one curve closing wherever the drafted curve does, an end's own
-section where the plane holds that end within the tolerance — and no trace: a pad's foot on the
-plate it stands on is that curve, and so is a ball's spine where it rolls between the two (the
-plate's offset is such a plane and the side's a draft). A plane leaning to the pull, and one
-passing the face by, are read as any blend's. Traced, the foot was a fitted curve with two ends at
-the seam, which a closed round has no period to run on.
+ordinate — `plane_parallel::PlaneParallel`, exact, one curve closing wherever the drafted curve does,
+an end's own section where the plane holds that end within the tolerance — and no trace: a pad's
+foot on the plate it stands on is that curve, and so is a ball's spine where it rolls between the two
+(the plate's offset is such a plane and the side's a draft). One passing the face by meets it
+nowhere. Traced, the foot was a fitted curve with two ends at the seam, which a closed round has no
+period to run on.
+
+**A plane leaning to the pull cuts each ruling once** (#1030; `drafts::Draft::slanted`): where every
+ruling of a side closing round its curve is held to cross the plane inside the face, the cut is one
+closed curve over the drafted curve's own parameter, the ruling's point on the plane in closed form
+(`drafts::Slant`), its rate and its enclosure read from the curve's; where every ruling is held to one
+side, there is none; and where a ruling may run along the plane, or the plane leaves the face across
+an end, the pair is traced as any blend's. A side cut aslant, moved along its normal, has its rim
+moved with it as the same kind of curve, the step in the draft's `(h, d)` being one at every ruling
+(`drafts::Moved::cut`): traced, the rim's moved copy was enclosed so loosely that no wall beside it
+settled at a corner.
+
+## What leans off one curve meets in the plane of its ordinate and its distance
+
+**Gate:** `drafted_rounds::two_drafts_of_one_curve_meet_in_its_parallel`,
+`profile_offsets::a_drafted_ellipse_is_grown`.
+
+**What leans off one curve meets in the plane of its ordinate and its distance** (#1030;
+`drafts::drafts_meeting`, `drafts::in_normal_plane`): a point near a plane curve stands at one foot
+`t`, an ordinate `h` along the pull and a distance `d` along the curve's normal, and there a draft of
+the curve, or a sweep of a parallel of it along the pull, is one straight line, the same at every `t`.
+Two of them meet where their lines cross, whole: the curve's parallel there, exact, or nowhere. A line
+or a circle lying in a plane square to the curve stays at one `t`, so it meets a draft as it meets that
+line: once, twice, or in a touch — the round about a drafted side's edge touching the side moved, a
+double root no search settled. Held only where a point has one foot: the curve closing on itself and
+bending one way all round (`drafts::bends_one_way`, enclosed), and nothing past the centre of its
+sharpest bend (Blaschke's rolling ball); any other pair is read by the general forms.
 
 ## Two blends made alike are one surface
 

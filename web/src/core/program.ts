@@ -289,6 +289,24 @@ export class Document {
     this.byName.clear();
   }
 
+  /** Every constraint as the text says it, by id: where its statement is, or where the figure
+   *  whose own row it is is written, and which of the rows from there it is.  What another reading of
+   *  the same text calls the same constraint, whose id there may be another. */
+  said(): Map<number, string> {
+    const written = this.map.constraints.map((c): [number, string] => [c.id, `${c.lo}:${c.hi}`]);
+    const own = this.sketch.constraints.filter((c) => c.intrinsic).flatMap((c): [number, string][] => {
+      const of = c.entities().map((e) => this.entryOf(e));
+      if (of.includes(undefined)) return [];
+      return [[c.id, of.map((e) => `${e!.kind} ${e!.lo}:${e!.hi}`).join(', ')]];
+    });
+    const rows = new Map<string, number>();
+    return new Map([...written, ...own].sort(([a], [b]) => a - b).map(([id, at]) => {
+      const n = rows.get(at) ?? 0;
+      rows.set(at, n + 1);
+      return [id, `${at}:${n}`];
+    }));
+  }
+
   /** The entity a name in the source stands for, in *this* elaboration.  How a selection crosses
    *  from one document to the next: a proxy dies with its sketch, a name does not. */
   entity(name: string): Primitive | undefined {

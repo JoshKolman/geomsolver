@@ -2,7 +2,7 @@
  * halos and the tool preview.  Everything here reads the view and strokes; nothing here
  * changes the document.  The figures a dimension is made of are laid out by the core in world
  * coordinates — this only maps them to the screen. */
-import * as io from '../core/io.js';
+import { conflictSaid } from '../core/diagnose.js';
 import * as dim from '../core/callout.js';
 import type { Pt, Seg } from '../core/callout.js';
 import {
@@ -428,11 +428,13 @@ export function paintConflicts(v: SketchView): void {
   ctx.lineWidth = 5;
   ctx.strokeStyle = COL.conflict;
   ctx.font = 'bold 13px system-ui, sans-serif';
-  for (const c of d.conflicts ?? []) {
+  const said = conflictSaid(d, v.doc);
+  const culprits = [...(d.conflicts ?? []).map((c) => c.entities()), ...d.conflictTurns];
+  for (const [i, of] of culprits.entries()) {
     // where each halo is seen, on screen, so the label sits among them whichever views they are in
     const xs: number[] = [], ys: number[] = [];
     const at = (s: [number, number]): void => { xs.push(s[0]); ys.push(s[1]); };
-    for (const e of c.entities()) {
+    for (const e of of) {
       if (e instanceof Point) {
         const [sx, sy] = v.seen(e);
         ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 2 * Math.PI); ctx.stroke();
@@ -482,7 +484,7 @@ export function paintConflicts(v: SketchView): void {
     ctx.save();
     ctx.setLineDash([]);
     ctx.fillStyle = COL.conflict;
-    ctx.fillText(`✗ ${io.describe(c, v.doc)}`, ax + 8, ay - 8 - 18 * n);
+    ctx.fillText(`✗ ${said[i]}`, ax + 8, ay - 8 - 18 * n);
     ctx.restore();
   }
   ctx.restore();
