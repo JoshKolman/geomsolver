@@ -788,7 +788,21 @@ was then read as empty, its distance past every number, so `Run` read every poin
 ball covers. A point stood on that keeps every condition is of the set, and its distance no less
 than the nearest's; and where the conditions read where a step landed have no point in common (a
 chain read through another face a hair inside the body), the step is taken back half way, a few
-times, first. **Where every condition is convex and the steps have not settled in four, each step's
+times, first. **Where the steps swing they are taken in part along the set alone** (#1771): the way
+back onto it, to the linearised conditions' point nearest where the step stands, is taken whole.
+Taken in part too, each step at the slowest left seven eighths of how far the last stood off the set,
+and the search ended a hair past its bar and answered with a centre stood on at its start, 0.03
+farther than the nearest: a ball of 4.25 rolled in a bend of 5, its centres round an arc of 0.75,
+its round refused though built right. The part taken is what the last two steps say lands (one of
+which `p` was taken and that left `-q` of itself lands at `p / (1 + q)`), never less than half the
+last part, and never more again: grown back over a flat stretch of the set, the steps swung for good
+at the join where it curves (a ball of 0.95 of the bend's radius). Steps taken in part run on while
+they shorten, and are ended where forty have not halved the shortest (`STALLED`): run to their
+limit, those that settle nowhere made a refused round's body six times as long to mesh. Asked only
+whether a centre is near enough, a search that swings settles before it answers, its first point on
+the set being only near the nearest (`the_field_reads_the_nearest_centre_between_two_rounds`).
+`pressed_sheet::a_gusset_as_round_at_its_foot_as_it_claims_is_built` is the gate.
+**Where every condition is convex and the steps have not settled in four, each step's
 inequalities are kept as cuts beside the next's** (`conditions::nearest`, the latest 24): a convex
 condition's linearisation anywhere holds all of its points, so the cuts bound the set from outside,
 and the steps stop swinging across an edge where a surface curved tighter than the point is far
@@ -813,7 +827,13 @@ from a point farther from them than that, each step onto their tangent planes sw
 centre as the last, and the point kept was up to 0.38 mm farther than the nearest, so the ball
 read as leaving out what it covers (the 3DBenchy's well, refused at its transom's corners, whose
 chain a reflex corner keeps from bulging one way). Gate:
-`round_onto_round::the_field_reads_the_nearest_centre_between_two_rounds`. **A set stated as another's terms and more, measured less that one** (`d(p, E) − d(p,
+`round_onto_round::the_field_reads_the_nearest_centre_between_two_rounds`. **A step stands on the
+rows it was solved on** (`conditions::project`, #880): of two that are one plane but for their last
+digits — a rounded corner's tangent plane where it runs into its side, one face read twice — the
+solve is nearly singular, and may give a point far off that breaks no row and lies on neither; it is
+no answer, and the choice without one of them is read instead. Taken, the steps jumped 9 mm off as
+they settled, and a slab's rim field read 0.9 mm apart at points a millionth apart. Gate:
+`round_lowering::a_round_reads_on_across_where_a_corner_meets_its_side`. **A set stated as another's terms and more, measured less that one** (`d(p, E) − d(p,
 M)`, `E` within `M`: `std.rounds`' `rolled` within `centres`, [rounds.md](rounds.md); #994,
 `region::general`'s `measured`) is read as written, `d(p, E)` the distance to the nearer `p` of
 two points of `E` found: its point nearest `p` sought from `M`'s point nearest `p`

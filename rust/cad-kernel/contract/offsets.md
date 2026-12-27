@@ -56,7 +56,10 @@ corpus.
 `taken_out::a_concave_round_and_a_boss_foots_come_out`,
 `taken_out::a_round_between_two_pipes_comes_out`, `taken_out::a_nets_round_comes_out`,
 `taken_out::what_does_not_close_is_refused`,
-`taken_out::a_round_with_something_standing_over_it_is_refused`.
+`taken_out::a_round_with_something_standing_over_it_is_refused`,
+`taken_out::a_recipes_body_takes_its_rounds_out_of_its_written_terms`,
+`taken_out::a_swept_splines_own_curve_is_run_on`,
+`taken_out::a_face_not_run_on_keeps_its_surface`.
 
 A round is tangent to the faces it lies between, so an arrangement (`defeature::deleted`) meets each
 of those, run on, with the round along a touch, which no meeting reads well. `taken_out::taken_out`
@@ -67,7 +70,14 @@ from there, until two sides are left. The nearest closing goes first; a spoke th
 face sooner does not close; a spoke is met going through a face before one touching it. Two faces
 tangent along their edge are followed where their normals stand level, their points saying nothing of
 where they touch. A hole that is a band is cut across, and a net round it is run on tangentially
-past its edges (`Net::run_past`; a rational one by its homogeneous poles).
+past its edges (`Net::run_past`; a rational one by its homogeneous poles). A spline swept along a
+line has its own curve run on so (`BSpline::run_on`), its face ending within its surface: read past
+its curve's end, points well inside the solid were read out of it. A face that stands within the
+surface it had keeps that one, so a face on another surface was run on.
+
+A recipe's body takes rounds out of itself (`recipe::Body::taken_out`): each named by a point well
+inside it, found in the body its written terms make, and taken out of that before what reads its
+faces is applied.
 
 **It gives the solid asked for or refuses by name**: beside `Brep::check`, refused are a face's
 boundary that crosses itself (`sound`), a face left no area, faces run on that are the
@@ -76,19 +86,25 @@ standing partly in the solid and partly out of it by more than a fiftieth of the
 
 **Not closed**: a neighbour that is itself a round kept as a net (a file's), run on as a net, leaves
 the wall it was tangent to within a hundredth of the hole, and there is no meeting to follow. Take
-its whole chain out together, or it is refused ("meet too nearly flat", "do not close").
+its whole chain out together, or it is refused ("meet too nearly flat", "do not close"). A spline
+turned about an axis is not run on, and a round beside its end is refused.
 
 ## Faces drafted are the wedges they sweep
 
 **Gate:** `brep_draft::a_boxs_side_drafted`,
 `brep_draft::sides_drafted_until_they_close_over_the_top`,
-`brep_draft::a_cylinder_parted_both_ways`, `brep_draft::a_face_square_to_the_pull_is_refused`.
+`brep_draft::a_cylinder_parted_both_ways`, `brep_draft::a_face_square_to_the_pull_is_refused`,
+`profile_offsets::an_extruded_ellipses_wall_is_drafted`.
 
 **Faces drafted are the wedges they sweep** (`brep::draft::drafted`; brep-bench's `draft/` cases). 
 A `Draft` is a pull, a point of the neutral plane square to it and an angle; a drafted face keeps
 the curve where it crosses that plane and leans there from the pull by the angle, its outward normal
 turned toward the pull (`draft::leaned`): a plane about its neutral line, a cylinder about an axis
-along the pull into the cone through its neutral circle; any other surface, a face square to the
+along the pull into the cone through its neutral circle, and the wall of a curve closing with no
+corner along the pull (an ellipse, a spline round on itself; #1030) into that curve's draft
+([geometry.md](geometry.md), `drafts::Draft::leaned`), each section its parallel, made past the
+face as far as the sheets reach or, short of that, as its sections turn back nowhere, and refused
+where one within the face would; any other surface, a face square to the
 pull and an angle of a right angle or more are refused by name.  Faces on one surface are drafted as
 one.  The solid, each drafted surface and each face round a drafted one run on
 (`defeature::run_on`/`sheet`, as faces deleted are) part space into cells; a drafted face's
@@ -142,7 +158,9 @@ axis with its radius there grown by `h cos α` (its radius at the origin less th
 origin falls past the moved apex; STEP places it at its apex, `step::cone_written`), a sheet's
 offset (`Surface::Offset`, `S + h N` read exactly over the sheet's own parameters, though it has no
 closed form), a spline or an ellipse swept along a line or turned about an axis its profile's
-parallel swept or turned (below) — and `Surface::offset` makes no such promise (a cone's keeps its
+parallel swept or turned (below), a drafted curve's side the draft it is (#1030,
+[geometry.md](geometry.md); its sections, rulings and leaning cuts moved exact, `drafts::Moved`) —
+and `Surface::offset` makes no such promise (a cone's keeps its
 frame and shifts `v`; an ellipse swept along a line is read over its rational spline's parameter).  So the face moved to `h` is the face on that
 surface with its own pcurves (`offset::moved_face`), each edge the edge's curve carried along the
 normal at its foot with its parameter kept (`parallel::Parallel`, a `Curve::Defined`: `q + (P − B)`
@@ -162,7 +180,9 @@ the plane's pieces did not close).  The move stretches area by `(1 − h κ₁)(
 in `h` read exactly from the moved surface's partials at three distances, and where its least over
 the sweep reaches nothing on a grid of each knot span of the face's box of parameters (and of each
 stretch between where a torus's curvature across its tube turns, its equators; a cone's runs one way
-along each generator) the sweep folds and is refused (`offset::unfolded`, every carried face); a
+along each generator) the sweep folds and is refused (`offset::unfolded`, every carried face) — a
+spline's or an ellipse's sweep along a line, and a draft, by a bound over the whole curve instead of
+a grid (`drafts::turned_back`, [geometry.md](geometry.md)); a
 cone's face reaching its apex, where it has no normal, is refused; a sweep that runs into itself
 across the face, a fold no point's own curvature shows, is not detected.  Gates:
 `brep_offset::a_spline_sheet_is_thickened_on_its_exact_offset` (brep-bench's parabolic trough, its
@@ -184,7 +204,8 @@ rule, and refused past its vertex's curvature), `a_cone_placed_at_its_apex_is_th
 
 ## An extrusion's face is the rectangle its line sweeps along its normal, carried along its curve
 
-**Gate:** `brep_offset::an_elliptic_cylinder_grown_and_shrunk`.
+**Gate:** `brep_offset::an_elliptic_cylinder_grown_and_shrunk`,
+`profile_offsets::a_bend_between_any_two_samples_is_found`.
 
 **An extrusion's face is the rectangle its line sweeps along its normal, carried along its curve**
 (`offset::extruded_sweep`): the normal of `c(u) + v z` stands square to `z` and alike all along each
@@ -194,7 +215,8 @@ plane put on it) — the offset of an ellipse or a spline, which has no closed f
 exactly `c(u) + s n(u)` swept along `z`; as a distance set's piece the rectangle reaches back past
 the face a quarter of the distance (or less, clear of the fold), every point of it within `d` of the
 solid, so no Boolean meets the face along its own surface; a sweep in its own right is refused where
-it would fold, past the curve's least radius of curvature
+it would fold, past the curve's least radius of curvature, and so is one no sample shows folding but
+a bound over the whole curve finds to (`drafts::turned_back`)
 (`brep_offset::an_elliptic_cylinder_grown_and_shrunk`); a distance set's piece is trimmed there
 (below).
 
@@ -608,8 +630,10 @@ the far side of it: for a sweep in its own right that part mirrored and turned h
 added (a bend thickened past its radius); for an offset's piece it is cut away
 (`Reach::cut_at_axis`), since a point there is nearer the surface on the axis's far side and not
 this face's.  Any other face of those kinds is carried between its moved copies (above), and so is a
-spline sheet's, and that of a spline or an ellipse swept along a line or turned; a surface whose
-offset over its own parameters is not read (any other curve swept or turned, a blend, a family's
+spline sheet's, that of a spline or an ellipse swept along a line or turned, and a drafted curve's
+side (`profile_offsets::a_drafted_ellipse_is_thickened`, whole and cut aslant; `…_is_grown`,
+`…_is_shrunk`); a surface whose offset over its own parameters is not read (any other curve swept or
+turned, any other blend, a family's
 wall, an image) is refused naming the face and a point on it — never
 approximated.  A known limit of the Booleans, not a rule of offsets: a meeting through a sphere's
 pole is read less exactly than one clear of it (a pole near a corner ball's kept boundary put a

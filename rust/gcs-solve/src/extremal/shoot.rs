@@ -748,7 +748,7 @@ fn found(lag: &Lagrangian, ends: &Ends) -> Option<Shape> {
 pub fn bracketed(chord: f64, mut h: impl FnMut(f64) -> Option<f64>) -> Option<f64> {
     let mut lo: Option<(f64, f64)> = None;
     for n in 0..LENGTHS {
-        let len = chord * (1.0 + 1e-3 * 2f64.powi(n));
+        let len = chord * (1.0 + 1e-3 * 2f64.dpowi(n));
         let Some(at) = h(len) else { continue };
         match lo {
             Some((a, ha)) if at.signum() != ha.signum() => {

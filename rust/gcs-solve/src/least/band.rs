@@ -12,6 +12,7 @@
 //! again, each place followed along its curve (`curvature`).  The rows it comes to are the places'
 //! gradients and the freedoms that curve up, so there are as many as the freedoms it takes.
 
+use crate::fmath::Det;
 use super::*;
 use crate::linalg::{orthonormalize, rank_and_nullspace};
 use crate::model::EntKind;
@@ -270,7 +271,7 @@ fn limit_below(sk: &Sketch, p: u32) -> Option<Verdict> {
         return None;
     }
     (0..=10).rev().find_map(|k| {
-        let y: Vec<f64> = y.iter().map(|x| x * 0.5f64.powi(k)).collect();
+        let y: Vec<f64> = y.iter().map(|x| x * 0.5f64.dpowi(k)).collect();
         halts(&pose.moved(&on, &y)?)
     })
 }
@@ -504,7 +505,7 @@ impl Bends {
 
     /// `y`'s share of the second order, each way counted as if it curved up.
     fn cost(&self, y: &[f64]) -> f64 {
-        self.d.iter().zip(&self.along).map(|(d, v)| d.abs() * dot(v, y).powi(2)).sum()
+        self.d.iter().zip(&self.along).map(|(d, v)| d.abs() * dot(v, y).dpowi(2)).sum()
     }
 }
 

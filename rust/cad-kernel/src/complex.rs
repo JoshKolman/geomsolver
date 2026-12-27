@@ -20,9 +20,9 @@
 use crate::util::part;
 use super::tolerant::Tol;
 use crate::KernelError;
-use super::geom::{Surface,V};
+use super::geom::{Curve,Surface,V};
 use super::query::{Located,Place};
-use super::topo::{reverse_loop,Brep,EdgeCurve,EdgeId,Face};
+use super::topo::{reverse_loop,Brep,Edge,EdgeCurve,EdgeId,Face};
 use crate::util::fmath::Det;
 use crate::util::space::{add,cross,dot,norm,normalised,scale,sub};
 use std::collections::BTreeMap;
@@ -63,6 +63,10 @@ const CROWDED: f64 = 1e-3;
 /// How far into its faces a run of tied ways in is read, at most, as a share of the least radius
 /// of curvature among their exact surfaces.
 const NEAR: f64 = 0.01;
+
+/// How far in from an edge its faces are read at most, as a share of the radius it bends in (`room`):
+/// a quarter of the way to a ring's middle, an eighth of the way across it.
+const ROOM: f64 = 0.25;
 
 /// A surface's least radius of curvature where it is exact — a closed form whose normal is read to
 /// rounding: a plane's none (infinite), a cylinder's, a ball's, a torus's tube's, a cone's radius
@@ -131,6 +135,19 @@ fn standing(s: &Surface,c: V,[b1,b2]: [V;2],h: f64,a: f64) -> Option<f64> {
         last = step.abs();
     }
     None
+}
+
+/// **How far in from an edge its faces may be read** (#711): a quarter of the radius the edge bends
+/// in, of the circle through its points a quarter, a half and three quarters along — without bound
+/// where they stand in a line. Two surfaces meeting in a ring meet again across it: a ball poking
+/// two tolerances through a plane leaves it in a circle 1e-4 of its radius across, and read a
+/// hundredth of that radius in the two were past the circle's far side, in the other order.
+fn room(edge: &Edge,curve: &Curve) -> f64 {
+    let [a,m,b] = [0.25,0.5,0.75].map(|at| curve.point(edge.t[0]+(edge.t[1]-edge.t[0])*at));
+    let (u,v,w) = (sub(m,a),sub(b,a),sub(b,m));
+    let bent = 2.*norm(cross(u,v));
+    let sides = norm(u)*norm(v)*norm(w);
+    if bent > 0. { ROOM*sides/bent } else { f64::INFINITY }
 }
 
 /// Where a face of the complex came from: an operand of the arrangement, its face there, and
@@ -320,7 +337,8 @@ impl Complex {
                 wedges[e] = if uses[e].len() == 1 { vec![2*uf] } else if opposite { vec![2*uf,2*wf+1] } else { vec![2*uf,2*wf] };
                 continue
             }
-            let step = *step.get_or_insert_with(|| (STEP_PART*b.size().max(tol.length())).max(tol.clear()));
+            let room = room(edge,curve);
+            let step = (*step.get_or_insert_with(|| (STEP_PART*b.size().max(tol.length())).max(tol.clear()))).min(room);
             // each use: its way in at the edge (first order) and a step in (second order), its
             // normal, read at the edge's point a fraction `at` along it — the step from the face's
             // own point there, not the edge's: an edge lies within the reach of its faces
@@ -383,12 +401,15 @@ impl Complex {
             // (`turned_back`); the gap read on round the edge, so the wrap's is the rest of a turn
             // (and where they cross beside the edge (`crossed_beside`) and one stands off it by so much
             // that they do so clear of it: which is first at the edge, their places say, not their ways)
+            // (the gap a step in is the one at the edge and what the step turned it by, the least way
+            // round: a wall's two sides, half a turn apart and by a rounding more a step in, have not
+            // turned back on one another, #711)
             let tied = |x: &(f64,f64,usize,V,V,[f64;2]),y: &(f64,f64,usize,V,V,[f64;2])| {
                 let g = (y.0-x.0).rem_euclid(TAU);
                 let off = |x: &(f64,f64,usize,V,V,[f64;2])| norm(sub(b[uses[e][x.2].face].surface.point(x.5),m));
                 let (rx,ry) = (radii[x.2],radii[y.2]);
                 let off = off(x).max(off(y));
-                g <= tie_between(rx,ry,tol).max(off_edge(rx,ry,off,norm(cross(x.4,y.4)))) || turned_back(g,wrapped(y.1-x.1),step,tol)
+                g <= tie_between(rx,ry,tol).max(off_edge(rx,ry,off,norm(cross(x.4,y.4)))) || turned_back(g,g+wrapped(y.1-x.1-g),step,tol)
                     || rx.is_some() && ry.is_some() && g*tol.clear() <= off && crossed_beside(b,&uses,e,[uses[e][x.2].face,uses[e][y.2].face],tol)
             };
             let Some(s) = (0..k).find(|&i| !tied(&round[i],&round[(i+1)%k])) else {
@@ -408,7 +429,8 @@ impl Complex {
                     // order a near tangency leaves (a ball and a cylinder of its radius leaving an
                     // edge 2e-6 apart, read a 45th of the ball's radius in, came out swapped)
                     let least = run.iter().filter_map(|x| radii[x.2]).fold(f64::INFINITY,f64::min);
-                    let far = (NEAR*least).min(step).max(tol.clear());
+                    let clear = tol.clear().min(room);
+                    let far = (NEAR*least).min(step).max(clear);
                     // (read nearest first, sixty-four tolerances in, and ten times farther only while
                     // two still agree within what a tolerance's lean turns a way by there: the order
                     // at the edge, not past a feature thinner than the step — read at a thousandth of
@@ -425,7 +447,7 @@ impl Complex {
                         let a = if norm(q) > 0. { dot(q,b2).datan2(dot(q,b1)) } else { x.1 };
                         radii[x.2].and_then(|_| standing(&f.surface,c,[b1,b2],h,a)).unwrap_or(a)
                     };
-                    let mut near = tol.clear();
+                    let mut near = clear;
                     loop {
                         for x in run.iter_mut() {
                             let f = &b[uses[e][x.2].face];
@@ -452,7 +474,7 @@ impl Complex {
                     // farther in are past it)
                     let lean = tol.pad()/near;
                     let crossing = run.windows(2).any(|w| crossed_beside(b,&uses,e,[uses[e][w[0].2].face,uses[e][w[1].2].face],tol));
-                    if crossing { near = tol.clear() }
+                    if crossing { near = clear }
                     if run.iter().all(|x| radii[x.2].is_some()) && (crossing || run.windows(2).any(|w| wrapped(w[1].1-base)-wrapped(w[0].1-base) <= lean)) {
                         for x in run.iter_mut() {
                             let f = &b[uses[e][x.2].face];

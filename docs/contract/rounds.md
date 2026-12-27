@@ -333,7 +333,11 @@ one statement makes are of one name, and a word pairs faces of two, so `rims rou
 Where the walls lean unequally the two rounds leave them at two heights, and between those the crease
 is one round's with the other's wall: a pair to be named too (`foot round c`), or it is left sharp.
 Where a flat's construction across a seam (`traced_beyond`) is refused, by its faces or by its
-building, a round asked for whole is tried as the ball's (`piece::run`), the gate its judge.
+building, a round asked for whole is tried as the ball's (`piece::run`), the gate its judge. A run of
+a whole smooth crease is then that crease's stretch first, before the piece across the seam is tried
+again (#1771): built across the seam by the first asking and refused by the gate, it was built the
+same by the second, and the crease's one roll never tried (a gusset's foot in its bend, its sides
+leaning: `pressed_sheet::a_gusset_as_round_at_its_foot_as_it_claims_is_built`).
 Gate: `round_onto_round::a_round_goes_on_down_between_two_rounds_to_a_point`; on sheets, the slow
 `benchy::the_gunwales_rims_are_the_references`.
 
@@ -1869,3 +1873,32 @@ drafted 3°; `tests/draft.rs` is the gate.
 A place a kernel refusal names is said where the drawing has it: a round against a body is written
 about the body's own origin, and `Making::placed` carries the refusal's witness back, in millimetres
 as the lengths beside it are (`round_lowering::a_round_wider_than_its_wall_is_refused_by_the_wall`).
+
+**Rounds taken off** (#993, [0.394], `solid::unrounded`, the word `std.rounds`' `sharp`). `walls sharp
+rounds` writes, for each round `g` and each two walls `a`, `b` meeting it, two regions: the points
+within both walls' sides and past `g`, and the same with every side turned round. Each is kept where
+the edges `g` makes with its walls end, held to the side of every further wall meeting `g`, and no
+farther from `g` than from `g`'s whole surface between those ends. The last says the corner apart
+from the rest of the body, which is on the same sides: where the nearest point of the surface is off
+the round's patch the point is no corner's. One of the two regions of a round is empty.
+
+- **Recognised by its terms** (`unrounded::corner`), never by the word: a region written by hand to
+  say the same is built the same. The terms are read in any order.
+- **One construction a body.** Every such term of a body is built together, by the kernel's
+  `taken_out` of the rounds' faces from the body its other terms make (the recipe's
+  `Body::taken_out`, applied before what else reads its faces). A corner united to the body as a
+  piece of its own would leave each wall in two, and rounds that meet one another have no walls
+  between them. So a wall is one face and keeps its name, and the regions list no face of their own.
+- **The gate** (`unrounded::gate`): a little either side of the boundary made, and of each round
+  taken, what the kernel built and what the terms say of the body agree. Read by the field, a
+  distance from a face less the distance from that face's own surface is read past it, as an edge's
+  from its meeting is (`conditions::Rest`), so a region is not a sheet of nothing.
+- **Refused by name**: a round going on across a seam into a face that is neither a round listed
+  nor a wall; a face listed as both; another term of the body reading a round or a wall; what the
+  kernel cannot close, in its words; a body a sweep cuts. A face listed as a round with no two walls
+  beside it is left, and said (W120).
+- **A wall run on past the end of its own surface is said** (N081, `Unrounded::run_on`): a spline is
+  carried on along its tangent, which is a choice and no fact of the file. The field reads the same
+  extension, its nearest point's tangent plane.
+
+Gate: `sharp.rs`; the kernel's `taken_out`.

@@ -79,6 +79,158 @@ fn checked(a: f64,b: f64,floor: f64,f: &mut dyn FnMut(f64) -> f64) -> f64 {
     if off <= within { ten } else if size > 0. && size*(200.*off/size).dpowf(1.5).min(1.) <= within { k } else { settled(a,b,1,floor,f) }
 }
 
+/// How a stretch is read, and so what it steps over (`unseen`): by the ten-point rule alone, or by it
+/// where its Kronrod extension agrees, else by the extension on each half (`checked_halves`; what
+/// settles an edge does no worse).
+#[derive(Clone,Copy,PartialEq)]
+enum Reads { Ten,Checked }
+
+/// **Where a curve moves between a rule's nodes unseen**: `knots`' stretches halved, what `by` makes of
+/// the curve's rate held against what it is, the way from one end to the other. Two rules agree on what
+/// neither sees — a conic of weight 1e4 stands still at every node of both — and the ends do not. `at`
+/// is the curve's point and rate; a way a part in 1e9 of the curve's own is let be, so a curve the
+/// reading follows has no cut, and what is cut is at most what the curve has to go.
+fn unseen(knots: &[f64],by: Reads,at: &dyn Fn(f64) -> (V,V)) -> Vec<f64> {
+    let mut left: Vec<(f64,f64,usize)> = knots.windows(2).map(|w| (w[0],w[1],0)).collect();
+    let ends: Vec<V> = knots.iter().map(|&t| at(t).0).collect();
+    let far = |p: V,q: V| crate::util::space::distance(p,q);
+    let extent = ends.windows(2).map(|w| far(w[0],w[1])).sum::<f64>().max(far(ends[0],at(0.5*(knots[0]+knots[knots.len()-1])).0));
+    // (a line the surface collapses, or one standing far out, moves by its rounding alone)
+    let bar = 1e-9*extent+1e-13*ends.iter().map(|&p| norm(p)).fold(0.,f64::max);
+    // the way by the ten-point rule, and by its extension where that is asked for
+    let ways = |a: f64,b: f64,extended: bool| -> (V,V) {
+        let (mid,h) = ((a+b)/2.,(b-a)/2.);
+        let (mut ten,mut more) = ([0.;3],[0.;3]);
+        for (&(x,w),&k) in GAUSS.iter().zip(&KRONROD_GAUSS) {
+            let d = at(mid+x*h).1;
+            for i in 0..3 { ten[i] += w*h*d[i]; more[i] += k*h*d[i]; }
+        }
+        if extended { for &(x,w) in &KRONROD { let d = at(mid+x*h).1; for i in 0..3 { more[i] += w*h*d[i]; } } }
+        (ten,more)
+    };
+    let mut cuts = Vec::new();
+    while let Some((a,b,depth)) = left.pop() {
+        let way = sub(at(b).0,at(a).0);
+        let mid = (a+b)/2.;
+        let (ten,more) = ways(a,b,by == Reads::Checked);
+        let off = far(ten,way);
+        if !(off > bar) || cuts.len() == MISSED || depth == 60 || mid == a || mid == b { continue }
+        // (the extension parting from the rule by what the rule is off, or near it, says so, and the
+        // halves are read; the two agreeing on a wrong way say nothing. The halves are held to the
+        // ten-point rule, their extension's margin left for what is harder to read than the way: at a
+        // weight of 100 it reads the way to 1e-9 and the area 3.5e-6 off)
+        if by == Reads::Checked && far(ten,more) > 0.5*off && far(add(ways(a,mid,false).0,ways(mid,b,false).0),way) <= bar { continue }
+        cuts.push(mid);
+        left.extend([(a,mid,depth+1),(mid,b,depth+1)]);
+    }
+    cuts
+}
+
+/// The places of an edge on a rational spline that `unseen` cuts it at, between its `breaks`: where it
+/// runs in a hair of its span.
+fn edge_unseen(e: &super::topo::Edge,breaks: &[f64]) -> Vec<f64> {
+    let EdgeCurve::Curve(q @ Curve::BSpline(n)) = &e.curve else { return Vec::new() };
+    if !n.is_rational() || !(e.t[1] > e.t[0]) { return Vec::new() }
+    let mut knots = vec![e.t[0]];
+    knots.extend(breaks.iter().copied().filter(|&t| t > e.t[0] && t < e.t[1]));
+    knots.push(e.t[1]);
+    knots.sort_by(f64::total_cmp);
+    unseen(&knots,Reads::Checked,&|t| q.d1(t))
+}
+
+/// How far one weight of a net stands over another before its spans are asked for what a rule steps over
+/// in them: a round's stand within two of each other, and ten nodes read a span of five to 1e-12.
+const UNEVEN: f64 = 4.;
+
+/// **A rational net cut where its spans hide a sharp turn** (#1770), once a net and kept in it: a knot
+/// more wherever `unseen` cuts one of its lines — at each knot across and midway between — the same
+/// surface point for point, so its cells (`by_cells`) are each what the rules can read. None for a net
+/// with nothing to cut, a polynomial one (its rates, and its flux, are what a rule reads exactly) and
+/// one whose weights stand near each other.
+fn cut_where_sharp(net: &Net) -> Option<&std::sync::Arc<Net>> {
+    let weights = net.weights.as_ref()?;
+    net.kept().cut.get(|| {
+        let (lo,hi) = weights.iter().flatten().fold((f64::INFINITY,0f64),|(l,h),w| (l.min(w.abs()),h.max(w.abs())));
+        if hi <= UNEVEN*lo { return None }
+        let domain = net.domain();
+        let knots: [Vec<f64>;2] = std::array::from_fn(|k| {
+            let mut x = vec![domain[k][0]]; x.extend(net.breaks(k,domain[k])); x.push(domain[k][1]); x
+        });
+        let cuts: [Vec<f64>;2] = std::array::from_fn(|k| {
+            let across = &knots[1-k];
+            let lines = across.iter().copied().chain(across.windows(2).map(|w| 0.5*(w[0]+w[1])));
+            let mut cuts: Vec<f64> = lines.flat_map(|l| unseen(&knots[k],Reads::Checked,&|w| {
+                let (x,su,sv) = if k == 0 { net.d1(w,l) } else { net.d1(l,w) };
+                (x,[su,sv][k])
+            })).collect();
+            cuts.sort_by(f64::total_cmp);
+            cuts.dedup();
+            cuts
+        });
+        if cuts.iter().all(|c| c.is_empty()) { return None }
+        let cut = net.knotted(&cuts[0],&cuts[1]);
+        // (cut once: what is left in it, past the cuts `unseen` makes, is read as it stands)
+        cut.kept().cut.get(|| None);
+        Some(std::sync::Arc::new(cut))
+    }).as_ref()
+}
+
+/// **Where a stretch must be cut for the ten-point rule to read it** (`sharp` in `integrated`): `[a, b]` halved
+/// where the rule and its Kronrod extension part by more than `within`, on pieces of the length the set
+/// rule takes. Each cut is of the sharpest piece left, `CUTS` at most, and no piece's error is chased
+/// that `UNHELPED` halvings running have not halved: beside a pole the integrand is its own rounding.
+/// Nor one no more than the piece's own noise makes (`noise`), wherever that stands above `within`: a
+/// surface whose points are solved for (a swept face's contact) reads to 1e-11, not to rounding, and two
+/// rules part by that however short the piece.
+fn sharp_cuts(a: f64,b: f64,pieces: usize,within: f64,f: &mut dyn FnMut(f64) -> f64) -> Vec<f64> {
+    let mut off = |a: f64,b: f64| -> f64 {
+        let (mid,h) = ((a+b)/2.,(b-a)/2.);
+        let mut at = [0.;10];
+        let mut n = 0;
+        let ten = gauss(a,b,1,&mut |t| { let y = f(t); at[n] = y; n += 1; y });
+        let k = at.iter().zip(&KRONROD_GAUSS).map(|(y,w)| w*y).sum::<f64>()+KRONROD.iter().map(|&(x,w)| w*f(mid+x*h)).sum::<f64>();
+        let off = (k*h-ten).abs();
+        if off > within && off <= noise(a,b,&at,f)*(b-a) { 0. } else { off }
+    };
+    let h = (b-a)/pieces as f64;
+    let mut left: Vec<(f64,f64,f64,usize)> = (0..pieces).map(|i| { let (x,y) = (a+i as f64*h,a+(i+1) as f64*h); (x,y,off(x,y),0) }).collect();
+    let mut cuts = Vec::new();
+    while cuts.len() < CUTS {
+        let Some(i) = (0..left.len()).filter(|&i| left[i].2 > within && left[i].3 < UNHELPED)
+            .max_by(|&i,&j| left[i].2.total_cmp(&left[j].2)) else { break };
+        let (x,y,e,stalled) = left.swap_remove(i);
+        let m = 0.5*(x+y);
+        if m == x || m == y { continue }
+        let (lo,hi) = (off(x,m),off(m,y));
+        let stalled = if lo+hi > 0.5*e { stalled+1 } else { 0 };
+        cuts.push(m);
+        left.extend([(x,m,lo,stalled),(m,y,hi,stalled)]);
+    }
+    // (cut at all, the set rule's own pieces are cuts of it too)
+    if !cuts.is_empty() { cuts.extend((1..pieces).map(|i| a+i as f64*h)) }
+    cuts
+}
+
+/// **What a function's values over `[a, b]` are known to**: its second difference about each of the
+/// ten-point rule's nodes (`at` its values there), a step apart so short that no feature a rule reads over the
+/// piece shows in it, and of the ten the middle one, so that a turn standing at a few of them says nothing.
+fn noise(a: f64,b: f64,at: &[f64;10],f: &mut dyn FnMut(f64) -> f64) -> f64 {
+    let (mid,h) = ((a+b)/2.,(b-a)/2.);
+    let step = 1e-8*(b-a);
+    let mut off: [f64;10] = std::array::from_fn(|i| { let t = mid+GAUSS[i].0*h; (f(t-step)-2.*at[i]+f(t+step)).abs() });
+    off.sort_by(f64::total_cmp);
+    off[5]
+}
+
+/// The most cuts `unseen` makes of a curve: two runs, each a hair from its knot, on some forty spans.
+const MISSED: usize = 4096;
+/// The error `G` is held to along a face's probed lines, of its size over the face.
+const BOUNDED: f64 = 1e-13;
+/// The most cuts one probed stretch asks for (`sharp_cuts`).
+const CUTS: usize = 128;
+/// How many halvings running that halve no error a piece is given (`sharp_cuts`).
+const UNHELPED: usize = 4;
+
 /// **`checked`, its work bounded**: the ten-point rule where its Kronrod extension agrees with it,
 /// else the extension on each half of `[a, b]` — never refined further.  A cell's spans and
 /// columns (`Cells`) are read so: a span across a fold of a sheet trimmed there (`|S_u × S_v|`
@@ -525,7 +677,7 @@ const SPAN_COS: f64 = 0.9659258262890683;
 /// sixteenths of its span are then read, where its face's box reads eighths.
 fn sixteenths(c: &super::topo::Coedge,e: &super::topo::Edge,s: &Surface) -> bool {
     matches!(s,Surface::BSpline(..) | Surface::Offset(..) | Surface::Torus(..) | Surface::Cone(..)) && !matches!(c.pcurve,Pcurve::Line {..})
-        && !matches!(e.curve,EdgeCurve::Degenerate) && !matches!((&e.curve,&c.pcurve),(EdgeCurve::Curve(Curve::Traced(_)),Pcurve::Inverse {..}))
+        && !matches!((&e.curve,&c.pcurve),(EdgeCurve::Degenerate | EdgeCurve::Curve(Curve::Traced(_)),Pcurve::Inverse {..}))
 }
 
 /// **`∫ f(uv, uv') dt` along a traced edge inverted onto `surface`** (#798), `f` given the edge's
@@ -892,7 +1044,7 @@ pub fn volume(b: &Brep) -> f64 {
     let (mut lo,mut hi) = ([f64::INFINITY;3],[f64::NEG_INFINITY;3]);
     for v in b.vertices() { for k in 0..3 { lo[k] = lo[k].min(v.p[k]); hi[k] = hi[k].max(v.p[k]); } }
     let c: V = std::array::from_fn(|k| 0.5*(lo[k]+hi[k]));
-    let size = (0..3).map(|k| (hi[k]-lo[k]).powi(2)).sum::<f64>().sqrt();
+    let size = (0..3).map(|k| (hi[k]-lo[k]).dpowi(2)).sum::<f64>().sqrt();
     volume_about(b,if b.vertices().is_empty() || !(norm(c) > 10.*size) { [0.;3] } else { c })
 }
 
@@ -992,7 +1144,7 @@ fn strips(b: &Brep,f: &Face,n: usize,to: &dyn Fn(V,V,&mut [f64])) -> (Vec<f64>,f
                 to(scale(add(add(v,a),b),1./3.),m,&mut out);
             }
             let r = [g,h,p,q].into_iter().map(|x| distance(x,v)).fold(0.,f64::max);
-            tube += 4./3.*std::f64::consts::PI*r.powi(3);
+            tube += 4./3.*std::f64::consts::PI*r.dpowi(3);
         }
     }
     (out,tube,wide)
@@ -1036,7 +1188,7 @@ pub fn moments_within(b: &Brep,c: V,h: f64,want: [bool;10]) -> ([f64;10],[f64;10
     let t = move |x: V| -> V { std::array::from_fn(|k| (x[k]-c[k])/h) };
     let along = |k: usize,x: V| -> f64 {
         let (t,n) = (t(x),POWERS[k]);
-        h*t[0].powi(n[0]+1)*t[1].powi(n[1])*t[2].powi(n[2])/(n[0]+1) as f64
+        h*t[0].dpowi(n[0]+1)*t[1].dpowi(n[1])*t[2].dpowi(n[2])/(n[0]+1) as f64
     };
     let over = |f: &Face,field: &(dyn Fn(V) -> V + Sync)| integrated(b,f,What::Field(field)).iter().flatten().map(|t| t.0+t.1).sum::<f64>();
     let read = |k: usize| -> f64 {
@@ -1102,7 +1254,7 @@ pub fn face_moments(b: &Brep,f: &Face,c: V,h: f64,want: [bool;10]) -> [f64;10] {
     let t = move |x: V| -> V { std::array::from_fn(|k| (x[k]-c[k])/h) };
     let read = |k: usize| {
         let n = POWERS[k];
-        let weight = |x: V| { let t = t(x); t[0].powi(n[0])*t[1].powi(n[1])*t[2].powi(n[2]) };
+        let weight = |x: V| { let t = t(x); t[0].dpowi(n[0])*t[1].dpowi(n[1])*t[2].dpowi(n[2]) };
         integrated(b,f,What::Weighed(&weight)).iter().flatten().map(|t| t.0+t.1).sum::<f64>()
     };
     let area = read(0);
@@ -1322,8 +1474,8 @@ fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>]
         }).collect();
         for (k,(c,uvs)) in l.iter().zip(uvs).enumerate() {
             let e = &b.edges()[c.edge.index()];
-            // a pole's degenerate edge counts by its line in the face's parameters (`integrated`'s)
-            if matches!(e.curve,EdgeCurve::Degenerate) && !matches!(c.pcurve,Pcurve::Line {..}) { row.push((0.,0.)); continue }
+            // a pole's degenerate edge counts by its curve in the face's parameters (`integrated`'s)
+            if matches!((&e.curve,&c.pcurve),(EdgeCurve::Degenerate,Pcurve::Inverse {..})) { row.push((0.,0.)); continue }
             let at = |t: f64| c.pcurve.at(t,e,s,b.vertices());
             // a traced curve inverted onto the face: read across planes (#798), whole, from the
             // knot it starts by
@@ -1345,6 +1497,7 @@ fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>]
                 let xs = knotted(a,z);
                 breaks.extend(xs[1..xs.len()-1].iter().map(|x| e.t[0]+x*span));
             } else { breaks.extend(crossings(c,e,s,b.vertices(),uvs,what.absolute())) }
+            breaks.extend(edge_unseen(e,&breaks));
             breaks.sort_by(f64::total_cmp);
             breaks.dedup();
             let mut cuts = vec![e.t[0]];
@@ -1410,8 +1563,28 @@ fn by_cells(b: &Brep,f: &Face,what: What,net: &Net,mid: f64,uvs: &[Vec<Vec<Uv>>]
     out
 }
 
+/// Whether a set Gauss rule between an extruded section's breaks reads `what` along it to rounding: the
+/// flux, or a field's, along a line, a circle, an ellipse or a polynomial spline, whose integrand is a
+/// polynomial or a trigonometric one of low degree, and a line's or a circle's area, its speed one number.
+fn read_whole(c: &Curve,what: What) -> bool {
+    match c {
+        Curve::Line {..} | Curve::Circle(..) => true,
+        Curve::Ellipse(..) => !what.absolute(),
+        Curve::BSpline(b) => !what.absolute() && !b.is_rational(),
+        _ => false,
+    }
+}
+
 /// `terms`, of what `what` integrates.
 fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
+    // (a net whose spans hide a sharp turn is read as the same surface with those spans cut)
+    if let Surface::BSpline(_,n) | Surface::Offset(_,n,_) = &f.surface { if let Some(cut) = cut_where_sharp(n) {
+        let surface = match &f.surface {
+            Surface::Offset(frame,_,d) => Surface::Offset(*frame,cut.clone(),*d),
+            s => Surface::BSpline(*s.frame(),cut.clone()),
+        };
+        return integrated(b,&Face {surface,..f.clone()},what)
+    } }
     {
         let mut out: Vec<Vec<(f64,f64)>> = Vec::new();
         let s = &f.surface;
@@ -1515,11 +1688,50 @@ fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
                 Some(if s.breaks(1,[lo[1],hi[1]]).len() < s.breaks(0,[lo[0],hi[0]]).len() { 1 } else { 0 }),
             _ => None,
         };
-        let along = match collapsed { Some(k) if !ruled => k,_ => if ruled || prefix.is_some() { 0 } else if let Some(k) = fewer { k }
+        // (an extrusion whose section a set rule may step over — a slid torus's contact, all but a corner
+        // where the slide is all but level — gathered along its rulings, in closed form: the section is
+        // read round the boundary alone, settled)
+        let stepped = match s { Surface::Extrusion(_,c) => !read_whole(c,what),_ => false };
+        let along = match collapsed { Some(k) if !ruled => k,_ => if ruled || prefix.is_some() { 0 } else if stepped { 1 } else if let Some(k) = fewer { k }
             else if !(hi[1]-lo[1] < hi[0]-lo[0]) { 0 } else { 1 } };
         let base = if prefix.is_some() || !lo[along].is_finite() { 0. } else { from[along] };
         let periodic = [pu,pv][along].is_some();
         let closed = if prefix.is_some() || !what.plain() { None } else { Closed::new(s,what.area(),along,base) };
+        // **where the set rule would step over what the face's section does, it is cut there** (`sharp_cuts`):
+        // read once a face and the same cuts for every reading, so `G` is as smooth a function of the
+        // other parameter as the set rule's. A face with nothing sharp on it has none, and is read as it
+        // always was, to the bit. (A net is cut at its knots, and read by cells.) **A turned face's are its
+        // section's own**: `g` there is the section's functions times the turn's `1, cos, sin` and their
+        // products (the flux's, and a moment's), at most five together, so what the rule misses at any turn it
+        // misses at one of five — and its area's `g` is one for every turn. Any other face is probed along five lines across it,
+        // and what stands between them is not seen
+        let sharp: Vec<f64> = if closed.is_some() || prefix.is_some() || ruled || matches!(s,Surface::BSpline(..) | Surface::Offset(..))
+            || !lo.iter().chain(&hi).all(|x| x.is_finite()) || !(hi[along] > lo[along]) { Vec::new() } else {
+            let across = 1-along;
+            let read = |w: f64,line: f64| if along == 0 { g(w,line) } else { g(line,w) };
+            let turned = along == 1 && matches!(s,Surface::Revolution(..));
+            let lines: Vec<f64> = (0..if turned && what.area() { 1 } else { 5 })
+                .map(|k| lo[across]+(hi[across]-lo[across])*k as f64/if turned { 5. } else { 4. }).collect();
+            let mut knots = vec![lo[along]];
+            knots.extend(s.breaks(along,[lo[along],hi[along]]));
+            knots.push(hi[along]);
+            let missed: Vec<f64> = lines.iter().flat_map(|&l| unseen(&knots,Reads::Ten,&|w| {
+                let (x,su,sv) = s.d1(if along == 0 { [w,l] } else { [l,w] });
+                (x,if along == 0 { su } else { sv })
+            })).collect();
+            let blind = !missed.is_empty();
+            knots.extend(missed);
+            knots.sort_by(f64::total_cmp);
+            knots.dedup();
+            let size = lines.iter().map(|&l| gauss(lo[along],hi[along],4,&mut |w| read(w,l).abs())).fold(0.,f64::max);
+            let each = if knots.len() == 2 { pieces(hi[along]-lo[along],periodic) } else { 2 };
+            let mut cuts: Vec<f64> = lines.iter().flat_map(|&l| knots.windows(2)
+                .flat_map(|w| sharp_cuts(w[0],w[1],each,BOUNDED*size,&mut |x| read(x,l))).collect::<Vec<_>>()).collect();
+            if blind || !cuts.is_empty() { cuts.extend(&knots[1..knots.len()-1]) }
+            cuts.sort_by(f64::total_cmp);
+            cuts.dedup();
+            cuts
+        };
         // ∫ from the base, a stretch at a time between the surface's breaks along it
         let mut rows: Vec<Option<Row>> = Vec::new();
         let mut big_g = |u: f64,v: f64| {
@@ -1533,6 +1745,13 @@ fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
                 Some(c) => { let (x,su,sv) = c.d1(w); integrand_of(x,su,sv,what) }
                 None => if along == 0 { g(w,v) } else { g(u,w) },
             };
+            if !sharp.is_empty() {
+                let (p,q) = (base.min(x),base.max(x));
+                let mut at = vec![p];
+                at.extend(sharp.iter().copied().filter(|&c| c > p && c < q));
+                at.push(q);
+                return (x-base).signum()*at.windows(2).map(|w| gauss(w[0],w[1],1,&mut at_x)).sum::<f64>()
+            }
             let cuts = s.breaks(along,[base,x]);
             let read = if cuts.is_empty() { if ruled { gauss2(base,x,&mut at_x) } else { gauss(base,x,pieces(x-base,periodic),&mut at_x) } } else {
                 let mut at = vec![base];
@@ -1566,7 +1785,11 @@ fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
                 // a pole's degenerate edge counts by its line in the face's parameters: along `u` (a
                 // sphere's, a cone's) nothing in dv but its du, along `v` (a spline's collapsed row,
                 // #993) its dv, `G` there the face's width up to it
-                if matches!(e.curve,EdgeCurve::Degenerate) && !matches!(c.pcurve,Pcurve::Line {..}) {
+                // — or by its curve there: an arc beside a swallowtail's point, shorter in space than
+                // the tolerance, runs along the sheet's kernel, 1.6e-4 across a face 0.006 wide, and
+                // left out the face's flux stood 1.0e-3 off (ring 42 of #1729's). One inverted from
+                // the edge counts nothing: a point has no curve to invert
+                if matches!((&e.curve,&c.pcurve),(EdgeCurve::Degenerate,Pcurve::Inverse {..})) {
                     row.push((0.,0.)); continue
                 }
                 // `G dv` at a point of the edge on the face, given its parameters and their rate
@@ -1593,6 +1816,7 @@ fn integrated(b: &Brep,f: &Face,what: What) -> Vec<Vec<(f64,f64)>> {
                 // where the edge's curve or its curve in the face's parameters may jump in a derivative
                 let mut breaks = if let EdgeCurve::Curve(c) = &e.curve { c.breaks(e.t) } else { vec![] };
                 if let Pcurve::Curve(p) = &c.pcurve { breaks.extend(p.breaks(e.t)); }
+                breaks.extend(edge_unseen(e,&breaks));
                 breaks.extend(crossings(c,e,s,b.vertices(),uvs,what.absolute()));
                 breaks.sort_by(f64::total_cmp);
                 breaks.dedup();

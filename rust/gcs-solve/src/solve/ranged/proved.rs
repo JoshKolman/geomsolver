@@ -13,6 +13,7 @@
 //! keep holds, claimed.  The curve and what it is measured from stand where the drawing has them,
 //! the doubles it is held in.
 
+use crate::fmath::Det;
 use super::{domain, put, Along, Place};
 use crate::constraints::{Arg, Bound, CKind, Constraint};
 use crate::enclosure::{self, between, block, Ranged};
@@ -196,7 +197,7 @@ impl Measure {
         let about = near.point;
         // where its columns stand as the point moves: a step either way along each axis, a power
         // of two, of a drawing's size
-        let step = sk.extent().max(1.0).log2().ceil().exp2();
+        let step = 2f64.dpowi(sk.extent().max(1.0).dlog2().ceil() as i32);
         let q = along.r.point.i();
         let read = |along: &mut Along, x: [f64; 3]| {
             put(&mut along.sk, q, x, &along.group);
@@ -304,7 +305,6 @@ impl Measure {
                 between(lo.max(0.0).sqrt().next_down().max(0.0), hi.max(0.0).sqrt().next_up())
             }
             Reads::Cosine => {
-                use crate::fmath::Det;
                 // the number nought, whose cosine is one; an arc cosine to a rounding or so
                 let at = |c: f64| (c + 1.0).clamp(-1.0, 1.0).dacos();
                 let slack = 8.0 * f64::EPSILON;

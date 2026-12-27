@@ -16,7 +16,7 @@ use super::plane2::{chord,Chord,Touch};
 use crate::util::isolate::GaveUp;
 use crate::util::interval::{Iv,Num};
 use crate::enclose::{Enclosed,I3,LineWindow,Patch};
-use crate::util::space::{add,distance,dot,norm,scale,sub};
+use crate::util::space::{add,cross,distance,dot,norm,scale,sub};
 
 /// A step at or past this is no step: the march has met a stationary point.
 const UNBOUNDED: f64 = 1e300;
@@ -269,7 +269,12 @@ pub fn curve_curve(a: &Curve,ta: [f64;2],b: &Curve,tb: [f64;2],tol: f64) -> Opti
                 let c = dot(f1.z,f2.z);
                 let den = 1.-c*c;
                 let p = add(scale(f1.z,(h1-h2*c)/den),scale(f2.z,(h2-h1*c)/den));
-                line_circle(p,d,f1.o,f1.z,r1)
+                // (**along the circle the line passes the nearer the middle of** (#711): read along
+                // one it all but touches, the two points it crosses at are one touch between them,
+                // on that circle within the tolerance and on the other not — a ball's seam, a
+                // plane two tolerances under its pole, and the ring the plane cuts from the ball)
+                let middle = |o: V,r: f64| distance(add(p,scale(d,dot(sub(o,p),d))),o)/r.abs().max(part::NOUGHT);
+                if middle(f2.o,r2) < middle(f1.o,r1) { line_circle(p,d,f2.o,f2.z,r2) } else { line_circle(p,d,f1.o,f1.z,r1) }
             }
         }
         // a circle and an ellipse in one plane (#780 C3: a leaning drum at an end pose cut by a
@@ -576,7 +581,12 @@ pub(crate) fn enclosed_within(a: &Curve,ta: [f64;2],b: &Curve,tb: [f64;2],tol: T
             let (ds,dt) = ((a22*b1-a12*b2)/det,(a11*b2-a12*b1)/det);
             s += ds;
             t += dt;
-            if ds.abs() <= part::SETTLED*(1.+s.abs()) && dt.abs() <= part::SETTLED*(1.+t.abs()) { settled = Some((dp,dq)); break }
+            // (at rest where neither point moves by more than its own rounding: the difference of
+            // two points far from the origin is known no finer, and a step held to the parameter's
+            // came to rest there but by luck, and the crossing was left out)
+            let still = part::SETTLED*(1.+norm(p).max(norm(q)));
+            let rest = |d: f64,x: f64,v: V| d.abs() <= part::SETTLED*(1.+x.abs()) || d.abs()*norm(v) <= still;
+            if rest(ds,s,dp) && rest(dt,t,dq) { settled = Some((dp,dq)); break }
         }
         let Some((dp,dq)) = settled else { continue };
         let p = a.point(s);
@@ -793,8 +803,10 @@ impl Reader for General {
 
 /// **Whether `curve` over `[t0, t1]` lies in `surface` to `tol`** (#780 R2: asked once, of every
 /// pair, before any reader): read at its ends, middle and quarters (`lies_along`, which a curve
-/// clear of the surface leaves at its first point), and where those all lie in it, at the steps
-/// the sampled search takes (`samples`) — a ruling of a hyperboloid, a helix a sheet carries, an
+/// clear of the surface leaves at its first point), and where those all lie in it, at places enough
+/// to tell on each of the curve's own pieces (`Curve::places`: even steps along the whole are one
+/// place of a helix's turn at some number of turns), and at the steps the sampled search takes
+/// (`samples`) — a ruling of a hyperboloid, a helix a sheet carries, an
 /// edge along a stretch of a face's surface. An unbounded stretch lies along nothing: a reader
 /// says so where it can (a line along a cylinder).
 fn along(curve: &Curve,[t0,t1]: [f64;2],surface: &Surface,tol: Tol) -> bool {
@@ -803,8 +815,10 @@ fn along(curve: &Curve,[t0,t1]: [f64;2],surface: &Surface,tol: Tol) -> bool {
     // lies along no stretch of it (`near_net`)
     if ![t0,0.5*(t0+t1),t1].iter().all(|&t| near_net(surface,curve.point(t),tol)) { return false }
     if !lies_along(curve,[t0,t1],surface,tol) { return false }
+    let on = |t: f64| surface.implicit(curve.point(t)).abs() <= tol.length();
+    if !curve.places([t0,t1],degree(surface).unwrap_or(2)).all(on) { return false }
     let n = samples(curve,[t0,t1],surface);
-    (0..=n).all(|i| surface.implicit(curve.point(t0+(t1-t0)*i as f64/n as f64)).abs() <= tol.length())
+    (0..=n).all(|i| on(t0+(t1-t0)*i as f64/n as f64))
 }
 
 /// **What any reader returns, settled by one rule** (#780 R2), so a closed form, a bounded
@@ -946,6 +960,10 @@ fn closed(curve: &Curve,[t0,t1]: [f64;2],surface: &Surface,tol: Tol) -> Certifie
         (&Curve::Line {p,d},Surface::Torus(f,big,r)) => line_torus(p,d,[t0,t1],f,big.abs(),r.abs(),surface,tol),
         (&Curve::Line {p,d},Surface::Revolution(f,c)) => line_revolution(p,d,f,c,surface,tol),
         (&Curve::Line {p,d},Surface::Extrusion(_,c)) if let Some(h) = c.defined::<crate::slid::Slid>() => line_slid(p,d,h,surface,tol),
+        // a line or a circle in a plane square to a drafted curve: flat against the draft's line
+        (Curve::Line {..} | Curve::Circle(..),Surface::Defined(_,s))
+            if let Some(found) = s.of::<crate::blend::Blend>().and_then(|b|
+                crate::drafts::in_normal_plane(curve,[t0,t1],b,tol.length())) => Ok(Meets::At(found)),
         // a level circle's sheet in closed form, measured faster than the general reading and held
         // to it (`swept_closed::every_surface_the_closed_class_emits_locates_points_exactly`), and a
         // line along a screw's axis against the sheet a circle screws into, along the helices the
@@ -975,7 +993,7 @@ fn closed(curve: &Curve,[t0,t1]: [f64;2],surface: &Surface,tol: Tol) -> Certifie
 /// **A surface's algebraic form's degree**, where it has one here (`form`: a plane's height, `ρ² −
 /// r²` a cylinder's, `|q|² − r²` a ball's, `ρ² − (r + z tan a)²` a cone's, `(|q|² + R² − r²)² −
 /// 4R²ρ²` a torus's). `None` for a surface with none.
-fn degree(surface: &Surface) -> Option<usize> {
+pub(crate) fn degree(surface: &Surface) -> Option<usize> {
     form::<f64>(surface,surface.frame().o)?;
     Some(match surface { Surface::Plane(_) => 1,Surface::Torus(..) => 4,_ => 2 })
 }
@@ -1211,7 +1229,7 @@ struct Taylored<'a> { trig: Trig<'a>,rest: f64,curve: &'a Curve,gradient: &'a dy
 impl<'a> Taylored<'a> {
     fn new(trig: Trig<'a>,curve: &'a Curve,gradient: &'a dyn Fn(I3) -> Option<I3>,tol: Tol) -> Taylored<'a> {
         let rest = trig.terms.iter().enumerate().fold(Iv::point(0.),|acc,(i,&(x,y))| {
-            acc+Iv::point(((i+1) as f64).powi(TAYLOR as i32))*(Iv::point(x.abs())+Iv::point(y.abs()))
+            acc+Iv::point(((i+1) as f64).dpowi(TAYLOR as i32))*(Iv::point(x.abs())+Iv::point(y.abs()))
         }).hi();
         Taylored {trig,rest,curve,gradient,tol,held:std::cell::Cell::new(None)}
     }
@@ -2582,7 +2600,7 @@ fn line_screwed_line(p: V,d: V,[t0,t1]: [f64;2],b: &super::blend::Blend,tol: Tol
         // projection before excluding anything.
         let drift = distance(a0,b0).max(distance(add(a0,al),add(b0,be)));
         let scale = norm(p)+norm(l.p0)+norm(l.centre)+reach+dd*(t0.abs().max(t1.abs())+ts)+l.rise.abs();
-        let pad = (tol.near()+drift+128.*f64::EPSILON*scale)*(1.+2.*slack).powi(2);
+        let pad = (tol.near()+drift+128.*f64::EPSILON*scale)*(1.+2.*slack).dpowi(2);
         let [v,w] = [x.min(y)-a.max(z)-pad,x.max(y)-a.min(z)+pad].map(|h| h/l.rise);
         if [x,y,a,z,v,w].iter().all(|t| t.is_finite()) {
             span = [span[0].max(v.min(w)),span[1].min(v.max(w))];
@@ -2899,9 +2917,13 @@ impl Outline {
     /// and its curve's marks).
     pub(crate) fn sag(&self) -> f64 { self.sag }
 
-    /// The loops' signed area in the parameters, counter-clockwise positive.
+    /// The loops' signed area in the parameters, counter-clockwise positive, each read from its own
+    /// first point (`topo::green_area`).
     pub(crate) fn area(&self) -> f64 {
-        self.loops.iter().map(|l| (0..l.len()).map(|i| { let (a,b) = (l[i],l[(i+1)%l.len()]); a[0]*b[1]-a[1]*b[0] }).sum::<f64>()).sum::<f64>()/2.
+        self.loops.iter().map(|l| (0..l.len()).map(|i| {
+            let [a,b] = [l[i],l[(i+1)%l.len()]].map(|p| [p[0]-l[0][0],p[1]-l[0][1]]);
+            a[0]*b[1]-a[1]*b[0]
+        }).sum::<f64>()).sum::<f64>()/2.
     }
 
     /// How many times the loops wind about `p`, counter-clockwise in the parameters.
@@ -3449,7 +3471,10 @@ impl<'a> Located<'a> {
             // Reject the shortcut if the straight UV path starts away
             // from that ball or has already left it at halfway
             // (lean/TrimLocality.lean). Keep the query's own UV branch.
-            if f.surface.sheet() && !self.seams[fi].contains(&c.edge) {
+            // (an image of a round surface folds as a sheet does: the wall an upright mill's rim
+            // makes down a tenth of a degree is 6 mm across and a hundredth thick, #931)
+            let folds = f.surface.sheet() || matches!(f.surface,Surface::Affine(_));
+            if folds && !self.seams[fi].contains(&c.edge) {
                 let w = unwrap(uv,hint,periods);
                 let (x,su,sv) = f.surface.d1(hint);
                 let tangent = add(scale(su,w[0]-hint[0]),scale(sv,w[1]-hint[1]));
@@ -3806,6 +3831,56 @@ pub fn interior(b: &Brep,capacity: usize) -> Result<Vec<(V,f64)>,KernelError> {
     Ok(chosen)
 }
 
+/// How thick the solid `b` is where it is thickest: the diameter of the largest ball found in it,
+/// climbed to from the middles of the longest chords straight in from its boundary, over a mesh of
+/// sag `sag`, which is taken off, so a ball that thick is held. `interior`'s points, a few to a cell,
+/// understate it by several times on a wedge (#904 A1).
+pub fn thickest(b: &Brep,sag: f64) -> Result<f64,KernelError> {
+    let m = super::mesh::mesh(b,sag,0.05)?;
+    let tris: Vec<[V;3]> = m.tris.iter().map(|t| t.map(|i| m.pts[i as usize])).collect();
+    let near = |p: V| tris.iter().map(|t| triangle_distance2(p,t)).fold(f64::INFINITY,f64::min).sqrt();
+    let winding = |p: V| tris.iter().map(|t| {
+        let [a,b,c] = t.map(|q| sub(q,p));
+        let (la,lb,lc) = (norm(a),norm(b),norm(c));
+        2.*dot(a,cross(b,c)).datan2(la*lb*lc+dot(a,b)*lc+dot(b,c)*la+dot(c,a)*lb)
+    }).sum::<f64>()/(4.*std::f64::consts::PI);
+    // the chord straight in from each triangle's middle
+    let mut chords: Vec<(f64,V)> = crate::util::par::map(&tris,|t| {
+        let n = cross(sub(t[1],t[0]),sub(t[2],t[0]));
+        let l = norm(n);
+        if l == 0. { return (0.,t[0]) }
+        let (o,d) = (scale(add(add(t[0],t[1]),t[2]),1./3.),scale(n,-1./l));
+        let far = tris.iter().filter_map(|u| {
+            let (e,f) = (sub(u[1],u[0]),sub(u[2],u[0]));
+            let h = cross(d,f);
+            let det = dot(e,h);
+            if det == 0. { return None }
+            let s = sub(o,u[0]);
+            let (x,q) = (dot(s,h)/det,cross(s,e));
+            let (y,z) = (dot(d,q)/det,dot(f,q)/det);
+            (x >= 0. && y >= 0. && x+y <= 1. && z > sag).then_some(z)
+        }).fold(f64::INFINITY,f64::min);
+        if far.is_finite() { (far,add(o,scale(d,far/2.))) } else { (0.,o) }
+    });
+    chords.sort_by(|a,b| b.0.total_cmp(&a.0));
+    chords.truncate(SEEDS);
+    // (each climbs on draws of its own, so no thread's order is another's)
+    let seeds: Vec<(u32,(f64,V))> = (0..).zip(chords).collect();
+    Ok(crate::util::par::map(&seeds,|&(k,(l,p))| {
+        let mut rng = crate::util::rng::Rng::new(0x7b1c+k);
+        let (mut p,mut r,mut step) = (p,if winding(p) > 0.5 { near(p) } else { 0. },l);
+        while step > sag/10. {
+            let q: V = std::array::from_fn(|k| p[k]+rng.uniform(-step,step));
+            let d = near(q);
+            if d > r && winding(q) > 0.5 { (p,r) = (q,d); } else { step *= 0.97; }
+        }
+        r-m.sag
+    }).into_iter().fold(0.,f64::max)*2.)
+}
+
+/// How many of the longest chords `thickest` climbs from.
+const SEEDS: usize = 32;
+
 /// The sags `interior` meshes a cell at in turn, as fractions of its box's diagonal: the first
 /// where any sample clears it is the one read.
 const SAGS: [f64;2] = [5e-4,5e-5];
@@ -4117,7 +4192,7 @@ fn facing(b: &Brep,shell: &[FaceId],located: &Located,tau: f64,size: f64,floor: 
         let speed = norm(add(scale(su,side[0]),scale(sv,side[1])));
         if !(speed > 0.) { continue }
         for k in 0..4 {
-            let h = 2.*tau*4f64.powi(k);
+            let h = 2.*tau*4f64.dpowi(k);
             let d = 2.*h/speed;
             let w = [uv[0]+d*side[0],uv[1]+d*side[1]];
             let (p,su,sv) = f.surface.d1(w);
@@ -4136,7 +4211,7 @@ fn facing(b: &Brep,shell: &[FaceId],located: &Located,tau: f64,size: f64,floor: 
     if inward > out { return Ok(false) }
     let f = shell[0];
     let volume: f64 = shell.iter().map(|&fi| crate::props::terms(b,fi.index()).iter().flatten().map(|t| t.0+t.1).sum::<f64>()).sum::<f64>()/3.;
-    if !(volume.abs() > floor*size.powi(2)) {
+    if !(volume.abs() > floor*size.dpowi(2)) {
         return Err(NestingError::face(f,format!("the shell of face {f} bounds no volume ({volume:e} mm³)")))
     }
     Ok(volume > 0.)

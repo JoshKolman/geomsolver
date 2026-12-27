@@ -28,6 +28,16 @@ distance from one being a magnitude, and so does `sense:` where no number has a 
 `port` and `ellipse` are names as any other, and the seed spellings of 0.6 (`hint at (0, 0)`,
 `at (0, 0)`) are refused as any clause the language has not.
 
+**[0.394] Rounds are taken off: `walls sharp rounds`** (#993). A word of `std.rounds`. The body the
+faces are of, without the rounds listed: the walls either side of each run on until they meet, so the
+corner a round took off its edge is given back and what it filled of a foot is taken away. A body a
+file gives has its round laid at another radius by the two statements it takes, `walls sharp blend`
+and `tip.side round(r: 14mm) tip.nose` over `tip := solid(part)`. What each word means is a set
+written in Solvent, and an exact build is made of it for as many rounds as are taken off one body. A
+wall whose surface stops where its round began, as a file's spline does, is run on along its tangent,
+and that is said every time (N081). A round that goes on into a face not listed, one whose walls do
+not meet, and a second term reading the same faces are refused by name.
+
 **[0.393] What the JSON of a sketch read and never wrote is refused** (#76). Three forms from before
 the ones in use, each refused by name with what is written now:
 
@@ -52,6 +62,11 @@ starts at them. It started where it was made and was moved there by the solve, w
 hinted point drawn over it to another root: `twist_drill/wheel.sv` with its round at 2.8 mm solved
 with the round's centre on the wrong side of its ends. No spelling changes; a drawing with several
 solutions may come to another of them.
+
+**[0.390] A sweep of a sweep is built exactly** (#1548), where the kernel builds each of the two: the
+tool of the outer is the solid the inner is built as. So the workspace draws it and a body it cuts,
+its volume and size are the solid's, and a STEP file holds it. It was read from its field alone, and a
+STEP file of it was refused. A sweep of a body with a sweep among its terms still is.
 
 **[0.389] Beads and gussets pressed into sheet** (#1581). `std.sheet.Bead(blank, rib, depth: 2mm,
 punch: 2mm, die: 2mm, of: steel)` presses a rounded rib into flat sheet along the line `rib`, up or

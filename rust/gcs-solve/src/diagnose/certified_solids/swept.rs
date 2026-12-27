@@ -22,6 +22,7 @@
 //! stretch of the roll about the drawn contact, out to where on either side no contact is.  The
 //! contact goes on without a leap as the numbers and the place do, so it does not pass those.
 
+use crate::fmath::Det;
 use super::*;
 use crate::motion::{Family, Screw};
 
@@ -242,7 +243,7 @@ impl Touch {
         // out to a stretch where it touches nowhere, or the roll's end
         let out = |way: f64, end: f64| {
             let whole = (end - at).abs();
-            let mut far = (hi - lo) * 2f64.powi(1 - DOUBLED as i32);
+            let mut far = (hi - lo) * 2f64.dpowi(1 - DOUBLED as i32);
             while far < whole {
                 let (a, b) = (at + way * far, at + way * (2.0 * far).min(whole));
                 if !self.over(p, [a.min(b), a.max(b)]).0 {

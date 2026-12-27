@@ -10,6 +10,7 @@
 //! another.  A plain number of one file taken for a length in a file of another unit is refused:
 //! nothing says which of the two it was meant in (`Aff::taken`).
 
+use crate::fmath::Det;
 use super::{eval::dimension, names_in, parse_in, Aff, Ast};
 use crate::units::{Dim, Units};
 
@@ -206,7 +207,7 @@ impl Aff {
             Some(h) => h.worth()?,
             None => None,
         };
-        Ok(home.map_or(1.0, |h| h.per.powf(want.len.value())))
+        Ok(home.map_or(1.0, |h| h.per.dpowf(want.len.value())))
     }
 
     /// `text`, which writes this number, saying the files it came from and where it stands.
@@ -246,7 +247,7 @@ impl Ast {
     /// stands (`Aff::taken`), `of` saying what each name it reads is.
     pub fn brought(self, want: Dim, of: &dyn Fn(&str) -> Option<Dim>) -> Result<Ast, String> {
         if want.len.is_zero() { return Ok(self); }
-        let by = self.homes(of).worth()?.map_or(1.0, |h| h.per.powf(want.len.value()));
+        let by = self.homes(of).worth()?.map_or(1.0, |h| h.per.dpowf(want.len.value()));
         Ok(match by == 1.0 {
             true => self,
             false => Ast::Bin(super::Op::Mul, Box::new(self),
@@ -359,6 +360,6 @@ pub fn explicit(text: &str, want: Dim, units: Units, of: &dyn Fn(&str) -> Option
     Ok(match want.len.whole() {
         Some(1) if super::literal(&plain).is_some() => format!("{}{}", plain.trim(), h.unit),
         Some(1) => format!("({plain}) * 1{}", h.unit),
-        _ => format!("({plain}) * {}", h.per.powf(want.len.value())),
+        _ => format!("({plain}) * {}", h.per.dpowf(want.len.value())),
     })
 }

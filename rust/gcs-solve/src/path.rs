@@ -19,6 +19,7 @@
 //! path has no kink anywhere else: a plane that touches it there lies along its tangent, and at a
 //! kink it *supports* it, lying between the two (`developable`).
 use crate::enclosure::Ranged;
+use crate::fmath::Det;
 use crate::interval::Iv;
 use crate::model::{CurveBody, EntKind, EntRef, Sketch};
 use crate::space::{add, cross, dot, norm, scale, sub};
@@ -566,10 +567,10 @@ impl Path {
 
 /// A round's point and derivatives at the fraction `u` of its sweep.
 fn round_jet(c: V, x: V, y: V, r: f64, a0: f64, sweep: f64, u: f64) -> [V; 4] {
-    let (s, k) = (a0 + sweep * u).sin_cos();
+    let (s, k) = (a0 + sweep * u).dsin_cos();
     let at = |cs: f64, sn: f64, m: f64| add(scale(x, m * cs), scale(y, m * sn));
     [add(c, at(k, s, r)), at(-s, k, r * sweep), at(-k, -s, r * sweep * sweep),
-     at(s, -k, r * sweep.powi(3))]
+     at(s, -k, r * sweep.dpowi(3))]
 }
 
 /// A round's centre in space and its plane's two unit axes.

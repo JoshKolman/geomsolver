@@ -11,6 +11,7 @@
 //! instance placed by a mate, a line held along an axis — rounds as it would seeded where it
 //! stands.  What still comes out otherwise where the drawing solves is said here, at the
 //! document's statement that made the block, rather than built wrong.
+use super::refused::Placing;
 use super::{own_values, public_path, Code, Diag, Elaborated, SourceMap, Stood};
 use crate::flatten::{Drawn, FaceRead, MeasuredRead};
 use crate::model::{EntKind, EntRef, Sketch};
@@ -103,8 +104,11 @@ pub(super) fn read_again(sk: &Sketch, map: &SourceMap) -> Vec<Diag> {
 /// a corner alone, or along seams where one goes on tangent into the other, which are no edges —
 /// or its blocks ran over one face alone, it makes nothing, and says so once at the statement,
 /// naming what it looked at and why.  Never where a pair meets in an edge, where the boundary
-/// cannot say of a face, nor at a statement `said` already (`read_again`'s E080).
-pub(super) fn unmade(sk: &Sketch, map: &SourceMap, said: &[Diag]) -> Vec<Diag> {
+/// cannot say of a face, nor at a statement `said` already (`read_again`'s E080).  Nor at one that
+/// takes rounds off the body (`solid::unrounded`, #993), whose faces meet along seams: there each
+/// face listed as a round that is taken off by nothing it made, having no two walls beside it, is
+/// what is said.
+pub(super) fn unmade(sk: &Sketch, map: &SourceMap, place: &Placing, said: &[Diag]) -> Vec<Diag> {
     use crate::solid::faces::{FacePath, ListedFaces, Meeting};
     // each solid read once over one reading held still (#994)
     let _holding = sk.caches.held.open();
@@ -112,8 +116,22 @@ pub(super) fn unmade(sk: &Sketch, map: &SourceMap, said: &[Diag]) -> Vec<Diag> {
     let mut bodies: BTreeMap<usize, (Layers, Vec<FacePath>)> = BTreeMap::new();
     let mut listed: BTreeMap<(usize, usize), Option<ListedFaces>> = BTreeMap::new();
     let mut out = Vec::new();
+    let taken = rounds_taken(sk, map, place);
     'statements: for u in &map.unmade {
         if said.iter().any(|d| d.span == u.at) {
+            continue;
+        }
+        if let Some(rounds) = taken.get(&u.at) {
+            // (of the faces the body has: a block runs over the names it may have)
+            let has = map.ent_named(&u.solid).and_then(|e| crate::solid::faces::cached(sk, e.i()).ok());
+            let there = |f: &String| has.as_ref().is_some_and(|b| b.paths().iter().any(|p| p.text() == *f));
+            let left = u.blocks.iter().find(|b| b.1.iter().any(|f| rounds.contains(f)))
+                .and_then(|b| Some((b, b.1.iter().find(|f| !rounds.contains(*f) && there(f))?)));
+            if let Some((b, f)) = left {
+                out.push(Diag::new(Code::W120, u.at, None, format!("{} of `{}` goes on into no two of \
+                    the walls listed, so it is left as it is", crate::vocab::face_quoted(f),
+                    public_path(&b.0))));
+            }
             continue;
         }
         let Some(e) = map.ent_named(&u.solid).filter(|e| e.kind == EntKind::Solid) else { continue };
@@ -184,6 +202,33 @@ pub(super) fn unmade(sk: &Sketch, map: &SourceMap, said: &[Diag]) -> Vec<Diag> {
             format!("{between}: {why}, so nothing is made over them")));
     }
     out
+}
+
+/// The faces each statement takes off a body as rounds (`solid::unrounded`), by where it is said,
+/// each by its name from the solid.
+fn rounds_taken(sk: &Sketch, map: &SourceMap, place: &Placing) -> BTreeMap<Span, BTreeSet<String>> {
+    let mut out: BTreeMap<Span, BTreeSet<String>> = BTreeMap::new();
+    for i in 0..sk.solids.len() {
+        let Some(round) = crate::solid::unrounded::round(sk, i) else { continue };
+        let at = place.site(map.site_of(EntRef::solid(i))).0;
+        out.entry(at).or_default().extend(round.path.paths().iter().map(|p| p.join(".")));
+    }
+    out
+}
+
+/// **A face run on past the end of its surface** (#993, N081): where a round taken off a body left a
+/// wall whose own surface ends there (a file's spline), that it is run on along its tangent, which
+/// no file says — once a wall, at the statement that takes the round off.
+pub(super) fn run_on(sk: &Sketch, map: &SourceMap, place: &Placing) -> Vec<Diag> {
+    let bodies: BTreeMap<usize, usize> = (0..sk.solids.len())
+        .filter_map(|i| Some((crate::solid::unrounded::of_body(sk, i)?, i))).rev().collect();
+    bodies.into_iter().filter_map(|(body, term)| {
+        let made = crate::solid::unrounded::taken_off(sk, body)?.ok()?;
+        let (span, stmt) = place.site(map.site_of(EntRef::solid(term)));
+        Some(made.run_on.iter().map(move |r| Diag::new(Code::N081, span, stmt, format!(
+            "{} ends at {}: it is run on along its tangent, which the file does not say", r.wall, r.round)))
+            .collect::<Vec<_>>())
+    }).flatten().collect()
 }
 
 /// **A point on no face** (#993, W122): each statement whose blocks over a solid's faces ask

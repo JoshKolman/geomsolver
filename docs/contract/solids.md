@@ -970,9 +970,16 @@ placement carries inside the blank; CLI test readers zero the offset.
   faces would meet in, square to its sloping face**, so it reads one way at any angle of bend, and the
   gusset is given its bend by an interface a `Bend` satisfies (`Elbow`).  **What cannot be pressed is
   claimed, and the claim fails**: numbers that make no rib, over the values (no flat between a
-  gusset's rounds, a slope the bend's own round is in the way of, a foot rounder than 0.8 of the
-  bend, which is this library's limit, a crest its rounds cannot reach), and sheet that is not whole
-  all round the foot (`missing`, `off_sheet`).  `tests/pressed_sheet.rs` is the gate.
+  gusset's rounds, a slope the bend's own round is in the way of, a foot too round for the bend, a
+  crest its rounds cannot reach), and sheet that is not whole all round the foot (`missing`,
+  `off_sheet`). `tests/pressed_sheet.rs` is the gate.
+  **A gusset's foot is claimed no rounder than 0.95 of the bend** (#1771, `die <= 0.95 * on.r`):
+  this library's limit, and no limit of sheet metal. There it is built and holds its closed form at
+  every bend and lean tried (60° to 120°, bends of 1 to 5, sides to 25°), and to 0.97 there. Two
+  limits stand past the claim. At 0.99 of the bend the shape exists and is not built: the ball's
+  centres run round an arc of a hundredth of the bend's radius, and the kernel's one canal round the
+  foot is not fitted there. At the bend's own radius the arc is a point: the ball stands still in
+  the bend, where the kernel rolls none on across a seam.
 - **A mesh is welded, and grouped by face** (`mesh.rs`).
   **Welding** is a T-junction fix and not a vertex merge: `weld` puts the vertices lying on an
   edge's interior into it.  A hash **cell** is sized to the object (`scale / 128`) while the
@@ -1318,7 +1325,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   the knot wherever the lengths before it had come to, a rounding's worth of the drawing deciding,
   and the hull's inside, an offset, which reads its wall's slope, moved by 9e-7 mm where its
   drawing moved by 1e-14 (`face_family::a_walls_pieces_end_at_the_knots_its_section_passes`,
-  `benchy::a_solid_moves_no_further_than_its_numbers`).  Each edge is **numbers** (a line its
+  `benchy::a_solid_moves_no_further_than_its_numbers`).  **An arc shrunk to a point at an end
+  that solves turns through the limit of its turns** (`limit_turns`): a point has none, and what
+  the solve leaves there, run into the polynomials, carried the arc's end off its neighbour's
+  (`loft_examples::walls_meet_along_their_rails_beside_an_arc_shrunk_to_a_point`).  Each edge is **numbers** (a line its
   ends; an arc its centre, its radius vectors to its start and a quarter turn on, and its signed
   sweep; a spline its poles and parameter span), and the recipe's `family` node carries them at
   every node (points about `Writer`'s origin, directions scaled), so the solid is a recipe node

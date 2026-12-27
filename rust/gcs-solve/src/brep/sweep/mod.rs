@@ -261,7 +261,7 @@ impl Drawn<'_> {
         if subtraction::all(rest) { return Ok(Built::Whole(subtraction::cut(sk,body,recipe,rest,tolerance,say)?)) }
         let sheets = crate::par::indices(rest.sweeps(),|k| sheet(rest,k,tolerance,say)).into_iter().collect::<Result<Vec<_>,_>>()?;
         let plan = plan(sk,body,recipe,rest,&sheets,say);
-        finish(cut(sk,body,recipe,rest,&sheets,plan,say)?,say)
+        finish(cut(sk,body,recipe,rest,&sheets,plan,tolerance,say)?,say)
     }
 }
 
@@ -325,12 +325,15 @@ pub fn plan(sk: &Sketch,body: usize,recipe: &StaticRecipe,prepared: &Prepared,sh
 }
 
 /// The body's material by its plan: the sector cut from the blank by its sides and sheets, its cells
-/// judged, or the whole blank so cut (the `Whole` built already).
-pub fn cut(sk: &Sketch,body: usize,recipe: &StaticRecipe,prepared: &Prepared,sheets: &[sheet::Fitted],plan: Plan,say: &Say)
-    -> Result<Cut,ExportRefusal> {
+/// judged, or the whole blank so cut (the `Whole` built already).  A small cell removed is shown to
+/// be the drawing's own against the bar its sheets were fitted to, so by none held to no tolerance
+/// (`contracts::cells`).
+pub fn cut(sk: &Sketch,body: usize,recipe: &StaticRecipe,prepared: &Prepared,sheets: &[sheet::Fitted],plan: Plan,
+    tolerance: Option<Tolerance>,say: &Say) -> Result<Cut,ExportRefusal> {
+    let bar = tolerance.map_or(f64::INFINITY,|t| t.fit());
     Ok(match plan {
-        Plan::Sector(premises) => Cut::Sector(sector::construct(recipe,&prepared.distinct,premises,say).at(Stage::Split)?),
-        Plan::Whole(_) => Cut::Whole(sector::whole(sk,body,recipe,&prepared.blank,&prepared.distinct,sheets,prepared.field.scale(),say)
+        Plan::Sector(premises) => Cut::Sector(sector::construct(recipe,&prepared.distinct,premises,bar,say).at(Stage::Split)?),
+        Plan::Whole(_) => Cut::Whole(sector::whole(sk,body,recipe,&prepared.blank,&prepared.distinct,sheets,prepared.field.scale(),bar,say)
             .at(Stage::Split)?),
     })
 }

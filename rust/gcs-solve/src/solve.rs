@@ -13,6 +13,7 @@ mod orientations;
 pub mod ranged;
 mod turn;
 
+use crate::fmath::Det;
 pub use bounds::cross_bounds;
 pub use bounds::{bound_reading, bound_tol, bounds_hold, BoundReading};
 pub use drag::{Drag, PullPolish, RadiusDrag, Triangle};
@@ -179,7 +180,7 @@ fn at_cusps(sk: &Sketch) -> Vec<u32> {
             v[ends..].copy_from_slice(&[0.0, 0.0, d[0], d[1]]);
             c.residual(sk, &v)[1]
         };
-        let speed = across([1.0, 0.0]).hypot(across([0.0, 1.0]));
+        let speed = across([1.0, 0.0]).dhypot(across([0.0, 1.0]));
         speed * (to - from).abs() <= floor
     };
     sk.constraints.iter().filter(|c| c.acts() && c.along.is_none() && slow(c)).map(|c| c.id)
@@ -241,7 +242,7 @@ fn unless_collapsed(sk: &Sketch, mut res: SolveResult) -> SolveResult {
 fn unless_run_off(sk: &Sketch, mut res: SolveResult, began: f64) -> SolveResult {
     let (began, now) = (began.max(1.0), sk.extent());
     if res.success && now > RESIZE * began
-        && !(res.max_residual * (now / (RESIZE * began)).powi(2) <= SOLVED)
+        && !(res.max_residual * (now / (RESIZE * began)).dpowi(2) <= SOLVED)
     {
         res.success = false;
         res.status = RUN_OFF;

@@ -146,7 +146,7 @@ impl Node {
     pub fn relabeled(&self,f: &dyn Fn(i64) -> i64) -> Node {
         let all = |v: &[i64]| -> Vec<i64> { v.iter().map(|&x| f(x)).collect() };
         let body = |b: &Body| Body {stock:f(b.stock),on:all(&b.on),cut:all(&b.cut),bound:all(&b.bound),on_late:all(&b.on_late),
-            cut_late:all(&b.cut_late),steps:b.steps.iter().map(|(&k,v)| (f(k),v.clone())).collect(),floor:b.floor};
+            cut_late:all(&b.cut_late),steps:b.steps.iter().map(|(&k,v)| (f(k),v.clone())).collect(),taken_out:b.taken_out.clone(),floor:b.floor};
         match self {
             Node::Placed {source,matrix} => Node::Placed {source:f(*source),matrix:*matrix},
             Node::Through {profile,uses} => Node::Through {profile:profile.clone(),
@@ -204,10 +204,15 @@ pub enum SewnPiece {
 }
 
 /// A body: the stock, plus what is `on` it, less what `cut`s it, within what `bound`s it; then what
-/// reads the faces that makes, fills (`on_late`) then cuts (`cut_late`) — empty where it has none.
+/// reads the faces that makes: the rounds taken out of it (`taken_out`), then fills (`on_late`) then
+/// cuts (`cut_late`) — empty where it has none.
 #[derive(Clone,Debug,Default)]
 pub struct Body { pub stock: i64,pub on: Vec<i64>,pub cut: Vec<i64>,pub bound: Vec<i64>,
     pub on_late: Vec<i64>,pub cut_late: Vec<i64>,
+    /// **The rounds taken out of it** (#993, `taken_out`): a point well inside each such face of the
+    /// body its stock, unions, cuts and commons make (`query::faces_through`), the faces round them
+    /// run on over the holes they leave.
+    pub taken_out: Vec<V>,
     /// The step each operand adds to its faces' routes through this body, by the operand's id
     /// (#760: its path as the body's scope writes it, `hub.body`); an operand it does not list
     /// adds its name whole.
@@ -292,4 +297,6 @@ impl Body {
     pub fn sets(&self) -> [(&'static str,&[i64]);5] {
         [("on",&self.on),("cut",&self.cut),("bound",&self.bound),("on_late",&self.on_late),("cut_late",&self.cut_late)]
     }
+    /// Whether its written terms are the whole of it: nothing reads the faces they make.
+    pub fn is_written(&self) -> bool { self.on_late.is_empty() && self.cut_late.is_empty() && self.taken_out.is_empty() }
 }
