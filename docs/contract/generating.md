@@ -2474,7 +2474,9 @@ body's swept cuts are: to the fabrication tolerance in a file, and to the drawin
 it is put on, bounds or is the stock of reads that solid (`export::compose`), and the page's builder
 builds it in one stage. What the door refuses is said in the closed class's words. Not built: a sweep
 of a sweep, a sweep mirrored, and what the door refuses (a cone turned about a line square to its
-axis, for one). Gate: `tests/swept_alone.rs`, a box and a pyramid swung at their slices' closed forms.
+axis, for one). Gate: `tests/swept_alone.rs`, a box and a pyramid swung at their slices' closed forms;
+`solid_sweep::a_sweep_of_a_cut_body_is_built`, whose tool is a body: the sweep is built from its recipe,
+never asked of the drawing (`Sketch::exact_solid`), which asks this build for it.
 
 **A drawing's sweeps are nodes of its recipe** (#1068 G4, #699 D). The lowering
 (`solid::cad::recipe_static`) writes a body's cuts by sweeps into the body's own graph
