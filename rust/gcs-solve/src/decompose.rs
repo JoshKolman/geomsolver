@@ -1502,7 +1502,7 @@ impl PlanSolver {
         let mut fell_back = false;
         // a root the plan chose that breaks a bound is steered by the numeric solve, as any
         // document solve is (§9.6)
-        let bounded = fallback && sk.constraints.iter().any(|c| c.bound.is_some())
+        let bounded = fallback && sk.constraints.iter().any(|c| c.bound.is_some() && !c.claim)
             && !crate::solve::bounds_hold(sk);
         // and one where a line a row reads by its direction has no length is no solution (#479)
         let collapsed = fallback && !(crate::solve::collapsed(sk).is_empty()

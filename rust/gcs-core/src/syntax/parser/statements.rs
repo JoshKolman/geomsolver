@@ -1468,9 +1468,12 @@ impl<'a> P<'a> {
             return self.definition(name, next_id, out);
         }
         // some points of sets ([0.212]), as `syntax::notation` lowered them
+        // — and the same of a drawn curve's points, stated or claimed (#74, #1669)
+        let along = |k: usize| matches!(self.word_at(k), Some("some" | "every"))
+            && self.word_at(k + 2) == Some("along");
         if (self.peek_word("some")
-            && matches!(self.word_at(self.i + 2), Some("inside" | "coincident" | "along")))
-            || (self.peek_word("every") && self.word_at(self.i + 2) == Some("along")) {
+            && matches!(self.word_at(self.i + 2), Some("inside" | "coincident")))
+            || along(self.i) || (self.peek_word("claim") && along(self.i + 1)) {
             return self.points(next_id, out);
         }
         if self.inline_set_ahead() {
@@ -2229,6 +2232,7 @@ impl<'a> P<'a> {
     /// (`OpArg::Some`) so the quantifier is printed back and the flattener reads each as a point
     /// the set's own point is read with.  A set or a call written in place is hoisted as anywhere.
     fn points(&mut self, next_id: &mut u32, out: &mut Vec<Stmt>) -> Option<()> {
+        let claimed = self.eat_word("claim");
         let every = self.peek_word("every");
         self.i += 1; // `some`, `every`
         let mut by = crate::syntax::Binds::Set;
@@ -2323,6 +2327,9 @@ impl<'a> P<'a> {
         }
         let host = body.last_mut()?;
         let host_at = host.span;
+        if let (true, StmtKind::Relation(r)) = (claimed, &mut host.kind) {
+            r.claim = true;
+        }
         let Some(w) = (match &mut host.kind {
             StmtKind::Relation(r) => r.form.written_mut(),
             _ => None,

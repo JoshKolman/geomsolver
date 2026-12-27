@@ -500,7 +500,8 @@ impl System {
             *self = System::new(sk);
         }
         let steers = opts.document()
-            && (sk.constraints.iter().any(|c| c.bound.is_some()) || !sk.orientations.is_empty());
+            && (sk.constraints.iter().any(|c| c.bound.is_some() && !c.claim)
+                || !sk.orientations.is_empty());
         let start = if opts.document() { sk.get_x() } else { Vec::new() };
         let began = if opts.document() { sk.extent() } else { 0.0 };
         // a surface refused where the drawing stood is asked again, not refused for good (#379)

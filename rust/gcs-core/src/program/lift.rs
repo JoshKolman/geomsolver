@@ -568,8 +568,12 @@ fn in_plane_angle(sk: &Sketch, c: &Constraint) -> Option<Constraint> {
 /// and of all of them at once, so each binds a point of its own (`syntax::bound_key`).
 fn ranged(p: &mut Program, sk: &Sketch, along: Vec<(crate::constraints::Ranged, Relation)>) {
     let mut text = String::new();
-    for (r, rel) in along {
+    for (r, mut rel) in along {
         let word = if r.every { "every" } else { "some" };
+        // claimed, the word stands before the quantifier (#1669)
+        if std::mem::take(&mut rel.claim) {
+            text += "claim ";
+        }
         text += &format!("{word} {} in {}: ", name(sk, r.point), name(sk, r.on));
         if crate::syntax::write_stmt_to(&mut text, &StmtKind::Relation(rel)).is_err() {
             return;
