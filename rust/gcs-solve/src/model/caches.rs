@@ -287,6 +287,9 @@ pub struct Caches {
     /// F1c), by the tool, against what it reads: the canal, the planar subtraction class and
     /// admission each ask it.
     pub(crate) tool: Memo<Result<std::sync::Arc<crate::brep::topo::Brep>, String>>,
+    /// Each mirrored instance's solid as what stands outside the instance reads it
+    /// (`solid::cad::image`, #1835), against what it reads and the reflection.
+    pub(crate) image: Memo<Result<std::sync::Arc<crate::brep::topo::Brep>, String>>,
     /// Each sweep's roll through a body (`solid::roll::interval`, #271), against `solid::reads`:
     /// admission, the field and the exact construction each ask it.
     pub(crate) roll: Memo<Result<[f64; 2], String>>,
@@ -439,6 +442,7 @@ impl Caches {
             unrounded: self.unrounded.shared(),
             canal: self.canal.shared(),
             tool: self.tool.shared(),
+            image: self.image.shared(),
             roll: self.roll.shared(),
             paced: self.paced.shared(),
             parts: self.parts.shared(),
@@ -483,6 +487,7 @@ impl Caches {
         self.unrounded.clear();
         self.canal.clear();
         self.tool.clear();
+        self.image.clear();
         self.roll.clear();
         self.paced.clear();
         self.faces.clear();

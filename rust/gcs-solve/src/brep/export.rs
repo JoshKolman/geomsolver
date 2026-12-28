@@ -88,12 +88,9 @@ pub fn exact(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tol
 /// Solid `body` built by whichever path its operands take (`exact`).
 fn build(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tolerance: Option<Tolerance>,say: &Say) -> Result<Exact,ExportRefusal> {
     // a mirrored instance's solid, or one built of one, is the core's exact B-rep, which reads a
-    // mirrored solid as it is published, reflected (#578)
-    let mirrored = mirrored_within(sk,body);
-    if mirrored && cad::contains_sweep(sk,body) {
-        return Err(ExportRefusal::at(Stage::Blank,format!("`{}` reads a mirrored instance's solid, and a sweep is not reflected yet",
-            sk.solid_name(body))))
-    }
+    // mirrored solid as it is published, reflected (#578); a sweep reads its tool so (`cad::image`,
+    // #1835), and one inside a mirrored instance is not reflected yet
+    if let Some(i) = reflected_sweep(sk,body) { return Err(ExportRefusal::at(Stage::Blank,cad::unreflected(&sk.solid_name(i)))) }
     // a body placed by a rigid motion (`x in f`) is the body it places, built once and moved
     // (#619): its volume the body's, its pattern and the turn its agreement folds by moved with it
     if let Some((inner,pose)) = cad::placed_swept(sk,body).at(Stage::Blank)? {
@@ -181,7 +178,7 @@ fn own(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tolerance
 fn static_part(sk: &Sketch,body: usize,say: &Say) -> Result<Exact,ExportRefusal> {
     let started = crate::clock::Instant::now();
     // (a sweep of its own stands on its tool as a body, and is what `Sketch::exact_solid` asks here for)
-    let built = on_bodies(sk,body) && !cad::contains_sweep(sk,body) || mirrored_within(sk,body);
+    let built = !cad::contains_sweep(sk,body) && (on_bodies(sk,body) || mirrored_within(sk,body));
     let solid = if built {
         let x = sk.exact_solid(body).at(Stage::Blank)?;
         x.halved(&super::geom::Rigid {t:x.origin.map(|k| k*x.mm),..super::geom::Rigid::identity()})
@@ -285,15 +282,22 @@ fn on_bodies(sk: &Sketch,body: usize) -> bool {
 }
 
 /// Whether solid `body` is a mirrored instance's, or reaches one among its operands (#578).
-fn mirrored_within(sk: &Sketch,body: usize) -> bool {
+fn mirrored_within(sk: &Sketch,body: usize) -> bool { reached_mirrored(sk,body,&|_| true).is_some() }
+
+/// The first mirrored instance's solid `body` is or reaches that a sweep is in: what no build
+/// reflects yet.
+fn reflected_sweep(sk: &Sketch,body: usize) -> Option<usize> { reached_mirrored(sk,body,&|i| cad::contains_sweep(sk,i)) }
+
+/// The first solid of a mirrored instance that `body` is or reaches among its operands and `asked` takes.
+fn reached_mirrored(sk: &Sketch,body: usize,asked: &dyn Fn(usize) -> bool) -> Option<usize> {
     let mut pending = vec![body];
     let mut seen = std::collections::BTreeSet::new();
     while let Some(i) = pending.pop() {
         if !seen.insert(i) { continue }
-        if sk.solids[i].binding.as_ref().is_some_and(|b| b.mirror.is_some()) { return true }
+        if sk.solids[i].binding.as_ref().is_some_and(|b| b.mirror.is_some()) && asked(i) { return Some(i) }
         pending.extend(sk.solids[i].operands().into_iter().map(|o| o as usize));
     }
-    false
+    None
 }
 
 /// A body built from swept material (`cad::swept_operands`): each operand built exactly — a body with
@@ -306,7 +310,7 @@ fn compose(sk: &Sketch,body: usize,tolerance: Option<Tolerance>,say: &Say) -> Re
         let x = exact(sk,o,None,tolerance,say)?;
         blanks.extend(x.blanks);
         Ok(x.solid)
-    } else { built_static(sk,o,over) })?;
+    } else { built_static(sk,body,o,over) })?;
     (say.stage)(&format!("`{}` built from its swept material by this kernel: {:.6} mm³, {} faces ({:?})",sk.solid_name(body),
         super::props::volume(&built),built.faces().len(),started.elapsed()));
     (say.mark)(Stage::Fuse);
@@ -314,8 +318,9 @@ fn compose(sk: &Sketch,body: usize,tolerance: Option<Tolerance>,say: &Say) -> Re
 }
 
 /// A static solid built from its recipe by this kernel: a late term of a body, `over` it as its other
-/// terms make it.
-fn built_static(sk: &Sketch,o: usize,over: Option<cad::Over>) -> Result<Brep,ExportRefusal> {
+/// terms make it.  One a mirrored instance made, which body `by` is no part of, is its image.
+fn built_static(sk: &Sketch,by: usize,o: usize,over: Option<cad::Over>) -> Result<Brep,ExportRefusal> {
+    if sk.reads_reflected(o,by) { return cad::image(sk,o).at(Stage::Blank).map(|b| (*b).clone()) }
     super::recipe::build(&match over {
         Some(over) => cad::recipe_over(sk,o,over).at(Stage::Blank)?,
         None => cad::recipe_static(sk,o).at(Stage::Blank)?.recipe,
@@ -403,7 +408,7 @@ fn emptied(sk: &Sketch,body: usize) -> ExportRefusal {
 /// The statement that left solid `body`, known empty, no material, in the document's words.
 fn emptied_by(sk: &Sketch,body: usize) -> Result<String,ExportRefusal> {
     if matches!(sk.solids[body].def,crate::model::SolidDef::Body {..}) && !cad::contains_sweep(sk,body) {
-        if let Some(why) = combine(sk,body,&mut |o,over| built_static(sk,o,over))?.1 {
+        if let Some(why) = combine(sk,body,&mut |o,over| built_static(sk,body,o,over))?.1 {
             return Ok(why)
         }
     }
@@ -995,7 +1000,7 @@ pub fn field_agreement(sk: &Sketch,body: usize,stl: &[u8],tolerance: Option<Tole
         tiny.under,tiny.densest));
     tiny.clustered().map_err(mesh)?;
     (say.mark)(Stage::Mesh);
-    let field = MaterialField::read(sk,body,cad::AXIS_TOLERANCE).map_err(refused)?;
+    let field = MaterialField::published(sk,body,cad::AXIS_TOLERANCE).map_err(refused)?;
     let [offset,confirm,value_tolerance] = tolerance.map_or([0.1,0.025,0.02],|t| t.probe());
     let options = agreement::Options {offset:offset/scale,confirm:confirm/scale,
         mesh:tolerance.map_or(GROSS,|t| t.deflection())/scale,value_tolerance:value_tolerance/scale,..Default::default()};
@@ -1035,7 +1040,7 @@ pub fn nothing_missing(sk: &Sketch,body: usize,exact: &Exact,mesh: &super::mesh:
     }
     let started = crate::clock::Instant::now();
     let scale = cad::millimetres(sk);
-    let field = MaterialField::read(sk,body,cad::AXIS_TOLERANCE).map_err(refused)?;
+    let field = MaterialField::published(sk,body,cad::AXIS_TOLERANCE).map_err(refused)?;
     let [offset,confirm,value_tolerance] = tolerance.map_or([0.1,0.025,0.02],|t| t.probe());
     let options = agreement::Options {offset,confirm,value_tolerance,..Default::default()};
     let located = super::query::Located::owned(exact.solid.clone(),1e-7);
@@ -1250,6 +1255,11 @@ impl Build {
         let none = cad::StaticRecipe::default;
         // a body no sweep reaches is built as the export builds it, a stage, then meshed
         if !cad::contains_sweep(sk,asked) { return Ok(build(asked,State::Static,none(),None,Vec::new())) }
+        // (a mirrored instance's own is built where its preimage stands; read from outside it, it
+        // would be cut unreflected)
+        if let Some(i) = reached_mirrored(sk,asked,&|i| sk.reads_reflected(i,asked) && cad::contains_sweep(sk,i)) {
+            return Err(ExportRefusal::at(Stage::Blank,cad::unreflected(&sk.solid_name(i))))
+        }
         // a placement of a swept body (`x in f`): the body it places, built and moved (#619)
         let (body,moved) = cad::placed_swept(sk,asked).at(Stage::Blank)?
             .map_or((asked,None),|(inner,pose)| (inner,Some(super::sweep::sector::placed(pose,cad::millimetres(sk)))));
@@ -1305,6 +1315,12 @@ impl Build {
         Ok(match state {
             State::Static => {
                 let solid = exact(sk,body,None,None,say)?.solid;
+                // (a mirrored instance's is handed over where its preimage stands, as a swept one is
+                // built: the sketch it is supplied to reflects it, `Sketch::bound`, #1835)
+                let solid = match cad::reflection(sk,body) {
+                    Some(m) => solid.reflected(&m).map_err(|e| ExportRefusal::at(Stage::Blank,format!("`{}` mirrored: {e}",sk.solid_name(body))))?,
+                    None => solid,
+                };
                 // (a part is static only where a union it cuts is distributed into balls' tubes)
                 if self.part { State::Built(solid) } else { State::Mesh(super::sweep::Built::Whole(solid)) }
             }
@@ -1341,7 +1357,7 @@ impl Build {
                 let (solid,emptied) = combine(sk,body,&mut |o,over| match parts.iter_mut().find(|(k,b)| *k == o && b.is_some()) {
                     Some((_,b)) => Ok(b.take().expect("a part's build")),
                     None if cad::contains_sweep(sk,o) => Err(ExportRefusal::at(Stage::Fuse,"the swept body is used twice")),
-                    None => built_static(sk,o,over),
+                    None => built_static(sk,body,o,over),
                 })?;
                 if let Some(why) = emptied { return Err(empty(&sk.solid_name(body),&why)) }
                 (say.stage)(&format!("`{}` combined from its swept material",sk.solid_name(body)));

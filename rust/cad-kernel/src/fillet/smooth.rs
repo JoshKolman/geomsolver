@@ -529,7 +529,9 @@ fn over_no_edge(b: &Brep,m: &Meeting,chain: &[usize],ends: &[u32],x: Rolled,tol:
     let located = super::super::query::Located::new(&x.piece,bar);
     let side = side_of(b,m,chain);
     let ending: Vec<usize> = ends.iter().flat_map(|&v| super::others_at(b,&m.by,&side,v)).collect();
-    let covers = |p: V| x.piece.faces().iter().enumerate().any(|(i,f)|
+    // (a face's box first: most of an edge's points are by none of the piece's faces, and the foot of
+    // each on the canal was a search of its whole sheet)
+    let covers = |p: V| x.piece.faces().iter().enumerate().any(|(i,f)| located.face_gap(i,p) <= 2.*bar &&
         distance(f.surface.point(f.surface.inverse(p)),p) <= bar && located.face_place(i,p) == super::super::query::Place::In);
     // (read every sixteenth of a radius along an edge, and only within the ball's reach of its spine)
     let spine: Vec<V> = (0..=256).map(|i| x.spine.point(i as f64/256.)).collect();

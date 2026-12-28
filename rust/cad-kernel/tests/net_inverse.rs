@@ -706,3 +706,45 @@ fn a_point_a_hair_off_an_offset_is_read_beside_the_last() {
     assert!(asked > 800, "{asked}");
     assert!(led.is_empty(), "{} of {asked}: {:#?}", led.len(), &led[..led.len().min(6)]);
 }
+
+/// **What a ball of points proves is what each is told alone** (`geom::proved::stands_nowhere`):
+/// marches a thousandth of the size long beside the offsets of crumpled sheets, each point a hair off
+/// the offset on one side or the other, read the feet they read with no ball to go by (each asked of
+/// a sheet of its own, after the point its last foot is of); and, of the sheets that do not fold over
+/// themselves, by a fifth of the patches.
+#[test]
+fn a_march_beside_an_offset_is_read_by_its_balls_as_point_by_point() {
+    let (mut apart, mut asked, mut marched, mut alone) = (Vec::new(), 0, 0, 0);
+    for k in 0..16u64 {
+        let n = Arc::new(crumpled(100+k, if k%2 == 0 { 2. } else { 6. }, k%4 > 1, false));
+        let (size, mut rng) = (size(&n), numbers(k+1));
+        let d = if k%3 == 0 { -0.05 } else { 0.05 }*size;
+        let s = Surface::Offset(Frame::WORLD, n.clone(), d);
+        let [[u0, u1], [v0, v1]] = n.domain();
+        for _ in 0..4 {
+            let at = [0.5*(u0+u1+0.8*(u1-u0)*rng()), 0.5*(v0+v1+0.8*(v1-v0)*rng())];
+            let (first, [_, su, sv, ..]) = (s.point(at), n.d2(at[0], at[1]));
+            if !first.iter().all(|x| x.is_finite()) || distance(s.point(s.inverse(first)), first) > 1e-9*size { continue }
+            let (way, up) = (unit(su), unit(cross(su, sv)));
+            let points: Vec<V> = (0..40).map(|i| {
+                let off = if i%2 == 0 { 1e-5 } else { -1e-5 }*size;
+                add(add(first, scale(way, 2.5e-5*size*i as f64)), scale(up, off))
+            }).collect();
+            let c = cad_kernel::util::context::Context::new();
+            let feet: Vec<_> = c.run(|| fresh(|| { s.inverse(first); points.iter().map(|&p| s.inverse(p)).collect() }));
+            if k%2 == 0 { marched += c.counts().patches() }
+            for (i, (&p, foot)) in points.iter().zip(&feet).enumerate() {
+                let own = Surface::Offset(Frame::WORLD, Arc::new((*n).clone()), d);
+                let c = cad_kernel::util::context::Context::new();
+                let told = c.run(|| fresh(|| { own.inverse(if i == 0 { first } else { s.point(feet[i-1]) }); own.inverse(p) }));
+                if k%2 == 0 { alone += c.counts().patches() }
+                asked += 1;
+                let gone = distance(s.point(*foot), s.point(told));
+                if gone > 1e-9*size { apart.push(format!("sheet {k}, {i}: {:e} of its size", gone/size)) }
+            }
+        }
+    }
+    assert!(asked > 1500, "{asked}");
+    assert!(apart.is_empty(), "{} of {asked}: {:#?}", apart.len(), &apart[..apart.len().min(6)]);
+    assert!(5*marched < alone, "{marched} patches of the marches, {alone} asked alone");
+}

@@ -120,6 +120,21 @@ impl MotionBounds {
         Self::new(m.r,m.p)
     }
 
+    /// The reflection in the plane through `at` square to `normal`, enclosed (#1835).
+    pub(crate) fn mirror(at: [f64;3],normal: [f64;3]) -> Result<Self,Error> {
+        let mut m = vector(normal)?;
+        let norm2 = m[0].square()?.add(m[1].square()?)?.add(m[2].square()?)?;
+        let norm = I::new(norm2.bounds()[0].max(0.),norm2.bounds()[1])?.sqrt()?;
+        for a in &mut m { *a = a.div(norm)?; }
+        let two = I::point(2.)?;
+        let mut r = [[I::ZERO;3];3];
+        for i in 0..3 { for j in 0..3 {
+            r[i][j] = (if i == j { I::ONE } else { I::ZERO }).sub(two.mul(m[i].mul(m[j])?)?)?;
+        } }
+        let at = vector(at)?;
+        Ok(Self::new(r,sub(at,mv(r,at)?)?))
+    }
+
     fn relative(source: Self,observer: Self) -> Result<Self,Error> {
         let inverse_rotation = transpose(observer.r);
         Ok(Self::new(mm(inverse_rotation,source.r)?,mv(inverse_rotation,sub(source.p,observer.p)?)?))

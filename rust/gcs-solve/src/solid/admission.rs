@@ -239,7 +239,7 @@ pub fn static_remainder(sk: &Sketch,root: usize,axis_tolerance: f64) -> Result<(
             None => terms.push((c as usize,BodyWord::Cut)),
         }
     }
-    Ok((MaterialField::of_terms(sk,*stock as usize,&terms,axis_tolerance)?,sweeps))
+    Ok((MaterialField::of_terms(sk,root,*stock as usize,&terms,axis_tolerance)?,sweeps))
 }
 
 /// What a full revolution is the same under: every turn about its line (a point of it and a
@@ -295,6 +295,7 @@ fn revolution_turns(sk: &Sketch,id: usize,tolerance: f64) -> Option<Vec<Turns>> 
         SolidDef::Placed {source,..} | SolidDef::Mirrored {source,..} => {
             let (_,put) = super::document::copied(&sk.solids[id].def)?;
             let pose = put.pose(sk).ok()?;
+            if sk.reads_reflected(*source as usize,id) { return None }
             Some(revolution_turns(sk,*source as usize,tolerance)?.into_iter().map(|t| match t {
                 Turns::Line(o,d) => Turns::Line(pose.point(o),pose.vector(d)),
                 Turns::Ball(c) => Turns::Ball(pose.point(c)),
@@ -302,7 +303,10 @@ fn revolution_turns(sk: &Sketch,id: usize,tolerance: f64) -> Option<Vec<Turns>> 
         }
         SolidDef::Body {..} => {
             let mut turns = Vec::new();
-            for o in sk.solids[id].operands() { turns.extend(revolution_turns(sk,o as usize,tolerance)?); }
+            for o in sk.solids[id].operands() {
+                if sk.reads_reflected(o as usize,id) { return None }
+                turns.extend(revolution_turns(sk,o as usize,tolerance)?);
+            }
             Some(turns)
         }
         SolidDef::Prism {..} | SolidDef::Through {..} | SolidDef::Swept {..}
@@ -322,6 +326,8 @@ fn structurally_alike(sk: &Sketch,root: usize,poses: &BTreeMap<usize,Vec<Motion>
     blank.extend(on.iter().chain(bound));
     for &c in through { if cad::swept_cut(sk,c as usize).ok()?.is_none() { blank.push(c); } }
     let mut turns = Vec::new();
+    // (one a mirrored instance made is read off its definition nowhere: each placement asked by itself)
+    if blank.iter().any(|&o| sk.reads_reflected(o as usize,root)) { return None }
     for &o in &blank { turns.extend(revolution_turns(sk,o as usize,tolerance)?); }
     // the line: the first operand's that has one, every other line and every ball's centre on it
     let (origin,axis) = turns.iter().find_map(|t| match *t { Turns::Line(o,d) => Some((o,d.map(|x| x/norm(d)))),_ => None })?;

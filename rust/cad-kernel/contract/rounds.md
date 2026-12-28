@@ -611,7 +611,8 @@ side's faces, no tangent seam, that runs into the strip between the crease and a
 ending under the ball, and refused as such, whichever construction built the piece — a pocket in the
 wall beside a boss's foot was rolled over as if the wall were whole. Read between the
 crease's two ends alone, and of no edge of a face it ends at: past them the ball rolls on for what
-cuts it off to take, off the body's own end where a face meets the run at a shallow crease. Gate:
+cuts it off to take, off the body's own end where a face meets the run at a shallow crease. A point of
+an edge is asked of the piece's faces whose boxes come to it alone. Gate:
 `seams_apart::a_pocket_under_the_ball_between_its_creases_ends_is_refused`.
 
 **Such a crease convex and open, its round over a hole in its side is the edge rounded and then

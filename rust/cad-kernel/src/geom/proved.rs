@@ -20,7 +20,8 @@
 //! what rounding might hide is halved and not cleared: every answer is proved.
 //!
 //! `standing` asks the other question, an offset's: of the places a point stands square to, the one
-//! it stands nearest a given distance off, by the same halving.
+//! it stands nearest a given distance off, by the same halving; and `stands_nowhere` proves that
+//! there is none for every point of a ball at once.
 use crate::util::fmath::Det;
 use super::{net_settle,Stood,Uv,EMPTY,V};
 use crate::nurbs::{Net,NetIndex};
@@ -438,7 +439,13 @@ fn slope(part: &Part,sq: &Squared,by: &Products,k: usize) -> Slope {
 
 /// Whether the distance falls or rises all across a part along the way `slope` is of: no place of it
 /// is square to the point.
-fn leans((form,_,e): &Slope) -> bool { form.iter().all(|g| g > e) || form.iter().all(|g| *g < -e) }
+fn leans(s: &Slope) -> bool { leans_past(s,0.) }
+
+/// `leans`, the slope moved by up to `by` either way.
+fn leans_past((form,_,e): &Slope,by: f64) -> bool {
+    let e = e+by;
+    form.iter().all(|g| *g > e) || form.iter().all(|g| *g < -e)
+}
 
 /// **Whether a part holds one place square to the point at most**: the two rates of the distance,
 /// taken as a map of the part's rectangle, take no value twice where each rate's own way has a rate
@@ -459,8 +466,8 @@ fn single(slopes: &[Slope;2]) -> bool {
 }
 
 /// Whether the point asked stands on the far side of `part` from `d` all over it, its normal
-/// `S_u × S_v`: read by boxes about its places and its rates.
-fn behind(part: &Part,[du,dv]: [usize;2],d: f64) -> bool {
+/// `S_u × S_v`: read by boxes about its places and its rates. And every point within `by` of it.
+fn behind(part: &Part,[du,dv]: [usize;2],d: f64,by: f64) -> bool {
     use crate::util::interval::Iv;
     let w = dv+1;
     let about = |it: &mut dyn Iterator<Item=f64>| {
@@ -478,7 +485,11 @@ fn behind(part: &Part,[du,dv]: [usize;2],d: f64) -> bool {
     let normal: [Iv;3] = std::array::from_fn(|c| { let (i,j) = ((c+1)%3,(c+2)%3); u[i]*v[j]-u[j]*v[i] });
     // (the point less its place on the sheet, along the normal)
     let side = -(normal[0]*at[0]+normal[1]*at[1]+normal[2]*at[2]);
-    if d > 0. { side.hi() < 0. } else { side.lo() > 0. }
+    let moved = if by > 0. {
+        let most = |i: Iv| i.lo().abs().max(i.hi().abs());
+        by*norm(normal.map(most))*most(at[3])*(1.+1e-12)
+    } else { 0. };
+    if d > 0. { side.hi() < -moved } else { side.lo() > moved }
 }
 
 /// **The place of `net` the point `p` stands square to, `d` off along its normal** — on the sheet's
@@ -501,7 +512,7 @@ pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64)
     let gap = |b: crate::util::bvh::Bounds<3>| {
         norm(std::array::from_fn(|k| (b.lo[k]-p[k]).max(p[k]-b.hi[k]).max(0.)))
     };
-    let mut parts: Vec<Part> = Vec::new();
+    let (mut parts,mut read): (Vec<Part>,u64) = (Vec::new(),0);
     // (a place square to the point, weighed: how far along its normal the point stands)
     let weigh = |uv: Uv| {
         let [x,xu,xv,..] = n.d2(uv[0],uv[1]);
@@ -519,6 +530,7 @@ pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64)
         while let Some(part) = parts.pop() {
             let b = within();
             if b < 0. { parts.clear(); return }
+            read += 1;
             let (mut lo,mut hi) = (EMPTY.0,EMPTY.1);
             let mut far = 0f64;
             for a in &part.q {
@@ -548,10 +560,11 @@ pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64)
                 if !known.contains(&uv) { known.push(uv); }
                 if single && holds(uv) { continue }
             }
-            if distance(lo,hi) <= slack || wrong && behind(&part,degrees,d) { continue }
+            if distance(lo,hi) <= slack || wrong && behind(&part,degrees,d,0.) { continue }
             parts.extend(halves(&part,degrees));
         }
     });
+    crate::util::context::count(crate::util::context::Count::Patches,read);
     let (off,uv) = best.get();
     uv.map(|uv| (off,uv))
 }
@@ -576,4 +589,311 @@ fn square_to(n: &Net,p: V,mut uv: Uv) -> Option<Uv> {
         if moved <= 4.*f64::EPSILON { return Some(uv) }
     }
     None
+}
+
+/// The product of two Bernstein forms of the degrees given, and its own.
+fn product(a: &[f64],da: [usize;2],b: &[f64],db: [usize;2]) -> (Vec<f64>,[usize;2]) {
+    let e = [da[0]+db[0],da[1]+db[1]];
+    let mut out = vec![0.;(e[0]+1)*(e[1]+1)];
+    add_product(&mut out,1.,a,b,&[Pairs::new(da[0],db[0]),Pairs::new(da[1],db[1])]);
+    (out,e)
+}
+
+/// How much the slopes of `part` (`slope`) move at most as the point asked moves by one: the point
+/// moved by `δ`, `A` is `A − δ w` and the slope `k` moves by `2 w δ · (A' w − A w')`, whatever the
+/// place `A` is taken about; here the part's middle pole, so it falls with the part.
+fn moving(part: &Part,[du,dv]: [usize;2]) -> [f64;2] {
+    let w = dv+1;
+    let m = part.q[(du/2)*w+dv/2];
+    let m: V = std::array::from_fn(|c| m[c]/m[3]);
+    let about = |a: &Lift| -> V { std::array::from_fn(|c| a[c]-m[c]*a[3]) };
+    let (mut off,mut heavy) = (0f64,0f64);
+    for a in &part.q { off = off.max(norm(about(a))); heavy = heavy.max(a[3]) }
+    let step = |x: usize,y: usize| -> (V,f64) { (sub(about(&part.q[y]),about(&part.q[x])),part.q[y][3]-part.q[x][3]) };
+    let mut most = [(0f64,0f64);2];
+    for i in 0..=du { for j in 0..=dv {
+        for (k,on,next) in [(0,i < du,w),(1,j < dv,1)] {
+            if !on { continue }
+            let (r,s) = step(i*w+j,i*w+j+next);
+            most[k] = (most[k].0.max(norm(r)),most[k].1.max(s.abs()));
+        }
+    } }
+    std::array::from_fn(|k| {
+        let deg = [du,dv][k] as f64;
+        2.*heavy*deg*(most[k].0*heavy+off*most[k].1)*(1.+1e-12)
+    })
+}
+
+/// Whether the distance from every point within `radius` of the one asked rises or falls all across
+/// `part` along one of its ways, by boxes alone: its points', `[lo, hi]`, and its rates', read about its
+/// middle pole. What it settles needs no form of the distance (`slope`).
+fn leans_boxed(part: &Part,[du,dv]: [usize;2],[lo,hi]: [V;2],radius: f64) -> bool {
+    use crate::util::interval::Iv;
+    let w = dv+1;
+    let m = part.q[(du/2)*w+dv/2];
+    let m: V = std::array::from_fn(|c| m[c]/m[3]);
+    let about = |it: &mut dyn Iterator<Item=f64>| {
+        let (lo,hi) = it.fold((f64::INFINITY,f64::NEG_INFINITY),|(l,h),x| (l.min(x),h.max(x)));
+        Iv::new(lo,hi)
+    };
+    let q = |x: usize| -> Lift { let a = part.q[x]; std::array::from_fn(|c| if c < 3 { a[c]-m[c]*a[3] } else { a[3] }) };
+    let at: [Iv;4] = std::array::from_fn(|c| about(&mut (0..part.q.len()).map(|x| q(x)[c])));
+    let e: [Iv;3] = std::array::from_fn(|c| Iv::new(lo[c],hi[c]));
+    (0..2).any(|k| {
+        let r: [Iv;4] = std::array::from_fn(|c| about(&mut (0..part.q.len()).filter_map(|x| {
+            let (i,j) = (x/w,x%w);
+            if k == 0 { (i < du).then(|| q(x+w)[c]-q(x)[c]) } else { (j < dv).then(|| q(x+1)[c]-q(x)[c]) }
+        })));
+        // (`A' w − A w'`, a rate's way, its length no matter)
+        let t: [Iv;3] = std::array::from_fn(|c| r[c]*at[3]-at[c]*r[3]);
+        let slope = e[0]*t[0]+e[1]*t[1]+e[2]*t[2];
+        let by = radius*norm(t.map(|i| i.lo().abs().max(i.hi().abs())))*(1.+1e-9);
+        slope.lo() > by || slope.hi() < -by
+    })
+}
+
+/// How many patches a ball is proved by before it is given up.
+const BALL_PATCHES: usize = 160;
+
+/// How many times as wide as its place moves by its rates a ball's rectangle is sought, the widest
+/// first: the wider, the fewer patches about it are left to pass over.
+const WIDER: [f64;4] = [1024.,128.,16.,4.];
+
+/// The place of the sheet carried on (`Net::d2_continued`) that `p` stands square to, by Newton's
+/// method from `uv`, and how far along its normal `p` stands there; none where it goes far or does
+/// not settle.
+fn rest(n: &Net,p: V,mut uv: Uv) -> Option<(Uv,f64)> {
+    let domain = n.domain();
+    let wide: Uv = std::array::from_fn(|k| domain[k][1]-domain[k][0]);
+    let mut settled = false;
+    for _ in 0..16 {
+        let [x,xu,xv,xuu,xuv,xvv] = n.d2_continued(uv[0],uv[1]);
+        let e = sub(x,p);
+        let (gu,gv,gap) = (dot(e,xu),dot(e,xv),norm(e));
+        if settled || gu.abs() <= 1e-13*gap*norm(xu) && gv.abs() <= 1e-13*gap*norm(xv) {
+            return Some((uv,dot(sub(p,x),normalised(cross(xu,xv))?)))
+        }
+        let (a,b,c) = (dot(xu,xu)+dot(e,xuu),dot(xu,xv)+dot(e,xuv),dot(xv,xv)+dot(e,xvv));
+        let det = a*c-b*b;
+        let next = [uv[0]-(c*gu-b*gv)/det,uv[1]-(a*gv-b*gu)/det];
+        if !(0..2).all(|k| next[k] >= domain[k][0]-wide[k] && next[k] <= domain[k][1]+wide[k]) { return None }
+        settled = (0..2).all(|k| (next[k]-uv[k]).abs() <= 4.*f64::EPSILON*wide[k]);
+        uv = next;
+    }
+    None
+}
+
+/// `part`, its parameters taken over `to` instead, inside it or beyond: each new Bézier point its
+/// blossom's.
+fn over(part: &Part,[du,dv]: [usize;2],to: [[f64;2];2]) -> Part {
+    let w = dv+1;
+    let mut q = part.q.clone();
+    for k in 0..2 {
+        let [a,z] = part.uv[k];
+        let [s,t] = to[k].map(|x| (x-a)/(z-a));
+        let (deg,lines) = if k == 0 { (du,dv) } else { (dv,du) };
+        let at = |i: usize,line: usize| if k == 0 { i*w+line } else { line*w+i };
+        for line in 0..=lines {
+            let row: Vec<Lift> = (0..=deg).map(|i| q[at(i,line)]).collect();
+            for r in 0..=deg {
+                let mut b = row.clone();
+                for step in 0..deg {
+                    let x = if step < r { t } else { s };
+                    for i in 0..deg-step { b[i] = std::array::from_fn(|c| (1.-x)*b[i][c]+x*b[i+1][c]); }
+                }
+                q[at(r,line)] = b[0];
+            }
+        }
+    }
+    Part {uv:to,q}
+}
+
+/// **A rectangle about `uv` that holds one place square to the point at most, of every point within
+/// `radius` of `p`**: `times` as wide as the place there moves by its rates. The two slopes, each
+/// over its cell's width, are one map over the rectangle, continuous, and any two places' values differ
+/// by a mean of its rates over the way between them: by one no such mean of which is singular, their
+/// determinant's sign held over all the rates come to, no value is taken twice.
+fn lone(n: &Net,index: &NetIndex,p: V,uv: Uv,radius: f64,times: f64) -> Option<[[f64;2];2]> {
+    use crate::util::interval::Iv;
+    let [x,xu,xv,xuu,xuv,xvv] = n.d2_continued(uv[0],uv[1]);
+    let e = sub(x,p);
+    let (a,b,c) = (dot(xu,xu)+dot(e,xuu),dot(xu,xv)+dot(e,xuv),dot(xv,xv)+dot(e,xvv));
+    let (det,lu,lv) = ((a*c-b*b).abs(),norm(xu),norm(xv));
+    let half = [times*radius*(c.abs()*lu+b.abs()*lv)/det,times*radius*(b.abs()*lu+a.abs()*lv)/det];
+    if !half.iter().all(|h| h.is_finite() && *h > 0.) { return None }
+    let mut f: [[f64;2];2] = std::array::from_fn(|k| [uv[k]-half[k],uv[k]+half[k]]);
+    // the spans it lies over, the end ones carried on, and the sheet smooth between them
+    let [us,vs] = &index.ways;
+    let spans: [Vec<[f64;2]>;2] = [(0..us.len()).map(|i| index.spans[i*vs.len()][0]).collect(),
+        (0..vs.len()).map(|j| index.spans[j][1]).collect()];
+    let mut cells: [Vec<(usize,[f64;2])>;2] = [Vec::new(),Vec::new()];
+    for k in 0..2 {
+        let last = spans[k].len()-1;
+        // (no farther than the spans beside its own, nor past the edge than those are wide)
+        let at = spans[k].iter().rposition(|s| s[0] <= uv[k]).unwrap_or(0);
+        let (low,high) = (spans[k][at.saturating_sub(1)],spans[k][(at+1).min(last)]);
+        f[k] = [f[k][0].max(if at == 0 { low[0]-(low[1]-low[0]) } else { low[0] }),
+            f[k][1].min(if at == last { high[1]+(high[1]-high[0]) } else { high[1] })];
+        if !(f[k][0] < uv[k] && uv[k] < f[k][1]) { return None }
+        for (i,s) in spans[k].iter().enumerate() {
+            let a = if i == 0 { f[k][0] } else { f[k][0].max(s[0]) };
+            let z = if i == last { f[k][1] } else { f[k][1].min(s[1]) };
+            if a < z { cells[k].push((i,[a,z])); }
+        }
+        if cells[k].is_empty() { return None }
+        let (knots,deg) = if k == 0 { (&n.uknots,n.du) } else { (&n.vknots,n.dv) };
+        for c in &cells[k][1..] { if knots.iter().filter(|x| **x == c.1[0]).count()+1 > deg { return None } }
+    }
+    let d = [n.du,n.dv];
+    let weighted = n.weights.is_some();
+    let by = Products::new(d,weighted);
+    // (the rates of the two slopes: `[k][way]`)
+    let mut rates = [[(f64::INFINITY,f64::NEG_INFINITY);2];2];
+    for &(i,u) in &cells[0] { for &(j,v) in &cells[1] {
+        let part = over(&span(n,index,p,i*vs.len()+j),d,[u,v]);
+        let w: Vec<f64> = part.q.iter().map(|a| a[3]).collect();
+        if !w.iter().all(|w| *w > 0.) { return None }
+        let wide = [u[1]-u[0],v[1]-v[0]];
+        let sq = squared(&part,&by);
+        let heavy = w.iter().fold(0f64,|m,w| m.max(*w));
+        let m = part.q[(d[0]/2)*(d[1]+1)+d[1]/2];
+        // (the parts' places about its middle pole, as `moving`'s)
+        let about: [Vec<f64>;3] = std::array::from_fn(|c| part.q.iter().map(|a| a[c]-m[c]/m[3]*a[3]).collect());
+        for k in 0..2 {
+            if d[k] == 0 { return None }
+            let (form,fd,rounded) = slope(&part,&sq,&by,k);
+            // the slope's rate by the point asked: `2 w (A' w − A w')`, each coordinate's
+            let turned: Vec<(Vec<f64>,[usize;2])> = about.iter().map(|a| {
+                let (ra,rd) = rate(a,d,k);
+                if !weighted { return (ra,rd) }
+                let (rw,_) = rate(&w,d,k);
+                let (mut x,xd) = product(&ra,rd,&w,d);
+                for (x,y) in x.iter_mut().zip(product(&rw,rd,a,d).0) { *x -= y; }
+                product(&x,xd,&w,d)
+            }).collect();
+            for way in 0..2 {
+                let across = wide[k]*wide[way];
+                let r = if fd[way] == 0 { vec![0.] } else { rate(&form,fd,way).0 };
+                let td = turned[0].1;
+                let moved = if td[way] == 0 { 0. } else {
+                    let r: [Vec<f64>;3] = std::array::from_fn(|c| rate(&turned[c].0,td,way).0);
+                    (0..r[0].len()).map(|i| norm([r[0][i],r[1][i],r[2][i]])).fold(0.,f64::max)
+                };
+                let e = 2.*fd[way] as f64*rounded+2.*radius*moved*(1.+1e-9)+ROUNDED*radius*heavy;
+                let at = &mut rates[k][way];
+                for x in r { at.0 = at.0.min((x-e)/across); at.1 = at.1.max((x+e)/across); }
+            }
+        }
+    } }
+    let r = rates.map(|r| r.map(|(lo,hi)| Iv::new(lo,hi)));
+    let det = r[0][0]*r[1][1]-r[0][1]*r[1][0];
+    (det.lo() > 0. || det.hi() < 0.).then_some(f)
+}
+
+/// **Every place of `net` a point within `radius` of `p` can stand square to**, `slack` or nearer to
+/// `d` off along its normal: rectangles of its parameters, each holding one at most (`lone`), and
+/// none anywhere else. The patches are passed over as `standing`'s are, by readings held for every
+/// point of the ball: their points no nearer to `|d|` off than by its radius; the distance rising or
+/// falling across them by more than the ball's points move it (`moving`); the ball on the far side
+/// of them all. `None` where `BALL_PATCHES` do not prove it.
+fn ball(net: &Arc<Net>,p: V,d: f64,slack: f64,radius: f64,foot: Uv) -> Option<Vec<([[f64;2];2],Uv)>> {
+    let n: &Net = net;
+    let index = crate::nurbs::net_index(net);
+    let degrees = [n.du,n.dv];
+    let by = Products::new(degrees,n.weights.is_some());
+    let b = (slack+radius)*(1.+1e-9)+1e-12*(1.+norm(p)+d.abs());
+    let gap = |b: crate::util::bvh::Bounds<3>| {
+        norm(std::array::from_fn(|k| (b.lo[k]-p[k]).max(p[k]-b.hi[k]).max(0.)))
+    };
+    let mut held: Vec<([[f64;2];2],Uv)> = Vec::new();
+    // (first about the foot in hand: a radius with no rectangle there is given up at once)
+    let widest = |uv: Uv| WIDER.iter().find_map(|&w| lone(n,index,p,uv,radius,w));
+    let (uv,a) = rest(n,p,foot)?;
+    if (a-d).abs() <= b { held.push((widest(uv)?,uv)); }
+    let (mut parts,mut read): (Vec<Part>,usize) = (Vec::new(),0);
+    let given_up = std::cell::Cell::new(false);
+    index.tree.query_nearest(gap,|| if given_up.get() { -1. } else { d.abs()+b },|i| {
+        if given_up.get() { return }
+        parts.push(span(n,index,p,i));
+        while let Some(part) = parts.pop() {
+            let inside = |f: &[[f64;2];2]| (0..2).all(|k| part.uv[k][0] >= f[k][0] && part.uv[k][1] <= f[k][1]);
+            if held.iter().any(|(f,_)| inside(f)) { continue }
+            read += 1;
+            if read > BALL_PATCHES { given_up.set(true); parts.clear(); return }
+            let (mut lo,mut hi,mut far) = (EMPTY.0,EMPTY.1,0f64);
+            for a in &part.q {
+                let x: V = std::array::from_fn(|c| a[c]/a[3]);
+                far = far.max(norm(x));
+                for c in 0..3 { lo[c] = lo[c].min(x[c]); hi[c] = hi[c].max(x[c]) }
+            }
+            let close = norm(std::array::from_fn(|c| lo[c].max(-hi[c]).max(0.)));
+            if far < d.abs()-b || close > d.abs()+b { continue }
+            if leans_boxed(&part,degrees,[lo,hi],radius) { continue }
+            let sq = squared(&part,&by);
+            if sq.outside(d.abs()-b,d.abs()+b) { continue }
+            let moves = moving(&part,degrees);
+            if (0..2).any(|k| leans_past(&slope(&part,&sq,&by,k),radius*moves[k])) { continue }
+            if behind(&part,degrees,d,radius) { continue }
+            // (a part some of which is held is halved down to what is not)
+            let touches = held.iter().any(|(f,_)| (0..2).all(|k| part.uv[k][0] < f[k][1] && part.uv[k][1] > f[k][0]));
+            if let Some((uv,_)) = if touches { None } else { rest(n,p,part.uv.map(|[a,b]| 0.5*(a+b))) } {
+                let known = held.iter().any(|(f,_)| (0..2).all(|k| uv[k] >= f[k][0] && uv[k] <= f[k][1]));
+                if !known { if let Some(f) = widest(uv) {
+                    held.push((f,uv));
+                    if inside(&f) { continue }
+                } }
+            }
+            parts.extend(halves(&part,degrees));
+        }
+    });
+    crate::util::context::count(crate::util::context::Count::Patches,read as u64);
+    (!given_up.get()).then_some(held)
+}
+
+/// The widest a ball is proved, and the narrowest, as parts of the sheet's size.
+const BALL: [f64;2] = [2e-3,1e-7];
+
+/// **Whether `standing` finds nothing within `slack` of `d` off for `p`, told by a ball proved for a
+/// point beside it** (`ball`): one place at most in each of its rectangles and none elsewhere, each
+/// is come to from the last point's, and stands farther than the slack from `d` off. Of the points of a
+/// march, each a hair off the offset it follows till it is settled, all but the first in a ball are
+/// told so. `false` says nothing: then `standing` is asked.
+pub(super) fn stands_nowhere(net: &Arc<Net>,p: V,d: f64,foot: Uv,slack: f64,size: f64) -> bool {
+    use crate::util::warm::{balls,Ball,Tries};
+    if !norm(p).is_finite() { return false }
+    let n: &Net = net;
+    let slack = slack.max(1e-12*(1.+norm(p)+d.abs()));
+    let of = (crate::util::warm::key(&n.kept().own),d.to_bits());
+    let empty = |held: &mut Vec<([[f64;2];2],Uv)>| held.iter_mut().all(|(f,at)| {
+        let Some((uv,a)) = rest(n,p,*at) else { return false };
+        if !(0..2).all(|k| uv[k] >= f[k][0] && uv[k] <= f[k][1]) { return false }
+        *at = uv;
+        (a-d).abs() > slack*(1.+1e-6)
+    });
+    balls(|balls,tries| {
+        if let Some(i) = balls.iter().position(|b| b.of == of && distance(b.centre,p) <= b.radius) {
+            balls[..=i].rotate_right(1);
+            return empty(&mut balls[0].held)
+        }
+        let i = tries.iter().position(|t| t.of == of).unwrap_or_else(|| {
+            tries.push(Tries {of,radius:0.5*BALL[0]*size,wait:1});
+            tries.len()-1
+        });
+        tries[..=i].rotate_right(1);
+        let t = &mut tries[0];
+        if t.wait > 0 { t.wait -= 1; return false }
+        match ball(net,p,d,slack,t.radius,foot) {
+            Some(mut held) => {
+                let none = empty(&mut held);
+                balls.insert(0,Ball {of,centre:p,radius:t.radius*(1.-1e-9),held});
+                t.radius = (2.*t.radius).min(BALL[0]*size);
+                none
+            }
+            None => {
+                t.wait = if t.radius <= BALL[1]*size { 64 } else { 0 };
+                t.radius = (0.125*t.radius).max(BALL[1]*size);
+                false
+            }
+        }
+    })
 }

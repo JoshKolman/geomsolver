@@ -22,9 +22,9 @@ the closed forms both suites hold volumes to (`common/rounds.rs`) stand in each.
 |---|---|---|---|
 | while editing | the module of the area in hand | `cargo test --manifest-path rust/Cargo.toml -p gcs-core chain::`, the kernel's `-p cad-kernel meeting::` | seconds |
 | before a push | the modules the change can reach, and a smoke set | `make test-changed` | a minute or two |
-| every push, every PR from a fork | the whole fast suite, every crate, both release artefacts, the web suite | CI: `.github/workflows/test.yml` | minutes |
+| every push, every PR from a fork | the whole fast suite, every crate, the release wasm, the web suite | CI: `.github/workflows/test.yml` | minutes |
 | a kernel release, tag `cad-kernel-v*` | the fast suite as on a push (the tag's push skips `test.yml`, which this calls), and the kernel's package alone: its own suite run from the package outside the workspace, its docs, semver against crates.io | CI: `.github/workflows/cad-kernel.yml` | minutes |
-| every night, on main | the slow tier, and the fast suite again in the slow build | CI: `.github/workflows/slow.yml` | hours |
+| every night, on main | the slow tier, the fast suite again in the slow build, and the native release library | CI: `.github/workflows/slow.yml` | hours |
 | by hand | the CalculiX oracle, the OCCT oracles, the tools behind `#[ignore = "a tool: …"]` | `make test-ccx`, `make test-slow OCCT=1`, `-- --ignored` | anything |
 
 **CI is the gate.**  A change lands when `test` is green on its last push; nobody need run the
@@ -202,6 +202,12 @@ there, and every point in the slow tier.  `guarantees::a_frame_of_a_drags_bodies
 six rows of each of a quarter of them, one at a time, since a finished drawing hardly moves, and
 `every_frame_of_a_drags_bodies_stands` of twelve rows of them all.  `unit_law::` reads the same
 quarter in inches in the fast tier (7 s), and the rest, the heavy ones too, in the slow one (5 min).
+
+**What needs a document only read is asked where it is read**: `every_example::` reads each document
+of the library once, and asks there that it elaborates, that no name it publishes is a key, and that a
+rebuild keeps it whole (`rebuild::keeps_everything`, `rebuild::keeps_every_freedom`).  A new question of
+the kind goes in that walk.  Three tests each read them all before, and `benchy/benchy.sv` alone was
+some five minutes of each; it is held to the same in the slow tier.
 
 **A gate the contract names stays in the fast tier.**  A rule in `docs/contract/` held by a test
 it names is held on every push; demoting that test would leave the rule unheld until the next

@@ -336,7 +336,18 @@ placement carries inside the blank; CLI test readers zero the offset.
   (wound back where exactly one is reflected); a host placing the shape by `matrix()` reads a
   determinant −1, which three.js and glTF wind by.  The native export takes a body that reaches a
   mirrored solid among its operands as the core publishes it (`export::exact` reads
-  `exact_solid`, the body's own or an outside one built of it; a sweep in it is refused).  Volume, mass
+  `exact_solid`, the body's own or an outside one built of it; one with a sweep in it is refused).
+  **A mirrored instance's solid read from outside the instance is its image, whoever reads it**
+  (#1835, `Sketch::reads_reflected`): a sweep's tool (`cad::tool_brep`), a recipe
+  (`Walk::emit`, the image given built, `cad::image`), a material field and what is read of it
+  (`field::document::read`, the roll's interval, admission's blank), and the accuracy meter.  A
+  solid of the same instance is read where its preimage stands and reflected with the whole.
+  `MaterialField::read` and `Builder` keep that frame of a mirrored root, and `published`, the
+  meter and the field-meshed STL are the root as it stands in the drawing.  What reads a solid's
+  faces off its definition (a turned face, a planar pocket, `faces::path`'s analytic surfaces)
+  refuses such an operand by name, and so does a sweep inside a mirrored instance read from
+  outside it.  Gates: `mirrored::a_mirrored_tool_cuts_where_its_image_is`,
+  `mirrored::a_field_and_a_meter_read_a_mirrored_tool_where_its_image_is`.  Volume, mass
   and `clear` read the shape, unchanged.  `tests/mirrored.rs` is the gate
   (`every_image_vertex_is_its_preimages_reflection_and_the_volume_is_equal`: in each of the three
   planes, every exact vertex the right's reflected, the volume equal, the check holding, the mesh

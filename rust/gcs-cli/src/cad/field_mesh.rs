@@ -117,6 +117,13 @@ fn refine(sk: &gcs_core::model::Sketch,solid: usize) -> Result<Vec<u8>,String> {
     let spent = spent.get();
     eprintln!("solventc: refine: {} triangles in {:?} ({:.1} s in the field), {:?}",m.triangles.len(),started.elapsed(),
         spent.as_secs_f64(),m.report);
+    // a mirrored instance's solid is meshed where its preimage stands and written reflected, each
+    // triangle walked the other way round (#1835)
+    let mut m = m;
+    if let Some(r) = sk.mirror_of(solid) {
+        for v in &mut m.vertices { *v = r.point(*v); }
+        for t in &mut m.triangles { t.swap(1,2); }
+    }
     let vertices: Vec<[f64;3]> = m.vertices.iter().map(|v| v.map(|x| x*scale)).collect();
     if std::env::var_os("SOLVENT_REFINE_TRACE").is_some() {
         let f32s = |p: [f64;3]| p.map(|x| x as f32 as f64);

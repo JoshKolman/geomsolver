@@ -497,6 +497,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   meet a cylinder, or another torus, touching it round a meridian anywhere
   beside that: it was given its outer sheet's crossing, points up to twice
   the middle circle's radius off it.
+- Rounds on the offsets of spline sheets cost less: 3DBenchy, 1,031 faces,
+  builds in under half the time it took before this entry. What is proved
+  is what was; a proof now answers for a small ball of points at once.
 
 ## [0.44.0] - 2026-12-26
 
