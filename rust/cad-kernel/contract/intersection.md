@@ -1279,12 +1279,14 @@ where they called the trace and a march of their own beside it.
 
 ## A side of a face's box lying in the other surface is a branch of their meeting, read before its ridges
 
-**Gate:** `spline_walls::a_round_on_a_spline_wall_unites_with_a_solid_cut_by_that_wall`.
+**Gate:** `spline_walls::a_round_on_a_spline_wall_unites_with_a_solid_cut_by_that_wall`,
+`meeting::two_stretches_of_a_rims_round_join_where_its_canals_side_turns_sharply`.
 
 **A side of a face's box of parameters lying in the other surface is a branch of their meeting**
 (#1154, `meeting::box_sides_on`), read in `marched` where the march is refused as shallow, before
 any ridge: a side of either box whose 33 points, and its places between either surface's marks, are
-within `ON_CURVE` of the other surface is laid as a branch through 65 (or as many more as bring its fit
+within `ON_CURVE` of the other surface is laid as a branch: a B-spline sheet's as the spline it is, the
+end row or column of its net there (`net_side`), any other through 65 (or as many more as bring its fit
 as near them), touching where the normals are along each other at nine of them, crossing
 otherwise (a periodic parameter spanning its period has no side). Where the march was refused on
 such a side, or past either box (the touch run on past both faces), no ridge is sought: a shallow

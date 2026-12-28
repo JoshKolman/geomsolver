@@ -1165,9 +1165,10 @@ pub(crate) fn through(a: &Surface,da: [[f64;2];2],b: &Surface,db: [[f64;2];2],se
 
 /// **The sides of the box `d` of `s`'s parameters that lie in `o`**, each as a branch: a side whose
 /// 33 points, and its places between either surface's marks (`side_places`), are all within
-/// `ON_CURVE` of `o`, fitted through 65, or as many more as bring the fit within `ON_CURVE` of them
-/// all, touching where `o`'s normal is along `s`'s at every point, crossing otherwise. A periodic
-/// parameter's box spanning its period has no side that way.
+/// `ON_CURVE` of `o`, a B-spline sheet's as the spline it is (`net_side`), any other fitted through 65,
+/// or as many more as bring the fit within `ON_CURVE` of them all, touching where `o`'s normal is along
+/// `s`'s at every point, crossing otherwise. A periodic parameter's box spanning its period has no side
+/// that way.
 pub(crate) fn box_sides_on(s: &Surface,d: [[f64;2];2],o: &Surface,tol: Tol) -> Vec<Branch> {
     let periods = s.periods();
     let mut out = Vec::new();
@@ -1191,18 +1192,33 @@ pub(crate) fn box_sides_on(s: &Surface,d: [[f64;2];2],o: &Surface,tol: Tol) -> V
                     _ => false,
                 }
             });
+            let near = |c: &Curve| places.iter().all(|&p| distance(c.point(c.inverse(p)),p) <= tol.on_curve());
             // (none where no such fit comes near the side: its waves are more than a branch is laid by)
-            let curve = (6..=12).find_map(|n| {
+            let curve = net_side(s,d,k,at).filter(near).or_else(|| (6..=12).find_map(|n| {
                 let n = 1usize << n;
                 let pts: Vec<V> = (0..=n).map(|i| s.point(uv(i as f64/n as f64))).collect();
-                fitted(&pts).filter(|c| places.iter().all(|&p| distance(c.point(c.inverse(p)),p) <= tol.on_curve()))
-            });
+                fitted(&pts).filter(near)
+            }));
             if let Some(curve) = curve {
                 out.push(Branch {curve,contact:if touching { Contact::Touching } else { Contact::Crossing }})
             }
         }
     }
     out
+}
+
+/// **The side of a B-spline sheet's box `d` where its parameter `k` is `at`**, exactly: the end row or
+/// column of the net that reaches there (`Net::segment`), a spline. A fit at even steps comes near one
+/// whose curvature jumps at a knot only as the square of its step, 3.4e-7 off through 4,097 points where
+/// 1.8e-7 was asked. None for any other surface.
+fn net_side(s: &Surface,d: [[f64;2];2],k: usize,at: f64) -> Option<Curve> {
+    let Surface::BSpline(_,n) = s else { return None };
+    let whole = n.domain();
+    if (0..2).any(|k| !(d[k][0].max(whole[k][0]) < d[k][1].min(whole[k][1]))) { return None }
+    let n = n.segment(d[0],d[1]);
+    let last = at != d[k][0];
+    let side = if k == 0 { n.row(if last { n.poles.len()-1 } else { 0 }) } else { n.column(if last { n.poles[0].len()-1 } else { 0 }) };
+    Some(Curve::BSpline(std::sync::Arc::new(side)))
 }
 
 /// **Where a side of `s`'s box could leave `o` between even steps**: its parameter `k` running over
