@@ -64,6 +64,42 @@ pub(crate) fn put(k: Kind,key: usize,uv: [f64;2],p: [f64;3]) {
 /// Every start this thread keeps forgotten.
 pub fn forget() { STARTS.with(|s| for c in s { c.set(NONE) }) }
 
+/// **Where the points of a ball can stand square to a sheet, some distance off it**: within each of
+/// `held`'s rectangles of its parameters at one place at most, and nowhere else (`geom::proved::ball`).
+#[derive(Clone,Debug)]
+pub(crate) struct Ball {
+    /// The sheet's number, and the bits of the distance off.
+    pub of: (usize,u64),
+    pub centre: [f64;3],pub radius: f64,
+    /// Each rectangle, and a place in it to seek its one place from.
+    pub held: Vec<([[f64;2];2],[f64;2])>,
+}
+
+/// How many balls a thread keeps, the last used first: a march reads two sheets or three, and comes
+/// back to where it was.
+const BALLS: usize = 1024;
+
+/// How the balls of one sheet have been proved: the radius to try next, and how many points to let by
+/// before it is tried.
+#[derive(Clone,Copy,Debug)]
+pub(crate) struct Tries { pub of: (usize,u64),pub radius: f64,pub wait: u32 }
+
+thread_local! {
+    static PROVED: std::cell::RefCell<(Vec<Ball>,Vec<Tries>)> = const { std::cell::RefCell::new((Vec::new(),Vec::new())) };
+}
+
+/// `f` of the balls this thread keeps and of what proving them took. **They are no starts**: what is
+/// answered by a ball is what is answered without one, so none is forgotten between two items.
+pub(crate) fn balls<R>(f: impl FnOnce(&mut Vec<Ball>,&mut Vec<Tries>) -> R) -> R {
+    PROVED.with(|b| {
+        let (balls,tries) = &mut *b.borrow_mut();
+        let r = f(balls,tries);
+        balls.truncate(BALLS);
+        tries.truncate(BALLS);
+        r
+    })
+}
+
 /// `f`'s answer, the starts as they were before it once it is done: what narration asks.
 pub(crate) fn kept<R>(f: impl FnOnce() -> R) -> R {
     let before = STARTS.with(|s| s.each_ref().map(Cell::get));

@@ -15,6 +15,8 @@
 # gcs-core/slow`), so each missing one weighs a minute and is dealt on its own.  The OCCT
 # oracles stay a local run (`OCCT=1`).  The kernel's suite, with its own slow tier, is dealt
 # in two beside them, each machine building it for itself: it compiles in a minute, with no solver.
+# The native release library is built and linked here too, in a job of its own: test.yml builds the
+# wasm alone.
 name: slow
 
 on:
@@ -33,6 +35,14 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: The native release library
+        run: make
+
   build:
     runs-on: ubuntu-latest
     # GitHub's ceiling for a hosted job is six hours

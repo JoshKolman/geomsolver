@@ -203,6 +203,9 @@ pub struct Meter {
     planar: Option<Planar>,
     /// A blank cut by sweeps of the planar subtraction class: what their swept regions leave of it.
     subtracted: Option<Subtracted>,
+    /// The reflection a mirrored instance's solid is published by, whoever reads it: everything here
+    /// is read where its preimage stands, and a point asked of it brought there (#1835).
+    image: Option<super::Rigid>,
 }
 
 /// A blank cut by sweeps of the planar subtraction class (#606), read as the class builds it: the
@@ -433,6 +436,13 @@ fn on_axis(surface: &RevolvedSurface) -> Result<bool,String> {
     Ok(radius(0.)? <= cad::AXIS_TOLERANCE && radius(1.)? <= cad::AXIS_TOLERANCE)
 }
 
+/// Refused where solid `by` reads solid `o` reflected: its faces are read off its definition here,
+/// where its preimage stands (#1835).
+fn unmirrored(sk: &Sketch,by: usize,o: usize) -> Result<(),String> {
+    if !sk.reads_reflected(o,by) { return Ok(()) }
+    Err(format!("`{}`: the accuracy meter reads no mirrored instance's solid in a body a sweep cuts",sk.solid_name(o)))
+}
+
 /// Every turned face of a static solid, placed.
 fn turned_faces(sk: &Sketch,id: usize,pose: Motion,out: &mut Vec<RevolvedSurface>) -> Result<(),String> {
     let solid = &sk.solids[id];
@@ -444,9 +454,14 @@ fn turned_faces(sk: &Sketch,id: usize,pose: Motion,out: &mut Vec<RevolvedSurface
                 out.push(surface);
             }
         },
-        SolidDef::Placed {source,motion,at} => turned_faces(sk,*source as usize,
-            Family::read(sk,*motion as usize)?.at(at.value)?.then(pose),out)?,
-        SolidDef::Body {..} => for o in solid.operands() { turned_faces(sk,o as usize,pose,out)? },
+        SolidDef::Placed {source,motion,at} => {
+            unmirrored(sk,id,*source as usize)?;
+            turned_faces(sk,*source as usize,Family::read(sk,*motion as usize)?.at(at.value)?.then(pose),out)?
+        }
+        SolidDef::Body {..} => for o in solid.operands() {
+            unmirrored(sk,id,o as usize)?;
+            turned_faces(sk,o as usize,pose,out)?
+        },
         SolidDef::Region {..} => {
             let m = super::region::meridian(sk,id)?;
             let faces = RevolvedSurface::of_meridian(&m,&solid.name);
@@ -477,13 +492,24 @@ fn blank_side(blank: &SpatialField,surface: &RevolvedSurface,projector: &Surface
 }
 
 impl Meter {
-    /// Read `body` from the solved sketch: its static remainder (the blank) and the swept cuts
-    /// subtracted from it, each at every placement.
+    /// Read `body` from the solved sketch as it is published, a mirrored instance's reflected: its
+    /// static remainder (the blank) and the swept cuts subtracted from it, each at every placement.
     pub fn read(sk: &Sketch,body: usize,options: Options) -> Result<Self,String> {
+        Self::read_by(sk,None,body,options)
+    }
+
+    /// `read`, of the solid as solid `by` reads it (`Sketch::reads_reflected`).
+    fn read_by(sk: &Sketch,by: Option<usize>,body: usize,options: Options) -> Result<Self,String> {
+        let mirrored = by.is_none_or(|by| sk.reads_reflected(body,by));
+        Ok(Self {image:sk.mirror_of(body).filter(|_| mirrored),..Self::preimage(sk,body,options)?})
+    }
+
+    /// `read` where the solid's preimage stands.
+    fn preimage(sk: &Sketch,body: usize,options: Options) -> Result<Self,String> {
         super::validate(sk,body)?;
         // a sweep under a driven joint is read as its joint's over the law's range (#684 L), and a
         // cut of a union's sweep as each member's (#684 C), as each is built
-        if let Some(lowered) = super::lowered(sk,body) { return Self::read(&lowered,body,options) }
+        if let Some(lowered) = super::lowered(sk,body) { return Self::preimage(&lowered,body,options) }
         let tol = cad::AXIS_TOLERANCE;
         // a body built from swept material: its operands each read, the body rule over them
         if let SolidDef::Body {stock,on,through,bound} = &sk.solids[body].def {
@@ -493,7 +519,7 @@ impl Meter {
                 for (ids,role) in [(std::slice::from_ref(stock),Role::Stock),(&on[..],Role::On),(&through[..],Role::Cut),(&bound[..],Role::Bound)] {
                     // (a region that holds nowhere is no operand, as the body is built)
                     for &o in ids.iter().filter(|&&o| !super::region::nowhere(sk,o as usize)) {
-                        let meter = Meter::read(sk,o as usize,options)?;
+                        let meter = Meter::read_by(sk,Some(body),o as usize,options)?;
                         let first = surfaces.len();
                         surfaces.extend(meter.surfaces.iter().cloned());
                         operands.push(Operand {meter,role,first});
@@ -501,14 +527,14 @@ impl Meter {
                 }
                 let field = MaterialField::read(sk,body,tol)?;
                 let blank = operands[0].meter.blank.clone();
-                return Ok(Self {exact:None,surfaces,blank,faces:Vec::new(),sweeps:Vec::new(),field,options,operands,planar:None,subtracted:None})
+                return Ok(Self {exact:None,surfaces,blank,faces:Vec::new(),sweeps:Vec::new(),field,options,operands,planar:None,subtracted:None,image:None})
             }
         }
         let read = |id: u32| -> Result<SpatialField,String> {
             if cad::contains_sweep(sk,id as usize) {
                 return Err(format!("`{}`: the accuracy meter reads sweeps only as a body's cuts",sk.solids[id as usize].name));
             }
-            SpatialField::read(sk,id as usize,tol)
+            SpatialField::read_by(sk,body,id as usize,tol)
         };
         let mut cuts = Vec::new();
         let mut statics = Vec::new();
@@ -540,7 +566,7 @@ impl Meter {
             if let Ok(exact) = Exact::read(sk,body) {
                 let field = MaterialField::read(sk,body,tol)?;
                 return Ok(Self {surfaces:exact.names(),exact:Some(exact),blank,faces:Vec::new(),sweeps:Vec::new(),field,options,
-                    operands:Vec::new(),planar:None,subtracted:None})
+                    operands:Vec::new(),planar:None,subtracted:None,image:None})
             }
         }
         // a blank cut by a sweep of the planar class: the envelope through the slab
@@ -554,7 +580,10 @@ impl Meter {
         let mut surfaces = Vec::new();
         let mut faces = Vec::new();
         let mut turned = Vec::new();
-        for id in statics { turned_faces(sk,id as usize,Motion::identity(),&mut turned)?; }
+        for id in statics {
+            unmirrored(sk,body,id as usize)?;
+            turned_faces(sk,id as usize,Motion::identity(),&mut turned)?;
+        }
         for s in &turned {
             // a face's side, read where the face is on the blank's boundary; a face nowhere on it
             // is no face of the body
@@ -587,7 +616,7 @@ impl Meter {
         let sphere = blank.support_bounds().map_err(field_error)?.map(|b| crate::space::box_centre_diagonal(&b));
         for s in &mut sweeps { s.tabulate(sphere,&options)?; }
         let field = MaterialField::read(sk,body,tol)?;
-        Ok(Self {exact:None,surfaces,blank,faces,sweeps,field,options,operands:Vec::new(),planar:None,subtracted:None})
+        Ok(Self {exact:None,surfaces,blank,faces,sweeps,field,options,operands:Vec::new(),planar:None,subtracted:None,image:None})
     }
 
     /// `read` for a blank cut by one placement of one planar sweep: the blank a prism standing
@@ -597,6 +626,8 @@ impl Meter {
         let refuse = |why: &str| Err(format!("`{}`: the accuracy meter reads a planar sweep's body {why}",sk.solids[body].name));
         let [cut] = cuts.as_slice() else { return refuse("with one cut") };
         let [stock] = statics.as_slice() else { return refuse("whose blank is one prism") };
+        if let SolidDef::Swept {source,..} = &sk.solids[cut.swept].def { unmirrored(sk,cut.swept,*source as usize)?; }
+        unmirrored(sk,body,*stock as usize)?;
         let pocket = super::planar_class::pocket(sk,cut.swept).map_err(|(_,m,_)| m)?;
         let envelope = <crate::envelope::planar::InnerEnvelope as crate::envelope::planar::ReadEnvelope>::read(sk,pocket.curve,pocket.motion,pocket.roll)
             .map_err(|e| e.to_string())?;
@@ -615,7 +646,7 @@ impl Meter {
             generated:true}).collect();
         surfaces.extend(["near","far"].map(|n| Surface {name:format!("{}.{n}",sk.solids[*stock as usize].name),generated:false}));
         let planar = Planar {envelope,chords,cut:(cut.pose,cut.pose.inverse()),slab,normal};
-        Ok(Self {exact:None,surfaces,blank,faces:Vec::new(),sweeps:Vec::new(),field,options,operands:Vec::new(),planar:Some(planar),subtracted:None})
+        Ok(Self {exact:None,surfaces,blank,faces:Vec::new(),sweeps:Vec::new(),field,options,operands:Vec::new(),planar:Some(planar),subtracted:None,image:None})
     }
 
     /// `read` for a blank cut by sweeps of the planar subtraction class, each placement its swept
@@ -644,7 +675,7 @@ impl Meter {
         surfaces.push(Surface {name:format!("{} blank",sk.solids[body].name),generated:false});
         let field = MaterialField::read(sk,body,cad::AXIS_TOLERANCE)?;
         Ok(Self {exact:None,surfaces,blank,faces:Vec::new(),sweeps:Vec::new(),field,options,operands:Vec::new(),planar:None,
-            subtracted:Some(Subtracted {cuts:removed,flanks})})
+            subtracted:Some(Subtracted {cuts:removed,flanks}),image:None})
     }
 
     pub fn surfaces(&self) -> &[Surface] { &self.surfaces }
@@ -654,15 +685,21 @@ impl Meter {
 
     /// The blank's own field at a point (its static remainder, no cut subtracted): negative
     /// inside it, and a lower bound on the distance to its boundary.
-    pub fn blank(&self,p: V) -> f64 { self.blank.value(p) }
+    pub fn blank(&self,p: V) -> f64 { self.blank.value(self.back(p)) }
 
     /// The material field's value at a point: the field route.
-    pub fn field(&self,p: V) -> f64 { self.field.reading(p).value }
+    pub fn field(&self,p: V) -> f64 { self.field.reading(self.back(p)).value }
+    /// `p` where the preimage stands (a reflection is its own inverse).
+    fn back(&self,p: V) -> V { self.image.map_or(p,|m| m.point(p)) }
 
     /// The nearest exact face within reach, by the analytic route: the nearest foot on a face
     /// within its trims, or — where a point stands off a convex edge, so that its foot on each
     /// face lies beyond the other — the nearest point of the edge the two faces share.
     pub fn nearest(&self,p: V) -> Option<Nearest> {
+        let near = self.preimage_nearest(self.back(p))?;
+        Some(match self.image { Some(m) => Nearest {foot:m.point(near.foot),normal:m.vector(near.normal),..near},None => near })
+    }
+    fn preimage_nearest(&self,p: V) -> Option<Nearest> {
         if let Some(exact) = &self.exact { return exact.nearest(p).filter(|n| n.distance.abs() <= self.options.reach) }
         if let Some(planar) = &self.planar { return planar.nearest(p).filter(|n| n.distance.abs() <= self.options.reach) }
         if let Some(s) = &self.subtracted { return s.nearest(&self.blank,p).filter(|n| n.distance.abs() <= self.options.reach) }

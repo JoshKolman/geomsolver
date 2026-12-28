@@ -588,12 +588,19 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     // where the two are one point**: a round carried on past its end may cross the sheet elsewhere,
     // whose foot there is as near and another place (3DBenchy's hull, its well's foot rounded 1.3)
     let past = |uv: Uv| (0..2).any(|k| { let [a,z] = n.domain()[k]; let edge = BESIDE*(z-a); uv[k] < a-edge || uv[k] > z+edge });
-    let found = if n.weights.is_none() || !past(found.0) { found } else {
+    let hair = 1e-9*(1.+norm(p));
+    // (the sheet holds that point only where a span's box does: most feet far past the edge, whose
+    // whole sheet was searched to say it does not)
+    let holds = |x: V| {
+        let (index,r,mut any) = (crate::nurbs::net_index(n),1.001e3*hair,false);
+        index.tree.query(|b| (0..3).all(|k| b.lo[k]-r <= x[k] && x[k] <= b.hi[k]+r),|_| any = true);
+        any
+    };
+    let found = if n.weights.is_none() || !past(found.0) || !holds(found.1[0]) { found } else {
         // (the search's foot settled as the rest are, unless that carries it off the sheet)
         let held = net_search(n,p,false);
         let settled = on(held);
         let held = (held,n.d2_continued(held[0],held[1]));
-        let hair = 1e-9*(1.+norm(p));
         let least = off(&found).0+hair;
         // (a thousand times the slack the gaps have: two feet settled on one point stand that near)
         let one = |f: &(Uv,[V;6])| crate::util::space::distance(f.1[0],found.1[0]) <= 1e3*hair;
@@ -609,7 +616,10 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     // one's by a hair (brep-bench's 3DBenchy, its hull's rounds led onto another part)
     let slack = NEAREST_BY*net_size(n);
     let short = off(&found).1.map_or(near,|a| (a-d).abs().min(near));
-    let better = if d == 0. || short <= slack { None } else { proved::standing(n,p,d,found.0,if led { slack } else { short-slack },slack) };
+    // (and what stands nowhere is told at once by the ball proved for a point beside it)
+    let nowhere = || led && proved::stands_nowhere(n,p,d,found.0,slack,net_size(n));
+    let better = if d == 0. || short <= slack || nowhere() { None }
+        else { proved::standing(n,p,d,found.0,if led { slack } else { short-slack },slack) };
     let foot = better.map_or(found,|(_,uv)| (uv,n.d2_continued(uv[0],uv[1])));
     // (a start for the next search, and no answer to one of the sheet's own: the foot of no point)
     put(Kind::Net,key,foot.0,[f64::NAN;3]);
@@ -1020,6 +1030,15 @@ fn net_search(net: &std::sync::Arc<super::nurbs::Net>,p: V,warmed: bool) -> Uv {
         let nearest = nearest.into_inner();
         let least = nearest[0].0;
         if let Some((_,uv,false)) = warm.filter(|&(d,..)| d <= least+near) { return Some(uv) }
+        // (the last point's foot, or the one from the middle of the nearest span where that is nearer, is
+        // weighed by the proof alone, which finds the nearer place where there is one: no other start
+        // is tried before it)
+        if let (Some((d,uv,false)),Some([su,sv])) = (warm,index.spans.get(nearest[0].1)) {
+            let middle = [0.5*(su[0]+su[1]),0.5*(sv[0]+sv[1])];
+            let nearer = crate::util::space::distance(n.point(middle[0],middle[1]),p) < d;
+            let best = if nearer { newton(middle).filter(|f| f.0 < d).unwrap_or((d,uv)) } else { (d,uv) };
+            return Some(if best.0 <= least+near { best.1 } else { proved::nearest(net,p,best,near) })
+        }
         // (the nearest span first, and none whose box is no nearer than a foot found)
         let mut best = warm.map(|(d,uv,_)| (d,uv));
         for &(g,i) in nearest.iter().filter(|c| c.1 != usize::MAX) {

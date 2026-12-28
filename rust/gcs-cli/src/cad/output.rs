@@ -108,7 +108,7 @@ pub fn field_agreement(sk: &gcs_core::model::Sketch,body: usize,stl: &[u8],toler
         tiny.under,tiny.densest));
     if let Err(e) = tiny.clustered() { keep_rejected(stl); return Err(mesh(e)); }
     mark(Stage::Mesh);
-    let field = MaterialField::read(sk,body,cad::AXIS_TOLERANCE).map_err(refused)?;
+    let field = MaterialField::published(sk,body,cad::AXIS_TOLERANCE).map_err(refused)?;
     let [offset,confirm,value_tolerance] = tolerance.map_or([0.1,0.025,0.02],|t| t.probe());
     let options = agreement::Options {offset:offset/scale,confirm:confirm/scale,
         mesh:tolerance.map_or(gcs_core::brep::export::GROSS,|t| t.deflection())/scale,

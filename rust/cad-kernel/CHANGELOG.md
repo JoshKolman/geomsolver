@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A sweep's cut that runs into the edge of a face posed at an end of the motion
+  ends where it leaves that edge. It could end beside there, or on another
+  branch of the meeting by the last digit of where it came from, and the sweep
+  was then refused.
 - Two spline edges crossing on a face away from the origin always cross. The
   crossing was left out now and then, by the last digit of its coordinates,
   and a Boolean of two rounds meeting on one wall was refused.
@@ -476,6 +480,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A tumbling solid is swept a little faster, to the same solid bit for bit: a
   point that another pose holds is told before its visibility is searched, and
   most poses that cannot hold it by the lattice the source is read on.
+- Rounds on the offsets of spline sheets cost less: 3DBenchy, 1,031 faces,
+  builds in under half the time it took before this entry. What is proved
+  is what was; a proof now answers for a small ball of points at once.
 
 ## [0.44.0] - 2026-12-26
 

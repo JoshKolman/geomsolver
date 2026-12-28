@@ -1128,7 +1128,8 @@ its Bézier points (`a_far_points_foot_on_a_net_of_many_spans_reads_few_of_them`
 plane is taken at its least, found by Newton's method: a foot a hair across a knot is not over the
 neighbouring span's least where the sheet's rates lean, and by the plane there the span was halved
 some twenty times over (`a_foot_a_hair_across_a_knot_halves_its_neighbour_little`). Nothing is carried
-from one point to the next, so a proof turns on nothing asked before.
+from one point to the next but the foot a march's last point had, which is the first the proof is
+given, with no search before it.
 Gates: also `of_two_layers_a_hair_apart_the_points_own_is_read`,
 `a_point_on_a_sheet_is_read_there`, `a_canals_foot_on_its_collapsed_edge_is_found`,
 `a_foot_along_an_edge_is_not_the_corner`, `a_foot_is_proved_where_every_place_is_as_near`.
@@ -1219,6 +1220,22 @@ and read on another part that stood nearer its distance by a hair, the march wen
 hull, its rounds led onto another part of it: brep-bench's `integration/benchy`). **Not weighed**: a place on
 the sheet's edge the point is not square to, and one on the sheet carried on past its domain, which
 is still found from the last foot or the sheet's own.
+
+## That a point stands nowhere else is proved for a ball of points at once
+
+**Gate:** `net_inverse::a_march_beside_an_offset_is_read_by_its_balls_as_point_by_point`.
+
+**That a point stands nowhere else is proved for a ball of points at once**
+(`geom::proved::stands_nowhere`): the points of a march stand a hair off the offset it follows till
+it is settled, and each was asked, by a proof of its own over the whole sheet, whether it is on the
+offset of another part: none is, all along it. One proof answers for every point within a radius:
+the sheet's patches are passed over by the same readings, each held as far as the ball's points
+move it, and what is left lies in rectangles of the parameters that hold one place square to the
+point at most, whichever of them it is (`lone`: the two slopes' rates, over all the rectangle and
+the ball, have a determinant of one sign). A point of the ball is then asked of each rectangle's one
+place alone. **A ball says only that there is none**: where it does not say so, or is not proved
+in 160 patches, `standing` is asked as before, so an answer is the same with a ball or without, and
+balls outlast a search's warm starts. Read on 3DBenchy: 603,000 answers, each the full proof's.
 
 ## A point's distance from an offset is read from its foot on the offset's side
 

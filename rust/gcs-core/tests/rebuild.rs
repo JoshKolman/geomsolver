@@ -28,35 +28,30 @@ fn entities(sk: &Sketch) -> Vec<EntRef> {
 /// corpus: each entity is itself, each constraint the document states has its copy, each
 /// picture comes along.  Before the walk read every kind through one table, a region solid
 /// whose term reads a face's side panicked here (every document with a rounded edge), and a
-/// curve written over another curve was left behind (`wankel.sv`).
-#[test]
-fn a_rebuild_that_removes_nothing_keeps_everything() {
-    let names = fixtures::example_names();
-    let wrong: Vec<String> = par::map(&names, |name| {
-        let Some(sk) = example(name) else { return Vec::new() };
-        let (copy, r) = graft::rebuild(&sk, &|_| true, &[]);
-        let mut wrong = Vec::new();
-        for kind in EntKind::ALL {
-            if copy.count(kind) != sk.count(kind) {
-                wrong.push(format!("{name}: {} {kind:?} of {}", copy.count(kind), sk.count(kind)));
-            }
+/// curve written over another curve was left behind (`wankel.sv`).  What is wrong with one
+/// document, elaborated as `sk`: `every_example` asks it of each as it reads it.
+pub(crate) fn keeps_everything(name: &str, sk: &Sketch) -> Vec<String> {
+    let (copy, r) = graft::rebuild(sk, &|_| true, &[]);
+    let mut wrong = Vec::new();
+    for kind in EntKind::ALL {
+        if copy.count(kind) != sk.count(kind) {
+            wrong.push(format!("{name}: {} {kind:?} of {}", copy.count(kind), sk.count(kind)));
         }
-        for e in entities(&sk) {
-            if r.ent(e) != Some(e) {
-                wrong.push(format!("{name}: {e:?} became {:?}", r.ent(e)));
-            }
+    }
+    for e in entities(sk) {
+        if r.ent(e) != Some(e) {
+            wrong.push(format!("{name}: {e:?} became {:?}", r.ent(e)));
         }
-        for c in sk.user_constraints().into_iter().filter(|c| !c.kind.of_source()) {
-            if r.constraint(c.id).is_none() {
-                wrong.push(format!("{name}: constraint {} ({:?}) left behind", c.id, c.kind));
-            }
+    }
+    for c in sk.user_constraints().into_iter().filter(|c| !c.kind.of_source()) {
+        if r.constraint(c.id).is_none() {
+            wrong.push(format!("{name}: constraint {} ({:?}) left behind", c.id, c.kind));
         }
-        if copy.derived.len() != sk.derived.len() {
-            wrong.push(format!("{name}: {} pictures of {}", copy.derived.len(), sk.derived.len()));
-        }
-        wrong
-    }).into_iter().flatten().collect();
-    assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+    if copy.derived.len() != sk.derived.len() {
+        wrong.push(format!("{name}: {} pictures of {}", copy.derived.len(), sk.derived.len()));
+    }
+    wrong
 }
 
 /// What the walk reads of `e` that `Sketch::children` does not list, beside what it does: a
@@ -272,27 +267,18 @@ fn leaves_behind(sk: &Sketch) -> bool {
 /// as a row would be lost here, whoever adds the next one: the independent check on the
 /// derivation.  A followed point travels unlowered (`graft`'s `curves`), so a document with one
 /// is not solved here, and a document whose rebuild leaves something behind on purpose
-/// (`leaves_behind`) is held to its intrinsic rows alone.
-#[test]
-fn a_rebuild_keeps_every_freedom() {
-    let names = fixtures::example_names();
-    let wrong: Vec<String> = par::map(&names, |name| keeps_every_freedom(name))
-        .into_iter().flatten().collect();
-    assert!(wrong.is_empty(), "{wrong:#?}");
-}
-
-/// What `a_rebuild_keeps_every_freedom` finds wrong with one document.
-fn keeps_every_freedom(name: &str) -> Vec<String> {
-    let Some(sk) = example(name) else { return Vec::new() };
+/// (`leaves_behind`) is held to its intrinsic rows alone.  What is wrong with one document,
+/// elaborated as `sk`: `every_example` asks it of each as it reads it.
+pub(crate) fn keeps_every_freedom(name: &str, sk: &Sketch) -> Vec<String> {
     if sk.curve_defs.iter().any(|d| matches!(d.body, CurveBody::Followed(_))) {
         return Vec::new();
     }
     let mut wrong = Vec::new();
-    let solved = !leaves_behind(&sk);
-    let want = solved.then(|| freedoms(&sk));
-    let rows = intrinsic_rows(&sk, &|e| Some(e));
-    let (copy, r) = graft::rebuild(&sk, &|_| true, &[]);
-    if intrinsic_rows(&copy, &|e| Some(e)) != intrinsic_rows(&sk, &|e| r.ent(e)) {
+    let solved = !leaves_behind(sk);
+    let want = solved.then(|| freedoms(sk));
+    let rows = intrinsic_rows(sk, &|e| Some(e));
+    let (copy, r) = graft::rebuild(sk, &|_| true, &[]);
+    if intrinsic_rows(&copy, &|e| Some(e)) != intrinsic_rows(sk, &|e| r.ent(e)) {
         wrong.push(format!("{name}: rebuilt, its intrinsic rows differ"));
     }
     if let Some(want) = want {
@@ -301,8 +287,8 @@ fn keeps_every_freedom(name: &str) -> Vec<String> {
             wrong.push(format!("{name}: rebuilt, (dof, rank) {got:?} of {want:?}"));
         }
     }
-    if json_carries(&sk) {
-        match gcs_core::io::from_json(&gcs_core::io::to_json(&sk)) {
+    if json_carries(sk) {
+        match gcs_core::io::from_json(&gcs_core::io::to_json(sk)) {
             Err(e) => wrong.push(format!("{name}: its JSON reads back as {e}")),
             Ok(back) => {
                 if intrinsic_rows(&back, &|e| Some(e)) != rows {

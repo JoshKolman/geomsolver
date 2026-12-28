@@ -1008,3 +1008,148 @@ fn a_mirrored_loft_is_its_reflection() {
         assert!((v - vl).abs() <= 1e-6 * vl, "{what}: read back {v} against {vl}");
     }
 }
+
+/// A foot off every plane of its own, drawn once: `body` an L of a base and a post, in a component.
+const LEG: &str = "component Leg() {
+  in std.top {
+    a0 := fix((1mm, 2mm)) point
+    a1 := fix((7mm, 2mm)) point
+    a2 := fix((7mm, 3mm)) point
+    a3 := fix((2mm, 3mm)) point
+    a4 := fix((2mm, 6mm)) point
+    a5 := fix((1mm, 6mm)) point
+    a := face(a0, a1, a2, a3, a4, a5, -> close)
+    q0 := fix((1mm, 2mm)) point
+    q1 := fix((2mm, 2mm)) point
+    q2 := fix((2mm, 3mm)) point
+    q3 := fix((1mm, 3mm)) point
+    q := face(q0, q1, q2, q3, -> close)
+  }
+  body := solid(std.solids.Prism(a, from: -20mm, to: -18mm))
+  post := solid(std.solids.Prism(q, from: -20mm, to: -15mm))
+  post union body
+}
+";
+
+/// A block the leg `tool` is fed up through by `feed`, whose motion is `way`'s.
+fn fed(defs: &str, tool: &str, feed: &str) -> String {
+    format!("unit mm\nuse std\nuse std.solids (cut, union)\nuse std.motion (slides, screws)\n{LEG}{defs}\
+in std.top {{
+  w0 := fix((-20mm, -10mm)) point
+  w1 := fix((0mm, -10mm)) point
+  w2 := fix((0mm, 10mm)) point
+  w3 := fix((-20mm, 10mm)) point
+  wide := face(w0, w1, w2, w3, -> close)
+}}
+way := axis
+fix(dir == (0, 0, 1)) way
+fix(origin == (0, 0, 0)) way
+feed := frame
+{feed}
+block := solid(std.solids.Prism(wide, from: 0mm, to: 10mm))
+construction groove := solid({{ p | some t in (0deg, 360deg): p in {tool} at(under: feed) t }})
+groove cut block
+")
+}
+
+/// The volume of `block` as the export builds it, and the box of the vertices its groove leaves:
+/// those off the block's own corners.
+fn grooved(src: &str) -> (f64, [f64; 6]) {
+    let mut e = read(src);
+    e.sketch = crate::common::solved(&e);
+    let (x, _) = crate::common::built(&e, "block");
+    x.solid.check(1e-9 * x.solid.size()).unwrap();
+    let mut b = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
+    for v in x.solid.vertices() {
+        let corner = |x: f64, a: f64, b: f64| (x - a).abs() < 1e-9 || (x - b).abs() < 1e-9;
+        if corner(v.p[0], -20.0, 0.0) && corner(v.p[1], -10.0, 10.0) { continue }
+        for k in 0..3 {
+            b[k] = b[k].min(v.p[k]);
+            b[k + 3] = b[k + 3].max(v.p[k]);
+        }
+    }
+    (props::volume(&x.solid), b)
+}
+
+/// **A mirrored instance's solid cuts, swept, where its image is** (#1835): read as a tool by a
+/// sweep outside the instance it is the image, whichever way the mirror is written, fed along a line
+/// and along a screw, handed on as a solid of its own, and mirrored back.
+#[test]
+fn a_mirrored_tool_cuts_where_its_image_is() {
+    let by_name = "right := Leg()\ntool := right.body mirrored(side)\n";
+    let instance = "tool := Leg() mirrored(side)\n";
+    let same = |a: (f64, [f64; 6]), b: (f64, [f64; 6]), what: &str| {
+        assert!((a.0 - b.0).abs() < 1e-6, "{what}: {} against {}", a.0, b.0);
+        assert!(a.1.iter().zip(b.1).all(|(x, y)| (x - y).abs() < 1e-6), "{what}: {:?} against {:?}", a.1, b.1);
+    };
+    let slide = "feed slides(40mm) way";
+    let want = (3910.0, [-7.0, 2.0, 0.0, -1.0, 6.0, 10.0]);
+    same(grooved(&fed(by_name, "tool", slide)), want, "by name");
+    same(grooved(&fed(instance, "tool.body", slide)), want, "the instance's");
+    let given = format!("{instance}copy := solid(tool.body)\n");
+    same(grooved(&fed(&given, "copy", slide)), want, "a solid of it");
+    let screw = "feed screws(400mm) way";
+    same(grooved(&fed(instance, "tool.body", screw)), grooved(&fed(by_name, "tool", screw)), "a screw");
+}
+
+/// **What the page draws and what a file is measured against read the image too** (#1835).
+#[test]
+fn a_field_and_a_meter_read_a_mirrored_tool_where_its_image_is() {
+    use gcs_core::solid::{accuracy::{Meter, Options}, MaterialField};
+    let src = fed("tool := Leg() mirrored(side)\n", "tool.body", "feed slides(40mm) way");
+    let mut e = read(&src);
+    e.sketch = crate::common::solved(&e);
+    let field = MaterialField::read(&e.sketch, solid(&e, "block"), 1e-9).unwrap();
+    assert!(field.value([-5.0, 2.5, 5.0]) > 0.4, "the groove is cut where the image went");
+    assert!(field.value([-10.0, 0.0, 5.0]) < -1.0);
+    // the instance's own solid, whole: a point of its image is in it, of its preimage not
+    let meter = Meter::read(&e.sketch, solid(&e, "tool.body"), Options::in_units(1.0)).unwrap();
+    assert!(meter.field([-5.0, 2.5, -19.0]) < -0.4 && meter.field([5.0, 2.5, -19.0]) > 1.0);
+    let near = meter.nearest([-7.5, 2.5, -19.0]).unwrap();
+    assert!((near.distance.abs() - 0.5).abs() < 1e-9 && (near.foot[0] + 7.0).abs() < 1e-9
+        && (near.normal[0] + 1.0).abs() < 1e-9, "{near:?}");
+}
+
+/// **The page's build of a mirrored solid stands where the drawing's does** (#1835): the surface a
+/// host builds (`export::Builder`) and supplies is drawn where the solid is published — a mirrored
+/// instance's own, one a sweep cuts, and a block cut by a mirrored tool.  A body outside the
+/// instance that reads its swept solid is refused by name, in the page and the export alike.
+#[test]
+fn a_supplied_build_of_a_mirrored_solid_stands_where_its_image_is() {
+    use gcs_core::brep::export::{Builder, Display};
+    let swept = "unit mm\nuse std\nuse std.solids (cut)\ncomponent Cut() {\n  in std.top {
+    c := fix((8mm, 0mm)) point\n    k := radius(2mm) circle(center: c)
+    w0 := fix((1mm, 1mm)) point\n    w1 := fix((20mm, 1mm)) point
+    w2 := fix((20mm, 9mm)) point\n    w3 := fix((1mm, 9mm)) point
+    wide := face(w0, w1, w2, w3, -> close)\n  }
+  tool := solid(std.solids.Prism(face(k), from: -1mm, to: 11mm))
+  body := solid(std.solids.Prism(wide, from: 0mm, to: 10mm))
+  construction groove := solid({ p | some t in (0deg, 60deg): p in tool at(under: std.z) t })
+  groove cut body\n}\nm := Cut() mirrored(side)\n";
+    let still = format!("{}\nleft := Plate(w: 11mm, d: 6mm, h: 4mm) mirrored(side)\n", doc(PLATE, ""));
+    let tooled = fed("tool := Leg() mirrored(side)\n", "tool.body", "feed slides(40mm) way");
+    let paged = |src: &str, name: &str| {
+        let mut e = read(src);
+        e.sketch = crate::common::solved(&e);
+        let (sk, i) = (&e.sketch, solid(&e, name));
+        sk.supply_objects(true);
+        assert!(!sk.object_jobs().is_empty());
+        let mut b = Builder::new(sk, sk.job_of(i)).map_err(|r| r.message)?;
+        while !b.step().map_err(|r| r.message)? {}
+        sk.supply_object(sk.job_of(i), Display::read(&b.display().unwrap().bytes()).unwrap()).unwrap();
+        let b = sk.evaluated_solid(i, Policy::Mesh)?.world_bounds();
+        Ok::<_, String>([b.lo[0], b.hi[0]])
+    };
+    for (src, name, want) in [(still.as_str(), "left.body", [-11.0, -1.0]), (swept, "m.body", [-20.0, -1.0]),
+                              (&tooled, "block", [-20.0, 0.0])] {
+        let got = paged(src, name).unwrap();
+        assert!((0..2).all(|k| (got[k] - want[k]).abs() < 1e-9), "{name}: {got:?} for {want:?}");
+    }
+    let outside = format!("{swept}out := solid(m.body)\n");
+    let mut e = read(&outside);
+    e.sketch = crate::common::solved(&e);
+    let (r, _) = crate::common::saying(|say| gcs_core::brep::export::exact(&e.sketch, solid(&e, "out"), None, None, say));
+    for why in [paged(&outside, "out").unwrap_err(), r.err().unwrap().message] {
+        assert!(why.contains("`m.body` is a mirrored instance's solid with a sweep in it"), "{why}");
+    }
+}

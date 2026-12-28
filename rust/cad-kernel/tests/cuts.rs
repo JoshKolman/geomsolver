@@ -223,3 +223,35 @@ fn a_slide_ending_at_the_floor_has_a_single_touch() {
     let p = sheets[t.sheet.0].faces()[t.sheet.1].surface.point(t.uv[0]);
     assert!(cad_kernel::util::space::distance(p,[0.,0.,2.]) < ctx.tol);
 }
+
+/// **A cut lands on the rim it runs into, wherever it came from** (`landed`): a unit cube turned
+/// about the upright through `(0.4, c)` as it sinks. A side posed at an end is cut by the edges at its
+/// own top or foot, and each cut leaves its rim where the point's rate lies in the side, straight
+/// above or below the axis: `(0 or 1, c)` or `(0.4, 0 or 1)` in the cube's own frame.
+#[test]
+fn a_cut_lands_where_its_rims_rate_lies_in_the_face() {
+    use cad_kernel::swept::cuts::End;
+    let tool = cad_kernel::build::block([0.;3],[1.;3]).unwrap();
+    let (roll,tol) = ([0.,1.],1e-8);
+    for (c,ratio,advance) in [(0.15,1.,-1.),(0.748,-1.,-1.),(0.811,1.,-3.5)] {
+        let path = Trajectory::Twist(Screw {origin:[0.4,c,0.],axis:[0.,0.,1.],ratio,advance});
+        let solid = Solid::new(&tool,0.02,1.).unwrap();
+        let swept = Swept::new(&solid,&path,roll);
+        let read = Smooth::read(&tool,tol).unwrap();
+        let posed = roll.map(|s| { let q = path.pose(s).unwrap(); tool.moved(&cad_kernel::geom::Rigid {r:q.r,t:q.p}) });
+        let ctx = Tracing::new(&read,&swept,roll,&posed,tol,&|end,face| Some(Partner::Pose {end,face}));
+        let cs = cuts(&ctx,1e-7,1,64,&|_,_| false).unwrap();
+        let mut landed = 0;
+        for c1 in &cs {
+            for (end,i) in [(c1.ends[0],0),(c1.ends[1],c1.pts.len()-1)] {
+                if end != End::Fold { continue }
+                let [x,y,z] = path.pose(roll[c1.sheet.0]).unwrap().inverse().point(c1.pts[i]);
+                let corner = |v: f64| v.abs().min((v-1.).abs());
+                let off = (y-c).abs().max(corner(x)).min((x-0.4).abs().max(corner(y))).max(corner(z));
+                assert!(off <= tol,"{:?} by {:?} landed {off:e} off, at {:?}",c1.sheet,c1.partner,[x,y,z]);
+                landed += 1;
+            }
+        }
+        assert!(landed >= 4,"{landed} landed");
+    }
+}

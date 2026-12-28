@@ -160,7 +160,8 @@ run, and its family walls' areas measured each time cost a Benchy minutes), and 
 it is changed in place (an editor taken of it, its faces renamed, its tolerances measured).  So two
 Booleans, on two threads or one after the other in either order, are the same bits, sharing nothing.
 Only `util`, the numerical ground, holds a `static` or a thread-local: the context, the meter, the
-warm starts and the parallel map's marks of its own workers.
+warm starts, the balls an offset's feet are proved in (`warm::balls`) and the parallel map's marks of
+its own workers.
 
 ## Every elementary function is the crate's own, never the platform's
 
