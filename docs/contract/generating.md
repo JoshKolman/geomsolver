@@ -1933,10 +1933,9 @@ on the branch the traced points lie on (`cuts::Branch`), not by a pull. With it 
 **A cut lands on its rim by the step of least squares** (`cuts::landed`, `cuts::least_step`, #699). The
 instant held at the end and the posed face's normal held square to the rate are two rows beside the
 meeting's own, one more than the unknowns, and `Jᵀ (J Jᵀ)⁻¹ r` is no step of such a system: `J Jᵀ` is
-singular, and the step its rounding's. The tapered thread turned from 2 to 6 had one landing in 35 thrown
-6.5 off onto another branch, by which last digit its start came with, and the cut laid out to it.
-(`cuts::a_cut_lands_where_its_rims_rate_lies_in_the_face`, and in the slow tier
-`swept_folds::thread::the_strip_road_closes_from_2_to_6`)
+singular, and the step its rounding's. With its start moved in the last digit, one of 35 landings of the
+tapered thread turned from 2 to 6 went 6.5 aside onto another branch, and the cut was laid out to it.
+(`cuts::a_cut_lands_where_its_rims_rate_lies_in_the_face`)
 
 **A step of a trace that no solve settles is taken again, shorter** (`cuts::traced`, #1121). Where a
 step leaves its witness, the way on is the junction between the step's two ends: one behind the

@@ -28,6 +28,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   a third of the points off such a surface were given another, by up to four
   fifths of its size. Such a point takes longer to read, up to some
   milliseconds; one on the surface takes what it did.
+- A sweep's cut that runs into the edge of a face posed at an end of the motion
+  ends where it leaves that edge. It could end beside there, or on another
+  branch of the meeting by the last digit of where it came from, and the sweep
+  was then refused.
 - Two spline edges crossing on a face away from the origin always cross. The
   crossing was left out now and then, by the last digit of its coordinates,
   and a Boolean of two rounds meeting on one wall was refused.
