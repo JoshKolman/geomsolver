@@ -100,6 +100,14 @@ pub fn deleted(solid: &Brep,faces: &[usize],tol: f64) -> Result<Brep,KernelError
         let [a,b] = complex.sides(f)?;
         if keep[a] != keep[b] { left.extend(o.iter().filter(|o| o.operand == 0).map(|o| o.face)); }
     }
+    // (a face laid in pieces, each its own beside the next — the flat a round's piece brought, on the
+    // cap it was joined to — is one, there while any piece of it is)
+    loop {
+        let more: Vec<usize> = uses.iter().flat_map(|u| u.iter().map(|x| x.face.index()).filter(|f| !gone.contains(f) && !left.contains(f))
+            .filter(|&f| u.iter().map(|y| y.face.index()).any(|g| left.contains(&g) && one_surface(solid,f,g,tol)))).collect();
+        if more.is_empty() { break }
+        left.extend(more);
+    }
     if let Some(f) = (0..solid.faces().len()).find(|f| !gone.contains(f) && !left.contains(f)) {
         return Err(KernelError::failed(format!("deleting {} takes {} with it, which was not to be deleted",
             gone.iter().map(|&g| named(&solid.faces()[g])).collect::<Vec<_>>().join(", "),named(&solid.faces()[f]))))

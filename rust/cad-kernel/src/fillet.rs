@@ -430,15 +430,18 @@ fn analytic(s: &Surface) -> bool {
 /// meeting with no search for it, where a march along a tangency so exact finds the two nearly
 /// touching all along and refuses it as ill-conditioned. Given where the face's surface is
 /// analytic, the contact lying on it all along the run carried on past its ends, and on a sheet
-/// where the contact lies on it all along as well (`lies_on`): one the run carries on past the
-/// sheet's domain leaves it there, and is read as any meeting is. A well's transom, splines and
+/// the stretches of it that lie on it (`on_sheet`): one the run carries on past the sheet's edge
+/// leaves it there, where the sheet ends too, and the rest is still all their meeting. A well's transom, splines and
 /// lines swept straight, against the round of its side was searched for places the two touch at
 /// steps of a hundredth of a millimetre, minutes on end, or not, by the last digits of its walls.
 fn canal_given(piece: &Brep,net: &Net,contacts: &[BSpline;2],surfaces: &[Surface;2],tol: f64) -> Vec<super::topo::Given> {
     let Some(canal) = piece.faces().iter().map(|f| &f.surface)
         .find(|s| matches!(s,Surface::BSpline(_,n) if **n == *net)) else { return Vec::new() };
-    (0..2).filter(|&k| analytic(&surfaces[k]) || lies_on(&contacts[k],&surfaces[k],tol)).map(|k| super::topo::Given {surfaces:[canal.clone(),surfaces[k].clone()],
-        curves:vec![Curve::BSpline(Arc::new(contacts[k].clone()))],touches:Vec::new()}).collect()
+    (0..2).filter_map(|k| {
+        let on = if analytic(&surfaces[k]) { vec![contacts[k].clone()] } else { on_sheet(&contacts[k],&surfaces[k],tol)? };
+        Some(super::topo::Given {surfaces:[canal.clone(),surfaces[k].clone()],
+            curves:on.into_iter().map(|c| Curve::BSpline(Arc::new(c))).collect(),touches:Vec::new()})
+    }).collect()
 }
 
 /// Whether the curve `c` lies on the surface `s` within `tol`, read at its knots and three times
@@ -448,6 +451,47 @@ fn lies_on(c: &BSpline,s: &Surface,tol: f64) -> bool {
     knots.dedup();
     knots.windows(2).flat_map(|w| [0.,0.25,0.5,0.75,1.].map(|f| w[0]+(w[1]-w[0])*f))
         .all(|t| { let p = c.point(t); distance(s.point(s.inverse(p)),p) <= tol })
+}
+
+/// **The stretches of `c` that lie on the sheet `s`**, where it leaves it past an edge alone: `c` whole
+/// where all of it does (`lies_on`), else cut where its foot reaches the edge, by bisection. None where
+/// it leaves the sheet anywhere else, or is nowhere on it.
+fn on_sheet(c: &BSpline,s: &Surface,tol: f64) -> Option<Vec<BSpline>> {
+    if lies_on(c,s,tol) { return Some(vec![c.clone()]) }
+    let Surface::BSpline(_,n) = s else { return None };
+    let domain = n.domain();
+    // on it, and within its edges (a foot past one is held at it)
+    let read = |t: f64| {
+        let p = c.point(t);
+        let uv = s.inverse(p);
+        let within = (0..2).all(|k| { let [a,z] = domain[k]; uv[k] > a && uv[k] < z });
+        (distance(s.point(uv),p) <= tol,within)
+    };
+    let mut ts = c.knots.clone();
+    ts.dedup();
+    let mut at: Vec<f64> = ts.windows(2).flat_map(|w| [0.,0.25,0.5,0.75].map(|f| w[0]+(w[1]-w[0])*f)).collect();
+    at.extend(ts.last());
+    let reads: Vec<(bool,bool)> = at.iter().map(|&t| read(t)).collect();
+    if reads.iter().any(|&(lies,within)| !lies && within) { return None }
+    let inside: Vec<bool> = reads.iter().map(|&(lies,within)| lies && within).collect();
+    let edge = |mut a: f64,mut z: f64| {
+        for _ in 0..60 {
+            let m = 0.5*(a+z);
+            if read(m) == (true,true) { a = m } else { z = m }
+        }
+        a
+    };
+    let mut out = Vec::new();
+    let mut from = inside[0].then_some(at[0]);
+    for i in 1..at.len() {
+        match (inside[i-1],inside[i]) {
+            (false,true) => from = Some(edge(at[i],at[i-1])),
+            (true,false) => out.extend(from.take().map(|a| c.segment([a,edge(at[i-1],at[i])]))),
+            _ => {}
+        }
+    }
+    out.extend(from.map(|a| c.segment([a,*at.last().unwrap()])));
+    (!out.is_empty()).then_some(out)
 }
 
 /// What part of its tolerance a canal is fitted within (`canal_fitted`), as springrep fits its
@@ -1222,7 +1266,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // whether a closed loop winds round a strip (a branch pipe's crotch round the branch; round
     // both where a bore down a cone's tip holds its axis): the second is split where it is
     // seamed, below
-    let winding = [0,1].map(|k| ends.is_empty() && winds(&strips[k],&loop_pts));
+    let mut winding = [0,1].map(|k| ends.is_empty() && winds(&strips[k],&loop_pts));
     // a side of faces cut from one sheet (`ring`): the edges between them the run reaches, each
     // with where along the sheet's `u` it stands, and the sheet's period round
     let joints: [Vec<(usize,f64)>;2] = [0,1].map(|k| {
@@ -1235,6 +1279,8 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
             .map(|e| { let ed = &b.edges()[e]; (e,surfaces[k].inverse(ed.point(0.5*(ed.t[0]+ed.t[1]),b.vertices()))[0]) })
             .collect()
     });
+    // (a sheet of several faces that closes round is cut at the edges between them, by no seam)
+    for k in 0..2 { winding[k] &= joints[k].is_empty() || surfaces[k].periods()[0].is_some() }
     // (the sheet's `u` round, whole: a ring's side is a sheet)
     let round_of = |k: usize| match &surfaces[k] { Surface::BSpline(_,net) => { let [a,z] = net.domain()[0]; z-a } _ => TAU };
     if (0..2).any(|k| !joints[k].is_empty() && (winding[0] || winding[1] || !ends.is_empty())) {
@@ -1249,7 +1295,6 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
         // through a vertex of the loop, so the strip's seam runs between vertices both already have
         // — or where its contact with a side of faces of one sheet crosses an edge between them
         let mut t0 = spine.inverse(seed);
-        let vertex = b.vertices()[b.edges()[chain[0]].v[0].index()].p;
         let contact = |k: usize,t: f64| { let c = spine.point(t); add(c,scale(toward(k,c),r)) };
         if let Some(k) = (0..2).find(|&k| !joints[k].is_empty()) {
             let s = &surfaces[k];
@@ -1257,9 +1302,9 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
                 .ok_or_else(|| KernelError::failed(format!("the fillet of {}: its contact never crosses an edge of its side's sheet",names())))?;
         } else if let Some(k) = (0..2).find(|&k| winding[k]) {
             let s = &strips[k];
-            let target = s.inverse(vertex)[0];
+            let target = s.inverse(seam_vertex(b,&chain,s))[0];
             let contact = |t: f64| contact(k,t);
-            t0 = crossing(&|t| s.inverse(contact(t))[0],target,s.periods()[0].unwrap_or(TAU),t0,period)
+            t0 = crossing(&|t| s.inverse(contact(t))[0],target,periods_of(s)[0].unwrap_or(TAU),t0,period)
                 .ok_or_else(|| KernelError::failed(format!("the fillet of {}: its contact never crosses the strip's seam",names())))?;
         }
         (t0,period)
@@ -1458,9 +1503,8 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // iso line through the loop's first vertex (the first's starts there already)
     let split = if winding[0] && winding[1] {
         let s = &strips[1];
-        let vertex = b.vertices()[b.edges()[chain[0]].v[0].index()].p;
         let contact = |u: f64| canal(u,1.);
-        Some(crossing(&|u| s.inverse(contact(u))[0],s.inverse(vertex)[0],s.periods()[0].unwrap_or(TAU),0.,1.)
+        Some(crossing(&|u| s.inverse(contact(u))[0],s.inverse(seam_vertex(b,&chain,s))[0],periods_of(s)[0].unwrap_or(TAU),0.,1.)
             .ok_or_else(|| KernelError::failed(format!("the fillet of {}: its second contact never crosses its strip's seam",names())))?)
             // (none where it crosses there at the canal's start already)
             .filter(|&u| u > 1e-9 && u < 1.-1e-9)
@@ -1544,17 +1588,34 @@ fn knot_crossings(on: &Surface,contact: &dyn Fn(f64) -> V) -> Vec<f64> {
 /// its edge (a point past the sheet).
 const AT_EDGE: f64 = 1e-9;
 
+/// Whether `p` stands past an edge of a sheet, on the sheet as its tangents there carry it on: its foot
+/// held at the edge, and `p` off it outward by more than rounding (a wall square to the face it meets
+/// holds its foot at the edge too, and `p` over it). Never past where a sheet closes on itself, or on
+/// any other surface.
+fn past_edge(s: &Surface,p: V) -> bool {
+    let Surface::BSpline(_,n) = s else { return false };
+    let uv = s.inverse(p);
+    let (x,su,sv) = n.d1(uv[0],uv[1]);
+    let off = sub(p,x);
+    (0..2).filter(|&k| k == 1 || periods_of(s)[0].is_none()).any(|k| {
+        let [lo,hi] = n.domain()[k];
+        let out = if uv[k] <= lo+AT_EDGE*(hi-lo) { -1. } else if uv[k] >= hi-AT_EDGE*(hi-lo) { 1. } else { return false };
+        out*dot(off,unit([su,sv][k])) > 1e-6*norm(off)
+    })
+}
+
 /// **A sheet run on along its tangents as far as the points `pts` reach past its edges**
-/// (`Net::run_on`): each edge a point's foot on the sheet falls on, run on by the point's distance
+/// (`Net::run_past`): each edge a point's foot on the sheet falls on, run on by the point's distance
 /// from there at the sheet's rate across it, and a twentieth of the domain more. None for any
-/// other surface, a rational sheet, and one every point's foot lies inside of. A `smooth` one is
+/// other surface, and one every point's foot lies inside of. A `smooth` one is
 /// carried on by its own polynomials (`Net::lengthened`) as far as its last span there is long, before
 /// they turn away, and along its tangents from there: its curvature jumps along no line at the old
 /// edge, as a flat's fit wants (`flat_on_sheet`).
 pub(super) fn run_on_past(s: &Surface,pts: &[V],smooth: bool) -> Option<Surface> {
     let Surface::BSpline(f,n) = s else { return None };
     let mut net: Option<Net> = None;
-    for k in 0..2 {
+    // (a sheet closing on itself has no edge where it does)
+    for k in usize::from(periods_of(s)[0].is_some())..2 {
         let [lo,hi] = n.domain()[k];
         let (mut by,margin) = ([0.;2],0.05*(hi-lo));
         for &p in pts {
@@ -1572,9 +1633,9 @@ pub(super) fn run_on_past(s: &Surface,pts: &[V],smooth: bool) -> Option<Surface>
             let first = if smooth { span.map_or(0.,|x| x.min(by)) } else { 0. };
             let carried = if first > 0. { now.lengthened(k,high,first) } else { None };
             net = Some(match carried {
-                Some(net) if first < by => net.run_on(k,high,by-first)?,
+                Some(net) if first < by => net.run_past(k,high,by-first)?,
                 Some(net) => net,
-                None => now.run_on(k,high,by)?,
+                None => now.run_past(k,high,by)?,
             });
         }
     }
@@ -3083,7 +3144,19 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
             let past = scale(way,if dot(way,sub(e,seed)) < 0. { -far } else { far });
             for (pts,q) in reached.iter_mut().zip(legs_at(e,way)) { pts.extend([add(e,past),add(q,past)]); }
         }
-        let on = [0,1].map(|k| run_on_past(&surfaces[k],&reached[k],true));
+        // (and across the run, where the other face's leg stands past the sheet's edge — a wall leaning
+        // in at its rim: read from the edge there, the sheet's distance is its tangent plane's at a foot
+        // held at the edge, a ridge along the flat no fit follows; carried on smooth, or its curvature
+        // jumps at the old edge, a line the flat's fit halves its stretches along without end)
+        let across = [0,1].map(|k| {
+            let over = |t: f64| { let (e,way) = way_at(t); let q = legs_at(e,way)[1-k]; past_edge(&surfaces[k],q).then_some(q) };
+            if !matches!(surfaces[k],Surface::BSpline(..)) { return surfaces[k].clone() }
+            let pts: Vec<V> = chain.iter().flat_map(|&e| { let ed = &b.edges()[e];
+                (0..=16).map(move |i| ed.point(ed.t[0]+(ed.t[1]-ed.t[0])*i as f64/16.,b.vertices())) })
+                .filter_map(|p| over(edge.inverse(p))).collect();
+            run_on_past(&surfaces[k],&pts,true).unwrap_or_else(|| surfaces[k].clone())
+        });
+        let on = [0,1].map(|k| run_on_past(&across[k],&reached[k],true).or_else(|| (across[k] != surfaces[k]).then(|| across[k].clone())));
         if on.iter().any(Option::is_some) {
             let [s0,s1] = on;
             let sheets = [s0.unwrap_or_else(|| surfaces[0].clone()),s1.unwrap_or_else(|| surfaces[1].clone())];
@@ -3098,12 +3171,11 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
         // the flat starts where its leg on a winding strip crosses the strip's iso line through a
         // vertex of the loop, so the strip's seam runs between vertices both already have
         let mut t0 = edge.inverse(seed);
-        let vertex = b.vertices()[b.edges()[chain[0]].v[0].index()].p;
         if let Some(k) = (0..2).find(|&k| winding[k]) {
             let s = &strips[k];
-            let target = s.inverse(vertex)[0];
+            let target = s.inverse(seam_vertex(b,&chain,s))[0];
             let contact = |t: f64| { let (e,d) = way_at(t); legs_at(e,d)[k] };
-            t0 = crossing(&|t| s.inverse(contact(t))[0],target,s.periods()[0].unwrap_or(TAU),t0,period)
+            t0 = crossing(&|t| s.inverse(contact(t))[0],target,periods_of(s)[0].unwrap_or(TAU),t0,period)
                 .ok_or_else(|| KernelError::failed(format!("the flat of {names}: its leg never crosses the strip's seam")))?;
         }
         (t0,period)
@@ -3224,8 +3296,7 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
         // winding round both strips: the second's leg split where it is seamed, as `roll`'s contact
         let split = if winding[0] && winding[1] {
             let s = &strips[1];
-            let vertex = b.vertices()[b.edges()[chain[0]].v[0].index()].p;
-            Some(crossing(&|u| s.inverse(flat(u,1.))[0],s.inverse(vertex)[0],s.periods()[0].unwrap_or(TAU),0.,1.)
+            Some(crossing(&|u| s.inverse(flat(u,1.))[0],s.inverse(seam_vertex(b,&chain,s))[0],periods_of(s)[0].unwrap_or(TAU),0.,1.)
                 .ok_or_else(|| KernelError::failed(format!("the flat of {names}: its second leg never crosses its strip's seam")))?)
                 .filter(|&u| u > 1e-9 && u < 1.-1e-9)
         } else { None };
@@ -4326,7 +4397,7 @@ fn build_ring(b: &Brep,chain: &[usize],net: &Net,surfaces: &[Surface;2],face_rev
 fn strip(out: &mut Editor,walk: &[usize],edge_of: &[usize],s: &Surface,reversed: bool,name: &str) -> Result<(),KernelError> {
     let mut loops = if walk.is_empty() { vec![closed_loop(out.as_brep(),edge_of,s)?] }
         else { vec![closed_loop(out.as_brep(),walk,s)?,closed_loop(out.as_brep(),edge_of,s)?] };
-    let periods = s.periods();
+    let periods = periods_of(s);
     let winds = |l: &Loop| periods[0].is_some_and(|p| (l.turn[0]/p).round().abs() >= 1.);
     let face_loops = if loops.iter().all(|l| !winds(l)) {
         // a hole and its rim: the one enclosing the other runs round it the face's way
@@ -4367,7 +4438,7 @@ fn closed_loop(b: &Brep,es: &[usize],s: &Surface) -> Result<Loop,KernelError> {
         at = if rev { b.edges()[e].v[0] } else { b.edges()[e].v[1] };
         walk.push((e,rev));
     }
-    let periods = s.periods();
+    let periods = periods_of(s);
     let mut prev: Option<Uv> = None;
     let mut start: Option<Uv> = None;
     let mut pts: Vec<Uv> = Vec::new();
@@ -4379,7 +4450,7 @@ fn closed_loop(b: &Brep,es: &[usize],s: &Surface) -> Result<Loop,KernelError> {
         let n = 64;
         let uv_at = |t: f64,hint: Option<Uv>| -> Uv {
             let q = c.point(t);
-            match hint { Some(h) => unwrap(s.inverse_near(q,h),h,periods),None => s.inverse(q) }
+            match hint { Some(h) => unwrap(s.inverse_near(q,within(s,h)),h,periods),None => s.inverse(q) }
         };
         let ts: Vec<f64> = (0..=n).map(|k| ed.t[0]+(ed.t[1]-ed.t[0])*k as f64/n as f64).collect();
         let order: Vec<f64> = if rev { ts.iter().rev().copied().collect() } else { ts };
@@ -4393,6 +4464,21 @@ fn closed_loop(b: &Brep,es: &[usize],s: &Surface) -> Result<Loop,KernelError> {
         pts.extend(run);
     }
     let turn = { let s0 = start.unwrap(); let e = prev.unwrap(); [e[0]-s0[0],e[1]-s0[1]] };
+    // (a walk round a sheet closing on itself, moved by whole turns into its domain, which it is read
+    // nowhere past: its least `u` in the domain's one turn, not the nearest to its start)
+    if let (Surface::BSpline(_,net),Some(p)) = (s,periods[0]) {
+        let low = pts.iter().map(|q| q[0]).fold(f64::INFINITY,f64::min);
+        let ([lo,hi],off) = (net.domain()[0],1e-6*p);
+        let d = -((low-lo+off)/p).floor()*p;
+        if d != 0. {
+            for q in &mut pts { q[0] += d }
+            for c in &mut coedges { if let Pcurve::Inverse {a,b} = &mut c.pcurve { a[0] += d; b[0] += d; } }
+        }
+        if turn[0].abs() < 0.5*p && pts.iter().any(|q| q[0] < lo-off || q[0] > hi+off) {
+            return Err(KernelError::failed("the round runs over the line where a face closing on itself is joined to itself, and is cut \
+                there on no line of its own: only one going round the face, from a vertex on that line, is built yet"))
+        }
+    }
     let n = pts.len();
     let area = (0..n).map(|i| { let (p,q) = (pts[i],pts[(i+1)%n]); p[0]*q[1]-q[0]*p[1] }).sum::<f64>()/2.;
     Ok(Loop {coedges,turn,area,pts})
@@ -4408,7 +4494,7 @@ fn turned(l: Vec<Coedge>,reversed: bool) -> Vec<Coedge> { if reversed { reverse_
 /// the first such pair along them.
 fn seamed(out: &mut Editor,loops: Vec<Loop>,s: &Surface,reversed: bool) -> Result<Vec<Coedge>,KernelError> {
     let [contact,edges]: [Loop;2] = loops.try_into().map_err(|_| KernelError::failed("a strip has two loops"))?;
-    let period = s.periods()[0].ok_or_else(|| KernelError::failed("a winding strip is on a periodic surface"))?;
+    let period = periods_of(s)[0].ok_or_else(|| KernelError::failed("a winding strip is on a periodic surface"))?;
     let start_of = |c: &Coedge| -> (Uv,VertexId) {
         let (e,v) = (&out.edges()[c.edge.index()],out.as_brep().ends(c)[0]);
         let t = if c.reversed { e.t[1] } else { e.t[0] };
@@ -4416,6 +4502,7 @@ fn seamed(out: &mut Editor,loops: Vec<Loop>,s: &Surface,reversed: bool) -> Resul
     };
     let shift = |c: Coedge,d: Uv| match c.pcurve {
         Pcurve::Inverse {a,b} => Coedge {pcurve:Pcurve::Inverse {a:[a[0]+d[0],a[1]+d[1]],b:[b[0]+d[0],b[1]+d[1]]},..c},
+        Pcurve::Line {a,b} => Coedge {pcurve:Pcurve::Line {a:[a[0]+d[0],a[1]+d[1]],b:[b[0]+d[0],b[1]+d[1]]},..c},
         _ => c,
     };
     // (a loop walked from its `i`th use, those before it moved to its end a turn on)
@@ -4438,8 +4525,14 @@ fn seamed(out: &mut Editor,loops: Vec<Loop>,s: &Surface,reversed: bool) -> Resul
     // the seam, along the iso line from the loop's vertex to the contact's
     let (p,q) = (out.vertices()[v_low.index()].p,out.vertices()[v_high.index()].p);
     let curve = iso(s,low[0],p,q)?;
+    // (a sheet's line runs the sheet's own way, up or down from the loop to the contact)
     let t = [curve.inverse(p),curve.inverse(q)];
-    let seam = out.edge(EdgeCurve::Curve(curve),t,[v_low,v_high]);
+    let down = t[0] > t[1];
+    let seam = if down { out.edge(EdgeCurve::Curve(curve),[t[1],t[0]],[v_high,v_low]) } else { out.edge(EdgeCurve::Curve(curve),t,[v_low,v_high]) };
+    let along = |u: f64,back: bool| {
+        let (a,b) = if down { ([u,high[1]],[u,low[1]]) } else { ([u,low[1]],[u,high[1]]) };
+        Coedge {edge:seam,reversed:back != down,pcurve:Pcurve::Line {a,b}}
+    };
     // the contact runs the other way round to the loop, from the far end of the seam
     let w = (edges.turn[0]/period).round();
     let contact = if (contact.turn[0]/period).round() == w { reverse_loop(contact.coedges) } else { contact.coedges };
@@ -4454,19 +4547,31 @@ fn seamed(out: &mut Editor,loops: Vec<Loop>,s: &Surface,reversed: bool) -> Resul
         contact.into_iter().map(|c| shift(c,[du,0.])).collect()
     };
     let mut l = edges.coedges;
-    l.push(Coedge {edge:seam,reversed:false,pcurve:Pcurve::Line {a:[u_end,low[1]],b:[u_end,high[1]]}});
+    l.push(along(u_end,false));
     l.extend(contact);
-    l.push(Coedge {edge:seam,reversed:true,pcurve:Pcurve::Line {a:[low[0],low[1]],b:[low[0],high[1]]}});
+    l.push(along(low[0],true));
     // counter-clockwise for the face's side: the loop runs `w` turns at `low`, back at `high`
     let ccw = w*(high[1]-low[1]) > 0.;
+    // (a sheet closing on itself is read within its domain alone, which one turn from its seam fills)
+    if let Surface::BSpline(_,n) = s {
+        let d = ((n.domain()[0][0]-low[0].min(u_end))/period).round()*period;
+        l = l.into_iter().map(|c| shift(c,[d,0.])).collect();
+    }
     Ok(if ccw == !reversed { l } else { reverse_loop(l) })
 }
 
 /// The iso line of `s` at first parameter `u` from `p` to `q` (both on it): the line of a surface
 /// straight along `v` (`Surface::ruled`: a generator of a cylinder, a cone or a swept curve, the
-/// ruling of a blend carried along a line, a draft's), a meridian circle of a sphere or a torus.
+/// ruling of a blend carried along a line, a draft's), a meridian circle of a sphere or a torus, and
+/// the line a sheet closing on itself is joined to itself along.
 fn iso(s: &Surface,u: f64,p: V,q: V) -> Result<Curve,KernelError> {
     if s.ruled() { return Ok(Curve::Line {p,d:unit(sub(q,p))}) }
+    if let (Surface::BSpline(_,n),[Some(_),_]) = (s,periods_of(s)) {
+        let [a,z] = n.domain()[0];
+        if (u-a).abs().min((u-z).abs()) <= 1e-6*(z-a) { return Ok(Curve::BSpline(Arc::new(n.row(0)))) }
+        return Err(KernelError::failed("a loop round a sheet that closes on itself, off the line it is joined to itself along, is not \
+            rounded yet"))
+    }
     match *s {
         Surface::Sphere(f,r) | Surface::Torus(f,_,r) => {
             let (su,cu) = u.dsin_cos();
@@ -4504,8 +4609,8 @@ fn reframed(s: &Surface,pts: &[V]) -> Surface {
 
 /// A sheet carried on past its domain by its own polynomials (`Net::extended`, the same surface
 /// over its domain) as far as its continuation's feet of `pts` reach, and a twentieth of its
-/// domain more; any other surface as it is, and a sheet reaching no farther than its domain, or
-/// rational, which is not carried on.
+/// domain more, a rational one along its tangents (`run_on_past`); any other surface as it is, and a
+/// sheet reaching no farther than its domain.
 fn carried_on(s: &Surface,pts: &[V]) -> Surface {
     // (a spline swept along a line run on along its tangents, as the extrusion reads it past its
     // ends, `BSpline::run_on`: as far as the farthest point reached stands off the curve's ends)
@@ -4519,6 +4624,7 @@ fn carried_on(s: &Surface,pts: &[V]) -> Surface {
         return Surface::Extrusion(*f,Arc::new(Curve::BSpline(Arc::new(b.run_on(1.05*reach)))))
     }
     let Surface::BSpline(f,n) = s else { return s.clone() };
+    if n.weights.is_some() { return run_on_past(s,pts,false).unwrap_or_else(|| s.clone()) }
     let uvs: Vec<[f64;2]> = pts.iter().map(|&p| s.continued_inverse(p)).collect();
     let mut net: Option<Net> = None;
     for k in 0..2 {
@@ -4533,13 +4639,46 @@ fn carried_on(s: &Surface,pts: &[V]) -> Surface {
     net.map_or_else(|| s.clone(),|net| Surface::BSpline(*f,Arc::new(net)))
 }
 
+/// `s`'s periods (`Surface::periods`) as a round's strip reads them: a B-spline sheet closing on itself
+/// along `u` (`Net::closes_u`, a loft of a whole circle) goes round its domain's width, read past
+/// neither end of it.
+fn periods_of(s: &Surface) -> [Option<f64>;2] {
+    match s {
+        Surface::BSpline(_,n) if n.closes_u() => { let [a,z] = n.domain()[0]; [Some(z-a),None] }
+        _ => s.periods(),
+    }
+}
+
+/// `uv` moved by whole turns into the domain of a sheet closing on itself; any other surface's as it is.
+fn within(s: &Surface,uv: Uv) -> Uv {
+    match (s,periods_of(s)[0]) {
+        (Surface::BSpline(_,n),Some(p)) => { let a = n.domain()[0][0]; [a+(uv[0]-a).rem_euclid(p),uv[1]] }
+        _ => uv,
+    }
+}
+
+/// The vertex of the closed run `chain` a strip on `s` is seamed through: the first, or on a sheet
+/// closing on itself the nearest to where it is joined to itself, the one line such a sheet is cut
+/// along.
+fn seam_vertex(b: &Brep,chain: &[usize],s: &Surface) -> V {
+    let mut at = chain.iter().map(|&e| b.vertices()[b.edges()[e].v[0].index()].p).chain(chain.iter().map(|&e| b.vertices()[b.edges()[e].v[1].index()].p));
+    match (s,periods_of(s)[0]) {
+        (Surface::BSpline(_,n),Some(p)) => {
+            let off = |q: V| { let x = (s.inverse(q)[0]-n.domain()[0][0]).rem_euclid(p); x.min(p-x) };
+            at.min_by(|&x,&y| off(x).total_cmp(&off(y)))
+        }
+        _ => at.next(),
+    }.expect("a run has an edge")
+}
+
 /// Whether a closed loop through `pts` (in order) winds round `s`'s first period.
 fn winds(s: &Surface,pts: &[V]) -> bool {
-    let Some(period) = s.periods()[0] else { return false };
+    let periods = periods_of(s);
+    let Some(period) = periods[0] else { return false };
     let mut prev = s.inverse(pts[0]);
     let start = prev;
     for &p in pts[1..].iter().chain(std::iter::once(&pts[0])) {
-        prev = unwrap(s.inverse_near(p,prev),prev,s.periods());
+        prev = unwrap(s.inverse_near(p,within(s,prev)),prev,periods);
     }
     ((prev[0]-start[0])/period).round().abs() >= 1.
 }

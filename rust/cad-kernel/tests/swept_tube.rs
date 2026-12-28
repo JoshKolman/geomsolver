@@ -177,7 +177,7 @@ fn the_charts_sides_are_bounded_over_cells() {
         for i in 0..nu { for j in 0..nv {
             let at = |k: usize,f: f64| r[k][0]+(r[k][1]-r[k][0])*f;
             let c = [[at(0,i as f64/nu as f64),at(0,(i+1) as f64/nu as f64)],[at(1,j as f64/nv as f64),at(1,(j+1) as f64/nv as f64)]];
-            let bound = match chart { Chart::Sheet(side) => tube.jacobian_bound(side,c),Chart::End(k) => tube.contact_bound(k,c),Chart::Collar | Chart::Band(..) => None };
+            let bound = match chart { Chart::Sheet(side) => tube.jacobian_bound(side,c),Chart::End(k) => tube.contact_bound(k,c),Chart::Collar(_) | Chart::Band(..) => None };
             let Some(bound) = bound else { continue };
             proved += 1;
             let [lo,hi] = bound.value.bounds().unwrap();
@@ -573,7 +573,7 @@ fn no_depth_decision_reads_the_stand_in() {
         let (tool,path,roll,tol) = crate::common::bench::crossed(observer);
         let ring = Ring::read(&tool).unwrap();
         let tube = Tube::pinched(&ring,&path,roll,tol,0.25*ring.thickness).unwrap();
-        let pinch = tube.pinch.as_ref().expect("a pinch");
+        let pinch = &tube.pinches[0];
         let (mut deep,mut rimmed) = (0,0);
         for i in 0..48 {
             let psi = TAU*i as f64/48.;
@@ -599,7 +599,7 @@ fn no_depth_decision_reads_the_stand_in() {
 }
 
 /// **The collar charts the pinch of each crossed member** (#880 T1f, `Tube::pinched`,
-/// `Chart::Collar`): where an instant touches a meridian whole the core circle's sweep is singular
+/// `Chart::Collar(0)`): where an instant touches a meridian whole the core circle's sweep is singular
 /// and the collar `(ψ, ρ)` charts both sheets about it. `ρ₀` by its rule — half the least of the
 /// collar's reach (the terms' scale halved until its rim is read whole) and the `|ρ|` of the
 /// swallowtail points on the collar's own cuspidal edges inside it: forward the reach 0.1742 holds
@@ -619,7 +619,7 @@ fn the_collar_charts_the_crossed_members_pinch() {
         let ring = Ring::read(&tool).unwrap();
         let feature = 0.25*ring.thickness;
         let tube = Tube::pinched(&ring,&path,roll,tol,feature).unwrap();
-        let pinch = tube.pinch.as_ref().expect("a pinch");
+        let pinch = &tube.pinches[0];
         eprintln!("observer {observer}: ρ₀ {}, at {:?}",pinch.rho,pinch.collar.at);
         assert!((pinch.rho-rho0).abs() < 1e-3*rho0.max(0.05),"ρ₀ {} against {rho0}",pinch.rho);
         // the collar is the sheets at its rims, and its side is their J in sign
@@ -627,18 +627,18 @@ fn the_collar_charts_the_crossed_members_pinch() {
             let psi = TAU*i as f64/24.;
             for side in [1.,-1.] {
                 let rho = side*pinch.rho;
-                let p = tube.at(Chart::Collar,[psi,rho]).unwrap();
+                let p = tube.at(Chart::Collar(0),[psi,rho]).unwrap();
                 let [th,t] = pinch.rim(side,psi).unwrap();
                 let q = tube.point(side,th,t).unwrap();
                 assert!(cad_kernel::util::space::distance(p.x,q.x) < 1e-12,"the collar off the sheet {side} at ψ {psi}");
-                let (j,s) = (tube.jacobian(side,th,t).unwrap(),tube.side(Chart::Collar,[psi,rho]).unwrap());
+                let (j,s) = (tube.jacobian(side,th,t).unwrap(),tube.side(Chart::Collar(0),[psi,rho]).unwrap());
                 assert!(j.abs() < 1e-6 || (j > 0.) == (s > 0.),"the collar's side {s} against J {j} at ψ {psi}, ρ {rho}");
             }
         }
         // the collar's trims, rim to rim
-        let (folds,_) = edges(&tube,Chart::Collar,tol,feature).unwrap();
+        let (folds,_) = edges(&tube,Chart::Collar(0),tol,feature).unwrap();
         let lines: Vec<Vec<[f64;2]>> = folds.into_iter().map(|p| p.uv).collect();
-        let (pieces,_,_) = seams(&tube,Chart::Collar,&lines,&[],&[],tol,feature).unwrap();
+        let (pieces,_,_) = seams(&tube,Chart::Collar(0),&lines,&[],&[],tol,feature).unwrap();
         for &want in &psis {
             let p = pieces.iter().find(|p| (p.uv[0][0].to_degrees()-want).abs() < 1.).unwrap_or_else(|| panic!("no trim at ψ {want}°"));
             let n = p.uv.len();
@@ -1205,7 +1205,7 @@ fn graded_sheet_rows_agree_with_the_offset_at_a_pinch() {
     let (tool,path,roll,tol) = crate::common::bench::crossed(1.);
     let ring = Ring::read(&tool).unwrap();
     let tube = Tube::pinched(&ring,&path,roll,tol,0.25*ring.thickness).unwrap();
-    let pinch = tube.pinch.as_ref().unwrap();
+    let pinch = &tube.pinches[0];
     let (_,theta) = pinch.collar.at;
     let (lo,hi) = (theta-1.,theta+1.);
     for side in [-1.,1.] {
@@ -1265,7 +1265,7 @@ fn aligned_rows_resolve_both_the_near_miss_and_the_collar() {
     let mut tube = Tube::pinched(&ring,&path,roll,tol,0.25*ring.thickness).unwrap();
     tube.align_rows().unwrap();
     let [shift] = tube.stretches.as_slice() else { panic!("one near miss") };
-    let pinch = tube.pinch.as_ref().unwrap();
+    let pinch = &tube.pinches[0];
     for (side,lo,hi) in [(1.,4.865201483931013,10.31616571226748),(-1.,5.5074895497538705,10.570919415856686)] {
         let net = sheet_net(&tube,side,(lo,hi),0.1*tol,&[shift]).unwrap();
         assert!(net.poles.len()*net.poles[0].len() < 120_000);

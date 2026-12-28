@@ -605,7 +605,8 @@ pub(crate) fn enclosed_within(a: &Curve,ta: [f64;2],b: &Curve,tb: [f64;2],tol: T
 /// within the tolerance of the carrier over a stretch the square root of the tolerance times its
 /// curvature long, and its roots on the carrier's plane are several points of that one stretch (a
 /// fillet's trace on a wall arriving where the fillet lies tangent to a face the wall meets). Roots
-/// joined by a stretch of `other` that never leaves the carrier are one, taken at `other`'s end
+/// joined by a stretch of `other` that never leaves the carrier (`Curve::read_over`: one dipping to it
+/// at even steps leaves it between them) are one, taken at `other`'s end
 /// where one of them is there (the vertex that end already is), else nearest the carrier.
 fn tangential(carrier: &Curve,other: &Curve,over: [f64;2],mut found: Vec<(f64,V)>,tol: Tol) -> Vec<(f64,V)> {
     if found.len() < 2 { return found }
@@ -623,7 +624,7 @@ fn tangential(carrier: &Curve,other: &Curve,over: [f64;2],mut found: Vec<(f64,V)
     };
     for &(t,q) in &found[1..] {
         let last = cluster.last().unwrap().0;
-        let hugging = (1..8).all(|j| off(other.point(last+(t-last)*j as f64/8.)) <= tol.on_curve());
+        let hugging = other.read_over([last,t],8).all(|q| off(q) <= tol.on_curve());
         if !hugging { flush(&mut cluster,&mut out); }
         cluster.push((t,q));
     }
@@ -816,7 +817,7 @@ fn along(curve: &Curve,[t0,t1]: [f64;2],surface: &Surface,tol: Tol) -> bool {
     if ![t0,0.5*(t0+t1),t1].iter().all(|&t| near_net(surface,curve.point(t),tol)) { return false }
     if !lies_along(curve,[t0,t1],surface,tol) { return false }
     let on = |t: f64| surface.implicit(curve.point(t)).abs() <= tol.length();
-    if !curve.places([t0,t1],degree(surface).unwrap_or(2)).all(on) { return false }
+    if !places_on(curve,[t0,t1],surface).all(on) { return false }
     let n = samples(curve,[t0,t1],surface);
     (0..=n).all(|i| on(t0+(t1-t0)*i as f64/n as f64))
 }
@@ -988,6 +989,52 @@ fn closed(curve: &Curve,[t0,t1]: [f64;2],surface: &Surface,tol: Tol) -> Certifie
         (Curve::BSpline(sp),Surface::Plane(f)) => spline_plane(sp,[t0,t1],f,surface,tol),
         _ => Err(Uncertified::NoForm),
     }
+}
+
+/// **Places of `curve` over `t` enough to tell whether it lies on `surface`**: of one with an algebraic
+/// form, those its degree says are enough (`Curve::places`), which is a proof. One with none may leave the
+/// curve between any places the curve has of its own — an arc's sixteenths all on a wall that waves about
+/// it — so it is read at them and then between the surface's own marks along it (`marks_across`), these
+/// read only where the claim held at the rest.
+pub(crate) fn places_on<'a>(curve: &'a Curve,t: [f64;2],surface: &'a Surface) -> Box<dyn Iterator<Item = f64> + 'a> {
+    match degree(surface) {
+        Some(n) => curve.places(t,n),
+        None => Box::new(curve.places(t,2).chain(std::iter::once(()).flat_map(move |()|
+            between_marks(t,marks_across(&|s| curve.point(s),t,surface),matches!(surface,Surface::Defined(..)))))),
+    }
+}
+
+/// How many steps a curve's feet on a surface are followed in, for where it passes the surface's marks
+/// (`marks_across`).
+const FOLLOWED: usize = 32;
+
+/// **Where a curve `at` over `[a, b]` that keeps to `o` passes `o`'s marks** (`Surface::marks`): between
+/// each two of `FOLLOWED` even steps, whose feet say the stretch of `o`'s parameters it passes there.
+pub(crate) fn marks_across(at: &dyn Fn(f64) -> V,[a,b]: [f64;2],o: &Surface) -> Vec<f64> {
+    let t = |i: usize| a+(b-a)*i as f64/FOLLOWED as f64;
+    let feet: Vec<Uv> = (0..=FOLLOWED).map(|i| o.inverse(at(t(i)))).collect();
+    let periods = o.periods();
+    let mut out = Vec::new();
+    for i in 0..FOLLOWED { for j in 0..2 {
+        let (x,mut y) = (feet[i][j],feet[i+1][j]);
+        if let Some(p) = periods[j] { y = super::geom::around(y,x-0.5*p,p) }
+        if x == y { continue }
+        out.extend(o.marks(j,[x.min(y),x.max(y)]).into_iter().map(|m| t(i)+(t(i+1)-t(i))*(m-x)/(y-x)));
+    } }
+    out
+}
+
+/// The places three to a span between `cuts` and the even steps of `[a, b]` they were read between
+/// (`marks_across`); where `halves`, each step neared from its start by halves too, for a surface its
+/// feature defines, whose waves no break says (`Curve::places`).
+pub(crate) fn between_marks([a,b]: [f64;2],mut cuts: Vec<f64>,halves: bool) -> Vec<f64> {
+    let t = |i: usize| a+(b-a)*i as f64/FOLLOWED as f64;
+    cuts.retain(|x| *x > a.min(b) && *x < a.max(b));
+    cuts.extend((0..=FOLLOWED).map(t));
+    cuts.sort_by(f64::total_cmp); cuts.dedup();
+    let mut at: Vec<f64> = cuts.windows(2).flat_map(|w| (0..3).map(move |m| w[0]+(w[1]-w[0])*m as f64/3.)).collect();
+    if halves { at.extend((0..FOLLOWED).flat_map(|i| (1..12).map(move |m| t(i)+(t(i+1)-t(i))/(1u32 << m) as f64))) }
+    at
 }
 
 /// **A surface's algebraic form's degree**, where it has one here (`form`: a plane's height, `ρ² −
@@ -2863,6 +2910,9 @@ impl Outline {
                 let mut deepest = 0;
                 while let Some((a,ua,z,uz,depth,before)) = stack.pop() {
                     let m = (a+z)/2.;
+                    // (two marks a rounding apart have no place between them, and a chord from one to
+                    // the other is cut no further)
+                    let whole = m <= a || m >= z;
                     let (um,pm) = run(m,[(ua[0]+uz[0])/2.,(ua[1]+uz[1])/2.]);
                     let mut off = distance(surface.point([(ua[0]+uz[0])/2.,(ua[1]+uz[1])/2.]),pm);
                     // (one to be taken by its middle, asked at its quarter too)
@@ -2894,7 +2944,7 @@ impl Outline {
                         stack.push((s,us,z,uz,depth+1,f64::INFINITY)); stack.push((a,ua,s,us,depth+1,f64::INFINITY));
                         continue
                     }
-                    if depth < 2 || (off > bar && depth < 20 && going && settling) { stack.push((m,um,z,uz,depth+1,off)); stack.push((a,ua,m,um,depth+1,off)); }
+                    if !whole && (depth < 2 || (off > bar && depth < 20 && going && settling)) { stack.push((m,um,z,uz,depth+1,off)); stack.push((a,ua,m,um,depth+1,off)); }
                     else { sag = sag.max(off); deepest = deepest.max(depth); if z < 1. { pts.push(uz); } }
                 }
                 crate::util::meter::outline_depth(deepest);

@@ -307,7 +307,8 @@ impl Ball<'_> {
         }
         // (a sheet's ball rolls on past its patch over the sheet as it is read there, run on along
         // its tangents, `geom::run_on_net`, as its strip and its caps are: carried on by its own
-        // polynomials, its offset bends away from them)
+        // polynomials, its offset bends away from them. A rational sheet by its own, and one closing on
+        // itself round itself, `geom::run_on_kept`)
         let own = &b.faces()[f].surface;
         let read = match own { Surface::BSpline(frame,n) => crate::geom::run_on_kept(n).map(|n| Surface::BSpline(*frame,n)),_ => None };
         match read.as_ref().unwrap_or(own).parallel(self.side(f)*r,self.tol) {
@@ -1302,7 +1303,7 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
     }
     out.measure_tolerances();
     // what the Booleans after it know of its canal: its contact with each face's surface, the
-    // stretch of the contact on that face, where it lies on a sheet all along too (`lies_on`)
+    // stretch of the contact on that face, and on a sheet what of it lies within its edges (`on_sheet`)
     let canal = out.faces().iter().map(|f| &f.surface).find(|s| matches!(s,Surface::BSpline(_,n) if **n == net)).cloned();
     if let Some(canal) = canal {
         for k in 0..2 {
@@ -1314,10 +1315,11 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
                 let on: Vec<[f64;2]> = faces_in_turn[k].iter().zip(&on_face[k]).filter(|(&g,_)| same(g))
                     .flat_map(|(_,on)| on.iter().map(|&(_,span)| span)).collect();
                 let contact: Vec<BSpline> = on.iter().map(|&span| contacts[k].segment(span)).collect();
-                // (and where the canal crosses it past the face, the ball off it: a sheet ends there)
-                let past = if analytic(s) { super::past::crossed(&net,s,k,&on,tol) }
-                    else { contact.iter().all(|c| super::lies_on(c,s,tol)).then(Vec::new) };
-                let Some(past) = past else { continue };
+                // (and where the canal crosses it past the face, the ball off it; a sheet ends at its
+                // edge, and what of the contact lies on it is the whole of their meeting)
+                let known = if analytic(s) { super::past::crossed(&net,s,k,&on,tol).map(|past| (contact,past)) }
+                    else { contact.iter().map(|c| super::on_sheet(c,s,tol)).collect::<Option<Vec<_>>>().map(|on| (on.concat(),Vec::new())) };
+                let Some((contact,past)) = known else { continue };
                 let curves = contact.into_iter().map(|c| Curve::BSpline(Arc::new(c))).chain(past).collect();
                 out.give(super::super::topo::Given {surfaces:[canal.clone(),s.clone()],curves,touches:Vec::new()});
             }

@@ -54,8 +54,9 @@ pub fn covers_read() -> u64 { crate::util::context::current().counts().covers() 
 /// and the tube.
 pub struct Tube<'a> { pub ring: &'a Ring,pub path: &'a Trajectory,pub roll: [f64;2],pub radius: f64,pub height: f64,pub r: f64,
     pub rates: Option<Rates>,
-    /// The pinch the collar charts, where the core circle's sweep is singular (`Tube::pinched`).
-    pub pinch: Option<Pinch<'a>>,
+    /// The pinches the collars chart, where the core circle's sweep is singular (`Tube::pinched`), in
+    /// order along the roll, their holes clear of one another.
+    pub pinches: Vec<Pinch<'a>>,
     /// The bands about its near misses of a whole-touch, where a tube is built round them
     /// (`Tube::banded`; none otherwise).
     pub bands: Vec<band::Band>,
@@ -106,7 +107,7 @@ impl<'a> Tube<'a> {
             }).map(|i| i.ok()).map(|i| i.unwrap_or(crate::util::interval::Interval::ZERO));
             Some(Rates {spin:path.spin_bound().ok()?,jet:path.point_jet_bound_over(boxed,domain,true).ok()?})
         })();
-        Ok(Tube {ring,path,roll,radius:c[0],height:c[1],r,rates,pinch:None,bands:Vec::new(),stretches:Vec::new(),completed:false})
+        Ok(Tube {ring,path,roll,radius:c[0],height:c[1],r,rates,pinches:Vec::new(),bands:Vec::new(),stretches:Vec::new(),completed:false})
     }
 
     /// The core circle's point at `θ` in the tool's coordinates, and its first and second rates.
@@ -144,7 +145,7 @@ impl<'a> Tube<'a> {
         let h = THIRD_READ*(self.roll[1]-self.roll[0]);
         let m = self.path.at(t).ok().filter(|_| self.path.at(t+h).is_ok() && self.path.at(t-h).is_ok());
         move |theta| {
-            if self.pinch.as_ref().is_some_and(|p| p.side([theta,t]) < 0.)
+            if self.pinch_holding([theta,t]).is_some()
                 || self.band_holding([theta,t]).is_some() {
                 return self.net_point(side,theta,t)
             }
@@ -257,14 +258,14 @@ impl Over {
 /// `(ψ, ρ)` (`Collar`, `Pinch`), or a band about a near miss of a whole-touch over `(τ, η)`, the
 /// sheet on `side` read over it (`Band(k, side)`, the tube's band `k`: `band::Band`).
 #[derive(Clone,Copy,Debug,PartialEq)]
-pub enum Chart { Sheet(f64),End(usize),Collar,Band(usize,f64) }
+pub enum Chart { Sheet(f64),End(usize),Collar(usize),Band(usize,f64) }
 
 impl Tube<'_> {
     /// The chart's rectangle of parameters.
     pub fn rect(&self,c: Chart) -> crate::zero_set::Rect {
         match c {
             Chart::Sheet(_) => [[0.,TAU],self.roll],Chart::End(_) => [[0.,TAU],[0.,TAU]],
-            Chart::Collar => { let r = self.pinch.as_ref().map_or(0.,|p| p.rho); [[0.,TAU],[-r,r]] }
+            Chart::Collar(k) => { let r = self.pinches[k].rho; [[0.,TAU],[-r,r]] }
             Chart::Band(k,_) => self.bands[k].rect(),
         }
     }
@@ -273,7 +274,7 @@ impl Tube<'_> {
     pub fn own(&self,c: Chart,uv: [f64;2]) -> f64 {
         match c {
             Chart::Sheet(_) => uv[1],Chart::End(k) => self.roll[k],
-            Chart::Collar => self.pinch.as_ref().and_then(|p| p.collar.place(uv[0],uv[1])).map_or(f64::NAN,|p| p[1]),
+            Chart::Collar(k) => self.pinches[k].collar.place(uv[0],uv[1]).map_or(f64::NAN,|p| p[1]),
             Chart::Band(k,_) => self.bands[k].place(uv)[1],
         }
     }
@@ -294,13 +295,13 @@ impl Tube<'_> {
                 Some(Point {x:m.point(x),x_th:m.vector(scale(et,self.radius+self.r*cp)),
                     x_t:m.vector(scale(add(scale(er,-sp),scale(ez,cp)),self.r)),n:m.vector(n),area:1.})
             }
-            Chart::Collar => self.collar_at(uv[0],uv[1]),
+            Chart::Collar(k) => self.collar_at(k,uv[0],uv[1]),
             Chart::Band(k,side) => self.band_at(&self.bands[k],side,uv),
         }
     }
 
     fn sheet_side(&self,uv: [f64;2],at: impl FnOnce() -> Option<Point>) -> Option<f64> {
-        if self.pinch.as_ref().is_some_and(|p| p.deep(uv)) { return None }
+        if self.pinches.iter().any(|p| p.deep(uv)) { return None }
         if self.band_holding(uv).is_some_and(|(b,q)| b.deep(q)) { return None }
         let p = at()?;
         Some(dot(cross(p.x_th,p.x_t),p.n)/p.area)
@@ -319,7 +320,7 @@ impl Tube<'_> {
             Chart::Sheet(side) => {
                 self.sheet_side(uv,|| self.point(side,uv[0],uv[1]))
             }
-            Chart::Collar => self.collar_side(uv[0],uv[1]),
+            Chart::Collar(k) => self.collar_side(k,uv[0],uv[1]),
             // (a band's chart read inside its seam alone: `Band::beyond`)
             Chart::Band(k,side) => {
                 let b = &self.bands[k];
@@ -402,7 +403,7 @@ impl Depth<'_> {
     /// band's, or where the motion gives no rates.
     fn rates_over(&self,c: crate::zero_set::Rect) -> Option<Over> {
         let tube = self.tube;
-        if tube.pinch.is_some() || !tube.bands.is_empty() || !self.holes.is_empty() { return None }
+        if !tube.pinches.is_empty() || !tube.bands.is_empty() || !self.holes.is_empty() { return None }
         let Rates {spin:o,jet:[v,a,j3,j4]} = tube.rates?;
         let (rr,r) = (tube.radius,tube.r);
         let mid = [0.5*(c[0][0]+c[0][1]),0.5*(c[1][0]+c[1][1])];
@@ -508,7 +509,7 @@ impl Field for Depth<'_> {
     /// million cells of the forward member.
     fn surface(&self,uv: [f64;2]) -> (V,V,V) {
         if let Chart::Sheet(side) = self.chart {
-            if self.tube.pinch.as_ref().is_some_and(|p| p.side(uv) < 0.) || self.tube.band_holding(uv).is_some() {
+            if self.tube.pinch_holding(uv).is_some() || self.tube.band_holding(uv).is_some() {
                 let [h,k] = self.tube.steps(self.chart);
                 let x = |a: f64,b: f64| self.tube.net_point(side,a,b).unwrap_or([f64::NAN;3]);
                 let d = |a: V,b: V,e: f64| scale(sub(a,b),0.5/e);
@@ -591,7 +592,7 @@ impl Field for Edge<'_> {
     fn least(&self,uv: [f64;2]) -> Option<Value<()>> {
         let grad = match self.chart {
             Chart::Sheet(side) => self.tube.jacobian_gradient(side,uv[0],uv[1]),Chart::End(_) => None,
-            Chart::Collar | Chart::Band(..) => self.tube.side_gradient(self.chart,uv),
+            Chart::Collar(_) | Chart::Band(..) => self.tube.side_gradient(self.chart,uv),
         };
         Some(Value {f:self.tube.side(self.chart,uv)?,grad,at:()})
     }
@@ -599,14 +600,14 @@ impl Field for Edge<'_> {
     fn bound(&self,c: crate::zero_set::Rect) -> Option<crate::zero_set::Bound> {
         match self.chart {
             Chart::Sheet(side) => self.tube.jacobian_bound(side,c),Chart::End(k) => self.tube.contact_bound(k,c),
-            Chart::Collar | Chart::Band(..) => None,
+            Chart::Collar(_) | Chart::Band(..) => None,
         }
     }
     fn surface(&self,uv: [f64;2]) -> (V,V,V) {
         let s = match self.chart {
             Chart::Sheet(_) | Chart::Band(..) => self.tube.spine_on(self.chart,uv),
             Chart::End(_) => self.tube.at(self.chart,uv).map(|p| (p.x,p.x_th,p.x_t)),
-            Chart::Collar => self.tube.collar_metric(uv[0],uv[1]),
+            Chart::Collar(k) => self.tube.collar_metric(k,uv[0],uv[1]),
         };
         s.unwrap_or(([f64::NAN;3],[f64::NAN;3],[f64::NAN;3]))
     }
@@ -883,27 +884,57 @@ const RIM: usize = 64;
 /// nought: within it the far cover's depth is within the tolerance everywhere the rim shows — the
 /// double curve's two leaves and the tail between them within the tolerance of the sheet beyond (a
 /// cover clear above nought from an instant outside the disc's span of the roll is another
-/// basin's, not counted), so the trim may run to the point along any path in it — its radius halved from the feature size
-/// until every far cover read on its rim (`RIM` points) is within `tol`; refused where that asks a
-/// disc under the tolerance.
-pub(crate) fn disc(tube: &Tube,chart: Chart,at: [f64;2],tol: f64,feature: f64) -> Result<Disc,Unbuilt> {
-    let Some((_,su,sv)) = tube.spine_on(chart,at) else { return Err(Unbuilt::failed(format!("the tube road: no spine at the swallowtail point {at:?}"))) };
+/// basin's, not counted), so the trim may run to the point along any path in it — its radius halved
+/// from the feature size until every far cover read on its rim (`RIM` points) is within `tol`, no
+/// point of the rim is farther than the feature from `at` on the sheet and it stands clear of the
+/// chart's holes, by its radius where a wider one met one; refused where that asks a disc under the
+/// tolerance. None where another instant holds the point inside.
+pub(crate) fn disc(tube: &Tube,chart: Chart,at: [f64;2],tol: f64,feature: f64) -> Result<Option<Disc>,Unbuilt> {
+    let rims = tube.hole(chart)?;
+    let unread = || Unbuilt::failed(format!("the tube road: no spine at the swallowtail point {at:?}"));
+    let (_,su,sv) = tube.spine_on(chart,at).ok_or_else(unread)?;
     let metric = [[dot(su,su),dot(su,sv)],[dot(su,sv),dot(sv,sv)]];
+    let x = tube.at(chart,at).ok_or_else(unread)?.x;
     let field = Depth {tube,chart,within:tol,holes:&[]};
-    let mut radius = feature;
+    let (mut radius,mut met) = (feature,false);
     while radius >= tol {
         let d = Disc {at,metric,radius};
+        // (**no wider on the sheet than the feature**: the sheet is `S ± r N`, and beside a pinch the
+        // normal turns half round while the spine, whose metric the disc is cut in, hardly moves — a
+        // disc 1.9e-3 by the spine reached 0.99 along the sheet, seed 41 of #880's rings, a trim about
+        // the pinch taken for one that ends at the point)
+        let far = |f: f64| tube.at(chart,d.rim(f)).is_some_and(|p| crate::util::space::distance(p.x,x) > feature);
+        if (0..RIM).any(|k| far(k as f64/RIM as f64)) { radius *= 0.5; continue }
+        let read: Vec<Option<(Point,Reading)>> = (0..RIM).map(|k| field.reading(d.rim(k as f64/RIM as f64))).collect();
+        // (**held inside by another instant** — wherever on the rim the chart can bound the sweep, a far
+        // cover below nought by more than the tolerance — the point bounds nothing: the double curve it
+        // ends is covered through and no trim comes near it. The rim's part past the cuspidal edge
+        // bounds nothing whatever covers it, and it is there on every disc: asked of the whole rim, no
+        // point was ever held, and seven of #880's rings were refused by points 0.012 to 0.4 deep)
+        let bounds = |k: usize| tube.side(chart,d.rim(k as f64/RIM as f64)).is_none_or(|j| j > 0.);
+        let covered = |k: usize| matches!(&read[k],Some((_,Reading::Far(c))) if c.depth < -tol);
+        if (0..RIM).any(covered) && (0..RIM).all(|k| covered(k) || !bounds(k)) { return Ok(None) }
+        // (clear of the chart's holes, two edges of one domain — past a hole's rim another chart reads
+        // the sheet, and a double curve's leaf there has no place on this one to be joined to the point
+        // by — and one that met a hole by its own radius: cut back till it only just stood off the rim it
+        // left a double curve a stub between the two that ran beside the rim, 1.1e-4 long and 2e-5 from
+        // it, seed 114 of #880's rings, the two sewn as one edge of three faces. A disc that never met
+        // one is as wide as its depth asks)
+        let off = |d: Disc| (0..RIM).all(|i| (0..rims.len()).all(|k| tube.hole_side(chart,k,d.rim(i as f64/RIM as f64)) > 0.))
+            && rims.iter().flatten().all(|&q| d.side(if tube.periodic(chart)[0] { [at[0]+(q[0]-at[0]+std::f64::consts::PI).rem_euclid(TAU)-std::f64::consts::PI,q[1]] } else { q }) > 0.);
+        met |= !off(d);
+        if met && !off(Disc {radius:2.*radius,..d}) { radius *= 0.5; continue }
         // (a cover standing clear above nought from an instant outside the disc's own span of the
         // roll is another basin's — an end pose's, far off — not the swallowtail's lens, whose two
         // leaves pair points of the disc: it does not count)
         let span = (0..RIM).map(|k| d.rim(k as f64/RIM as f64)[1]).fold([f64::INFINITY,f64::NEG_INFINITY],|s,t| [s[0].min(t),s[1].max(t)]);
-        let deep = (0..RIM).any(|k| matches!(field.reading(d.rim(k as f64/RIM as f64)),Some((_,Reading::Far(c)))
+        let deep = (0..RIM).any(|k| matches!(&read[k],Some((_,Reading::Far(c)))
             if c.depth < -tol || c.depth > tol && c.at >= span[0] && c.at <= span[1]));
         // (on a band's chart a disc half as wide again: beside the band's line the normal form the
         // double curve is joined to its point by holds to the tolerance only nearer the point — the
         // reverse member's band's point at (6.61, 0.027) joined with its leaves 4.6e-6 apart from
         // the rim the depth alone asks, in either chart's parameters)
-        if !deep { return Ok(if let Chart::Band(..) = chart { Disc {radius:0.5*radius,..d} } else { d }) }
+        if !deep { return Ok(Some(if let Chart::Band(..) = chart { Disc {radius:0.5*radius,..d} } else { d })) }
         radius *= 0.5;
     }
     Err(Unbuilt::failed(format!("the tube road: the depth about the swallowtail point {at:?} is not within the tolerance on any disc")))
@@ -918,17 +949,7 @@ pub(crate) fn disc(tube: &Tube,chart: Chart,at: [f64;2],tol: f64,feature: f64) -
 pub fn seams(tube: &Tube,chart: Chart,edges: &[Vec<[f64;2]>],tails: &[[f64;2]],seeds: &[[f64;2]],tol: f64,feature: f64)
     -> Result<(Vec<crate::zero_set::Piece<Cover>>,Vec<crate::zero_set::Search>,Vec<Disc>),Unbuilt> {
     let periodic = tube.periodic(chart);
-    // (a swallowtail point held inside by another instant — every far cover on the rim of the
-    // feature's disc about it below nought by more than the tolerance — bounds nothing: the double
-    // curve it ends is covered through, and no trim comes near it)
-    let held = |at: [f64;2]| -> bool {
-        let Some((_,su,sv)) = tube.spine_on(chart,at) else { return false };
-        let metric = [[dot(su,su),dot(su,sv)],[dot(su,sv),dot(sv,sv)]];
-        let d = Disc {at,metric,radius:feature};
-        let field = Depth {tube,chart,within:tol,holes:&[]};
-        (0..RIM).all(|k| matches!(field.reading(d.rim(k as f64/RIM as f64)),Some((_,Reading::Far(c))) if c.depth < -tol))
-    };
-    let holes: Vec<Disc> = tails.iter().filter(|&&at| !held(at)).map(|&at| disc(tube,chart,at,tol,feature)).collect::<Result<_,_>>()?;
+    let holes: Vec<Disc> = tails.iter().filter_map(|&at| disc(tube,chart,at,tol,feature).transpose()).collect::<Result<_,_>>()?;
     let (inner,boxed) = inner_edges(tube,chart,edges,&holes)?;
     let sides: Vec<&dyn Fn([f64;2]) -> f64> = boxed.iter().map(|b| &**b as &dyn Fn([f64;2]) -> f64).collect();
     let mut seeds = seeds.to_vec();
@@ -1125,6 +1146,13 @@ impl<'a> Pinch<'a> {
         Some(reach)
     }
 
+    /// Whether this pinch's box in the sheets' `(θ, t)` meets `other`'s.
+    fn meets(&self,other: &Pinch) -> bool {
+        let ((t0,th0),(t1,th1)) = (self.collar.at,other.collar.at);
+        let way = (th0-th1+std::f64::consts::PI).rem_euclid(TAU)-std::f64::consts::PI;
+        way.abs() <= self.reach[0]+other.reach[0] && (t0-t1).abs() <= self.reach[1]+other.reach[1]
+    }
+
     /// **Which side of the hole's rim a sheet's `(θ, t)` lies**: `|(A, B)| − ρ₀`, nought on the rim,
     /// below inside; outside the hole's reach the radius itself (no hole there).
     pub fn side(&self,uv: [f64;2]) -> f64 {
@@ -1169,18 +1197,32 @@ impl<'a> Tube<'a> {
     /// its step) and their swallowtail points (`swallowtails_on`); `ρ₀` half the least `|ρ|` of
     /// those and of the reach, so the collar holds no swallowtail point and its rim stands at most
     /// halfway out to each (the sheets' own reading of them, discs and joins, stays theirs).
-    /// Refused by name where two instants touch a meridian whole or the collar is not regular.
+    /// Refused by name where a collar is not regular. **Each instant's pinch is its own** (#880): as
+    /// many as the roll holds, each with its collar and its radius, and where two holes' boxes
+    /// (`Pinch::reach`) would meet the wider of the two is halved until none do — so a sheet's place
+    /// lies in one hole at most, and each rim about its own instant alone.
     pub fn pinched(ring: &'a Ring,path: &'a Trajectory,roll: [f64;2],tol: f64,feature: f64) -> Result<Tube<'a>,Unbuilt> {
         let mut tube = Tube::new(ring,path,roll)?;
-        let events = ring.touched_once(path,tube.roll)?;
-        let event = match events[..] {
-            [] => return Ok(tube),
-            [e] => e,
-            _ => return Err(Unbuilt::failed(format!("the tube road: {} instants touch a meridian whole, not one",events.len()))),
-        };
-        let fresh = || Collar::new(ring,path,tube.roll,event)
-            .ok_or_else(|| Unbuilt::failed(format!("the tube road: the collar about the meridian touched whole at {event:?} is not regular")));
-        let collar = fresh()?;
+        for event in ring.touched_once(path,tube.roll)? { tube.pinch(ring,path,event,tol,feature)? }
+        loop {
+            let n = tube.pinches.len();
+            let Some((i,j)) = (0..n).flat_map(|i| (i+1..n).map(move |j| (i,j))).find(|&(i,j)| tube.pinches[i].meets(&tube.pinches[j])) else { break };
+            let k = if tube.pinches[i].rho >= tube.pinches[j].rho { i } else { j };
+            let p = &tube.pinches[k];
+            let (at,rho) = (p.collar.at,0.5*p.rho);
+            let reach = if rho > tol { p.box_of(rho) } else { None };
+            let reach = reach.ok_or_else(|| Unbuilt::failed(format!("the tube road: the meridians touched whole at {:?} and {:?} stand too near one another for a collar about each",
+                tube.pinches[i].collar.at,tube.pinches[j].collar.at)))?;
+            if crate::util::context::says(crate::util::context::Say::Tube) { eprintln!("pinch at {at:?}: ρ₀ {rho}, clear of its neighbour's") }
+            (tube.pinches[k].rho,tube.pinches[k].reach) = (rho,reach);
+        }
+        Ok(tube)
+    }
+
+    /// The pinch about the meridian touched whole at `event`, its radius by `pinched`'s rule, put last.
+    fn pinch(&mut self,ring: &'a Ring,path: &'a Trajectory,event: (f64,f64,usize),tol: f64,feature: f64) -> Result<(),Unbuilt> {
+        let collar = Collar::new(ring,path,self.roll,event)
+            .ok_or_else(|| Unbuilt::failed(format!("the tube road: the collar about the meridian touched whole at {event:?} is not regular")))?;
         // (the reach: the terms' scale halved until the rim is read whole)
         let whole = |rho: f64| (0..HOLE_RIM).all(|i| { let psi = TAU*i as f64/HOLE_RIM as f64;
             collar.place(psi,rho).is_some() && collar.place(psi,-rho).is_some() });
@@ -1189,17 +1231,23 @@ impl<'a> Tube<'a> {
             reach *= 0.5;
             if !(reach > tol) { return Err(Unbuilt::failed(format!("the tube road: the collar at {event:?} is read whole on no rim"))) }
         }
-        tube.pinch = Pinch::new(collar,reach);
-        let (folds,_) = edges(&tube,Chart::Collar,tol,feature)?;
-        let tails: Vec<[f64;2]> = folds.iter().flat_map(|f| swallowtails_on(&tube,Chart::Collar,&f.uv)).collect();
+        let unread = || Unbuilt::failed(format!("the tube road: the collar at {event:?} not read on its rim"));
+        let k = self.pinches.len();
+        self.pinches.push(Pinch::new(collar,reach).ok_or_else(unread)?);
+        let (folds,_) = edges(self,Chart::Collar(k),tol,feature)?;
+        let tails: Vec<[f64;2]> = folds.iter().flat_map(|f| swallowtails_on(self,Chart::Collar(k),&f.uv)).collect();
         let least = tails.iter().map(|p| p[1].abs()).fold(reach,f64::min);
-        tube.pinch = Pinch::new(fresh()?,0.5*least);
-        if tube.pinch.is_none() { return Err(Unbuilt::failed(format!("the tube road: the collar at {event:?} not read on its rim"))) }
+        let p = &mut self.pinches[k];
+        p.reach = p.box_of(0.5*least).ok_or_else(unread)?;
+        p.rho = 0.5*least;
         if crate::util::context::says(crate::util::context::Say::Tube) {
             eprintln!("pinch at {event:?}: reach {reach}, the collar's swallowtail points {tails:?}, ρ₀ {}",0.5*least)
         }
-        Ok(tube)
+        Ok(())
     }
+
+    /// The pinch whose hole holds a sheet's place `(θ, t)`.
+    pub(crate) fn pinch_holding(&self,uv: [f64;2]) -> Option<&Pinch<'a>> { self.pinches.iter().find(|p| p.side(uv) < 0.) }
 
     /// **The pinch's hole on a chart**, as its inner edges: on a sheet the rim `place(ψ, ±ρ₀)` read
     /// in `HOLE_RIM` chords; none on any other chart or where there is no pinch.
@@ -1208,7 +1256,7 @@ impl<'a> Tube<'a> {
         if let Chart::Band(k,_) = chart { return Ok(vec![self.bands[k].seam_line(HOLE_RIM)]) }
         let Chart::Sheet(side) = chart else { return Ok(Vec::new()) };
         let mut out = Vec::new();
-        if let Some(p) = &self.pinch {
+        for p in &self.pinches {
             let line: Option<Vec<[f64;2]>> = (0..=HOLE_RIM).map(|i| p.rim(side,TAU*i as f64/HOLE_RIM as f64)).collect();
             let mut line = line.ok_or_else(|| Unbuilt::failed("the tube road: the pinch's rim not read"))?;
             for j in 1..line.len() { line[j][0] = line[j-1][0]+(line[j][0]-line[j-1][0]+std::f64::consts::PI).rem_euclid(TAU)-std::f64::consts::PI }
@@ -1222,7 +1270,7 @@ impl<'a> Tube<'a> {
     /// How many rims `hole` lists for `chart`, read without building them: a sheet's pinch's and each
     /// band's seam, a band's chart its own seam.
     pub(crate) fn rims(&self,chart: Chart) -> usize {
-        match chart { Chart::Band(..) => 1,Chart::Sheet(_) => self.pinch.is_some() as usize+self.bands.len(),_ => 0 }
+        match chart { Chart::Band(..) => 1,Chart::Sheet(_) => self.pinches.len()+self.bands.len(),_ => 0 }
     }
 
     /// **Which side of the hole's rim `k` (as `hole` lists them) a chart's point lies**: positive on
@@ -1230,8 +1278,8 @@ impl<'a> Tube<'a> {
     /// `Band::seam`, outside each; on a band's chart its seam's, inside.
     pub fn hole_side(&self,chart: Chart,k: usize,uv: [f64;2]) -> f64 {
         if let Chart::Band(b,_) = chart { return -self.bands[b].seam(uv) }
-        let k = match &self.pinch { Some(p) if k == 0 => return p.side(uv),Some(_) => k-1,None => k };
-        let b = &self.bands[k];
+        if let Some(p) = self.pinches.get(k) { return p.side(uv) }
+        let b = &self.bands[k-self.pinches.len()];
         b.seam(b.chart_of(uv))
     }
 
@@ -1240,18 +1288,18 @@ impl<'a> Tube<'a> {
     /// `t`, and its rates by the chain rule through the place's — `D ∂(θ, t)/∂ψ = ρ (−cos ψ, −sin ψ)`
     /// and `D ∂(θ, t)/∂ρ = (−sin ψ, cos ψ)`, `D` the Jacobian of `(A, B)` by `(θ, t)`; its normal the
     /// tool's outward one there.
-    pub(crate) fn collar_at(&self,psi: f64,rho: f64) -> Option<Point> { self.collar_parts(psi,rho).map(|p| p.0) }
+    pub(crate) fn collar_at(&self,k: usize,psi: f64,rho: f64) -> Option<Point> { self.collar_parts(k,psi,rho).map(|p| p.0) }
 
     /// **A regular metric for the collar's cuspidal edges** (`Edge`'s on the collar, as a sheet's
     /// reads its spine's): the collar's own rates are parallel on its edges, so its point and, for
     /// rates, the tool's own way round its tube there posed and the collar's rate in `ρ`.
-    pub(crate) fn collar_metric(&self,psi: f64,rho: f64) -> Option<(V,V,V)> {
-        self.collar_parts(psi,rho).map(|(p,round)| (p.x,round,p.x_t))
+    pub(crate) fn collar_metric(&self,k: usize,psi: f64,rho: f64) -> Option<(V,V,V)> {
+        self.collar_parts(k,psi,rho).map(|(p,round)| (p.x,round,p.x_t))
     }
 
     /// The collar's point and rates (`collar_at`), and the tool's own rate round its tube posed.
-    fn collar_parts(&self,psi: f64,rho: f64) -> Option<(Point,V)> {
-        let p = self.pinch.as_ref()?;
+    fn collar_parts(&self,k: usize,psi: f64,rho: f64) -> Option<(Point,V)> {
+        let p = &self.pinches[k];
         let [th,t] = p.collar.place(psi,rho)?;
         let [[d00,d01],[d10,d11]] = p.rates(th,t)?;
         let det = d00*d11-d01*d10;
@@ -1274,10 +1322,10 @@ impl<'a> Tube<'a> {
     /// lengths — the sign of the sheets' `J` at the place (the collar is one regular chart of both
     /// sheets, oriented against them by `D`), smooth through the meridian, where `J` is not read;
     /// nought on the collar's cuspidal edges.
-    pub(crate) fn collar_side(&self,psi: f64,rho: f64) -> Option<f64> {
-        let p = self.collar_at(psi,rho)?;
+    pub(crate) fn collar_side(&self,k: usize,psi: f64,rho: f64) -> Option<f64> {
+        let p = self.collar_at(k,psi,rho)?;
         let l = norm(p.x_th)*norm(p.x_t);
-        (l > 0.).then(|| -self.pinch.as_ref().map_or(1.,|q| q.sense)*dot(cross(p.x_th,p.x_t),p.n)/l)
+        (l > 0.).then(|| -self.pinches[k].sense*dot(cross(p.x_th,p.x_t),p.n)/l)
     }
 
     /// **The sheet's point for its net, the hole filled smoothly** (`rings::Hole::stand_in`'s rule
@@ -1301,8 +1349,8 @@ impl<'a> Tube<'a> {
             let nn = sub(scale(m.vector(f.dir([c,s,0.])),b),scale(m.vector(f.z),a));
             return Some(add(sp.s,scale(nn,side*self.r/h)))
         }
-        if let Some(p) = &self.pinch {
-            if p.side([theta,t]) < 0. {
+        if let Some(p) = self.pinch_holding([theta,t]) {
+            {
                 let [a,b] = p.collar.ab(theta,t)?;
                 let rho = a.dhypot(b);
                 let half = 0.5*p.rho;
@@ -1423,7 +1471,14 @@ pub fn swallowtails_on(tube: &Tube,chart: Chart,uv: &[[f64;2]]) -> Vec<[f64;2]> 
 /// edge it folds beside (the forward's 0.6°, a sliver 2.3e-3 across, covered at most 6.5e-5 deep),
 /// between the rim's samples, and is crossed only there.
 pub fn beside_edges(tube: &Tube,chart: Chart,edges: &[Vec<[f64;2]>],tol: f64,feature: f64) -> Vec<[f64;2]> {
-    let Some(pinch) = &tube.pinch else { return Vec::new() };
+    // (a collar's own rim; each pinch's on a sheet; none elsewhere)
+    let rims = match chart { Chart::Collar(k) => k..k+1,Chart::Sheet(_) => 0..tube.pinches.len(),Chart::End(_) | Chart::Band(..) => 0..0 };
+    rims.flat_map(|k| beside_edges_on(tube,chart,k,edges,tol,feature)).collect()
+}
+
+/// `beside_edges` on the rim of the pinch `k`.
+fn beside_edges_on(tube: &Tube,chart: Chart,k: usize,edges: &[Vec<[f64;2]>],tol: f64,feature: f64) -> Vec<[f64;2]> {
+    let pinch = &tube.pinches[k];
     let field = Depth {tube,chart,within:tol,holes:&[]};
     let rho = pinch.rho;
     // (a point the instants beside its own hold is inside the sweep, below nought: on the kept side
@@ -1433,16 +1488,16 @@ pub fn beside_edges(tube: &Tube,chart: Chart,edges: &[Vec<[f64;2]>],tol: f64,fea
         Reading::Near => Some(f64::NEG_INFINITY) } };
     // (an end on the rim: its rim's sign and angle)
     let on = |q: [f64;2]| -> Option<(f64,f64)> { match chart {
-        Chart::Collar => (q[1].abs() >= rho*(1.-HALF_READ)).then(|| (q[1].signum(),q[0])),
+        Chart::Collar(_) => (q[1].abs() >= rho*(1.-HALF_READ)).then(|| (q[1].signum(),q[0])),
         Chart::Sheet(side) => (pinch.side(q).abs() <= HALF_READ*rho).then(|| pinch.psi(side,q).map(|psi| (side,psi)))?,
         Chart::End(_) | Chart::Band(..) => None,
     } };
-    let rim = |sign: f64,psi: f64| -> Option<[f64;2]> { match chart { Chart::Collar => Some([psi,sign*rho]),_ => pinch.rim(sign,psi) } };
+    let rim = |sign: f64,psi: f64| -> Option<[f64;2]> { match chart { Chart::Collar(_) => Some([psi,sign*rho]),_ => pinch.rim(sign,psi) } };
     let mut out = Vec::new();
     for e in edges {
         for q in [e[0],e[e.len()-1]] {
             let Some((sign,psi)) = on(q) else { continue };
-            let Some(p) = tube.collar_at(psi,sign*rho) else { continue };
+            let Some(p) = tube.collar_at(k,psi,sign*rho) else { continue };
             let rate = norm(p.x_th);
             if !(rate > 0.) { continue }
             for way in [1.,-1.] {

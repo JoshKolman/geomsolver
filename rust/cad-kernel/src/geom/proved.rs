@@ -329,18 +329,43 @@ pub(super) fn nearest(net: &Arc<Net>,p: V,found: (f64,Uv),slack: f64) -> Uv {
     best.get().1
 }
 
-/// The coefficients of the product of two Bernstein forms of degrees `[m, n]`, `u` by rows.
-fn times((a,da): (&[f64],[usize;2]),(b,db): (&[f64],[usize;2])) -> Vec<f64> {
-    let d = [da[0]+db[0],da[1]+db[1]];
-    let [au,av] = da.map(binomials);
-    let [bu,bv] = db.map(binomials);
-    let mut out = vec![0.;(d[0]+1)*(d[1]+1)];
-    for i in 0..=da[0] { for j in 0..=da[1] { for k in 0..=db[0] { for l in 0..=db[1] {
-        out[(i+k)*(d[1]+1)+j+l] += au[i]*av[j]*bu[k]*bv[l]*a[i*(da[1]+1)+j]*b[k*(db[1]+1)+l];
-    } } } }
-    let [cu,cv] = d.map(binomials);
-    for (row,cu) in out.chunks_mut(d[1]+1).zip(cu) { for (x,cv) in row.iter_mut().zip(&cv) { *x /= cu*cv } }
-    out
+/// **What the product of two Bernstein forms of one parameter weighs each pair of coefficients by**:
+/// `C(m, i) C(n, k) / C(m+n, i+k)`, `i` by rows.
+struct Pairs { across: usize,by: Vec<f64> }
+
+impl Pairs {
+    fn new(m: usize,n: usize) -> Pairs {
+        let (a,b,c) = (binomials(m),binomials(n),binomials(m+n));
+        Pairs {across:n+1,by:(0..=m).flat_map(|i| (0..=n).map(move |k| (i,k))).map(|(i,k)| a[i]*b[k]/c[i+k]).collect()}
+    }
+    fn row(&self,i: usize) -> &[f64] { &self.by[i*self.across..(i+1)*self.across] }
+}
+
+/// Add `by` times the product of two Bernstein forms to `out`, `u` by rows, their pairs weighed each way.
+fn add_product(out: &mut [f64],by: f64,a: &[f64],b: &[f64],[u,v]: &[Pairs;2]) {
+    let (wa,wb) = (v.by.len()/v.across,v.across);
+    let w = wa+wb-1;
+    for (i,ra) in a.chunks_exact(wa).enumerate() { for (k,(rb,cu)) in b.chunks_exact(wb).zip(u.row(i)).enumerate() {
+        let row = &mut out[(i+k)*w..(i+k+1)*w];
+        for (j,x) in ra.iter().enumerate() {
+            let x = by*cu*x;
+            for ((o,y),cv) in row[j..].iter_mut().zip(rb).zip(v.row(j)) { *o += x*cv*y }
+        }
+    } }
+}
+
+/// The pairs' weights the products of one sheet's forms are read by (`squared`, `slopes`): of a
+/// coordinate by itself; and, for each way, of the square's rate by the weight and the square by the
+/// weight's rate.
+struct Products { degrees: [usize;2],weighted: bool,square: [Pairs;2],rates: [[[Pairs;2];2];2] }
+
+impl Products {
+    fn new(d: [usize;2],weighted: bool) -> Products {
+        let of = |a: [usize;2],b: [usize;2]| [Pairs::new(a[0],b[0]),Pairs::new(a[1],b[1])];
+        let less = |mut e: [usize;2],k: usize| { e[k] -= 1; e };
+        let twice = [2*d[0],2*d[1]];
+        Products {degrees:d,weighted,square:of(d,d),rates:std::array::from_fn(|k| [of(less(twice,k),d),of(twice,less(d,k))])}
+    }
 }
 
 /// The rate along way `k` of a Bernstein form of degrees `d`, over its patch taken as one, and the
@@ -358,13 +383,23 @@ fn rate(a: &[f64],d: [usize;2],k: usize) -> (Vec<f64>,[usize;2]) {
 /// and the square of the weight: each a Bernstein form of twice the sheet's degrees.
 struct Squared { off: Vec<f64>,weight: Vec<f64>,twice: [usize;2],most: f64 }
 
-fn squared(part: &Part,d: [usize;2],weighted: bool) -> Squared {
-    let of = |c: usize| part.q.iter().map(|a| a[c]).collect::<Vec<f64>>();
-    let [x,y,z] = [0,1,2].map(|c| { let a = of(c); times((&a,d),(&a,d)) });
-    let off: Vec<f64> = x.iter().zip(&y).zip(&z).map(|((x,y),z)| x+y+z).collect();
-    let weight = if weighted { let w = of(3); times((&w,d),(&w,d)) } else { vec![part.q[0][3].dpowi(2);off.len()] };
+fn squared(part: &Part,by: &Products) -> Squared {
+    let [du,dv] = by.degrees;
+    let (w,across) = (dv+1,2*dv+1);
+    let mut off = vec![0.;(2*du+1)*across];
+    let mut weight = vec![if by.weighted { 0. } else { part.q[0][3]*part.q[0][3] };off.len()];
+    for (x,a) in part.q.iter().enumerate() {
+        let (i,j) = (x/w,x%w);
+        for (y,b) in part.q.iter().enumerate().skip(x) {
+            let (k,l) = (y/w,y%w);
+            let c = by.square[0].row(i)[k]*by.square[1].row(j)[l]*if x == y { 1. } else { 2. };
+            let at = (i+k)*across+j+l;
+            off[at] += c*(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]);
+            if by.weighted { weight[at] += c*a[3]*b[3] }
+        }
+    }
     let most = off.iter().fold(0f64,|m,x| m.max(x.abs()));
-    Squared {off,weight,twice:[2*d[0],2*d[1]],most}
+    Squared {off,weight,twice:[2*du,2*dv],most}
 }
 
 impl Squared {
@@ -382,27 +417,28 @@ impl Squared {
 /// A Bernstein form, its degrees, and what of it rounding may be.
 type Slope = (Vec<f64>,[usize;2],f64);
 
-/// The rates along each way of the distance of `part`'s points from the point asked, but for a
+/// The rate along way `k` of the distance of `part`'s points from the point asked, but for a
 /// positive factor (`|A|²/w²` has the rate `(|A|²' w − 2 |A|² w') / w³`, and this is `w³` of it).
-fn slopes(part: &Part,sq: &Squared,d: [usize;2],weighted: bool) -> [Slope;2] {
-    std::array::from_fn(|k| {
-        let (r,e) = rate(&sq.off,sq.twice,k);
-        let (form,e) = if weighted {
-            let w: Vec<f64> = part.q.iter().map(|a| a[3]).collect();
-            let (wr,we) = rate(&w,d,k);
-            let form = times((&r,e),(&w,d)).into_iter().zip(times((&sq.off,sq.twice),(&wr,we))).map(|(a,b)| a-2.*b).collect();
-            (form,[e[0]+d[0],e[1]+d[1]])
-        } else { (r,e) };
-        let heavy = part.q.iter().fold(0f64,|m,a| m.max(a[3]));
-        (form,e,ROUNDED*(2*d[k]) as f64*sq.most*if weighted { heavy } else { 1. })
-    })
+fn slope(part: &Part,sq: &Squared,by: &Products,k: usize) -> Slope {
+    let d = by.degrees;
+    let (r,e) = rate(&sq.off,sq.twice,k);
+    let (form,e) = if by.weighted {
+        let w: Vec<f64> = part.q.iter().map(|a| a[3]).collect();
+        let (wr,_) = rate(&w,d,k);
+        let e = [e[0]+d[0],e[1]+d[1]];
+        let mut form = vec![0.;(e[0]+1)*(e[1]+1)];
+        let [square_moves,weight_moves] = &by.rates[k];
+        add_product(&mut form,1.,&r,&w,square_moves);
+        add_product(&mut form,-2.,&sq.off,&wr,weight_moves);
+        (form,e)
+    } else { (r,e) };
+    let heavy = part.q.iter().fold(0f64,|m,a| m.max(a[3]));
+    (form,e,ROUNDED*(2*d[k]) as f64*sq.most*if by.weighted { heavy } else { 1. })
 }
 
-/// Whether the distance falls or rises all across a part one way or the other: no place of it is
-/// square to the point.
-fn leans(slopes: &[Slope;2]) -> bool {
-    slopes.iter().any(|(form,_,e)| form.iter().all(|g| g > e) || form.iter().all(|g| *g < -e))
-}
+/// Whether the distance falls or rises all across a part along the way `slope` is of: no place of it
+/// is square to the point.
+fn leans((form,_,e): &Slope) -> bool { form.iter().all(|g| g > e) || form.iter().all(|g| *g < -e) }
 
 /// **Whether a part holds one place square to the point at most**: the two rates of the distance,
 /// taken as a map of the part's rectangle, take no value twice where each rate's own way has a rate
@@ -457,7 +493,8 @@ pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64)
     let n: &Net = net;
     let slack = slack.max(1e-12*(1.+norm(p)+d.abs()));
     let index = crate::nurbs::net_index(net);
-    let (degrees,weighted) = ([n.du,n.dv],n.weights.is_some());
+    let degrees = [n.du,n.dv];
+    let by = Products::new(degrees,n.weights.is_some());
     let best = std::cell::Cell::new((most,None::<Uv>));
     // (a slack under the best, so the reading ends where a place stands exactly as far)
     let within = || best.get().0-if best.get().1.is_some() { slack } else { 0. };
@@ -491,10 +528,13 @@ pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64)
             }
             let close = norm(std::array::from_fn(|c| lo[c].max(-hi[c]).max(0.)));
             if far < d.abs()-b || close > d.abs()+b { continue }
-            let sq = squared(&part,degrees,weighted);
+            let sq = squared(&part,&by);
             if sq.outside(d.abs()-b,d.abs()+b) { continue }
-            let slopes = slopes(&part,&sq,degrees,weighted);
-            if leans(&slopes) { continue }
+            let u = slope(&part,&sq,&by,0);
+            if leans(&u) { continue }
+            let v = slope(&part,&sq,&by,1);
+            if leans(&v) { continue }
+            let slopes = [u,v];
             let single = single(&slopes);
             let holds = |uv: Uv| (0..2).all(|k| {
                 let [a,z] = part.uv[k];

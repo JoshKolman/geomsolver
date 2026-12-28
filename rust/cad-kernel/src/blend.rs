@@ -482,6 +482,36 @@ impl Blend {
             (at,gap(self.a.point(at)))
         };
         let (t,_) = least.into_iter().map(closed).min_by(|x,y| x.1.total_cmp(&y.1))?;
+        // **and settled to rounding, by Newton's steps on the gap's own rate**: a search on the gap's
+        // value leaves the foot a ten-billionth of the section off, its distance right to the square of
+        // that but its normal off by as much — and a reader dividing the normal's change by a short
+        // step (`swept::contacts::pose_meeting`) had 2.8e-6 for nought at a double point of a twisted
+        // duct's contact, its branch there ending beside the corner it leaves by
+        let settled = |mut t: f64| -> f64 {
+            let start = t;
+            let (lo,hi) = if matches!(self.a,Curve::Line {..}) { (samples[0].0-span,samples[n-1].0+span) } else { (samples[0].0,samples[n-1].0) };
+            let (lo,hi) = (lo.min(hi),lo.max(hi));
+            for _ in 0..16 {
+                let (x,d,_) = self.a.d2(t);
+                let (l,e) = (frame.local(x),[dot(d,frame.x),dot(d,frame.y),dot(d,frame.z)]);
+                let (h,..) = read(x);
+                let mut r = [h[0]-held[0],h[1]-held[1]];
+                if let Some(pitch) = pitch { r[1] = (r[1]+0.5*pitch).rem_euclid(pitch)-0.5*pitch }
+                let rate = if slide { [e[0],e[1]] } else {
+                    if !(h[0] > 0.) { return start }
+                    [(l[0]*e[0]+l[1]*e[1])/h[0],e[2]-lead.map_or(0.,|c| c*(l[0]*e[1]-l[1]*e[0])/(h[0]*h[0]))]
+                };
+                let square = rate[0]*rate[0]+rate[1]*rate[1];
+                if !(square > 0.) { return start }
+                let next = (t-(r[0]*rate[0]+r[1]*rate[1])/square).clamp(lo,hi);
+                let moved = (next-t).abs();
+                t = next;
+                if moved <= 1e-15*span.abs() { break }
+            }
+            // (the search's foot polished, not another's: past its own reach, Newton's went elsewhere)
+            if (t-start).abs() <= 1e-6*span.abs() { t } else { start }
+        };
+        let t = settled(t);
         let (_,h,a) = read(self.a.point(t));
         // carried level with `p`
         let v = match self.carry {

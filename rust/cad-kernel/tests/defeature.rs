@@ -81,6 +81,22 @@ fn a_concave_rounds_gap_is_given_up() {
     deletes_to(&b, &round, 328. * PI, 240. * PI, 5);
 }
 
+/// **A face in pieces is there while one of them is** (brep-bench's
+/// `edit/l-block-inside-round-deleted`): an L-shaped block's inside corner rounded, the flats the
+/// round's piece brought lying beside the block's own caps, faces of their own on one plane; the
+/// round deleted, they go with what it filled in, and the caps stay. It was refused as taking `far`
+/// with it.
+#[test]
+fn a_rounds_own_flats_go_with_it() {
+    let p: [V; 6] = [[0., 0., 0.], [20., 0., 0.], [20., 5., 0.], [5., 5., 0.], [5., 15., 0.], [0., 15., 0.]];
+    let edges = (0..6).map(|k| ProfileEdge::Line { a: p[k], b: p[(k + 1) % 6] }).collect();
+    let l = prism(&Profile { origin: [0.; 3], normal: [0., 0., 1.], loops: vec![edges], names: Vec::new() }, 0., 8.).unwrap();
+    let b = rounded(&l, [5., 5., 4.], 2.);
+    assert_eq!(b.faces().len(), 11, "the round's two flats are not faces of their own");
+    let on = 7. - 2. * std::f64::consts::FRAC_1_SQRT_2;
+    deletes_to(&b, &through(&b, &[[on, on, 4.]]), 1200., 860., 8);
+}
+
 /// A hole's wall deleted: the top and the bottom close over it; a boss deleted: the plate's top
 /// closes over its foot.
 #[test]

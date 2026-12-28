@@ -1153,6 +1153,31 @@ pub struct Named {
     pub proved: bool,pub folds: usize,pub residual: [f64;2],pub burial_seconds: f64,
 }
 
+/// The cuts of the candidate faces `of` picks, traced as `built` traces them, the seconds their
+/// burial reads took, and the candidates' meetings by construction.
+fn traced(found: &Found,tool: &Brep,path: &Trajectory,roll: [f64;2],bar: f64,tol: f64,of: &(dyn Fn((usize,usize)) -> bool + Sync))
+    -> Result<(Vec<super::cuts::Cut>,f64,Vec<Meeting>),Unbuilt> {
+    let roll = [roll[0].min(roll[1]),roll[0].max(roll[1])];
+    let solid = super::member::Solid::new(tool,bar,1.)?;
+    let swept = super::member::Swept::new(&solid,path,roll);
+    let partner = |k: usize,f: usize| partner(found,k,f);
+    let mut ctx = super::cuts::Tracing::new(&found.read,&swept,roll,&found.candidates,tol,&partner);
+    ctx.leaving.clone_from(&found.leaving);
+    let limits = boundaries(found,path,roll,tol)?;
+    let (cut,seconds) = super::cuts::timed(&ctx,tol,DEPTH_STACK,&|k,f| !of((k,f)),false,&limits)?;
+    Ok((cut.cuts,seconds,limits))
+}
+
+/// **The cuts of some of the strip road's candidate faces over `roll`** (#1121), those `of` picks,
+/// and the candidates' meetings by construction: the traces read for seconds, where the whole
+/// contour's take minutes.
+pub fn cuts_of(tool: &Brep,path: &Trajectory,roll: [f64;2],bar: f64,tol: f64,of: &(dyn Fn((usize,usize)) -> bool + Sync))
+    -> Result<(Vec<Meeting>,Vec<super::cuts::Cut>),Unbuilt> {
+    let found = candidates(tool,path,[roll[0].min(roll[1]),roll[0].max(roll[1])],tol)?;
+    let (cut,_,limits) = traced(&found,tool,path,roll,bar,tol,of)?;
+    Ok((limits,cut))
+}
+
 /// **The cuts of the strip road's candidates over `roll` and the walls they name** (#1121): its
 /// candidates (`candidates`) and their cuts (`cuts::cuts`), traced as `built` traces them, each cut
 /// that names a wall read against the walls built of its group at its own instants — what `built`
@@ -1160,15 +1185,8 @@ pub struct Named {
 /// built, so no cut names one that is not.
 pub fn named(tool: &Brep,path: &Trajectory,roll: [f64;2],bar: f64,tol: f64) -> Result<Named,Unbuilt> {
     use super::cuts::Partner;
-    let [a,b] = [roll[0].min(roll[1]),roll[0].max(roll[1])];
-    let found = candidates(tool,path,[a,b],tol)?;
-    let solid = super::member::Solid::new(tool,bar,1.)?;
-    let swept = super::member::Swept::new(&solid,path,[a,b]);
-    let partner = |k: usize,f: usize| partner(&found,k,f);
-    let mut ctx = super::cuts::Tracing::new(&found.read,&swept,[a,b],&found.candidates,tol,&partner);
-    ctx.leaving.clone_from(&found.leaving);
-    let (cut,burial_seconds) = super::cuts::timed(&ctx,tol,DEPTH_STACK,&|_,_| false,false,&boundaries(&found,path,[a,b],tol)?)?;
-    let cut = cut.cuts;
+    let found = candidates(tool,path,[roll[0].min(roll[1]),roll[0].max(roll[1])],tol)?;
+    let (cut,burial_seconds,_) = traced(&found,tool,path,roll,bar,tol,&|_| true)?;
     let mut named = Named {burial_seconds,cuts:cut.len(),walls:0,by_group:vec![0;found.read.groups.len()],unbuilt:Vec::new(),
         proved:found.proved.iter().all(|&p| p),folds:found.folds.iter().map(Vec::len).sum(),residual:[0.;2]};
     for p in found.folds.iter().flatten().flat_map(|f| &f.points) {

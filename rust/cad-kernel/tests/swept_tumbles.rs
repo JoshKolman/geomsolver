@@ -49,18 +49,18 @@ fn the_forward_member_moved_off_its_plane_builds() {
     check_boundary(t,&b);
 }
 
-/// At 0.025 the rim is settled but the sewing still finds a nonmanifold edge.
+/// **At 0.025 too**: refused at the sewing, three faces along one edge, until an arc its builder gives
+/// twice was sewn as one (`an_arc_given_twice_is_sewn_as_one_edge`).
 #[test]
-fn the_forward_member_moved_farther_has_a_nonmanifold_edge() {
-    refused(forward_moved(0.025),"three or more faces meet along the edge");
-}
+fn the_forward_member_moved_farther_builds() { held_to(forward_moved(0.025),14,16.508926); }
 
 /// **The reverse member with its torus moved 0.08 along `x`, its hub as far, and its observer's
-/// heading 19.3°: a double curve is not joined to its swallowtail point.**
+/// heading 19.3°, built**: a double curve was not joined to its swallowtail point, until it was
+/// followed on toward it (`a_double_curve_is_followed_to_where_its_normal_form_holds`). First built with
+/// a flap 3.9e-4 inside the sweep, 14 faces, it is caught (`faces::held`) and built again without it.
 #[test]
-fn a_double_curve_not_joined_to_its_swallowtail_point() {
-    refused(Tumble {centre:[3.08,0.,2.],hub:2.08,heading:19.3,..Tumble::crossed(-1.)},
-        "a double curve not joined to its swallowtail point");
+fn a_double_curve_joined_nearer_its_swallowtail_point() {
+    held_to(Tumble {centre:[3.08,0.,2.],hub:2.08,heading:19.3,..Tumble::crossed(-1.)},15,13.768085);
 }
 
 /// **The forward member seen from 0.6 off its axis, not 0.7071, rolled on to 109°, built**: its trims
@@ -104,12 +104,10 @@ fn check_boundary(t: Tumble,b: &cad_kernel::topo::Brep) {
     }
 }
 
-/// **The reverse member leaning 52°, not 45°: three instants touch a meridian whole** — refused
-/// at once, the road's reading of a meridian's contact needing one.
+/// **The reverse member leaning 52°, not 45°, built: three instants touch a meridian whole**, a
+/// collar about each — refused at once while the road charted one.
 #[test]
-fn three_instants_touch_a_meridian_whole() {
-    refused(Tumble {lean:52.,..Tumble::crossed(-1.)},"instants touch a meridian whole, not one");
-}
+fn three_instants_touch_a_meridian_whole() { held_to(Tumble {lean:52.,..Tumble::crossed(-1.)},19,12.578096); }
 
 /// **The forward member moved 0.1 off its plane, turned 0.6 a radian about a hub at 2.09: a switch
 /// whose crossing is not on its trim's partner.**
@@ -137,11 +135,13 @@ fn a_trim_ends_beside_a_corner_its_partner_no_end_pose() {
 }
 
 /// **The reverse member's tube 0.3, its torus at (3, 0, 2.2), its hub at 1.6 and its observer's axis
-/// 1.0 off: the depth about a swallowtail point is within the tolerance on no disc.**
+/// 1.0 off: a switch whose crossing is not on its trim's partner.** It was refused before that by a
+/// swallowtail point another instant covers, on no disc within the tolerance; such a point has none
+/// now (`a_covered_swallowtail_point_needs_no_disc`).
 #[test]
-fn the_depth_about_a_swallowtail_point_is_within_the_tolerance_on_no_disc() {
+fn a_switch_past_a_covered_swallowtail_point() {
     refused(Tumble {centre:[3.,0.,2.2],hub:1.6,tube:0.3,height:1.,..Tumble::crossed(-1.)},
-        "is not within the tolerance on any disc");
+        "a switch whose crossing is not on the trim's partner");
 }
 
 /// **A forward tumble leaning 66°, its observer turning 1.26 a radian, rolled from −100° to 66.31°:
@@ -341,6 +341,36 @@ fn the_thick_near_orthogonal_tumble_is_built_by_the_tube_road() {
     built(near_orthogonal(0.16),12,27.0249151256,27.0249145939);
 }
 
+/// Random ring `seed` of the 119 #1729 counts: a tumble drawn within brep-bench's ranges, over a half turn.
+fn random_ring(seed: u64) -> Tumble {
+    let mut s = seed.wrapping_mul(0x9E3779B97F4A7C15)^0xABCDEF;
+    let mut u = |lo: f64,hi: f64| { s ^= s<<13; s ^= s>>7; s ^= s<<17; lo+(hi-lo)*((s>>11) as f64/(1u64<<53) as f64) };
+    Tumble {centre:[u(2.,4.),u(-0.5,0.5),u(1.,3.)],hub:u(1.,3.),tube:u(0.15,0.6),ratio:u(0.2,1.),lean:u(20.,70.),
+        heading:u(0.,50.),height:u(0.3,1.2),observer:if u(0.,1.)<0.5 {1.} else {-1.},roll:[-90.,90.]}
+}
+
+/// **A flap folded inside the solid is caught, and the ring built again without it** (#1804): random
+/// ring 51, which the tube road built with part of a sheet 4.9e-3 inside the sweep, `check` passed. The
+/// volume did not show it, a flap's two sides passing nearly the same flux (off by 1.6e-6 with it,
+/// 1.3e-6 without), nor did a 4 × 4 grid a face held to `1e-4` of the solid's size. The sheets'
+/// cuspidal edges, read against the moving tool (`faces::held`), catch it.
+#[test]
+fn a_flap_folded_inside_the_solid_is_caught_and_built_again() {
+    use cad_kernel::swept::closed::Unbuilt;
+    use cad_kernel::swept::tube::{Tube,faces};
+    let t = random_ring(51);
+    let (tool,path,roll,tol) = t.sweep();
+    let ring = cad_kernel::swept::rings::Ring::read(&tool).unwrap();
+    let tube = Tube::pinched(&ring,&path,roll,tol,0.25*ring.thickness).unwrap();
+    let wrong = faces::solid(&tube,tol).unwrap();
+    wrong.check(tol).unwrap();
+    assert!(matches!(faces::held(&tube,&wrong,tol),Err(Unbuilt::Wrong {held:true,..})),"the flap caught");
+    let b = t.ring().unwrap();
+    assert_eq!((wrong.faces().len(),b.faces().len()),(8,9));
+    let v = cad_kernel::props::volume(&b);
+    assert!((v-58.467572).abs() <= 2e-6,"the volume {v}, read with no kernel 58.467572");
+}
+
 /// **A tube road's build that keeps a sheet inside the solid is caught, and built again right**
 /// (`tube::faces::held`, `Tube::completed`): the tumble seen from its own axis, read by the tube road
 /// alone — its sheet `+` folds from the roll's end back to it, and a pocket beside the fold (covered
@@ -456,4 +486,65 @@ fn the_fuzzed_tumbles_are_built_right_or_refused_by_name() {
     }
     eprintln!("the fuzzed tumbles: {built} built, {refused} refused");
     assert!(built >= 12,"{built} built, fewer than the 12 the fuzz read");
+}
+
+/// Random ring `seed` built and held to the exact sweep (`held_to`).
+fn ring_built(seed: u64,faces: usize,reference: f64) { held_to(random_ring(seed),faces,reference) }
+
+/// The tumble built, checked and meshed, its volume `reference` to 1e-6 of itself: `reference` read
+/// with no kernel, the tool's least distance over the roll searched at the cells of an octree, a cell
+/// it crosses cut by the plane there, two depths of it extrapolated.
+fn held_to(t: Tumble,faces: usize,reference: f64) {
+    let b = t.ring().unwrap_or_else(|e| panic!("{t:?} refused: {e:?}"));
+    b.check(t.tube/50_000.).unwrap();
+    let v = cad_kernel::props::volume(&b);
+    eprintln!("{} faces, volume {v:.10}, the exact sweep's {reference}",b.faces().len());
+    assert_eq!(b.faces().len(),faces);
+    assert!((v/reference-1.).abs() <= 1e-6,"{t:?}: the volume {v}, the exact sweep's {reference}");
+    // (a loop that crosses itself passes `check`: its mesh does not close)
+    cad_kernel::mesh::mesh(&b,1e-2,0.3).unwrap_or_else(|e| panic!("{t:?}: no mesh: {e}"));
+}
+
+/// **Two instants each touching a meridian whole, built**: a collar about each, its rim an edge of
+/// its own (`Tube::pinches`) — refused as "instants touch a meridian whole, not one". Random ring 13
+/// from 14° of its roll, which holds both, at 24.3° and 79.4°: a third of the time its whole roll
+/// takes (22 faces, 22.890845).
+#[test]
+fn two_instants_touching_a_meridian_whole_are_built() {
+    held_to(Tumble {roll:[14.,90.],..random_ring(13)},21,7.949827);
+}
+
+/// **A double curve followed on toward its swallowtail point**: from the disc's rim, 0.043 off the
+/// point, the normal form stands 2.2e-5 off the curve, twice the tolerance; followed nearer it holds.
+#[test]
+fn a_double_curve_is_followed_to_where_its_normal_form_holds() { ring_built(14,17,25.483052); }
+
+/// **An arc 1e-4 long beside a swallowtail point sewn as the edge its builder gave twice**
+/// (`sew`'s `pair_shared`), not cut against the rim it leaves: three faces met along it.
+#[test]
+fn an_arc_given_twice_is_sewn_as_one_edge() { ring_built(15,15,24.376134); }
+
+/// **A swallowtail point covered deeper than the tolerance bounds nothing** and has no disc: it was
+/// refused as within the tolerance on none.
+#[test]
+fn a_covered_swallowtail_point_needs_no_disc() { ring_built(21,19,14.987638); }
+
+/// **A cut from a swallowtail point goes the way that crosses neither of its own leaves**, where the
+/// kernel runs all but along the roll.
+#[test]
+fn a_swallowtail_points_cut_crosses_neither_leaf() { ring_built(111,15,19.117666); }
+
+/// **A cut that can only cross a pinch's rim is refused by name**: built, a face's loop crossed
+/// itself and the solid stood 3.4e-6 short of its volume, every check of its faces and edges passed.
+#[test]
+fn a_cut_across_a_pinchs_rim_is_refused() { refused(random_ring(96),"crosses its own double curve or a pinch's rim"); }
+
+/// **A face whose boundary shrinks to a point along the sheet's kernel is measured whole**: beside a
+/// swallowtail point an arc shorter in space than the tolerance is sewn a degenerate edge, and its
+/// curve in the face's parameters, no straight line, was left out of the face's flux — two right
+/// solids measured 3.7e-5 and 8.8e-5 of themselves too large (`props`' `integrated`).
+#[test]
+fn a_degenerate_edge_drawn_by_a_curve_is_measured() {
+    ring_built(42,22,9.879242);
+    ring_built(76,22,10.142179);
 }

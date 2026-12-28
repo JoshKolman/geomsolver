@@ -293,7 +293,7 @@ impl Patch<'_> {
         // Exclude only boxes strictly inside the collar hole. For a
         // circular core |Sθ × St|² = R²(A²+B²). The reach condition
         // prevents excluding any part of the separate near miss.
-        if let Some(pinch) = &self.tube.pinch {
+        for pinch in &self.tube.pinches {
             let (t0, theta0) = pinch.collar.at;
             let dt = (t - num(t0)).range();
             let dx = (th - num(theta0) - constant(I::new(tau.next_down(), tau.next_up()))).range();

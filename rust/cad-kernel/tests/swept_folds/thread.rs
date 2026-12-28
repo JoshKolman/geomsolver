@@ -3,7 +3,7 @@
 #[path = "../../examples/support/worm.rs"]
 mod worm;
 
-use cad_kernel::{geom,props,step,step_read,swept::strips,topo::Brep};
+use cad_kernel::{geom,props,step,step_read,swept::{cuts::Partner,strips},topo::Brep};
 use std::f64::consts::{FRAC_PI_2,TAU};
 use std::sync::{Arc,atomic::{AtomicUsize,Ordering}};
 use std::time::Instant;
@@ -353,7 +353,7 @@ fn closes(roll: [f64;2],faces: usize) {
 /// **Rolls the strip road's cures were not made on** (#1121): four of ten written down before the
 /// corner of a wall's fold and its rail was solved, so the road closes for a roll and not for those
 /// it was tuned on. Of the ten, 0.7 to 1.9, 1.3 to 3.3 and 0 to 3.5 have gates of their own above;
-/// 1.7 to 4.4, 3.3 to 6.2 and 0 to 5.6 are still refused, by name.
+/// 1.7 to 4.4, 3.3 to 6.2 and 0 to 5.6 are built too, with none.
 #[test]
 #[cfg_attr(not(feature="slow"),ignore="slow tier, the strip road from 0.2 to 0.9 and its judge")]
 fn the_strip_road_closes_from_0_2_to_0_9() { closes([0.2,0.9],70); }
@@ -557,4 +557,38 @@ fn a_point_beside_a_threads_fold_is_read_on_its_own_layer() {
         }
     }
     assert!(read > 70_000 && turned.is_empty(),"{} of {read}: {:?}",turned.len(),&turned[..turned.len().min(6)]);
+}
+
+/// **A fan's cut starts on the rail it leaves** (#1121): a tool's face posed at the end of the roll,
+/// cut by the fan of a chain that bounds it. A step no solve settled ended the trace short of its
+/// rail; it is taken again, shorter.
+#[test]
+fn a_fans_cut_starts_on_the_rail_it_leaves() {
+    let w = Worm::default();
+    let tool = w.tool().unwrap();
+    let tol = geom::tolerance(tool.size());
+    let face = (1,7);
+    let (rails,cuts) = strips::cuts_of(&tool,&w.motion(),[1.2,1.48],0.01,tol,&|f| f == face).unwrap();
+    let cut = cuts.iter().find(|c| c.partner == Partner::Fan {chain:0}).unwrap();
+    let off = [cut.pts[0],cut.pts[cut.pts.len()-1]].into_iter().flat_map(|p| {
+        rails.iter().filter(|m| m.uses.iter().any(|u| u.face == face)).flat_map(move |m| m.span.map(|t| {
+            cad_kernel::util::space::distance(m.curve.point(t),p)
+        }))
+    }).fold(f64::INFINITY,f64::min);
+    assert!(off <= tol,"{off:e} from the nearest corner of the face's rails");
+}
+
+/// **A cut lands on the rim it runs to without running back along it** (#1121): a blend's fan cut
+/// by the blend posed at the start of the roll, which touches the fan all along that rim. The
+/// middle of the cut's last span was read on the rim, behind the point it lands at.
+#[test]
+fn a_cut_lands_on_its_rim_running_on() {
+    use cad_kernel::util::space::{dot,sub};
+    let w = Worm::default();
+    let tool = w.tool().unwrap();
+    let tol = geom::tolerance(tool.size());
+    let (_,cuts) = strips::cuts_of(&tool,&w.motion(),[1.7,2.2],0.01,tol,&|f| f == (24,0)).unwrap();
+    let cut = cuts.iter().find(|c| c.partner == Partner::Pose {end:0,face:9}).unwrap();
+    let back = cut.pts.windows(3).filter(|p| dot(sub(p[1],p[0]),sub(p[2],p[1])) < 0.).count();
+    assert!(cut.pts.len() > 10 && back == 0,"{back} of {} points turn back",cut.pts.len());
 }

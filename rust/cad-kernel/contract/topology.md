@@ -904,7 +904,11 @@ faces, joined where their boundaries are one curve, nothing intersected. The rul
 against the tolerance the pieces were built to, in one order: an edge whose curve lies within it of
 its start is a pole, a degenerate edge its face uses once (a B-spline's by its poles, which hold
 it); vertices merged by the pool; a boundary edge cut at another's vertex (`tolerant::on_stretch`,
-by `boolean::cut_with`, as a Boolean cuts its edges), so a side held in pieces pairs one to one; two
+by `boolean::cut_with`, as a Boolean cuts its edges), so a side held in pieces pairs one to one —
+but first two boundary edges, and two only, on one and the same spline over one stretch between the
+same vertices are one edge as given, their builder's own (`sew`'s `pair_shared`): beside a
+swallowtail's point an arc 1e-4 long lies within the tolerance of the rim it leaves, and cut against
+it three faces met along one edge (`swept_tumbles::an_arc_given_twice_is_sewn_as_one_edge`); two
 boundary edges between the same vertices one edge where the middle of one lies on the other
 (`tolerant::same_edge`, a Boolean's own test) — a third along them `NotManifold`, none `Open`. The
 curve kept is the one bounding the face hardest to invert onto (`Surface::inversion`: searched over

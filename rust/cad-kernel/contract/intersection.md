@@ -137,8 +137,7 @@ from it, one branch gave up its end to that seed, and the cells either side were
 either surface's curvature jumps** (`ssi::fitted`, `Surface::curvature_seams`): a net's knots, or a
 swept curve's, of multiplicity its degree less one or more. The meeting turns its curvature at once
 there, which no cubic of two continuous derivatives follows but by halving without end; the pieces
-join at the crossing's own point, a knot of the degree's multiplicity. Of the two, the fit with fewer
-gaps off the surfaces is the curve. A well's transom of splines and lines met by its side wall was
+join at the crossing's own point, a knot of the degree's multiplicity. A well's transom of splines and lines met by its side wall was
 left 7.7e-6 off the transom over two fifths of its length, at a tolerance of 5.6e-8.
 
 **A sheet's offset, and the pipe about a curve, have a seam at a knot of multiplicity one less**
@@ -147,9 +146,43 @@ sheet's offset turns its curvature at once at every simple knot. The Benchy's we
 cut by its deck, was left 9.3e-7 off at such a knot, over ten of its body's tolerances, and the
 edge said nothing of it. An affine image's seams are its preimage's.
 
+## A trace no cubic is fitted to is given as itself, never as its nearest miss
+
+**Gate:** `brep::a_trace_no_cubic_follows_is_given_as_itself`,
+`brep::a_point_is_carried_onto_two_surfaces_that_all_but_touch`,
+`brep::a_trace_of_a_folded_offset_stays_on_its_layer`,
+`brep::two_knots_an_offsets_trace_crosses_in_one_step_are_each_a_break`,
+`brep::a_meeting_ending_at_a_touch_off_its_surface_says_how_far`.
+
+**A fit is offered only where it stands on both surfaces between its points** (`ssi::fitted`, #880),
+to the trace's own four tolerances; where neither one cubic nor the pieces between the curvature seams
+do, the trace is the curve, on both to rounding wherever it is read. The nearest of the fits was given
+in its place and nothing told its caller: a foot's was 5.4e-6 off, two walls' 2.1e-3, and one looped
+17 mm away from its trace, each of an edge that said it stood on its faces. **Beside a point of the
+trace that itself stands off a surface** — a touch it was carried to, a few tolerances off (#711) — a
+fit is held to no less than that: it passes through the point, and none is nearer there. A fit is refined
+while fewer of its gaps are off or the farthest of them falls by half, and the pieces break at every seam
+the trace crosses, two crossed in one of its steps each a break of its own.
 A trace that crosses more such lines than it has steps is not cut at them: the surface is knotted
 finer than the trace is read, and no stretch lies between two lines for a piece to follow. (A round's
 canal on a sheet run on past its seam, 540 lines, crossed 150 of them a step: it was cut without end.)
+
+**A trace of an offset sheet is read on the layer its points are on** (`Traced::feet`), as one of the
+sheet itself is: an offset by more than its sheet's radius folds over itself, and the sheet's foot nearest
+a point of it is another layer's. Read from that, a hull's two inner sides' offsets met in a trace that
+began 0.25 off its own first point.
+
+**Where its surfaces all but touch a trace is carried onto both along the normal they share**
+(`Traced::projected`): under a sine of 1e-4 the two ways onto them are one to rounding and the least
+move has no two to solve for, so the point was left where it was guessed, 2e-7 off both. Only where
+both distances ask for one move, to a tenth: where they differ the surfaces stand apart there, a
+touch short by a few tolerances, and the mean of the two is on neither. And only for a trace that is
+itself the curve (`Traced::kept`). A march's probe is told it can stand on no point there, by which a
+round's spine ends where its sides come tangent (in the solver's suite, slow,
+`benchy::the_hull_is_widened_by_one_number`), and a trace is fitted as its march read it
+(`Traced::fitting`): read along the shared normal by the fit alone, the stubs a march leaves beside a
+touch ran on along it, and a band's pieces did not close
+(slow, `spline_bands::a_band_round_a_periodic_plan_shrunk_is_its_operands_shrunk_and_met`).
 
 ## A near-contact the unseen search cannot resolve off either face is clear, not refused
 
@@ -1246,12 +1279,15 @@ where they called the trace and a march of their own beside it.
 
 ## A side of a face's box lying in the other surface is a branch of their meeting, read before its ridges
 
-**Gate:** `spline_walls::a_round_on_a_spline_wall_unites_with_a_solid_cut_by_that_wall`.
+**Gate:** `spline_walls::a_round_on_a_spline_wall_unites_with_a_solid_cut_by_that_wall`,
+`meeting::two_stretches_of_a_rims_round_join_where_its_canals_side_turns_sharply`.
 
 **A side of a face's box of parameters lying in the other surface is a branch of their meeting**
 (#1154, `meeting::box_sides_on`), read in `marched` where the march is refused as shallow, before
-any ridge: a side of either box whose 33 points are within `ON_CURVE` of the other surface is laid
-as a branch through 65, touching where the normals are along each other at nine of them, crossing
+any ridge: a side of either box whose 33 points, and its places between either surface's marks, are
+within `ON_CURVE` of the other surface is laid as a branch: a B-spline sheet's as the spline it is, the
+end row or column of its net there (`net_side`), any other through 65 (or as many more as bring its fit
+as near them), touching where the normals are along each other at nine of them, crossing
 otherwise (a periodic parameter spanning its period has no side). Where the march was refused on
 such a side, or past either box (the touch run on past both faces), no ridge is sought: a shallow
 stretch inside both boxes no side holds is refused again when the march is read with them known. A
@@ -2018,7 +2054,8 @@ turned from a creased profile is not read for corners.
 ## A cylinder touching a torus round a meridian meets it there and crosses it beside the meridian
 
 **Gate:** `swept_door::a_bull_nose_along_a_line_an_arc_and_a_line_through_the_door_is_its_sweep`,
-`touch_curves::each_closed_form_for_a_touch_is_held_to_the_general_method`; in the solver's suite
+`touch_curves::each_closed_form_for_a_touch_is_held_to_the_general_method`,
+`touch_curves::a_spindles_lemon_is_not_crossed_where_its_outer_sheet_is`; in the solver's suite
 `flat_faces::a_bull_nose_mill_slid_to_a_stop_inside_the_block`.
 
 **A cylinder touching a torus round a meridian meets it there** (`ssi::tube_along_torus`): of the
@@ -2030,7 +2067,11 @@ and the cylinder its meridian sweeps under a slide,
 meridian** (#880 K1), where the middle circle bends away from the tangent: at the height `h` across
 the tube the cylinder's line `q = √(r² − h²)` in from the axis meets the torus's circle of radius
 `R + q` at `±2√(Rq)` along the tangent, two curves from the meridian's lowest point to its highest
-in closed form, laid through their points with their ends there.
+in closed form, laid through their points with their ends there. A spindle's lemon is crossed nowhere: at
+each level it is the one circle of radius `q − R`, which the line `q` in touches at the meridian. It
+was given its outer sheet's crossing, and a cylinder's edge ran by that to the lemon's corner and
+back (brep-bench's `integration/nist-ctc-02`). Two tori touching round a meridian (`tori_touching`)
+are read so too, a lemon's crossing on the part of a circle that is its own left to the march.
 
 ## A level circle screwed meets what the screw's axis runs along in closed form
 
