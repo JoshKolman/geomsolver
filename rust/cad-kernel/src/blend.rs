@@ -1165,6 +1165,7 @@ impl Shape<1> for SheetCut {
         Some([[std::array::from_fn(|k| uv[k]*two+su[k]*ddu+vv[k])]])
     }
     fn off(&self,[t]: [[f64;2];1]) -> Option<(crate::enclose::I3,f64)> { self.runs_off(t) }
+    fn halved_on(&self) -> bool { true }
 }
 
 impl CurveDefinition for SheetCut {

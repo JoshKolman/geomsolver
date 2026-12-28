@@ -292,7 +292,9 @@ A `SheetCut`'s foot is the nearest there is over `[0, 1]`, searched whole (`near
 enclosure and its second rate, `C″ = 2 u′ S_uv + u″ S_u + S_vv`. Where the cut runs off to infinity
 nothing encloses it, and how near it comes is told from below by its ruling: `|u| ≥ |α|/|β|` lengths
 of it from its start (`SheetCut::runs_off`), read once a part and kept; a part four times the sheet's size off
-is cut no finer. Newton's method from the sheet's own `v` at the point
+is cut no finer beforehand. A search halves on beside such a place (`Shape::halved_on`): given up at a
+thirty-second of the cut, as a shape that encloses nothing is, a cut of four turns lost the good
+stretch beside it, and a point 0.24 off it was put 17.8 off. Newton's method from the sheet's own `v` at the point
 rested on another of the turns the cut runs through: a hobbing worm's flank cut off square, read at
 244 points about it, was given a farther place of the cut or of its edge in 115 of 488 readings. A
 point beside that worm read 12.17 from an edge 9.64 off, so another edge as its nearest feature, and

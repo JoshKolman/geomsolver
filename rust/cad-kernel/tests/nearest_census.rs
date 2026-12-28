@@ -138,15 +138,19 @@ fn scanned(at: &dyn Fn(f64) -> V,[a,b]: [f64;2],p: V,n: usize) -> (f64,f64) {
 /// hobbing worm's flanks cut off by its end planes, read at points about them and at one beside the
 /// worm, whose foot on the whole cut Newton's method had put on another turn, 23.8 off, and so on
 /// the edge at its end, 12.17 off: the edge passes it at 9.64. The depth read there was a point's
-/// 10.8 inside a tool it stands outside.
+/// 10.8 inside a tool it stands outside. And a square thread's of four turns, cut along its axis: a
+/// thirty-second of its cut holds where it runs off to infinity and places beside it, which a search
+/// gave up together, 17.8 off where 0.24 is right.
 #[test]
 fn a_threads_cut_edge_is_read_at_its_nearest_point() {
     use cad_kernel::{geom::Curve,query::Located,topo::EdgeCurve};
     let worm = crate::swept_generated::worm_thread([0.,30.,10.],0.,52.);
-    let located = Located::new(&worm,1e-7);
+    let bar = crate::swept_rings::polygon(&[[4.,0.,-1.],[12.,0.,-1.],[12.,0.,1.],[4.,0.,1.]]);
+    let square = cad_kernel::build::screwed(&bar,[0.;3],[0.,0.,1.],4.3*TAU,4.3*6.).unwrap();
+    let square = cad_kernel::build::kept(&square,[0.,8.,0.],[0.,1.,0.],0.).unwrap();
     let mut rng = Rng::new(699);
     let (mut read,mut wrong) = (0,Vec::new());
-    for (i,e) in worm.edges().iter().enumerate() {
+    for thread in [&worm,&square] { let located = Located::new(thread,1e-7); for (i,e) in thread.edges().iter().enumerate() {
         let EdgeCurve::Curve(c) = &e.curve else { continue };
         if !matches!(c,Curve::Defined(d) if d.kind() == "sheet cut") { continue }
         let size = distance(c.point(e.t[0]),c.point(e.t[1])).max(1.);
@@ -164,8 +168,8 @@ fn a_threads_cut_edge_is_read_at_its_nearest_point() {
                 if d > least+BAR*size || what == "the cut" && !passed(c,p,d,size) { wrong.push((i,what,p,d,least)) }
             }
         }
-    }
-    assert!(read >= 400,"feet read: {read}");
+    } }
+    assert!(read >= 1000,"feet read: {read}");
     assert!(wrong.is_empty(),"{} of {read} (edge, of what, point, distance given, nearest): {:?}",wrong.len(),&wrong[..wrong.len().min(6)]);
 }
 

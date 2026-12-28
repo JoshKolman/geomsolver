@@ -51,6 +51,9 @@ pub(crate) trait Shape<const P: usize> {
     /// Of a box that runs off, to infinity it may be, where nothing encloses it: a box in space and no more than
     /// how far every place of it stands from any point of that box, where that is told.
     fn off(&self,_bx: [[f64;2];P]) -> Option<(I3,f64)> { None }
+    /// Whether a part nothing encloses is halved on: one of a shape enclosed everywhere but where it
+    /// runs off, however little of a piece, holds beside that place some that is.
+    fn halved_on(&self) -> bool { false }
     /// The parts that may come nearer `p` than `need`, the nearest last, where the shape finds them
     /// itself; else its `Tiles` are read.
     fn near<'s>(&'s self,_p: V,_need: f64) -> Option<Vec<Named<'s,P>>> { None }
@@ -452,7 +455,7 @@ fn search<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64),tiles: &Til
                 if low >= want { proved &= patch.proved; continue }
             }
         }
-        if !patch.bounded() && (0..P).all(|i| (bx[i][1]-bx[i][0])*BLIND <= whole[i][1]-whole[i][0]) { proved = false; continue }
+        if !patch.bounded() && !s.halved_on() && (0..P).all(|i| (bx[i][1]-bx[i][0])*BLIND <= whole[i][1]-whole[i][0]) { proved = false; continue }
         if let Some(t) = kept.filter(|t| t.halves.held().is_some() || tiles.room.take(2)) {
             match t.halves.get(|| t.halved(s).map(Box::new)) {
                 Some(two) => left.extend(two.iter().map(Left::Kept)),
