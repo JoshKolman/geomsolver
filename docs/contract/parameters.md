@@ -718,7 +718,7 @@ where a rule came from.
     Refused: a relation the solve holds reading it (`envelope::held::motion`, E080), a profile in
     the plane generated under it.  A graft carries one with its path and its frame
     (`MotionDef::remapped`, #684 D: `solid_sweeps/path.sv`'s rebuild keeps it whole,
-    `rebuild::a_rebuild_that_removes_nothing_keeps_everything`), and leaves behind one along a
+    `rebuild::keeps_everything`, asked by `every_example`), and leaves behind one along a
     curve traced in space, which its walk renumbers after the motions.  Today's station words
     (`std.stations.On`, `std.stations.Minimal`, `std.stations.Frenet`) still solve a plane at every
     station; the corpus is not moved onto the frames.

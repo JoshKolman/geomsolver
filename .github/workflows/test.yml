@@ -12,8 +12,8 @@
 #             rust/test-times.tsv: run, not built, so a shard spends its minutes testing
 #   solver    the core with its `solids` feature off, as a program that only solves constraints
 #             imports it: its tests, and that it links no B-rep kernel (scripts/solver-size.sh)
-#   web       both release artefacts, as `make release` builds them, then the web suite against
-#             the wasm
+#   web       the release wasm, as `make wasm` builds it, then the web suite against it.  The
+#             native release library, which no web test loads, is slow.yml's
 #
 # No job caches its Rust build.  A fresh checkout's sources are newer than anything a cache could
 # hold, and cargo judges the workspace's crates by those times, so they compile in every run; the
@@ -137,9 +137,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      # the native library and the wasm in one Cargo job graph; the native one has to link too
-      - name: Both release artefacts
-        run: make release
+      - name: The release wasm
+        run: make wasm
       - name: The web suite
         run: |
           npm ci
