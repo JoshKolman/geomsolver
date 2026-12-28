@@ -1911,6 +1911,14 @@ the rail, tangent there, crosses any plane square to the chord 3e-8 off. With it
 2.5 rad, from 0.5 to 3.6 and from 2 to 6 is built.
 (`swept_folds::thread::the_strip_road_closes_where_a_fold_crosses_a_rail`, slow tier)
 
+**A cut lands on its rim by the step of least squares** (`cuts::landed`, `cuts::least_step`, #699). The
+instant held at the end and the posed face's normal held square to the rate are two rows beside the
+meeting's own, one more than the unknowns, and `Jᵀ (J Jᵀ)⁻¹ r` is no step of such a system: `J Jᵀ` is
+singular, and the step its rounding's. The tapered thread turned from 2 to 6 had one landing in 35 thrown
+6.5 off onto another branch, by which last digit its start came with, and the cut laid out to it.
+(`cuts::a_cut_lands_where_its_rims_rate_lies_in_the_face`, and in the slow tier
+`swept_folds::thread::the_strip_road_closes_from_2_to_6`)
+
 **One contact is not a wall's meeting with itself** (`cuts::one_contact`, #1121). About a contact
 the tool's distance from the point goes as `bδ²/2`, so where `b` is small a second instant some way
 off satisfies the wall's equations to the tolerance. A meeting of a wall with its own group is one

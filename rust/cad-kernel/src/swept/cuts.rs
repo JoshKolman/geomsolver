@@ -161,10 +161,15 @@ impl Eqs<'_> {
     }
 }
 
-/// `J⁺ r`, the least step clearing `r` under the Jacobian `J` (rows by unknowns, rows fewer or as
-/// many): `Jᵀ (J Jᵀ)⁻¹ r`. `None` where `J J ᵀ` is singular.
+/// `J⁺ r`, the least step clearing `r` under the Jacobian `J` (rows by unknowns): `Jᵀ (J Jᵀ)⁻¹ r`
+/// where the rows are fewer or as many, `None` where `J J ᵀ` is singular; and the step of least
+/// squares where they are more, as `landed`'s two pins make them, `J J ᵀ` singular of any such `J`.
 fn least_step(j: &[Vec<f64>],r: &[f64]) -> Option<Vec<f64>> {
     let (m,n) = (j.len(),j[0].len());
+    if m > n {
+        use crate::util::linalg::{min_norm_solve,Mat};
+        return Some(min_norm_solve(&Mat::from_vec(m,n,j.concat()),r,1e-12).0)
+    }
     let mut g = vec![0.;m*m];
     for a in 0..m { for b in 0..m { g[a*m+b] = (0..n).map(|k| j[a][k]*j[b][k]).sum() } }
     let mut y = r.to_vec();
