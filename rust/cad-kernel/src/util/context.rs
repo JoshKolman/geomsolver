@@ -111,7 +111,7 @@ const SHARDS: usize = 8;
 struct Shard([AtomicU64;KINDS]);
 
 /// How many kinds `Count` names.
-const KINDS: usize = 15;
+const KINDS: usize = 16;
 
 /// The shard this thread adds to: the threads dealt round them in the order they first count.
 fn shard() -> usize {
@@ -146,6 +146,8 @@ pub(crate) enum Count {
     Crossings = 13,
     /// Bézier patches read to prove a sheet's foot the nearest (`geom::proved`).
     Patches = 14,
+    /// A Boolean's edges read against their faces (`topo::editor::Readings`), those kept not among them.
+    Standings = 15,
 }
 
 impl Counts {
@@ -176,6 +178,8 @@ impl Counts {
     #[doc(hidden)] pub fn crossings(&self) -> [u64;2] { [self.get(Count::Arrivals),self.get(Count::Crossings)] }
     /// The Bézier patches read to prove the feet of B-spline sheets the nearest.
     #[doc(hidden)] pub fn patches(&self) -> u64 { self.get(Count::Patches) }
+    /// How often a Boolean read one of its edges against a face, a reading kept not counted again.
+    #[doc(hidden)] pub fn standings(&self) -> u64 { self.get(Count::Standings) }
 }
 
 /// **What a caller sets for the kernel's work** (the module's account).  A clone counts with the one

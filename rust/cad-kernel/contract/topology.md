@@ -174,7 +174,8 @@ that order.
 
 ## An edge another curve was merged into is measured against its faces' own pcurves
 
-**Gate:** `swept_general::one_arm_of_a_tilted_star_is_cut_its_merged_edges_measured`.
+**Gate:** `swept_general::one_arm_of_a_tilted_star_is_cut_its_merged_edges_measured`,
+`eave_overruns::a_booleans_loose_edges_are_read_once_against_each_face`.
 
 An edge stands off the faces of a curve merged into it by as far as that curve stood from it, past
 the tolerance where the two part by more (`merged`). That is read curve against curve, and `check`
@@ -182,7 +183,16 @@ reads the edge against the pcurve, which ends at the vertex's foot. So once the 
 such edge is measured on them (`Editor::measure_merged`, by `standing`, as every tolerance is). **A
 measure is taken only past the tolerance, and up to the merged curve's gap (the tolerance, where the
 gap is less) and one tolerance more, the vertex's**: a pcurve farther off is wrong, and `check`
-refuses it. (Beside a corner of a tilted star's sweep the gap read
+refuses it.
+
+**A reading is taken once** (`Readings`): the arrangement's complex, the result chosen from it and the
+result with its poles closed hold most of the same edges on the same faces, so each reading is kept
+with all it was read from — the edge's curve, stretch, ends and, on a surface with a pole, its
+tolerance; the face's surface and the use's pcurve — and stands for another only where every one of them
+is the same (brep-bench's nist-ctc-05, a B-spline blend cut by one Boolean after another, read each three
+times).
+
+(Beside a corner of a tilted star's sweep the gap read
 1.6100163e-7 and the pcurve 3.4e-13 more, past what `check` allows for rounding.)
 
 ## Two faces' surfaces within ON_CURVE tolerances of each other over what both faces' boxes hold are one surface

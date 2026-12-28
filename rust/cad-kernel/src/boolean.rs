@@ -12,7 +12,7 @@ use super::query::{crossings_within,ruled,Located,Meets,Outline,Place};
 use super::ssi::Ssi;
 use super::meeting::Met;
 use super::complex::{Complex,Origin};
-use super::topo::{give_all,holding,leaving_pole,poleless,reverse_loop,same_surface,unwrap,Brep,Coedge,Edge,EdgeCurve,EdgeId,Editor,Face,FaceId,FaceSource,Given,Margin,Pcurve,VertexId};
+use super::topo::{give_all,holding,leaving_pole,poleless,reverse_loop,same_surface,unwrap,Brep,Coedge,Edge,EdgeCurve,EdgeId,Editor,Face,FaceId,FaceSource,Given,Margin,Pcurve,Readings,VertexId};
 use crate::util::space::{distance,dot,norm,scale};
 use std::collections::{BTreeMap,BTreeSet};
 
@@ -891,7 +891,8 @@ fn boolean_known(a: &Brep,known: Option<&Known>,b: &Brep,op: Op,tol: Tol,read: &
         [a] => FaceSource::From {operand:a.operand,face:FaceId::new(a.face)},
         [] => FaceSource::Primitive,
     }).collect();
-    let c = Complex::new(working_brep(&out,&pool,faces,given),origins,tol).map_err(|e| blamed(e,&osculating).during("arrangement"))?;
+    let (working,standing) = working_brep(&out,&pool,faces,given);
+    let c = Complex::new(working,origins,tol).map_err(|e| blamed(e,&osculating).during("arrangement"))?;
     let mut keep: Vec<Option<bool>> = vec![None;c.shells.len()];
     read.set(true);
     for f in 0..n {
@@ -982,7 +983,7 @@ fn boolean_known(a: &Brep,known: Option<&Known>,b: &Brep,op: Op,tol: Tol,read: &
         history.push(sources[f].clone());
     }
     let given = c.b.given().to_vec();
-    Ok((healed(&edges,&pool,kept,history,&laid,&mut handed,given),handed))
+    Ok((healed(&edges,&pool,kept,history,&laid,&mut handed,given,&standing),handed))
 }
 
 /// `faces` as one boundary over `edges` (`assemble`), the meetings that part nothing healed out
@@ -990,9 +991,9 @@ fn boolean_known(a: &Brep,known: Option<&Known>,b: &Brep,op: Op,tol: Tol,read: &
 /// meeting parted in two given the one enclosing the other as its outer, and a loop through a pole
 /// closed along it (`Editor::close_poles`).
 fn healed(edges: &[WEdge],pool: &Pool,mut faces: Vec<Face>,mut history: Vec<FaceSource>,laid: &[Option<u32>],handed: &mut Known,
-    given: Vec<Given>) -> Brep {
+    given: Vec<Given>,standing: &Readings) -> Brep {
     let parted = heal(&mut faces,handed,&mut history,laid);
-    let (mut result,loose) = assemble(edges,pool,faces);
+    let (mut result,loose,mut standing) = assemble(edges,pool,faces,standing);
     // (what is known of its surfaces' meetings, where a face of it still lies on the first)
     let kept_given = given_on(given,result.faces());
     result.set_given(kept_given);
@@ -1001,7 +1002,7 @@ fn healed(edges: &[WEdge],pool: &Pool,mut faces: Vec<Face>,mut history: Vec<Face
     // a loop through a pole of its surface, a meeting arriving there, closed along it (#797)
     result.close_poles();
     // (the loose edges ending there measured again, their pcurves' ends seated on the pole's row)
-    result.measure_merged_at_poles(&loose,pool.tol.length());
+    result.measure_merged_at_poles(&loose,pool.tol.length(),&mut standing);
     super::query::certify_shells(result.finish())
 }
 
@@ -1187,16 +1188,16 @@ fn add_wedge(ed: &mut Editor,w: &WEdge,v: [VertexId;2],floor: f64) -> EdgeId {
 }
 
 /// `faces` as one boundary, their edges `out` and their vertices `pool`'s, numbered as there: what
-/// a complex of the arrangement is built on.
-fn working_brep(out: &[WEdge],pool: &Pool,faces: Vec<Face>,given: Vec<Given>) -> Brep {
+/// a complex of the arrangement is built on; and what its edges were read to stand off its faces.
+fn working_brep(out: &[WEdge],pool: &Pool,faces: Vec<Face>,given: Vec<Given>) -> (Brep,Readings) {
     let mut ed = Brep::editor();
     for i in 0..pool.pts.len() { ed.copy_vertex(&pool.vertex(i)); }
     for w in out { add_wedge(&mut ed,w,w.v.map(VertexId),pool.tol.length()); }
     for f in faces { ed.face(f); }
-    let at = loose_at(out,pool);
-    ed.measure_merged(&out.iter().enumerate().filter_map(|(i,w)| Some((EdgeId::new(i),w.bar(pool,&at)?))).collect(),pool.tol.length());
+    let (at,mut standing) = (loose_at(out,pool),Readings::default());
+    ed.measure_merged(&out.iter().enumerate().filter_map(|(i,w)| Some((EdgeId::new(i),w.bar(pool,&at)?))).collect(),pool.tol.length(),&mut standing);
     ed.set_given(given);
-    ed.finish()
+    (ed.finish(),standing)
 }
 
 /// **Two pieces of two operands' faces round the same edges, no farther apart than those edges
@@ -1326,7 +1327,7 @@ fn arranged(operands: &[&Brep],given: &[Given],clips: usize,tol: Tol) -> Result<
     let mut used = vec![false;out.len()];
     for c in faces.iter().flat_map(|f| f.loops.iter().flatten()) { used[c.edge.index()] = true; }
     let met: Vec<bool> = met.into_iter().zip(used).filter(|&(_,u)| u).map(|(m,_)| m).collect();
-    let mut complex = Complex::new(working_brep(&out,&pool,faces,given).compacted(),origins,tol)?;
+    let mut complex = Complex::new(working_brep(&out,&pool,faces,given).0.compacted(),origins,tol)?;
     complex.met = met;
     complex.inner = inner;
     Ok(complex)
@@ -1414,7 +1415,7 @@ pub(crate) fn trimmed(operands: &[&Brep],given: &[Given],meet: Meet<'_>,side: &(
             history.push(FaceSource::From {operand:s.0,face:FaceId::new(fi)});
         }
         // (certified again: rejoining edits loops and drops the original certification)
-        let built = healed(&out,&pool,kept,history,&laid,&mut Known::default(),given);
+        let built = healed(&out,&pool,kept,history,&laid,&mut Known::default(),given,&Readings::default());
         super::query::certify_shells(rejoined(built.compacted()))
     };
     if region.is_none() {
@@ -5866,8 +5867,8 @@ fn ends_met(curves: &[super::geom::Curve],tol: Tol) -> Vec<Vec<V>> {
 
 /// The B-rep of `faces`, their edges among `out` (vertices in `pool`), with the vertices and edges
 /// they use renumbered, and the bar each that may stand off its faces was measured on them to
-/// (`WEdge::bar`).
-fn assemble(out: &[WEdge],pool: &Pool,kept: Vec<Face>) -> (Editor,BTreeMap<EdgeId,f64>) {
+/// (`WEdge::bar`), what was read of `out` before (`standing`) taken as read, and all that is now.
+fn assemble(out: &[WEdge],pool: &Pool,kept: Vec<Face>,standing: &Readings) -> (Editor,BTreeMap<EdgeId,f64>,Readings) {
     let mut used = vec![false;out.len()];
     for f in &kept { for c in f.loops.iter().flatten() { used[c.edge.index()] = true; } }
     let mut result = Brep::editor();
@@ -5886,8 +5887,9 @@ fn assemble(out: &[WEdge],pool: &Pool,kept: Vec<Face>) -> (Editor,BTreeMap<EdgeI
     }
     let at = loose_at(out,pool);
     let bars = emap.iter().filter_map(|(old,&new)| Some((new,out[old.index()].bar(pool,&at)?))).collect();
-    result.measure_merged(&bars,pool.tol.length());
-    (result,bars)
+    let mut standing = standing.renumbered(&emap);
+    result.measure_merged(&bars,pool.tol.length(),&mut standing);
+    (result,bars,standing)
 }
 
 /// How near in a face's parameters two uses of one vertex are one node of its pieces' graph
@@ -6718,7 +6720,8 @@ pub fn split(solid: &Brep,sheets: &Brep,tol: f64) -> Result<Vec<Brep>,KernelErro
     // of the solid bounds from outside are the outside, left out, and each other a cell
     let faces: Vec<Face> = kept.iter().map(|&i| face_of(i,false)).collect();
     let origins: Vec<Vec<Origin>> = kept.iter().map(|&i| vec![Origin {operand:pieces[i].0.0,face:pieces[i].1,alike:true}]).collect();
-    let complex = Complex::new(working_brep(&out,&pool,faces,given),origins,tol)?;
+    let (working,standing) = working_brep(&out,&pool,faces,given);
+    let complex = Complex::new(working,origins,tol)?;
     let outside: std::collections::BTreeSet<usize> = kept.iter().enumerate().filter(|&(_,&i)| pieces[i].0 == Side::A)
         .map(|(f,_)| complex.shell_sides[f][1]).collect();
     if super::debug() {
@@ -6739,7 +6742,7 @@ pub fn split(solid: &Brep,sheets: &Brep,tol: f64) -> Result<Vec<Brep>,KernelErro
         let faces: Vec<Face> = shell.iter().filter(|&&(f,front)| !(front && pieces[kept[f]].0 == Side::A))
             .map(|&(f,front)| face_of(kept[f],front)).collect();
         let history: Vec<FaceSource> = own.iter().map(|&f| FaceSource::From {operand:pieces[kept[f]].0.0,face:FaceId::new(pieces[kept[f]].1)}).collect();
-        cells.push(healed(&out,&pool,faces,history,&laid,&mut Known::default(),complex.b.given().to_vec()));
+        cells.push(healed(&out,&pool,faces,history,&laid,&mut Known::default(),complex.b.given().to_vec(),&standing));
     }
     Ok(cells)
 }

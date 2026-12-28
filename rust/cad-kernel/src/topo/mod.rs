@@ -21,6 +21,7 @@ mod id;
 mod provenance;
 mod shell;
 pub use editor::Editor;
+pub(crate) use editor::Readings;
 pub use id::{EdgeId,FaceId,ShellId,VertexId};
 pub use provenance::{FaceOrigin,FaceSource};
 pub use shell::{Lump,Shell};

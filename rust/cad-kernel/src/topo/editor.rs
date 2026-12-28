@@ -2,11 +2,54 @@
 //! through [`Editor`], which maintains index validity, per-edge use counts (along and against),
 //! loop closure checks, and the rule that tolerances are only ever measured from geometry (never
 //! widened by an arbitrary value).
-use crate::geom::{Surface,Uv,V};
+use crate::geom::{Curve,Surface,Uv,V};
+use crate::util::context::{count,Count};
 use crate::util::space::{distance,norm};
 use crate::KernelError;
 use std::collections::BTreeMap;
-use super::{give_all,pole_at,reverse_loop,shell,Brep,Coedge,Edge,EdgeCurve,EdgeId,EdgeUse,Face,FaceId,FaceOrigin,FaceSource,Given,Lump,Pcurve,Shell,ShellId,Vertex,VertexId};
+use std::sync::Arc;
+use super::{give_all,pole_at,poleless,reverse_loop,same_surface,shell,Brep,Coedge,Edge,EdgeCurve,EdgeId,EdgeUse,Face,FaceId,FaceOrigin,FaceSource,Given,Lump,Pcurve,Shell,ShellId,Vertex,VertexId};
+
+/// **What the edges of an arrangement were read to stand off their faces** (`Brep::standing`), each kept
+/// with all it was read from, by its edge: a Boolean reads its edges on the complex's faces, again on
+/// the result's, most of them the same faces, and again where poles were closed. A reading is taken
+/// for the one asked only where everything it reads is the same: the edge's curve, stretch and ends,
+/// the face's surface and the use's pcurve, and the edge's tolerance where the surface has a pole
+/// (`on_pole`, the one place a foot asks it).
+#[derive(Default)]
+pub(crate) struct Readings(BTreeMap<EdgeId,Vec<Reading>>);
+
+#[derive(Clone)]
+struct Reading { curve: EdgeCurve,t: [f64;2],ends: [Vertex;2],tol: Option<f64>,surface: Surface,pcurve: Pcurve,gap: f64 }
+
+impl Reading {
+    fn of(&self,e: &Edge,ends: [Vertex;2],tol: Option<f64>,surface: &Surface,pcurve: &Pcurve) -> bool {
+        let curve = |a: &Curve,b: &Curve| match (a,b) {
+            (Curve::BSpline(x),Curve::BSpline(y)) => Arc::ptr_eq(x,y) || x == y,
+            (Curve::Traced(x),Curve::Traced(y)) => Arc::ptr_eq(x,y) || x == y,
+            _ => a == b,
+        };
+        self.t == e.t && self.tol == tol && (0..2).all(|k| self.ends[k].p == ends[k].p && self.ends[k].tol == ends[k].tol)
+            && match (&self.pcurve,pcurve) {
+                (Pcurve::Line {a,b},Pcurve::Line {a:c,b:d}) | (Pcurve::Inverse {a,b},Pcurve::Inverse {a:c,b:d}) => a == c && b == d,
+                (Pcurve::Curve(a),Pcurve::Curve(b)) => Arc::ptr_eq(a,b) || curve(a,b),
+                _ => false,
+            }
+            && match (&self.curve,&e.curve) {
+                (EdgeCurve::Curve(a),EdgeCurve::Curve(b)) => curve(a,b),
+                (EdgeCurve::Degenerate,EdgeCurve::Degenerate) => true,
+                _ => false,
+            }
+            && same_surface(&self.surface,surface)
+    }
+}
+
+impl Readings {
+    /// The same readings, edge `old` of each pair of `to` numbered `new`.
+    pub(crate) fn renumbered(&self,to: &BTreeMap<EdgeId,EdgeId>) -> Readings {
+        Readings(to.iter().filter_map(|(old,&new)| Some((new,self.0.get(old)?.clone()))).collect())
+    }
+}
 
 /// A mutable builder/editor for a [`Brep`].
 ///
@@ -656,22 +699,34 @@ impl Editor {
     /// that curve, and a pcurve ends at the vertex's foot, off that by up to the vertex's tolerance.
     /// Taken only past `floor` and up to the bar given with the edge: a pcurve farther off is wrong,
     /// and is left to `check`.
-    pub(crate) fn measure_merged(&mut self,known: &std::collections::BTreeMap<EdgeId,f64>,floor: f64) { self.measure_merged_on(known,floor,|_| true) }
+    /// Each is read once (`Readings`).
+    pub(crate) fn measure_merged(&mut self,known: &BTreeMap<EdgeId,f64>,floor: f64,read: &mut Readings) { self.measure_merged_on(known,floor,read,|_| true) }
 
     /// `measure_merged` again once `close_poles` has seated the uses that end at a pole on its row: on the
     /// faces with one, the others' uses being what they were.
-    pub(crate) fn measure_merged_at_poles(&mut self,known: &std::collections::BTreeMap<EdgeId,f64>,floor: f64) {
-        self.measure_merged_on(known,floor,|f| !super::poleless(&f.surface))
+    pub(crate) fn measure_merged_at_poles(&mut self,known: &BTreeMap<EdgeId,f64>,floor: f64,read: &mut Readings) {
+        self.measure_merged_on(known,floor,read,|f| !poleless(&f.surface))
     }
 
-    fn measure_merged_on(&mut self,known: &std::collections::BTreeMap<EdgeId,f64>,floor: f64,asked: impl Fn(&Face) -> bool) {
+    fn measure_merged_on(&mut self,known: &BTreeMap<EdgeId,f64>,floor: f64,read: &mut Readings,asked: impl Fn(&Face) -> bool) {
         if known.is_empty() { return }
         for fi in 0..self.b.faces.len() {
             if !asked(&self.b.faces[fi]) { continue }
             for (li,k) in (0..self.b.faces[fi].loops.len()).flat_map(|li| (0..self.b.faces[fi].loops[li].len()).map(move |k| (li,k))).collect::<Vec<_>>() {
                 let c = &self.b.faces[fi].loops[li][k];
                 let (e,Some(&bar)) = (c.edge,known.get(&c.edge)) else { continue };
-                let d = self.b.standing(FaceId::new(fi),c);
+                let (ed,surface) = (&self.b.edges[e.index()],&self.b.faces[fi].surface);
+                let (ends,tol) = (ed.v.map(|v| self.b.vertices[v.index()]),(!poleless(surface)).then_some(ed.tol));
+                let known = read.0.entry(e).or_default();
+                let d = match known.iter().find(|r| r.of(ed,ends,tol,surface,&c.pcurve)) {
+                    Some(r) => r.gap,
+                    None => {
+                        count(Count::Standings,1);
+                        let gap = self.b.standing(FaceId::new(fi),c);
+                        known.push(Reading {curve:ed.curve.clone(),t:ed.t,ends,tol,surface:surface.clone(),pcurve:c.pcurve.clone(),gap});
+                        gap
+                    }
+                };
                 if d > floor && d <= bar { let ed = &mut self.b.edges[e.index()]; ed.tol = ed.tol.max(d); }
             }
         }

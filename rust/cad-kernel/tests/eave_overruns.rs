@@ -251,3 +251,17 @@ fn a_rim_whose_ball_touches_the_eaves_all_the_way_round_is_rolled_run_by_run() {
     assert_eq!(rim.chain.len(),1,"the run alone");
     combined(&body,&rim.piece,Op::Cut,0.).unwrap().check(10.*tol).unwrap();
 }
+
+/// **An edge standing off its faces is read against each once, not again on the result** (`topo`'s
+/// `Readings`): the rim's cut of the eaves reads its loose edges on the arrangement's faces, and the
+/// result's are the same faces, on the same edges.
+#[test]
+fn a_booleans_loose_edges_are_read_once_against_each_face() {
+    let body = eaved();
+    let rim = roll(&body,[0.,1.,0.],R,tolerance(body.size())).unwrap();
+    let c = cad_kernel::util::context::Context::new();
+    c.run(|| combined(&body,&rim.piece,Op::Cut,0.)).unwrap();
+    // (18 where the result's four are read again)
+    let read = c.counts().standings();
+    assert!((1..=14).contains(&read),"{read} readings");
+}
