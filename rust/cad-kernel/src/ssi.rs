@@ -1847,9 +1847,10 @@ fn ball_in_tube(sp: &Frame,r: f64,t: &Frame,big: f64,small: f64,tol: Tol) -> Opt
 /// `(R − q)² + s² = (R + q)²`, `s = ±2√(Rq)` along the tangent, and no other pair but the touching
 /// ones meets. So the crossing is two curves, `c + (R − q) w ± 2√(Rq) a + h z`, each from the
 /// meridian's lowest point to its highest, exactly on both, laid through its points with their
-/// ends there (a turn's ring torus beside the slide into it, the crossing left out, parted the
-/// cells inside the slide's corner from those beside it nowhere: a 0.35 too much at each join of a
-/// bull nose's slide and turn). The meridian and the crossing, or none for any other cylinder.
+/// ends there. A spindle's outer sheet has both; its lemon (`R < 0`) has the circle `q − R` alone,
+/// which the line `−q` off touches at the meridian, and no crossing. (A turn's ring torus beside the
+/// slide into it, the crossing left out, parted the cells inside the slide's corner from those
+/// beside it nowhere: a 0.35 too much at each join of a bull nose's slide and turn.) The meridian and the crossing, or none for any other cylinder.
 #[allow(clippy::too_many_arguments)]
 fn tube_along_torus(sa: &Surface,sb: &Surface,cy: &Frame,r: f64,t: &Frame,big: f64,small: f64,tol: Tol) -> Option<Vec<Curve>> {
     let (z,a) = (unit(t.z),unit(cy.z));
@@ -1858,10 +1859,13 @@ fn tube_along_torus(sa: &Surface,sb: &Surface,cy: &Frame,r: f64,t: &Frame,big: f
     let foot = add(cy.o,scale(a,dot(sub(t.o,cy.o),a)));
     let rel = sub(foot,t.o);
     if dot(rel,z).abs() > tol.length() || (norm(rel)-big.abs()).abs() > tol.length() || dot(unit(rel),a).abs() > part::ALIGNED { return None }
-    let (rr,big) = (small.abs(),big.abs());
+    let (rr,big,lemon) = (small.abs(),big.abs(),big < 0.);
     let w = unit(sub(rel,scale(z,dot(rel,z))));
     let along = unit(cross(z,w));
     let mut out = vec![Curve::Circle(Frame::new(foot,a,unit(rel)),r.abs())];
+    // (a spindle torus's lemon is at each level the one circle of radius `q − R`, which the line `−q`
+    // off touches at the meridian and the other never reaches: nothing crosses there)
+    if lemon { return Some(out) }
     // the crossing's points over the angle `φ` round the meridian from its lowest point (`h = −r cos φ`),
     // drawn in toward both ends, where `s` parts as `√φ`
     const N: usize = 512;
@@ -1894,7 +1898,7 @@ fn tube_along_torus(sa: &Surface,sb: &Surface,cy: &Frame,r: f64,t: &Frame,big: f
 /// where they turn. The meridian and the crossing's branches, or none for any other two tori.
 fn tori_touching(a: &Surface,b: &Surface,(t,big,small): (&Frame,f64,f64),(u,bog,smell): (&Frame,f64,f64),tol: Tol) -> Option<Vec<Curve>> {
     let z = unit(t.z);
-    let (r,big,bog) = (small.abs(),big.abs(),bog.abs());
+    let (r,big,bog,lemons) = (small.abs(),big.abs(),bog.abs(),[big < 0.,bog < 0.]);
     if norm(cross(z,u.z)) > part::PARALLEL || (r-smell.abs()).abs() > tol.length() || dot(sub(u.o,t.o),z).abs() > tol.length() { return None }
     let d = sub(u.o,t.o);
     let d = sub(d,scale(z,dot(d,z)));
@@ -1925,6 +1929,10 @@ fn tori_touching(a: &Surface,b: &Surface,(t,big,small): (&Frame,f64,f64),(u,bog,
     for (s1,s2) in [(1.,1.),(1.,-1.),(-1.,1.),(-1.,-1.)] {
         let (r1,r2) = (big+s1*r,bog+s2*r);
         if ((r1-r2).abs()-gap).abs() <= tol.length() || (r1+r2-gap).abs() <= tol.length() { continue }
+        // (a spindle torus's lemon has no circle `R + q`, and its circles `R − q` are the lemon's where
+        // `q > R` and its outer sheet's where not: a crossing on one of those is left to the march)
+        if (lemons[0] && s1 > 0.) || (lemons[1] && s2 > 0.) { continue }
+        if (lemons[0] && s1 < 0.) || (lemons[1] && s2 < 0.) { return None }
         let coefficients = |v: f64| {
             let (_,q) = level(v);
             let (r1,r2) = (big+s1*q,bog+s2*q);
@@ -4481,7 +4489,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
         };
         for pts in pts.into_iter().filter(|p| p.len() >= 2) {
             if super::debug() { eprintln!("brep:   a curve of {} points, closed {closed}, from {:?} to {:?}",pts.len(),pts[0],pts[pts.len()-1]); }
-            let traced = Traced::new(a.clone(),b.clone(),pts,closed);
+            let traced = Traced::new(a.clone(),b.clone(),pts,closed).fitting();
             traced_so_far.push(Curve::Traced(std::sync::Arc::new(traced)));
         }
     }
@@ -4534,7 +4542,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
             moved = true;
         }
         if !moved { return c }
-        Curve::Traced(std::sync::Arc::new(Traced::new(t.a.clone(),t.b.clone(),pts,false)))
+        Curve::Traced(std::sync::Arc::new(Traced::new(t.a.clone(),t.b.clone(),pts,false).fitting()))
     }).collect();
     for c in distinct(traced_so_far,tol) {
         let Curve::Traced(t) = &c else { unreachable!() };
@@ -4546,7 +4554,7 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
             let Some(x) = placed_on(&c,t,p,tol) else { continue };
             through.push((x,p));
         }
-        curves.push(fitted(t,Tol::new(tol.fit()),&through).unwrap_or(c));
+        curves.push(fitted(t,Tol::new(tol.fit()),&through).unwrap_or_else(|| Curve::Traced(std::sync::Arc::new(Traced::clone(t).kept()))));
     }
     Ok(curves)
 }
@@ -4581,7 +4589,7 @@ fn parted_at(c: Curve,touches: &[Touch],h0: f64,tol: Tol) -> Vec<Curve> {
         runs.last_mut().unwrap().extend(first.into_iter().skip(1));
     }
     runs.into_iter().filter(|r| r.len() >= 2)
-        .map(|r| Curve::Traced(std::sync::Arc::new(super::geom::Traced::new(t.a.clone(),t.b.clone(),r,false)))).collect()
+        .map(|r| Curve::Traced(std::sync::Arc::new(super::geom::Traced::new(t.a.clone(),t.b.clone(),r,false).fitting()))).collect()
 }
 
 /// Where along the trace `t` (`c`, the curve it is) the point `p` stands, closely: a seed placed a
@@ -5036,22 +5044,20 @@ pub(crate) fn unseen_beside(a: &Surface,domain: [[f64;2];2],b: &Surface,known: &
 /// halving without end, as a canal's fit is broken at its contact's such crossings
 /// (`fillet::knot_crossings`). The pieces join at the crossing's own point, a knot of the degree's
 /// multiplicity (`BSpline::joined`). A well's transom of splines and lines met by its side wall was
-/// left 7.7e-6 off the transom over two fifths of its length, at a tolerance of 5.6e-8. The fit
-/// with fewer gaps off is the answer.
+/// left 7.7e-6 off the transom over two fifths of its length, at a tolerance of 5.6e-8.
+///
+/// **None where every fit is left off** (#880): the trace itself is the curve then, on both surfaces
+/// to rounding wherever it is read. The nearest fit was given in its place, and nothing told its
+/// caller it had missed: an edge up to a thousand tolerances off its faces said it stood on them.
 fn fitted(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<Curve> {
-    let whole = fitted_smooth(t,tol,through);
-    if matches!(whole,Some((_,0))) || t.closed || t.pts.len() < 2 { return whole.map(|w| w.0) }
-    let pieces = pieces_between_seams(t,tol,through);
-    match (whole,pieces) {
-        (Some(w),Some(p)) => Some(if p.1 < w.1 { p.0 } else { w.0 }),
-        (w,p) => w.or(p).map(|c| c.0),
-    }
+    if let Some(c) = fitted_smooth(t,tol,through) { return Some(c) }
+    if t.closed || t.pts.len() < 2 { return None }
+    pieces_between_seams(t,tol,through)
 }
 
-/// `t` fitted between its crossings of its surfaces' curvature seams (`fitted`), and how many gaps
-/// of the pieces are off the surfaces; none where it crosses none, or more than it has steps, or a
-/// piece has no fit.
-fn pieces_between_seams(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<(Curve,usize)> {
+/// `t` fitted between its crossings of its surfaces' curvature seams (`fitted`); none where it
+/// crosses none, or more than it has steps, or a piece has no fit.
+fn pieces_between_seams(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<Curve> {
     let lines: Vec<(&Surface,Vec<(usize,f64)>)> = [&t.a,&t.b].into_iter()
         .map(|s| (s,(0..2).flat_map(|k| s.curvature_seams(k).into_iter().map(move |x| (k,x))).collect::<Vec<_>>()))
         .filter(|(_,l)| !l.is_empty()).collect();
@@ -5082,38 +5088,41 @@ fn pieces_between_seams(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) ->
         while b-a > part::PARAM_SLACK { let m = 0.5*(a+b); if one(at(m),j) == on[i-1][j] { a = m } else { b = m } }
         cuts.push(0.5*(a+b));
     }
-    // (one within an eighth of a step of an end, or of another, is there: `fitted_smooth`'s finest gap)
+    // (one no farther from an end, or from another, than a curve on both stands off is there. Two
+    // crossed within an eighth of a step, each more than that from the other, are each a break: the
+    // second passed over, a rim's meeting with its deck was fitted across it, 30 tolerances off)
     cuts.sort_by(f64::total_cmp);
-    cuts.retain(|&x| x > 0.125 && x < last as f64-0.125);
-    cuts.dedup_by(|x,y| *x-*y < 0.125);
+    let there = |x: f64,p: V| distance(at(x),p) <= tol.on_curve();
+    cuts.retain(|&x| !there(x,t.pts[0]) && !there(x,t.pts[last]));
+    cuts.dedup_by(|x,y| there(*x,at(*y)));
     if cuts.is_empty() { return None }
     let ends: Vec<(f64,V)> = std::iter::once((0.,t.pts[0])).chain(cuts.into_iter().map(|x| (x,at(x)))).chain([(last as f64,t.pts[last])]).collect();
-    let (mut joined,mut off): (Option<super::nurbs::BSpline>,usize) = (None,0);
+    let mut joined: Option<super::nurbs::BSpline> = None;
     for w in ends.windows(2) {
         let ((a,p),(b,q)) = (w[0],w[1]);
         let inner = (0..=last).filter(|&i| i as f64 > a+0.125 && (i as f64) < b-0.125).map(|i| t.pts[i]);
-        let piece = super::geom::Traced::new(t.a.clone(),t.b.clone(),std::iter::once(p).chain(inner).chain([q]).collect(),false);
+        let piece = super::geom::Traced::new(t.a.clone(),t.b.clone(),std::iter::once(p).chain(inner).chain([q]).collect(),false).fitting();
         let c = Curve::Traced(std::sync::Arc::new(piece.clone()));
         let on: Vec<(f64,V)> = through.iter().filter(|&&(x,_)| { let i = t.index_at(x); i >= a && i <= b })
             .filter_map(|&(_,v)| placed_on(&c,&piece,v,tol).map(|x| (x,v))).collect();
-        let (Curve::BSpline(s),missed) = fitted_smooth(&piece,tol,&on)? else { return None };
-        off += missed;
+        let Curve::BSpline(s) = fitted_smooth(&piece,tol,&on)? else { return None };
         // (a piece of few points is of a lower degree: the same curve as a cubic)
         let s = if s.degree < 3 { s.elevated(3-s.degree).ok()? } else { (*s).clone() };
         joined = Some(match joined { None => s,Some(j) => j.joined(&s,tol.length())? });
     }
-    Some((Curve::BSpline(std::sync::Arc::new(joined?)),off))
+    Some(Curve::BSpline(std::sync::Arc::new(joined?)))
 }
 
 /// An open traced curve as a cubic B-spline through its points (on both surfaces already) by chord
 /// length — its own parameter has a kink at every point, which its derivative, a difference of two
 /// projections, reads through the surfaces' noise — each gap's middle projected and the curve
 /// refined where it passes further than `tol` from it, and then where it passes further than
-/// `4 tol` (the trace's own) from either surface between its points; `None` where no refinement
-/// comes within both. Its derivative is then its own exactly: what an integral along it and a
-/// face's curve in its parameters need. Each refinement projects one point a gap, never the whole
-/// curve again. Returned with how many of its gaps are left off the surfaces.
-fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<(Curve,usize)> {
+/// `4 tol` (the trace's own) from either surface between its points, or, beside a point of the trace
+/// that stands farther off (a touch it was carried to, #711), than that point does; `None` where no
+/// refinement comes within both. Its derivative is then its own exactly: what an integral along it
+/// and a face's curve in its parameters need. Each refinement projects one point a gap, never the
+/// whole curve again.
+fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option<Curve> {
     if t.closed || t.pts.len() < 2 { return None }
     // Interpolated from every eighth traced point to begin with, a gap between two interpolated
     // points split at its middle where the fit misses the traced curve there by more than `tol`:
@@ -5177,9 +5186,9 @@ fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option
     // beside an end (a vertex the fit passes through, between two traced points) would crowd it
     let middle = |a: f64,b: f64| { let m = ((a+b)/2.).floor(); if b-a >= 2. && (m-a).min(b-m) >= (b-a)/4. { m } else { (a+b)/2. } };
     let debug = super::debug();
-    // of the fits the trace's check accepted, the one with the fewest gaps off the surfaces, and
-    // their count
-    let (mut best,mut fewest) = (None,usize::MAX);
+    // of the fits the trace's check accepted, the fewest gaps left off the surfaces, and the least
+    // their farthest stood
+    let (mut fewest,mut least) = (usize::MAX,f64::INFINITY);
     for round in 0..24 {
         let pts: Vec<V> = at.iter().map(|&x| point(x)).collect();
         let mut s = vec![0.];
@@ -5208,14 +5217,21 @@ fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option
         // was read at may still stray between them (one through a trace that cut a sharp rim's
         // turn ran 3.4e-6 off its fan), and a gap off the surfaces is split as one that misses
         // (its width no bar: the trace's noise is a quarter of this). Only while that brings
-        // fewer off: a gap narrower than the trace's noise lets the cubic wiggle between points
-        // crowded closer each split (a chamfer's foot on a sheet, 1.4e-6 off in a gap a
-        // twentieth of a step wide, doubled its strays every round), and there the fit with the
-        // fewest is the answer — as near both as interpolation through the trace comes
+        // fewer off, or the farthest of them to half of what it was (a bend sharper than the rest of
+        // its trace, a gap of it off ten times less each round and as many of them): a gap narrower
+        // than the trace's noise lets the cubic wiggle between points crowded closer each split (a
+        // chamfer's foot on a sheet, 1.4e-6 off in a gap a twentieth of a step wide, doubled its
+        // strays every round), and there no fit is as near both as the trace
+        let mut farthest = 0_f64;
         if near {
-            let on = |u: f64| off_both(&t.a,&t.b,super::geom::Curve::point(&fit,u)) <= tol.pad();
+            // (a gap is on them as nearly as the points it passes through are: a trace carried to a
+            // touch a few tolerances off a surface ends off it by as much, and no fit is nearer)
+            let ends: Vec<f64> = pts.iter().map(|&p| off_both(&t.a,&t.b,p)).collect();
             for k in 0..split.len() {
-                split[k] = !(1..4).all(|j| on(s[k]+(s[k+1]-s[k])*j as f64/4.));
+                let held = tol.pad().max(ends[k]).max(ends[k+1]);
+                let off = [1.,2.,3.].map(|j| off_both(&t.a,&t.b,super::geom::Curve::point(&fit,s[k]+(s[k+1]-s[k])*j/4.)));
+                split[k] = !off.iter().all(|&x| x <= held);
+                if split[k] { farthest = off.into_iter().fold(farthest,|a,b| if a >= b { a } else { b }) }
             }
         }
         let missed = split.iter().filter(|&&x| x).count();
@@ -5223,10 +5239,10 @@ fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option
             eprintln!("brep: fit of a {} × {} trace, round {round}: {} of {} points, {missed} gaps \
                 missed{}",t.a.kind(),t.b.kind(),at.len(),t.pts.len(),if near { " off the surfaces" } else { "" });
         }
-        if missed == 0 { return Some((fit,0)) }
+        if missed == 0 { return Some(fit) }
         if near {
-            if missed >= fewest { break }
-            (best,fewest) = (Some(fit),missed);
+            if missed >= fewest && !(farthest <= 0.5*least) { break }
+            (fewest,least) = (fewest.min(missed),least.min(farthest));
         }
         // graded: a gap more than twice a neighbour's length (as that neighbour will be) is split too
         loop {
@@ -5247,7 +5263,7 @@ fn fitted_smooth(t: &super::geom::Traced,tol: Tol,through: &[(f64,V)]) -> Option
         }
         at = next;
     }
-    best.map(|fit| (fit,fewest))
+    None
 }
 
 /// The parameter of the point of `c` nearest `p`, by Newton from `t`.

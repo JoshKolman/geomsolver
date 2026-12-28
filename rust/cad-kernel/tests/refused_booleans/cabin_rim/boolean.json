@@ -1,0 +1,1 @@
+{"op":"union","tol":2.255762955715952e-08,"given":[],"why":"a plane and a bspline meet at 0.00\u00b0 at [61.1975, 31.5449, 28.8300], nearly touching: their meeting is ill-conditioned there, not built yet"}

@@ -436,6 +436,63 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - The meeting of the sheet an edge sweeps with a wall that ends on that edge
   starts on the edge: it could start 3e-4 mm off it, with the tool placed
   square to the axes, and the sweep was refused.
+- A curve that waves about another, or across a surface, and stands on it at
+  every even step it is asked at, is read where it leaves it: a wall waving
+  across a block's edge, a rim waving about a bore and a sheet's side rippling
+  across a plane were refused, and of two crossings of a line by a curve dipping
+  to it between them (`query::crossings_in`) one was lost.
+- A meeting of two surfaces no cubic follows is carried as its own trace, on
+  both surfaces wherever it is read. The nearest fit was given instead, off
+  them by up to millimetres, and nothing said so. Where the two all but touch
+  the trace is on both too: it was left up to 2e-7 off.
+  A trace of an offset sheet that folds over itself is read on the layer it
+  runs on, not from the sheet's nearest foot.
+- A twisted duct turned a little about an axis is built, a turn of 5 degrees
+  as one of 40: a sheet's meeting with the wall it leaves missed the corner it
+  starts at and swung a tenth of a millimetre aside.
+- A torus swept by two turns is no longer returned with part of a face folded
+  inside the solid. Of 119 random such sweeps 56 were built, and five of them
+  held such a flap, 2.6e-4 to 4.9e-3 deep where the tolerance is about 1e-5
+  (0.44.0 builds the same five): `check` passed them, and their volumes were
+  right to 2e-6. Two are now built rightly, and the other three refused, with
+  one more whose flap was four tolerances deep. Such a sweep's faces are read
+  against the moving torus along their folds before it is returned.
+- A whole torus swept by two turns is built in more places: where two or more
+  instants touch one of its meridians whole, and where its boundary folds
+  through a swallowtail point beside one or inside the solid. Of 119 random
+  such sweeps 68 build; the rest are refused by name.
+- Two faces handed the same spline edge are sewn along it as given, however
+  short it is beside another edge.
+- A ball rolls on a face family's wall over an arc (a loft of arcs, a turbine
+  blade's airfoil): the wall is put on its own exact rational net, as one over a
+  line or a spline was. A wall closed on itself is still refused.
+- A ball rolls past the end of a rational sheet on the sheet run on along its
+  tangents, as past any other's, and such a sheet cuts a piece off: past an
+  arc's end the piece was laid up to 0.2 mm off the wall.
+- A ball rolls on a face family's wall over an arc (a loft of arcs, a turbine
+  blade's airfoil): the wall is put on its own exact rational net, as one over a
+  line or a spline was.
+- A ball rolls, and a flat is cut, round a face family's wall closed on itself (a
+  loft of whole circles: its rim, its foot on a plate or a drum) and round any
+  B-spline sheet that closes on itself with no crease: the sheet goes round as a
+  cylinder does, cut along the line it is joined to itself. A round crossing that
+  line without going round the sheet is refused by name.
+- A flat against a sheet is cut on the sheet run on along its tangents wherever
+  a leg stands past its edge, not only at the run's ends: a rim whose wall leans
+  in and bends along it had a flat 1e-6 off its fit, and was refused.
+- A tapered worm's thread is built over more of its rolls: where a wall's
+  fold crosses its rail the two and the cut that leaves there have one
+  corner, where each was solved by itself and they stood up to 1e-5 apart.
+  2.5 and 3.5 radians, and 2 to 6, were refused. And over more again: a cut
+  whose next point no solve settles on is taken by a shorter step, where it
+  was ended or passed onto another of the wall's curves, and one that holds
+  to the wall's own face at the end of the roll is run to its rim. 4, 5, 5.6
+  and 6.2 radians, and 0.1 to 0.7, 1.7 to 4.4 and 3.3 to 6.2, were refused;
+  1.51 to 3.81 still is.
+- The lemon of a torus whose tube is wider than its middle circle does not
+  meet a cylinder, or another torus, touching it round a meridian anywhere
+  beside that: it was given its outer sheet's crossing, points up to twice
+  the middle circle's radius off it.
 
 ## [0.44.0] - 2026-12-26
 

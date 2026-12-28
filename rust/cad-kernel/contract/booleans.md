@@ -671,7 +671,10 @@ corner would pass. Where a face is cut and one of its edges is loose, its pieces
   two pieces share leaves nothing. Where `n` lines end within `d` of a vertex, their closings bound no
   more than `n d²`. The rest is the measuring's: each use's budget, and the strip a loose edge may run
   outside its sheet unseen, at worst its gap by its length, most of the allowance (30 mm² of a face of 3,417 in
-  CADGenBench 211, whose pieces came within 3e-4). An outline wrong by less than that is not caught.
+  CADGenBench 211, whose pieces came within 3e-4). An outline wrong by less than that is not caught. The areas are
+  read to a thousandth of what the outlines may differ by and no nearer (`props::area_to`): read to a
+  measure's last digits, an edge fitted with 5,000 knots took half the build of a part (brep-bench's
+  `integration/nist-ctc-05`), eight readings of it at 0.6 s.
 
 A face its cut leaves whole, or cut along one line twice, passes both: nothing is lost. What refuses it
 is the selection, where a shell is kept on one side of a face and dropped on the other, before a face of the
@@ -1226,7 +1229,8 @@ edge".
 
 ## A touch run reaching an edge's own end is that end
 
-**Gate:** `threads::a_thread_is_cut_through_its_axis_however_many_turns_it_has`, for what is no such run.
+**Gate:** `threads::a_thread_is_cut_through_its_axis_however_many_turns_it_has`,
+`even_steps::a_rim_waving_about_a_bore_crosses_it`, for what is no such run.
 
 **A touch run reaching an edge's own end is that end** (`at_its_ends`): a root the edge reaches from
 its nearer end within `ON_CURVE` tolerances of the surface all the way is read there, a touch (a
@@ -1238,7 +1242,9 @@ are enough (`Curve::places`), here, before any search (`query::along`), and wher
 beside a meeting. A spline's each span is a polynomial of its degree `p` over its weight, so it meets an
 algebraic surface of degree `n` in at most `p n` points or lies on it, and is read at one more, and at the whole's
 sixteenths too (within a reach of the surface at a few places, a curve may leave it between them; and a
-surface with no degree says nothing). Even steps along the whole are one place of a helix's turn at some number of turns: a
+surface with no degree says nothing, so of one the curve is read besides between the surface's own marks along
+it, `query::places_on`: an arc has no marks to say that a wall waves about it, and one bored through a rim of
+thirty-two waves lost its middle crossing to its end). Even steps along the whole are one place of a helix's turn at some number of turns: a
 thread of sixteen, or sixty-four, cut through its axis from where it starts was taken to lie in the plane,
 or lost the crossing sixteen turns from its end (CADGenBench 238 in its middle plane).
 

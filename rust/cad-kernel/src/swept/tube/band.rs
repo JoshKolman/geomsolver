@@ -552,7 +552,7 @@ impl Tube<'_> {
                     if !(p[1] > a && p[1] < b) { return Err(failed(format!("the band through {c:?} leaves the roll at {p:?}"))) }
                 }
             }
-            if let Some(p) = &self.pinch {
+            for p in &self.pinches {
                 let q = band.chart_of([p.collar.at.1,p.collar.at.0]);
                 if q[0].abs() <= t1 && q[1] >= e0 && q[1] <= e1 {
                     return Err(failed(format!("the band through {c:?} holds the pinch at {:?}",p.collar.at)))

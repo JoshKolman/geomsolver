@@ -600,6 +600,31 @@ fn straight(n: &super::nurbs::Net,k: usize) -> bool {
 /// of their meeting stepped onto a second branch, #1161.)
 fn offset_foot(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> Uv { offset_jet(n,p,d).0 }
 
+/// **The foot of a point of the offset by `d` of a sheet, searched cold**: the sheet's nearest where
+/// that stands `d` off on the side `d` is; else — the offset folded over itself there, the nearest foot
+/// another layer's — the first such foot led to from `FEET_ACROSS²` places over the domain, those whose
+/// offset's point is nearest tried first. None where none leads to one.
+fn offset_search(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> Option<Uv> {
+    let near = 1e-6*(1.+norm(p));
+    let stands = |uv: Uv| crate::util::space::distance(offset_d1(n,d,uv).0,p) <= near;
+    if let Some(uv) = continued_foot(n,p,net_search(n,p,false)).filter(|&uv| stands(uv)) { return Some(uv) }
+    let dom = n.domain();
+    let place = |k: usize,i: usize| dom[k][0]+(dom[k][1]-dom[k][0])*i as f64/(FEET_ACROSS-1) as f64;
+    let mut starts: Vec<(f64,Uv)> = (0..FEET_ACROSS*FEET_ACROSS).map(|i| [place(0,i/FEET_ACROSS),place(1,i%FEET_ACROSS)])
+        .map(|uv| (crate::util::space::distance(offset_d1(n,d,uv).0,p),uv)).collect();
+    starts.sort_by(|a,b| a.0.total_cmp(&b.0));
+    starts.into_iter().take(FEET_ACROSS).find_map(|(_,uv)| continued_foot(n,p,uv).filter(|&uv| stands(uv)))
+}
+/// How many places across a sheet a foot of its offset's is sought from (`offset_search`).
+const FEET_ACROSS: usize = 17;
+
+/// How far `p` stands from the offset by `d` of a sheet on its continuation, from the sheet's foot
+/// and jet there (`offset_jet`), and the way it grows: the sheet's normal there.
+fn offset_side(n: &super::nurbs::Net,p: V,d: f64,(uv,[x,xu,xv,..]): (Uv,[V;6])) -> (f64,V) {
+    let (x,g) = patch_side_at(p,uv,(x,xu,xv),n.domain(),&|[u,v]| { let [x,xu,xv,..] = n.d2_continued(u,v); (x,xu,xv) });
+    (x-d,g)
+}
+
 /// `offset_foot`, with the sheet's continuation read there.
 fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     use crate::util::warm::{get,put,Kind};
@@ -612,6 +637,7 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     let beyond = |f: &(Uv,[V;6])| d != 0. && off(f).1.is_some_and(|a| (a+d).abs() <= near);
     let on = |uv: Uv| continued_jet(n,p,uv).unwrap_or_else(|| (uv,n.d2_continued(uv[0],uv[1])));
     let warm = get(Kind::Net,key).and_then(|s| continued_jet(n,p,s)).filter(stands);
+    let led = warm.is_some();
     let found = warm.unwrap_or_else(|| {
         let f = on(net_inverse(n,p));
         if beyond(&f) { on(net_search(n,p,false)) } else { f }
@@ -638,10 +664,13 @@ fn offset_jet(n: &std::sync::Arc<super::nurbs::Net>,p: V,d: f64) -> (Uv,[V;6]) {
     };
     // **a point on the offset of a part of the sheet that is not its nearest has its foot there**
     // (`proved::standing`): where the foot in hand, the last one's or the sheet's own, does not stand
-    // `d` off to a billionth of the size, a place that stands nearer it, to `near`, is the foot
+    // `d` off to a billionth of the size, a place that stands nearer it, to `near`, is the foot. Where
+    // the last one's leads there, only a place the point is on the offset of: a march's next point is
+    // off the offset it follows till it is settled, and is not another part's for standing nearer that
+    // one's by a hair (brep-bench's 3DBenchy, its hull's rounds led onto another part)
     let slack = NEAREST_BY*net_size(n);
     let short = off(&found).1.map_or(near,|a| (a-d).abs().min(near));
-    let better = if d == 0. || short <= slack { None } else { proved::standing(n,p,d,found.0,short-slack,slack) };
+    let better = if d == 0. || short <= slack { None } else { proved::standing(n,p,d,found.0,if led { slack } else { short-slack },slack) };
     let foot = better.map_or(found,|(_,uv)| (uv,n.d2_continued(uv[0],uv[1])));
     // (a start for the next search, and no answer to one of the sheet's own: the foot of no point)
     put(Kind::Net,key,foot.0,[f64::NAN;3]);
@@ -938,8 +967,8 @@ fn nearer_beside(n: &super::nurbs::Net,p: V,uv: Uv) -> Option<Uv> {
 fn net_inverse(net: &std::sync::Arc<super::nurbs::Net>,p: V) -> Uv { net_search(net,p,true) }
 
 /// **A B-spline sheet run on past each edge along its tangents** as far as its poles are wide
-/// (`Net::run_on`): the continuation it is cut by (`sheet_net`) and a ball rolls on past its patch
-/// over (`fillet::smooth`). `None` for a rational sheet or one not clamped.
+/// (`Net::run_on`; a rational sheet's too, `Net::run_past`): the continuation it is cut by
+/// (`sheet_net`). `None` for one not clamped.
 pub(crate) fn run_on_net(n: &super::nurbs::Net) -> Option<super::nurbs::Net> { run_on_across(n.clone(),&[0,1]) }
 
 /// `run_on_net`, past the edges across the parameters `ways` alone.
@@ -953,7 +982,7 @@ fn run_on_across(mut net: super::nurbs::Net,ways: &[usize]) -> Option<super::nur
             let (_,su,sv) = net.d1(u,v);
             let rate = norm(if k == 0 { su } else { sv });
             if !(rate > 0.) { return None }
-            net = net.run_on(k,high,reach/rate)?;
+            net = net.run_past(k,high,reach/rate)?;
         }
     }
     Some(net)
@@ -985,11 +1014,16 @@ fn run_round(n: &super::nurbs::Net) -> Option<super::nurbs::Net> {
 }
 
 /// `run_on_net` of `n`, or `run_round` where it closes on itself and run on past its other edges, kept
-/// in it (`util::kept`): one net for every ball rolled on the sheet.
+/// in it (`util::kept`): one net for every ball rolled on across a sheet's seams (`fillet::smooth`).
+/// A rational one is run round itself alone, and past any edge read by its own polynomials: the arcs
+/// of an earlier round's canal go on as the circles they are, which their tangents leave.
 pub(crate) fn run_on_kept(n: &super::nurbs::Net) -> Option<std::sync::Arc<super::nurbs::Net>> {
-    // (a rational one, run on along no tangents, round itself alone)
-    let round = || run_round(n).map(|n| run_on_across(n.clone(),&[1]).unwrap_or(n));
-    n.kept().run_on.get(|| round().or_else(|| run_on_net(n)).map(std::sync::Arc::new)).clone()
+    let on = || match (run_round(n),n.is_rational()) {
+        (round,true) => round,
+        (Some(round),_) => run_on_across(round.clone(),&[1]).or(Some(round)),
+        (None,_) => run_on_net(n),
+    };
+    n.kept().run_on.get(|| on().map(std::sync::Arc::new)).clone()
 }
 
 /// `net_inverse`, from the thread's last foot on the sheet and keeping this one (`warmed`), or
@@ -1885,8 +1919,7 @@ impl Surface {
     /// each edge as far as its poles are wide (`Net::run_on`), so it reaches past what lies near it
     /// either way; and how far off that net's sheet it stands along its normal, nothing for a
     /// sheet itself and its distance for a sheet's offset, whose net run on is what the offset is
-    /// off past its own edges. `None` for any other kind, and for a rational sheet or one not
-    /// clamped.
+    /// off past its own edges. `None` for any other kind, and for a sheet not clamped.
     pub(crate) fn sheet_net(&self) -> Option<(super::nurbs::Net,f64)> {
         match self {
             Surface::Extrusion(..) => self.swept_net().map(|n| (n,0.)),
@@ -1971,11 +2004,7 @@ impl Surface {
             Surface::Affine(m) => Some(m.side(p)),
             // the sheet's distance on its continuation (`offset_foot`) less `d`, its gradient the
             // sheet's normal there
-            Surface::Offset(_,n,d) => {
-                let (uv,[x,xu,xv,..]) = offset_jet(n,p,*d);
-                let (x,g) = patch_side_at(p,uv,(x,xu,xv),n.domain(),&|[u,v]| { let [x,xu,xv,..] = n.d2_continued(u,v); (x,xu,xv) });
-                Some((x-d,g))
-            }
+            Surface::Offset(_,n,d) => Some(offset_side(n,p,*d,offset_jet(n,p,*d))),
             // the distance from its spine less its radius, exactly (`tube_foot`)
             Surface::Tube(f,c,r) => { let (_,l,g) = tube_foot(f,c,p); Some((l-r,g)) }
             _ => None,
@@ -1986,18 +2015,30 @@ impl Surface {
     pub fn side(&self,p: V) -> (f64,V) { self.swept_side(p).unwrap_or_else(|| (self.implicit(p),self.gradient(p))) }
     /// **`side` read on the layer of a sheet `hint` stands on**: on a B-spline sheet the foot by
     /// Newton's method from `hint` (`net_newton`), so where the sheet comes back near itself the
-    /// distance is to the layer the hint's foot is on and not to the nearest; on any other surface,
-    /// or where Newton's method does not settle, `side`.
+    /// distance is to the layer the hint's foot is on and not to the nearest; on an offset one the
+    /// sheet's foot carried from `hint` likewise (`continued_jet`), kept as the thread's last, so what
+    /// is read next at the point (`bend`) is of that layer too; on any other surface, or where
+    /// Newton's method does not settle, `side`.
     pub(crate) fn side_from(&self,p: V,hint: Option<Uv>) -> (f64,V) {
         if let (Surface::BSpline(_,n),Some(h)) = (self,hint) {
             if let Some((uv,[x,xu,xv,..])) = net_foot(n,p,h) { return patch_side_at(p,uv,(x,xu,xv),n.domain(),&|[u,v]| n.d1(u,v)) }
         }
+        if let (Surface::Offset(_,n,d),Some(h)) = (self,hint) {
+            if let Some(foot) = continued_jet(n,p,h) {
+                crate::util::warm::put(crate::util::warm::Kind::Net,crate::util::warm::key(&n.kept().own),foot.0,[f64::NAN;3]);
+                return offset_side(n,p,*d,foot)
+            }
+        }
         self.side(p)
     }
-    /// A point's foot on a B-spline sheet searched cold (`net_search`: a function of the point
-    /// alone); none on any other surface.
+    /// A point's foot on a B-spline sheet, or on the one an offset is of (`offset_search`), searched
+    /// cold (`net_search`: a function of the point alone); none on any other surface.
     pub(crate) fn sheet_foot(&self,p: V) -> Option<Uv> {
-        match self { Surface::BSpline(_,n) => Some(net_search(n,p,false)),_ => None }
+        match self {
+            Surface::BSpline(_,n) => Some(net_search(n,p,false)),
+            Surface::Offset(_,n,d) => offset_search(n,p,*d),
+            _ => None,
+        }
     }
     /// Whether the surface is a patch over a domain with an edge — a curve's swept or turned, a
     /// loft's, a sheet, a family's wall, or an image of one — whose inverse takes a point off it
@@ -2198,6 +2239,15 @@ impl Surface {
             _ => vec![],
         }
     }
+    /// Where, strictly inside `[a, b]` of parameter `k`, the surface's own marks say how it runs
+    /// (`Curve::marks`): its swept curve's, else its breaks.
+    pub(crate) fn marks(&self,k: usize,span: [f64;2]) -> Vec<f64> {
+        match (self,k) {
+            (Surface::Extrusion(_,c) | Surface::Tube(_,c,_),0) | (Surface::Revolution(_,c),1) => c.marks(span).into_iter().map(|m| m.0).collect(),
+            (Surface::Affine(m),k) => m.of.marks(k,span),
+            _ => self.breaks(k,span),
+        }
+    }
     /// **Where parameter `k` crosses a line the surface's curvature may jump across**: a net's
     /// knots, or a swept curve's, of multiplicity its degree less one or more
     /// (`nurbs::curvature_seams`). A sheet's offset, and the pipe about a curve, read the normal
@@ -2233,6 +2283,9 @@ impl Surface {
 /// them (`Traced::between`).
 const SMOOTH_RATIO: f64 = 8.;
 const SMOOTH_COS: f64 = 0.95;
+/// How far two surfaces' distances from a point may differ, as a part of the larger, for one move
+/// along their shared normal to put it on both (`Traced::projected`).
+const SHARED: f64 = 0.1;
 
 /// Two surfaces' intersection with no closed form, traced: points on both, in order, and a
 /// parameter running evenly along its length, its `m` stretches over `[0, m]` (#1034, `traced`:
@@ -2248,6 +2301,8 @@ const SMOOTH_COS: f64 = 0.95;
 #[derive(Clone)]
 pub struct Traced {
     pub a: Surface,pub b: Surface,pub pts: Vec<V>,pub closed: bool,
+    /// Whether it is a march's still to be fitted, and is read as the march read (`Traced::fitting`).
+    fitting: bool,
     carried: Option<Arc<Vec<f64>>>,read: std::sync::OnceLock<Arc<super::traced::Read>>,
     /// Its points' feet on its sheets, read once (`Traced::feet`).
     feet: Feet,
@@ -2255,7 +2310,7 @@ pub struct Traced {
     sags: std::sync::OnceLock<Vec<std::sync::OnceLock<f64>>>,
 }
 
-/// **A traced curve's points' feet on its B-spline sheets** (`Traced::feet`), read once and kept
+/// **A traced curve's points' feet on its B-spline sheets and their offsets** (`Traced::feet`), read once and kept
 /// beside it: a function of the curve alone, so two curves are alike whatever either holds.
 #[derive(Clone,Debug,Default)]
 pub(crate) struct Feet(std::sync::OnceLock<Vec<[Option<Uv>;2]>>);
@@ -2277,14 +2332,20 @@ impl std::fmt::Debug for Traced {
 impl Traced {
     /// The meeting of `a` and `b` through `pts`, closed where `closed` (its last point its first).
     pub fn new(a: Surface,b: Surface,pts: Vec<V>,closed: bool) -> Traced {
-        Traced {a,b,pts,closed,carried:None,read:std::sync::OnceLock::new(),feet:Feet::default(),sags:std::sync::OnceLock::new()}
+        Traced {a,b,pts,closed,fitting:false,carried:None,read:std::sync::OnceLock::new(),feet:Feet::default(),sags:std::sync::OnceLock::new()}
     }
+    /// **This trace while a cubic is fitted to it** (`ssi::fitted`), its points between those traced
+    /// guessed and pulled onto its surfaces as its march's steps were: never along the normal the two
+    /// share where they all but touch (`projected`), the march having ended where it could not step on.
+    pub(crate) fn fitting(mut self) -> Traced { self.fitting = true; self }
+    /// This trace as the curve it is, no cubic being fitted to it.
+    pub(crate) fn kept(mut self) -> Traced { self.fitting = false; self }
     /// **The trace `from` carried onto `a` and `b`, its points to `pts`** (moved, reflected or
     /// mapped point for point): its parameter at each point `from`'s, so what was placed on `from`
     /// by its parameter is where it was on this (`traced::read`).
     pub(crate) fn carried(a: Surface,b: Surface,pts: Vec<V>,from: &Traced) -> Traced {
         let at = (pts.len() == from.pts.len() && pts.len() >= 2).then(|| Arc::new(from.read().at.clone()));
-        Traced {a,b,pts,closed:from.closed,carried:at,read:std::sync::OnceLock::new(),feet:Feet::default(),sags:std::sync::OnceLock::new()}
+        Traced {a,b,pts,closed:from.closed,fitting:from.fitting,carried:at,read:std::sync::OnceLock::new(),feet:Feet::default(),sags:std::sync::OnceLock::new()}
     }
     /// The meeting of `a` and `b` through `pts` with its parameters at them, `at` (`carried_at`): a
     /// carried trace as it was written.
@@ -2342,7 +2403,8 @@ impl Traced {
     }
     /// What it reads at its points, once (`traced::read`).
     pub(crate) fn read(&self) -> &super::traced::Read { self.read.get_or_init(|| Arc::new(super::traced::read(self))) }
-    /// The point of both surfaces nearest `q`, by minimum-norm Newton steps.
+    /// The point of both surfaces nearest `q`, by minimum-norm Newton steps, and for a trace that is
+    /// itself the curve along their shared normal where they all but touch.
     pub fn project(&self,q: V) -> V { self.projected(q,[None,None]).0 }
     /// `project`, each sheet's distance read on the layer of its foot `hint` (`Surface::side_from`),
     /// and the two surfaces' gradients at the point it settles on (read again there only where its
@@ -2362,7 +2424,23 @@ impl Traced {
             if off >= best.0 { break }
             best = (off,p,Some((ga,gb)));
             if off <= settled { break }
-            let Some(step) = crate::util::roots::least_norm_step(&[ga,gb],&[fa,fb]) else { break };
+            // (where the two all but touch their normals are one to rounding, and the way onto both
+            // is along it, by the mean of the two distances: the point was left where it was guessed,
+            // 2e-7 off at a sine of 7e-5. Only where the two ask for one move: where they do not the
+            // surfaces stand apart there, as beside a touch short by a few tolerances, and the mean is
+            // off both. And only for a trace that is itself the curve: a march's probe has no points
+            // and is to be told it can stand on none there — a round's spine led on past where its
+            // sides come tangent, a thicker hull's well was refused — and one being fitted is read as
+            // its march was, or the stubs a march left beside a touch run on along it)
+            let shared = || {
+                if self.pts.is_empty() || self.fitting { return None }
+                let way = if dot(ga,gb) < 0. { -1. } else { 1. };
+                if (fa-way*fb).abs() > SHARED*off { return None }
+                let n = add(ga,scale(gb,way));
+                let step = scale(n,(fa+way*fb)/dot(n,n));
+                step.iter().all(|x| x.is_finite()).then_some(step)
+            };
+            let Some(step) = crate::util::roots::least_norm_step(&[ga,gb],&[fa,fb]).or_else(shared) else { break };
             p = sub(p,step);
             if crate::util::space::norm(step) <= settled { best = (best.0,p,None); break }
         }
@@ -2385,7 +2463,10 @@ impl Traced {
         let (i,f) = self.locate(t);
         self.feet().get(if f <= 0.5 { i } else { i+1 }).copied().unwrap_or([None,None])
     }
-    /// **Each of its points' feet on its B-spline sheets, on the layer the march put it on**: the
+    /// **Each of its points' feet on its B-spline sheets and their offsets, on the layer the march put
+    /// it on** (an offset by more than its sheet's radius folds over itself, and the sheet's foot nearest
+    /// a point of it is another layer's: read from that, a meeting of two such offsets began 0.25 off
+    /// its own first point, and jumped as far between its third and its fourth): the
     /// march held each point to its sheets from the last one's foot, so each foot is Newton's from
     /// the last one's where that lands on the point (within a millionth of its size), and searched
     /// (`Surface::sheet_foot`) where it does not; then back from the end, a searched foot replaced by
@@ -2396,13 +2477,17 @@ impl Traced {
         self.feet.0.get_or_init(|| {
             let sheets = [&self.a,&self.b];
             let lands = |s: &Surface,p: V,uv: Uv| crate::util::space::distance(s.point(uv),p) <= 1e-6*(1.+crate::util::space::norm(p));
-            let newton = |s: &Surface,p: V,h: Uv| match s { Surface::BSpline(_,n) => net_newton(n,p,h).filter(|&uv| lands(s,p,uv)),_ => None };
+            let newton = |s: &Surface,p: V,h: Uv| match s {
+                Surface::BSpline(_,n) => net_newton(n,p,h),
+                Surface::Offset(_,n,_) => continued_foot(n,p,h),
+                _ => None,
+            }.filter(|&uv| lands(s,p,uv));
             let mut out: Vec<[Option<Uv>;2]> = Vec::with_capacity(self.pts.len());
             let mut searched: Vec<[bool;2]> = Vec::with_capacity(self.pts.len());
             for (j,&p) in self.pts.iter().enumerate() {
                 let (mut f,mut by) = ([None;2],[false;2]);
                 for (k,s) in sheets.into_iter().enumerate() {
-                    if !matches!(s,Surface::BSpline(..)) { continue }
+                    if !matches!(s,Surface::BSpline(..) | Surface::Offset(..)) { continue }
                     let carried = j.checked_sub(1).and_then(|i| out[i][k]).and_then(|h| newton(s,p,h));
                     f[k] = carried.or_else(|| { by[k] = true; s.sheet_foot(p).filter(|&uv| lands(s,p,uv)) });
                 }

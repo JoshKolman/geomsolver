@@ -145,6 +145,28 @@ fn the_rounds_of_a_boats_two_sides_meet_at_its_stem_at_any_radius() {
     }
 }
 
+/// **A round running into an earlier round's end rolls on its circles** (`fillet::smooth`,
+/// `Ball::offset`): the transom's foot rounded to 2, then the corner above it to 1, whose ball goes
+/// on over the first round's canal, a rational sheet, past where its patch ends. Read there along its
+/// tangents the canal leaves its circles, and the second round was refused. On the boat as a family
+/// and as its nets sewn, one solid of one volume.
+#[test]
+fn a_round_goes_on_into_an_earlier_rounds_canal() {
+    let took = [family(),sewn()].map(|b| {
+        let tol = tolerance(b.size());
+        let cut = |s: &Brep,p: V,r: f64| {
+            let out = combined(s,&roll(s,p,r,tol).unwrap_or_else(|e| panic!("to {r}: {e}")).piece,Op::Cut,0.).unwrap();
+            out.check(1e-6).unwrap();
+            out
+        };
+        let foot = cut(&b,[0.;3],2.);
+        [volume(&b)-volume(&foot),volume(&foot)-volume(&cut(&foot,rails(1.)[0].point(0.4),1.))]
+    });
+    let [[f0,c0],[f1,c1]] = took;
+    assert!(f0 > 1. && c0 > 1.,"the rounds take something: {f0}, {c0}");
+    assert!((f0-f1).abs() <= 1e-6*f0 && (c0-c1).abs() <= 1e-6*c0,"the family's {f0}, {c0}, its nets' {f1}, {c1}");
+}
+
 /// **A solid's nets are read once and kept in it** (`fit::on_nets`, `util::kept`'s way): asked
 /// again, the family on its nets is the one read the first time, the same solid, and so is its
 /// copy's, a copy being the same boundary; a solid changed in place (its faces renamed) forgets what
@@ -439,4 +461,158 @@ fn a_face_is_no_nearer_than_its_tiles_boxes_say() {
         }
     }
     assert!(within > 0,"no point in a face's box is told from the face");
+}
+
+/// A D lofted from a plane to one 12 above: an arc about a centre that moves, its radius falling
+/// from 10 to 8 and its sweep running from 2.6 to `to`, closed by the chord between its ends.
+fn lofted_d(to: f64) -> (Arc<Sheet>,Brep) {
+    let at = vec![NODES.map(|t| (t+1.)/2.)];
+    let arc = |s: f64| -> [f64;10] {
+        let (r,a,z) = (10.-2.*s,-1.3+0.2*s,12.*s);
+        [1.5*s,s*s,z,r*a.cos(),r*a.sin(),0.,-r*a.sin(),r*a.cos(),0.,2.6+(to-2.6)*s]
+    };
+    let ends = |s: f64| -> [V;2] {
+        let n = arc(s);
+        [0.,n[9]].map(|t: f64| std::array::from_fn(|k| n[k]+t.cos()*n[3+k]+t.sin()*n[6+k]))
+    };
+    let stations = Arc::new(Stations::new(vec![[0.,1.]],at.clone()).unwrap());
+    let round = at[0].iter().map(|&s| arc(s).to_vec()).collect();
+    let chord = at[0].iter().map(|&s| { let [a,z] = ends(s); [z,a].concat() }).collect();
+    let round = Arc::new(Sheet::new(Run::Round,stations.clone(),round,false).unwrap());
+    let chord = Arc::new(Sheet::new(Run::Line,stations,chord,false).unwrap());
+    let wall = |sheet: &Arc<Sheet>,name: &str| Wall {sheet:sheet.clone(),name:name.into()};
+    let b = cad_kernel::family(&[vec![wall(&round,"arc"),wall(&chord,"chord")]],0.,None).unwrap();
+    (round,b)
+}
+
+/// **A ball rolls on a loft's wall over an arc** (#243): the wall is put on one rational net of its
+/// own (`family::round_net`), its sweep one number along the family or running with it. No closed
+/// form is of the round, so what it must satisfy is read: every ball along it stands the radius
+/// from the wall as the family has it, and the radius within the plane it meets; and the solid
+/// rounded checks.
+#[test]
+fn a_ball_rolls_on_a_lofts_wall_over_an_arc() {
+    use cad_kernel::geom::{DefinedSurface,Surface};
+    const R: f64 = 0.7;
+    for to in [2.6,2.2] {
+        let (wall,b) = lofted_d(to);
+        let round = Surface::Defined(cad_kernel::geom::Frame::WORLD,DefinedSurface::new((*wall).clone()));
+        // the least distance from the wall found by looking, never less than its distance
+        let off = |p: V| {
+            let span = |k: usize| if k == 0 { [0.,1.] } else { [0.7,1.] };
+            let at = |i: usize,j: usize| [i as f64/40.,0.7+0.3*j as f64/40.];
+            let (mut best,mut uv) = (0..=40).flat_map(|i| (0..=40).map(move |j| (i,j)))
+                .map(|(i,j)| (distance(round.point(at(i,j)),p),at(i,j))).min_by(|a,b| a.0.total_cmp(&b.0)).unwrap();
+            let mut h = [1./40.,0.3/40.];
+            while h[0] > 1e-10 {
+                let next = (-1..=1).flat_map(|i| (-1..=1).map(move |j| [i,j])).map(|step: [i32;2]| {
+                    let next: [f64;2] = std::array::from_fn(|k| (uv[k]+f64::from(step[k])*h[k]).clamp(span(k)[0],span(k)[1]));
+                    (distance(round.point(next),p),next)
+                }).min_by(|a,b| a.0.total_cmp(&b.0)).unwrap();
+                if next.0 < best { (best,uv) = next } else { h = h.map(|x| x/2.) }
+            }
+            best
+        };
+        let tol = tolerance(b.size());
+        let rim = roll(&b,round.point([0.5,1.]),R,tol).unwrap();
+        assert!(!rim.concave);
+        let [a,z] = rim.spine.domain();
+        let (mut read,mut worst) = (0,0f64);
+        for i in 0..=60 {
+            let c = rim.spine.point(a+(z-a)*f64::from(i)/60.);
+            // (short of the ends, where the spine is carried on past the wall)
+            let x = [c[0]-1.5,c[1]-1.];
+            let turn = x[1].atan2(x[0])+1.1;
+            if !(0.15..to-0.15).contains(&turn) { continue }
+            read += 1;
+            worst = worst.max((off(c)-R).abs()).max((12.-c[2]-R).abs());
+        }
+        assert!(read > 30 && worst < 1e-7,"sweep to {to}: {read} balls, {worst:e} off the radius");
+        let after = combined(&b,&rim.piece,Op::Cut,0.).unwrap();
+        after.check(10.*tol).unwrap();
+        assert!(volume(&after) < volume(&b));
+    }
+}
+
+/// The least distance from `p` to the loft of round sections `at(s)`, a centre and a radius at `z = 12 s`,
+/// `s` over `span`: each section's in closed form, the least of them found by golden section.
+fn off_rounds(at: &dyn Fn(f64) -> (V,f64),span: [f64;2],p: V) -> f64 {
+    let off = |s: f64| {
+        let (c,r) = at(s);
+        ((p[0]-c[0]).hypot(p[1]-c[1])-r).hypot(p[2]-c[2])
+    };
+    let n = 400;
+    let read = |i: i32| span[0]+(span[1]-span[0])*f64::from(i)/f64::from(n);
+    let k = (0..=n).min_by(|&i,&j| off(read(i)).total_cmp(&off(read(j)))).unwrap();
+    let (mut a,mut z) = (read((k-1).max(0)),read((k+1).min(n)));
+    let g = 0.5*(5f64.sqrt()-1.);
+    for _ in 0..60 {
+        let (x,y) = (z-g*(z-a),a+g*(z-a));
+        if off(x) < off(y) { z = y } else { a = x }
+    }
+    off(0.5*(a+z))
+}
+
+/// **A ball rolls round a loft of whole circles, and a flat is cut round it** (#243): its wall is one net
+/// that closes on itself, which goes round as a cylinder does.  Round its top rim, and its foot on a
+/// drum whose seam cuts that loop in two.  The loft leans, so no closed form is of them, and what they must
+/// satisfy is read: every ball stands the radius from the loft and from what it meets, a flat's
+/// distances from the two make one leg (the loft read past its rim run on), and the solid checks.  A
+/// round over the line the loft is joined to itself along, of a hole drilled there, is refused by name.
+#[test]
+fn a_ball_rolls_round_a_loft_of_whole_circles() {
+    use cad_kernel::fillet::flat_along;
+    use cad_kernel::geom::{Frame,Surface};
+    const R: f64 = 0.7;
+    let at = |s: f64| -> (V,f64) { ([1.5*s,0.,12.*s],10.-2.*s) };
+    let stations = vec![NODES.map(|t| (t+1.)/2.)];
+    let nodes = stations[0].iter().map(|&s| {
+        let ([x,y,z],r) = at(s);
+        vec![x,y,z,r,0.,0.,0.,r,0.,std::f64::consts::TAU]
+    }).collect();
+    let sheet = Arc::new(Sheet::new(Run::Round,Arc::new(Stations::new(vec![[0.,1.]],stations).unwrap()),nodes,true).unwrap());
+    let b = cad_kernel::family(&[vec![Wall {sheet,name:"round".into()}]],0.,None).unwrap();
+    let tol = tolerance(b.size());
+    // a bar round `o` along `frame.z`, its own seam along `frame.x`
+    let bar = |frame: Frame,r: f64,span: [f64;2]| cad_kernel::build::prism(&Profile {names:vec![vec!["bar".into()]],origin:frame.o,normal:frame.z,
+        loops:vec![vec![ProfileEdge::Arc {frame,r,span:None}]]},span[0],span[1]).unwrap();
+    let drum = bar(Frame {o:[0.,0.,-32.],x:[0.,0.,1.],y:[1.,0.,0.],z:[0.,1.,0.]},40.,[-30.,30.]);
+    let stood = combined(&drum,&b,Op::Union,0.).unwrap();
+    let top = |p: V| (12.-p[2]).abs();
+    let round = |p: V| (p[0].hypot(p[2]+32.)-40.).abs();
+    let cases: [(&str,&Brep,V,&dyn Fn(V) -> f64,Op);2] = [("rim",&b,[1.5,8.,12.],&top,Op::Cut),("drum",&stood,[1.,26./3.,8.],&round,Op::Union)];
+    for (what,solid,p,other,op) in cases {
+        let with = |piece: &Brep| {
+            let after = combined(solid,piece,op,0.).unwrap_or_else(|e| panic!("{what}: {e}"));
+            after.check(10.*tol).unwrap_or_else(|e| panic!("{what}: {e}"));
+            assert_eq!(volume(&after) > volume(solid),what == "drum");
+        };
+        let rolled = roll(solid,p,R,tol).unwrap_or_else(|e| panic!("{what}: {e}"));
+        let [a,z] = rolled.spine.domain();
+        let worst = (0..=60).map(|i| rolled.spine.point(a+(z-a)*f64::from(i)/60.))
+            .map(|c| (off_rounds(&at,[0.,1.],c)-R).abs().max((other(c)-R).abs())).fold(0.,f64::max);
+        assert!(worst < 1e-7,"{what}: {worst:e} off the radius");
+        with(&rolled.piece);
+        if what == "drum" { continue }
+        let flat = flat_along(solid,p,[R,R],None,tol).unwrap();
+        with(&flat);
+        let Some(Surface::BSpline(_,n)) = flat.faces().iter().find(|f| !["a","b"].contains(&f.name.to_string().as_str())).map(|f| &f.surface)
+            else { panic!("the flat is no sheet") };
+        let [u,v] = n.domain();
+        let worst = (0..=40).flat_map(|i| (0..=8).map(move |j| [i,j])).map(|[i,j]| {
+            let q = n.point(u[0]+(u[1]-u[0])*f64::from(i)/40.,v[0]+(v[1]-v[0])*f64::from(j)/8.);
+            (off_rounds(&at,[-0.2,1.2],q)+other(q)-R).abs()
+        }).fold(0.,f64::max);
+        assert!(worst < 1e-7,"the flat: {worst:e} off its distances");
+    }
+    let bore = bar(Frame {o:[0.,0.,6.],x:[0.,1.,0.],y:[0.,0.,1.],z:[1.,0.,0.]},2.,[4.,30.]);
+    let bored = combined(&b,&bore,Op::Cut,0.).unwrap();
+    let refused = roll(&bored,[0.75+77f64.sqrt(),2.,6.],0.5,tol).err().expect("a round is built over the loft's seam").to_string();
+    assert!(refused.contains("the line where a face closing on itself is joined to itself"),"{refused}");
+    // (and one drilled clear of that line, in the last of the loft's turn before it, is rounded)
+    let d = 0.5f64.sqrt();
+    let bored = combined(&b,&bar(Frame {o:[0.75,0.,6.],x:[d,d,0.],y:[0.,0.,1.],z:[d,-d,0.]},2.,[4.,30.]),Op::Cut,0.).unwrap();
+    let t = 0.25*d+(676./9.-0.03125f64).sqrt();
+    let rolled = roll(&bored,[0.75+t*d,-t*d,8.],0.5,tol).unwrap();
+    combined(&bored,&rolled.piece,Op::Cut,0.).unwrap().check(10.*tol).unwrap();
 }

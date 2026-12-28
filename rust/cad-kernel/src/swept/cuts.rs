@@ -477,6 +477,20 @@ fn junction(e1: &Eqs,z1: &[f64],e2: &Eqs,z2: &[f64],tol: f64) -> Option<(Vec<f64
     (settled(&r1) && settled(&r2)).then_some((a,b,x))
 }
 
+/// `at_end` of a step from one point to the next: from the farther, and where that does not settle,
+/// from where the step passes the end. (An edge's fan touching the wall it cuts nearly along the
+/// cut: from two hundredths of a radian past the end the solve did not come back in `PULLS`, and
+/// the cut was left ending inside the wall, short of the cuts by the faces posed there, #1121.)
+fn at_roll_end(e1: &Eqs,[z0,z1]: [&[f64];2],e2: &Eqs,z2: &[f64],tol: f64) -> Option<(Vec<f64>,Vec<f64>,V)> {
+    at_end(e1,z1,e2,z2,tol).or_else(|| {
+        let (Some(i),Witness::End {end,..}) = (instant_at(e1.w),e2.w) else { return None };
+        let f = (end-z0[i])/(z1[i]-z0[i]);
+        if !(0. ..=1.).contains(&f) { return None }
+        let z: Vec<f64> = z0.iter().zip(z1).map(|(a,b)| a+(b-a)*f).collect();
+        at_end(e1,&z,e2,z2,tol)
+    })
+}
+
 /// **Where a witness swept at an instant passes onto a face posed at the roll's end**, either
 /// way: the swept one's equations held at the end's instant, the posed one's at the same point of
 /// the sheet. (Not `junction`: a face's wall and the face posed at the end meet tangentially, along
@@ -527,6 +541,22 @@ fn edge_rate(e: &Eqs,z: &[f64],read: &Smooth,face: usize) -> Option<f64> {
     let (p,t) = tool_point(e,z)?;
     let twist = crate::trajectory::Twist::body(e.path.at(t).ok()?);
     Some(dot(read.located.outward(face,p)?,twist.velocity(p)))
+}
+
+/// **Whether a posed face's cut comes, at `z`, to that face's own wall past the face's rim**
+/// (#1121): there the face posed at the end was covered by itself at the instants beside it, so what
+/// a cut would go on along is no boundary. A fan's went on 1.9e-3 to the rail the fan starts at,
+/// a lens of 1e-6 beside the fan's cut by the wall, on the tapered worm turned from 0.3 to 1.3.
+fn past_rim(e: &Eqs,own: Option<Partner>,w: Witness,read: &Smooth,z: &[f64]) -> bool {
+    let (Some(Partner::Pose {end,face}),Witness::Face {face:met}) = (own,w) else { return false };
+    if face != met { return false }
+    let at = e.roll[end];
+    let rate = || -> Option<f64> {
+        let p = e.pose(at)?.point(e.a.point([z[0],z[1]]));
+        Some(dot(read.located.outward(face,p)?,crate::trajectory::Twist::body(e.path.at(at).ok()?).velocity(p)))
+    };
+    // (drawing back at the roll's last instant, or advancing at its first)
+    rate().is_some_and(|r| r*(at-e.roll[1-end]) < 0.)
 }
 
 /// The fan and the adjacent wall have a common tangent at their
@@ -619,9 +649,14 @@ fn leaves(ctx: (&Smooth,&Trajectory,&Surface),own: Option<Partner>,l: &Leaving,d
 }
 
 /// **Where a step from `z` to `zn` comes to a point its cut leaves a rail at** (`leaving`): the
-/// nearest of the witness's, where the step ends on the trivial branch there or passes it.
-fn met<'l>(e: &Eqs,own: Option<Partner>,read: &Smooth,leaving: &'l [Leaving],z: &[f64],zn: &[f64]) -> Option<(&'l Leaving,Step)> {
-    if !trivial(own,e.w,zn,read,e.roll) && apart(e,own,z)*apart(e,own,zn) > 0. { return None }
+/// nearest of the witness's, where the step ends on the trivial branch there or passes it, or,
+/// `turned`, comes nearer it and passes the witness's rail. (The cut runs along that rail to second
+/// order there, and a point within the tolerance stands either side of it: 1e-2 of a radian short
+/// of one corner its rate was 3e-7, of a sign no solve settles, and the cut ended there, #1121.)
+fn met<'l>(e: &Eqs,own: Option<Partner>,read: &Smooth,leaving: &'l [Leaving],[z,zn]: [&[f64];2],turned: bool)
+    -> Option<(&'l Leaving,Step)> {
+    let (a,b) = (apart(e,own,z),apart(e,own,zn));
+    if !trivial(own,e.w,zn,read,e.roll) && a*b > 0. && !(turned && b.abs() < a.abs()) { return None }
     let x = e.a.point([zn[0],zn[1]]);
     leaving.iter().filter_map(|l| Some((l,leaves((read,e.path,e.a),own,l,0.).filter(|at| at.w == e.w)?)))
         .min_by(|a,b| distance(a.1.x,x).total_cmp(&distance(b.1.x,x)))
@@ -864,7 +899,7 @@ fn traced(base: &Eqs,z0: Vec<f64>,inside: [Uv;2],read: &Smooth,own: Option<Partn
             // leaves that rim, landed there exactly)
             let land = |steps: &mut Vec<Step>,z: &[f64]| if let Some(rim) = carried_end(own,eqs.w,z,read,eqs.roll) {
                 if let Some((zl,xl)) = landed_from(&eqs,steps,z,rim,own,read,tol) { steps.push(Step {w:eqs.w,z:zl,x:xl}) }
-            };
+            } else { landed_past(&eqs,own,read,steps,tol); };
             if stepped.is_none() && crate::debug() {
                 let mut hh = longest/8.;
                 let sing = |z: &[f64]| -> f64 {
@@ -905,7 +940,8 @@ fn traced(base: &Eqs,z0: Vec<f64>,inside: [Uv;2],read: &Smooth,own: Option<Partn
             // (the wall's cut by its own fan, coming to where it leaves their rail, ends there:
             // seen where the step reaches its own instant or passes it, from no farther than the
             // branch's leading terms hold, the step shortened till they do)
-            if let Some((l,at)) = met(&eqs,own,read,leaving,&z,&zn).filter(|(_,at)| distance(at.x,last_x) <= 4.*h) {
+            let turned = within(&eqs,&zn,inside,read) == Some(End::Turn);
+            if let Some((l,at)) = met(&eqs,own,read,leaving,[&z,&zn],turned).filter(|(_,at)| turned || distance(at.x,last_x) <= 4.*h) {
                 if l.takes(read,eqs.path,apart(&eqs,own,&z),last_x) {
                     steps.push(at);
                     ends[side] = End::Fold;
@@ -916,7 +952,13 @@ fn traced(base: &Eqs,z0: Vec<f64>,inside: [Uv;2],read: &Smooth,own: Option<Partn
             // (a step across the end at once, its band all within one step, lands too)
             let across = carried(own,eqs.w,read,eqs.roll).filter(|&(end,i,_)| (z[i]-end)*(zn[i]-end) <= 0.);
             if let Some(rim) = across {
-                if let Some((zl,xl)) = landed_from(&eqs,&steps,&z,rim,own,read,tol) { steps.push(Step {w:eqs.w,z:zl,x:xl}) }
+                match landed_from(&eqs,&steps,&z,rim,own,read,tol) {
+                    Some((zl,xl)) => steps.push(Step {w:eqs.w,z:zl,x:xl}),
+                    // (from too far off for the solve: from nearer. Left where it stood, a cut ended
+                    // 0.18 of a radian short of the rim it runs into, #1121)
+                    None if h > SHORTER*shortest => { h *= 0.25; continue }
+                    None => {}
+                }
                 ends[side] = End::Fold;
                 break
             }
@@ -932,29 +974,54 @@ fn traced(base: &Eqs,z0: Vec<f64>,inside: [Uv;2],read: &Smooth,own: Option<Partn
                 // (a cut leaving the sheet's parameters is landed on their bound, held there: the
                 // bound stands past the sheet's edges, so the cut crosses them, and no gap a step
                 // long is left between its last point and the edge it runs to)
-                if why == End::Sheet {
+                if matches!(why,End::Sheet | End::Witness) {
                     // When both fans run out at the same vertex, the
                     // padded bound can be beyond the partner edge too.
                     // Land on the common rail while both images exist.
-                    if let Some(at) = corner(&eqs,own,read,&zn,tol).filter(|p|
-                        (zn[0]-p.z[0])*(z[0]-p.z[0]) <= 0. && distance(p.x,last_x) <= 2.*h+tol) {
+                    // (whichever of the two the step runs out of first: out of the edge, the way on
+                    // is a third fan's through that vertex, which at equal instants meets this one
+                    // all along the vertex's path, and the cut went on from 1e-2 of a radian past
+                    // the corner, #1121)
+                    let past = |p: &Step| [0,2].iter().any(|&k| (zn[k]-p.z[k])*(z[k]-p.z[k]) <= 0.);
+                    if let Some(at) = corner(&eqs,own,read,&zn,tol).filter(|p| past(p) && distance(p.x,last_x) <= 2.*h+tol) {
                         steps.push(at);
                         ends[side] = End::Fold;
                         break
                     }
+                }
+                if why == End::Sheet {
                     if let Some(at) = bound_landed(&eqs,&z,&zn,inside,tol) { steps.push(at) }
                 }
                 if why == End::Sheet || switches >= MOST_SWITCHES { ends[side] = why; break }
+                // (a wall's own contact read again at an instant beside it is no cut, and gives way
+                // to none: passed onto the fan beside where the wall's fold leaves its rail, it ran
+                // to that corner over the fan's cut, and the seed there was taken for traced, #1121)
+                let itself = matches!(eqs.w,Witness::Face {..}) && own == Some(partner(eqs.w,read,eqs.roll));
+                if itself && steps.last().is_some_and(|at| one_contact(&eqs,at,read,tol)) { ends[side] = why; break }
                 // (onto the next witness: at once where it is the same sheet, else at the junction)
                 let mut passed = false;
                 let mut folded = false;
                 let mut retry = false;
+                let mut unsettled = false;
                 let mut ended: Option<Step> = None;
+                // (the witness held the step's start and not its end, so the switch lies between the
+                // two: a junction behind the start or past the end is another of the cut's, the step
+                // too long for the solve, and is taken again, shorter. Taken as the way on, a posed
+                // face's cut by its wall came back to the corner its other way ends at, and was laid
+                // over itself; a fan's by a wall went on to the corner the wall's rail starts at,
+                // over the rail it crosses first, #1121)
+                let along = |to: &[f64]| to.iter().zip(&z).zip(&t).map(|((a,b),d)| (a-b)*d).sum::<f64>();
+                let reach = along(&zn).abs();
+                let astray = |za: &[f64]| !by_distance && !(-STEP..=reach+STEP).contains(&along(za));
                 for (w2,wz,pass) in next(&eqs,&zn,why,read) {
                     let same = pass == Pass::At;
                     let e2 = Eqs {w:w2,..*base};
                     let mut z2 = vec![zn[0],zn[1]];
                     z2.extend(wz);
+                    // (onto the sheet's own edge, at the edge's own instant, any point of the rail
+                    // the two share answers: the step ran past the edge the witness leaves by first)
+                    let own_edge = |zb: &[f64]| matches!(w2,Witness::Edge {..}) &&
+                        own == Some(partner(w2,read,eqs.roll)) && trivial(own,w2,zb,read,eqs.roll);
                     if trivial(own,w2,&z2,read,eqs.roll) {
                         // (a face posed at an end, its cut by a swept witness run to that end: the
                         // witness there is another face of the same pose, which meets this one only
@@ -962,17 +1029,19 @@ fn traced(base: &Eqs,z0: Vec<f64>,inside: [Uv;2],read: &Smooth,own: Option<Partn
                         // a step short of it, #1121)
                         let posed = matches!((own,w2),(Some(Partner::Pose {..}),Witness::End {..}));
                         if why == End::Roll && posed && ended.is_none() {
-                            if let Some((za,_,xj)) = at_end(&eqs,&zn,&e2,&z2,tol) { ended = Some(Step {w:eqs.w,z:za,x:xj}) }
+                            if let Some((za,_,xj)) = at_roll_end(&eqs,[&z,&zn],&e2,&z2,tol) { ended = Some(Step {w:eqs.w,z:za,x:xj}) }
                         }
                         continue
                     }
+                    // (nor onto the wall its own posed face is carried along, past the face's rim)
+                    if past_rim(&eqs,own,w2,read,&zn) { continue }
                     // (a junction on the rim of a sheet on a face it is carried from — the trivial
                     // branch there, which the cut reaches where it leaves it — is not the cut's: the
                     // cut is landed on that rim from the next witness instead)
                     let onto_rim = |zb: &[f64]| carried_end(own,w2,zb,read,eqs.roll).is_some();
                     if let Some(rim) = carried(own,w2,read,eqs.roll) {
                         let reached = match (why,pass) {
-                            (End::Roll | End::Turn,_) => at_end(&eqs,&zn,&e2,&z2,tol).map(|(_,zb,_)| zb),
+                            (End::Roll | End::Turn,_) => at_roll_end(&eqs,[&z,&zn],&e2,&z2,tol).map(|(_,zb,_)| zb),
                             (_,Pass::At) => pull(&e2,z2.clone(),tol,&none).map(|(zb,_)| zb),
                             (_,Pass::Edge {edge,t}) => on_edge(&eqs,&zn,&e2,&z2,(edge,t),tol).map(|(_,zb,_)| zb),
                             _ => junction(&eqs,&zn,&e2,&z2,tol).map(|(_,zb,_)| zb),
@@ -986,33 +1055,33 @@ fn traced(base: &Eqs,z0: Vec<f64>,inside: [Uv;2],read: &Smooth,own: Option<Partn
                             break
                         }
                     }
-                    if let (Witness::Edge {..},Witness::Face {face}) = (eqs.w,w2) {
+                    // (the switch: on the witness left and on the one taken, or on the one alone)
+                    let at = if let (Witness::Edge {..},Witness::Face {face}) = (eqs.w,w2) {
                         let (Some(a),Some(b)) = (edge_rate(&eqs,&z,read,face),edge_rate(&eqs,&zn,read,face)) else { continue };
                         if a*b > 0. { continue }
-                        let Some((za,zb,xj)) = at_rail(&eqs,&zn,read,face,tol) else { continue };
-                        steps.push(Step {w:eqs.w,z:za,x:xj});
-                        steps.push(Step {w:w2,z:zb,x:xj});
+                        at_rail(&eqs,&zn,read,face,tol)
                     } else if let (Witness::Face {face},Witness::Edge {..}) = (eqs.w,w2) {
-                        let Some((zb,za,xj)) = at_rail(&e2,&z2,read,face,tol) else { continue };
-                        steps.push(Step {w:eqs.w,z:za,x:xj});
-                        steps.push(Step {w:w2,z:zb,x:xj});
+                        at_rail(&e2,&z2,read,face,tol).map(|(zb,za,x)| (za,zb,x))
                     } else if matches!(why,End::Roll | End::Turn) {
-                        let Some((za,zb,xj)) = at_end(&eqs,&zn,&e2,&z2,tol) else { continue };
-                        steps.push(Step {w:eqs.w,z:za,x:xj});
-                        steps.push(Step {w:w2,z:zb,x:xj});
+                        at_roll_end(&eqs,[&z,&zn],&e2,&z2,tol)
                     } else if same {
-                        let Some((z2,x2)) = pull(&e2,z2,tol,&none) else { continue };
-                        steps.push(Step {w:w2,z:z2,x:x2});
+                        pull(&e2,z2,tol,&none).map(|(z2,x2)| (vec![],z2,x2))
                     } else if let Pass::Edge {edge,t} = pass {
-                        let Some((za,zb,xj)) = on_edge(&eqs,&zn,&e2,&z2,(edge,t),tol) else { continue };
-                        steps.push(Step {w:eqs.w,z:za,x:xj});
-                        steps.push(Step {w:w2,z:zb,x:xj});
+                        on_edge(&eqs,&zn,&e2,&z2,(edge,t),tol)
                     } else {
-                        let Some((za,zb,xj)) = junction(&eqs,&zn,&e2,&z2,tol) else { continue };
-                        steps.push(Step {w:eqs.w,z:za,x:xj});
-                        steps.push(Step {w:w2,z:zb,x:xj});
+                        junction(&eqs,&zn,&e2,&z2,tol)
+                    };
+                    let Some((za,zb,x)) = at else { unsettled = true; continue };
+                    if !za.is_empty() && (astray(&za) || own_edge(&zb)) {
+                        if h > SHORTER*shortest { h *= 0.25; retry = true; break }
+                        if astray(&za) && distance(x,last_x) > 4.*h { continue }
                     }
+                    if !za.is_empty() { steps.push(Step {w:eqs.w,z:za,x}) }
+                    steps.push(Step {w:w2,z:zb,x});
                     eqs = e2;
+                    // (a wall's cut passing from a face of its own group posed at an end onto the face
+                    // swept there: where the wall crosses itself beside the end)
+                    if landed_past(&eqs,own,read,&mut steps,tol) { folded = true; break }
                     went = None;
                     passed = true;
                     fresh = !same;
@@ -1022,6 +1091,18 @@ fn traced(base: &Eqs,z0: Vec<f64>,inside: [Uv;2],read: &Smooth,own: Option<Partn
                 }
                 if retry { continue }
                 if folded { ends[side] = End::Fold; break }
+                // (no switch, and one of them no solve settled on: from a shorter step)
+                if !passed && unsettled && ended.is_none() && h > SHORTER*shortest { h *= 0.25; continue }
+                // (nor where the wall holds to its own face posed at the end, past where the two part
+                // to rounding: they part nowhere a solve finds twice, 0.04 of a radian of the roll
+                // before its end from 2.2 to 3.9)
+                if !passed && why == End::Turn {
+                    if let Some(at) = held_past(&eqs,own,read,&steps,tol) {
+                        steps.push(at);
+                        ends[side] = End::Fold;
+                        break
+                    }
+                }
                 if !passed {
                     if let Some(at) = ended { steps.push(at) }
                     ends[side] = why; break
@@ -1204,7 +1285,18 @@ fn landed_from(eqs: &Eqs,steps: &[Step],z: &[f64],rim: (f64,usize,bool),own: Opt
     -> Option<(Vec<f64>,V)> {
     if contact_rim(own,eqs.w,read) {
         let prev = steps.iter().rev().find(|s| s.w == eqs.w && s.z.as_slice() != z);
-        if let Some(found) = prev.and_then(|p| landed_on_contact(eqs,&p.z,z,rim,tol)) { return Some(found) }
+        // (one just seeded has no step before `z`: the cut's own point as far again from the end)
+        let came = prev.map(|p| p.z.clone()).or_else(|| {
+            let (end,i,_) = rim;
+            let t = tangent(&eqs.read(z)?.1)?;
+            let f = (z[i]-end)/t[i];
+            if !f.is_finite() || f == 0. { return None }
+            let from: Vec<f64> = z.iter().zip(&t).map(|(z,t)| z+f*t).collect();
+            let at = from[i];
+            let held = |zz: &[f64]| { let mut row = vec![0.;zz.len()]; row[i] = 1.; vec![(zz[i]-at,row)] };
+            Some(pull(eqs,from,tol,&held)?.0)
+        });
+        if let Some(found) = came.and_then(|p| landed_on_contact(eqs,&p,z,rim,tol)) { return Some(found) }
     }
     landed(eqs,z,rim,tol)
 }
@@ -1278,6 +1370,49 @@ fn landed_on_contact(eqs: &Eqs,a: &[f64],b: &[f64],(end,i,_): (f64,usize,bool),t
     };
     Some(fold().unwrap_or((z0,x0)))
 }
+
+/// **A wall's cut by the face it is carried from, posed at an end, landed past the wall's meeting
+/// with itself** (#1121), and whether it was. Where the wall's fold turns back on itself (a
+/// swallowtail) beside the end of the roll, the cut comes to a point the wall passes twice, at its
+/// own instant and at the end, and went on along the wall's meeting with itself, or stopped there,
+/// short of the rim it runs into (2.6e-3 of a radian of it on the tapered worm turned from 0 to 4,
+/// 3.6e-3 from 3.3 to 6.2). From there the wall stands off the posed face by the fourth power of
+/// what is left of the roll, so the way on is any that holds the two together: the cut is landed
+/// where the fold meets the rim (`landed_on_contact`), **if every point between, read, stands
+/// within a quarter of the tolerance of the posed face**.
+fn landed_past(eqs: &Eqs,own: Option<Partner>,read: &Smooth,steps: &mut Vec<Step>,tol: f64) -> bool {
+    let (Some(Partner::Wall {group}),Witness::Face {face}) = (own,eqs.w) else { return false };
+    let n = steps.len();
+    if n < 3 || read.of_face[face].0 != group || steps[n-1].w != eqs.w { return false }
+    if distance(steps[n-1].x,steps[n-2].x) > tol { return false }
+    let Some(at) = held_past(eqs,own,read,&steps[..n-1],tol) else { return false };
+    steps.pop();
+    steps.push(at);
+    true
+}
+
+/// The end of `landed_past`, from the last of `steps`, on the posed face: where the fold meets the
+/// rim, if the wall stands within a quarter of the tolerance of the posed face all the way there.
+fn held_past(eqs: &Eqs,own: Option<Partner>,read: &Smooth,steps: &[Step],tol: f64) -> Option<Step> {
+    let (at,before) = steps.split_last()?;
+    let (Some(Partner::Wall {group}),Witness::End {end,face}) = (own,at.w) else { return None };
+    if read.of_face[face].0 != group { return None }
+    let e = Eqs {w:at.w,..*eqs};
+    let prev = before.iter().rev().find(|s| s.w == at.w && s.z != at.z)?;
+    let (z,x) = landed_on_contact(&e,&prev.z,&at.z,(end,1,false),tol)?;
+    let m = e.path.pose(end).ok()?.inverse();
+    let surface = &e.tool.faces()[face].surface;
+    let holds = (1..BETWEEN).all(|k| {
+        let f = k as f64/BETWEEN as f64;
+        let on = |i: usize| at.z[i]+(z[i]-at.z[i])*f;
+        let q = m.point(e.a.point([on(0),on(1)]));
+        surface.foot_from(q,[on(2),on(3)]).is_some_and(|uv| distance(q,surface.point(uv)) <= 0.25*tol)
+    });
+    holds.then(|| Step {w:at.w,z,x})
+}
+
+/// How many parts the way between is read at (`landed_past`).
+const BETWEEN: usize = 16;
 
 /// The second rate, along the roll at `end`, of the distance of the sheet's point `x` (held in
 /// space) from the witness's face: its first rate, the face's normal at the point's foot against
@@ -1437,6 +1572,9 @@ fn laid(base: &Eqs,steps: Vec<Step>,ends: [End;2],leaving: &[Leaving],tol: f64) 
         out
     };
     // (each span halved at the meeting's middle while the cubic stands off it)
+    let branches: Vec<Branch> = [[0,1,2],[n-1,n.wrapping_sub(2),n.wrapping_sub(3)]].into_iter()
+        .filter(|_| n >= 3).filter(|&[i,..]| leaving.iter().any(|l| l.p == steps[i].x))
+        .filter_map(|ks| Branch::of(ks.map(|k| &steps[k]))).collect();
     let mut i = 0;
     let mut halvings = vec![0usize;steps.len()];
     while i+1 < steps.len() {
@@ -1464,8 +1602,17 @@ fn laid(base: &Eqs,steps: Vec<Step>,ends: [End;2],leaving: &[Leaving],tol: f64) 
         // trivial branch, is tangent to it there and crosses that plane too, 3e-8 off, but on it
         // the two are one, #1121)
         let parted = instant_at(a.w).filter(|_| leaving.iter().any(|l| l.p == a.x || l.p == b.x));
+        // (and of a face posed at an end, landed on the rim that is the contact itself, by the
+        // sheet's own instant, as `landed_on_contact`: the rim crosses that plane too and is the
+        // meeting everywhere, and the middle was read on it, the cut run back 2e-2 mm along the
+        // rim from there, #1121)
+        let landing = matches!(a.w,Witness::End {end,..} if ((a.z[1]-end).abs() <= tol) != ((b.z[1]-end).abs() <= tol));
         let held = |z: &[f64]| {
             let mut row = vec![0.;z.len()];
+            if landing {
+                row[1] = 1.;
+                return vec![(z[1]-centre[1],row)]
+            }
             if let Some(k) = parted {
                 (row[k],row[1]) = (1.,-1.);
                 return vec![((z[k]-z[1])-(centre[k]-centre[1]),row)]
@@ -1474,6 +1621,19 @@ fn laid(base: &Eqs,steps: Vec<Step>,ends: [End;2],leaving: &[Leaving],tol: f64) 
             vec![(along.iter().zip(&d).map(|(&k,&dk)| (z[k]-centre[k])*dk).sum::<f64>(),row)]
         };
         let h = cubic(a.x,ta,b.x,tb,0.5);
+        // (beside where it leaves a rail, on the branch through the points traced)
+        let on = branches.iter().find_map(|r| r.between(&e,a,b,0.25*tol));
+        if let Some((st,t)) = on {
+            if distance(h,st.x) > 0.25*tol && !off_meeting(&e,&st.z,h).is_some_and(|d| d <= 0.25*tol) {
+                let n = halvings[i]+1;
+                steps.insert(i+1,st);
+                tangents.insert(i+1,Some(if dot(t,ta) < 0. { scale(t,-1.) } else { t }));
+                estimated.insert(i+1,false);
+                halvings[i] = n;
+                halvings.insert(i+1,n);
+            } else { i += 1 }
+            continue
+        }
         // Refinement must stay local to the two continuation steps.
         // A different root on the same normal plane can be many
         // millimetres away even when the span is only microns long.
@@ -1524,6 +1684,44 @@ fn laid(base: &Eqs,steps: Vec<Step>,ends: [End;2],leaving: &[Leaving],tol: f64) 
     poles.push(steps[n-1].x);
     let curve = crate::nurbs::BSpline::new(3,knots,poles).ok().map(|b| crate::geom::Curve::BSpline(std::sync::Arc::new(b)));
     (steps,curve)
+}
+
+/// **A cut beside the point it leaves a rail at** (`leaving`, #1121): the parabola through that
+/// point and the two steps traced next, in how far apart the cut's two instants are, which the
+/// branch is a regular curve in, from nought at the rail. Solved for there by itself a point is
+/// held by the square of that, the wall and the fan touching along the rail: 1e-3 of a radian from
+/// it, one within the tolerance stands anywhere over 1e-4 of the wall's parameters, and the points
+/// a cut was refined at went back and forth over the wall's fold.
+struct Branch { w: Witness,k: usize,at: [f64;3],z: [Vec<f64>;3] }
+
+impl Branch {
+    fn of(steps: [&Step;3]) -> Option<Branch> {
+        let w = steps[0].w;
+        let k = instant_at(w)?;
+        if steps.iter().any(|s| s.w != w) { return None }
+        let at = steps.map(|s| s.z[k]-s.z[1]);
+        // (each farther out than the last, one way)
+        if !((at[1]-at[0])*(at[2]-at[1]) > 0.) { return None }
+        Some(Branch {w,k,at,z:steps.map(|s| s.z.clone())})
+    }
+
+    /// The branch halfway between two of its points, and the way it runs there: where both lie
+    /// between the rail and the first step traced, and it stands within `within` of the meeting.
+    fn between(&self,e: &Eqs,a: &Step,b: &Step,within: f64) -> Option<(Step,V)> {
+        if a.w != self.w || b.w != self.w { return None }
+        let [p,q,r] = self.at;
+        let on = |s: &Step| { let t = s.z[self.k]-s.z[1]; (t-p)*(t-q) <= STEP*(q-p).dpowi(2) };
+        if !on(a) || !on(b) { return None }
+        let t = 0.5*(a.z[self.k]-a.z[1]+b.z[self.k]-b.z[1]);
+        let by = [(t-q)*(t-r)/((p-q)*(p-r)),(t-p)*(t-r)/((q-p)*(q-r)),(t-p)*(t-q)/((r-p)*(r-q))];
+        let rate = [(2.*t-q-r)/((p-q)*(p-r)),(2.*t-p-r)/((q-p)*(q-r)),(2.*t-p-q)/((r-p)*(r-q))];
+        let sum = |c: &[f64;3],i: usize| (0..3).map(|j| c[j]*self.z[j][i]).sum::<f64>();
+        let z: Vec<f64> = (0..self.z[0].len()).map(|i| sum(&by,i)).collect();
+        let (x,xu,xs) = e.a.d1([z[0],z[1]]);
+        if !(off_meeting(e,&z,x)? <= within) { return None }
+        let way = crate::util::space::normalised(add(scale(xu,sum(&rate,0)),scale(xs,sum(&rate,1))))?;
+        Some((Step {w:self.w,z,x},way))
+    }
 }
 
 /// The instant a witness's unknowns hold its point at.

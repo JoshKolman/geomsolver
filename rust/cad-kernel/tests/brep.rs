@@ -1332,6 +1332,121 @@ fn an_offset_sheets_trace_is_fitted_either_side_of_a_simple_knot() {
     assert!(join <= 1e-9,"no knot stands on the crossing: {join:e}");
 }
 
+/// **A trace is read on both its surfaces where they all but touch** (#880): a point a millionth off
+/// a plane and a ball they meet at five hundred-thousandths of a right angle, and off two cylinders
+/// that cross as shallowly, their normals one way there and against one another on the first pair.
+/// The two ways onto the surfaces are one to rounding there, and the point was given back as it was.
+#[test]
+fn a_point_is_carried_onto_two_surfaces_that_all_but_touch() {
+    use cad_kernel::geom::{Frame,Surface,Traced};
+    let sine = 5e-5_f64;
+    let lean = (1.-sine*sine).sqrt();
+    let plane = Surface::Plane(Frame::WORLD);
+    let ball = Surface::Sphere(Frame::new([0.,0.,lean],[0.,0.,1.],[1.,0.,0.]),1.);
+    let half = (1.-sine*sine/4.).sqrt();
+    let drum = |z: f64| Surface::Cylinder(Frame::new([sine/2.*z,0.,-half],[0.,1.,0.],[1.,0.,0.]),1.);
+    for (what,a,b,at) in [("a plane and a ball",plane,ball,[sine,0.,0.]),("two cylinders",drum(1.),drum(-1.),[0.,0.,0.])] {
+        let t = Traced::new(a.clone(),b.clone(),vec![at,[at[0],1e-6,at[2]]],false);
+        let p = t.project([at[0],at[1],at[2]+1e-6]);
+        for s in [&a,&b] {
+            let off = cad_kernel::space::distance(s.point(s.inverse(p)),p);
+            assert!(off < 1e-10,"{what}: {off:e} off the {}",s.kind());
+        }
+    }
+}
+
+/// **A trace no cubic follows is given as itself, not as its nearest miss** (`ssi::fitted`, #880):
+/// the offset 1 above a sheet `z = 4 (x − 2)³`, cut by a plane, runs into its fold a twentieth past
+/// the knot at `x = 2`, where its curvature is without bound. At a tolerance of 1e-9 the fit there was
+/// left 1.4e-7 off, and given with nothing said. What is given stands on both at every
+/// place read.
+#[test]
+fn a_trace_no_cubic_follows_is_given_as_itself() {
+    use cad_kernel::geom::{curve_domain,Surface};
+    use std::sync::Arc;
+    let profile = [[0.,0.],[2./3.,0.],[7./3.,0.],[4.,0.],[5.,108.]];
+    let poles = profile.iter().map(|&[x,z]| vec![[x,0.,z],[x,8.,z]]).collect();
+    let net = cad_kernel::nurbs::Net::of(3,1,vec![0.,0.,0.,0.,2.,5.,5.,5.,5.],vec![0.,0.,1.,1.],poles,None);
+    let moved = Surface::Offset(Frame::WORLD,Arc::new(net),1.);
+    let plane = Surface::Plane(Frame::about([2.,4.,1.],[0.6,-0.8,0.3]));
+    let tol = 1e-9;
+    let curves = cad_kernel::ssi::trace(&moved,&plane,&[[1.1,3.325,1.]],[-1.,-1.,-2.],[6.,9.,9.],tol).unwrap();
+    assert!(!curves.is_empty());
+    for c in &curves {
+        let [a,b] = curve_domain(c).unwrap();
+        let worst = (0..=4096).map(|k| {
+            let p = c.point(a+(b-a)*k as f64/4096.);
+            moved.implicit(p).abs().max(plane.implicit(p).abs())
+        }).fold(0.,f64::max);
+        assert!(worst <= 4.*tol,"a {} given {worst:e} off a surface",c.kind());
+    }
+}
+
+/// **Two knots crossed within a step are each a break** (`ssi::pieces_between_seams`, #880): the sheet's
+/// profile has simple knots at 2 and 2.001, its third derivative jumping at each, and the trace crosses
+/// both between two of its points. The offset's meeting with a plane is fitted, on both surfaces between
+/// its points, a knot at each crossing; the second passed over, no fit held and the trace was kept.
+#[test]
+fn two_knots_an_offsets_trace_crosses_in_one_step_are_each_a_break() {
+    use cad_kernel::geom::{Curve,Surface};
+    use std::sync::Arc;
+    let knots = vec![0.,0.,0.,0.,2.,2.001,5.,5.,5.,5.];
+    let poles = (0..6).zip([0.,0.,0.,0.05,6.,60.]).map(|(i,z)| {
+        let x = (knots[i+1]+knots[i+2]+knots[i+3])/3.;
+        vec![[x,0.,z],[x,8.,z]]
+    }).collect();
+    let net = cad_kernel::nurbs::Net::of(3,1,knots,vec![0.,0.,1.,1.],poles,None);
+    net.check().unwrap();
+    let start = net.point(1.,0.4);
+    let moved = Surface::Offset(Frame::WORLD,Arc::new(net),-1.);
+    let plane = Surface::Plane(Frame::about([start[0],start[1],start[2]-1.],[0.4,-0.9,0.02]));
+    let tol = 1e-8;
+    let curves = cad_kernel::ssi::trace(&moved,&plane,&[[start[0],start[1],start[2]-1.]],[-1.,-1.,-9.],[6.,9.,120.],tol).unwrap();
+    assert_eq!(curves.len(),1);
+    let Curve::BSpline(b) = &curves[0] else { panic!("a fit, not a {}",curves[0].kind()) };
+    let worst = b.knots.windows(2).filter(|w| w[1] > w[0]).flat_map(|w| (0..=16).map(move |k| w[0]+(w[1]-w[0])*k as f64/16.))
+        .map(|t| b.point(t)).map(|p| moved.implicit(p).abs().max(plane.implicit(p).abs())).fold(0.,f64::max);
+    assert!(worst <= 4.*tol,"the fit is {worst:e} off a surface");
+    for x in [2.,2.001] {
+        let on = b.knots.iter().map(|&t| (moved.inverse(b.point(t))[0]-x).abs()).fold(f64::INFINITY,f64::min);
+        assert!(on <= 1e-8,"no knot stands on the crossing at {x}: {on:e}");
+    }
+}
+
+/// **A trace of an offset is read on the layer its points are on** (`Traced::feet`, #880): a trough
+/// `z = x²` moved 2 into its hollow, four times its least radius, folds over itself, and past its double
+/// point the sheet's nearest foot is the other side's. The trace of the layer from `x = 0.7`, cut by a
+/// plane across it, passes its own points and stays on that layer between them, whatever the thread read
+/// before; read from the nearest foot it left them, by 1.7.
+#[test]
+fn a_trace_of_a_folded_offset_stays_on_its_layer() {
+    use cad_kernel::geom::{Curve,Surface,Traced};
+    use cad_kernel::util::space::distance;
+    use std::sync::Arc;
+    // z = x² over [−2, 2], straight along y
+    let poles = [[-2.,4.],[0.,-4.],[2.,4.]].iter().map(|&[x,z]| vec![[x,0.,z],[x,8.,z]]).collect();
+    let net = cad_kernel::nurbs::Net::of(2,1,vec![-2.,-2.,-2.,2.,2.,2.],vec![0.,0.,1.,1.],poles,None);
+    let moved = Surface::Offset(Frame::WORLD,Arc::new(net),2.);
+    let plane = Surface::Plane(Frame::about([0.,4.,2.],[0.3,-1.,0.]));
+    // the layer in closed form: `(x, x²)` moved 2 along the sheet's normal, `(−2x, 1)` over its length
+    let on = |x: f64| -> [f64;3] { let l = (1.+4.*x*x).sqrt(); let q = x-4.*x/l; [q,4.+0.3*q,x*x+2./l] };
+    let pts: Vec<[f64;3]> = (0..=10).map(|k| on(0.7+0.05*k as f64)).collect();
+    let c = Curve::Traced(Arc::new(Traced::new(moved.clone(),plane,pts.clone(),false)));
+    let Curve::Traced(t) = &c else { unreachable!() };
+    for (k,&p) in pts.iter().enumerate() {
+        // (the thread's last foot on the sheet left on the other side)
+        moved.inverse_near(on(-0.9),[-0.9,0.5]);
+        let q = c.point(t.parameter_of(k));
+        assert!(distance(q,p) < 1e-10,"at point {k} the trace is {:e} off it",distance(q,p));
+    }
+    for k in 0..200 {
+        let q = c.point(t.parameter_at_index(10.*(k as f64+0.5)/200.));
+        // (the layer's nearest place, its parameter halved between its samples)
+        let near = (0..=5000).map(|j| distance(on(0.7+1e-4*j as f64),q)).fold(f64::INFINITY,f64::min);
+        assert!(near < 2e-4,"{near:e} off its layer at {k}: {q:?}");
+    }
+}
+
 /// **A trace keeps a sharp turn at its end** (#684 E): a sheet whose ridge turns at a radius of
 /// 0.009 mm, cut by a plane in a V 3 mm long whose apex (of radius 0.003 mm, turning 143°) stands
 /// 0.03 mm from where it leaves the sheet's edge, while the march's step `h0`, read off the sheet's

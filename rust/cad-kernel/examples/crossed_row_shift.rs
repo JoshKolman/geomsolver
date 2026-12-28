@@ -70,7 +70,7 @@ fn main() {
                     let (u, v) = (0.43 * u[0] + 0.57 * u[1], 0.61 * v[0] + 0.39 * v[1]);
                     let p = [lo + (hi - lo) * u, a + (z - a) * v];
                     let [th, t] = if align { shift.stretch(p) } else { p };
-                    if tube.pinch.as_ref().unwrap().side([th, t]) < 0. {
+                    if tube.pinches[0].side([th, t]) < 0. {
                         continue;
                     }
                     let gap = distance(net.point(u, v), tube.point(side, th, t).unwrap().x);

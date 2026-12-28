@@ -436,7 +436,16 @@ units: every field it asks is a `solid::Millimetres` (points, values, a probe's 
 constructors read the scale), never a bare `SpatialField`/`MaterialField` and a hand `x/scale`
 (`tests/millimetres.rs`).
 `solid::agreement` probes 0.1 mm each
-side (a one-sided disagreement withdrawn only where the centroid reads on the boundary); nothing
+side of places spread over the mesh by area, several on a large triangle and never all at the
+centroids: a wall whose triangles run its whole height was read at two heights, and a wheel 362 mm³
+short passed (`planar_subtraction::a_wall_wrong_between_its_triangles_centroids_is_refused`). A
+disagreement is withdrawn only where the place itself reads on the boundary and its sides, read
+again the mesh's own tolerance off, are not both wrong: so a probe through a thin wall passes and a
+wall thicker than that tolerance turned inside out does not
+(`admission::a_wall_as_thin_as_the_mesh_tolerance_agrees_and_turned_inside_out_does_not`). What it
+cannot see is an inside-out wall thinner than that tolerance: a curved face's chord lies further off
+it than such a wall is thick, and read nearer, right rounds are refused. The mesh's own check covers
+it, an STL refused for any triangle facing against its surface (`export::stl`, `Mesh::turned`). Nothing
 is written unless it agrees: outputs go through `cad::output::Staged`; a swept
 construction needs `admission::Admission` (only `admit_body` makes one). Contracts in
 `solid::contracts`; every refusal is one `solid::export::ExportRefusal` (`Stage`,
@@ -1194,11 +1203,21 @@ terms by differences of that rate: by five-point differences of `F` a thousandth
 on the leaning torus, whose carry moves a point a tenth of a millimetre in that step past a tube of
 radius 2, the rate took the series' fifth-order truncation, 2.7e-5 for its own 1e-8, and the branch
 beside the rim stood that much times `w` off the tool (4e-8, past the kernel's tolerance, refused
-by the check). A branch is settled on `h` within a thousandth of the roll of the rim and on `F`
-past four, and between on `F` less a share of the rim's value and rate that falls smoothly from all
-of it to none, so its points lie on one curve passing from `h`'s zero set into `F`'s: settled on
-the one or the other across a single edge, they stood between two curves a tenth of the kernel's
-tolerance apart, and the fit chased them until four thousand nodes stood in a span. Each branch is marched over a grid of the
+by the check). The gradient is the normal at a foot settled to rounding (`Blend::side`): a
+difference of it is divided by a hundred-thousandth of the roll, and a foot a ten-billionth of the
+section off left 2.8e-6 for nought at a double point of a duct's contact turned 5°, its branch ending
+beside the corner. A branch is settled on `h` within a thousandth of the roll of the rim, on `F` a
+thirtieth of the section's length along the carry from it (and no nearer than four thousandths of the
+roll), and between on `F` less a share of the rim's
+value and rate that falls smoothly from all of it to none, so its points lie on one curve passing
+from `h`'s zero set into `F`'s: settled on the one or the other across a single edge, they stood
+between two curves a tenth of the kernel's tolerance apart, and the fit chased them until four
+thousand nodes stood in a span; and the share let go within four thousandths of the roll, a section's
+fit 5e-8 off threw the branch of that 5° turn a tenth of a millimetre aside, since what it moves the
+zero set by is itself over `(v − e)²` (`swept_ducts::a_twisted_duct_turned_a_little_is_built`); let
+go over a quarter of that length, it carried a slid ring's branch off the tool, 1.8e-4 of volume
+(`swept_contacts::swallowtails_cut_at_their_double_points_hold_past_the_fold`). Each
+branch is marched over a grid of the
 parameters, its crossings of the cells' edges exact, a branch's end beside a double point's corner
 by no more than `h`'s rounding there puts it set on the corner, and fitted (`fitted`) from seventeen
 of its points, a span split where its middle stands off the curve, measured across its chord from
@@ -1864,9 +1883,8 @@ with it. A buried point's witness on a sharp edge is its foot on the turn the ed
 another edge was read nearest, and the cut of two fans was never seeded. Two
 marks are one in a face's parameters by each parameter's own stretch, not the longer of the two
 (`one_in_parameters`). With these the strip road closes the tapered thread turned 0.3 rad, 72
-faces, 0.8 and 1 rad, 71 at a radian (and, run once, 0.5, 0.6, 1.2, 1.5 and 2 rad, and 3 to 4;
-4, 5 and 5.6 rad, 0.1 to 0.7, 1.7 to 4.4 and 3.3 to 6.2 it refuses by name), its volume on the
-fitted road's as that is refined.
+faces, 0.8 and 1 rad, 71 at a radian (and, run once, 0.5, 0.6, 1.2, 1.5 and 2 rad, and 3 to 4),
+its volume on the fitted road's as that is refined.
 (`swept_candidates::a_walls_rim_is_imaged_across_the_patches_it_crosses`,
 `swept_folds::thread::the_strip_road_closes_a_short_roll`,
 `the_strip_road_closes_where_a_cut_crosses_a_rim_beside_a_corner` and
@@ -1907,7 +1925,8 @@ system in `(a, b)` is regular, and is solved once (`Leaving::along`), its regula
 is one of the rail's, of the fold's and of the cut's, to the bit. The branch is seeded either side
 of it (`leaving_seeds`), no event of the sheet's being on it need be; a trace coming to it ends at
 it; and between it and the next point the cut is held by how far apart its two instants are, since
-the rail, tangent there, crosses any plane square to the chord 3e-8 off. With it the thread turned
+the rail, tangent there, crosses any plane square to the chord 3e-8 off. Its spans there are halved
+on the branch the traced points lie on (`cuts::Branch`), not by a pull. With it the thread turned
 2.5 rad, from 0.5 to 3.6 and from 2 to 6 is built.
 (`swept_folds::thread::the_strip_road_closes_where_a_fold_crosses_a_rail`, slow tier)
 
@@ -1919,11 +1938,61 @@ singular, and the step its rounding's. The tapered thread turned from 2 to 6 had
 (`cuts::a_cut_lands_where_its_rims_rate_lies_in_the_face`, and in the slow tier
 `swept_folds::thread::the_strip_road_closes_from_2_to_6`)
 
+**A step of a trace that no solve settles is taken again, shorter** (`cuts::traced`, #1121). Where a
+step leaves its witness, the way on is the junction between the step's two ends: one behind the
+step's start or past its end is another of the cut's, and one onto the sheet's own edge at the
+edge's own instant is any point of the rail the two share. Neither is taken, nor is the cut ended
+where the junction, or the landing on a rim, did not settle: the step is shortened first. Taken as
+they came, a cut was laid back over itself, or went over the rail it crosses to the corner beyond
+it, or was left 0.18 of a radian short of its rim. Two fans' cut ends at the corner they share
+(`corner`) whichever it runs out of first, its sheet or its partner's edge: past the edge the way on
+is a third fan's through that corner, which at equal instants meets this one all along the corner's
+path. A trace beside where its rail is left (`met`) is that corner's though its witness reads
+turned there: the two rates that say so vanish together at it. A posed face's cut passes onto no
+instant of that face's own wall past the face's rim (`past_rim`), where the face was covered by
+itself beside the end: from 0.3 to 1.3 a fan's went on 1.9e-3 so, a lens of 1e-6 beside the fan's
+cut by the wall, and the shell was left open. With these the thread is built turned from 0.8 to 4.9
+and from 0 to 6.2.
+
+**Where a wall holds to its own face posed at an end, its cut by that face runs to the rim**
+(`cuts::landed_past`, `held_past`, #1121). Beside a swallowtail of the wall's fold the wall stands
+off the posed face by the fourth power of what is left of the roll, so the two part nowhere that a
+solve finds twice: the cut came to a point the wall passes twice and went on along the wall's
+meeting with itself, or stopped 0.04 of a radian short. It is landed where the fold meets the rim,
+if every point read between stands within a quarter of the tolerance of the posed face, and else
+not. With it the thread is built turned 4 rad, from 1.7 to 4.4, 2.2 to 3.9 and 3.3 to 6.2.
+
+**The last span of a cut landed on a rim that is the contact itself is halved at the sheet's own
+instant held halfway** (`cuts::laid`, #1121), not on the plane square to the span: the sheet touches
+the posed face all along that rim, which crosses the plane too, and turned from 1.7 to 4.4 a middle
+read on it ran an edge 0.02 mm back along the rim, 4e-6 off its faces. A point's depth in the tool
+does not show it, nor did the road's own judge.
+(`swept_folds::thread::a_cut_lands_on_its_rim_running_on`)
+
+**Two cuts running as one between the same two vertices hold a cell between them, and two crossings
+of a curve are one where what crosses at the one passes through the other** (`arranged::sewn`,
+#1121). The two cuts leave the second vertex in the order they leave the first, each end's own ways
+being rounding, and the sliver between them is read as the shell closes. A cut within the tolerance
+of a face's own side is that side's though their parameters differ, where the face between them
+stands within the tolerance too (`between`). And two marks nearer than `SNAP` tolerances whose
+parameters read them apart are one vertex if every curve crossing at the one passes through the
+other within the tolerance: beside its fold a wall's two rates run nearly one way, and 4e-6 along
+its rail was counted 1e-5. Of the marks one vertex is, a curve is cut at the one where it crosses
+the side of a face, if its image on that face is read by the foot (`at_side`): past the side the foot
+is the side's own point, and from 0 to 5 a cut's image stood 2.5e-6 off its edge there.
+(`swept_folds::thread::a_fans_cut_starts_on_the_rail_it_leaves` holds the shorter step, and
+`the_strip_road_closes_where_a_sliver_is_barely_buried`, slow tier, `past_rim`; the rolls named above
+were built once each and are gated by no test of their own. 1.51 to 3.81 and 0.23 to 3.75, which end
+within 0.05 of the instant a fold crosses its rail, it refuses by name: the wall's cut by the face
+posed there is not seeded)
+
 **One contact is not a wall's meeting with itself** (`cuts::one_contact`, #1121). About a contact
 the tool's distance from the point goes as `bδ²/2`, so where `b` is small a second instant some way
 off satisfies the wall's equations to the tolerance. A meeting of a wall with its own group is one
 only where the tool leaves the point between the two instants by more than the tolerance; read by
-how far apart the instants are alone, a wall was cut along no other sheet.
+how far apart the instants are alone, a wall was cut along no other sheet. Nor does a trace of one
+contact pass onto another witness: it ran onto the fan's cut beside where the wall's fold leaves its
+rail, and the seed there was taken for traced.
 
 **A cut traced in pieces is laid whole, and once** (`cuts/envelope.rs`, `united`; `strips::laid_in`,
 #1121). Two traces of one cut that run over each other are joined; two that share an end only are
@@ -4145,6 +4214,10 @@ to 3e-7 of the roll; the band its far cover holds deeper than the tolerance befo
 bounded by the double curve; and from its swallowtail point to where it crosses the cut the double
 curve stood 0.2e-6 to 3.03e-6 from the cut's contact in space (the tolerance 3.2e-6), so the
 arrangement cut the cut's edge at the swallowtail point and left edges used four to six times.
+**`rings::swallowtails` reads a stretch at its ends** (#1119, measured): each branch is halved where
+its rate along the kernel changes sign between the stretch's two ends, so two swallowtail points
+within one stretch, or a branch born and ended inside it, are read as none. In about a third of
+random rings it misses a point so; put right, no build of them changed, so it is left as it is.
 **A fold pair born partway is parted at its swallowtail point, not its birth** (#942 T1d-tori,
 `closed::ring_fitted`, `rings::fitted_unborn`): the birth's row is a construction line, the double
 curve geometry, and the line is moved off it. Where the stretch holding a swallowtail point begins at
@@ -4747,8 +4820,8 @@ on a cuspidal edge with nothing covering either side).
 **The crossed pair built, and `closed::ring` dispatching to it** (#880 T1f; gated by
 `swept_tube::the_crossed_forward_member_builds_by_the_tube_road` and
 `swept_tube::the_crossed_reverse_member_builds_by_the_tube_road`, both slow): where the old road
-refuses `Curved` at a meridian touched whole for an instant (`Ring::touched_once`) and no two
-instants touch one, `closed::ring` builds the tube road's solid (`Tube::pinched`,
+refuses `Curved` at a meridian touched whole for an instant (`Ring::touched_once`), however many
+instants touch one (below, several pinches), `closed::ring` builds the tube road's solid (`Tube::pinched`,
 `tube::faces::solid`); nowhere else, and cut from a blank (`ring_cut_from`) it stays refused. The
 forward: 14 faces, volume 16.6109998153 against cadrs's 16.6109997999, about 15 s; the reverse: 15
 faces, 13.7898471844 against 13.7898472784 (13.7898471917 before `props::crossings` crossed a knot a step
@@ -4962,7 +5035,7 @@ a curve fitted to 1.6e-4, 0.025 for a rim crossing not settled — 0.021 builds.
 while it holds, is a gate of what is **not yet** built: a trim not joined to its corner or ending
 beside one, a double curve not joined to its swallowtail point, a swallowtail point's depth within
 the tolerance on no disc, no angle free for the windows' cuts, a switch's crossing off its partner
-or its rim crossing not settled, three instants touching a meridian whole (refused at once); and
+or its rim crossing not settled, three instants touching a meridian whole (refused at once then; several pinches are charted now, below); and
 past the road, slow, a ring's contact's sheet fitted short along the roll, the boundary open along a
 sheet's edge or a torus's piece facing behind, a sheet's pieces ending nowhere. The day one builds,
 its test fails and becomes its build's. Three have: the ring road's refusals of a whole torus
@@ -4970,6 +5043,40 @@ its test fails and becomes its build's. Three have: the ring road's refusals of 
 nowhere) are now the tube road's to build (`closed::ring` tries it wherever the ring road refuses a
 whole torus, not past a budget nor cut from a blank, the ring road's refusal standing where it
 refuses too), each its volume cadrs's to 1e-6.
+
+**Several pinches, and the swallowtail points beside them** (#880, #1729; gated in `swept_tumbles` by the
+tests over `random_ring`): 120 rings drawn over the whole of the family's ranges (the torus's place,
+its tube 0.15 to 0.6, the two turns), each build held to the exact sweep's volume read with no kernel
+and meshed. 68 build, and mesh vertices of each were read against the moving torus by separate code:
+none has a flap (#1804). Of 73 first counted here on volumes alone, seven had one: two are built
+without it now, five refused (ring 52 is not among the 119: some six minutes, refused before).
+- **Each instant touching a meridian whole is a pinch of its own** (`Tube::pinches`,
+  `Chart::Collar(k)`): its collar, `ρ₀` and rim by the rule above, and the wider `ρ₀` halved while two
+  rims' reaches meet; refused by name at the tolerance.
+- **A swallowtail point's disc is no wider on the sheet than the feature** (`tube::disc`): it is cut in
+  the spine's metric, and beside a pinch the sheet `S ± r N` turns half round while the spine hardly
+  moves — a disc 1.9e-3 wide by the spine reached 0.99 along the sheet. One that meets a hole of its
+  chart is cut back until it stands clear of it by its own radius.
+- **A switch's vertex is one on both the trim's charts**, the nearest the run's last point and the
+  point across the switch together; one farther than the feature is none, refused by name.
+- **A swallowtail point covered deeper than the tolerance bounds nothing** and has no disc: a far
+  cover holding every place of the rim the chart can bound (`J > 0` there) deeper than it.
+- **A double curve is followed on toward its swallowtail point** where the normal form does not hold
+  from the disc's rim (`faces::joined`): the form's pair three quarters of the way settled on the
+  curve and put to the trim, fifteen times at most, until it holds; what the form leaves falls off as
+  the third power of the way.
+- **The cut from a swallowtail point goes the way that crosses neither of the point's own leaves nor
+  a pinch's rim**; where both kept ways cross one, refused by name.
+- **Two edges of a window crossing at no vertex are refused** (`faces::crossed`). The window's lines
+  are read as a planar graph by the angles at its nodes, so such a crossing gives a face whose loop
+  crosses itself, and nothing else tells: a cut run through a pinch's rim built a solid every face
+  and edge of which lay on the sweep's boundary, `check` and `held` passed, 3.4e-6 short of its
+  volume; its mesh did not close.
+- **An edge its builder gives twice is sewn as one** before any edge is cut at a vertex (`sew`).
+
+**Not yet**: 51 of the 119 are refused, the commonest a sheet's fold (five), a switch's crossing not
+on the trim's partner (four), a trim ending beside a corner its partner no end pose (four), a
+switch's rim crossing not settled (four) and a cut both of whose ways cross (four).
 
 **The tube road's membership, and its charts in patches** (`tube::membership`, step 2 of
 `docs/tube-trims-by-membership.md`; beside the present road, which reads none of it yet): a chart's
@@ -5039,10 +5146,16 @@ refused at the sewing before, builds too: `moved_a_hair_is_built`).
 
 **The tube road's solid is held to the sweep's boundary before it is returned**
 (`tube::faces::held`, gated by
-`swept_tumbles::a_tube_road_build_keeping_a_sheet_inside_is_caught_and_built_again`): each face read
-at the points of a 4 × 4 grid over its parameters that lie in it, and at each the tool's least depth
-over the roll (sampled 512 times, each least refined by golden sections) within a hair of nought —
-`1e-4` of the solid's size, or 64 tolerances — else the build is refused there (`Unbuilt::Wrong`).
+`swept_tumbles::a_tube_road_build_keeping_a_sheet_inside_is_caught_and_built_again` and
+`a_flap_folded_inside_the_solid_is_caught_and_built_again`): each face read at a grid of its points, a row to a
+feature of the tube, **and along the sheets' cuspidal edges**, and at each the tool's least depth over
+the roll (sampled 512 times, each least refined by golden sections) within two tolerances of nought,
+else the build is refused there (`Unbuilt::Wrong`). A sheet beside its cuspidal edge lies inside the
+sweep, so a sheet kept folded keeps that edge in a face, and a flap past the bar is found there however narrow
+(#1804). **Neither a volume nor a coarse grid shows a flap**: its two sides pass nearly the same flux,
+and a 4 × 4 grid held to `1e-4` of the solid's size passed five of 56 random rings with flaps 2.6e-4
+to 4.9e-3 deep. The arrangement's roads are held by `closed::judge`, which reads no fold and is as
+coarse as that grid was.
 The tumble seen from its own axis was built with its folded sheet 0.15 inside the solid, every check
 of its own passed and its volume 7e-4 off cadrs's: its sheet `+` folds from the roll's end back to
 it, and the pocket beside the fold (covered by the end pose on one side, by an instant near its own

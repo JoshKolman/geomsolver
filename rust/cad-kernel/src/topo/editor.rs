@@ -656,9 +656,18 @@ impl Editor {
     /// that curve, and a pcurve ends at the vertex's foot, off that by up to the vertex's tolerance.
     /// Taken only past `floor` and up to the bar given with the edge: a pcurve farther off is wrong,
     /// and is left to `check`.
-    pub(crate) fn measure_merged(&mut self,known: &std::collections::BTreeMap<EdgeId,f64>,floor: f64) {
+    pub(crate) fn measure_merged(&mut self,known: &std::collections::BTreeMap<EdgeId,f64>,floor: f64) { self.measure_merged_on(known,floor,|_| true) }
+
+    /// `measure_merged` again once `close_poles` has seated the uses that end at a pole on its row: on the
+    /// faces with one, the others' uses being what they were.
+    pub(crate) fn measure_merged_at_poles(&mut self,known: &std::collections::BTreeMap<EdgeId,f64>,floor: f64) {
+        self.measure_merged_on(known,floor,|f| !super::poleless(&f.surface))
+    }
+
+    fn measure_merged_on(&mut self,known: &std::collections::BTreeMap<EdgeId,f64>,floor: f64,asked: impl Fn(&Face) -> bool) {
         if known.is_empty() { return }
         for fi in 0..self.b.faces.len() {
+            if !asked(&self.b.faces[fi]) { continue }
             for (li,k) in (0..self.b.faces[fi].loops.len()).flat_map(|li| (0..self.b.faces[fi].loops[li].len()).map(move |k| (li,k))).collect::<Vec<_>>() {
                 let c = &self.b.faces[fi].loops[li][k];
                 let (e,Some(&bar)) = (c.edge,known.get(&c.edge)) else { continue };

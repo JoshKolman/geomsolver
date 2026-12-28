@@ -33,7 +33,9 @@ inside it (a round in a concave corner, a boss) given up; nothing is classified 
 face left between a cell kept and one not closes no gap, and is refused naming it (a box's top: its
 sides run on and never meet). **Every face not asked for is still there, or the edit is refused**: a
 face kept that would go whole is named (a shaft through a flange, its domed ends deleted, is bounded
-by its side and the domes alone, and was given up from inside the flange), and so is a face whose
+by its side and the domes alone, and was given up from inside the flange) — a face laid in pieces,
+faces on one surface each beside the next, being there while one of them is (the flats a round's
+piece brought beside the caps it was joined to: `defeature::a_rounds_own_flats_go_with_it`) — and so is a face whose
 two sides the arrangement does not tell apart, inside and out — else the selection is another solid,
 valid, and nothing says so. Each sheet's pieces are read as pieces of its first face, and the
 faces on its exact surface as one (`boolean::selection_by`, the complex left as it was), so the
@@ -279,12 +281,13 @@ and hollowed to Steiner's polynomials, alone and as a box's cavity
 (`brep_offset::an_ellipsoid_is_grown_shrunk_and_hollowed_on_its_exact_offset`, brep-bench's
 spheroids).
 
-## A face family's wall over a line or a whole spline is put on its own net, where a ball rolls and beside a sheet
+## A face family's wall over a line, a whole spline or an arc is put on its own net, where a ball rolls and beside a sheet
 
 **Gate:** `family_rounds::a_family_rounded_on_its_walls_is_its_nets_rounded`, and in the solver's
-suite `family_rounds::a_familys_walls_are_rounded_by_their_edges_names`.
+suite `family_rounds::a_familys_walls_are_rounded_by_their_edges_names` and
+`turbine_blade::the_airfoils_foot_is_a_balls_rolled_round_it`.
 
-**A face family's wall over a line or a whole spline is put on its own net** (`fit::on_nets`,
+**A face family's wall over a line, a whole spline or an arc is put on its own net** (`fit::on_nets`,
 `fit::family_own_net`), as a face on an affine image is: the wall keeps no offset of its own read,
 but it is its own net exactly (`family::own_net`, the net STEP writes it on, fit 0), so its face
 keeps its edges, each use inverted onto the net and the face held to its area, and a ball rolls on
@@ -297,6 +300,15 @@ lofted as a family — two sides over cubic rails through four waterlines, a tra
 corners — rounded at its stem and a corner of its transom is the same boat sewn from the B-spline
 sheets over those nets and rounded so, to 1e-9; before, the ball was refused as having no offset
 read on the family, and then its piece as touching the family along no face of either.
+**A wall over an arc** is the unit circle's rational arc by the wall's centre and radius vectors,
+each a polynomial along the family (`family::round_net`): one net over one angle, no less than the
+arc's sweep at any station.  Where the sweep runs with the family the wall is a part of that net and
+its edge a curve on it, its parameters carried there by the angle they stand at
+(`family::round_angle`, `nurbs::arc_parameter`).  A wall closed on itself (a loft of whole circles)
+is one net the last row of whose poles is its first, bit for bit, so that it closes
+(`Net::closes_u`) and a ball goes round it ([rounds.md](rounds.md), a sheet that closes on itself).
+A wall whose sweep turns from one way to the other is left as it is, and a ball on it refused by
+name.
 
 ## A crease along a curve no closed form carries a tube along is the ball carried along it
 

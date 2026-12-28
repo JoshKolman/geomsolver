@@ -325,6 +325,22 @@ fn a_leaning_rim_is_cut_to_its_round_past_a_vertex_on_its_contact() {
     assert!((volume(&cut)-want).abs() <= 1e-9*want,"{} for {want}",volume(&cut));
 }
 
+/// **A canal's side whose curvature jumps is a line of its meeting with the face it was rolled on**
+/// (`net_side`): two stretches of the round of a cabin's roof rim, 3DBenchy's with its door 8 wide, that
+/// meet in the plane the roll was cut in (`refused_booleans/cabin_rim`, the operands as the lowering gave
+/// them, less the meetings they were given). The canal's side turns sharply between two knots, and fits
+/// at even steps close on it slowly: none came within the tolerance, the side was left out and the touch
+/// searched for, "nearly touching". The two only touch, so the one is as large as both.
+#[test]
+fn two_stretches_of_a_rims_round_join_where_its_canals_side_turns_sharply() {
+    use cad_kernel::{props::volume,swept::dump::load_boolean};
+    let r = load_boolean(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/refused_booleans/cabin_rim")).unwrap();
+    let one = r.replay().unwrap();
+    one.check(r.tol).unwrap();
+    let want: f64 = r.operands.iter().map(volume).sum();
+    assert!((volume(&one)-want).abs() <= 1e-7*want,"{} for {want}",volume(&one));
+}
+
 /// **A cylinder cut by a plane however little off its axis is the leaning segment's volume** (#948): from
 /// 3e-12 to 1e-9 off, the ellipse they were met in was read to no nearer than thousandths, and the cut
 /// was refused, or beside a touch taken 2e-5 out and not said. Held to its closed form, the segment's

@@ -8,7 +8,7 @@
 use cad_kernel::geom::{Curve, Frame, Surface, V};
 use cad_kernel::nurbs::{BSpline, Net};
 use cad_kernel::step_read::geometry::turned;
-use cad_kernel::util::space::{distance, norm};
+use cad_kernel::util::space::{add, cross, distance, norm, scale, unit};
 use cad_kernel::util::warm::fresh;
 use std::f64::consts::{FRAC_1_SQRT_2, PI, TAU};
 use std::sync::Arc;
@@ -674,4 +674,35 @@ fn a_point_on_an_offset_is_read_there() {
     }
     assert!(elsewhere > asked/10, "{elsewhere} of {asked} nearer another part");
     assert!(off.is_empty(), "{} of {asked}: {:#?}", off.len(), &off[..off.len().min(6)]);
+}
+
+/// **The foot a march is led by is kept for a point a hair off the offset it follows**
+/// (`geom::offset_foot`): of points on the offsets of crumpled sheets, a twentieth of their size off,
+/// one a hundred-thousandth of the size off beside each, asked next, is read beside it, and not on
+/// another part of the sheet it stands nearer the distance off (brep-bench's `integration/benchy`,
+/// its hull's rounds led onto another part of it).
+#[test]
+fn a_point_a_hair_off_an_offset_is_read_beside_the_last() {
+    let (mut led, mut asked) = (Vec::new(), 0);
+    for k in 0..16u64 {
+        let n = Arc::new(crumpled(100+k, if k%2 == 0 { 2. } else { 6. }, k%4 > 1, false));
+        let (size, mut rng) = (size(&n), numbers(k+1));
+        let d = if k%3 == 0 { -0.05 } else { 0.05 }*size;
+        let s = Surface::Offset(Frame::WORLD, n.clone(), d);
+        let [[u0, u1], [v0, v1]] = n.domain();
+        for i in 0..60 {
+            let at = [0.5*(u0+u1+0.9*(u1-u0)*rng()), 0.5*(v0+v1+0.9*(v1-v0)*rng())];
+            let (p, [_, su, sv, ..]) = (s.point(at), n.d2(at[0], at[1]));
+            let first = s.inverse(p);
+            if !p.iter().all(|x| x.is_finite()) || distance(s.point(first), p) > 1e-9*size { continue }
+            asked += 1;
+            let hair = scale(unit(cross(su, sv)), if i%2 == 0 { 1e-5 } else { -1e-5 }*size);
+            let foot = n.point(first[0], first[1]);
+            let next = s.inverse(add(p, hair));
+            let gone = distance(n.point(next[0], next[1]), foot);
+            if gone > 1e-2*size { led.push(format!("sheet {k}, {at:?}: {:e} of its size away", gone/size)) }
+        }
+    }
+    assert!(asked > 800, "{asked}");
+    assert!(led.is_empty(), "{} of {asked}: {:#?}", led.len(), &led[..led.len().min(6)]);
 }
