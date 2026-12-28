@@ -207,7 +207,7 @@ quarter in inches in the fast tier (7 s), and the rest, the heavy ones too, in t
 of the library once, and asks there that it elaborates, that no name it publishes is a key, and that a
 rebuild keeps it whole (`rebuild::keeps_everything`, `rebuild::keeps_every_freedom`).  A new question of
 the kind goes in that walk.  Three tests each read them all before, and `benchy/benchy.sv` alone was
-some eight minutes of each; it is held to the same in the slow tier.
+some four minutes of each; it is held to the same in the slow tier.
 
 **A gate the contract names stays in the fast tier.**  A rule in `docs/contract/` held by a test
 it names is held on every push; demoting that test would leave the rule unheld until the next
