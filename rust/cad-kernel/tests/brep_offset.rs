@@ -557,6 +557,33 @@ fn a_foot_is_the_sheets_own_whatever_was_asked_before_it() {
     }
 }
 
+/// **A sheet is not searched for a point it does not hold** (`geom::offset_jet`): a march along the
+/// offset within a quarter round run on past its end, round its circle, where no span of the sheet
+/// stands, reads no patch of it.
+#[test]
+fn a_foot_past_a_rational_sheets_end_does_not_search_the_sheet() {
+    use cad_kernel::nurbs::Net;
+    let row = [([12.,2.],1.),([12.,4.],FRAC_1_SQRT_2),([10.,4.],1.)];
+    let poles = row.iter().map(|&([x,y],_)| vec![[x,y,0.],[x,y,3.]]).collect();
+    let weights = row.iter().map(|&(_,w)| vec![w,w]).collect();
+    let net = Arc::new(Net::of(2,1,vec![0.,0.,0.,1.,1.,1.],vec![0.,0.,1.,1.],poles,Some(weights)));
+    net.check().unwrap();
+    let (x,u,v) = net.d1(0.5,0.5);
+    let inward = 0.5*dot(cross(u,v),sub([10.,2.,1.5],x)).signum();
+    let moved = Surface::Offset(Frame::WORLD,net,inward);
+    let c = cad_kernel::util::context::Context::new();
+    moved.inverse(moved.point([0.99,0.5]));
+    c.run(|| {
+        for k in 0..200 {
+            let u = 1.+0.002*k as f64;
+            let p = moved.point([u,0.5]);
+            let foot = moved.inverse(p);
+            assert!((foot[0]-u).abs() < 1e-9 && norm(sub(moved.point(foot),p)) < 1e-9,"{u}: {foot:?}");
+        }
+    });
+    assert_eq!(c.counts().patches(),0,"patches read for the sheet's own foot");
+}
+
 /// **A foot on a rational sheet's continuation is kept where the sheet elsewhere is as near**
 /// (`geom::offset_jet`): a wall `y = 3.75`, a slant and a quarter round of radius 2, whose last span
 /// carried on goes on round its circle and back down across the wall. The offset half a unit outside

@@ -619,7 +619,10 @@ spans carried on are whole conics that come round again to the points the sheet 
 turned over past a pole, so a foot found past the domain gives way to the sheet's own where the two
 are one point, whatever was asked before. Only there: a round carried on past its end may cross the
 sheet elsewhere, whose foot is as near and another place, and the walk along the round keeps the
-round's (3DBenchy's hull with its well's foot rounded 1.3 mm was refused by the other rule).
+round's (3DBenchy's hull with its well's foot rounded 1.3 mm was refused by the other rule). The
+sheet is searched for its own only where one of its spans' boxes holds the point the foot stands at:
+no foot of the sheet is one point with it elsewhere (Benchy's rounds asked 290,000 such feet, half
+its build, for the sheet's own where there was none).
 
 **A sweep returned with no Boolean after it is held to `Brep::check`** (`offset::sound`): a Boolean
 checks what it returns, so whatever `grown`, `shrunk`, `hollow`, `shelled` and a sheet of several
