@@ -3146,14 +3146,15 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
         }
         // (and across the run, where the other face's leg stands past the sheet's edge — a wall leaning
         // in at its rim: read from the edge there, the sheet's distance is its tangent plane's at a foot
-        // held at the edge, a ridge along the flat no fit follows)
+        // held at the edge, a ridge along the flat no fit follows; carried on smooth, or its curvature
+        // jumps at the old edge, a line the flat's fit halves its stretches along without end)
         let across = [0,1].map(|k| {
             let over = |t: f64| { let (e,way) = way_at(t); let q = legs_at(e,way)[1-k]; past_edge(&surfaces[k],q).then_some(q) };
             if !matches!(surfaces[k],Surface::BSpline(..)) { return surfaces[k].clone() }
             let pts: Vec<V> = chain.iter().flat_map(|&e| { let ed = &b.edges()[e];
                 (0..=16).map(move |i| ed.point(ed.t[0]+(ed.t[1]-ed.t[0])*i as f64/16.,b.vertices())) })
                 .filter_map(|p| over(edge.inverse(p))).collect();
-            run_on_past(&surfaces[k],&pts,false).unwrap_or_else(|| surfaces[k].clone())
+            run_on_past(&surfaces[k],&pts,true).unwrap_or_else(|| surfaces[k].clone())
         });
         let on = [0,1].map(|k| run_on_past(&across[k],&reached[k],true).or_else(|| (across[k] != surfaces[k]).then(|| across[k].clone())));
         if on.iter().any(Option::is_some) {

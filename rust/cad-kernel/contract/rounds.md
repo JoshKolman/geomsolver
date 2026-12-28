@@ -73,7 +73,8 @@ it (a boat's transom and its corner). **Gate:** `family_rounds::a_round_goes_on_
 ## A sheet that closes on itself goes round as a cylinder does
 
 **Gate:** `family_rounds::a_ball_rolls_round_a_loft_of_whole_circles`, and in the solver's suite
-`loft_examples::the_leaning_posts_ends_are_a_balls_rolled_round_them`.
+`loft_examples::the_leaning_posts_ends_are_a_balls_rolled_round_them`,
+`rounds_on_swept::a_tooth_space_chamfered_all_round_is_one_flat`.
 
 **A round's strip on a B-spline sheet closed on itself along `u` with no crease**
 (`Net::closes_u`; a loft of whole circles, #243) **is read with that sheet's width as its period**
@@ -86,12 +87,14 @@ by the drum's own seam too), and every walk on it is brought back into its domai
 strip crosses the line without going round the sheet (the rim of a hole drilled there) would have to
 be cut in two along it, and is refused by name.
 
-**A flat is cut on the sheet run on along its tangents wherever a leg stands past the sheet's edge**
+**A flat is cut on the sheet run on wherever a leg stands past the sheet's edge**
 (`fillet::past_edge`), across the run as at its ends: at a rim whose wall leans in, the leg on the
 other face has its foot past the wall.  Read from the sheet as it ends, the distance there is that to
 the tangent plane at a foot held at the edge, and where the wall bends along the rim the flat had a
-ridge no fit follows.  Where the wall curves up to its rim, its curvature jumps along the old edge,
-and the fit is slow (half a minute) but holds.
+ridge no fit follows.  It is carried on by its own polynomials first and along its tangents only
+beyond their span, as at the run's ends: along its tangents alone its curvature jumps at the old edge,
+and where the wall curves up to its rim the flat's fit halved its stretches there without end (a gear's
+tooth space chamfered all round ran past an hour, for 8 s).  A rational sheet has its tangents alone.
 
 ## A ball rolls on a drafted curve's face on the draft's exact offset, its spine closing with the curve
 
