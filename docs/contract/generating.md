@@ -1930,6 +1930,13 @@ on the branch the traced points lie on (`cuts::Branch`), not by a pull. With it 
 2.5 rad, from 0.5 to 3.6 and from 2 to 6 is built.
 (`swept_folds::thread::the_strip_road_closes_where_a_fold_crosses_a_rail`, slow tier)
 
+**A cut lands on its rim by the step of least squares** (`cuts::landed`, `cuts::least_step`, #699). The
+instant held at the end and the posed face's normal held square to the rate are two rows beside the
+meeting's own, one more than the unknowns, and `Jᵀ (J Jᵀ)⁻¹ r` is no step of such a system: `J Jᵀ` is
+singular, and the step its rounding's. With its start moved in the last digit, one of 35 landings of the
+tapered thread turned from 2 to 6 went 6.5 aside onto another branch, and the cut was laid out to it.
+(`cuts::a_cut_lands_where_its_rims_rate_lies_in_the_face`)
+
 **A step of a trace that no solve settles is taken again, shorter** (`cuts::traced`, #1121). Where a
 step leaves its witness, the way on is the junction between the step's two ends: one behind the
 step's start or past its end is another of the cut's, and one onto the sheet's own edge at the
