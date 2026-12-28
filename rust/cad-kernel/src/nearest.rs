@@ -350,8 +350,12 @@ impl<const P: usize> Foot<P> {
 /// enclosures are proved. A shape that encloses nothing (a tube about a spline) is
 /// read by its parts' middles alone, each piece in `BLIND` a way, and its foot counted in the
 /// build's profile as not proved.
+///
+/// **`found` is answered as it was found where nothing is nearer by more than rounding**: another
+/// place as near is no better, and a foot moved in its last digits is read beside one that was not.
 pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64),tiles: &Tiles<P>,size: f64) -> Foot<P> {
-    search(s,p,found,tiles,size,None).noted()
+    let foot = search(s,p,found,tiles,size,None).noted();
+    if found.1 <= foot.d+16.*f64::EPSILON*(norm(p)+size) { Foot {at:found.0,d:found.1,..foot} } else { foot }
 }
 
 /// **Whether `s` passes within `reach` of `p`** (#699): any place of it as near says it does, and that

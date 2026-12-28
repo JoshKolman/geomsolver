@@ -127,6 +127,18 @@ patch alone, as a canal's is (`boolean`, its `unseen` search). `inverse_near` ke
 method finds from its hint where that stands on the surface or no other is nearer; `foot_from`
 answers from its hint alone.
 
+## A foot in hand is kept where nothing is nearer by more than rounding
+
+**Gate:** `swept_envelope::every_worm_face_covers_the_closed_form_contact_times`; in the slow tier
+`swept_folds::thread::the_strip_road_closes_where_a_fold_crosses_a_rail`.
+
+**A search answers the foot it began from, to the last bit, unless another place is nearer by more than the
+rounding of the two distances** (`nearest::nearest`, #699), and it begins from the foot the shape's own
+Newton's method settles on: a cut edge's from its sheet's own `v` at the point, not from the edge's end.
+A foot is read again beside others — a rail's crossing on the rail and on the sheet it bounds — and one
+swapped for another as near moved by its last digits: a thread's boundary was left open
+along a piece of rail 6.7e-6 long.
+
 ## A swept section's foot is the nearest there is, to a ten-billionth of its size
 
 **Gate:** `blend_feet::a_swept_sections_foot_is_its_nearest_point`,

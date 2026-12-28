@@ -1041,9 +1041,13 @@ impl SheetCut {
     }
     /// Its parts over `[0, 1]`, as a search reads them.
     fn whole(&self) -> &Tiles<1> { self.tiles.get(|| Tiles::of(self,vec![[[0.,1.]]],self.blend.reach_kept())) }
-    /// Its point nearest `p` over `t`, begun from the nearer end, `tiles` that stretch's.
+    /// Its point nearest `p` over `t`, `tiles` that stretch's: begun from where Newton's method comes to
+    /// rest from the sheet's own `v` at `p`, where that is on the stretch, or the nearer end.
     fn nearest_of(&self,t: [f64;2],p: V,tiles: &Tiles<1>) -> f64 {
-        nearest(self,p,self.nearer(t,p),tiles,self.blend.reach_kept()).at[0]
+        let ends = self.nearer(t,p);
+        let v = newton(&|t| CurveDefinition::d2(self,t),p,self.v_of(p),None);
+        let settled = (v >= t[0] && v <= t[1]).then(|| ([v],crate::util::space::distance(self.point(v),p)));
+        nearest(self,p,settled.filter(|x| x.1 <= ends.1).unwrap_or(ends),tiles,self.blend.reach_kept()).at[0]
     }
     /// The curve on its sheet's image `blend` under `m`: its plane and held rulings carried with it.
     fn on(&self,blend: Blend,m: &Rigid) -> SheetCut {
@@ -1196,9 +1200,9 @@ impl CurveDefinition for SheetCut {
     }
     // read over the sheet, where the curve stands on its patch (off it, it runs to infinity)
     fn speed(&self) -> f64 { SheetCut::speed(self) }
-    /// **The nearest point of the cut over `[0, 1]`** (`nearest`, #699), begun from its nearer end:
-    /// Newton's method from the sheet's own `v` at the point alone rested on another of the turns a
-    /// cut runs through, or ran off where the cut does.
+    /// **The nearest point of the cut over `[0, 1]`** (`nearest`, #699): Newton's method
+    /// from the sheet's own `v` at the point alone rested on another of the turns a cut runs through,
+    /// or ran off where the cut does.
     fn inverse(&self,p: V) -> f64 {
         self.nearest_of([0.,1.],p,self.whole())
     }
