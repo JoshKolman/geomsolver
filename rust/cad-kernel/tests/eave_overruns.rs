@@ -233,3 +233,21 @@ fn a_rims_runs_handing_over_on_the_eaves_end_on_one_arc() {
     let least = after.faces().iter().map(|f| area(&after,f)).fold(f64::INFINITY,f64::min);
     assert!(least > 1e-3,"a face of {least:e} mm² is left where the runs meet");
 }
+
+/// **A ball whose contact goes all the way round on the eaves, off the crease's own face, is rolled run
+/// by run** (`fillet::smooth::apart`): the underside is narrower than the ball's touch round the whole
+/// slab, so the contact crosses no seam between the eaves and the underside. Round the loop at once it
+/// is refused as soon as the ball is walked, and each run is rolled by itself.
+#[test]
+fn a_rim_whose_ball_touches_the_eaves_all_the_way_round_is_rolled_run_by_run() {
+    let slab = rounded([0.,12.],[-7.,7.],CORNER,[0.,4.],false);
+    let house = rounded([W,12.-W],[-5.6,5.6],2.,[-5.,2.5],true).moved(&Rigid::turn([0.;3],[1.,0.,0.],0.3*LEAN));
+    let body = named(combined(&slab,&house,Op::Union,0.).unwrap());
+    let tol = tolerance(body.size());
+    let eaves = roll(&body,[W,1.,0.],E,tol).unwrap();
+    let body = named(combined(&body,&eaves.piece,Op::Union,0.).unwrap());
+    let rim = roll(&body,[0.,1.,0.],R,tol).unwrap();
+    assert!(!rim.concave);
+    assert_eq!(rim.chain.len(),1,"the run alone");
+    combined(&body,&rim.piece,Op::Cut,0.).unwrap().check(10.*tol).unwrap();
+}

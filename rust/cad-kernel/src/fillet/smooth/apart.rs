@@ -428,6 +428,15 @@ pub(super) fn roll(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> Resu
         let left_face = std::mem::replace(&mut faces[k],seam.into);
         switched.push((k,left_face,seam));
     }
+    // **round a loop, a contact all on a face the crease runs beside nowhere**: the seams between the
+    // two are crossed by neither, and none is laid but from where one crosses it, so its strip there
+    // would be bounded by the contact alone (a roof's underside narrower than the ball's touch all
+    // round, its contact on the round of the eaves)
+    let apart = |k: usize| !switched.iter().any(|s| s.0 == k) && crease.changes[k].is_empty()
+        && !crease.links.iter().any(|l| l.faces[k] == last.0[k]);
+    if closed && (0..2).any(apart) {
+        return Err(failed("its contact goes round on another face than its crease, across no seam between them"))
+    }
     let bounds = shares(&stretches);
     let frames = std::cell::RefCell::new(BTreeMap::<u64,(V,[V;2])>::new());
     let frame_at = |u: f64| -> (V,[V;2]) {

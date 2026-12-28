@@ -562,6 +562,7 @@ said to be thinner.
 ## A contact and its crease over different faces of a side are walked apart
 
 **Gate:** `seams_apart::a_foot_beside_a_housings_corner_is_rounded_on_the_faces_its_ball_touches`,
+`eave_overruns::a_rim_whose_ball_touches_the_eaves_all_the_way_round_is_rolled_run_by_run`,
 `seams_apart::a_notch_beside_a_housings_corner_is_rounded_on_the_faces_its_ball_touches`,
 `seams_apart::a_foot_whose_crease_runs_up_a_housings_seam_is_rounded`,
 `seams_apart::a_closed_foot_beside_a_housings_corner_is_rounded_on_the_faces_its_ball_touches`,
@@ -601,6 +602,12 @@ seamed where it starts, with no cap; a side of one face is a ring between the cr
 contact; and on a side of several, a loop that lies within another on one face is a hole in it.
 It is walked so first where the ball stands on another face than the crease's own over the middle of
 one of its edges: rolled on the crease's own, the pin's foot was 1.7% too much with nothing said.
+**One whose contact goes round on a face the crease runs beside nowhere, across no seam between the
+two, is not built round the loop** (`apart::roll`): no seam is laid but from where the contact or the
+crease crosses it, so a strip there would be bounded by the contact alone. It is refused as soon as the
+ball is walked, before its canal is fitted, and each run is rolled by itself (3DBenchy's roof, its
+underside narrower than the ball's touch all round, rolled whole from each of its eight edges, 3 s of
+work each, to be refused by its check).
 **Whatever built it is held to the body** (`smooth::on_body`): nothing is cut off a loop, so its
 contacts lie on the body's faces all the way round (or, a convex one's, over a hole in them, below),
 or the round is refused — a ball reaching below
