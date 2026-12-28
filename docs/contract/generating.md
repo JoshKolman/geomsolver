@@ -1898,13 +1898,18 @@ point of which lies on one side of its own face or its partner's, no longer than
 is that touch and is not laid. Two cuts tangent where they pass from a wall to the fan past its rail,
 their images 1e-10 apart, cross as often as their rounding does: along a stretch no longer than
 `TOUCHING` tolerances where the two stand within the tolerance of each other, only the vertices a
-third curve or an end of either holds are kept, or the first where none is. And a cut's piece between
+third curve or an end of either holds are kept, or the first where none is. A vertex so held is still
+not cut into the one of the two that meets nothing else there, where another vertex of the stretch is
+its own: a cut ran 1e-12 off the fan's rail to the fold's corner, and where rounding had the two
+images cross 1.1e-5 short of it, at an end of the cut's image on the wall, the rail was cut where
+nothing met it and the shell stood open (#699). And a cut's piece between
 the same two vertices as a piece of the face's own side, one with it along its length in space and in
 the face's parameters, is that side's: it bounds nothing on that face, and a cell of another face it
 did bound is left open and refused. None of the three closes a face by itself: what is dropped wrongly
 leaves the shell open, which `check` and the judge refuse. With them the tapered thread turned whole
 is built, 93 faces.
-(`swept_folds::thread::the_strip_road_closes_a_whole_turn`, slow tier)
+(`swept_folds::thread::the_strip_road_closes_a_whole_turn` and
+`the_strip_road_closes_where_a_fold_crosses_a_rail`, slow tier)
 
 **A cut's image on its partner runs to the partner's edge** (`strips::laid_in`, `to_edge`, #1121). A
 cut is traced over its own sheet, and leaves its partner between two of its points: the partner's
