@@ -2,7 +2,7 @@
 # (rust/cad-kernel/contract/kernel.md) says what a release is.
 #
 # A tag `cad-kernel-vX.Y.Z`, made and pushed as scripts/release-cad-kernel.sh says, runs the
-# whole fast suite at its commit (test.yml, called; its `make release` builds the kernel for wasm)
+# whole fast suite at its commit (test.yml, called; its `make wasm` builds the kernel for wasm)
 # and checks the crate as it ships (its own suite run from its package, outside this workspace),
 # then publishes it to crates.io and makes a GitHub release of
 # the tag whose notes are the changelog's section.  That release is never marked latest:

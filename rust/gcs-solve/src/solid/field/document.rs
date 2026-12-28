@@ -36,8 +36,8 @@ impl Snapshot {
         })
     }
     /// It reflected, as a mirror image is: the field of the image is the field where it came from.
-    fn reflected(self,axis: u8) -> Result<Self,crate::interval::Error> {
-        let pose = MotionBounds::reflection(axis);
+    fn reflected(self,axis: u8) -> Result<Self,crate::interval::Error> { self.posed(MotionBounds::reflection(axis)) }
+    fn posed(self,pose: MotionBounds) -> Result<Self,crate::interval::Error> {
         Ok(match self {
             Self::Static(f) => Self::Static(f.posed(pose)?),
             Self::Swept(f) => Self::Swept(f.posed(pose)?),
@@ -246,6 +246,20 @@ fn boundary_field(sk: &Sketch,i: usize,what: &str) -> Result<Snapshot,String> {
     Ok(Snapshot::Static(f.into()))
 }
 
+/// `f`, solid `o`'s field where its preimage stands, as the mirrored instance `o` is of publishes it
+/// (`Sketch::mirror_plane`).
+fn image(sk: &Sketch,o: usize,f: Snapshot) -> Result<Snapshot,String> {
+    let (at,normal) = sk.mirror_plane(o).ok_or_else(|| format!("`{}`: its mirror's plane is not there",sk.solid_name(o)))?;
+    MotionBounds::mirror(at,normal).and_then(|pose| f.posed(pose)).map_err(|e| format!("material field: {e:?}"))
+}
+
+/// Solid `o`'s field as solid `by` reads it: reflected where `o` is a mirrored instance's and `by`
+/// none of its (`Sketch::reads_reflected`, #1835).
+fn read_by(sk: &Sketch,by: usize,o: usize,axis_tolerance: f64) -> Result<Snapshot,String> {
+    let f = read(sk,o,axis_tolerance,&Default::default())?;
+    if sk.reads_reflected(o,by) { image(sk,o,f) } else { Ok(f) }
+}
+
 // Preserve static subgraphs as SpatialFields and promote only where a sweep
 // appears. Both public readers share dependency ordering, naming and refusals.
 // The swept solids `left_out` (and their placed copies) are no term of a body: the field of what
@@ -274,7 +288,12 @@ fn read(sk: &Sketch,solid: usize,axis_tolerance: f64,left_out: &std::collections
             continue;
         }
         let field = (|| {
-            let get = |i: u32| done[&(i as usize)].clone();
+            // an operand a mirrored instance made, read from outside it, is its image (#1835)
+            let mut images: BTreeMap<u32,Snapshot> = BTreeMap::new();
+            for o in crate::solid::document::evaluation_operands(sk,i)? {
+                if sk.reads_reflected(o as usize,i) { images.insert(o,image(sk,o as usize,done[&(o as usize)].clone())?); }
+            }
+            let get = |i: u32| images.get(&i).unwrap_or_else(|| &done[&(i as usize)]).clone();
             let error = |e| format!("material field: {e:?}");
             Ok(match &s.def {
                 // a region whose terms share no axis, read point by point (§6.21), whatever exact
@@ -372,14 +391,18 @@ impl SpatialField {
     pub fn read(sk: &Sketch,solid: usize,axis_tolerance: f64) -> Result<Self,String> {
         read(sk,solid,axis_tolerance,&Default::default())?.static_field()
     }
+    /// `read`, solid `solid` as solid `by` reads it (`Sketch::reads_reflected`).
+    pub(crate) fn read_by(sk: &Sketch,by: usize,solid: usize,axis_tolerance: f64) -> Result<Self,String> {
+        read_by(sk,by,solid,axis_tolerance)?.static_field()
+    }
 }
 
 impl MaterialField {
-    /// The solid of `terms`, each put on, cut from or met with what the terms before it make: a
-    /// static field, read as one, where every term is static, and swept only where one is swept (a
+    /// The solid of `terms` as body `by` reads them, each put on, cut from or met with what the
+    /// terms before it make: a static field, read as one, where every term is static, and swept only where one is swept (a
     /// ball's tube, which is static material to every sweep beside it: `admission::static_remainder`).
-    pub(crate) fn of_terms(sk: &Sketch,stock: usize,terms: &[(usize,BodyWord)],axis_tolerance: f64) -> Result<Self,String> {
-        let one = |i: usize| read(sk,i,axis_tolerance,&Default::default());
+    pub(crate) fn of_terms(sk: &Sketch,by: usize,stock: usize,terms: &[(usize,BodyWord)],axis_tolerance: f64) -> Result<Self,String> {
+        let one = |i: usize| read_by(sk,by,i,axis_tolerance);
         let mut body = one(stock)?;
         for &(i,word) in terms { body = body.combine(one(i)?,word).map_err(|e| format!("{e:?}"))?; }
         Ok(body.material())
@@ -389,6 +412,14 @@ impl MaterialField {
     /// one solved snapshot; no query rereads source parameters or samples a mesh.
     pub fn read(sk: &Sketch,solid: usize,axis_tolerance: f64) -> Result<Self,String> {
         Ok(read(sk,solid,axis_tolerance,&Default::default())?.material())
+    }
+    /// `read`, of the solid as it is published: a mirrored instance's reflected, which `read` reads
+    /// where its preimage stands (#1835).  What a written file, standing where the solid does, is
+    /// held to.
+    pub fn published(sk: &Sketch,solid: usize,axis_tolerance: f64) -> Result<Self,String> {
+        let f = read(sk,solid,axis_tolerance,&Default::default())?;
+        let mirrored = sk.solids[solid].binding.as_ref().is_some_and(|b| b.mirror.is_some());
+        Ok(if mirrored { image(sk,solid,f)? } else { f }.material())
     }
     /// `read`, the swept solids `left_out` and their placed copies taken out of every body's terms.
     pub fn read_less(sk: &Sketch,solid: usize,axis_tolerance: f64,left_out: &std::collections::BTreeSet<usize>) -> Result<Self,String> {

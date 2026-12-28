@@ -6,6 +6,11 @@
 //! an example could stop elaborating unseen; one referenced by no other test (`parametric_torus`)
 //! is held here alone.
 //!
+//! **What else is asked of every document is asked here**, of the one reading: that a rebuild that
+//! removes nothing keeps everything (`rebuild::keeps_everything`) and every freedom
+//! (`rebuild::keeps_every_freedom`).  Each walked the library for itself, and one document,
+//! `BENCHY`, was nearly all of each walk's time; it is held to the same in the slow tier.
+//!
 //! A document that does not elaborate today is listed in `KNOWN`, with what it says, so the gate
 //! passes and catches any other: one that starts failing fails here, and one on the list that
 //! elaborates again fails here too until it is taken off.
@@ -33,22 +38,40 @@ pub(crate) fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every error `text` gives, parsed, linked through `resolve` and elaborated: the syntax's, the
-/// linker's and the elaborator's, each as `CODE: message`.
-/// And each name it would tell a reader that is a key (`keys_said`).
-fn errors<F: Into<modules::Found>>(text: &str, resolve: &mut dyn FnMut(&str) -> Option<F>)
-    -> (Vec<String>, Vec<String>) {
+/// The one document left to the slow tier: over two minutes to read in a release build, where the
+/// rest of the library together takes about as long.
+const BENCHY: &str = "benchy/benchy.sv";
+
+/// What reading one document found: every error it gives, parsed, linked and elaborated — the
+/// syntax's, the linker's and the elaborator's, each as `CODE: message` — each name it would tell a
+/// reader that is a key (`keys_said`), and what a rebuild of an example loses.
+#[derive(Default)]
+struct Read {
+    errors: Vec<String>,
+    keys: Vec<String>,
+    lost: Vec<String>,
+}
+
+/// `name`'s `text` read, its modules through `resolve`; `rebuilt`, held to its rebuild too.
+fn read<F: Into<modules::Found>>(name: &str, text: &str, rebuilt: bool,
+                                 resolve: &mut dyn FnMut(&str) -> Option<F>) -> Read {
     let (mut prog, errs) = syntax::parse(text);
     if !errs.is_empty() {
-        return (errs.iter().map(|e| format!("E100: {}", e.message)).collect(), Vec::new());
+        let errors = errs.iter().map(|e| format!("E100: {}", e.message)).collect();
+        return Read { errors, ..Read::default() };
     }
     let linked = modules::link(&mut prog, resolve);
     let e = program::elaborate(&prog);
-    let errs = linked.iter().chain(e.errors())
+    let errors = linked.iter().chain(e.errors())
         .filter(|d| d.severity() == program::Severity::Error)
         .map(|d| format!("{}: {}", d.code.as_str(), d.message))
         .collect();
-    (errs, keys_said(&e))
+    let mut lost = Vec::new();
+    if rebuilt && e.ok() {
+        lost = crate::rebuild::keeps_everything(name, &e.sketch);
+        lost.extend(crate::rebuild::keeps_every_freedom(name, &e.sketch));
+    }
+    Read { errors, keys: keys_said(&e), lost }
 }
 
 /// **Every name a reader is told of the document that carries a `#`**: of a number the report
@@ -75,10 +98,9 @@ fn keys_said(e: &program::Elaborated) -> Vec<String> {
     out
 }
 
-/// Each document under `rust/examples/` and each library module that does not elaborate, by its
-/// path, with its errors: read on every core (`par::map`), a few documents taking seconds each.
-/// Beside each its `keys_said`.
-fn failing() -> (Vec<(String, Vec<String>)>, Vec<(String, Vec<String>)>) {
+/// Each document under `rust/examples/` and each library module that `pick` takes by its path, read
+/// on every core (`par::map`), a few documents taking seconds each.
+fn library(pick: impl Fn(&str) -> bool) -> Vec<(String, Read)> {
     let rust = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let root = rust.join("examples");
     let mut files = Vec::new();
@@ -88,41 +110,40 @@ fn failing() -> (Vec<(String, Vec<String>)>, Vec<(String, Vec<String>)>) {
     sources(&rust.join("lib"), &mut libs);
     assert!(!libs.is_empty(), "no library module under {}", rust.join("lib").display());
     // (its name, its path, whether it is a library module)
-    let jobs: Vec<(String, PathBuf, bool)> = files.into_iter()
+    let mut jobs: Vec<(String, PathBuf, bool)> = files.into_iter()
         .map(|p| (p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/"), p, false))
         .chain(libs.into_iter()
             .map(|p| (format!("lib/{}", p.file_name().unwrap().to_string_lossy()), p, true)))
         .collect();
-    let read = par::map(&jobs, |(name, path, in_lib)| {
+    assert!(jobs.iter().any(|(n, ..)| n == BENCHY), "no such document: {BENCHY}");
+    jobs.retain(|(n, ..)| pick(n));
+    par::map(&jobs, |(name, path, in_lib)| {
         let text = std::fs::read_to_string(path).unwrap();
         let dir = path.parent().unwrap().to_path_buf();
         let mut beside = |m: &str| fixtures::module_beside(&dir, name, m);
-        let errs = if *in_lib {
-            errors(&text, &mut library::resolve)
+        let found = if *in_lib {
+            read(name, &text, false, &mut library::resolve)
         } else {
-            errors(&text, &mut beside)
+            read(name, &text, true, &mut beside)
         };
-        (name.clone(), errs)
-    });
-    let (mut failing, mut keyed) = (Vec::new(), Vec::new());
-    for (name, (errs, keys)) in read {
-        if !errs.is_empty() {
-            failing.push((name.clone(), errs));
-        }
-        if !keys.is_empty() {
-            keyed.push((name, keys));
-        }
-    }
-    (failing, keyed)
+        (name.clone(), found)
+    })
 }
 
-#[test]
-fn every_example_and_library_module_elaborates() {
-    let (failing, keyed) = failing();
+/// Each document `pick` takes elaborates but as `KNOWN` says, publishes no key and is kept whole
+/// by a rebuild.
+fn held(pick: impl Fn(&str) -> bool) {
+    let read = library(&pick);
+    assert!(!read.is_empty());
+    let failing: Vec<_> = read.iter().filter(|(_, r)| !r.errors.is_empty())
+        .map(|(n, r)| (n, &r.errors)).collect();
+    let keyed: Vec<_> = read.iter().filter(|(_, r)| !r.keys.is_empty())
+        .map(|(n, r)| (n, &r.keys)).collect();
+    let lost: Vec<_> = read.iter().flat_map(|(_, r)| &r.lost).collect();
     let fresh: Vec<_> =
         failing.iter().filter(|(n, _)| !KNOWN.iter().any(|(k, _)| k == n)).collect();
-    let mended: Vec<_> =
-        KNOWN.iter().filter(|(k, _)| !failing.iter().any(|(n, _)| n == k)).collect();
+    let mended: Vec<_> = KNOWN.iter()
+        .filter(|(k, _)| pick(k) && !failing.iter().any(|(n, _)| n == k)).collect();
     let otherwise: Vec<_> = failing.iter()
         .filter(|(n, errs)| KNOWN.iter()
             .any(|(k, says)| k == n && !errs.iter().any(|e| e.contains(says))))
@@ -131,4 +152,16 @@ fn every_example_and_library_module_elaborates() {
     assert!(mended.is_empty(), "examples that elaborate again, to take off `KNOWN`: {mended:#?}");
     assert!(otherwise.is_empty(), "examples in `KNOWN` failing otherwise: {otherwise:#?}");
     assert!(keyed.is_empty(), "names published by a key, which no reader can write: {keyed:#?}");
+    assert!(lost.is_empty(), "what a rebuild that removes nothing loses: {lost:#?}");
+}
+
+#[test]
+fn every_example_and_library_module_elaborates() {
+    held(|name| name != BENCHY);
+}
+
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, minutes: `BENCHY` read once")]
+fn benchy_elaborates_and_is_kept_by_a_rebuild() {
+    held(|name| name == BENCHY);
 }

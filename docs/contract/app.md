@@ -99,7 +99,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
     destination, or left behind and said so — so a new one stops the build there too.
   - A rebuild that removes nothing keeps every entity where it was, every stated constraint
     and every picture, in every document of the corpus
-    (`a_rebuild_that_removes_nothing_keeps_everything`).  What a removal takes with it reaches
+    (`rebuild::keeps_everything`, asked of each by `every_example`).  What a removal takes with it reaches
     the removed entity through `Sketch::children`, or through one of the four things the walk
     reads that `children` does not list — a face's plane, a curve's trim, a laid rail's panel and
     home, a region term's set probe (`what_a_removal_takes_is_what_depends_on_it`); `copy` walks
@@ -118,7 +118,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
     document it carries, keep the source's freedoms and rank and its intrinsic rows by owner and
     kind, in every document of the corpus but where the ledger leaves something behind on purpose
     (a row the source alone carries, a carried station, a declared unknown), which keeps its rows
-    (`a_rebuild_keeps_every_freedom`); a part's stored rows of every owner are those `rows_of`
+    (`rebuild::keeps_every_freedom`, asked of each by `every_example`); a part's stored rows of every owner are those `rows_of`
     derives from it (`a_part_keeps_its_owners_rows`); the fields come back from JSON
     (`a_documents_structure_survives_its_json`).
 - **Delete takes everything selected** that has a statement of its own (`edit::remove`): what a

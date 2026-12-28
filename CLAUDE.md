@@ -150,8 +150,9 @@ their spec version.
   library and the app's menu.  A case belongs in Solvent when its numbers are things a person
   would state, and stays a generator when a program measured them.
 - **Which tests run when** is [docs/testing.md](docs/testing.md).  CI is the gate: the fast
-  suite, every crate, both release artefacts and the web suite on every push
-  (`.github/workflows/test.yml`, the kernel's suite alone and the core's in four shards).  Before a push run
+  suite, every crate, the release wasm and the web suite on every push
+  (`.github/workflows/test.yml`, the kernel's suite alone and the core's in four shards), the native
+  release library every night (`slow.yml`).  Before a push run
   `make test-changed`, not the whole of `make test`; while editing, the module in hand.
 - Slow tests are gated by `#[ignore]` (cargo). The **slow tier** — a test of ten seconds or more
   timed alone, up to minutes (gear whole-member verifications) — is

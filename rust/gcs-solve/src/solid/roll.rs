@@ -51,7 +51,7 @@ pub fn interval(sk: &Sketch, swept: usize) -> Result<[f64; 2], String> {
             return Err(format!("`{}` rolls through everything, and is cut from no body to bound \
                                 it", s.name));
         }
-        through(sk, *source as usize, *motion as usize, &bodies).map_err(|m| {
+        through(sk, swept, *source as usize, *motion as usize, &bodies).map_err(|m| {
             let named = bodies.iter().map(|&b| format!("`{}`", sk.solids[b as usize].name))
                 .collect::<Vec<_>>().join(", ");
             format!("`{}` rolls through {named}: {m}", s.name)
@@ -68,19 +68,19 @@ fn fault(e: crate::interval::Error) -> String { format!("{e:?}") }
 fn side(x: I) -> f64 { x.bounds()[1] - x.bounds()[0] }
 fn widest(b: &[I; 3]) -> f64 { b.iter().map(|&x| side(x)).fold(0.0, f64::max) }
 
-/// The roll about 0 during which `source` under `motion` meets the material of `bodies`, the
-/// bodies its sweep is applied to, as they stand: one blank of them all, so the roll is the one
+/// The roll about 0 during which `source`, as its sweep `swept` reads it, under `motion` meets the
+/// material of `bodies`, the bodies its sweep is applied to, as they stand: one blank of them all, so the roll is the one
 /// through each, and a pattern's copies of the sweep cut from one body read that body once.
-fn through(sk: &Sketch, source: usize, motion: usize, bodies: &[u32]) -> Result<[f64; 2], String> {
+fn through(sk: &Sketch, swept: usize, source: usize, motion: usize, bodies: &[u32]) -> Result<[f64; 2], String> {
     let tolerance = super::cad::AXIS_TOLERANCE;
-    let tool = SpatialField::read(sk, source, tolerance)?;
+    let tool = SpatialField::read_by(sk, swept, source, tolerance)?;
     let Some(support) = tool.support_bounds().map_err(fault)? else {
         return Err(format!("its tool `{}` has no bounded support, so no roll is known to carry it \
                             clear", sk.solids[source].name));
     };
     let mut blank: Option<SpatialField> = None;
     for s in super::document::material_of(sk, bodies)? {
-        let f = SpatialField::read(sk, s as usize, tolerance)?;
+        let f = SpatialField::read_by(sk, swept, s as usize, tolerance)?;
         blank = Some(match blank { Some(b) => b.union(f).map_err(fault)?, None => f });
     }
     let blank = blank.ok_or("it has no material")?;
