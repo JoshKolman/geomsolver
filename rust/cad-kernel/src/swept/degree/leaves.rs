@@ -70,9 +70,9 @@ impl Envelope<'_> {
                 let seen = |p: &[Generator; 2]| known.get(p).is_some_and(|k| k.iter().any(|w| follows(*w, &s)));
                 if seen(&pair(&s))
                     || seen(&both)
+                    || core.holds(s.point)
                     || !matches!(self.visible_join(s), Ok(Some(_)))
                     || self.covered(&s)
-                    || core.holds(s.point)
                 {
                     continue;
                 }
@@ -145,7 +145,8 @@ struct Core<'a> {
     source: &'a crate::swept::member::Solid,
     low: V,
     size: [usize; 3],
-    /// How far each cell's centre is inside at least, or zero.
+    /// How far each cell's centre is inside the source's mesh, or less than
+    /// nothing by how far it is outside.
     deep: Vec<f64>,
     back: Vec<Motion>,
 }
@@ -165,7 +166,7 @@ impl<'a> Core<'a> {
             let at = [i % size[0], i / size[0] % size[1], i / size[0] / size[1]];
             let p = [0, 1, 2].map(|k| low[k] + (at[k] as f64 + 0.5) * CELL);
             let (d, inside) = source.signed_near(p);
-            if inside { (d - source.sag).max(0.) } else { 0. }
+            if inside { d } else { -d }
         });
         let n = 4 * env.slabs.len();
         let times = (0..=n).map(|k| env.span[0] + (env.span[1] - env.span[0]) * k as f64 / n as f64);
@@ -174,25 +175,34 @@ impl<'a> Core<'a> {
     }
 
     /// The same found from the source itself, for what the lattice is too
-    /// coarse to say and lines through p have missed a crossing of.
+    /// coarse to say and lines through p can miss a crossing of. No point is
+    /// deeper than another by more than they are apart, so the lattice tells
+    /// most poses that do not hold it.
     fn holds(&self, p: V) -> bool {
-        self.back.iter().any(|m| self.source.holds(m.point(p), HELD))
+        self.back.iter().any(|m| {
+            let q = m.point(p);
+            self.near(q).is_some_and(|(deep, off)| deep + off > HELD)
+                && self.source.holds(q, HELD)
+        })
+    }
+
+    /// How deep the centre of the cell of q is and how far off, within the
+    /// source's box.
+    fn near(&self, q: V) -> Option<(f64, f64)> {
+        let at = [0, 1, 2].map(|k| ((q[k] - self.low[k]) / CELL).floor());
+        if (0..3).any(|k| at[k] < 0. || at[k] >= self.size[k] as f64) {
+            return None;
+        }
+        let c = [0, 1, 2].map(|k| self.low[k] + (at[k] + 0.5) * CELL);
+        let [i, j, k] = at.map(|x| x as usize);
+        Some((self.deep[i + self.size[0] * (j + self.size[1] * k)], norm(sub(q, c))))
     }
 
     /// Whether p is inside the source at one of the poses, and so inside
     /// the sweep: nearer a centre than that is to the source's boundary.
     fn covers(&self, p: V) -> bool {
         self.back.iter().any(|m| {
-            let q = m.point(p);
-            let at = [0, 1, 2].map(|k| ((q[k] - self.low[k]) / CELL).floor());
-            if (0..3).any(|k| at[k] < 0. || at[k] >= self.size[k] as f64) {
-                return false;
-            }
-            let c = [0, 1, 2].map(|k| self.low[k] + (at[k] + 0.5) * CELL);
-            let [i, j, k] = at.map(|x| x as usize);
-            let d = sub(q, c);
-            let r = self.deep[i + self.size[0] * (j + self.size[1] * k)];
-            r > 0. && dot(d, d) < r * r
+            self.near(m.point(p)).is_some_and(|(deep, off)| off < deep - self.source.sag)
         })
     }
 }
@@ -211,4 +221,32 @@ fn follows([a, b]: [&Seam; 2], s: &Seam) -> bool {
     let [ta, tb, t] = [a, b, s].map(|s| s.sides[0].args[2]);
     norm(sub(s.point, add(a.point, scale(d, q)))) < 0.1 * l + 1e-3
         && (ta + (tb - ta) * q - t).abs() < 0.2 * (tb - ta).abs() + 1e-3
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lattice_only_leaves_out_poses_that_do_not_hold_a_point() {
+        let ball = |x, r| crate::build::sphere([x, 0., 0.], [0., 0., 1.], r).unwrap();
+        let tool = ball(0., 3.).joined(&ball(6., 1.));
+        let path = Trajectory::bezier_tumble(
+            [0.; 3],
+            [[0.; 3], [4., 0., 0.], [8., 4., 0.], [12., 4., 6.]],
+            [2., 1., -1.],
+        )
+        .unwrap();
+        let env = Envelope::new(&tool, &path, [0., 1.], 4).unwrap();
+        let core = Core::new(&env).unwrap();
+        let mut held = 0;
+        for i in 0..1000 {
+            let p = [i % 10, i / 10 % 10, i / 100].map(|k| k as f64 * 1.4 - 3.);
+            let all = core.back.iter().any(|m| core.source.holds(m.point(p), HELD));
+            assert_eq!(core.holds(p), all);
+            assert!(all || !core.covers(p));
+            held += usize::from(all);
+        }
+        assert!(held > 100 && held < 900, "{held}");
+    }
 }

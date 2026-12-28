@@ -1394,6 +1394,8 @@ the face's edges, so those zeros are searched for too, and traced from.
 * `missed`: how deep a contact between two sampled stations can be.
 * `between`: the predicted time of a zero stays in its cell.
 * `covered`: a point deep enough in the source at another pose is buried.
+  Depth changes by no more than the distance moved, so the depth at the
+  middle of a lattice's cell also tells most poses that do not hold it.
 * `unseen`, `shown`: a line that balances can still have missed two
   sheets. One sent through sheets that are known has to show them.
 

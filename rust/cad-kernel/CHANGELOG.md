@@ -473,6 +473,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   meet a cylinder, or another torus, touching it round a meridian anywhere
   beside that: it was given its outer sheet's crossing, points up to twice
   the middle circle's radius off it.
+- A tumbling solid is swept a little faster, to the same solid bit for bit: a
+  point that another pose holds is told before its visibility is searched, and
+  most poses that cannot hold it by the lattice the source is read on.
 
 ## [0.44.0] - 2026-12-26
 
