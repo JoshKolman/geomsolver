@@ -64,7 +64,7 @@ impl SweptCut {
         let SolidDef::Swept {source,motion,..} = &sk.solids[swept].def else {
             return Err(ExportRefusal::at(Stage::Clearance,format!("`{name}` is not a continuous sweep")))
         };
-        let recipe = cad::recipe(sk,*source as usize).at(Stage::Clearance)?;
+        let recipe = cad::tool_recipe(sk,swept,*source as usize).at(Stage::Clearance)?;
         let family = Family::read(sk,*motion as usize).at(Stage::Clearance)?;
         let limits = crate::solid::roll::interval(sk,swept).at(Stage::Clearance)?;
         let contacts = SweepContacts::read(sk,swept);

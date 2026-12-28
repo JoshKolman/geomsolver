@@ -207,6 +207,22 @@ impl Sketch {
         Some(Rigid::reflection(&self.binding_pose(i)?, axis))
     }
 
+    /// **Whether solid `by` reads its operand `o` reflected** (#1835): `o` is a mirrored instance's
+    /// and `by` none of that instance's.  What the instance made reads what it made where its body
+    /// was solved, and is reflected whole (`bound`); anything else reads `o` as it is published
+    /// (`mirror_of`), whoever builds it: a recipe, a sweep's tool, a field, a meter.
+    pub fn reads_reflected(&self, o: usize, by: usize) -> bool {
+        let binding = |i: usize| self.solids.get(i).and_then(|s| s.binding.as_ref());
+        binding(o).is_some_and(|b| b.mirror.is_some() && binding(by).is_none_or(|c| c.at != b.at))
+    }
+
+    /// The plane a mirrored solid is reflected in (`mirror_of`): a point of it and its normal.
+    pub(crate) fn mirror_plane(&self, i: usize) -> Option<([f64; 3], [f64; 3])> {
+        let axis = self.solids.get(i)?.binding.as_ref()?.mirror?;
+        let at = self.binding_pose(i)?;
+        Some((at.o, match axis { 0 => at.u, 1 => at.v, _ => at.normal() }))
+    }
+
     /// Whether solid `i` is one of several solids of one binding: what another solid's recipe
     /// then asks `exact_solid` for, the representative's B-rep built once and placed.
     pub fn shared(&self, i: usize) -> bool {

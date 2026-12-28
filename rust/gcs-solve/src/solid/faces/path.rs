@@ -297,6 +297,7 @@ pub fn face_source(sk: &Sketch, body: usize, path: &FacePath) -> Result<FaceSour
             // the cutter's face, by its own path in the cutter (`outer_crown.inner`), where the
             // cutter's placements put it
             let (route, face) = path.face.rsplit_once('.').unwrap_or(("", path.face.as_str()));
+            unmirrored(sk, p, *source as usize)?;
             let (solid, within) = face_reach(sk, *source as usize, &FacePath::new(route, face).route)?;
             let surface = revolved(sk, solid, face, within, name).map_err(|why| match why {
                 Some(why) => why,
@@ -338,6 +339,13 @@ fn revolved(sk: &Sketch, p: usize, face: &str, pose: crate::envelope::Motion, na
     }.placed(pose);
     surface.name = name;
     Ok(surface)
+}
+
+/// Refused where solid `by` reads solid `o` reflected (`Sketch::reads_reflected`): no definition
+/// says its image's faces.
+fn unmirrored(sk: &Sketch, by: usize, o: usize) -> Result<(), String> {
+    if !sk.reads_reflected(o, by) { return Ok(()) }
+    Err(format!("`{}` is a mirrored instance's, whose faces are not read analytically", sk.solid_name(o)))
 }
 
 /// The primitive a route reaches from solid `i`, and the pose the placements along it put it at.
@@ -389,6 +397,9 @@ fn walk(sk: &Sketch, i: usize, route: &[String], copies: &mut Option<&mut Vec<(u
     -> Result<usize, String>
 {
     let s = sk.solids.get(i).ok_or("no such solid")?;
+    // read analytically, a mirrored instance's face is where its preimage stands (#1835)
+    let analytic = copies.is_some();
+    let seen = |o: usize| if analytic { unmirrored(sk, i, o) } else { Ok(()) };
     match &s.def {
         SolidDef::Body { .. } => {
             for o in s.operands().into_iter().map(|o| o as usize) {
@@ -396,11 +407,12 @@ fn walk(sk: &Sketch, i: usize, route: &[String], copies: &mut Option<&mut Vec<(u
                 // a swept solid's own sweep, split off as its stock, adds no step
                 if operand.name == s.name {
                     let on_the_way = copies.as_ref().map_or(0, |c| c.len());
-                    if let Ok(found) = walk(sk, o, route, copies) { return Ok(found) }
+                    if let Ok(found) = seen(o).and_then(|()| walk(sk, o, route, copies)) { return Ok(found) }
                     if let Some(c) = copies { c.truncate(on_the_way) }
                     continue;
                 }
                 if let Some(rest) = crate::solid::past_step(s, operand, route) {
+                    seen(o)?;
                     return walk(sk, o, rest, copies);
                 }
             }
@@ -409,6 +421,7 @@ fn walk(sk: &Sketch, i: usize, route: &[String], copies: &mut Option<&mut Vec<(u
         SolidDef::Mirrored { .. } => Err(format!("`{}` is a mirror image, whose faces are read \
             off its source", s.name)),
         SolidDef::Placed { source, motion, at } => {
+            seen(*source as usize)?;
             let Some(c) = copies else { return Err(format!("`{}` is a placed copy", s.name)) };
             c.push((*motion, at.value));
             walk(sk, *source as usize, route, copies)
