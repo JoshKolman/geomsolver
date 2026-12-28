@@ -49,15 +49,49 @@ pub fn recipe(sk: &Sketch,root: usize) -> Result<Recipe,String> {
 /// **Sweep `swept`'s tool as the kernel reads it** (#721 F1c): its recipe built into a B-rep
 /// (millimetres), the tool every class reads, remembered against what the tool reads
 /// (`Caches::tool`, by the tool: every sweep of it shares it, and a sweep's motion or roll moved
-/// keeps it); why not where the drawing writes no recipe of it or the kernel builds none.
+/// keeps it); a mirrored instance's, swept from outside it, its image (`image`, #1835); why not where
+/// the drawing writes no recipe of it or the kernel builds none.
 pub fn tool_brep(sk: &Sketch,swept: usize) -> Result<std::sync::Arc<crate::brep::topo::Brep>,String> {
     let SolidDef::Swept {source,..} = &sk.solids[swept].def else { return Err(format!("`{}` is no sweep",sk.solids[swept].name)) };
     let source = *source as usize;
+    if sk.reads_reflected(source,swept) { return image(sk,source) }
     sk.caches.tool.get_or(source,super::MemoKey::of(sk,source),|| {
         let name = &sk.solids[source].name;
         crate::brep::recipe::build(&recipe(sk,source)?).map(std::sync::Arc::new)
             .map_err(|e| format!("`{name}` builds no boundary to read: {e}"))
     })
+}
+
+/// **Mirrored solid `o` as whatever stands outside its instance reads it** (#1835, millimetres): the
+/// B-rep its recipe builds where its preimage stands, reflected as the instance is published
+/// (`Sketch::mirror_of`).  A recipe writes it as the solid it is (`Walk::emit`), a sweep reads it as
+/// its tool.  Refused where a sweep is in it: one is not reflected yet.
+pub(crate) fn image(sk: &Sketch,o: usize) -> Result<std::sync::Arc<crate::brep::topo::Brep>,String> {
+    let name = || sk.solid_name(o);
+    if contains_sweep(sk,o) { return Err(unreflected(&name())) }
+    let m = reflection(sk,o).ok_or_else(|| format!("`{}`: its mirror's plane is not there",name()))?;
+    sk.caches.image.get_or(o,super::MemoKey::image(sk,o,&m),|| {
+        let built = crate::brep::recipe::build(&recipe(sk,o)?).map_err(|e| format!("`{}` builds no boundary to read: {e}",name()))?;
+        built.reflected(&m).map(std::sync::Arc::new).map_err(|e| format!("`{}` mirrored: {e}",name()))
+    })
+}
+
+/// The recipe of sweep `swept`'s tool `source`, one node of its image where it is read reflected.
+pub(crate) fn tool_recipe(sk: &Sketch,swept: usize,source: usize) -> Result<Recipe,String> {
+    if !sk.reads_reflected(source,swept) { return recipe(sk,source) }
+    let node = Node::Given(recipe::Given::of(image(sk,source)?));
+    Ok(Recipe {root:source as i64,nodes:vec![recipe::Named {id:source as i64,name:sk.solids[source].name.clone(),said:None,node}]})
+}
+
+/// The reflection mirrored solid `o` is published by (`Sketch::mirror_of`), in millimetres.
+pub(crate) fn reflection(sk: &Sketch,o: usize) -> Option<crate::brep::geom::Rigid> {
+    let scale = millimetres(sk);
+    sk.mirror_of(o).map(|m| crate::brep::geom::Rigid {r:m.r,t:m.t.map(|x| x*scale)})
+}
+
+/// Why a mirrored instance's solid `name` with a sweep in it is not built.
+pub(crate) fn unreflected(name: &str) -> String {
+    format!("`{name}` is a mirrored instance's solid with a sweep in it, and a sweep is not reflected yet")
 }
 
 /// `recipe` written about another origin: every point it carries less `by` (millimetres) — a
@@ -316,7 +350,9 @@ fn recipe_walk(sk: &Sketch,root: usize,static_only: bool,about: Option<[f64;3]>,
 impl Walk<'_> {
     /// The solids `starts` and every solid each depends on not yet `seen`, written as their nodes
     /// after what they read (`nodes`): a sweep among them as its node where they are the chains a
-    /// body cuts (`chained`), as a body's graph writes them; else refused.
+    /// body cuts (`chained`), as a body's graph writes them; else refused.  One a mirrored instance
+    /// made, read from outside it, is its image, given built (`image`, #1835) — but about another
+    /// origin, where the caller reads each such leaf as the drawing publishes it (`exact::nodes`).
     fn emit(&mut self,starts: Vec<usize>,chained: bool,seen: &mut BTreeSet<usize>,
         shells: &mut BTreeMap<usize,Option<std::rc::Rc<super::shelled::Shelled>>>,nodes: &mut Vec<recipe::Named>,w: &Writer)
         -> Result<(),String> {
@@ -347,6 +383,15 @@ impl Walk<'_> {
             };
             if !ready {
                 pending.push((i,true));
+                let mut dependencies = dependencies;
+                if w.about.is_none() {
+                    for &o in dependencies.iter().filter(|&&o| sk.reads_reflected(o as usize,i)) {
+                        if !seen.insert(o as usize) { continue }
+                        let node = Node::Given(recipe::Given::of(image(sk,o as usize)?));
+                        nodes.push(recipe::Named {id:o as i64,name:sk.solids[o as usize].name.clone(),node,said:None});
+                    }
+                    dependencies.retain(|&o| !sk.reads_reflected(o as usize,i));
+                }
                 pending.extend(dependencies.iter().rev().map(|&i| (i as usize,false)));
                 continue;
             }

@@ -577,6 +577,13 @@ impl MemoKey {
         sk.caches.held.key(si, unit, || MemoKey::read(reads(sk, si, unit), Vec::new()))
     }
 
+    /// What solid `si` reads, and the reflection `m` it is published by (`cad::image`).
+    pub(crate) fn image(sk: &Sketch, si: usize, m: &crate::brep::geom::Rigid) -> MemoKey {
+        let mut v = reads(sk, si, 0.0);
+        v.extend(m.r.iter().flatten().chain(&m.t));
+        MemoKey::read(v, Vec::new())
+    }
+
     /// Everything solid `si` reads, for what is made of its boundary alone (`Caches::exact`,
     /// `Caches::faces`) and names no entity by its index: the drawing with other things drawn
     /// before these, or points nothing states anything of beside them, is the same boundary.
