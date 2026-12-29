@@ -8,6 +8,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+## [0.45.0] - 2026-12-29
+
 **What earlier releases could get wrong without an error**, the main ones. Look again at what was
 made with them where one of these fits; each has its entry below.
 
