@@ -1136,16 +1136,27 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // one cut off by a face or closing round a loop (#1154 item 2) for `roll` alone (`turns`), and
     // where `roll_on` refuses it, the run's own construction as before
     // (a face it found too short for the ball is what the run going on over a seam is refused by)
-    let mut too_large: Option<KernelError> = None;
+    // (said where a run is refused, `too_large`: a loop is built by its runs from each of its edges, and
+    // each of them rolled the whole of it, and read the wall behind it, for words none was refused in)
+    let mut whole_refused: Option<(smooth::Crease,Option<KernelError>)> = None;
     if wedge.is_empty() {
         if let Some(crease) = smooth::carried(b,&m,r,tol) {
             if !crease.whole() { return smooth::roll_on(b,&m,crease,r,tol) }
             if turns.is_some() {
-                match smooth::roll_on(b,&m,crease,r,tol) { Ok(rolled) => return Ok(rolled),
-                    Err(why) => too_large = (!why.about.is_empty()).then_some(why) }
+                let why = if smooth::elsewhere(b,&m,&crease,r,tol) { None } else {
+                    match smooth::rolled_or_apart(b,&m,crease.clone(),r,tol) { Ok(rolled) => return Ok(rolled),Err(why) => Some(why) }
+                };
+                whole_refused = Some((crease,why));
             }
         }
     }
+    let too_large = || -> Option<KernelError> {
+        let (crease,why) = whole_refused.clone()?;
+        let m = meeting(b,at,tol).ok()?;
+        let why = why.or_else(|| smooth::rolled_or_apart(b,&m,crease.clone(),r,tol).err())?;
+        let why = smooth::says(b,&m,&crease,r,tol,why);
+        (!why.about.is_empty()).then_some(why)
+    };
     let onto = super::geom::Traced::new(oa,ob,Vec::new(),false);
     // **about one axis the round is turned**: between surfaces turned about one axis with straight
     // meridians round a loop that closes, the ball's centre runs round a circle about it and the
@@ -1188,7 +1199,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
         // must stand on the seam too, or no one section joins this run to the next
         let section = |k: usize,f: usize,leaving: V| -> Result<Cut,KernelError> {
             ball_section(b,&uses,&sides_faces[k],f,v,(c,[toward(0,c),toward(1,c)],r),k,leaving,tol,&names())
-                .map_err(|e| too_large.clone().unwrap_or(e))
+                .map_err(|e| too_large().unwrap_or(e))
         };
         // (where the run turns at a shallow crease and goes on, `turning`'s, it is cut off at the
         // mitre there, the next run's piece taking on from it)

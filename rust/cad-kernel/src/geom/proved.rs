@@ -48,16 +48,56 @@ const ROUNDED: f64 = 64.*f64::EPSILON;
 /// The places a convex patch's tangent plane is taken at, the first by the foot.
 const LOWERED: usize = 4;
 
-/// What the patches of one sheet are read by: its degrees; the binomials of each, and of twice
-/// each; and the room a patch's coefficients and its de Casteljau's steps are worked out in.
-struct Reader {
-    degrees: [usize;2],once: [Vec<f64>;2],twice: [Vec<f64>;2],sum: Vec<f64>,room: Vec<Lift>,
+/// **What the patches of a sheet are read by**, of its two degrees: for each two of its Bézier points,
+/// the second no earlier than the first, the coefficient of `|A|² − t² w²` their product goes to and how
+/// many times over (`pairs`, by the first in turn), what each coefficient is over (`over`), and the
+/// parts a form's coefficients are raised by (`Raised`). Worked out once and kept in the sheet
+/// (`nurbs::NetKept`): at every foot, a proof of nine patches spent as long on them as on the patches.
+#[derive(Clone,Debug,PartialEq)]
+pub(crate) struct Tables { pairs: Vec<(u32,f64)>,over: Vec<f64>,raise: [Raised;2] }
+
+/// The patches of a sheet read for one search: its degrees and its tables; and the room it is all
+/// worked out in, a patch's poles with the rest (`spare`).
+struct Reader<'a> {
+    degrees: [usize;2],tables: &'a Tables,
+    sum: Vec<f64>,room: Vec<Lift>,rates: [Vec<f64>;4],spare: Vec<Vec<Lift>>,
 }
 
-impl Reader {
-    fn new(du: usize,dv: usize) -> Reader {
-        Reader {degrees:[du,dv],once:[du,dv].map(binomials),twice:[2*du,2*dv].map(binomials),
-            sum:vec![0.;(2*du+1)*(2*dv+1)],room:Vec::new()}
+/// The parts the coefficients of a form of degree `m − 1` and of degree `m − 2` go into the `k`th of
+/// degree `m` by: each of the lower form's that reaches it, by how many ways of choosing `k` of `m`
+/// it has.
+#[derive(Clone,Debug,PartialEq)]
+struct Raised { once: Vec<[f64;2]>,twice: Vec<[f64;3]> }
+
+impl Raised {
+    fn new(m: usize) -> Raised {
+        // (a form of no degree is raised from none)
+        let (one,whole) = (m.max(1) as f64,if m > 1 { m as f64*(m as f64-1.) } else { 1. });
+        Raised {
+            once:(0..=m).map(|k| [k as f64/one,(m-k) as f64/one]).collect(),
+            twice:(0..=m).map(|k| { let (m,k) = (m as f64,k as f64); [k*(k-1.)/whole,2.*k*(m-k)/whole,(m-k)*(m-k-1.)/whole] }).collect(),
+        }
+    }
+}
+
+impl Tables {
+    pub(crate) fn new(du: usize,dv: usize) -> Tables {
+        let ([bu,bv],[cu,cv]) = ([du,dv].map(binomials),[2*du,2*dv].map(binomials));
+        let (n,w) = ((du+1)*(dv+1),dv+1);
+        let pairs = (0..n).flat_map(|x| (x..n).map(move |y| (x,y))).map(|(x,y)| {
+            let ((i,j),(k,l)) = ((x/w,x%w),(y/w,y%w));
+            (((i+k)*(2*dv+1)+j+l) as u32,if x == y { 1. } else { 2. }*bu[i]*bv[j]*bu[k]*bv[l])
+        }).collect();
+        Tables {pairs,over:cu.iter().flat_map(|a| cv.iter().map(move |b| a*b)).collect(),
+            raise:[Raised::new(2*du),Raised::new(2*dv)]}
+    }
+}
+
+impl Reader<'_> {
+    fn new(net: &Net) -> Reader<'_> {
+        let [du,dv] = [net.du,net.dv];
+        Reader {degrees:[du,dv],tables:net.proof(),sum:vec![0.;(2*du+1)*(2*dv+1)],room:Vec::new(),
+            rates:Default::default(),spare:Vec::new()}
     }
 
     /// Whether no point of `part` stands nearer the point asked than `t`: past the plane `t` out
@@ -75,21 +115,17 @@ impl Reader {
         // (`rounded` is of a square: the plane's own reading, a length times `l`, rounds alike)
         let past = |a: &Lift| a[0]*m[0]+a[1]*m[1]+a[2]*m[2]-t*l*a[3] >= rounded;
         if l > 0. && q.iter().all(past) { return true }
-        let [bu,bv] = &self.once;
         self.sum.fill(0.);
-        for x in 0..q.len() {
-            let ((i,j),a) = ((x/w,x%w),q[x]);
-            let c = bu[i]*bv[j];
-            for y in x..q.len() {
-                let ((k,l),b) = ((y/w,y%w),q[y]);
-                let term = a[0]*b[0]+a[1]*b[1]+a[2]*b[2]-square*a[3]*b[3];
-                self.sum[(i+k)*(2*dv+1)+j+l] += if x == y { 1. } else { 2. }*c*bu[k]*bv[l]*term;
+        let mut pairs = &self.tables.pairs[..];
+        for (x,a) in q.iter().enumerate() {
+            let (by,rest) = pairs.split_at(q.len()-x);
+            pairs = rest;
+            let a = [a[0],a[1],a[2],square*a[3]];
+            for (b,&(to,by)) in q[x..].iter().zip(by) {
+                self.sum[to as usize] += by*(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]-a[3]*b[3]);
             }
         }
-        let [cu,cv] = &self.twice;
-        for (row,cu) in self.sum.chunks_mut(2*dv+1).zip(cu) {
-            for (s,cv) in row.iter_mut().zip(cv) { *s /= cu*cv }
-        }
+        for (s,over) in self.sum.iter_mut().zip(&self.tables.over) { *s /= over }
         self.sum.iter().all(|&s| s >= rounded) || self.convex(part,t,foot,rounded) || self.across(q,rounded)
     }
 
@@ -106,20 +142,18 @@ impl Reader {
         let [a,b] = [(0,du*w+dv),(dv,du*w)].map(|(i,j)| sub(at(j),at(i)));
         let Some(way) = normalised(if norm(a) >= norm(b) { a } else { b }) else { return false };
         let along: Vec<f64> = q.iter().map(|a| a[0]*way[0]+a[1]*way[1]+a[2]*way[2]).collect();
-        let ([bu,bv],[cu,cv]) = (&self.once,&self.twice);
-        for x in 0..q.len() {
-            let ((i,j),c) = ((x/w,x%w),bu[x/w]*bv[x%w]*along[x]);
-            for y in x..q.len() {
-                let (k,l) = (y/w,y%w);
-                self.sum[(i+k)*(2*dv+1)+j+l] -= if x == y { 1. } else { 2. }*c*bu[k]*bv[l]*along[y]/(cu[i+k]*cv[j+l]);
-            }
+        let mut pairs = &self.tables.pairs[..];
+        for (x,a) in along.iter().enumerate() {
+            let (by,rest) = pairs.split_at(q.len()-x);
+            pairs = rest;
+            for (b,&(to,by)) in along[x..].iter().zip(by) { self.sum[to as usize] -= by*a*b/self.tables.over[to as usize] }
         }
         self.sum.iter().all(|&s| s >= 2.*rounded)
     }
 
     /// Whether `g = |A|² − t² w²`, its coefficients in `sum`, is convex over `part` and nought or
     /// more by its tangent plane at its least place, sought from the one nearest `foot`. Its second rates are
-    /// written as forms of `g`'s own degrees (`raised`), so at every place the matrix of the three
+    /// written as forms of `g`'s own degrees (`Raised`), so at every place the matrix of the three
     /// is a mean of the matrices of their coefficients, and is positive where each of those is. (The
     /// least and the most of each rate taken apart say so only of patches as small as the square of
     /// the sine the sheet's rates meet at: along a line inside a sheet where the two run together a
@@ -127,19 +161,34 @@ impl Reader {
     fn convex(&mut self,part: &Part,t: f64,foot: Uv,rounded: f64) -> bool {
         let [du,dv] = self.degrees;
         let (m,n) = (2*du,2*dv);
-        let g = |i: usize,j: usize| self.sum[i*(n+1)+j];
         let (mu,mv) = (m as f64,n as f64);
-        let uu = |i: usize,j: usize| mu*(mu-1.)*(g(i,j)-2.*g(i+1,j)+g(i+2,j));
-        let vv = |i: usize,j: usize| mv*(mv-1.)*(g(i,j)-2.*g(i,j+1)+g(i,j+2));
-        let uv = |i: usize,j: usize| mu*mv*(g(i+1,j+1)-g(i+1,j)-g(i,j+1)+g(i,j));
         let (ru,rv,ruv) = (4.*mu*(mu-1.)*rounded,4.*mv*(mv-1.)*rounded,4.*mu*mv*rounded);
-        for i in 0..=m { for j in 0..=n {
-            let a = raised(m,2,i,|i| uu(i,j))-ru;
-            let c = raised(n,2,j,|j| vv(i,j))-rv;
-            if !(a >= 0. && c >= 0.) { return false }
-            let b = raised(m,1,i,|i| raised(n,1,j,|j| uv(i,j))).abs()+ruv;
-            if !(a*c >= b*b) { return false }
-        } }
+        // the coefficients of the three second rates, each once: of the rate along the first way twice,
+        // of the second twice, and of the two raised already to the degree `n`; two rows or places of
+        // nought before them and one after, for a coefficient raised by fewer than its three
+        let across = n+4;
+        let Reader {sum,rates,tables:Tables {raise,..},..} = self;
+        let g = |i: usize,j: usize| sum[i*(n+1)+j];
+        for r in rates.iter_mut() { r.clear(); r.resize((m+4)*across,0.) }
+        let [uu,vv,uv,bend] = rates;
+        for i in 0..=m {
+            let row = (i+2)*across+2;
+            for j in 0..=n {
+                if i+2 <= m { uu[row+j] = mu*(mu-1.)*(g(i,j)-2.*g(i+1,j)+g(i+2,j)) }
+                if j+2 <= n { vv[row+j] = mv*(mv-1.)*(g(i,j)-2.*g(i,j+1)+g(i,j+2)) }
+                if i < m && j < n { uv[row+j] = mu*mv*(g(i+1,j+1)-g(i+1,j)-g(i,j+1)+g(i,j)) }
+            }
+            for j in 0..=n { let [a,b] = raise[1].once[j]; bend[row+j] = a*uv[row+j-1]+b*uv[row+j] }
+            for j in 0..=n {
+                let at = row+j;
+                let ([a0,a1,a2],[c0,c1,c2],[b0,b1]) = (raise[0].twice[i],raise[1].twice[j],raise[0].once[i]);
+                let a = a0*uu[at-2*across]+a1*uu[at-across]+a2*uu[at]-ru;
+                let c = c0*vv[at-2]+c1*vv[at-1]+c2*vv[at]-rv;
+                if !(a >= 0. && c >= 0.) { return false }
+                let b = (b0*bend[at-across]+b1*bend[at]).abs()+ruv;
+                if !(a*c >= b*b) { return false }
+            }
+        }
         let mut x: Uv = std::array::from_fn(|k| {
             let [a,z] = part.uv[k];
             ((foot[k]-a)/(z-a)).clamp(0.,1.)
@@ -208,22 +257,9 @@ impl Reader {
     }
 }
 
-/// The `k`th coefficient, of degree `m`, of the form of degree `m − by` whose coefficients are `of`.
-fn raised(m: usize,by: usize,k: usize,of: impl Fn(usize) -> f64) -> f64 {
-    let (m,k_) = (m as f64,k as f64);
-    // (each of the lower form's that reaches it, by how many ways of choosing `k` of `m` it has)
-    if by == 1 {
-        (if k > 0 { k_/m*of(k-1) } else { 0. })+if k_ < m { (m-k_)/m*of(k) } else { 0. }
-    } else {
-        let whole = m*(m-1.);
-        (if k > 1 { k_*(k_-1.)/whole*of(k-2) } else { 0. })
-            +(if k > 0 && k_ < m { 2.*k_*(m-k_)/whole*of(k-1) } else { 0. })
-            +if k_+1. < m { (m-k_)*(m-k_-1.)/whole*of(k) } else { 0. }
-    }
-}
-
-/// `part` halved across the way its poles run longer, by de Casteljau's steps.
-fn halves(part: &Part,[du,dv]: [usize;2]) -> [Part;2] {
+/// `part` halved across the way its poles run longer, by de Casteljau's steps: one half in the room it
+/// had, the other's from `spare`.
+fn halves(part: Part,[du,dv]: [usize;2],spare: &mut Vec<Vec<Lift>>) -> [Part;2] {
     let (q,w) = (&part.q,dv+1);
     let apart = |a: Lift,b: Lift| (0..3).map(|c| (a[c]-b[c]).dpowi(2)).sum::<f64>();
     let (mut longu,mut longv) = (0f64,0f64);
@@ -234,7 +270,10 @@ fn halves(part: &Part,[du,dv]: [usize;2]) -> [Part;2] {
     let k = if longu*(du*du) as f64 >= longv*(dv*dv) as f64 { 0 } else { 1 };
     let (deg,lines) = if k == 0 { (du,dv) } else { (dv,du) };
     let at = |i: usize,line: usize| if k == 0 { i*w+line } else { line*w+i };
-    let (mut low,mut high) = (q.clone(),q.clone());
+    let mut high = spare.pop().unwrap_or_default();
+    high.clear();
+    high.extend_from_slice(q);
+    let mut low = part.q;
     for line in 0..=lines {
         for r in 1..=deg {
             for i in (r..=deg).rev() {
@@ -266,7 +305,7 @@ fn past(n: &Net,index: &NetIndex,p: V,i: usize,t: f64,rounding: f64) -> bool {
 }
 
 /// The `i`th span of `n` as its Bézier patch about `p`, by the weights its index keeps.
-fn span(n: &Net,index: &NetIndex,p: V,i: usize) -> Part {
+fn span(n: &Net,index: &NetIndex,p: V,i: usize,spare: &mut Vec<Vec<Lift>>) -> Part {
     let (du,dv,w) = (n.du,n.dv,n.dv+1);
     let [us,vs] = &index.ways;
     let ((ku,wu),(kv,wv)) = (&us[i/vs.len()],&vs[i%vs.len()]);
@@ -275,15 +314,16 @@ fn span(n: &Net,index: &NetIndex,p: V,i: usize) -> Part {
         let (q,w) = (n.poles[i][j],n.weights.as_ref().map_or(1.,|w| w[i][j]));
         [w*(q[0]-p[0]),w*(q[1]-p[1]),w*(q[2]-p[2]),w]
     };
-    let mut rows = vec![[0.;4];(du+1)*w];
+    let mut room = || { let mut q = spare.pop().unwrap_or_default(); q.clear(); q.resize((du+1)*w,[0.;4]); q };
+    let (mut rows,mut q) = (room(),room());
     for i in 0..=du { for m in 0..=dv {
         let l = lifted(ku-du+i,kv-dv+m);
         for j in 0..=dv { for c in 0..4 { rows[i*w+j][c] += wv[j][m]*l[c] } }
     } }
-    let mut q = vec![[0.;4];(du+1)*w];
     for i in 0..=du { for m in 0..=du { for j in 0..=dv {
         for c in 0..4 { q[i*w+j][c] += wu[i][m]*rows[m*w+j][c] }
     } } }
+    spare.push(rows);
     Part {uv:index.spans[i],q}
 }
 
@@ -298,22 +338,22 @@ pub(super) fn nearest(net: &Arc<Net>,p: V,found: (f64,Uv),slack: f64) -> Uv {
     let slack = slack.max(rounding);
     let index = crate::nurbs::net_index(net);
     let (degrees,w) = ([n.du,n.dv],n.dv+1);
-    let mut reader = Reader::new(n.du,n.dv);
     let best = std::cell::Cell::new(found);
     let within = || best.get().0-slack;
     let gap = |b: crate::util::bvh::Bounds<3>| {
         norm(std::array::from_fn(|k| (b.lo[k]-p[k]).max(p[k]-b.hi[k]).max(0.)))
     };
     let (mut parts,mut read): (Vec<Part>,u64) = (Vec::new(),0);
+    let mut reader = Reader::new(n);
     index.tree.query_nearest(gap,within,|i| {
         let t = within();
         if t <= 0. || past(n,index,p,i,t,rounding) { return }
-        parts.push(span(n,index,p,i));
+        parts.push(span(n,index,p,i,&mut reader.spare));
         while let Some(part) = parts.pop() {
             let t = within();
             if t <= 0. { parts.clear(); return }
             read += 1;
-            if reader.clear(&part,t,best.get().1) { continue }
+            if reader.clear(&part,t,best.get().1) { reader.spare.push(part.q); continue }
             for (a,i) in [(0,0),(0,n.dv),(n.du,0),(n.du,n.dv)].into_iter().enumerate() {
                 let c = part.q[i.0*w+i.1];
                 if norm([c[0],c[1],c[2]]) >= (best.get().0-rounding)*c[3] { continue }
@@ -323,7 +363,7 @@ pub(super) fn nearest(net: &Arc<Net>,p: V,found: (f64,Uv),slack: f64) -> Uv {
                 if let Some((d,uv)) = net_settle(n,p,uv,&stood) { stood.at(d,uv) }
                 if stood.0.get().0 < best.get().0 { best.set(stood.0.get()) }
             }
-            parts.extend(halves(&part,degrees));
+            parts.extend(halves(part,degrees,&mut reader.spare));
         }
     });
     crate::util::context::count(crate::util::context::Count::Patches,read);
@@ -512,7 +552,7 @@ pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64)
     let gap = |b: crate::util::bvh::Bounds<3>| {
         norm(std::array::from_fn(|k| (b.lo[k]-p[k]).max(p[k]-b.hi[k]).max(0.)))
     };
-    let (mut parts,mut read): (Vec<Part>,u64) = (Vec::new(),0);
+    let (mut parts,mut spare,mut read): (Vec<Part>,Vec<Vec<Lift>>,u64) = (Vec::new(),Vec::new(),0);
     // (a place square to the point, weighed: how far along its normal the point stands)
     let weigh = |uv: Uv| {
         let [x,xu,xv,..] = n.d2(uv[0],uv[1]);
@@ -526,7 +566,7 @@ pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64)
     for &uv in &known { weigh(uv); }
     index.tree.query_nearest(gap,|| if within() < 0. { -1. } else { d.abs()+within() },|i| {
         if within() < 0. { return }
-        parts.push(span(n,index,p,i));
+        parts.push(span(n,index,p,i,&mut spare));
         while let Some(part) = parts.pop() {
             let b = within();
             if b < 0. { parts.clear(); return }
@@ -561,7 +601,7 @@ pub(crate) fn standing(net: &Arc<Net>,p: V,d: f64,foot: Uv,most: f64,slack: f64)
                 if single && holds(uv) { continue }
             }
             if distance(lo,hi) <= slack || wrong && behind(&part,degrees,d,0.) { continue }
-            parts.extend(halves(&part,degrees));
+            parts.extend(halves(part,degrees,&mut spare));
         }
     });
     crate::util::context::count(crate::util::context::Count::Patches,read);
@@ -750,7 +790,7 @@ fn lone(n: &Net,index: &NetIndex,p: V,uv: Uv,radius: f64,times: f64) -> Option<[
     // (the rates of the two slopes: `[k][way]`)
     let mut rates = [[(f64::INFINITY,f64::NEG_INFINITY);2];2];
     for &(i,u) in &cells[0] { for &(j,v) in &cells[1] {
-        let part = over(&span(n,index,p,i*vs.len()+j),d,[u,v]);
+        let part = over(&span(n,index,p,i*vs.len()+j,&mut Vec::new()),d,[u,v]);
         let w: Vec<f64> = part.q.iter().map(|a| a[3]).collect();
         if !w.iter().all(|w| *w > 0.) { return None }
         let wide = [u[1]-u[0],v[1]-v[0]];
@@ -810,11 +850,11 @@ fn ball(net: &Arc<Net>,p: V,d: f64,slack: f64,radius: f64,foot: Uv) -> Option<Ve
     let widest = |uv: Uv| WIDER.iter().find_map(|&w| lone(n,index,p,uv,radius,w));
     let (uv,a) = rest(n,p,foot)?;
     if (a-d).abs() <= b { held.push((widest(uv)?,uv)); }
-    let (mut parts,mut read): (Vec<Part>,usize) = (Vec::new(),0);
+    let (mut parts,mut spare,mut read): (Vec<Part>,Vec<Vec<Lift>>,usize) = (Vec::new(),Vec::new(),0);
     let given_up = std::cell::Cell::new(false);
     index.tree.query_nearest(gap,|| if given_up.get() { -1. } else { d.abs()+b },|i| {
         if given_up.get() { return }
-        parts.push(span(n,index,p,i));
+        parts.push(span(n,index,p,i,&mut spare));
         while let Some(part) = parts.pop() {
             let inside = |f: &[[f64;2];2]| (0..2).all(|k| part.uv[k][0] >= f[k][0] && part.uv[k][1] <= f[k][1]);
             if held.iter().any(|(f,_)| inside(f)) { continue }
@@ -843,7 +883,7 @@ fn ball(net: &Arc<Net>,p: V,d: f64,slack: f64,radius: f64,foot: Uv) -> Option<Ve
                     if inside(&f) { continue }
                 } }
             }
-            parts.extend(halves(&part,degrees));
+            parts.extend(halves(part,degrees,&mut spare));
         }
     });
     crate::util::context::count(crate::util::context::Count::Patches,read as u64);

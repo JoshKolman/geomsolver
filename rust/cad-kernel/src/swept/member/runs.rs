@@ -192,12 +192,15 @@ impl Run<'_> {
             let (lo,hi) = source.face_box(i);
             if (0..3).any(|j| a.q[j].min(b.q[j]) > hi[j]+margin
                             || a.q[j].max(b.q[j]) < lo[j]-margin) { continue }
+            // (a face whose tiles all stand far enough is left at that, its foot not looked for)
+            if source.patch_gap(i,a.q) > width+margin { continue }
             let Some((d,q)) = source.face_foot(i,a.q,self.feet) else { return false };
             if d > width+margin { continue }
             if d <= margin { return false }
             let c = add(a.q,scale(sub(a.q,q),radius/d));
             let need = radius.max(distance(c,b.q))+margin;
             if need >= radius+d { return false }
+            if source.patch_gap(i,c) > need { continue }
             let Some((gap,_)) = source.face_foot(i,c,self.feet) else { return false };
             if gap <= need { return false }
         }

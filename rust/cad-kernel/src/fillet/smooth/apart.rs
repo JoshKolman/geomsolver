@@ -74,6 +74,15 @@ impl<'b> Sides<'b> {
         lo-give <= t && t <= hi+give
     }
 
+    /// How far `q` stands from the edge of `seam`: off its end where its foot on a line or an arc is past
+    /// it, and of any other from its curve run on, which is no farther.
+    fn off(&self,seam: &Seam,q: V) -> f64 {
+        let t = self.foot(seam.edge,seam.curve,q);
+        let [lo,hi] = self.b.edges()[seam.edge].t;
+        let to = |t: f64| distance(q,seam.curve.point(t));
+        if (t < lo || t > hi) && matches!(seam.curve,Curve::Line {..} | Curve::Circle(..)) { to(lo).min(to(hi)) } else { to(t) }
+    }
+
     /// Whether vertex `v` stands on a face that ends the crease.
     fn at_end(&self,v: VertexId) -> bool {
         self.b.edges().iter().zip(self.by).any(|(ed,fs)| ed.v.contains(&v) && fs.iter().any(|f| self.ending.contains(f)))
@@ -305,6 +314,49 @@ pub(super) fn leaves(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> bo
     let ball = Ball {b,names:&m.names,concave:m.concave,r,tol};
     let sides = Sides {b,by:&m.by,ending:BTreeSet::new()};
     crease.links.iter().any(|l| (0..256).any(|i| over_link(&ball,&sides,l,i as f64/256.).is_ok_and(|(on,..)| on != l.faces)))
+}
+
+/// How many places over an edge `elsewhere` stands the ball at before it says nothing.
+const STOOD: usize = 64;
+
+/// **Whether a contact of the ball rolled round `crease`, one closing on itself, goes round on a face
+/// of another surface than any the crease runs beside there, across no seam**: what `roll` refuses
+/// once it has walked the ball (`strange`), and `rolled_along`, whose contact is on the crease's own
+/// faces, for the body it leaves. Read at places round the crease, halved between until how far the
+/// face's seams stand off the contact runs evenly from one to the next, at a hundredth of the walk,
+/// which traces the meeting of the faces' offsets and fits it. False where it is not told.
+pub(in crate::fillet) fn elsewhere(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> bool {
+    if !crease.closed { return false }
+    let ball = Ball {b,names:&m.names,concave:m.concave,r,tol};
+    let sides = Sides {b,by:&m.by,ending:BTreeSet::new()};
+    let Ok((on,..)) = over_middle(&ball,&sides,&crease.links[0]) else { return false };
+    (0..2).any(|k| {
+        let f = on[k];
+        if !crease.changes[k].is_empty() || crease.links.iter().any(|l| super::super::one_surface(b,l.faces[k],f,tol)) { return false }
+        let seams = sides.seams(f);
+        // (how far the seams round the face stand from the contact over `link`, on that face)
+        let off = |link: &Link,s: f64| -> Option<f64> {
+            let (on,c,_) = over_link(&ball,&sides,link,s).ok()?;
+            if on[k] != f { return None }
+            let [oa,ob] = [ball.offset(on[0]).ok()?,ball.offset(on[1]).ok()?];
+            let q = ball.contacts(&oa,&ob,on,c)[k];
+            Some(seams.iter().map(|s| sides.off(s,q)).fold(f64::INFINITY,f64::min))
+        };
+        crease.links.iter().all(|link| {
+            let at: Option<Vec<f64>> = (0..=4).map(|i| off(link,i as f64/4.)).collect();
+            let Some(at) = at else { return false };
+            let mut left: Vec<([f64;2],[f64;2])> = (0..4).map(|i| ([i as f64/4.,(i+1) as f64/4.],[at[i],at[i+1]])).collect();
+            let mut stood = 0;
+            while let Some(([s,t],[a,z])) = left.pop() {
+                stood += 1;
+                let mid = 0.5*(s+t);
+                let Some(x) = off(link,mid).filter(|_| stood <= STOOD) else { return false };
+                if (x-0.5*(a+z)).abs() <= 0.25*a.min(z).min(x) { continue }
+                left.extend([([s,mid],[a,x]),([mid,t],[x,z])]);
+            }
+            true
+        })
+    })
 }
 
 /// The ball of radius `r` rolled along `crease`, its contacts walked over each side's faces apart

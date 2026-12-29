@@ -607,7 +607,11 @@ two, is not built round the loop** (`apart::roll`): no seam is laid but from whe
 crease crosses it, so a strip there would be bounded by the contact alone. It is refused as soon as the
 ball is walked, before its canal is fitted, and each run is rolled by itself (3DBenchy's roof, its
 underside narrower than the ball's touch all round, rolled whole from each of its eight edges, 3 s of
-work each, to be refused by its check).
+work each, to be refused by its check). **Rolled by `roll` it is not walked** where the ball stood at
+places round it is on such a face, of another surface than the crease's own, and that face's seams run
+evenly beside the contact between them (`apart::elsewhere`): each edge of the roof's rim walked the
+whole rim, 2 s of work. What the whole crease is refused by is worked out where one of the runs is
+refused too, and says it.
 **Whatever built it is held to the body** (`smooth::on_body`): nothing is cut off a loop, so its
 contacts lie on the body's faces all the way round (or, a convex one's, over a hole in them, below),
 or the round is refused — a ball reaching below

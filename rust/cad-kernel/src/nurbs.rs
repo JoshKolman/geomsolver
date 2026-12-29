@@ -1328,6 +1328,8 @@ pub(crate) struct NetKept {
     pub(crate) tiles: crate::util::kept::Kept<Option<Box<crate::enclose::tiles::Tile>>>,
     pub(crate) hulls: [crate::util::kept::Kept<Box<crate::enclose::Hulls>>;2],
     index: crate::util::kept::Kept<NetIndex>,
+    /// What its patches are read by, a foot proved nearest (`geom::proved`).
+    proof: crate::util::kept::Kept<super::geom::proved::Tables>,
     poles: crate::util::kept::Kept<crate::util::bvh::Bvh<3>>,
     pub(crate) size: crate::util::kept::Kept<f64>,
     /// Its knots within the domain of multiplicity at least the degree, along `u` and `v`: where it
@@ -1378,6 +1380,8 @@ impl Net {
     }
     /// What is read once of it.
     pub(crate) fn kept(&self) -> &NetKept { self.kept.get(Box::default) }
+    /// What its patches are read by (`geom::proved`).
+    pub(crate) fn proof(&self) -> &super::geom::proved::Tables { self.kept().proof.get(|| super::geom::proved::Tables::new(self.du,self.dv)) }
     /// **What was read of it forgotten**: what a change in place of its numbers calls, so nothing
     /// read of it before is read of it after (`util::kept`).
     pub fn forget(&mut self) { self.kept = crate::util::kept::Kept::new() }

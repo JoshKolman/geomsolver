@@ -57,6 +57,9 @@ pub(crate) trait Shape<const P: usize> {
     /// The parts that may come nearer `p` than `need`, the nearest last, where the shape finds them
     /// itself; else its `Tiles` are read.
     fn near<'s>(&'s self,_p: V,_need: f64) -> Option<Vec<Named<'s,P>>> { None }
+    /// Whether `f` holds of each of the parts `near` finds, in any order, none asked after one it does
+    /// not hold of; none where the shape finds none itself.
+    fn all_near<'s>(&'s self,_p: V,_need: f64,_f: &mut dyn FnMut(Named<'s,P>) -> bool) -> Option<bool> { None }
 }
 
 /// A part a shape finds near a point (`Shape::near`): where the shape keeps it, if it does, the piece
@@ -354,8 +357,44 @@ impl<const P: usize> Foot<P> {
 /// **`found` is answered as it was found where nothing is nearer by more than rounding**: another
 /// place as near is no better, and a foot moved in its last digits is read beside one that was not.
 pub(crate) fn nearest<const P: usize>(s: &dyn Shape<P>,p: V,found: ([f64;P],f64),tiles: &Tiles<P>,size: f64) -> Foot<P> {
+    if stands(s,p,found,tiles,size) { return Foot {at:found.0,d:found.1,proved:true} }
     let foot = search(s,p,found,tiles,size,None).noted();
     if found.1 <= foot.d+16.*f64::EPSILON*(norm(p)+size) { Foot {at:found.0,d:found.1,..foot} } else { foot }
+}
+
+/// **Whether the place `found` is told the nearest at once**, to rounding: every part of `s` that may come
+/// nearer stands off by its box or, where the distance only rises or only falls along it, by its end;
+/// but the one that holds the place, over which the distance is convex and its slope there nothing. It is
+/// what `search` comes to of most feet a descent settled on, with no step of Newton's method and no
+/// room: a curve's, which is asked for by the million.
+fn stands<const P: usize>(s: &dyn Shape<P>,p: V,(at,d): ([f64;P],f64),tiles: &Tiles<P>,size: f64) -> bool {
+    let slack = SLACK*size+16.*f64::EPSILON*(norm(p)+size);
+    if !(d > slack && d.is_finite()) { return false }
+    let need = d-slack;
+    s.all_near(p,need,&mut |n| {
+        let Some(slot) = n.slot.filter(|slot| slot.held().is_some() || tiles.room.take(1)) else { return false };
+        let part = slot.get(|| Box::new(Part::new(s,n.of,n.over)));
+        let (bx,patch) = (part.over,&part.patch);
+        if !patch.proved { return false }
+        if part.gap(p) >= need { return true }
+        let e = sub3(patch.at,c3(p));
+        let g: [Iv;P] = std::array::from_fn(|i| dot3(e,patch.d[i]));
+        if let Some(i) = (0..P).find(|&i| g[i].lo() > 0. || g[i].hi() < 0.) {
+            let side = usize::from(g[i].hi() < 0.);
+            let end = &part.edges[i][side];
+            if end.held().is_none() && !tiles.room.take(1) { return false }
+            let end = end.get(|| Box::new(part.edge(s,i,side)));
+            return end.patch.proved && end.gap(p) >= need
+        }
+        if !(0..P).all(|i| at[i] >= bx[i][0] && at[i] <= bx[i][1]) { return false }
+        let Some(bent) = part.bent(s) else { return false };
+        let least = least::<P>(&std::array::from_fn(|i| std::array::from_fn(|j| dot3(patch.d[i],patch.d[j])+dot3(e,bent[i][j]))));
+        let (x,r) = s.at(at);
+        let off = sub(x,p);
+        // (`f` falls by `|∇f|²/2λ` at the most from there, `λ` its least second rate)
+        let fall = r.iter().map(|r| { let g = dot(off,*r); g*g }).sum::<f64>()/(2.*least);
+        least > 0. && fall <= 8.*f64::EPSILON*(norm(p)+size)*d
+    }) == Some(true)
 }
 
 /// **Whether `s` passes within `reach` of `p`** (#699): any place of it as near says it does, and that
