@@ -8,6 +8,19 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+## [0.45.1] - 2026-12-29
+
+**Speed.** 3DBenchy takes a fifth less time than on 0.45.0 (20.5 s for 25.2 on one machine, where
+0.44.0 takes 15.4) and the tumbling Benchy a tenth less, about what it took on 0.44.0. What is built
+is the same: brep-bench's cases write the same STEP files, byte for byte.
+
+- A foot on a spline is told the nearest there is with no search where every part near it stands off;
+  what a sheet's feet are proved by is worked out once a sheet.
+- A round about a hole or a rim is no longer rolled whole where its contact goes round on another face
+  than its crease: it was walked from each of the rim's edges and refused each time.
+- A tumbling motion is read faster, and a sweep's check that a point stays clear asks a face's nearest
+  point only where its boxes do not tell.
+
 ## [0.45.0] - 2026-12-29
 
 **What earlier releases could get wrong without an error**, the main ones. Look again at what was

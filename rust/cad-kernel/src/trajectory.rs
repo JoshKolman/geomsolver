@@ -593,9 +593,10 @@ impl Trajectory {
     /// The pose at `t` and its rate by `t`.
     pub fn at(&self, t: f64) -> Result<Motion, KernelError> {
         if !t.is_finite() { return Err(read(Error::NonFinite, t)) }
-        let m = self.unchecked(t)?;
-        if !m.is_finite() { return Err(read(Error::NonFinite, t)) }
-        Ok(m)
+        // (answered as it was read, not copied: a path given as one is asked by the million)
+        let m = if let Trajectory::General(p) = self { p.at(t) } else { self.unchecked(t) };
+        if m.as_ref().is_ok_and(|m| !m.is_finite()) { return Err(read(Error::NonFinite, t)) }
+        m
     }
 
     /// `at`, its parameter and its pose checked by `at` once rather than at each level.

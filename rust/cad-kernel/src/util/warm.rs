@@ -61,6 +61,23 @@ pub(crate) fn put(k: Kind,key: usize,uv: [f64;2],p: [f64;3]) {
     })
 }
 
+thread_local! {
+    /// The bits of the angles `sines` was last asked, and what it answered.
+    static SINES: Cell<([u64;3],[(f64,f64);3])> = const { Cell::new(([0;3],[(0.,1.);3])) };
+}
+
+/// **The sine and cosine of three angles**, the last three's kept: a turning motion is asked its pose
+/// at an instant and then its rate there. No start, but the answer itself, found by the angles' bits,
+/// so nothing depends on whether it was kept.
+pub(crate) fn sines(angles: [f64;3]) -> [(f64,f64);3] {
+    let key = angles.map(f64::to_bits);
+    let last = SINES.get();
+    if last.0 == key { return last.1 }
+    let found = angles.map(super::fmath::sin_cos);
+    SINES.set((key,found));
+    found
+}
+
 /// Every start this thread keeps forgotten.
 pub fn forget() { STARTS.with(|s| for c in s { c.set(NONE) }) }
 

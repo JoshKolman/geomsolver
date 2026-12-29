@@ -12,7 +12,7 @@ pub use defined::{rigidly,CurveDefinition,Defined,DefinedSurface,Same,SurfaceDef
 pub(crate) use defined::newton;
 
 mod defined;
-mod proved;
+pub(crate) mod proved;
 
 pub type V = [f64;3];
 pub(crate) type Uv = [f64;2];
@@ -443,16 +443,25 @@ impl crate::nearest::Shape<1> for Spans<'_> {
         Some([[self.0.acceleration(t,e.at,e.d[0])?]])
     }
     fn near<'s>(&'s self,p: V,need: f64) -> Option<Vec<crate::nearest::Named<'s,1>>> {
-        let parts = self.1;
-        let gap = |x: crate::util::bvh::Bounds<3>| norm(std::array::from_fn(|k| (x.lo[k]-p[k]).max(p[k]-x.hi[k]).max(0.)))*(1.-1e-12);
         let mut out = Vec::new();
-        let mut name = |i: usize| {
-            let gap = gap(parts.boxes[i]);
-            if gap < need { out.push(crate::nearest::Named {slot:Some(&parts.slots[i]),of:i,over:[parts.over[i]],gap}) }
-        };
-        match &parts.tree { Some(tree) => tree.query_nearest(gap,|| need,name),None => (0..parts.over.len()).for_each(&mut name) }
+        self.all_near(p,need,&mut |n| { out.push(n); true });
         out.sort_by(|a,b| b.gap.total_cmp(&a.gap).then(b.of.cmp(&a.of)));
         Some(out)
+    }
+    fn all_near<'s>(&'s self,p: V,need: f64,f: &mut dyn FnMut(crate::nearest::Named<'s,1>) -> bool) -> Option<bool> {
+        let parts = self.1;
+        let gap = |x: crate::util::bvh::Bounds<3>| norm(std::array::from_fn(|k| (x.lo[k]-p[k]).max(p[k]-x.hi[k]).max(0.)))*(1.-1e-12);
+        let all = std::cell::Cell::new(true);
+        let mut name = |i: usize| {
+            if !all.get() { return }
+            let gap = gap(parts.boxes[i]);
+            if gap < need && !f(crate::nearest::Named {slot:Some(&parts.slots[i]),of:i,over:[parts.over[i]],gap}) { all.set(false) }
+        };
+        match &parts.tree {
+            Some(tree) => tree.query_nearest(gap,|| if all.get() { need } else { -1. },name),
+            None => (0..parts.over.len()).for_each(&mut name),
+        }
+        Some(all.get())
     }
 }
 

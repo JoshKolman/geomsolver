@@ -147,6 +147,10 @@ A foot is read again beside others — a rail's crossing on the rail and on the 
 swapped for another as near moved by its last digits: a thread's boundary was left open
 along a piece of rail 6.7e-6 long.
 
+**Most are told the nearest with no search** (`nearest::stands`, a spline's): every part near stands off
+by its box or by its end, but the one the foot is in, which is convex with no slope at the foot. A foot
+not told so is searched for as any other.
+
 ## A swept section's foot is the nearest there is, to a ten-billionth of its size
 
 **Gate:** `blend_feet::a_swept_sections_foot_is_its_nearest_point`,

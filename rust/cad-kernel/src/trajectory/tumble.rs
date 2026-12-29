@@ -74,48 +74,72 @@ struct Turn {
 }
 impl Turn {
     #[inline]
-    fn new(angle: f64) -> Self {
-        let (s, c) = crate::util::fmath::sin_cos(angle);
+    fn new((s, c): (f64, f64)) -> Self {
         Self {
             s,
             c,
             axis: c + (1. - c),
         }
     }
-    #[inline]
-    fn apply(self, i: usize, v: V3) -> V3 {
-        let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+    // (its axis known where it is compiled, so no index is worked out or checked: the hottest
+    // thing in a tumbling envelope's readings)
+    #[inline(always)]
+    fn apply<const N: usize>(self, v: V3) -> V3 {
+        let (i, j, k) = (N, (N + 1) % 3, (N + 2) % 3);
         let mut result = v;
         result[i] = self.axis * v[i];
         result[j] = self.c * v[j] - self.s * v[k];
         result[k] = self.s * v[j] + self.c * v[k];
         result
     }
-    #[inline]
-    fn advance(self, i: usize, rate: f64, v: V3, d: V3) -> (V3, V3) {
-        let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+    #[inline(always)]
+    fn advance<const N: usize>(self, rate: f64, v: V3, d: V3) -> (V3, V3) {
+        let (j, k) = ((N + 1) % 3, (N + 2) % 3);
         let (s, c) = (rate * self.s, rate * self.c);
-        let mut dd = self.apply(i, d);
+        let mut dd = self.apply::<N>(d);
         dd[j] += -s * v[j] - c * v[k];
         dd[k] += c * v[j] - s * v[k];
-        (self.apply(i, v), dd)
+        (self.apply::<N>(v), dd)
     }
 }
+
+/// A point carried by the turns: where, its velocity and its acceleration.
+#[derive(Clone, Copy)]
+struct Carried { x: V3, v: V3, a: V3 }
 
 impl Tumble {
     #[inline]
     fn turns(&self, t: f64) -> Option<[Turn; 3]> {
         let angles = self.rates.map(|r| r*t);
-        angles.into_iter().all(f64::is_finite).then(|| angles.map(Turn::new))
+        if !angles.into_iter().all(f64::is_finite) { return None }
+        Some(crate::util::warm::sines(angles).map(Turn::new))
     }
 
-    #[inline]
-    fn spin_at(&self, i: usize, x: V3) -> V3 {
-        let (j,k) = ((i+1)%3, (i+2)%3);
+    #[inline(always)]
+    fn spin_at<const N: usize>(&self, x: V3) -> V3 {
+        let (j,k) = ((N+1)%3, (N+2)%3);
         let mut out = [0.; 3];
-        out[j] = -self.rates[i]*x[k];
-        out[k] = self.rates[i]*x[j];
+        out[j] = -self.rates[N]*x[k];
+        out[k] = self.rates[N]*x[j];
         out
+    }
+
+    // Each spin has just two nonzero components. Keep the order
+    // of the forward products and of the inverse pullback.
+    #[inline(always)]
+    fn forward<const N: usize>(&self, r: Turn, from: Carried) -> Carried {
+        use crate::util::space::{add, scale};
+        let x = r.apply::<N>(from.x);
+        let v = r.apply::<N>(from.v);
+        let spin = self.spin_at::<N>(x);
+        let a = add(r.apply::<N>(from.a), self.spin_at::<N>(add(scale(v, 2.), spin)));
+        Carried { x, v: add(v, spin), a }
+    }
+
+    #[inline(always)]
+    fn inverse<const N: usize>(&self, f: Turn, v: V3, a: V3) -> (V3, V3) {
+        let r = Turn { s: -f.s, ..f };
+        (r.apply::<N>(v), r.apply::<N>(crate::util::space::sub(a, self.spin_at::<N>(v))))
     }
 }
 
@@ -160,9 +184,9 @@ impl Path for Tumble {
         ]);
         let [x, y, z] = self.turns(t).ok_or_else(|| super::read(super::Error::NonFinite, t))?;
         let column = |p| {
-            let (p, v) = x.advance(0, self.rates[0], p, [0.; 3]);
-            let (p, v) = y.advance(1, self.rates[1], p, v);
-            z.advance(2, self.rates[2], p, v)
+            let (p, v) = x.advance::<0>(self.rates[0], p, [0.; 3]);
+            let (p, v) = y.advance::<1>(self.rates[1], p, v);
+            z.advance::<2>(self.rates[2], p, v)
         };
         let (a, da) = column([1., 0., 0.]);
         let (b, db) = column([0., 1., 0.]);
@@ -181,21 +205,11 @@ impl Path for Tumble {
     fn body_velocity_rate(&self, t: f64, p: V3) -> Option<V3> {
         use crate::util::space::{add, scale, sub};
         let [rx, ry, rz] = self.turns(t)?;
-        let mut x = sub(p, self.pivot);
-        let mut v = [0.; 3];
-        let mut a = [0.; 3];
-        // Each spin has just two nonzero components. Keep the order
-        // of the forward products and of the inverse pullback.
-        let mut forward = |r: Turn, i: usize| {
-            x = r.apply(i, x);
-            v = r.apply(i, v);
-            let spin = self.spin_at(i, x);
-            a = add(r.apply(i, a), self.spin_at(i, add(scale(v, 2.), spin)));
-            v = add(v, spin);
-        };
-        forward(rx, 0);
-        forward(ry, 1);
-        forward(rz, 2);
+        let mut to = Carried { x: sub(p, self.pivot), v: [0.; 3], a: [0.; 3] };
+        to = self.forward::<0>(rx, to);
+        to = self.forward::<1>(ry, to);
+        to = self.forward::<2>(rz, to);
+        let Carried { mut v, mut a, .. } = to;
         let [l, m, r, h] = self.controls;
         let d = sub(m, l);
         let e = sub(r, m);
@@ -215,14 +229,9 @@ impl Path for Tumble {
             scale(add(scale(sub(e, d), 1. - t), scale(sub(f, e), t)), 6.),
         );
         // Differentiate the inverse rotations in reverse order.
-        let mut inverse = |f: Turn, i: usize| {
-            let r = Turn { s: -f.s, ..f };
-            a = r.apply(i, sub(a, self.spin_at(i, v)));
-            v = r.apply(i, v);
-        };
-        inverse(rz, 2);
-        inverse(ry, 1);
-        inverse(rx, 0);
+        (v, a) = self.inverse::<2>(rz, v, a);
+        (v, a) = self.inverse::<1>(ry, v, a);
+        (_, a) = self.inverse::<0>(rx, v, a);
         Some(a)
     }
 
