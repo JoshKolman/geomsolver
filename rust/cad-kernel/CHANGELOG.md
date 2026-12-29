@@ -8,6 +8,33 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+## [0.45.0] - 2026-12-29
+
+**What earlier releases could get wrong without an error**, the main ones. Look again at what was
+made with them where one of these fits; each has its entry below.
+
+- 0.44.0: a torus swept by two turns could hold a small flap folded inside it.
+- 0.43.0 and 0.44.0: a Boolean on a body read from a file could lose a sliver beside a loose edge.
+- 0.23.2 to 0.44.0: `defeature::deleted` could return another valid solid than the one asked for.
+- 0.22.0 to 0.44.0: a STEP file written of a solid that was read from STEP could be read by other
+  CAD as another solid. Write such files again.
+- 0.5.0 to 0.44.0: a chamfered or drafted tool swung or rolled in a plane could cut its leaning
+  side straight.
+- 0.44.0 and before: an edge that waves evenly could be read, meshed or written as a straight one.
+- 0.44.0: a part of an assembly read from STEP could stand in the wrong place, or be dropped; a very
+  thin part of a blank could be left whole by a sweep that passes through it; and the volume of a
+  solid with a very sharp turn in a face's section could be measured wrong.
+
+**Breaking:** `Kind` and `KernelError` are `#[non_exhaustive]`, `Kind` has a new variant
+`Impossible`, and `region::Chart` a new field `near`.
+
+**Speed.** A nearest point is now proved the nearest, which costs time. brep-bench's 705 cases take
+477 s where 0.44.0 takes 409 s on the same machine, the typical case 4% longer: 3DBenchy 19 s for 12,
+the tumbling Benchy 81 s for 65, tori tumbling through a block about 16 s for 10. A slant-cut or an
+elliptic cylinder is grown four to six times faster.
+
+**Everything that changed:**
+
 - The nearest point of a spline curve, and of a swept face's rail, is the
   nearest there is, to 1e-10 of its size: beside a needle in a spline, or near
   the axis of a rail of several turns, another could be given.
@@ -18,7 +45,7 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - The nearest point of a contact patch a rolled polyhedron leaves, its edges
   rounded or sharp (`Surface::inverse`), is the nearest there is, to 1e-10 of
   its size: one point in five was given another, by up to a ninth of its
-  size. Sweeps of such solids are built about a third faster.
+  size.
 - How deep a sweep buries a point (`swept::member::Swept::deepest`, `buried`)
   is read at the tool's nearest point throughout. It was read on from the part
   of a curved tool the point was last beside: a point a coil passes over was
@@ -290,10 +317,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   radius 3), a path crossing its own way in, a loop run on past where it
   began. They were refused as `Wrong`, or left to a slower road that ran out
   of its budget, though the same moves cut one at a time.
-- It is built over more of its rolls: where a wall's fold crosses its rail
-  the two and the cut that leaves there have one corner, where each was
-  solved by itself and they stood up to 1e-5 apart. 2.5 and 3.5 radians, and
-  2 to 6, were refused.
 - A pattern's sector is meshed as any solid is where a facet beside one of its
   edges faces against its surface, or an edge's chord sags across a face: the
   chord is halved, on both the sector's sides where it is on one. It was left
@@ -344,11 +367,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A ball or a cone's tip a few tolerances through a flat face is united, cut
   and kept in common (#711). It was refused, "two of its cells joined round an
   edge": the ring it leaves the face in was read past its far side, missed
-  where the ball's seam crosses it, or taken the wrong way round. A torus as
-  far through a face, or past an edge, is still refused by name.
-- A ball or a cone's tip a few tolerances through a flat face is united, cut
-  and kept in common (#711). It was refused, "two of its cells joined round an
-  edge": the ring it leaves the face in was read past its far side, missed
   where the ball's seam crosses it, or taken the wrong way round. The
   inner side of a torus as far through a face, or past an edge, is cut as well:
   it was refused, "a torus's pieces do not close", its seam read crossing the
@@ -367,13 +385,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   corners, which are one point on a ring, so whatever cut it was traced at
   the finest step there is: a groove milled round a closed curve took 11 s
   to cut from its plate, and takes 1.
-- `props::volume` and `props::area` are right where a face's section runs or
-  turns nearly all at once. Such a section was read by a set rule that stepped
-  over it: a prism 20 mm tall over a rational conic was measured 8e-6 off at
-  weight 30, 0.4% at 100 and 30% at 1,000, and a ring of one too, the solids
-  themselves right. A solid of sharp rational splines measured before is worth
-  measuring again. A spline sheet as sharp between its knots is still stepped
-  over (contract/topology.md).
 - A solid with an edge that is one point in space and a bent curve in its face's
   parameters is measured right: `props::volume`, and the area and moments,
   left that curve out.
@@ -467,9 +478,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   such sweeps 68 build; the rest are refused by name.
 - Two faces handed the same spline edge are sewn along it as given, however
   short it is beside another edge.
-- A ball rolls on a face family's wall over an arc (a loft of arcs, a turbine
-  blade's airfoil): the wall is put on its own exact rational net, as one over a
-  line or a spline was. A wall closed on itself is still refused.
 - A ball rolls past the end of a rational sheet on the sheet run on along its
   tangents, as past any other's, and such a sheet cuts a piece off: past an
   arc's end the piece was laid up to 0.2 mm off the wall.
@@ -497,12 +505,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   meet a cylinder, or another torus, touching it round a meridian anywhere
   beside that: it was given its outer sheet's crossing, points up to twice
   the middle circle's radius off it.
-- A tumbling solid is swept a little faster, to the same solid bit for bit: a
-  point that another pose holds is told before its visibility is searched, and
-  most poses that cannot hold it by the lattice the source is read on.
-- Rounds on the offsets of spline sheets cost less: 3DBenchy, 1,031 faces,
-  builds in under half the time it took before this entry. What is proved
-  is what was; a proof now answers for a small ball of points at once.
 
 ## [0.44.0] - 2026-12-26
 
