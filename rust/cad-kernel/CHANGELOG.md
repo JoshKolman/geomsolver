@@ -8,6 +8,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+## [0.45.1] - 2026-12-29
+
 **Speed.** 3DBenchy takes a fifth less time than on 0.45.0 (20.5 s for 25.2 on one machine, where
 0.44.0 takes 15.4) and the tumbling Benchy a tenth less, about what it took on 0.44.0. What is built
 is the same: brep-bench's cases write the same STEP files, byte for byte.
