@@ -94,10 +94,18 @@ fn a_sheets_offset_stands_its_distance_off_along_its_normal() {
         let uv = offset.inverse(p);
         assert!((uv[0]-u).abs() <= 1e-9 && (uv[1]-v).abs() <= 1e-9,"({u}, {v}): its foot read at {uv:?}");
     }
-    // no other kind without a closed form is read yet
+    // a surface of revolution is read too: its offset is itself one, its generatrix the
+    // profile's parallel in the meridian plane, standing its distance off along the normal
     let turned = Surface::Revolution(Frame::new([0.;3],[0.,0.,1.],[1.,0.,0.]),
         Arc::new(Curve::BSpline(Arc::new(BSpline::new(2,clamped(2),vec![[1.,0.,0.],[2.,0.,1.],[1.,0.,2.]]).unwrap()))));
-    assert!(!turned.has_parallel() && turned.parallel(0.1,1e-9).is_none());
+    assert!(turned.has_parallel());
+    let moved = turned.parallel(0.1,1e-9).and_then(|o| o.surface()).unwrap();
+    assert_eq!(moved.kind(),"revolution");
+    for uv in [[0.,0.5],[1.,0.5],[2.,0.25],[4.,0.75]] {
+        let n = turned.normal(uv).unwrap();
+        let want = add(turned.point(uv),scale(n,0.1));
+        assert!(norm(sub(moved.point(uv),want)) <= 1e-9,"{uv:?}: the turned offset off the normal");
+    }
 }
 
 /// **A sheet carried on by its own polynomials is the same sheet**: `Net::extended`'s points past

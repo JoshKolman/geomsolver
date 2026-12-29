@@ -9,7 +9,7 @@
 use crate::{About,KernelError,Witness};
 #[allow(unused_imports)]
 use crate::util::fmath::Det;
-use super::geom::{around,tolerance,Curve,Frame,Offset,Surface,Uv,V};
+use super::geom::{around,tolerance,Curve,Frame,Offset,Rigid,Surface,Uv,V};
 use super::nurbs::{fit_curve,fit_net_refined,BSpline,Net};
 use super::query::Located;
 use super::topo::{reverse_loop,unwrap,Brep,Coedge,EdgeCurve,EdgeId,Editor,Face,Pcurve,VertexId};
@@ -1623,6 +1623,46 @@ fn past_edge(s: &Surface,p: V) -> bool {
 /// they turn away, and along its tangents from there: its curvature jumps along no line at the old
 /// edge, as a flat's fit wants (`flat_on_sheet`).
 pub(super) fn run_on_past(s: &Surface,pts: &[V],smooth: bool) -> Option<Surface> {
+    // a surface of revolution run on past its generatrix's ends along the generatrix's tangents
+    // there: the profile carried on by straight spans, turned about the axis as before
+    if let Surface::Revolution(f,c) = s {
+        let Curve::BSpline(b) = &**c else { return None };
+        if b.weights.is_some() || b.periodic { return None }
+        let [lo,hi] = b.domain();
+        let (mut by,margin) = ([0.;2],0.05*(hi-lo));
+        for &p in pts {
+            let uv = s.inverse(p);
+            let edge = if uv[1] <= lo+AT_EDGE*(hi-lo) { 0 } else if uv[1] >= hi-AT_EDGE*(hi-lo) { 1 } else { continue };
+            let (x,_,sv) = s.d1(uv);
+            let rate = norm(sv);
+            if rate > 0. { by[edge] = f64::max(by[edge],distance(p,x)/rate); }
+        }
+        if by == [0.,0.] { return None }
+        let mut curve = (**b).clone();
+        for (high,by) in [(true,by[1]),(false,by[0])] {
+            if by <= 0. { continue }
+            let by = by+margin;
+            let (p,[a,z]) = (curve.degree,curve.domain());
+            let end = if high { z } else { a };
+            if p == 0 || curve.knots.iter().filter(|&&t| t == end).count() < p+1 { return None }
+            let (x,d) = curve.d1(end);
+            let step = |t: f64| add(x,scale(d,t));
+            if high {
+                curve.knots.truncate(curve.knots.len()-1);
+                curve.knots.extend(std::iter::repeat_n(z+by,p+1));
+                curve.poles.extend((1..=p).map(|i| step(by*i as f64/p as f64)));
+            } else {
+                let mut knots = vec![a-by;p+1];
+                knots.extend_from_slice(&curve.knots[1..]);
+                curve.knots = knots;
+                let mut poles: Vec<V> = (0..p).map(|i| step(-by*(p-i) as f64/p as f64)).collect();
+                poles.extend_from_slice(&curve.poles);
+                curve.poles = poles;
+            }
+        }
+        let curve = BSpline::of(curve.degree,curve.knots,curve.poles,None,false);
+        return Some(Surface::Revolution(*f,Arc::new(Curve::BSpline(Arc::new(curve)))));
+    }
     let Surface::BSpline(f,n) = s else { return None };
     let mut net: Option<Net> = None;
     // (a sheet closing on itself has no edge where it does)
@@ -4590,6 +4630,8 @@ fn iso(s: &Surface,u: f64,p: V,q: V) -> Result<Curve,KernelError> {
             let centre = match *s { Surface::Torus(_,big,_) => add(f.o,scale(radial,big)),_ => f.o };
             Ok(Curve::Circle(Frame {o:centre,x:radial,y:f.z,z:cross(radial,f.z)},r))
         }
+        // a surface of revolution's iso line at angle `u` is its generatrix turned about its axis
+        Surface::Revolution(f,ref c) => Ok(c.moved(&Rigid::turn(f.o,f.z,u))),
         _ => Err(KernelError::failed(format!("a {}'s iso line is not built yet",s.kind()))),
     }
 }
