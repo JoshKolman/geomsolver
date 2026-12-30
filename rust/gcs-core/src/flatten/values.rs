@@ -683,9 +683,12 @@ fn unbound_read<T: Table + ?Sized>(n: &str, env: &T, declared: &BTreeMap<String,
     if empty(n) {
         return format!("`{n}` is a list with no items, and a list is not a number");
     }
-    if let Some(one) = env.under(&format!("{n}.")).into_keys().next() {
-        return format!("`{n}` is a group, and a group is not a number: read one of its members, \
-                        as `{one}`");
+    let under = env.under(&format!("{n}."));
+    if !under.is_empty() {
+        // the first a source can write: neither a list's item nor what an empty list is known by
+        let one = under.keys().find(|k| is_reference(k))
+            .map_or(String::new(), |k| format!(": read one of its members, as `{k}`"));
+        return format!("`{n}` is a group, and a group is not a number{one}");
     }
     if let Some((owner, member)) = n.rsplit_once('.') {
         if empty(owner) {
@@ -696,7 +699,7 @@ fn unbound_read<T: Table + ?Sized>(n: &str, env: &T, declared: &BTreeMap<String,
         under.extend(declared.under(&prefix));
         let mut has: Vec<String> = under.keys()
             .filter_map(|k| k.strip_prefix(&prefix))
-            .filter(|m| !m.contains('.'))
+            .filter(|m| !m.contains('.') && *m != crate::syntax::NO_ITEMS)
             .map(|m| format!("`{m}`"))
             .collect();
         if let Some(last) = has.pop() {
