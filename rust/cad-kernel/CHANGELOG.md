@@ -8,9 +8,15 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
-**Speed.** The tumbling Benchy takes some 5% less time than on 0.45.1 and 3DBenchy 8%. What is built is
-the same.
+**Rounds and chamfers on turned splines, and some speed.** On a GitHub runner the tumbling Benchy takes
+103 s where 0.45.1 takes 111, and 3DBenchy 23.7 for 26.3. Some cases use more memory: a spiroid gear
+1.0 GB for 0.8.
 
+- A ball or a chamfer rolls on a face turned from a spline or an ellipse, and past its profile's ends;
+  it was refused with "has no offset read yet". One larger than the face can hold is refused by name.
+  brep-bench's two cases of a fin on a revolved wall, refused before, are built. 3DBenchy's file is not
+  the one 0.45.1 writes, byte for byte: the same faces and edges, some points moved by a billionth of a
+  millimetre.
 - A foot on a spline sheet is told the nearest there is by bounds the sheet keeps of its spans, most
   often with no patch of it read.
 - A traced edge's point, and a sheet's foot from a hint, asked again are not read again.
