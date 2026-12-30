@@ -67,6 +67,7 @@ or bearing life.
   diameter, in the hole too.
 - The castings have sharp edges: no draft and no fillets.
 - Each seal is the room it fills (`std.seals`), without its lip or spring.
-- The ring gear and pinion have equal addenda. A car's pinion is often given the longer one, but at
-  this face width that brings its flank to the blank in a second patch, which the kernel does not
-  build exactly ("an envelope passing the blank in two patches needs a sheet over each").
+- The ring gear and pinion have equal addenda. A car's pinion is often given the longer one and its
+  ring gear the shorter, but at this face width a ring gear's of 0.9 or less brings the pinion's
+  flank to its blank in a second patch, which the kernel cannot build yet
+  ([#1864](https://github.com/bmander/geomsolver/issues/1864)).
