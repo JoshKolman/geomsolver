@@ -994,9 +994,11 @@ list is values in order, in brackets — each item a number, a vector or a group
 `repeat h in LIST { … }` makes a copy per item, `h` that copy's item: a number read as `h`, or a
 group of numbers read by member (`h.x`, `h.y`) and handed on whole (`Hole(h)`). The list may be
 written in place (`repeat d in [2mm, 3mm] { … }`); `as i` is the index as before, and `cycle h in
-LIST` closes. A list is a group whose members are its items by place, so it may be a group's member
-(`board := {holes: [...]}`, read as `board.holes`), imported (`use boards (uno_holes)`) and read in
-a definition's body as the file's constants are. A list may instead name what is drawn —
+LIST` closes. A list may have no items (`pins := []`), and a block over it makes no copies: a part
+shared by many walls is given each wall's list, and some have none. A list is a group whose members
+are its items by place, so it may be a group's member (`board := {holes: [...]}`, read as
+`board.holes`), imported (`use boards (uno_holes)`) and read in a definition's body as the file's
+constants are. A list may instead name what is drawn —
 `repeat e in [box.near, box.far] { e round(r: 2mm) box.bc }`, or `ends := [box.near, box.far]` and
 `repeat e in ends`, makes a copy per face, `e` that copy's face — but not both: its items are all
 values or all names. An Uno's four mounting

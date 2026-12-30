@@ -180,8 +180,16 @@ impl Table for Vals {
 
     fn under(&self, prefix: &str) -> BTreeMap<String, Aff> {
         let mut out = BTreeMap::new();
+        // the lists the frames inside have with no items, which hide any items further out: they
+        // have none of their own to hide them by (#1851)
+        let mut empty: Vec<&str> = Vec::new();
         for t in self.frames() {
+            let hidden = empty.len();
             for (k, v) in prefixed(&t.own, prefix) {
+                if empty[..hidden].iter().any(|list| k.starts_with(list)) {
+                    continue;
+                }
+                empty.extend(k.strip_suffix(crate::syntax::NO_ITEMS));
                 out.entry(k.clone()).or_insert_with(|| v.clone());
             }
         }

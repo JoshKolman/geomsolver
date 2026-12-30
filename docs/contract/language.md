@@ -1573,6 +1573,15 @@ before ports 0.9 s to 0.4 s.
   in place (`Block::items`) is worked out there.  Either is expanded where it stands, never set
   aside: copy `k` binds the item's numbers under the copy's name for it (`h`, `h.x`) as it binds
   its index, and an item with members is a group by that name (`#<id>.<k>.h`), handed on whole.
+  **An empty list is a list** (#1851): numbered members alone would leave no trace of one, so
+  `statements::list_members` gives it the one member `#empty` (`syntax::NO_ITEMS`), a number like
+  any other, which goes wherever a group's numbers go — a formal, an import, a name for the group,
+  an item holding the list — and `lists::named` reads as no items: a block over it makes no copies,
+  a `cycle` as `cycle 0`.  It hides the items of a list of its name further out (`Vals::under`), is
+  printed back `[]`, is no value published (`named_values` keeps no name with a `#`), and an empty
+  group, `{}`, is still no list (E103).  Gates: `lists::an_empty_list_makes_no_copies`,
+  `lists::a_list_of_lists_some_empty`, `lists::an_empty_list_hides_one_further_out`,
+  `lists::an_empty_list_is_a_list_and_nothing_else`.
   **A vector held by its name** ([0.238], `lists::whole_vector`): `fix(q) p`, `q` a name whose
   members in force are `x`, `y`[, `z`] and nothing else, is `fix((q.x, q.y)) p`, and `p := fix(q)
   point` is the declaration held (`syntax::words::prefix_word` admits `fix`).  Gate:

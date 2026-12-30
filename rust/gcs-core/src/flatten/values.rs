@@ -677,11 +677,20 @@ fn unbound_read<T: Table + ?Sized>(n: &str, env: &T, declared: &BTreeMap<String,
     if env.failed(n) {
         return unworked(n);
     }
+    // a list with no items has no member a source could read
+    let empty = |list: &str| env.under(&format!("{list}.")).into_keys()
+        .eq([format!("{list}.{}", crate::syntax::NO_ITEMS)]);
+    if empty(n) {
+        return format!("`{n}` is a list with no items, and a list is not a number");
+    }
     if let Some(one) = env.under(&format!("{n}.")).into_keys().next() {
         return format!("`{n}` is a group, and a group is not a number: read one of its members, \
                         as `{one}`");
     }
     if let Some((owner, member)) = n.rsplit_once('.') {
+        if empty(owner) {
+            return format!("`{owner}` is a list with no items, and has no `{member}`");
+        }
         let prefix = format!("{owner}.");
         let mut under = env.under(&prefix);
         under.extend(declared.under(&prefix));

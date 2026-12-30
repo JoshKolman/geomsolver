@@ -1026,7 +1026,7 @@ impl<'a> P<'a> {
             }
             // `holes := [(0mm, 0mm), (4mm, 2mm)]` — a list, a group of its items by place
             None if self.peek() == Some(&Tok::P('[')) => {
-                let fields = self.list_items()?;
+                let fields = self.list_members()?;
                 self.end_of_stmt();
                 StmtKind::Group(crate::syntax::GroupDecl { name, fields, material: None })
             }
@@ -1915,6 +1915,18 @@ impl<'a> P<'a> {
                 self.fail("expected `,` or `]`");
                 return None;
             }
+        }
+        Some(items)
+    }
+
+    /// A list as the members of a group, defined or a member itself: its items by place, or, where
+    /// it has none, the one member saying so (`syntax::NO_ITEMS`).
+    fn list_members(&mut self) -> Option<Vec<InstArg>> {
+        let mut items = self.list_items()?;
+        if items.is_empty() {
+            let span = Span::at(self.prev_hi() - 1);
+            let label = Some(Name { text: crate::syntax::NO_ITEMS.to_string(), span });
+            items.push(InstArg { label, value: InstVal::Expr("0".to_string()), span });
         }
         Some(items)
     }
@@ -2856,7 +2868,7 @@ impl<'a> P<'a> {
         // a member that is a list, `holes: [(0mm, 0mm), (4mm, 2mm)]`, a group of its items by place
         let fields = match self.peek() {
             Some(Tok::P('{')) => Some(self.group_members()?),
-            Some(Tok::P('[')) if label.is_some() => Some(self.list_items()?),
+            Some(Tok::P('[')) if label.is_some() => Some(self.list_members()?),
             _ => None,
         };
         if let Some(fields) = fields {
