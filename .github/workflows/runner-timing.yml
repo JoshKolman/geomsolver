@@ -13,9 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { repository: bmander/brep-bench, ref: e40395c61, path: old }
+        with: { repository: bmander/brep-bench, ref: e40395c6159e2b8fa76c41231fecc358b2d949f9, path: old }
       - uses: actions/checkout@v4
-        with: { repository: bmander/brep-bench, ref: 1f512eff0, path: new }
+        with: { repository: bmander/brep-bench, ref: 1f512eff09bbb940a7355a0dceef408589e5b9e0, path: new }
       - name: The machine
         run: lscpu; free -m
       - name: Build both runners
