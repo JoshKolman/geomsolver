@@ -94,8 +94,25 @@ impl Vals {
     }
 
     /// The value `name` has here.
+    /// — none where the innermost frame to define it could not work it out, which hides one
+    /// further out as its value would have.
     pub(crate) fn get(&self, name: &str) -> Option<&Aff> {
-        self.frames().find_map(|t| t.own.get(name))
+        for t in self.frames() {
+            if let Some(v) = t.own.get(name) {
+                return Some(v);
+            }
+            if t.fails(name) {
+                return None;
+            }
+        }
+        None
+    }
+
+    /// Whether `name` did not work out in this frame: by its own name, or as a member of what did
+    /// not (`rotor.w` of a call not made, #317).
+    fn fails(&self, name: &str) -> bool {
+        !self.failed.is_empty() && (self.failed.contains(name)
+            || name.match_indices('.').any(|(i, _)| self.failed.contains(&name[..i])))
     }
 
     pub(crate) fn contains_key(&self, name: &str) -> bool {
@@ -131,7 +148,13 @@ impl Vals {
 
     /// `name`, a definition of this frame, did not work out (`Table::failed`).
     pub(crate) fn fail(&mut self, name: String) {
+        self.forget(&name);
         self.failed.insert(name);
+    }
+
+    /// Every definition in force that did not work out, by its own name.
+    pub(crate) fn failures(&self) -> impl Iterator<Item = &String> {
+        self.frames().flat_map(|t| &t.failed).filter(|n| Table::failed(self, n))
     }
 
     /// Whether any name in force starts with `prefix`, nothing copied (`under` copies).
@@ -180,19 +203,25 @@ impl Table for Vals {
 
     fn under(&self, prefix: &str) -> BTreeMap<String, Aff> {
         let mut out = BTreeMap::new();
+        // the lists the frames inside have with no items, which hide any items further out: they
+        // have none of their own to hide them by (#1851)
+        let mut empty: Vec<&str> = Vec::new();
         for t in self.frames() {
+            let hidden = empty.len();
             for (k, v) in prefixed(&t.own, prefix) {
+                if empty[..hidden].iter().any(|list| k.starts_with(list)) {
+                    continue;
+                }
+                empty.extend(k.strip_suffix(crate::syntax::NO_ITEMS));
                 out.entry(k.clone()).or_insert_with(|| v.clone());
             }
         }
         out
     }
 
-    /// By its own name, or as a member of what did not (`rotor.w` of a call not made, #317).
+    /// In the innermost frame that defines it: one worked out further in hides one that was not.
     fn failed(&self, name: &str) -> bool {
-        let heads = name.match_indices('.').map(|(i, _)| &name[..i]);
-        let names: Vec<&str> = heads.chain([name]).collect();
-        self.frames().filter(|t| !t.failed.is_empty())
-            .any(|t| names.iter().any(|n| t.failed.contains(*n)))
+        self.frames().find(|t| t.own.contains_key(name) || t.fails(name))
+            .is_some_and(|t| !t.own.contains_key(name))
     }
 }
