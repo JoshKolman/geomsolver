@@ -8,6 +8,16 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+**Speed.** The tumbling Benchy takes some 5% less time than on 0.45.1 and 3DBenchy 8%. What is built is
+the same.
+
+- A foot on a spline sheet is told the nearest there is by bounds the sheet keeps of its spans, most
+  often with no patch of it read.
+- A traced edge's point, and a sheet's foot from a hint, asked again are not read again.
+- A sweep's check that a point stays clear over a whole motion reads the body itself only at the poses
+  its mesh does not settle.
+- A sweep's sheets are fitted four fibres at a time.
+
 ## [0.45.1] - 2026-12-29
 
 **Speed.** 3DBenchy takes a fifth less time than on 0.45.0 (20.5 s for 25.2 on one machine, where
