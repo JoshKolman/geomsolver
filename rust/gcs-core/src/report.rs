@@ -2518,14 +2518,29 @@ pub fn meshings_json(sk: &Sketch) -> Json {
     Json::Arr((0..sk.meshings.len()).map(one).collect())
 }
 
-/// **The claims about solids a report was asked to leave unjudged** (`solventc --no-check`): how
-/// many there are, said where their verdicts would be, so a run that judged none is never read as
-/// one where every one held.
-pub fn solid_claims_unjudged_text(n: usize) -> String {
-    let (s, them) = if n == 1 { ("", "it") } else { ("s", "them") };
-    // and that no solid was built for them, so a solid whose build fails is not said (#762)
-    format!("{n} claim{s} about solids not judged: no solid was built for {them}, so a solid that \
-             does not build is not said")
+/// **The claims about solids, and the curves stated on a face, a report was asked to leave
+/// unjudged** (`solventc --no-check`, `--no-diagnose`): how many of each there are, a line for each
+/// kind there is, said where their verdicts would be, so a run that judged none is never read as
+/// one where every one held.  True whatever else the run builds (#1852): a solid built for an
+/// output or by `--build` judges no claim, and an output that writes a curve stated on a face
+/// judges it for itself (`solid::on_face::marks`).
+pub fn solid_claims_unjudged_texts(sk: &Sketch) -> Vec<String> {
+    let stated = sk.on_faces.iter().filter(|m| !m.claim).count();
+    let claims = sk.solid_claims.len() + sk.on_faces.len() - stated;
+    let mut said = Vec::new();
+    if claims > 0 {
+        let (s, them, holds) = if claims == 1 { ("", "it", "it holds") }
+            else { ("s", "them", "they hold") };
+        said.push(format!("{claims} claim{s} about solids not judged: no solid was built to judge \
+                           {them}, so whether {holds} is not said"));
+    }
+    if stated > 0 {
+        let (s, leaves) = if stated == 1 { ("", "it leaves the face") }
+            else { ("s", "one leaves its face") };
+        said.push(format!("{stated} curve{s} stated on a face not judged: if {leaves}, only an \
+                           output that would carry it says so"));
+    }
+    said
 }
 
 /// **A solid drawn, not built** (#762): what an output read from solid `i`'s evaluation (a

@@ -72,10 +72,13 @@ diagnosed, and the report says where it stands.
                         value the document names, in its unit (repeatable; the whole table in
                         --json when none is given).  A solid's measures (volume, area, bounds,
                         faces) and a panel's are read only under a name given: they build it
-    --no-diagnose       solve only; skip the diagnosis
-    --no-check          judge no claim about solids (clear, fits, inside), so no solid is built
-                        for one: the report says how many were left unjudged.  The claims over
-                        values and over the geometry, which build nothing, are judged still
+    --no-diagnose       solve only; skip the diagnosis, and leave the claims about solids and the
+                        curves stated on a face unjudged, as --no-check does: the report says how
+                        many
+    --no-check          judge no claim about solids (clear, fits, inside) and no curve stated on
+                        a face, so no solid is built for one: the report says how many were left
+                        unjudged.  The claims over values and over the geometry, which build
+                        nothing, are judged still
     --lint              also say where the document's own text drifts from the language's style
                         (W201-W206: a pun, a bare component statement, an asserting component, a
                         deep path, a presentation flag, a group threaded unread), and (W207) a
@@ -303,7 +306,7 @@ struct Opts {
     /// `--set NAME=VALUE` — top-level values read other than the document writes them (#656).
     set: Vec<(String, String)>,
     no_diagnose: bool,
-    /// `--no-check`: the claims about solids left unjudged, said by how many.
+    /// `--no-check`: the claims about solids left unjudged, and said, as `no_diagnose`'s are.
     no_check: bool,
     /// `--lint`: the drift lint's warnings (`program::drift`) beside elaboration's.
     lint: bool,
@@ -1135,8 +1138,13 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                 ..DiagnoseOptions::default()
             })
         }));
-    // the claims about solids, and the curves said to lie on one's face, a quick run leaves
-    let unjudged = sk.solid_claims.len() + sk.on_faces.len();
+    // the claims about solids, and the curves said to lie on one's face, a quick run leaves: under
+    // `--no-diagnose` as under `--no-check` (#1852)
+    let leaves = opts.no_check || opts.no_diagnose;
+    let unjudged = if leaves { sk.solid_claims.len() + sk.on_faces.len() } else { 0 };
+    let say_unjudged = || if leaves {
+        for line in report::solid_claims_unjudged_texts(&sk) { println!("  {line}"); }
+    };
     // read at the solved pose, before anything below builds or exports
     let components = opts.components.then(|| gcs_core::boundary::classify(&e, &sk));
 
@@ -1298,9 +1306,7 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             for v in d.on_faces.iter().filter(|v| v.on.claim || v.holds() != Some(true)) {
                 println!("  {}", gcs_core::report::on_face_text(sk.units, v));
             }
-            if opts.no_check && unjudged > 0 {
-                println!("  {}", gcs_core::report::solid_claims_unjudged_text(unjudged));
-            }
+            say_unjudged();
             // each meshing's contact over its phase, in the core's words (#283)
             for i in 0..sk.meshings.len() {
                 println!("  {}", gcs_core::report::meshing_text(&sk, i));
@@ -1327,6 +1333,8 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             for w in d.warnings.iter().filter(|w| !said(w)) {
                 println!("  note: {w}");
             }
+        } else {
+            say_unjudged();
         }
         if !unbuilt.is_empty() {
             println!("  {}", gcs_core::program::NOT_BUILT);
@@ -1666,7 +1674,7 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                 doc.set("notes", Json::Arr(notes));
             }
             // the claims `solidClaims` leaves out, so an empty list is not read as none stated
-            if opts.no_check && d.is_some() && unjudged > 0 {
+            if unjudged > 0 {
                 doc.set("solidClaimsUnjudged", Json::Int(unjudged as i64));
             }
             doc
