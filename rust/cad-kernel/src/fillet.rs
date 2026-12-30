@@ -1728,13 +1728,13 @@ fn turned_on_past(s: &Surface,by: [f64;2],smooth: bool) -> Option<Surface> {
         };
         // (its polynomials bend on, toward the axis it may be: half as far until they keep clear of it)
         let first = bent_on(&net.vknots,[a,z],high,by,smooth);
-        let (bent,left) = (0..8).map(|i| first*0.5f64.powi(i)).filter(|&x| x > 0.)
+        let (bent,left) = (0..8).map(|i| first*0.5f64.dpowi(i)).filter(|&x| x > 0.)
             .find_map(|x| net.lengthened(1,high,x).filter(|n| clear(n)).map(|n| (n,by-x))).unwrap_or_else(|| (net.clone(),by));
         let straight = |x: f64| if x > 0. { bent.run_past(1,high,x) } else { Some(bent.clone()) };
         let mut longest = straight(left)?;
         if !clear(&longest) {
             // (as far as the axis)
-            let (short,_) = crate::util::roots::bisect(0.,left,|a,b| 0.5*(a+b),|a,b| b-a > left*0.5f64.powi(48),
+            let (short,_) = crate::util::roots::bisect(0.,left,|a,b| 0.5*(a+b),|a,b| b-a > left*0.5f64.dpowi(48),
                 |x| straight(x).is_some_and(|n| clear(&n)));
             longest = straight(short)?;
         }
