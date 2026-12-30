@@ -155,7 +155,13 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   name its condition does not read).  **A tape runs no branch**: `Tape::compile` decides an
   `if` over constants as it compiles and walks the side taken; one whose condition reads a
   variable of the tape — the running formal, a bound formal (a column), the geometry — is
-  refused, saying to choose where the component is called.  `tests/choice.rs` is the gate.
+  refused, saying to choose where the component is called.  **A condition is no value** (#1855):
+  `hit := k == 3 or k == 4` is refused where a comparison, `and`, `or` or `not` stands in a number
+  (`parser::NO_VALUE`), saying where one may be written, and is a definition that did not work out.
+  A text reading its name where a condition is asked (`if(hit, a, b)`, `when hit`) does not parse,
+  so it is read again with the names known to have failed let stand for conditions
+  (`expr::parse_named_in`, `condition_named_in`; `values::parsed`): it is quiet where that is all
+  that is wrong, and says what else is.  `tests/choice.rs` is the gate.
 - **A function of numbers is written out before anything is read** (#825, [0.283]; `numbers.rs`).
   `component inv(a: Angle) := EXPR` (`Component::number`) is no template: `numbers::written_out`,
   the first thing `elaborate` does, puts the body of every call where the call stands, in
@@ -314,7 +320,17 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   where it is defined: its frame of `Vals` records it (`Table::failed`), and a text reading it —
   a dimension, a claim, a `when`, a call's argument, a seed, a parameter's interval, another
   value — is refused in words marked `values::UNWORKED`, which `Walk::diagnostic` does not say; a
-  statement naming it where an entity stands is quiet too (`Checks::unworked`, #318).  One written
+  statement naming it where an entity stands is quiet too (`Checks::unworked`, #318).  The
+  innermost frame that defines a name answers for it, so a value worked out hides a failure
+  further out and a failure a value.  **A number formal whose argument is no number is one**
+  (#1854): said at the argument, it is no unknown of the drawing (`Walk::refuse_number`), the
+  body is walked with it failed, for what else is wrong there, and a document with one is walked
+  again knowing it (`Checks::unread`, `expand_faces`), so `s.w` read above the call is quiet too;
+  a curve over the instance is not made (`Walk::over_unread`), and a statement naming that
+  curve, or what a `when` left undecided by it would declare, is quiet.  A formal left out, or
+  given an unknown, is still an unknown, and a `fix` reading it E040 (`tests/refusals.rs`).
+  **A file's failures go with its constants** (`Walk::unworked_in`), so a definition reading one
+  is quiet as well.  One written
   as a name alone waits until every name is known (`names_as_values`): naming what is drawn
   (`O := std.origin`), it says what that is, and that `:=` gives it no second name.  A
   dotted name read in a body is made absolute under `Scope::instance_prefix`.  `t == s` over an
