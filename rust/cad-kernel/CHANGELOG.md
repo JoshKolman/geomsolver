@@ -8,6 +8,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+## [0.45.2] - 2026-12-30
+
 **Rounds and chamfers on turned splines, and some speed.** On a GitHub runner the tumbling Benchy takes
 103 s where 0.45.1 takes 111, and 3DBenchy 23.7 for 26.3. Some cases use more memory: a spiroid gear
 1.0 GB for 0.8.
