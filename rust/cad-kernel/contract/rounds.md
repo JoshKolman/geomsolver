@@ -70,6 +70,33 @@ its patch by the sheet's own polynomials instead: the arcs of an earlier round's
 circles they are, which their tangents leave, and a round running into that canal was refused for
 it (a boat's transom and its corner). **Gate:** `family_rounds::a_round_goes_on_into_an_earlier_rounds_canal`.
 
+## A turned spline is rolled on as a sheet is, and holds no ball from past its axis
+
+**Gate:** `sheet_rounds::a_ball_wider_than_a_turned_bore_is_refused`,
+`sheet_rounds::a_rational_turned_profile_is_run_on_as_its_polynomial_is`,
+`sheet_rounds::a_flat_along_a_turned_spline_is_fitted_between_its_profiles_knots`,
+`sheet_rounds::a_flat_past_a_turned_profiles_foot_keeps_clear_of_the_axis`,
+`sheet_rounds::a_smooth_crease_on_one_turned_face_is_rolled_past_both_its_ends`,
+`sheet_rounds::a_rim_beside_the_line_a_rings_section_closes_on_is_rounded_across_it`.
+
+**A face turned from a spline** (`Surface::Revolution`), or from a spline's parallel, is run on past
+its profile's ends as a sheet is past its edges (`fillet::turned_on_past`): the profile carried on along
+its tangents, rational or not, and for a flat by its own polynomials first; never past the axis. A ball
+going on across a smooth seam reads it so too (`fillet::turned_on`). Its
+ends and its profile's knots break a canal as a sheet's do (`edge_crossings`, `knot_crossings`), and a
+flat along it is fitted between them (`flat_on_sheet`), and between its profile's knots of a jump in the
+third derivative too.
+
+**Its parallel goes on past where a ball fits** (`Surface::parallel`): past the axis, and where the
+profile curves tighter than the ball. A ball whose centre stands nearer the face than its radius there
+touches it nowhere without crossing it, and is refused as larger than the face can hold
+(`fillet::within_reach`), as a flat's leg is. Rolled on, a ball of 3 in a bore of 2 was a piece of
+negative volume, which the Booleans took.
+
+**A strip on a face closed round its second parameter too** (a torus, a closed section turned) is seamed
+the short way round it (`fillet::seamed`), whichever side of the line the section is joined to itself
+along its two loops lie.
+
 ## A sheet that closes on itself goes round as a cylinder does
 
 **Gate:** `family_rounds::a_ball_rolls_round_a_loft_of_whole_circles`, and in the solver's suite

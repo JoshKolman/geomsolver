@@ -1850,6 +1850,7 @@ impl Surface {
     /// as the draft it is.
     pub fn has_parallel(&self) -> bool {
         matches!(self,Surface::BSpline(..) | Surface::Offset(..)) || self.has_offset() || self.swept_spline().is_some()
+            || matches!(self,Surface::Revolution(..)) && self.has_normal_moved()
             || matches!(self,Surface::Defined(_,d) if d.has_parallel())
     }
     /// **What stands `d` off the surface, exactly, whatever its kind**: `offset`, in closed form,
@@ -1857,14 +1858,20 @@ impl Surface {
     /// partials from the sheet's own and its second partials (an offset's offset by the sum) — a
     /// spline or an ellipse swept along a line read as the sheet it is (`swept_net`), and a
     /// drafted curve's side as the draft it is (`drafts::Draft`: the blend of the curve's
-    /// parallels moved on, exactly). `None` where `offset` has none, where a draft's offset would
-    /// fold, and for a kind whose second partials are not read (any other curve swept, a curve
-    /// turned, any other blend, a family's wall, an image).
+    /// parallels moved on, exactly), and either curve turned as the surface its parallel turns.
+    /// `None` where `offset` has none, where a draft's offset would fold, and for a kind whose
+    /// second partials are not read (any other curve swept or turned, any other blend, a family's
+    /// wall, an image).
     pub fn parallel(&self,d: f64,tol: f64) -> Option<Offset> {
         match self {
             Surface::BSpline(f,n) => Some(Offset::Surface(Surface::Offset(*f,n.clone(),d))),
             Surface::Offset(f,n,e) => Some(Offset::Surface(Surface::Offset(*f,n.clone(),e+d))),
             Surface::Extrusion(_,c) if c.defined::<PlaneParallel>().is_some() => self.normal_moved(d).map(Offset::Surface),
+            // a surface of revolution's offset is itself one, its generatrix the profile's
+            // parallel in the meridian plane (`normal_moved`): the normal lies in that plane
+            // (past the axis, or where the profile curves tighter than `d`, its points stand nearer the
+            // surface than `d` in places alone: read there by the ball, `fillet::within_reach`)
+            Surface::Revolution(..) => self.normal_moved(d).map(Offset::Surface),
             Surface::Extrusion(f,_) => self.swept_net().map(|n| Offset::Surface(Surface::Offset(*f,Arc::new(n),d))),
             // a definition's own (a draft's offset is a draft, `drafts::Draft`)
             Surface::Defined(f,s) => s.parallel(f,d).map(Offset::Surface),
