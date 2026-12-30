@@ -630,7 +630,11 @@ where a rule came from.
     rides on the inner frame where it has none.  A declaration in its block in no plane and
     not drawn (a solid, a face, an instance) rides on the inner frame alone.  Refused (E080): a
     statement in two valued frames the inner of which is declared outside the outer's block, and
-    one in the inner frame's block outside the outer's, which no value would carry.  Each
+    one in the inner frame's block outside the outer's, which no value would carry.  **A refusal of
+    these is said of the statement the author wrote** (#1853, `misdrawn`), at it and once: by its
+    name, whatever calls it writes in place (`Chained::InPlace`), and by what it is where it has
+    none (`` `std.sets.Ball(…)` ``, `a line`), never by a key
+    (`swept_over_parameters::what_a_valued_frame_refuses_is_named_as_written`).  Each
     twin's key is hidden, and what the source calls it (`std.top in carrier`, `(std.top in
     carrier) in planet`) is `Expansion::carried_planes`, the plane's name a diagnostic says
     (`Sketch::plane_names`, `planes::said`).

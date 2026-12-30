@@ -4416,6 +4416,27 @@ fix(value == t) carrier
 fix(value == -3 * carrier.value) planet           // three times as fast, the other way
 ```
 
+`planet_body` is written in no plane, and is accepted because the planet is declared in the
+carrier's block: a solid there rides on the planet alone. A single valued frame has no such inner
+frame to ride on, so a solid written straight in its block is E080. Write it in a plane of the
+block, or outside the block; either way it is made of what the block draws, and stands where the
+value puts that:
+
+```sv part
+in (f := frame) {
+  in std.top {
+    c := point
+    c coords(du: 20mm, dv: 0mm) std.top
+    rim := circle(center: c)
+    radius(5mm) rim
+    b := solid(std.solids.Prism(face(rim), from: 0mm, to: 3mm))      // in a plane of the block
+  }
+}
+f spins(1) o
+fix(value == t) f
+b2 := solid(std.solids.Prism(face(rim), from: 0mm, to: 3mm))         // or outside the block
+```
+
 Blocks of valued frames nest as deep as a train does, the outer frame's value first; a valued frame
 named in another's block but declared outside it turns about an axis the outer one does not carry
 (E080). The planet's points are drawn in its own block: the carrier's pin is drawn in the

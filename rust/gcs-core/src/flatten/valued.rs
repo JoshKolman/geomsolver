@@ -24,7 +24,7 @@
 //! have stood where it was drawn.  A declaration drawn in a valued frame and in no plane of it is
 //! refused here, since a frame's value carries a plane.
 use super::*;
-use crate::syntax::OpArg;
+use crate::syntax::{Chained, OpArg, StmtId};
 
 /// One plane a train of valued frames' blocks draws in, and the twin it is read as.
 struct Twin {
@@ -109,6 +109,8 @@ impl Walk<'_> {
         // valued frames: `P in f`, then that in the next frame in, and so on
         let mut twins: Vec<Twin> = Vec::new();
         let mut out: Vec<Stmt> = Vec::new();
+        // the statements refused, each once however many calls it writes in place
+        let mut refused: Vec<StmtId> = Vec::new();
         for st in body {
             let path = path_of(st);
             // a frame declared in a valued frame's block is drawn in only inside that block: it
@@ -120,11 +122,10 @@ impl Walk<'_> {
                 Some((ref_text(g), f.join(".")))
             });
             if let Some((g, f)) = outside {
-                let m = format!("`{}` is drawn in `{g}`, which is declared in `{f}`'s block, and \
+                let m = format!("is drawn in `{g}`, which is declared in `{f}`'s block, and \
                                  outside it: `{f}` has a value, which carries what is drawn in \
-                                 its block — draw it there, `in {f} {{ in {g} {{ … }} }}`",
-                                stmt_name(st));
-                self.err(Code::E080, st.span, m);
+                                 its block — draw it there, `in {f} {{ in {g} {{ … }} }}`");
+                self.misdrawn(st, body, &m, &mut refused);
                 continue;
             }
             let frames: Vec<&Ref> = path.iter().filter(|r| is_valued(r)).collect();
@@ -133,11 +134,11 @@ impl Walk<'_> {
             // declared elsewhere turns about an axis the outer one does not carry
             if let Some(k) = (1..frames.len()).find(|&k| !declared_in(frames[k], frames[k - 1])) {
                 let (f, g) = (ref_text(frames[k - 1]), ref_text(frames[k]));
-                let m = format!("`{}` is drawn in two frames with a value, `{f}` and `{g}`, and \
+                let m = format!("is drawn in two frames with a value, `{f}` and `{g}`, and \
                                  `{g}` is declared outside `{f}`'s block: a frame with a value \
                                  carries what is drawn in its block, a frame declared there too, \
-                                 `in {f} {{ in ({g} := frame) {{ … }} }}`", stmt_name(st));
-                self.err(Code::E080, st.span, m);
+                                 `in {f} {{ in ({g} := frame) {{ … }} }}`");
+                self.misdrawn(st, body, &m, &mut refused);
                 continue;
             }
             let (StmtKind::Decl(_) | StmtKind::Instance(_)) = &st.kind else { continue };
@@ -156,10 +157,10 @@ impl Walk<'_> {
                     continue;
                 }
                 let f = ref_text(frames.last().copied().unwrap_or(frame));
-                let m = format!("`{}` is drawn in `{f}`, which has a value, and in no plane of it: \
+                let m = format!("is drawn in `{f}`, which has a value, and in no plane of it: \
                                  a value carries a plane, so draw it in one, `in {f} {{ in P {{ … \
-                                 }} }}`", stmt_name(st));
-                self.err(Code::E080, st.span, m);
+                                 }} }}`");
+                self.misdrawn(st, body, &m, &mut refused);
                 continue;
             };
             let p = segments(plane);
@@ -233,6 +234,25 @@ impl Walk<'_> {
         }
         Some(out)
     }
+
+    /// `st` of `body` refused, `m` what is wrong of it: said of the statement the author wrote and
+    /// at it, once for a statement (`refused`) and once for a body walked more than once.
+    fn misdrawn(&mut self, st: &Stmt, body: &[Stmt], m: &str, refused: &mut Vec<StmtId>) {
+        let host = host_of(st, body);
+        if refused.contains(&host.id) {
+            return;
+        }
+        refused.push(host.id);
+        // a host in a plane of its own is not what is misdrawn: what it writes in place is
+        let placed = |s: &Stmt| path_of(s).iter().map(segments).collect::<Vec<_>>();
+        let apart = host.id != st.id && !placed(host).is_empty() && placed(host) != placed(st);
+        let (said, at) = match name_written(host) {
+            Some(n) if apart => (format!("{}, written in `{n}`,", stmt_said(st)), st.span),
+            Some(n) => (format!("`{n}`"), host.span),
+            None => (stmt_said(st), st.span),
+        };
+        self.once(Code::E080, at, format!("{said} {m}"));
+    }
 }
 
 /// A membership drawn in its plane's twin: the valued frames `gone` says of taken out of its path
@@ -265,11 +285,37 @@ fn twin_stmt(st: &Stmt, plane: &Ref, frame: &Ref, at: Span, name: &str) -> Stmt 
            chained: crate::syntax::Chained::No }
 }
 
-/// What a refusal calls the statement: the name it declares, or its text's start.
-fn stmt_name(st: &Stmt) -> String {
-    match &st.kind {
-        StmtKind::Decl(d) => d.name.key().text.clone(),
-        StmtKind::Instance(i) => i.name.text.clone(),
-        _ => "a relation".into(),
+/// The statement of `body` whose text holds `st`, itself where it stands on its own: `b :=
+/// solid(…)` of the call it writes in place (`Chained::InPlace`).
+fn host_of<'s>(st: &'s Stmt, body: &'s [Stmt]) -> &'s Stmt {
+    let mut at = st;
+    while let Chained::InPlace(id) = at.chained {
+        match body.iter().find(|s| s.id == id) {
+            Some(host) => at = host,
+            None => break,
+        }
+    }
+    at
+}
+
+/// The name the source gives what a statement makes, a quantifier's point (`q#q0`) by its own;
+/// none where its key is the parser's (`#i331`).
+fn name_written(st: &Stmt) -> Option<&str> {
+    let key = match &st.kind {
+        StmtKind::Decl(d) => d.name.shown()?,
+        k => k.bound_name()?,
+    };
+    let name = crate::syntax::bound_name(&key.text).unwrap_or(&key.text);
+    (!crate::syntax::hidden(name)).then_some(name)
+}
+
+/// What a refusal calls a statement: its name, or where it has none what it is — the call as it
+/// is written (`std.solids.Prism(…)`), or its kind (`a line`).
+fn stmt_said(st: &Stmt) -> String {
+    match (name_written(st), &st.kind) {
+        (Some(n), _) => format!("`{n}`"),
+        (None, StmtKind::Decl(d)) => d.kind.a(),
+        (None, StmtKind::Instance(i)) => format!("`{}(…)`", i.component.text),
+        (None, _) => "a relation".into(),
     }
 }
