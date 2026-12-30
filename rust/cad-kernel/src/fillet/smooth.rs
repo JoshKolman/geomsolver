@@ -311,12 +311,22 @@ impl Ball<'_> {
         // polynomials, its offset bends away from them. A rational sheet by its own, and one closing on
         // itself round itself, `geom::run_on_kept`)
         let own = &b.faces()[f].surface;
-        let read = match own { Surface::BSpline(frame,n) => crate::geom::run_on_kept(n).map(|n| Surface::BSpline(*frame,n)),_ => None };
+        let read = match own {
+            Surface::BSpline(frame,n) => crate::geom::run_on_kept(n).map(|n| Surface::BSpline(*frame,n)),
+            // (a turned spline's profile likewise)
+            _ => super::turned_on(own),
+        };
         match read.as_ref().unwrap_or(own).parallel(self.side(f)*r,self.tol) {
             Some(Offset::Surface(s)) => Ok(s),
             _ => Err(KernelError::failed(format!("the ball of {names} of radius {r} closes `{}`'s offset onto a curve or a point: a ball \
                 standing still is not rolled on across a seam",b.faces()[f].name))),
         }
+    }
+
+    /// Whether `faces` hold the ball about `c` on their offsets (`within_reach`).
+    fn holds(&self,faces: [usize;2],c: V) -> Result<(),KernelError> {
+        let wide = |&f: &usize| super::within_reach(&self.b.faces()[f].surface,c,self.r,self.tol);
+        faces.iter().find(|f| wide(f)).map_or(Ok(()),|&f| Err(super::too_wide(self.b,self.names,f,self.r)))
     }
 
     /// The way from the ball's centre `c`, on face `f`'s offset `o`, to its contact with the face.
@@ -333,6 +343,7 @@ impl Ball<'_> {
     fn meeting_at(&self,faces: [usize;2],c: V,way: V,grow: f64) -> Result<Met,KernelError> {
         let (b,names,tol) = (self.b,self.names,self.tol);
         let (oa,ob) = (self.offset(faces[0])?,self.offset(faces[1])?);
+        self.holds(faces,c)?;
         let onto = super::super::geom::Traced::new(oa.clone(),ob.clone(),Vec::new(),false);
         let curves = match super::super::ssi::intersect(&oa,&ob,tol) {
             super::super::ssi::Ssi::Curves(cs) => cs,
@@ -940,6 +951,7 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
         way = scale(unit(curve.tangent(t_out)),dir);
         for k in 0..2 { if switch[k] { at_face[k] += 1 } }
     }
+    for s in &stretches { for i in 0..=32 { ball.holds(s.faces,s.centre(i as f64/32.))?; } }
     // **each side's faces in turn and the seams between them**: the crease's own, and before and
     // after them those a contact crossed onward past a cut end — each seam with the crease's vertex
     // it starts at, none for one onward (it starts where the crease carried on meets it, `onward_v`)
@@ -1294,7 +1306,7 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
             let carried = carried_on.get(&(k,i)).cloned();
             let own = &b.faces()[f].surface;
             let surface = match own {
-                Surface::BSpline(..) => super::run_on_past(own,&pts,false),
+                Surface::BSpline(..) | Surface::Revolution(..) => super::run_on_past(own,&pts,false),
                 _ => None,
             }.or(carried).unwrap_or_else(|| reframed(own,&pts));
             let reversed = b.faces()[f].reversed != concave;

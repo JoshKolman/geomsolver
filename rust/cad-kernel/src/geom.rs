@@ -1868,6 +1868,8 @@ impl Surface {
             Surface::Extrusion(_,c) if c.defined::<PlaneParallel>().is_some() => self.normal_moved(d).map(Offset::Surface),
             // a surface of revolution's offset is itself one, its generatrix the profile's
             // parallel in the meridian plane (`normal_moved`): the normal lies in that plane
+            // (past the axis, or where the profile curves tighter than `d`, its points stand nearer the
+            // surface than `d` in places alone: read there by the ball, `fillet::within_reach`)
             Surface::Revolution(..) => self.normal_moved(d).map(Offset::Surface),
             Surface::Extrusion(f,_) => self.swept_net().map(|n| Offset::Surface(Surface::Offset(*f,Arc::new(n),d))),
             // a definition's own (a draft's offset is a draft, `drafts::Draft`)
