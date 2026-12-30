@@ -1578,10 +1578,12 @@ before ports 0.9 s to 0.4 s.
   any other, which goes wherever a group's numbers go — a formal, an import, a name for the group,
   an item holding the list — and `lists::named` reads as no items: a block over it makes no copies,
   a `cycle` as `cycle 0`.  It hides the items of a list of its name further out (`Vals::under`), is
-  printed back `[]`, is no value published (`named_values` keeps no name with a `#`), and an empty
-  group, `{}`, is still no list (E103).  Gates: `lists::an_empty_list_makes_no_copies`,
+  printed back `[]`, is no value published (`named_values` keeps no name with a `#`), is named in
+  nothing said (`unbound_read` offers only a member a source can write), and an empty group, `{}`,
+  is still no list (E103).  Gates: `lists::an_empty_list_makes_no_copies`,
   `lists::a_list_of_lists_some_empty`, `lists::an_empty_list_hides_one_further_out`,
-  `lists::an_empty_list_is_a_list_and_nothing_else`.
+  `lists::an_empty_list_is_a_list_and_nothing_else`,
+  `lists::an_empty_list_is_never_named_by_its_mark`.
   **A vector held by its name** ([0.238], `lists::whole_vector`): `fix(q) p`, `q` a name whose
   members in force are `x`, `y`[, `z`] and nothing else, is `fix((q.x, q.y)) p`, and `p := fix(q)
   point` is the declaration held (`syntax::words::prefix_word` admits `fix`).  Gate:

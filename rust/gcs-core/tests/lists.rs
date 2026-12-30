@@ -341,6 +341,41 @@ fn an_empty_list_is_a_list_and_nothing_else() {
     assert_eq!(e.values.keys().collect::<Vec<_>>(), ["w"]);
 }
 
+/// Nothing said of a name offers what no source can write (#1851): a group read as a number is
+/// told the first member that can be read, past an empty list and past a list's items, and none
+/// where it has none; the members a list has are listed without what an empty one is known by.
+#[test]
+fn an_empty_list_is_never_named_by_its_mark() {
+    let said = |body: &str| {
+        let errs = errors(&format!("unit mm\n{body}\n"));
+        assert!(!errs.is_empty() && errs.iter().all(|m| !m.contains('#')), "{body}\n{errs:?}");
+        errs
+    };
+    let none = "is a group, and a group is not a number";
+    for (body, want) in [
+        ("g := {pins: []}\nw := g + 1mm", format!("`w`: `g` {none}")),
+        ("g := {a: [], b: {c: []}}\nw := g + 1mm", format!("`w`: `g` {none}")),
+        ("g := {a: {b: []}}\nw := g.a + 1mm", format!("`w`: `g.a` {none}")),
+        ("g := {pins: [], r: 2mm}\nw := g + 1mm",
+         format!("`w`: `g` {none}: read one of its members, as `g.r`")),
+        ("g := {pins: [1mm], r: 2mm}\nw := g + 1mm",
+         format!("`w`: `g` {none}: read one of its members, as `g.r`")),
+        ("pins := [1mm]\nw := pins + 1mm", format!("`w`: `pins` {none}")),
+        ("g := {pins: [], r: 2mm}\nw := g.q + 1mm", "`w`: `g` has `r`, not `q`".to_string()),
+        ("component W(f: group) { w := f + 1mm }\na := W({pins: [], r: 2mm})",
+         format!("`w`: `f` {none}: read one of its members, as `f.r`")),
+        // a formal's items over an empty list of the file's by its name
+        ("pins := []\ncomponent W(pins: group) { w := pins + 1mm }\na := W(pins: [5mm])",
+         format!("`w`: `pins` {none}")),
+        ("pins := []\ncomponent W(pins: group) { w := pins.x + 1mm }\na := W(pins: [5mm])",
+         "`w`: `pins` has `0`, not `x`".to_string()),
+    ] {
+        assert_eq!(said(body), [format!("E103: {want}")], "{body}");
+    }
+    // and nor does a spelling near one in scope
+    assert!(said("pins := []\nw := pinz + 1mm")[0].ends_with("nearest in scope: `pins`"));
+}
+
 /// What names a copy an empty list did not make is told so at the name, as over `repeat 0`.
 #[test]
 fn a_copy_of_an_empty_block_names_nothing() {
