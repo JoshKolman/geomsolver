@@ -704,6 +704,11 @@ pub(super) fn unworked(name: &str) -> String {
     format!("`{name}` {UNWORKED}")
 }
 
+/// Whether `e` is `unworked`'s: what is wrong was said where a definition it reads is.
+pub(super) fn is_unworked(e: &str) -> bool {
+    e.contains(UNWORKED)
+}
+
 /// See `unworked`.
 pub(super) const UNWORKED: &str = "did not work out, and is said where it is defined";
 

@@ -2229,7 +2229,8 @@ impl<'a> Walk<'a> {
     /// relation reads it (with its probe).  Nothing of them is stated, so nothing reading them
     /// says more; an unrelated fault in the same statement, or a name a scope cannot see, is
     /// still said.  A declaration over a name already said to name nothing (`failed`) is left
-    /// unmade alike (#318).  Empty where there is neither, and then nothing is walked.
+    /// unmade alike (#318), and a curve over an instance given what is no number (#1854).  Empty
+    /// where there is none of these, and then nothing is walked.
     #[allow(clippy::too_many_arguments)]
     fn unmade_by_refusal(
         &self,
@@ -2283,7 +2284,7 @@ impl<'a> Walk<'a> {
                 let mut kind = st.kind.clone();
                 faces.clear();
                 rewrite(&mut kind, sc, known, &mut Vec::new(), &Default::default());
-                if !hit.get() {
+                if !hit.get() && !self.over_unread(&kind) {
                     continue;
                 }
                 let owners = probed.into_inner().into_iter()
@@ -2692,6 +2693,21 @@ impl<'a> Walk<'a> {
                 }
             }
         }
+    }
+
+    /// Whether `kind` declares a curve over an instance given what is no number
+    /// (`Checks::refused_numbers`), or over one whose body gives a call of its own one — unless
+    /// for an unknown it reads, which the curve reads as a column and says for itself.
+    fn over_unread(&self, kind: &StmtKind) -> bool {
+        let StmtKind::Decl(Decl { curve: Some(c), .. }) = kind else { return false };
+        let of = c.of.clone().or_else(|| match &c.target {
+            CurveTarget::Drawn(r) => self.owner_of(&ref_text(r), &c.swept.text),
+            CurveTarget::Anon(..) => None,
+        });
+        of.is_some_and(|of| !of.instance.is_empty() && self.checks.refused_numbers.iter().any(|n| {
+            let formal = n.strip_prefix(&of.instance);
+            formal.is_some_and(|f| !f.contains('.') || !self.checks.over_unknown.contains(n))
+        }))
     }
 
     /// The instance a curve of the point `abs` is a curve *of*: the innermost drawn instance

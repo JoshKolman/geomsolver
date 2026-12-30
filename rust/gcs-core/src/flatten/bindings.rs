@@ -155,6 +155,22 @@ impl<'a> Walk<'a> {
         Some((comp, sub_vals, sides, key))
     }
 
+    /// The numeric formals of the instance under `key` whose arguments were refused.
+    pub(super) fn unread_formals(&self, comp: &Component, key: &str) -> Vec<String> {
+        if self.checks.refused_numbers.is_empty() {
+            return Vec::new();
+        }
+        comp.formals.iter().filter(|f| f.ty.number()).map(|f| f.name.text.clone())
+            .filter(|f| self.checks.refused_numbers.contains(&format!("{key}{f}"))).collect()
+    }
+
+    /// The numeric formal `abs` given what is no number, said at its argument (#1854): no unknown
+    /// of the drawing, and quiet where the body or anything outside it reads it.
+    fn refuse_number(&mut self, abs: String) {
+        self.checks.unworked.insert(abs.clone());
+        self.checks.refused_numbers.insert(abs);
+    }
+
     /// Refuse an argument a long formal list would silently take for another (§4.1).
     ///
     /// Positional binding is a count, and a count is exactly what a reader of a call cannot see:
@@ -327,9 +343,14 @@ impl<'a> Walk<'a> {
             };
             match (&f.ty, literal.as_ref().map_or(&a.value, |(_, named)| named)) {
                 // braces are a definition's, or a member's of one, or a group formal's argument
-                (_, InstVal::Group(_)) => self.err(Code::E103, a.span, format!(
-                    "`{}` takes no group: a group is written in braces where it is defined, \
-                     `g := {{…}}`, or where a `group` formal is given one", f.name.text)),
+                (ty, InstVal::Group(_)) => {
+                    self.err(Code::E103, a.span, format!(
+                        "`{}` takes no group: a group is written in braces where it is defined, \
+                         `g := {{…}}`, or where a `group` formal is given one", f.name.text));
+                    if ty.number() {
+                        self.refuse_number(formal_name(&prefix, &inst.name.text, &f.name.text));
+                    }
+                }
                 // a group and a set are bound alike, an alias carrying the actual's numbers
                 // (`s.r` of a sphere); which the formal wants is checked once names are known
                 (ty @ (Ty::Group | Ty::Set), InstVal::Ref(r)) => {
@@ -377,6 +398,7 @@ impl<'a> Walk<'a> {
                 (Ty::Ent(_), InstVal::Hint(..)) if f.within.is_some() => {}
                 (Ty::Quantity(q), InstVal::Hint(..)) => {
                     self.err(Code::E040, a.span, super::values::never_unknown(&f.name.text, *q));
+                    self.refuse_number(formal_name(&prefix, &inst.name.text, &f.name.text));
                 }
                 (ty @ (Ty::Group | Ty::Set | Ty::Ent(_) | Ty::Path), InstVal::Hint(..)) => {
                     self.err(Code::E103, a.span,
@@ -395,8 +417,11 @@ impl<'a> Walk<'a> {
                             let declared = crate::model::Declared { dim: ty.dim(), seed: Some(v) };
                             self.unknowns.insert(name, declared);
                         }
-                        Ok(_) => self.err(Code::E103, a.span,
-                            format!("`{}` is a count, which is never an unknown", f.name.text)),
+                        Ok(_) => {
+                            self.err(Code::E103, a.span,
+                                format!("`{}` is a count, which is never an unknown", f.name.text));
+                            self.refuse_number(name);
+                        }
                         Err(e) => self.err(Code::E103, a.span, format!("`{t}`: {e}")),
                     }
                 }
@@ -484,6 +509,11 @@ impl<'a> Walk<'a> {
             if !f.ty.number() || sub.contains_key(&f.name.text) {
                 continue;
             }
+            let name = formal_name(&prefix, &inst.name.text, &f.name.text);
+            // nor is one given what is no number, which was said there (#1854)
+            if self.checks.refused_numbers.contains(&name) {
+                continue;
+            }
             // a number with a default (#383): what the call left out is that, and no unknown
             if let Some((text, span)) = &f.default {
                 self.bind_value(&mut sub, f, f.ty, text, &Vals::default(), scope, &inst.name.text,
@@ -494,9 +524,10 @@ impl<'a> Walk<'a> {
             if let Ty::Quantity(q) = f.ty {
                 if arg_of(comp, inst, f).is_none() {
                     self.err(Code::E040, inst.span, super::values::never_unknown(&f.name.text, q));
+                    self.refuse_number(name);
+                    continue;
                 }
             }
-            let name = formal_name(&prefix, &inst.name.text, &f.name.text);
             // given a text over what runs — a face family's number, worked out at each station, or
             // in the symbolic mode a curve's variables — and kept (`keep_text`): bound, and no
             // unknown
@@ -691,7 +722,10 @@ impl<'a> Walk<'a> {
                 continue;
             };
             let comp = &self.prog.components[index];
-            let numbers = self.call_numbers(comp, inst, vals, scope.prefix(), false).0;
+            let (numbers, failed) = self.call_numbers(comp, inst, vals, scope.prefix(), false);
+            for (f, _) in failed.iter().filter(|(_, e)| super::values::is_unworked(e)) {
+                vals.fail(format!("{}.{f}", inst.name.text));
+            }
             // a number given as a text over a curve's variables is that text here too, as `bind`
             // keeps it, and not the unknown a formal nothing binds is
             if self.sym.is_some() {
@@ -733,8 +767,9 @@ impl<'a> Walk<'a> {
     /// unknown it becomes (`{prefix}{instance}.{formal}`); and, with `groups`, the numbers a group
     /// or a set formal carries under its name (`s.pcb_t`), only what its interface declares where
     /// one types it.  Beside them, why each number the call gives does not work out, which `bind`
-    /// says at the call: `instance_numbers` reads the numbers alone, and a body read from outside
-    /// (`members`) both, refused where one did not work out.
+    /// says at the call, by the formal: a body read from outside (`members`) is refused where one
+    /// did not work out, and one `bind` was found to refuse (`Checks::unread`), or given a number
+    /// that did not work out itself, is no unknown but failed (`Table::failed`).
     pub(super) fn call_numbers(
         &self,
         comp: &Component,
@@ -742,12 +777,21 @@ impl<'a> Walk<'a> {
         vals: &Vals,
         prefix: &str,
         groups: bool,
-    ) -> (BTreeMap<String, Aff>, Vec<String>) {
+    ) -> (BTreeMap<String, Aff>, Vec<(String, String)>) {
         use crate::syntax::InstVal;
         let mut sub: BTreeMap<String, Aff> = BTreeMap::new();
         let mut failed = Vec::new();
+        for f in comp.formals.iter().filter(|f| f.ty.number()) {
+            let name = &f.name.text;
+            if self.checks.unread.contains(&formal_name(prefix, &inst.name.text, name)) {
+                failed.push((name.clone(), super::values::unworked(name)));
+            }
+        }
         for (f, a) in formals_of(comp, inst) {
             let Some(f) = f else { continue };
+            if failed.iter().any(|(n, _)| *n == f.name.text) {
+                continue;
+            }
             let text = match (&f.ty, &a.value) {
                 (Ty::Group | Ty::Set, value) if groups => {
                     // a group written where it is taken is read by the formal's name, as `bind`
@@ -798,11 +842,13 @@ impl<'a> Walk<'a> {
                 Ok(v) => {
                     sub.insert(f.name.text.clone(), v);
                 }
-                Err(e) => failed.push(format!("`{}`: {e}", f.name.text)),
+                Err(e) => failed.push((f.name.text.clone(), format!("`{}`: {e}", f.name.text))),
             }
         }
         for f in comp.formals.iter().filter(|f| f.ty.number()) {
-            if sub.contains_key(&f.name.text) {
+            let unworked = |(n, e): &(String, String)| *n == f.name.text
+                && super::values::is_unworked(e);
+            if sub.contains_key(&f.name.text) || failed.iter().any(unworked) {
                 continue;
             }
             let default = f.default.as_ref().and_then(|(text, _)| {
@@ -833,19 +879,33 @@ impl<'a> Walk<'a> {
         inst: &str,
         span: Span,
     ) {
+        let abs = formal_name(scope.prefix(), inst, &f.name.text);
         match value_aff(text, vals, self.units) {
             Ok(a) => match typed(a, ty, &f.name.text) {
                 Ok(v) => {
                     sub.insert(f.name.text.clone(), v);
                 }
-                Err(e) => self.err(Code::E103, span, e),
+                Err(e) => {
+                    self.err(Code::E103, span, e);
+                    self.refuse_number(abs);
+                }
             },
+            // one reading what did not work out is said where that is, and refused here (#824)
+            Err(e) if self.sym.is_none() && super::values::is_unworked(&e) => {
+                self.refuse_number(abs);
+            }
             // a text a curve's variables leave no value to — kept, in the symbolic mode,
             // under the name the formal has inside the instance; a mistake, on the sheet
             Err(e) => {
-                let abs = formal_name(scope.prefix(), inst, &f.name.text);
-                if !self.keep_text(abs, text, span, vals, scope) {
+                if !self.keep_text(abs.clone(), text, span, vals, scope) {
                     self.err(Code::E103, span, format!("`{}`: {e}", f.name.text));
+                    let free = |n: &String| vals.get(n).map_or_else(
+                        || self.unknowns.contains_key(n), |v| v.free.is_some());
+                    let read = expr::parse_in(text, self.units).map(|p| p.body.deps());
+                    if read.is_ok_and(|r| r.iter().any(free)) {
+                        self.checks.over_unknown.insert(abs.clone());
+                    }
+                    self.refuse_number(abs);
                 }
             }
         }

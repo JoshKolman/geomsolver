@@ -314,7 +314,16 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   where it is defined: its frame of `Vals` records it (`Table::failed`), and a text reading it —
   a dimension, a claim, a `when`, a call's argument, a seed, a parameter's interval, another
   value — is refused in words marked `values::UNWORKED`, which `Walk::diagnostic` does not say; a
-  statement naming it where an entity stands is quiet too (`Checks::unworked`, #318).  One written
+  statement naming it where an entity stands is quiet too (`Checks::unworked`, #318).  The
+  innermost frame that defines a name answers for it, so a value worked out hides a failure
+  further out and a failure a value.  **A number formal whose argument is no number is one**
+  (#1854): said at the argument, it is no unknown of the drawing (`Walk::refuse_number`), the
+  body is walked with it failed, for what else is wrong there, and a document with one is walked
+  again knowing it (`Checks::unread`, `expand_faces`), so `s.w` read above the call is quiet too;
+  a curve over the instance is not made (`Walk::over_unread`), and a statement naming that
+  curve, or what a `when` left undecided by it would declare, is quiet.  A formal left out, or
+  given an unknown, is still an unknown, and a `fix` reading it E040 (`tests/refusals.rs`).
+  One written
   as a name alone waits until every name is known (`names_as_values`): naming what is drawn
   (`O := std.origin`), it says what that is, and that `:=` gives it no second name.  A
   dotted name read in a body is made absolute under `Scope::instance_prefix`.  `t == s` over an
