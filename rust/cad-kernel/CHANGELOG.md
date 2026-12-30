@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A face's area and a solid's volume no longer miss a sharp turn an edge makes on a pinched face
+  between two of the points it was traced through (up to 2e-3 of the face seen).
+- A generated cut whose sheet all but folds is no longer refused for a second patch that is not there.
+
 ## [0.45.1] - 2026-12-29
 
 **Speed.** 3DBenchy takes a fifth less time than on 0.45.0 (20.5 s for 25.2 on one machine, where

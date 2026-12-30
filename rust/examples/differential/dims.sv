@@ -12,9 +12,10 @@ first_gear := 3.3
 pinion_torque := engine_torque * first_gear
 
 // -- the final drive: 41/11, a 224 mm ring gear, the pinion 38 mm below the axle ------------------
+// The pinion has the longer addendum and the ring gear the shorter, two normal modules between them.
 drive := {pinion_teeth: 11, ring_teeth: 41, module: 4.72mm, offset: 38mm, spiral: 32deg,
   pressure: 20deg, pressure_shift: 5deg, cutter_radius: 95.25mm, face: 30mm, backlash: 0.15mm,
-  pinion_addendum: 1, ring_addendum: 1, clearance: 0.25, edge: 0.6mm}
+  pinion_addendum: 1.2, ring_addendum: 0.8, clearance: 0.25, edge: 0.6mm}
 ratio := drive.ring_teeth / drive.pinion_teeth
 axle_torque := pinion_torque * ratio
 
