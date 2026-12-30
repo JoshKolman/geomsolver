@@ -105,6 +105,7 @@ impl<'a> Walk<'a> {
             for (k, v) in self.imported_params(None) {
                 vals.or_insert(k, v);
             }
+            self.unworked_in(None).into_iter().for_each(|n| vals.fail(n));
             for (k, v) in self.called_numbers(None, |_| None) {
                 vals.or_insert(k, v);
             }
@@ -1143,6 +1144,7 @@ impl<'a> Walk<'a> {
         else {
             return ControlFlow::Continue(());
         };
+        let unread = self.unread_formals(comp, &key);
         // given no group where it takes one: said at the argument, and nothing of it made (#317)
         if self.is_void(inst, scope.prefix()) {
             return ControlFlow::Continue(());
@@ -1219,6 +1221,8 @@ impl<'a> Walk<'a> {
         let (constants, unknowns) = self.file_numbers(comp.module);
         let forbidden = Outside { around: scope.vals.clone(), file: self.file_vals.clone(), unknowns };
         let mut sub_vals = Vals::over_with(constants, sub_vals);
+        // and a number the call did not give, said at the call, is no unknown of the body (#1854)
+        unread.into_iter().for_each(|f| sub_vals.fail(f));
         let given = std::rc::Rc::new(sub_vals.clone());
         let sc = Scope {
             owner: key.clone(),
@@ -1383,7 +1387,13 @@ impl<'a> Walk<'a> {
                     self.body(&b.body, scope, &mut sub, path, depth + 1);
                 }
                 Ok(_) => {}
-                Err((code, m)) => self.once(code, b.head, m),
+                Err((code, m)) => {
+                    // what it may have drawn is not there to read, for a reason said already
+                    if super::values::is_unworked(&m) {
+                        self.undecided(&b.body, scope.prefix());
+                    }
+                    self.once(code, b.head, m)
+                }
             }
             return;
         }
@@ -1475,6 +1485,21 @@ impl<'a> Walk<'a> {
         let edges: Vec<(&Name, &[super::Link])> =
             links.iter().map(|(v, l)| (*v, l.as_slice())).collect();
         self.copies(b, st, scope, path, depth, n, &edges, items);
+    }
+
+    /// The names a `when` not decided would have declared beside it, where its condition reads what
+    /// did not work out: a statement naming one says nothing more (`check_aliases`, #1854).
+    fn undecided(&mut self, body: &[Stmt], prefix: &str) {
+        for st in body {
+            if let Some(n) = st.kind.bound_name() {
+                self.checks.unworked.insert(format!("{prefix}{}", n.text));
+            }
+            if let StmtKind::Block(b) = &st.kind {
+                if b.kind == BlockKind::When {
+                    self.undecided(&b.body, prefix);
+                }
+            }
+        }
     }
 
     /// **How many copies a block whose head measures the solved drawing makes** (#1056), a `when`
@@ -2064,6 +2089,7 @@ impl<'a> Walk<'a> {
             }
             // a number that did not work out, said where it is: the seed starts where one
             // unwritten does, and nothing more is said (#317)
+            Err(e) if super::values::is_unworked(&e) => Ok(None),
             Err(_) if expr::parse_in(&t, self.units)
                 .is_ok_and(|p| p.body.deps().iter().any(|n| vals.failed(n))) => Ok(None),
             // the numbers in force written in, so what the build reads is geometry and nothing

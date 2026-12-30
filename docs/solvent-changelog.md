@@ -4,6 +4,18 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.399] A list may have no items** (#1851). `repeat x in pins` over `pins := []` makes no copies,
+and `cycle` likewise, however the list is reached: named, a group's member, handed to a `group`
+formal, imported, or held by another list's item. It was E103, as no list; and a list whose first item held
+only an empty list ran over nothing, unsaid. An empty group `{}` is still no list.
+
+Three refusals are said better, with no change to what is refused. What a valued frame's block
+refuses (E080) is said of the statement as written, once: by its name, or by what it is where it has
+none, never by an internal key (#1853). An argument that is no number, `Spot(w: rows[0])`, is said
+once, at the call: what reads the formal, in the body or from outside, adds nothing (#1854). A
+condition written as a value, `hit := k == 3 or k == 4`, is said once, where it is written: a
+comparison is a condition and not a value, for a `when`, an `if(…)` or a `claim` (#1855).
+
 **[0.398] Swept shapes certified** (#1738). A claim between solids at the drawn pose is certified also
 where one is what a tool sweeps, turned about one axis, slid along one or screwed, or is cut by it. A
 sweep on any other motion, or of a tool that is not itself read, says so after `not certified:`. A

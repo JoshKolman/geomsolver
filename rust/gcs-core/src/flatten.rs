@@ -1221,6 +1221,15 @@ struct Checks {
     void: BTreeSet<String>,
     /// Those this walk finds.
     voided: BTreeSet<String>,
+    /// The numeric formals (`s.w`) an earlier walk found given what is no number, each said at its
+    /// argument (#1854, `expand_faces`): the call's body is walked, for what else is wrong in it,
+    /// and what reads the formal is quiet as what reads a definition that did not work out is.
+    unread: BTreeSet<String>,
+    /// Those this walk finds.
+    refused_numbers: BTreeSet<String>,
+    /// Those among them whose text is a number once an unknown of the drawing it reads is: what
+    /// a curve over an instance holding the call reads as its column (`Walk::over_unread`).
+    over_unknown: BTreeSet<String>,
     /// A `path` formal's alias key, where it was given and the formal's name: resolved with the
     /// rest (`resolve`) into `Expansion::kinds`.
     paths: Vec<(String, Span, String)>,
@@ -1519,26 +1528,38 @@ pub fn expand_faces(
     // reads nothing else, is not walked (#317): which arguments are none is known only once every
     // name is, so the walk that finds one is made again knowing it — and again where what is not
     // made leaves another call an argument that names nothing
-    let mut void = BTreeSet::new();
+    // — and a number argument that is none likewise (#1854), read above the call and from outside
+    // it by what the first walk had not yet found refused
+    let (mut void, mut unread) = (BTreeSet::new(), BTreeSet::new());
     loop {
         let mut w = Walk::new(prog, units, None);
         w.checks.void = void.clone();
+        w.checks.unread = unread.clone();
         let (expansion, found) = expand_root(w, prog, unlowered, named);
-        let known = void.len();
-        void.extend(found);
-        if void.len() == known {
+        let known = void.len() + unread.len();
+        void.extend(found.voided);
+        unread.extend(found.unread);
+        if void.len() + unread.len() == known {
             return expansion;
         }
     }
 }
 
-/// The walk `w` of a program's root, and the arguments it found to be no group (`Checks::voided`).
+/// The arguments a walk found refused, by the absolute name of the formal each was for.
+struct Found {
+    /// See `Checks::voided`.
+    voided: BTreeSet<String>,
+    /// See `Checks::refused_numbers`.
+    unread: BTreeSet<String>,
+}
+
+/// The walk `w` of a program's root, and the arguments it found refused.
 fn expand_root<'a>(
     mut w: Walk<'a>,
     prog: &'a Program,
     unlowered: &'a BTreeSet<String>,
     named: &Named,
-) -> (Expansion, BTreeSet<String>) {
+) -> (Expansion, Found) {
     w.sets.unlowered = unlowered;
     w.faces.given = named.faces.clone();
     w.faces.index = named.faces.iter().map(|(solid, listed)| {
@@ -1820,8 +1841,8 @@ impl<'a> Walk<'a> {
         self.finish_found().0
     }
 
-    /// `finish`, and the arguments found to be no group or set where one is taken.
-    fn finish_found(mut self) -> (Expansion, BTreeSet<String>) {
+    /// `finish`, and the arguments found to be no group, set or number where one is taken.
+    fn finish_found(mut self) -> (Expansion, Found) {
         self.expand_pending();
         self.expand_fits();
         self.expand_sheets();
@@ -1860,7 +1881,14 @@ impl<'a> Walk<'a> {
         }
         let unmade = self.unmade();
         let set_paths = self.set_paths();
-        let voided = std::mem::take(&mut self.checks.voided);
+        // quiet is never success: what kept a reader quiet was said (#824, #1854)
+        debug_assert!(self.sym.is_some() || self.checks.unworked.is_empty()
+            || self.diagnostics.iter().any(|d| d.severity() == crate::program::Severity::Error),
+            "nothing said of {:?}", self.checks.unworked);
+        let found = Found {
+            voided: std::mem::take(&mut self.checks.voided),
+            unread: std::mem::take(&mut self.checks.refused_numbers),
+        };
         (Expansion {
             private_names: self.private_names,
             flat,
@@ -1919,7 +1947,7 @@ impl<'a> Walk<'a> {
             unbuilt: self.faces.unbuilt,
             across: self.faces.across,
             overflowed: self.overflowed,
-        }, voided)
+        }, found)
     }
 }
 

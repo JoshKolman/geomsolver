@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.398 — December 2026**
+**Specification, Draft 0.399 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -3876,7 +3876,7 @@ repeat e in [box.near, box.far] { ... }
 
 A **list** is values in order, in brackets: each item a number, a vector (§6.4) or a group in braces (§8.1). It is a group whose members are its items by place — `holes.0`, `holes.1`, …, labels no source can write — so it is defined, named again, made a member of a group (`board := {holes: [...]}`), read from a module (`use board (holes)`), read by a definition's body among its file's constants and handed to a `group` formal as any group of numbers is (§8.1 [0.184]). Its items are worked out where it is defined, over the numbers in scope there, and read nothing of the drawing's unknowns.
 
-`repeat h in L`, where `L` names a list or is one written in place, makes one copy per item, in order, with `h` that copy's item: a number, read as `h`, or a group of numbers, read by member (`h.x`, `h.y`, `h.d`) and handed on whole (`Hole(h)`). The count is the list's. `as i` is optional, as before; `cycle h in L` closes, `next` and `prev` in scope. The copies are §12.1's (or §12.2's) in every other respect, §12.7 holds, and a copy is reached from outside by index (`hole[2]`). What a list says is the places a pattern is at: four mounting holes that stand on no grid are four items, never an index's arithmetic (`j * (b - a)`) that hides what the four are.
+`repeat h in L`, where `L` names a list or is one written in place, makes one copy per item, in order, with `h` that copy's item: a number, read as `h`, or a group of numbers, read by member (`h.x`, `h.y`, `h.d`) and handed on whole (`Hole(h)`). The count is the list's: one with no items, `[]`, makes no copies **[0.399]**. `as i` is optional, as before; `cycle h in L` closes, `next` and `prev` in scope. The copies are §12.1's (or §12.2's) in every other respect, §12.7 holds, and a copy is reached from outside by index (`hole[2]`). What a list says is the places a pattern is at: four mounting holes that stand on no grid are four items, never an index's arithmetic (`j * (b - a)`) that hides what the four are.
 
 An item of a list of values that is not a value is **E103** at the item, and so is a list named past what the name's members are (`repeat h in dims`, a group of labelled members, is iteration over what is not a chain, a face, a solid or a list, §12.8). A labelled item and a `hint` are syntax errors. A body declaration named as the item is **E001**, and an item's name already in scope is **E002**, as an index's is. A `ring` is counted and turned (§12.3), and runs over no list. *Through 0.192 `[` began nothing a value could be, and a pattern off a grid was written as copies of its statements or as a count's arithmetic.*
 
