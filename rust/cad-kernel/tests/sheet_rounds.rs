@@ -8,8 +8,8 @@
 //! section, sharing nothing with the kernel but the patch's heights.
 use crate::common::rounds::{add,cross,dot,gauss_legendre,norm,scale,sub,unit};
 use cad_kernel::boolean::{combined,Op};
-use cad_kernel::build::lofted;
-use cad_kernel::fillet::roll;
+use cad_kernel::build::{kept,lofted,prism,revolve,Profile,ProfileEdge};
+use cad_kernel::fillet::{flat_along,roll};
 use cad_kernel::geom::{tolerance,Curve,Frame,Surface,V};
 use cad_kernel::nurbs::{BSpline,Net};
 use cad_kernel::props::volume;
@@ -94,10 +94,18 @@ fn a_sheets_offset_stands_its_distance_off_along_its_normal() {
         let uv = offset.inverse(p);
         assert!((uv[0]-u).abs() <= 1e-9 && (uv[1]-v).abs() <= 1e-9,"({u}, {v}): its foot read at {uv:?}");
     }
-    // no other kind without a closed form is read yet
+    // a surface of revolution is read too: its offset is itself one, its generatrix the
+    // profile's parallel in the meridian plane, standing its distance off along the normal
     let turned = Surface::Revolution(Frame::new([0.;3],[0.,0.,1.],[1.,0.,0.]),
         Arc::new(Curve::BSpline(Arc::new(BSpline::new(2,clamped(2),vec![[1.,0.,0.],[2.,0.,1.],[1.,0.,2.]]).unwrap()))));
-    assert!(!turned.has_parallel() && turned.parallel(0.1,1e-9).is_none());
+    assert!(turned.has_parallel());
+    let moved = turned.parallel(0.1,1e-9).and_then(|o| o.surface()).unwrap();
+    assert_eq!(moved.kind(),"revolution");
+    for uv in [[0.,0.5],[1.,0.5],[2.,0.25],[4.,0.75]] {
+        let n = turned.normal(uv).unwrap();
+        let want = add(turned.point(uv),scale(n,0.1));
+        assert!(norm(sub(moved.point(uv),want)) <= 1e-9,"{uv:?}: the turned offset off the normal");
+    }
 }
 
 /// **A sheet carried on by its own polynomials is the same sheet**: `Net::extended`'s points past
@@ -461,4 +469,154 @@ fn a_flat_along_a_sheet_is_fitted_between_the_lines_its_curvature_jumps_along() 
     assert!(nu <= 250 && nv <= 20,"{nu} by {nv} poles along four spans");
     let out = combined(&block,&piece,Op::Cut,0.).unwrap();
     out.check(1e-6).unwrap();
+}
+
+/// The poles of a cubic profile 10 tall that swells and necks, off the axis `z`.
+const VASE: [[f64;3];4] = [[4.,0.,0.],[6.,0.,3.],[3.,0.,7.],[4.,0.,10.]];
+
+/// The solid of the profile `edges` in the half-plane `y = 0`, `x ≥ 0`, turned `by` about `z`.
+fn turned(edges: Vec<ProfileEdge>,by: f64) -> Brep {
+    revolve(&Profile {names:vec![],origin:[0.;3],normal:[0.,-1.,0.],loops:vec![edges]},[0.;3],[0.,0.,1.],by).unwrap()
+}
+
+/// The straight edges of a profile through the points `[x, z]`.
+fn straight(through: &[[f64;2]]) -> Vec<ProfileEdge> {
+    through.windows(2).map(|w| ProfileEdge::Line {a:[w[0][0],0.,w[0][1]],b:[w[1][0],0.,w[1][1]]}).collect()
+}
+
+/// The solid between the spline `c`, a profile rising in the half-plane `y = 0`, and the axis,
+/// turned `by`.
+fn turned_under(c: &BSpline,by: f64) -> Brep {
+    let [lo,hi] = c.domain();
+    let (a,z) = (c.point(lo),c.point(hi));
+    let mut edges = vec![ProfileEdge::Spline(Arc::new(c.clone()))];
+    edges.extend(straight(&[[z[0],z[2]],[0.,z[2]],[0.,a[2]],[a[0],a[2]]]));
+    turned(edges,by)
+}
+
+/// `b` with `piece` taken off it or put on, sound, by `piece`'s volume.
+fn worked(b: &Brep,piece: &Brep,op: Op) {
+    let out = combined(b,piece,op,0.).unwrap();
+    out.check(1e-6).unwrap();
+    let by = if op == Op::Cut { -volume(piece) } else { volume(piece) };
+    assert!((volume(&out)-volume(b)-by).abs() <= 1e-6,"{} from {} by {by}",volume(&out),volume(b));
+}
+
+/// **A ball wider than a turned bore is refused**: the floor of a bore of radius 2 at its foot, its
+/// wall a spline turned, rounded by a ball of radius 1.5, and refused one of 3, which touches the wall
+/// from past the axis alone. Rolled there, its piece's volume was less than nothing.
+#[test]
+fn a_ball_wider_than_a_turned_bore_is_refused() {
+    let wall = BSpline::new(3,clamped(3),vec![[3.,0.,10.],[2.5,0.,6.],[2.2,0.,4.],[2.,0.,2.]]).unwrap();
+    let mut edges = straight(&[[2.,2.],[0.,2.],[0.,0.],[10.,0.],[10.,10.],[3.,10.]]);
+    edges.push(ProfileEdge::Spline(Arc::new(wall)));
+    let cup = turned(edges,std::f64::consts::TAU);
+    let tol = tolerance(cup.size());
+    let floor = roll(&cup,[2.,0.,2.],1.5,tol).unwrap();
+    assert!(floor.concave && volume(&floor.piece) > 0.);
+    worked(&cup,&floor.piece,Op::Union);
+    let why = roll(&cup,[2.,0.,2.],3.,tol).unwrap_err().to_string();
+    assert!(why.contains("is larger than"),"{why}");
+}
+
+/// **A flat along a turned spline is fitted between its profile's knots**: a body turned from two
+/// cubics met with their slopes alone alike, cut by a plane along its axis and chamfered along the cut.
+/// Every point of the flat whose foot is on the turned face stands at distances from the two that sum
+/// to the leg, and the net has a few hundred poles, where one fitted across the knot had thousands.
+#[test]
+fn a_flat_along_a_turned_spline_is_fitted_between_its_profiles_knots() {
+    const LEG: f64 = 0.4;
+    let poles = [[4.,0.],[5.2,1.5],[5.2,3.5],[4.6,5.],[3.4,8.],[4.,10.]].map(|[x,z]| [x,0.,z]);
+    let c = BSpline::new(3,vec![0.,0.,0.,0.,0.5,0.5,1.,1.,1.,1.],poles.to_vec()).unwrap();
+    let body = kept(&turned_under(&c,std::f64::consts::TAU),[2.5,0.,0.],[-1.,0.,0.],0.).unwrap();
+    let tol = tolerance(body.size());
+    let r = c.point(0.4);
+    let piece = flat_along(&body,[2.5,(r[0]*r[0]-6.25).sqrt(),r[2]],[LEG;2],None,tol).unwrap();
+    let nets: Vec<&Net> = piece.faces().iter().filter_map(|f| match &f.surface { Surface::BSpline(_,n) => Some(&**n),_ => None }).collect();
+    let [flat] = nets[..] else { panic!("one fitted face, not {}",nets.len()) };
+    assert!(flat.poles.len() <= 400,"{} poles along two spans",flat.poles.len());
+    let wall = body.faces().iter().map(|f| &f.surface).find(|s| s.kind() == "revolution").unwrap();
+    let ([u0,u1],[v0,v1]) = (flat.domain()[0],flat.domain()[1]);
+    let mut read = 0;
+    for i in 0..=64 {
+        for j in 0..=6 {
+            let p = flat.point(u0+(u1-u0)*i as f64/64.,v0+(v1-v0)*j as f64/6.);
+            let foot = wall.inverse(p);
+            if !(foot[1] > 1e-6 && foot[1] < 1.-1e-6) { continue }
+            read += 1;
+            let sum = norm(sub(wall.point(foot),p))+(2.5-p[0]).abs();
+            assert!((sum-LEG).abs() <= 10.*tol,"at {p:?} the distances sum to {sum}, not {LEG}");
+        }
+    }
+    assert!(read > 300,"{read} points of the flat read");
+    worked(&body,&piece,Op::Cut);
+}
+
+/// **A turned spline's profile is run on whatever weights it is written with**: the edge up a sector of a
+/// turned cubic, its top cut off aslant so the ball rolls on past the profile's end, rounded to one
+/// volume where the profile is polynomial and where it is that cubic written with weights rising
+/// `1.3` fold, its parameter another.
+#[test]
+fn a_rational_turned_profile_is_run_on_as_its_polynomial_is() {
+    let poles = VASE.to_vec();
+    let weights = (0..4).map(|i| 1.3f64.powi(i)).collect();
+    let rounded = |c: BSpline| {
+        let sector = kept(&turned_under(&c,2.),[4.,0.,9.9],[0.,0.5f64.sin(),-0.5f64.cos()],0.).unwrap();
+        let x = roll(&sector,c.point(0.5),0.3,tolerance(sector.size())).unwrap();
+        worked(&sector,&x.piece,Op::Cut);
+        volume(&x.piece)
+    };
+    let (plain,rational) = (rounded(BSpline::of(3,clamped(3),poles.clone(),None,false)),rounded(BSpline::of(3,clamped(3),poles,Some(weights),false)));
+    assert!((plain-rational).abs() <= 1e-7,"{plain} against {rational}");
+}
+
+/// **A turned profile run on stops short of the axis**: the edge up a sector of a turned cubic whose
+/// foot runs in toward the axis, its top cut off aslant, chamfered by legs that carry the flat past the
+/// foot as far as the profile's own polynomials take to reach the axis, and by shorter ones.
+#[test]
+fn a_flat_past_a_turned_profiles_foot_keeps_clear_of_the_axis() {
+    let c = BSpline::new(3,clamped(3),VASE.to_vec()).unwrap();
+    let sector = kept(&turned_under(&c,2.),[4.,0.,9.9],[0.,0.5f64.sin(),-0.5f64.cos()],0.).unwrap();
+    for leg in [0.3,0.8] {
+        worked(&sector,&flat_along(&sector,c.point(0.5),[leg;2],None,tolerance(sector.size())).unwrap(),Op::Cut);
+    }
+}
+
+/// **A smooth crease cut off at both its ends on one turned face is rolled its whole length**: a turned
+/// cubic cut to a plane going on tangent into a cylinder, the ball crossing their seam and rolled on past
+/// both caps over the one turned face, its strip there run on past both ends of the profile.
+#[test]
+fn a_smooth_crease_on_one_turned_face_is_rolled_past_both_its_ends() {
+    let c = BSpline::new(3,clamped(3),VASE.to_vec()).unwrap();
+    // the plane `x = 2.5` up to `z = 5`, then an arc of radius 12 bending in from it
+    const R: f64 = 12.;
+    let (sin,cos) = 0.6f64.sin_cos();
+    let end = [2.5-R+R*cos,5.+R*sin];
+    let mut edges = straight(&[[-9.,-1.],[2.5,-1.],[2.5,5.]]);
+    edges.push(ProfileEdge::Arc {frame:Frame::new([2.5-R,0.,5.],[0.,-1.,0.],[1.,0.,0.]),r:R,span:Some([0.,0.6])});
+    edges.extend(straight(&[end,[-9.,end[1]],[-9.,-1.]]));
+    let side = prism(&Profile {names:vec![],origin:[0.;3],normal:[0.,-1.,0.],loops:vec![edges]},-10.,10.).unwrap();
+    let body = combined(&turned_under(&c,std::f64::consts::TAU),&side,Op::Common,0.).unwrap();
+    let p = c.point(0.45);
+    for r in [0.2,0.5] {
+        let x = roll(&body,[2.5,(p[0]*p[0]-6.25).sqrt(),p[2]],r,tolerance(body.size())).unwrap();
+        assert_eq!(x.chain.len(),2,"the crease either side of the seam");
+        worked(&body,&x.piece,Op::Cut);
+    }
+}
+
+/// **A strip between two sides of the line a ring's section is joined to itself along is seamed the
+/// short way**: a ring turned from a closed spline joined at its outer equator, and a torus, each kept
+/// below a plane a little over it, their outer rims rounded and chamfered across that line.
+#[test]
+fn a_rim_beside_the_line_a_rings_section_closes_on_is_rounded_across_it() {
+    let section = [[10.,0.],[10.,1.2],[8.,1.5],[6.,1.2],[6.,0.],[6.,-1.2],[8.,-1.5],[10.,-1.2],[10.,0.]].map(|[x,z]| [x,0.,z]);
+    let closed = BSpline::new(3,vec![0.,0.,0.,0.,1.,2.,3.,4.,5.,6.,6.,6.,6.],section.to_vec()).unwrap();
+    let circle = ProfileEdge::Arc {frame:Frame::new([8.,0.,0.],[0.,-1.,0.],[1.,0.,0.]),r:2.,span:None};
+    for edge in [ProfileEdge::Spline(Arc::new(closed)),circle] {
+        let ring = kept(&turned(vec![edge],std::f64::consts::TAU),[0.,0.,0.05],[0.,0.,-1.],0.).unwrap();
+        let tol = tolerance(ring.size());
+        worked(&ring,&roll(&ring,[10.,0.,0.05],0.2,tol).unwrap().piece,Op::Cut);
+        worked(&ring,&flat_along(&ring,[10.,0.,0.05],[0.2;2],None,tol).unwrap(),Op::Cut);
+    }
 }
