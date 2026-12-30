@@ -284,7 +284,7 @@ fn ends_of<'b>(m: &'b Meeting<'b>,ball: &Ball<'b>,crease: &Crease,chain: &[usize
 /// face cuts off at both ends, or over the middle of an edge of one that closes: rolled on the crease's own there, it rolls on a surface run on past the
 /// face, and takes what no ball does.
 pub(super) fn parted(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> bool {
-    let ball = Ball {b,names:&m.names,concave:m.concave,r,tol};
+    let ball = Ball::new(b,&m.names,m.concave,r,tol);
     let chain: Vec<usize> = crease.links.iter().map(|l| l.edge).collect();
     if crease.closed {
         let sides = Sides {b,by:&m.by,ending:BTreeSet::new()};
@@ -301,7 +301,7 @@ pub(super) fn parted(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> bo
 /// so no section there joins the run to the next (`carried`). A piece of a surface of theirs (a
 /// plate's top a union left in two) is no other face to the ball.
 pub(super) fn beyond(b: &Brep,m: &Meeting,on: [usize;2],v: u32,c: V,r: f64,tol: f64) -> bool {
-    let ball = Ball {b,names:&m.names,concave:m.concave,r,tol};
+    let ball = Ball::new(b,&m.names,m.concave,r,tol);
     let sides = Sides {b,by:&m.by,ending:BTreeSet::new()};
     let there = others_at(b,&m.by,&[],v);
     settled(&ball,&sides,on,c).is_ok_and(|(faces,_)| faces.iter()
@@ -311,7 +311,7 @@ pub(super) fn beyond(b: &Brep,m: &Meeting,on: [usize;2],v: u32,c: V,r: f64,tol: 
 /// Whether the ball rolled round `crease`, one closing on itself, stands on another face than the
 /// crease's own anywhere, read every 256th of each of its edges.
 pub(super) fn leaves(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> bool {
-    let ball = Ball {b,names:&m.names,concave:m.concave,r,tol};
+    let ball = Ball::new(b,&m.names,m.concave,r,tol);
     let sides = Sides {b,by:&m.by,ending:BTreeSet::new()};
     crease.links.iter().any(|l| (0..256).any(|i| over_link(&ball,&sides,l,i as f64/256.).is_ok_and(|(on,..)| on != l.faces)))
 }
@@ -327,7 +327,7 @@ const STOOD: usize = 64;
 /// which traces the meeting of the faces' offsets and fits it. False where it is not told.
 pub(in crate::fillet) fn elsewhere(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> bool {
     if !crease.closed { return false }
-    let ball = Ball {b,names:&m.names,concave:m.concave,r,tol};
+    let ball = Ball::new(b,&m.names,m.concave,r,tol);
     let sides = Sides {b,by:&m.by,ending:BTreeSet::new()};
     let Ok((on,..)) = over_middle(&ball,&sides,&crease.links[0]) else { return false };
     (0..2).any(|k| {
@@ -379,7 +379,7 @@ pub(super) fn roll(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> Resu
         }
     }
     let crease = &crease;
-    let ball = Ball {b,names,concave,r,tol};
+    let ball = Ball::new(b,names,concave,r,tol);
     let chain: Vec<usize> = crease.links.iter().map(|l| l.edge).collect();
     let size = b.size();
     let (trims,ends,sides) = if closed { (Vec::new(),Vec::new(),Sides {b,by:&m.by,ending:BTreeSet::new()}) } else {

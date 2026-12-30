@@ -291,9 +291,13 @@ fn guide_of(curve: &Curve,t: [f64;2]) -> Result<Option<BSpline>,KernelError> {
 type Met = (Surface,Surface,super::super::geom::Traced,Curve,f64,f64);
 
 /// The ball of radius `r` rolling on the faces of `b`, inside the corner (`concave`) or outside.
-struct Ball<'b> { b: &'b Brep,names: &'b str,concave: bool,r: f64,tol: f64 }
+struct Ball<'b> { b: &'b Brep,names: &'b str,concave: bool,r: f64,tol: f64,
+    /// The turned faces' offsets once read (`offset`): a profile's run on and its parallel are made anew.
+    turned: std::cell::RefCell<std::collections::BTreeMap<usize,Surface>> }
 
-impl Ball<'_> {
+impl<'b> Ball<'b> {
+    fn new(b: &'b Brep,names: &'b str,concave: bool,r: f64,tol: f64) -> Ball<'b> { Ball {b,names,concave,r,tol,turned:Default::default()} }
+
     /// Which way face `f`'s surface is offset toward the ball.
     fn side(&self,f: usize) -> f64 {
         let out = if self.b.faces()[f].reversed { -1. } else { 1. };
@@ -303,6 +307,7 @@ impl Ball<'_> {
     /// Face `f`'s offset toward the ball by its radius.
     fn offset(&self,f: usize) -> Result<Surface,KernelError> {
         let (b,names,r) = (self.b,self.names,self.r);
+        if let Some(s) = self.turned.borrow().get(&f) { return Ok(s.clone()) }
         if !b.faces()[f].surface.has_parallel() {
             return Err(KernelError::failed(format!("`{}` ({}) has no offset read yet, so no ball rolls on it",b.faces()[f].name,b.faces()[f].surface.kind())))
         }
@@ -317,7 +322,10 @@ impl Ball<'_> {
             _ => super::turned_on(own),
         };
         match read.as_ref().unwrap_or(own).parallel(self.side(f)*r,self.tol) {
-            Some(Offset::Surface(s)) => Ok(s),
+            Some(Offset::Surface(s)) => {
+                if matches!(own,Surface::Revolution(..)) { self.turned.borrow_mut().insert(f,s.clone()); }
+                Ok(s)
+            }
             _ => Err(KernelError::failed(format!("the ball of {names} of radius {r} closes `{}`'s offset onto a curve or a point: a ball \
                 standing still is not rolled on across a seam",b.faces()[f].name))),
         }
@@ -325,8 +333,7 @@ impl Ball<'_> {
 
     /// Whether `faces` hold the ball about `c` on their offsets (`within_reach`).
     fn holds(&self,faces: [usize;2],c: V) -> Result<(),KernelError> {
-        let wide = |&f: &usize| super::within_reach(&self.b.faces()[f].surface,c,self.r,self.tol);
-        faces.iter().find(|f| wide(f)).map_or(Ok(()),|&f| Err(super::too_wide(self.b,self.names,f,self.r)))
+        super::held_by(self.b,self.names,faces.map(|f| (f,&self.b.faces()[f].surface)),c,self.r,self.tol)
     }
 
     /// The way from the ball's centre `c`, on face `f`'s offset `o`, to its contact with the face.
@@ -631,7 +638,7 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
     // (what is a side's at an end and beside the crease: its faces, and its pieces of one surface)
     let sides_all: [Vec<usize>;2] = [0,1].map(|k| side_faces[k].iter().chain(&alike[k]).copied().collect());
     // a face's offset toward the ball, and the way from the ball's centre to its contact with it
-    let ball = Ball {b,names,concave,r,tol};
+    let ball = Ball::new(b,names,concave,r,tol);
     let offset = |f: usize| ball.offset(f);
     let toward = |o: &Surface,f: usize,c: V| ball.toward(o,f,c);
     let chain: Vec<usize> = links.iter().map(|l| l.edge).collect();
@@ -1305,10 +1312,7 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
             // of a crease's ends on its one face)
             let carried = carried_on.get(&(k,i)).cloned();
             let own = &b.faces()[f].surface;
-            let surface = match own {
-                Surface::BSpline(..) | Surface::Revolution(..) => super::run_on_past(own,&pts,false),
-                _ => None,
-            }.or(carried).unwrap_or_else(|| reframed(own,&pts));
+            let surface = super::run_on_past(own,&pts,false).or(carried).unwrap_or_else(|| reframed(own,&pts));
             let reversed = b.faces()[f].reversed != concave;
             let l = closed_loop(out.as_brep(),&es,&surface)?;
             out.face(Face {surface,reversed,loops:vec![turned(l.coedges,(l.area > 0.) == reversed)],

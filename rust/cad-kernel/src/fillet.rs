@@ -99,13 +99,14 @@ fn meeting<'b>(b: &'b Brep,at: V,tol: f64) -> Result<Meeting<'b>,KernelError> {
     let names = || format!("`{}` with `{}`",face_a.name,face_b.name);
     // a ball's centre stands off each face along its normal: a sheet's offset is read by its signed
     // distance (`Surface::parallel`), a spline or an ellipse swept along a line as the sheet it is,
-    // a drafted curve's side as the draft it is, and a surface with no offset read (any other
-    // curve swept, any other blend, a family's wall, an image) is not rounded yet
+    // either turned as the surface its parallel turns, a drafted curve's side as the draft it is,
+    // and a surface with no offset read (any other curve swept or turned, any other blend, a
+    // family's wall, an image) is not rounded yet
     for f in [face_a,face_b] {
         if !f.surface.has_parallel() {
             return Err(KernelError::failed(format!("`{}` ({}) has no offset read yet, so no ball rolls on it: planes, cylinders, cones, \
-                spheres, tori, B-spline sheets, a spline or an ellipse swept along a line and a drafted curve's side are rounded",f.name,
-                f.surface.kind())));
+                spheres, tori, B-spline sheets, a spline or an ellipse swept along a line or turned and a drafted curve's side are \
+                rounded",f.name,f.surface.kind())));
         }
     }
     // each side: every face on its surface, the same way out (a face split at its seam is one
@@ -1187,7 +1188,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // its domain, its continuation's (`Surface::Offset`), as the ball's centre runs on it
     let toward = |k: usize,c: V| scale(unit([oa,ob][k].gradient(c)),-sides[k]);
     let seed = onto.project(guess);
-    if let Some(k) = (0..2).find(|&k| within_reach(&surfaces[k],seed,r,tol)) { return Err(too_wide(b,&names(),sides_faces[k][0],r)) }
+    held_by(b,&names(),[0,1].map(|k| (sides_faces[k][0],&surfaces[k])),seed,r,tol)?;
     // **where a run ends, what cuts it off there** (`end_at`), and the ball's centre over the
     // vertex, `r` from each face
     let mut trims: Vec<(Trim,Vec<usize>,V)> = Vec::new();
@@ -1550,12 +1551,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
 /// an edge of the sheet's own domain**, `own` the face's sheet and `on` the sheet run on: each
 /// change of whether its foot on `on` lies in `own`'s domain, bisected to rounding.
 fn edge_crossings(own: &Surface,on: &Surface,contact: &dyn Fn(f64) -> V) -> Vec<f64> {
-    let [[u0,u1],[v0,v1]] = match (own,profile_spline(own)) {
-        (Surface::BSpline(_,n),_) => n.domain(),
-        // (a turned profile's ends, its turn round all of it)
-        (_,Some(b)) => [[f64::NEG_INFINITY,f64::INFINITY],b.domain()],
-        _ => return Vec::new(),
-    };
+    let Some([[u0,u1],[v0,v1]]) = sheet_domain(own) else { return Vec::new() };
     let within = |u: f64| { let [a,b] = on.inverse(contact(u)); a >= u0 && a <= u1 && b >= v0 && b <= v1 };
     let steps = 256;
     let mut out = Vec::new();
@@ -1567,6 +1563,13 @@ fn edge_crossings(own: &Surface,on: &Surface,contact: &dyn Fn(f64) -> V) -> Vec<
         out.push(0.5*(a+z));
     }
     out
+}
+
+/// The domain of a B-spline sheet, or of a turned spline (`profile_spline`), its turn round all of it:
+/// the surfaces a ball or a flat runs on past the edges of (`run_on_past`).
+fn sheet_domain(s: &Surface) -> Option<[[f64;2];2]> {
+    if !matches!(s,Surface::BSpline(..)) && profile_spline(s).is_none() { return None }
+    super::geom::domain(s)
 }
 
 /// The lines along which a surface's `order`th derivative may jump, by the parameter `k` constant
@@ -1620,19 +1623,36 @@ const AT_EDGE: f64 = 1e-9;
 /// holds its foot at the edge too, and `p` over it). Never past where a sheet closes on itself, or on
 /// any other surface.
 fn past_edge(s: &Surface,p: V) -> bool {
-    let domain = match (s,profile_spline(s)) {
-        (Surface::BSpline(_,n),_) => n.domain(),
-        (_,Some(b)) if !b.periodic => [[0.,TAU],b.domain()],
-        _ => return false,
-    };
+    let Some(domain) = sheet_domain(s) else { return false };
     let uv = s.inverse(p);
     let (x,su,sv) = s.d1(uv);
     let off = sub(p,x);
-    (0..2).filter(|&k| k == 1 || periods_of(s)[0].is_none()).any(|k| {
+    (0..2).filter(|&k| periods_of(s)[k].is_none()).any(|k| {
         let [lo,hi] = domain[k];
         let out = if uv[k] <= lo+AT_EDGE*(hi-lo) { -1. } else if uv[k] >= hi-AT_EDGE*(hi-lo) { 1. } else { return false };
         out*dot(off,unit([su,sv][k])) > 1e-6*norm(off)
     })
+}
+
+/// How far past each end of `[lo, hi]`, its parameter `k`'s, the points of `pts` reach a sheet: those
+/// whose feet on it are held there, each by its distance at the sheet's `rate` across the end (of the
+/// foot and which end).
+fn reached_past(s: &Surface,pts: &[V],k: usize,[lo,hi]: [f64;2],rate: &dyn Fn(Uv,usize) -> f64) -> [f64;2] {
+    let mut by = [0.;2];
+    for &p in pts {
+        let uv = s.inverse(p);
+        let edge = if uv[k] <= lo+AT_EDGE*(hi-lo) { 0 } else if uv[k] >= hi-AT_EDGE*(hi-lo) { 1 } else { continue };
+        let rate = rate(uv,edge);
+        if rate > 0. { by[edge] = f64::max(by[edge],distance(p,s.d1(uv).0)/rate); }
+    }
+    by
+}
+
+/// How far a sheet past an end of `[lo, hi]` by `by` is carried on by its own polynomials first: its
+/// last span there, where the run on is `smooth` (`run_on_past`).
+fn bent_on(knots: &[f64],[lo,hi]: [f64;2],high: bool,by: f64,smooth: bool) -> f64 {
+    let span = if high { knots.iter().rev().map(|t| hi-t).find(|&x| x > 0.) } else { knots.iter().map(|t| t-lo).find(|&x| x > 0.) };
+    if smooth { span.map_or(0.,|x| x.min(by)) } else { 0. }
 }
 
 /// **A sheet run on along its tangents as far as the points `pts` reach past its edges**
@@ -1644,26 +1664,22 @@ fn past_edge(s: &Surface,p: V) -> bool {
 /// they turn away, and along its tangents from there: its curvature jumps along no line at the old
 /// edge, as a flat's fit wants (`flat_on_sheet`).
 pub(super) fn run_on_past(s: &Surface,pts: &[V],smooth: bool) -> Option<Surface> {
-    if let Surface::Revolution(f,c) = s { return turned_on_past(s,f,c,pts,smooth) }
+    if let Some(b) = profile_spline(s) {
+        // (past its end the profile runs at its spline's rate, a parallel's too)
+        let ends = b.domain();
+        return turned_on_past(s,reached_past(s,pts,1,ends,&|_,edge| norm(b.d1(ends[edge]).1)),smooth)
+    }
     let Surface::BSpline(f,n) = s else { return None };
     let mut net: Option<Net> = None;
     // (a sheet closing on itself has no edge where it does)
     for k in usize::from(periods_of(s)[0].is_some())..2 {
         let [lo,hi] = n.domain()[k];
-        let (mut by,margin) = ([0.;2],0.05*(hi-lo));
-        for &p in pts {
-            let uv = s.inverse(p);
-            let edge = if uv[k] <= lo+AT_EDGE*(hi-lo) { 0 } else if uv[k] >= hi-AT_EDGE*(hi-lo) { 1 } else { continue };
-            let (x,su,sv) = n.d1(uv[0],uv[1]);
-            let rate = norm(if k == 0 { su } else { sv });
-            if rate > 0. { by[edge] = f64::max(by[edge],distance(p,x)/rate); }
-        }
+        let margin = 0.05*(hi-lo);
+        let by = reached_past(s,pts,k,[lo,hi],&|uv,_| { let (_,su,sv) = n.d1(uv[0],uv[1]); norm([su,sv][k]) });
         for (high,by) in [(false,by[0]),(true,by[1])] {
             if by <= 0. { continue }
             let (now,by) = (net.as_ref().unwrap_or(n),by+margin);
-            let knots = if k == 0 { &n.uknots } else { &n.vknots };
-            let span = if high { knots.iter().rev().map(|t| hi-t).find(|&x| x > 0.) } else { knots.iter().map(|t| t-lo).find(|&x| x > 0.) };
-            let first = if smooth { span.map_or(0.,|x| x.min(by)) } else { 0. };
+            let first = bent_on([&n.uknots,&n.vknots][k],[lo,hi],high,by,smooth);
             let carried = if first > 0. { now.lengthened(k,high,first) } else { None };
             net = Some(match carried {
                 Some(net) if first < by => net.run_past(k,high,by-first)?,
@@ -1686,66 +1702,56 @@ fn profile_spline(s: &Surface) -> Option<&BSpline> {
     }
 }
 
-/// **A turned profile run on past its ends** (`run_on_past`, a surface of revolution's): its spline
-/// (`profile_spline`) as a sheet's line of poles is, a rational one too, and a parallel's profile the
-/// parallel of its spline run on. It stops at the axis, past which the profile is no longer in its
-/// half-plane. None for a profile read round, which has no ends.
-fn turned_on_past(s: &Surface,f: &Frame,c: &Curve,pts: &[V],smooth: bool) -> Option<Surface> {
+/// **A turned profile run on past its ends** by `by`, in its parameter, past each (`run_on_past`, a
+/// surface of revolution's), and a twentieth of its domain more: its spline (`profile_spline`) as a
+/// sheet's line of poles is, a rational one too, and a parallel's profile the parallel of its spline
+/// run on. It stops at the axis, past which the profile is no longer in its half-plane. None for a
+/// profile read round, which has no ends, and where it is run on past neither.
+fn turned_on_past(s: &Surface,by: [f64;2],smooth: bool) -> Option<Surface> {
+    let Surface::Revolution(f,c) = s else { return None };
     let b = profile_spline(s).filter(|b| !b.periodic)?;
-    let [lo,hi] = b.domain();
-    let (mut by,margin) = ([0.;2],0.05*(hi-lo));
-    for &p in pts {
-        let uv = s.inverse(p);
-        let edge = if uv[1] <= lo+AT_EDGE*(hi-lo) { 0 } else if uv[1] >= hi-AT_EDGE*(hi-lo) { 1 } else { continue };
-        // (past its end the profile runs at its spline's rate, a parallel's too)
-        let rate = norm(b.d1([lo,hi][edge]).1);
-        if rate > 0. { by[edge] = f64::max(by[edge],distance(p,s.point(uv))/rate); }
-    }
+    let parallel = c.defined::<PlaneParallel>();
+    let margin = { let [lo,hi] = b.domain(); 0.05*(hi-lo) };
     // the profile's spline as a sheet of two rows, run on along its second parameter
-    let rows = |b: &BSpline| Net::of(1,b.degree,vec![0.,0.,1.,1.],b.knots.clone(),vec![b.poles.clone();2],b.weights.as_ref().map(|w| vec![w.clone();2]));
-    let made = |b: &BSpline| -> Option<Curve> {
-        match c.defined::<PlaneParallel>() {
-            Some(p) => PlaneParallel::new(Curve::BSpline(Arc::new(b.clone())),p.w,p.d,Some(b.domain())).map(PlaneParallel::curve),
-            None => Some(Curve::BSpline(Arc::new(b.clone()))),
-        }
-    };
-    let mut on: Option<BSpline> = None;
+    let mut net = Net::of(1,b.degree,vec![0.,0.,1.,1.],b.knots.clone(),vec![b.poles.clone();2],
+        b.weights.as_ref().map(|w| vec![w.clone();2]));
+    let spline = |n: &Net| Curve::BSpline(Arc::new(n.row(0)));
     for (high,by) in [(false,by[0]),(true,by[1])] {
         if by <= 0. { continue }
-        let (now,by) = (on.clone().unwrap_or_else(|| b.clone()),by+margin);
-        let ([a,z],net) = (now.domain(),rows(&now));
-        // carried on by `x`: whether what is new of the profile keeps to its side of the axis
-        let clear = |b: &BSpline| made(b).is_some_and(|c| { let [n0,n1] = b.domain();
-            let new = if high { [z,n1] } else { [n0,a] };
-            (0..=16).all(|i| dot(sub(c.point(new[0]+(new[1]-new[0])*i as f64/16.),f.o),f.x) >= 0.) });
-        let span = if high { now.knots.iter().rev().map(|t| z-t).find(|&x| x > 0.) } else { now.knots.iter().map(|t| t-a).find(|&x| x > 0.) };
+        let ([a,z],by) = (net.domain()[1],by+margin);
+        // whether what is new of the profile on `n` keeps to its side of the axis
+        let clear = |n: &Net| {
+            let [n0,n1] = n.domain()[1];
+            let (from,to) = if high { (z,n1) } else { (n0,a) };
+            let c = match parallel { Some(p) => PlaneParallel::read(spline(n),p.w,p.d,[n0,n1]).curve(),None => spline(n) };
+            (0..=16).all(|i| dot(sub(c.point(from+(to-from)*i as f64/16.),f.o),f.x) >= 0.)
+        };
         // (its polynomials bend on, toward the axis it may be: half as far until they keep clear of it)
-        let first = if smooth { span.map_or(0.,|x| x.min(by)) } else { 0. };
-        let carried = (0..8).map(|i| first*0.5f64.powi(i)).filter(|&x| x > 0.)
-            .find_map(|x| net.lengthened(1,high,x).filter(|n| clear(&n.row(0))).map(|n| (n,by-x)));
-        let (net,left) = carried.unwrap_or((net,by));
-        let straight = |x: f64| if x > 0. { net.run_past(1,high,x).map(|n| n.row(0)) } else { Some(net.row(0)) };
+        let first = bent_on(&net.vknots,[a,z],high,by,smooth);
+        let (bent,left) = (0..8).map(|i| first*0.5f64.powi(i)).filter(|&x| x > 0.)
+            .find_map(|x| net.lengthened(1,high,x).filter(|n| clear(n)).map(|n| (n,by-x))).unwrap_or_else(|| (net.clone(),by));
+        let straight = |x: f64| if x > 0. { bent.run_past(1,high,x) } else { Some(bent.clone()) };
         let mut longest = straight(left)?;
         if !clear(&longest) {
             // (as far as the axis)
-            let (mut short,mut long) = (0.,left);
-            for _ in 0..48 { let m = 0.5*(short+long); if straight(m).is_some_and(|b| clear(&b)) { short = m } else { long = m } }
+            let (short,_) = crate::util::roots::bisect(0.,left,|a,b| 0.5*(a+b),|a,b| b-a > left*0.5f64.powi(48),
+                |x| straight(x).is_some_and(|n| clear(&n)));
             longest = straight(short)?;
         }
-        on = Some(longest);
+        net = longest;
     }
-    let on = on.filter(|on| on.domain() != b.domain())?;
-    Some(Surface::Revolution(*f,Arc::new(made(&on)?)))
+    if net.domain()[1] == b.domain() { return None }
+    let on = match parallel { Some(p) => PlaneParallel::new(spline(&net),p.w,p.d,Some(net.domain()[1]))?.curve(),None => spline(&net) };
+    Some(Surface::Revolution(*f,Arc::new(on)))
 }
 
 /// A turned spline run on past both its profile's ends as far as the profile's poles are wide
 /// (`turned_on_past`), as `geom::run_on_net` runs a sheet on. None for any other surface.
 fn turned_on(s: &Surface) -> Option<Surface> {
-    let b = profile_spline(s).filter(|b| !b.periodic)?;
+    let b = profile_spline(s)?;
     let reach = super::geom::diagonal(super::geom::hull(b.poles.iter().copied()));
-    let past = |v: f64,by: f64| { let (x,_,sv) = s.d1([0.,v]); add(x,scale(unit(sv),by)) };
-    let [lo,hi] = b.domain();
-    run_on_past(s,&[past(lo,-reach),past(hi,reach)],false)
+    let by = b.domain().map(|v| { let rate = norm(b.d1(v).1); if rate > 0. { reach/rate } else { 0. } });
+    turned_on_past(s,by,false)
 }
 
 /// **A run that ends, its canal `net` fitted** (`roll`'s and `roll_varying`'s): the ball's centre
@@ -2845,13 +2851,15 @@ fn holds_ball(b: &Brep,uses: &[Vec<(usize,usize,usize)>],sides_faces: &[Vec<usiz
 /// on (`Surface::parallel`), though no ball of radius `r` touches the face there without crossing it.
 /// Never for any other surface.
 fn within_reach(s: &Surface,c: V,r: f64,tol: f64) -> bool {
-    matches!(s,Surface::Revolution(..)) && distance(c,s.point(s.inverse(c))) < r-on_bar(tol)
+    matches!(s,Surface::Revolution(..)) && s.off_patch(c).is_some_and(|d| d < r-on_bar(tol))
 }
 
-/// A ball of `names` too wide for the turned face `f` (`within_reach`).
-fn too_wide(b: &Brep,names: &str,f: usize,r: f64) -> KernelError {
-    KernelError::failed(format!("the ball of {names}, of radius {}, is larger than `{}` can hold",crate::util::json::fmt_g(r,6),b.faces()[f].name))
-        .of(About::Face(f))
+/// Refused where a face of `on`, with the surface it is read on, holds no ball of `names` about `c`
+/// (`within_reach`).
+fn held_by(b: &Brep,names: &str,on: [(usize,&Surface);2],c: V,r: f64,tol: f64) -> Result<(),KernelError> {
+    let Some((f,_)) = on.into_iter().find(|&(_,s)| within_reach(s,c,r,tol)) else { return Ok(()) };
+    Err(KernelError::failed(format!("the ball of {names}, of radius {}, is larger than `{}` can hold",crate::util::json::fmt_g(r,6),b.faces()[f].name))
+        .of(About::Face(f)))
 }
 
 /// `holds_ball` of a ball whose radius at `u` is `radius(u)`, `r` the most it is.
@@ -2890,8 +2898,7 @@ fn holds_ball_by(b: &Brep,uses: &[Vec<(usize,usize,usize)>],sides_faces: &[Vec<u
     // cut is cut off)
     for (i,&(c,_)) in stations.iter().enumerate() {
         if cuts.iter().any(|cut| cut.kept(c) < -tol) { continue }
-        let at = radius(i as f64/n as f64);
-        if let Some(k) = (0..2).find(|&k| within_reach(&surfaces[k],c,at,tol)) { return Err(too_wide(b,names,sides_faces[k][0],at)) }
+        held_by(b,names,[0,1].map(|k| (sides_faces[k][0],&surfaces[k])),c,radius(i as f64/n as f64),tol)?;
     }
     let far = |p: V| cut_away(p) || carried_off(p) || stations.iter().all(|&(c,d)| distance(c,p) > d+gap+tol);
     for k in 0..2 {
@@ -3277,7 +3284,7 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
         // jumps at the old edge, a line the flat's fit halves its stretches along without end)
         let across = [0,1].map(|k| {
             let over = |t: f64| { let (e,way) = way_at(t); let q = legs_at(e,way)[1-k]; past_edge(&surfaces[k],q).then_some(q) };
-            if !matches!(surfaces[k],Surface::BSpline(..) | Surface::Revolution(..)) { return surfaces[k].clone() }
+            if sheet_domain(&surfaces[k]).is_none() { return surfaces[k].clone() }
             let pts: Vec<V> = chain.iter().flat_map(|&e| { let ed = &b.edges()[e];
                 (0..=16).map(move |i| ed.point(ed.t[0]+(ed.t[1]-ed.t[0])*i as f64/16.,b.vertices())) })
                 .filter_map(|p| over(edge.inverse(p))).collect();
@@ -3347,7 +3354,7 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
             .flat_map(|[k,w]| flat_seams(&surfaces[k],w).into_iter().map(move |x| (k,w,x))).collect();
         if !seams.is_empty() {
             let feet = |t: f64| { let (q,d) = way_at(t); let on = legs_at(q,d);
-                [0,1].map(|k| if matches!(surfaces[k],Surface::BSpline(..) | Surface::Revolution(..)) { on.map(|x| surfaces[k].inverse(x)) } else { [[0.;2];2] }) };
+                [0,1].map(|k| if seams.iter().any(|s| s.0 == k) { on.map(|x| surfaces[k].inverse(x)) } else { [[0.;2];2] }) };
             let (first,last) = (feet(lo),feet(hi));
             let leans = |t: f64| { let at = feet(t); seams.iter().any(|&(k,w,x)| {
                 let clear = 2.*SEAM_CLEAR*(last[k][0][w]-first[k][0][w]).abs();
@@ -3463,24 +3470,21 @@ const SEAM_CLEAR: f64 = 1e-3;
 fn flat_on_sheet(surfaces: &[Surface;2],sides: [f64;2],legs: [f64;2],f: &dyn Fn(f64,f64) -> V,sum: &dyn Fn(V) -> f64,tol: f64)
     -> Option<(Net,f64)> {
     use std::{cell::RefCell,collections::BTreeMap};
-    let sheet = |k: usize| matches!(surfaces[k],Surface::BSpline(..)) || profile_spline(&surfaces[k]).is_some();
-    let k = match [sheet(0),sheet(1)] { [true,false] => 0,[false,true] => 1,_ => return None };
+    let k = match [0,1].map(|k| sheet_domain(&surfaces[k]).is_some()) { [true,false] => 0,[false,true] => 1,_ => return None };
     let d1 = |uv: Uv| -> (V,V,V) { match &surfaces[k] {
         Surface::BSpline(_,n) => { let [x,xu,xv,..] = n.d2_continued(uv[0],uv[1]); (x,xu,xv) }
         s => s.d1(uv),
     } };
     // (a turned surface's angle read on from one place to the next across its start)
-    let turn_of = if matches!(surfaces[k],Surface::Revolution(..)) { Some(TAU) } else { None };
-    let beside = |x: f64,near: f64| turn_of.map_or(x,|p| x-((x-near)/p).round()*p);
+    let periods = [surfaces[k].periods()[0],None];
     let other = &surfaces[1-k];
     if !analytic(other) { return None }
     // the run's way over the sheet: its foot at both legs at stations along it
     const STEPS: usize = 256;
     let foot = |u: f64,v: f64| surfaces[k].inverse(f(u,v));
     let mut feet: Vec<[Uv;2]> = (0..=STEPS).map(|i| { let u = i as f64/STEPS as f64; [foot(u,0.),foot(u,1.)] }).collect();
-    let mut last = feet[0][0][0];
-    for f in &mut feet { for uv in f.iter_mut() { uv[0] = beside(uv[0],last); last = uv[0]; } }
-    let feet = feet;
+    let mut last = feet[0][0];
+    for uv in feet.iter_mut().flatten() { *uv = unwrap(*uv,last,periods); last = *uv; }
     let crossed = |w: usize| -> Vec<f64> {
         let (lo,hi) = feet.iter().flatten().fold((f64::INFINITY,f64::NEG_INFINITY),|(l,h),p| (l.min(p[w]),h.max(p[w])));
         flat_seams(&surfaces[k],w).into_iter().filter(|&x| x > lo && x < hi).collect()
@@ -3572,7 +3576,7 @@ fn flat_on_sheet(surfaces: &[Surface;2],sides: [f64;2],legs: [f64;2],f: &dyn Fn(
     };
     let count = lines.len()+1;
     // (a turned surface's lines are few and far apart, and the run bends between them)
-    let most = if turn_of.is_some() { 1024 } else { 64 };
+    let most = if periods[0].is_some() { 1024 } else { 64 };
     const MOST_ACROSS: usize = 64;
     let mut across = 4;
     'finer: while across <= MOST_ACROSS {
@@ -3583,7 +3587,7 @@ fn flat_on_sheet(surfaces: &[Surface;2],sides: [f64;2],legs: [f64;2],f: &dyn Fn(
         let row = |j: usize,v: f64| *end[j].borrow_mut().entry(v.to_bits()).or_insert_with(|| {
             let q = f(j as f64,v);
             let uv = settled(q);
-            (uv[w],across_at(uv[w],v).map_or(0.,|c| (if w == 1 { beside(uv[0],c) } else { uv[1-w] })-c),q)
+            (uv[w],across_at(uv[w],v).map_or(0.,|c| unwrap(uv,[c;2],periods)[1-w]-c),q)
         });
         let (mut out,mut worst,mut along): (Option<Net>,f64,f64) = (None,0.,0.);
         for i in 0..count {
@@ -4774,9 +4778,10 @@ fn carried_on(s: &Surface,pts: &[V]) -> Surface {
             .fold(0.,f64::max);
         return Surface::Extrusion(*f,Arc::new(Curve::BSpline(Arc::new(b.run_on(1.05*reach)))))
     }
-    if matches!(s,Surface::Revolution(..)) { return run_on_past(s,pts,false).unwrap_or_else(|| s.clone()) }
-    let Surface::BSpline(f,n) = s else { return s.clone() };
-    if n.weights.is_some() { return run_on_past(s,pts,false).unwrap_or_else(|| s.clone()) }
+    let (f,n) = match s {
+        Surface::BSpline(f,n) if n.weights.is_none() => (f,n),
+        _ => return run_on_past(s,pts,false).unwrap_or_else(|| s.clone()),
+    };
     let uvs: Vec<[f64;2]> = pts.iter().map(|&p| s.continued_inverse(p)).collect();
     let mut net: Option<Net> = None;
     for k in 0..2 {

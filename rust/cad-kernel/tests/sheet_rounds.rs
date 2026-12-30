@@ -471,6 +471,9 @@ fn a_flat_along_a_sheet_is_fitted_between_the_lines_its_curvature_jumps_along() 
     out.check(1e-6).unwrap();
 }
 
+/// The poles of a cubic profile 10 tall that swells and necks, off the axis `z`.
+const VASE: [[f64;3];4] = [[4.,0.,0.],[6.,0.,3.],[3.,0.,7.],[4.,0.,10.]];
+
 /// The solid of the profile `edges` in the half-plane `y = 0`, `x ≥ 0`, turned `by` about `z`.
 fn turned(edges: Vec<ProfileEdge>,by: f64) -> Brep {
     revolve(&Profile {names:vec![],origin:[0.;3],normal:[0.,-1.,0.],loops:vec![edges]},[0.;3],[0.,0.,1.],by).unwrap()
@@ -555,7 +558,7 @@ fn a_flat_along_a_turned_spline_is_fitted_between_its_profiles_knots() {
 /// `1.3` fold, its parameter another.
 #[test]
 fn a_rational_turned_profile_is_run_on_as_its_polynomial_is() {
-    let poles = [[4.,0.],[6.,3.],[3.,7.],[4.,10.]].map(|[x,z]| [x,0.,z]).to_vec();
+    let poles = VASE.to_vec();
     let weights = (0..4).map(|i| 1.3f64.powi(i)).collect();
     let rounded = |c: BSpline| {
         let sector = kept(&turned_under(&c,2.),[4.,0.,9.9],[0.,0.5f64.sin(),-0.5f64.cos()],0.).unwrap();
@@ -572,7 +575,7 @@ fn a_rational_turned_profile_is_run_on_as_its_polynomial_is() {
 /// foot as far as the profile's own polynomials take to reach the axis, and by shorter ones.
 #[test]
 fn a_flat_past_a_turned_profiles_foot_keeps_clear_of_the_axis() {
-    let c = BSpline::new(3,clamped(3),[[4.,0.],[6.,3.],[3.,7.],[4.,10.]].map(|[x,z]| [x,0.,z]).to_vec()).unwrap();
+    let c = BSpline::new(3,clamped(3),VASE.to_vec()).unwrap();
     let sector = kept(&turned_under(&c,2.),[4.,0.,9.9],[0.,0.5f64.sin(),-0.5f64.cos()],0.).unwrap();
     for leg in [0.3,0.8] {
         worked(&sector,&flat_along(&sector,c.point(0.5),[leg;2],None,tolerance(sector.size())).unwrap(),Op::Cut);
@@ -584,7 +587,7 @@ fn a_flat_past_a_turned_profiles_foot_keeps_clear_of_the_axis() {
 /// both caps over the one turned face, its strip there run on past both ends of the profile.
 #[test]
 fn a_smooth_crease_on_one_turned_face_is_rolled_past_both_its_ends() {
-    let c = BSpline::new(3,clamped(3),[[4.,0.],[6.,3.],[3.,7.],[4.,10.]].map(|[x,z]| [x,0.,z]).to_vec()).unwrap();
+    let c = BSpline::new(3,clamped(3),VASE.to_vec()).unwrap();
     // the plane `x = 2.5` up to `z = 5`, then an arc of radius 12 bending in from it
     const R: f64 = 12.;
     let (sin,cos) = 0.6f64.sin_cos();
