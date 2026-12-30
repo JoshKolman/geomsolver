@@ -105,6 +105,7 @@ impl<'a> Walk<'a> {
             for (k, v) in self.imported_params(None) {
                 vals.or_insert(k, v);
             }
+            self.unworked_in(None).into_iter().for_each(|n| vals.fail(n));
             for (k, v) in self.called_numbers(None, |_| None) {
                 vals.or_insert(k, v);
             }

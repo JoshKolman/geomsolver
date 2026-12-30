@@ -569,6 +569,7 @@ impl<'a> Walk<'a> {
         for (name, v) in &used {
             vals.insert(name.clone(), v.clone());
         }
+        self.unworked_in(Some(k)).into_iter().for_each(|n| vals.fail(n));
         for (name, v) in self.called_numbers(Some(k), |_| None) {
             vals.insert(name.clone(), v.clone());
             used.insert(name, v);
@@ -623,10 +624,44 @@ impl<'a> Walk<'a> {
         table.extend(called);
         let (table, unknown): (BTreeMap<String, Aff>, BTreeMap<String, Aff>) =
             table.into_iter().partition(|(_, v)| v.free.is_none());
-        let t = (std::rc::Rc::new(Vals::of(table)),
+        let mut table = Vals::of(table);
+        self.unworked_in(module).into_iter().for_each(|n| table.fail(n));
+        let t = (std::rc::Rc::new(table),
                  std::rc::Rc::new(unknown.into_keys().collect::<BTreeSet<String>>()));
         self.constants.insert(module, t.clone());
         t
+    }
+
+    /// **The definitions `file` names that did not work out**, by the names it reads them by: its
+    /// own, those of the modules it `use`s and those it imports bare, each said where it is
+    /// written, so what reads one through a file's constants is as quiet as what reads it beside
+    /// them (#1855).
+    pub(super) fn unworked_in(&self, file: Option<usize>) -> Vec<String> {
+        let prog = self.prog;
+        let of = |m: &str| {
+            let under = format!("{m}.");
+            self.checks.unworked.range(under.clone()..).take_while(|n| n.starts_with(&under))
+                .cloned().collect::<Vec<String>>()
+        };
+        let mut out: Vec<String> = match file {
+            Some(k) => of(&prog.modules[k].name).iter()
+                .map(|n| n[prog.modules[k].name.len() + 1..].to_string()).collect(),
+            None => {
+                let calls: BTreeSet<&str> = prog.root().body.iter().filter_map(|st| match &st.kind {
+                    StmtKind::Instance(i) => Some(i.name.text.as_str()),
+                    _ => None,
+                }).collect();
+                self.file_vals.failures().filter(|n| !calls.contains(super::values::head(n)))
+                    .cloned().collect()
+            }
+        };
+        for u in prog.use_stmts(file) {
+            let whole = of(&u.name);
+            out.extend(u.names.iter().map(|n| &n.text)
+                .filter(|n| whole.contains(&format!("{}.{n}", u.name))).cloned());
+            out.extend(whole);
+        }
+        out
     }
 
     /// Every number module `k`'s file names: its own, those of the modules it `use`s, and those it

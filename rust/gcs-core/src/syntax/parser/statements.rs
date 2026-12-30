@@ -655,10 +655,11 @@ impl<'a> P<'a> {
         words::matching(&self.t, open).map(|close| close + 1)
     }
 
-    /// Whether the token here begins a call an arithmetic sign follows.
+    /// Whether the token here begins a call an arithmetic sign follows, or a comparison, which
+    /// `expr` says is no value (#1855) as it does of one written over names.
     fn call_in_arithmetic(&self) -> bool {
         self.past_call(self.i).is_some_and(|k| matches!(self.t.get(k).map(|(t, _)| t),
-            Some(Tok::P('+' | '-' | '*' | '/' | '^'))))
+            Some(Tok::P('+' | '-' | '*' | '/' | '^' | '<' | '>' | '!') | Tok::EqEq)))
     }
 
     /// `name :=` at the head of a statement, consumed — the name, or nothing and nothing eaten.
@@ -1174,7 +1175,8 @@ impl<'a> P<'a> {
                 out.extend(tail);
                 return got;
             }
-            Some(w) if call
+            // (`not (…)` is no call: a condition, said to be no value where it is read)
+            Some(w) if call && w != "not"
                 && !crate::constraints::is_operator(w)
                 && crate::expr::builtin(w).is_none()
                 && !crate::expr::MEASURES.iter().any(|m| m.0 == w) =>
