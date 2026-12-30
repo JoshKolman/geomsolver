@@ -28,17 +28,17 @@ interface FinalDriveSet {
 // from its apex out through its back, the foot `foot` of the mean point on it, the cone `back` its
 // blank is bounded by behind the teeth, the blank `material` and the toothed `body`.  The three
 // unknowns are `HypoidPair`'s: the normal module and the bevel pinion's pitch radius and angle.
-component FinalDrive(d: FinalDriveSet, mn: Length, rp: Length, pa: Angle) {
-  R := d.module * sqrt(d.pinion_teeth^2 + d.ring_teeth^2) / 2
+component FinalDrive(d: FinalDriveSet, mn: Length, pinion_r: Length, pinion_angle: Angle) {
+  mean_R := d.module * sqrt(d.pinion_teeth^2 + d.ring_teeth^2) / 2
   gear_cone := GearCone(std.top, std.y, pinion_teeth: d.pinion_teeth, gear_teeth: d.ring_teeth,
     mean_module: d.module)
   trace := ToothTrace(std.top, gear_cone, spiral_angle: d.spiral,
     cutter_radius: d.cutter_radius)
-  gear_cone.O distance(mn * R / d.module) trace.normal
+  gear_cone.O distance(mn * mean_R / d.module) trace.normal
   pinion_cone := PinionCone(std.top, std.z, gear_cone, trace, shaft_angle: 90deg,
-    offset: d.offset, rp: rp, pa: pa)
-  gear_cone.M distance(rp) pinion_cone.foot
-  gear_cone.to_apex angle(pa) gear_cone.to_foot
+    offset: d.offset, rp: pinion_r, pa: pinion_angle)
+  gear_cone.M distance(pinion_r) pinion_cone.foot
+  gear_cone.to_apex angle(pinion_angle) gear_cone.to_foot
 
   ring_design := {width: d.face, addendum: d.ring_addendum * mn, back: 3 * mn, relief: d.edge}
   pinion_design := {width: d.face, addendum: d.pinion_addendum * mn, back: 3 * mn,
@@ -47,8 +47,8 @@ component FinalDrive(d: FinalDriveSet, mn: Length, rp: Length, pa: Angle) {
   pinion_blank := Blank(pinion_cone.pitch_line, pinion_cone.ax, pinion_design)
 
   // The face mill, its blades reaching past each member's tip by the root clearance.
-  mill := FaceMill(std.top, gear_cone, trace, R: R, mean_module: d.module, pressure: d.pressure,
-    pressure_shift: d.pressure_shift, cutter_radius: d.cutter_radius,
+  mill := FaceMill(std.top, gear_cone, trace, R: mean_R, mean_module: d.module,
+    pressure: d.pressure, pressure_shift: d.pressure_shift, cutter_radius: d.cutter_radius,
     dedendum: (d.ring_addendum + d.clearance) * mn, base: 2.4 * mn)
   root := std.sets.HalfSpace(trace.C, mill.ax, d: -(d.pinion_addendum + d.clearance) * mn)
   crest := std.sets.HalfSpace(trace.C, mill.ax, d: 2.4 * mn)
@@ -69,7 +69,8 @@ component FinalDrive(d: FinalDriveSet, mn: Length, rp: Length, pa: Angle) {
   below := std.sets.HalfSpace(trace.C, mill.ax, d: -10 * mn)
   above := std.sets.HalfSpace(trace.C, mill.ax, d: 10 * mn)
   construction ring_space := Space(mill.outer_flank, mill.inner_flank, root, crest, below, above,
-    mill.reach, ring_index, pitch: 360deg / d.ring_teeth, grow: d.backlash / 4, r: 0.25 * mn)
+    mill.reach, ring_index, pitch: 360deg / d.ring_teeth, grow: d.backlash / 4,
+    edge: 0.25 * mn)
   ring_cut := Formed(ring_blank.material, ring_space.body, ring_index, n: d.ring_teeth)
   pinion_cut := Member(pinion_blank.material, ring_tooth.crown, ring_turn, pinion_turn,
     pinion_turn, n: d.pinion_teeth)
@@ -85,12 +86,12 @@ component FinalDrive(d: FinalDriveSet, mn: Length, rp: Length, pa: Angle) {
 // the tooth behind and within the inner cone `b` of the tooth ahead, a pitch on; its floor one
 // cutter's, that edge rounded, the tooth ahead bounding it by its flank alone.
 component Space(a: set, b: set, lo: set, hi: set, below: set, above: set, cap: set, step: frame,
-    pitch: Angle, grow: Length, r: Length) {
+    pitch: Angle, grow: Length, edge: Length) {
   convex := { q | q distance(<= grow) { r | r not in a } }
   concave := { q | q distance(<= grow) b }
   tip := { q | q not in lo }
   base := { q | q in hi }
-  convex_round := std.rounds.Rounded(convex, tip, r: r)
+  convex_round := std.rounds.Rounded(convex, tip, r: edge)
   near := { p | p in convex; p in cap; p in tip; p in base; p in convex_round }
   far := { p | p in concave; p in cap; p not in below; p in above }
   private construction behind := solid(near)

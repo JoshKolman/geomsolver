@@ -14,7 +14,7 @@ use std.retaining (Ring, din471_26)
 use std.place (seats)
 use std.solids (cut, union)
 use bevel (Side)
-use dims (bevel, side, side_teeth, spider_teeth, shift, washer, spider_back, pin_d, case,
+use dims (bevel, side, side_teeth, washer, spider_back, pin_d, case,
           lock, spline_z, spline_m, spline_d, stub, shim, cup2, flange_at, yoke,
           nut, pinion_end, ear)
 use tapered (m802048, m88048)
@@ -28,14 +28,14 @@ component On(z: Length) {
   }
 }
 
-// A hexagon's prism `af` across its flats, from `lo` to `hi`.
-component HexBar(af: Length, lo: Length, hi: Length) {
+// A hexagon's prism `flats` across them, from `lo` to `hi`.
+component HexBar(flats: Length, lo: Length, hi: Length) {
   in std.top {
     e := point
     std.top.origin distance(10mm, along: u) e
     std.top.origin distance(0mm, along: v) e
     construction ref := line(std.top.origin, e)
-    hex := std.shapes.Hex(std.top.origin, ref, af: af, phase: 0deg)
+    hex := std.shapes.Hex(std.top.origin, ref, af: flats, phase: 0deg)
     f := face(hex.loop)
   }
   construction body := solid(std.solids.Prism(f, from: lo, to: hi))
@@ -59,7 +59,7 @@ component Bolt(d: Length, af: Length, head: Length, L: Length) {
            step(v: -L) (axis_ := line) -> close
   }
   body := solid(std.solids.Revolution(face(sec), about: std.z))
-  hex := HexBar(af: af, lo: 0.2 * head, hi: head)
+  hex := HexBar(flats: af, lo: 0.2 * head, hi: head)
   hex.body union body
 }
 
@@ -92,7 +92,7 @@ component PinionShaft() {
 
 // Its nut, from the flange out: a hexagon, chamfered, on a collar.
 component PinionNut() {
-  bar := HexBar(af: nut.af, lo: 3mm, hi: nut.h)
+  bar := HexBar(flats: nut.af, lo: 3mm, hi: nut.h)
   in std.front {
     // the lathe's chamfer on the hexagon's corners
     hi_c := step(u: nut.af / 2) (top := line) ->
@@ -199,9 +199,9 @@ component StubShaft() {
 
 // A side gear, broached to its stub shaft's spline.
 component SideGear() {
-  construction cut_gear := Side(N: side_teeth, mate: spider_teeth, x: -shift, g: bevel,
+  construction cut_gear := Side(t: side_teeth, g: bevel,
     front: side.front, back: side.back, hub: side.hub, end: side.end, bore: side.bore)
-  body := solid(cut_gear.gear.body)
+  body := solid(cut_gear.body)
   mid := On(z: (side.front + stub.spline_end) / 2)
   teeth := Spline(m: spline_m, Z: spline_z, d: spline_d, L: stub.spline_end - side.front,
     through: 40mm, es: 0mm)

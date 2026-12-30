@@ -20,9 +20,9 @@ axle_torque := pinion_torque * ratio
 
 // -- the differential gears: straight bevels, 10 on each spider and 16 on each side gear ----------
 bevel := {m: 5mm, alpha: 25deg, face: 15mm, ha: 0.8, hf: 1, backlash: 0.15mm}
-spider_teeth := 10
-side_teeth := 16
-shift := 0.25                     // the spider's profile shift, the side gear's the other way
+// (`x` the profile shift: the spider's one way, the side gear's as much the other)
+spider_teeth := {N: 10, mate: 16, x: 0.25}
+side_teeth := {N: 16, mate: 10, x: -0.25}
 spider_back := 48mm               // its spherical back, about the crossing
 side := {front: 22mm, back: 34mm, hub: 46mm, end: 48mm, bore: 26mm}
 washer := 1mm                     // the thrust washers behind all four
@@ -86,7 +86,7 @@ vent := {x: 30mm, face: 131mm}
 claim drive.ring_teeth == 41 and drive.pinion_teeth == 11
 claim ratio >= 3.5 and ratio <= 4
 // The spiders, half a turn apart, both mesh: the side gears' teeth together divide by the spiders.
-claim (side_teeth + side_teeth) / 2 == floor((side_teeth + side_teeth) / 2)
+claim side_teeth.N == floor(2 * side_teeth.N / 2) and side_teeth.N == spider_teeth.mate
 // A side shim there is, and thin enough to be one.
 claim side_shim >= 1mm and side_shim <= 4mm
 

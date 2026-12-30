@@ -8,7 +8,7 @@ sheet arrangement {
   label "Section through the axle, from above" at (30mm, 404mm)
   label "Section through the pinion, from the right" at (310mm, 404mm)
   view outside(m.housing.body, m.cover_plate.body, m.left_cap.body, m.right_cap.body, m.ring_gear,
-    m.pinion, m.carrier.body, m.front_spider.gear.body, m.rear_spider.gear.body,
+    m.pinion, m.carrier.body, m.front_spider.body, m.rear_spider.body,
     m.right_side.body, m.left_side.body, m.cross_pin.body, m.right_stub.body,
     m.left_stub.body, m.companion.body, m.head_bearing.cup, m.head_bearing.cone,
     m.tail_bearing.cup, m.tail_bearing.cone, m.right_bearing.cup, m.right_bearing.cone,
@@ -22,7 +22,7 @@ sheet arrangement {
     m.left_bush.sleeve, m.right_bush.sleeve, m.right_stub.clip.ring.body,
     m.left_stub.clip.ring.body, m.ring_screw, m.cap_screw, m.cover_screw) from isometric at (300mm, 95mm) scale 0.5
   section plan(m.housing.body, m.cover_plate.body, m.left_cap.body, m.right_cap.body, m.ring_gear,
-    m.pinion, m.carrier.body, m.front_spider.gear.body, m.rear_spider.gear.body,
+    m.pinion, m.carrier.body, m.front_spider.body, m.rear_spider.body,
     m.right_side.body, m.left_side.body, m.cross_pin.body, m.right_stub.body,
     m.left_stub.body, m.companion.body, m.head_bearing.cup, m.head_bearing.cone,
     m.tail_bearing.cup, m.tail_bearing.cone, m.right_bearing.cup, m.right_bearing.cone,
@@ -36,7 +36,7 @@ sheet arrangement {
     m.left_bush.sleeve, m.right_bush.sleeve, m.right_stub.clip.ring.body,
     m.left_stub.clip.ring.body, m.ring_screw, m.cap_screw, m.cover_screw) from top cut m.std.top at (118mm, 290mm) scale 0.7
   section elevation(m.housing.body, m.cover_plate.body, m.left_cap.body, m.right_cap.body, m.ring_gear,
-    m.pinion, m.carrier.body, m.front_spider.gear.body, m.rear_spider.gear.body,
+    m.pinion, m.carrier.body, m.front_spider.body, m.rear_spider.body,
     m.right_side.body, m.left_side.body, m.cross_pin.body, m.right_stub.body,
     m.left_stub.body, m.companion.body, m.head_bearing.cup, m.head_bearing.cone,
     m.tail_bearing.cup, m.tail_bearing.cone, m.right_bearing.cup, m.right_bearing.cone,
@@ -60,8 +60,8 @@ style m.right_cap.body { fill: #aab1b7 }
 style m.ring_gear { fill: #b9853f }
 style m.pinion { fill: #b9853f }
 style m.carrier.body { fill: #5b7690 }
-style m.front_spider.gear.body { fill: #c9a14a }
-style m.rear_spider.gear.body { fill: #c9a14a }
+style m.front_spider.body { fill: #c9a14a }
+style m.rear_spider.body { fill: #c9a14a }
 style m.right_side.body { fill: #d9b970 }
 style m.left_side.body { fill: #d9b970 }
 style m.cross_pin.body { fill: #6d6f73 }

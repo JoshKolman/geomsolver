@@ -20,7 +20,7 @@ use case (Case)
 use housing (Housing, Cap, Cover)
 use parts (PinionShaft, PinionNut, Spacer, Companion, StubShaft, SideGear, DishWasher, CrossPin,
            Washer, Bolt, Holes, Bush)
-use dims (drive, bevel, spider_teeth, side_teeth, shift, spider_back, side, washer, pin_d, case,
+use dims (drive, bevel, spider_teeth, spider_back, side, washer, pin_d, case,
           crossing_at, ring_bolts, lock, mount, shim, flange_at, seal_face, yoke, side_shim,
           cup_wall, seal_z, split, saddle, cap_bolt, cover, ear, plug, fill, drain, vent)
 
@@ -106,10 +106,10 @@ cross_pin := CrossPin()
 cross_pin seats(turn: 0deg, up: std.x, east: std.z) crossing.p
 // The spiders face each other along the pin, a tooth of each toward either side gear, whose spaces
 // stand toward the spiders: at 16 teeth and 10 both side gears take both spiders so.
-front_spider := Spider(N: spider_teeth, mate: side_teeth, x: shift, g: bevel, back: spider_back,
+front_spider := Spider(t: spider_teeth, g: bevel, back: spider_back,
   bore: pin_d + 0.1mm)
 front_spider seats(turn: 18deg, up: std.x, east: right) crossing.p
-rear_spider := Spider(N: spider_teeth, mate: side_teeth, x: shift, g: bevel, back: spider_back,
+rear_spider := Spider(t: spider_teeth, g: bevel, back: spider_back,
   bore: pin_d + 0.1mm)
 rear_spider seats(turn: 18deg, up: aft, east: right) crossing.p
 right_side := SideGear()

@@ -100,7 +100,7 @@ component Nose() {
 }
 
 // The cover's joint: the outline of both its flanges.
-component Joint(from: Length, to: Length) {
+component Joint(lo: Length, hi: Length) {
   yc := -crossing_at
   in std.side {
     loop := step(v: cover.z1) (j0 := line) ->
@@ -109,7 +109,7 @@ component Joint(from: Length, to: Length) {
       step(u: yc - cover.y2, v: -cover.z2) (j5 := line) -> step(u: yc + cover.y2) (j6 := line) ->
       step(u: yc + cover.y1, v: -cover.z1) (j7 := line) -> close
   }
-  construction body := solid(std.solids.Prism(face(loop), from: from, to: to))
+  construction body := solid(std.solids.Prism(face(loop), from: lo, to: hi))
 }
 
 // A round hole along the car, `y` and `z` its place, `lo` to `hi` its ends: a cutter, or a boss.
@@ -135,29 +135,27 @@ component Upright(x: Length, y: Length, d: Length, lo: Length, hi: Length) {
   construction body := solid(std.solids.Prism(face(k), from: lo, to: hi))
 }
 
-// Four holes along the car, `y` and `z` from the crossing either side and either way up.
-component Four(y: Length, z: Length, d: Length, lo: Length, hi: Length) {
-  yc := -crossing_at
-  a := Along(y: yc + y, z: z, d: d, lo: lo, hi: hi)
-  b := Along(y: yc - y, z: z, d: d, lo: lo, hi: hi)
-  c := Along(y: yc - y, z: -z, d: d, lo: lo, hi: hi)
-  e := Along(y: yc + y, z: -z, d: d, lo: lo, hi: hi)
-  construction body := solid(a.body)
-  b.body union body
-  c.body union body
-  e.body union body
+// Four of the solid `one`, which stands level with the crossing, moved `y` either way along the
+// axle and `z` either way up.
+component Four(one: solid, y: Length, z: Length) {
+  construction body := solid()
+  repeat 4 as i {
+    across := if(i < 2, y, -y)
+    over := if(i == 0 or i == 2, z, -z)
+    construction beside := one at(along: std.y) across
+    construction placed := beside at(along: std.z) over
+    placed union body
+  }
 }
 
-// The cover's bolts' holes, all fourteen.
-component JointHoles(d: Length, lo: Length, hi: Length) {
-  yc := -crossing_at
-  up := Along(y: yc, z: cover.top, d: d, lo: lo, hi: hi)
-  down := Along(y: yc, z: -cover.top, d: d, lo: lo, hi: hi)
-  corners := Four(y: cover.corner, z: cover.top, d: d, lo: lo, hi: hi)
-  slants := Four(y: cover.side, z: cover.slant, d: d, lo: lo, hi: hi)
-  lows := Four(y: cover.side, z: cover.low, d: d, lo: lo, hi: hi)
-  construction body := solid(up.body)
-  down.body union body
+// The cover's bolts' holes, all fourteen, each `one` moved from the crossing's level.
+component JointHoles(one: solid) {
+  corners := Four(one, y: cover.corner, z: cover.top)
+  slants := Four(one, y: cover.side, z: cover.slant)
+  lows := Four(one, y: cover.side, z: cover.low)
+  construction body := one at(along: std.z) cover.top
+  construction down := one at(along: std.z) -cover.top
+  down union body
   corners.body union body
   slants.body union body
   lows.body union body
@@ -175,6 +173,7 @@ component Ear(s: Scalar) {
   eye := Upright(x: ear.x, y: s * ear.y, d: 2 * ear.r, lo: zp - ear.half, hi: zp + ear.half)
   eye.body union body
   hole := Upright(x: ear.x, y: s * ear.y, d: 2 * ear.bore, lo: zp - 40mm, hi: zp + 40mm)
+  bored := {body: hole.body}
 }
 
 component Housing() {
@@ -183,7 +182,7 @@ component Housing() {
   drum_in := Drum(t: 0mm)
   hubs := Hubs()
   nose_ := Nose()
-  joint := Joint(from: split, to: split + cover.flange)
+  joint := Joint(lo: split, hi: split + cover.flange)
   left := Ear(s: 1)
   right := Ear(s: -1)
   drain_boss := Upright(x: drain.x, y: yc, d: 2 * plug.boss, lo: drain.face, hi: -100mm)
@@ -216,12 +215,13 @@ component Housing() {
 
   hubs.bore cut body
   nose_.bore cut body
-  left.hole.body cut body
-  right.hole.body cut body
-  tapped := JointHoles(d: cover.d, lo: split - 1mm, hi: split + cover.flange + 1mm)
+  left.bored.body cut body
+  right.bored.body cut body
+  tap := Along(y: yc, z: 0mm, d: cover.d, lo: split - 1mm, hi: split + cover.flange + 1mm)
+  tapped := JointHoles(tap.body)
   tapped.body cut body
-  cap_holes := Four(y: (saddle.from + cup_wall) / 2, z: cap_bolt.z, d: cap_bolt.d, lo: -1mm,
-    hi: cap_bolt.deep + 3mm)
+  cap_tap := Along(y: yc, z: 0mm, d: cap_bolt.d, lo: -1mm, hi: cap_bolt.deep + 3mm)
+  cap_holes := Four(cap_tap.body, y: (saddle.from + cup_wall) / 2, z: cap_bolt.z)
   cap_holes.body cut body
   drained := Upright(x: drain.x, y: yc, d: plug.d, lo: drain.face - 1mm, hi: -100mm)
   drained.body cut body
@@ -244,8 +244,8 @@ component Cap(s: Scalar) {
   // (the front view's normal runs against y)
   body := solid(std.solids.Prism(face(loop), from: -mid - half, to: -mid + half))
   hubs.bore cut body
-  holes := Four(y: (saddle.from + cup_wall) / 2, z: cap_bolt.z, d: cap_bolt.d + 0.5mm, lo: -60mm,
-    hi: 1mm)
+  drill := Along(y: yc, z: 0mm, d: cap_bolt.d + 0.5mm, lo: -60mm, hi: 1mm)
+  holes := Four(drill.body, y: (saddle.from + cup_wall) / 2, z: cap_bolt.z)
   holes.body cut body
 }
 
@@ -253,7 +253,7 @@ component Cover() {
   yc := -crossing_at
   drum_out := Drum(t: cover.t)
   drum_in := Drum(t: 0mm)
-  joint := Joint(from: split - cover.t, to: split)
+  joint := Joint(lo: split - cover.t, hi: split)
   body := solid({ q | q in drum_out.body
                       std.origin distance(<= split, along: std.x) q })
   joint.body union body
@@ -262,6 +262,7 @@ component Cover() {
   drum_in.body cut body
   hole := Along(y: yc, z: fill.z, d: plug.d, lo: fill.face - 1mm, hi: -95mm)
   hole.body cut body
-  holes := JointHoles(d: cover.d + 0.6mm, lo: split - cover.t - 1mm, hi: split + 1mm)
+  drill := Along(y: yc, z: 0mm, d: cover.d + 0.6mm, lo: split - cover.t - 1mm, hi: split + 1mm)
+  holes := JointHoles(drill.body)
   holes.body cut body
 }
