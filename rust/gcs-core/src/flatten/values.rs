@@ -53,7 +53,7 @@ struct Call {
 /// interface does not declare (E101), or a definition that did not work out (E101, already said
 /// where it is: `unworked`) — or `None`.  Asked of a dimension's text (`settle_text`), of a pin
 /// to a name (`t == s`), of a `when` and of a claim over values alike.
-fn out_of_reach(name: &str, vals: &Vals, scope: &Scope) -> Option<(Code, String)> {
+pub(super) fn out_of_reach(name: &str, vals: &Vals, scope: &Scope) -> Option<(Code, String)> {
     if vals.contains_key(name) {
         return None;
     }
@@ -715,24 +715,32 @@ fn unbound_read<T: Table + ?Sized>(n: &str, env: &T, declared: &BTreeMap<String,
             .map_or(String::new(), |k| format!(": read one of its members, as `{k}`"));
         return format!("`{n}` is a group, and a group is not a number{one}");
     }
-    if let Some((owner, member)) = n.rsplit_once('.') {
-        if empty(owner) {
-            return format!("`{owner}` is a list with no items, and has no `{member}`");
-        }
-        let prefix = format!("{owner}.");
-        let mut under = env.under(&prefix);
-        under.extend(declared.under(&prefix));
-        let mut has: Vec<String> = under.keys()
-            .filter_map(|k| k.strip_prefix(&prefix))
-            .filter(|m| !m.contains('.') && *m != crate::syntax::NO_ITEMS)
-            .map(|m| format!("`{m}`"))
-            .collect();
-        if let Some(last) = has.pop() {
-            let has = if has.is_empty() { last } else { format!("{} and {last}", has.join(", ")) };
-            return format!("`{owner}` has {has}, not `{member}`");
-        }
+    if let Some(why) = no_member(n, env, declared) {
+        return why;
     }
     format!("`{n}` is not a number here — nothing in scope gives it one{}", bearing_read(n))
+}
+
+/// Why `n` is no member of what it is read past, where that has numbers (`g` has `bore`, not
+/// `nosuch`) or is a list of none; `None` for any other name.
+pub(super) fn no_member<T: Table + ?Sized>(n: &str, env: &T, declared: &BTreeMap<String, Aff>)
+    -> Option<String> {
+    let (owner, member) = n.rsplit_once('.')?;
+    if env.under(&format!("{owner}.")).into_keys()
+        .eq([format!("{owner}.{}", crate::syntax::NO_ITEMS)]) {
+        return Some(format!("`{owner}` is a list with no items, and has no `{member}`"));
+    }
+    let prefix = format!("{owner}.");
+    let mut under = env.under(&prefix);
+    under.extend(declared.under(&prefix));
+    let mut has: Vec<String> = under.keys()
+        .filter_map(|k| k.strip_prefix(&prefix))
+        .filter(|m| !m.contains('.') && *m != crate::syntax::NO_ITEMS)
+        .map(|m| format!("`{m}`"))
+        .collect();
+    let last = has.pop()?;
+    let has = if has.is_empty() { last } else { format!("{} and {last}", has.join(", ")) };
+    Some(format!("`{owner}` has {has}, not `{member}`"))
 }
 
 /// The words a text reading a definition that did not work out is refused in (#824): marked by
@@ -1227,7 +1235,7 @@ impl<'a> Walk<'a> {
 
     /// Whether nothing in scope answers to a name as written — no number or unknown, no
     /// built-in, no text a trace kept.  `undeclared` of a bare name; a value's dotted read too.
-    fn unanswered_here(&self, name: &str, vals: &Vals, scope: &Scope) -> bool {
+    pub(super) fn unanswered_here(&self, name: &str, vals: &Vals, scope: &Scope) -> bool {
         !vals.contains_key(name) && expr::builtin(name).is_none() && self.kept(name, scope).is_none()
     }
 

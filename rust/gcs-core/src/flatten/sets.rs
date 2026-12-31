@@ -452,6 +452,7 @@ impl<'a> Walk<'a> {
         if self.sets.made.is_empty() {
             return;
         }
+        self.set_reads(&self.alias_table());
         self.sets.applying = true;
         self.expand_set_uses();
         self.sets.applying = false;
@@ -480,6 +481,11 @@ impl<'a> Walk<'a> {
             while let Some(mut one) = rest.next() {
                 // what uses a set is a relation or a measurement: any other statement is as it was
                 if !matches!(one.0.kind, StmtKind::Relation(_) | StmtKind::Measured(_)) {
+                    next.push_held(one);
+                    continue;
+                }
+                // of a set whose body reads what is not there, said there (#1917)
+                if self.uses_broken(&one.0.kind, &one.2, &alias) {
                     next.push_held(one);
                     continue;
                 }

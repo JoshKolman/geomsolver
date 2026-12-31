@@ -797,6 +797,8 @@ struct Known<'k> {
     failed: &'k BTreeSet<String>,
     /// Where a set's body names what is nothing, said there (`SetState::said`).
     said: &'k BTreeSet<Span>,
+    /// The sets whose body reads what is not there, said there (`SetState::broken`).
+    broken: &'k BTreeSet<String>,
     /// The names bound to what a call or a use wrote (`WordState::arguments`).
     arguments: &'k BTreeSet<String>,
     /// Set where a reference names nothing that was said elsewhere, or reads past what an
@@ -853,8 +855,8 @@ fn rewrite(
     bad: &mut Vec<(Code, Span, String)>,
     seen: &std::cell::RefCell<Vec<Seen>>,
 ) {
-    let Known { look, sets, solids, failed, said, arguments, unresolved, normals, charts, joints,
-        quiet, materials, unmade, hit, probed, faces } = known;
+    let Known { look, sets, solids, failed, said, broken, arguments, unresolved, normals, charts,
+        joints, quiet, materials, unmade, hit, probed, faces } = known;
     // only a ring's representative is judged by what it reads (E021)
     let judged = sc.block.ring.as_ref().is_some_and(|r| !r.turned);
     // and a relation of an instance declared in it reads its own frame's datums turned (#566)
@@ -876,6 +878,12 @@ fn rewrite(
     {
         // a name in a set's body that is nothing, said there: what a use makes of it is quiet
         _ if said.contains(&r.span) => {
+            hit.set(true);
+            unresolved.set(true);
+            quiet.borrow_mut().insert(r.span);
+        }
+        // and a set whose body reads what is not there, said there
+        Some((abs, _)) if broken.contains(&abs) => {
             hit.set(true);
             unresolved.set(true);
             quiet.borrow_mut().insert(r.span);
@@ -2156,6 +2164,15 @@ impl<'a> Walk<'a> {
                     self.on_paths.insert((st.id, path.clone()));
                 }
             }
+            // the body a word acts on, given what has none, is said where the word is used (#1917)
+            if let StmtKind::SolidRel(r) = &st.kind {
+                let given = [&r.what, &r.body].into_iter()
+                    .find_map(|r| self.no_body(r, &sc, &alias));
+                if let Some((at, m)) = given {
+                    self.once(Code::E103, at, m);
+                    continue;
+                }
+            }
             let mut bad: Vec<(Code, Span, String)> = Vec::new();
             let seen = std::cell::RefCell::new(Vec::new());
             let look = self.look(&alias);
@@ -2164,10 +2181,10 @@ impl<'a> Walk<'a> {
             let unresolved = std::cell::Cell::new(false);
             hit.set(false);
             let known = Known {
-                look, sets, solids, failed, said: &self.sets.said, arguments,
-                unresolved: &unresolved, normals: &normals, charts: &charts, joints: &joints,
-                quiet: &quiet, materials: &materials, unmade: &unmade, hit: &hit, probed: None,
-                faces: &faces,
+                look, sets, solids, failed, said: &self.sets.said, broken: &self.sets.broken,
+                arguments, unresolved: &unresolved, normals: &normals, charts: &charts,
+                joints: &joints, quiet: &quiet, materials: &materials, unmade: &unmade,
+                hit: &hit, probed: None, faces: &faces,
             };
             bad.extend(shadowed(&st, &sc, look, &directions));
             rewrite(&mut st.kind, &sc, known, &mut bad, &seen);
@@ -2322,7 +2339,7 @@ impl<'a> Walk<'a> {
         let faces = super::queries::Read::of(&self.faces);
         unmade.extend(faces.unmade());
         if unmade.is_empty() && failed.is_empty() && self.sets.said.is_empty()
-            && !self.standard.given.any_several()
+            && self.sets.broken.is_empty() && !self.standard.given.any_several()
             && !faces.waits_on(out.iter().map(|o| &o.0.kind)) {
             return unmade;
         }
@@ -2352,9 +2369,10 @@ impl<'a> Walk<'a> {
                 let (unresolved, hit, probed) = Default::default();
                 let known = Known {
                     look: self.look(alias), sets, solids, failed, said: &self.sets.said,
-                    arguments: &self.words.arguments, unresolved: &unresolved, normals: &normals,
-                    charts: &charts, joints: &joints, quiet: &quiet, materials,
-                    unmade: &unmade, hit: &hit, probed: Some(&probed), faces: &faces,
+                    broken: &self.sets.broken, arguments: &self.words.arguments,
+                    unresolved: &unresolved, normals: &normals, charts: &charts,
+                    joints: &joints, quiet: &quiet, materials, unmade: &unmade, hit: &hit,
+                    probed: Some(&probed), faces: &faces,
                 };
                 let mut kind = st.kind.clone();
                 faces.clear();

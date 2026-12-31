@@ -26,14 +26,27 @@ body is applied at each use, so `t := { p | p in nob }` was silent with `nob` no
 used it, and then said it and what followed of it.  Once every name is known (`resolve`), each set an
 author wrote is read where it stands (`Walk::set_names`) — a component's once for each instance, its
 formals bound, and one no document makes not at all — and a name that is nothing is E101 where it is
-written, once; so is a number no one declares, and a call of no component E103.  What the body binds
-or declares itself is the use's to make and is not judged, nor an index only a use works out, nor the
-library's own sets.  The spans said are kept (`SetState::said`): a statement a use makes of one is
-quiet, and a region solid over it unmade (`unmade_by_refusal`), as with any other name said to be
-nothing.  Reading a frame's datum there is no use of it, and makes none.  Not read: a direction
-misspelt at `along:`, which the elaborator says with what it takes, at a use.  Gate:
-`names::a_name_for_nothing_in_a_set_is_said_used_or_not`,
+written, once.  What the body binds or declares itself is the use's to make and is not judged, nor
+an index only a use works out, nor the library's own sets.  The spans said are kept
+(`SetState::said`): a statement a use makes of one is quiet, and a region solid over it unmade
+(`unmade_by_refusal`), as with any other name said to be nothing.  Reading a frame's datum there is
+no use of it, and makes none.  Gate: `names::a_name_for_nothing_in_a_set_is_said_used_or_not`,
 `names::a_set_nothing_uses_may_name_anything_there_is`.
+
+**So are its numbers, its words, its calls and its directions** (#1917, `Walk::set_reads`), before any
+use of it is expanded (`expand_sets`), since a use reads them with its own spans: a number for nothing
+is E101 at the number, bare or past a group, a call or a list's item (`g.nosuch`); a relation word
+nothing defines E102 at the word, and what a defined one does not take at the argument; a call of no
+component, a number of one that is none, or an argument for no formal, E103; an `along:` that is none
+E040 with what it takes.  Each is said in the words a statement of the document's is refused in, at
+the author's own text, and once whatever uses the set.  Only what is **not there** is judged so: what
+is there and is of the wrong kind (`<= ring`), and a name of the document's a component's body cannot
+see, wait for a use.  An index (`rows[0].bore`) is not read.  The set is then **broken**
+(`SetState::broken`): a statement using it, or a set over it, is left unexpanded and is quiet
+(`Walk::uses_broken`), and a region solid of it unmade, so nothing says it is no region.  A set
+reading a number that did not work out where it is defined is broken alike, with nothing said of it.
+Gate: `names::what_a_set_reads_that_is_not_there_is_said_used_or_not`,
+`imported_groups::a_renamed_groups_member_is_judged_in_a_set`.
 
 **The notation of sets** (#783, [0.205]): the parser lowers it, token by token, to the forms the
 rest of this file reads (`syntax/notation.rs`, run on every text `parse_at` reads, a module's

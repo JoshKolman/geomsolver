@@ -1443,6 +1443,9 @@ struct SetState<'a> {
     made_of: BTreeSet<String>,
     /// Where a set's body names what is nothing, said so (`Walk::set_names`).
     said: BTreeSet<Span>,
+    /// The sets whose body reads a number, a word or a call that is not there, said so
+    /// (`Walk::set_reads`): what uses one is quiet.
+    broken: BTreeSet<String>,
 }
 
 /// A document statement whose `a meets b` read a solid not built where the drawing stands
@@ -1813,7 +1816,7 @@ impl<'a> Walk<'a> {
                 ranging: BTreeMap::new(),
                 sheets: Vec::new(),
                 shells: Vec::new(),
-                by: BTreeMap::new(), said: BTreeSet::new(),
+                by: BTreeMap::new(), said: BTreeSet::new(), broken: BTreeSet::new(),
                 of_solids: BTreeSet::new(),
                 made_of: BTreeSet::new(),
             },
