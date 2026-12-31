@@ -229,3 +229,126 @@ fn a_cube_bored_three_skew_ways_is_shelled_until_its_cavity_is_crumbs() {
         }
     }
 }
+
+// --- walls that break one another ------------------------------------------------------------------
+
+use std::f64::consts::{PI,SQRT_2};
+
+/// The cube of half side 5 about the origin bored through by a cylinder of each radius about each
+/// axis (a point of it and its direction).
+fn bored(bores: &[(V,V,f64)]) -> Brep {
+    bores.iter().fold(block([-5.;3],[5.;3]),|b,&(o,z,r)| {
+        combined(&b,&prism(&disc(o,z,r),-12.,12.).unwrap(),Op::Cut,0.).unwrap()
+    })
+}
+
+/// How far `p` stands from the axis through `o` along the unit `z`.
+fn from_axis(p: V,(o,z): (V,V)) -> f64 {
+    let q: V = std::array::from_fn(|k| p[k]-o[k]);
+    let h = q[0]*z[0]+q[1]*z[1]+q[2]*z[2];
+    (q[0]*q[0]+q[1]*q[1]+q[2]*q[2]-h*h).max(0.).sqrt()
+}
+
+fn measured(what: &str,b: &Brep,v: f64,a: f64) {
+    let area = b.faces().iter().map(|f| cad_kernel::props::area(b,f)).sum::<f64>();
+    let volume = volume(b);
+    assert!((volume-v).abs() <= 1e-10*v,"{what}: volume {volume}, not {v}");
+    assert!((area-a).abs() <= 1e-10*a,"{what}: area {area}, not {a}");
+}
+
+const X: V = [1.,0.,0.];
+const Y: V = [0.,1.,0.];
+const Z: V = [0.,0.,1.];
+
+/// Equal bores crossing at one point part each other's walls into pieces that touch where the
+/// crossings meet: brep-bench's shell/cross-bored-block-open-top, block-bored-three-ways-open-top and
+/// -hollowed-into-eight.
+#[test]
+fn equal_bores_crossing_at_a_point_are_shelled_to_their_closed_forms() {
+    let o = [0.;3];
+    let two = bored(&[(o,X,2.),(o,Y,2.)]);
+    let (s,_) = opened("two bores",&two,&faces_through(&two,&[[4.,4.,5.]]),0.5,Join::Round);
+    measured("two bores",&s,1139./6.+65.*PI/2.,778.+129.*PI);
+    let three = bored(&[(o,X,2.),(o,Y,2.),(o,Z,2.)]);
+    let (s,_) = opened("three bores",&three,&faces_through(&three,&[[4.,4.,5.]]),1.,Join::Round);
+    measured("three bores",&s,424.-152.*SQRT_2+105.*PI,888.-312.*SQRT_2+210.*PI);
+    // grown wider than the box between the moved sides, they leave its eight corners
+    let (s,h) = opened("three bores hollowed",&three,&[],1.75,Join::Round);
+    assert_eq!(h.connected_shells().len(),8,"a void in each corner");
+    measured("three bores hollowed",&s,709.86322384628738,797.96896922522588);
+}
+
+/// Bores of any sizes that run through one another off centre: one swallowed all but a sliver by the
+/// next, one breaking out of another's side, one touching another from within, one open at the top.
+#[test]
+fn bores_that_break_one_another_are_shelled_by_their_distances() {
+    let cases: [(&str,&[(V,V,f64)],f64,bool);4] = [
+        ("one breaking out of another",&[([0.,0.,-0.5],X,2.),([0.,0.,1.],Y,1.5)],0.5,true),
+        ("one touching another from within",&[([0.;3],X,2.),([0.,0.,0.5],Y,1.5)],0.5,true),
+        ("one down to a sliver",&[([-0.125,0.,-0.75],Y,1.75),([0.,-0.25,-0.5],X,0.75),([0.9375,-0.75,0.],Z,0.75)],0.5,true),
+        ("three closed",&[([2.,0.,-0.5],Y,2.25),([0.5,0.625,0.],Z,0.75),([0.,-1.5,0.],X,0.75)],0.5,false),
+    ];
+    for (what,bores,t,top) in cases {
+        let b = bored(bores);
+        let open = if top { faces_through(&b,&[[4.9,4.9,5.]]) } else { vec![] };
+        let (s,_) = opened(what,&b,&open,t,Join::Round);
+        // what is outside the block or in a bore is a union, so its distance is the least of theirs
+        let bores = |p: V| bores.iter().map(|&(o,z,r)| from_axis(p,(o,z))-r).fold(f64::INFINITY,f64::min);
+        let sides = |p: V| (0..3).map(|k| if k == 2 && top { p[k]+5. } else { 5.-p[k].abs() }).fold(f64::INFINITY,f64::min);
+        holds(what,&s,&scattered(1500,[-5.;3],[5.;3]),|p| {
+            let kept = bores(p).min(sides(p));
+            (t-kept).min(kept).min(5.-p[2])
+        });
+    }
+}
+
+/// Pipes from `lo` to `hi` along their axes, united.
+fn piped(pipes: &[(V,V,f64,[f64;2])]) -> Brep {
+    let one = |&(o,z,r,[lo,hi]): &(V,V,f64,[f64;2])| prism(&disc(o,z,r),lo,hi).unwrap();
+    pipes[1..].iter().fold(one(&pipes[0]),|b,p| combined(&b,&one(p),Op::Union,0.).unwrap())
+}
+
+/// Pipes joined where they cross, shelled sharp open at their ends, are hollowed by the pipes moved in
+/// and extended until they meet: brep-bench's shell/pipe-cross-open-at-its-ends and -tee-, a tee of
+/// equal pipes, three equal pipes crossing, a tee off centre leaning, and three pipes crossing, one of
+/// them buried where the others meet, which is hollowed rightly or refused.
+#[test]
+fn pipes_joined_are_shelled_sharp_by_their_walls_extended() {
+    let o = [0.;3];
+    let shell = |pipes: &[(V,V,f64,[f64;2])],t: f64| {
+        let b = piped(pipes);
+        let ends: Vec<V> = pipes.iter().flat_map(|&(o,z,_,run)| run.into_iter().filter(|&h| h != 0.)
+            .map(move |h| std::array::from_fn(|k| o[k]+h*z[k]))).collect();
+        let open = faces_through(&b,&ends);
+        (shelled(&b,&open,t,Side::In,Join::Sharp),b)
+    };
+    let within = |what: &str,s: &Brep,pipes: &[(V,V,f64,[f64;2])],t: f64| {
+        s.check(1e-7).unwrap_or_else(|e| panic!("{what}: {e}"));
+        let deep = |p: V,t: f64| pipes.iter().map(|&(o,z,r,[lo,hi])| {
+            let h = (0..3).map(|k| (p[k]-o[k])*z[k]).sum::<f64>();
+            (r-t-from_axis(p,(o,z))).min(h-lo).min(hi-h)
+        }).fold(f64::NEG_INFINITY,f64::max);
+        holds(what,s,&scattered(2500,[-9.;3],[9.;3]),|p| deep(p,0.).min(-deep(p,t)));
+    };
+    let cross = [(o,X,5.,[-15.,15.]),(o,Y,5.,[-15.,15.])];
+    let s = shell(&cross,1.).0.unwrap();
+    measured("a cross",&s,540.*PI-976./3.,1116.*PI-656.);
+    within("a cross",&s,&cross,1.);
+    let tee = [(o,X,5.,[-15.,15.]),(o,Z,3.,[0.,15.])];
+    let s = shell(&tee,1.).0.unwrap();
+    measured("a tee",&s,997.80558134598086,2065.1501072187545);
+    within("a tee",&s,&tee,1.);
+    // as wide as the run, the branch ends on its axis and touches its sides there
+    let equal = [(o,X,3.,[-15.,15.]),(o,Z,3.,[0.,15.])];
+    within("an equal tee",&shell(&equal,0.75).0.unwrap(),&equal,0.75);
+    let six = [(o,X,3.,[-12.,12.]),(o,Y,3.,[-12.,12.]),(o,Z,3.,[-12.,12.])];
+    within("six equal ends",&shell(&six,0.5).0.unwrap(),&six,0.5);
+    let leaning = [(o,X,4.,[-15.,15.]),([0.,0.5,0.],[0.6,0.,0.8],2.5,[0.,15.])];
+    within("a leaning tee",&shell(&leaning,0.75).0.unwrap(),&leaning,0.75);
+    // a third pipe that breaks neither's wall but under the other
+    let buried = [(o,X,5.,[-15.,15.]),(o,Z,3.,[0.,15.]),([0.,0.,7.],Y,2.,[-12.,12.])];
+    match shell(&buried,1.).0 {
+        Ok(s) => within("three pipes",&s,&buried,1.),
+        Err(e) => assert!(e.to_string().contains("not"),"refused by name: {e}"),
+    }
+}
