@@ -8,6 +8,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A ball whose touch runs off its face across a tangent seam, on to an end where another face cuts the
+  run off, rolls on the face beyond to that end and past it: the foot of a rib with a rounded top, where
+  the rib comes down lower than the ball's touch. It was refused as larger than the face can hold, or,
+  its touch past the seam from end to end, rolled on the face's plane run on past its edge, and took
+  what no ball reaches.
+
 ## [0.45.2] - 2026-12-30
 
 **Rounds and chamfers on turned splines, and some speed.** On a GitHub runner the tumbling Benchy takes

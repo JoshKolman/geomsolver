@@ -527,7 +527,9 @@ no plane, into a face no cylinder along a straight seam nor torus about the plan
 beside a wall neither a plane, a cylinder, a cone nor a sphere; off the seam's axis, round a stretch
 of a circle, where the edge or the wall's strip crosses the seam's normal surface or the leg
 crosses no seam; along a traced edge, where the run crosses the seam's normal surface or its
-footprint crosses the seam other than twice; beside a seam along a straight edge into a face no
+footprint crosses the seam other than twice, where the kernel's own ball rolled over the seam does
+not stand in for the round either (a rounded rib's foot whose ball is on its top's round to the end
+the rib's low face cuts it off at does: #1873, `rib_foot`); beside a seam along a straight edge into a face no
 line along the edge turns about (#962), past that face (a chain of more than one face into it),
 from a face no plane, beside or into a face neither a plane, a cylinder, a cone nor a sphere, or
 where its run ends on a curved face. The gate holds every one to the

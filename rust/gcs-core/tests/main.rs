@@ -327,6 +327,7 @@ mod renderer;
 mod resting_touches;
 mod revolve;
 mod revolved_regions;
+mod rib_foot;
 mod rigid_solids;
 mod ring;
 mod rim_over_rounds;

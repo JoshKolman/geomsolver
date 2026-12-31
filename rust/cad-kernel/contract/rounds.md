@@ -997,7 +997,11 @@ front holding a knot of full multiplicity at the front's knot.
 **Gate:** `seam_overruns::a_ball_wider_than_its_ledge_rolls_on_across_the_seam_onto_the_rim`,
 `seam_overruns::a_ball_round_a_leaning_boss_rolls_on_across_the_seam_beside_its_wall`,
 `eave_overruns::a_rim_whose_ball_touches_the_eaves_the_whole_run_rolls_on_them_end_to_end`,
-`eave_overruns::a_rims_runs_handing_over_on_the_eaves_end_on_one_arc`.
+`eave_overruns::a_rims_runs_handing_over_on_the_eaves_end_on_one_arc`,
+`seam_ends::a_foot_whose_ball_stands_on_a_ribs_round_at_its_low_end_is_rounded`,
+`seam_ends::a_rim_whose_ball_stands_on_a_ribs_round_at_its_low_end_is_rounded`,
+`seam_ends::a_foot_whose_ball_stands_on_a_ribs_round_from_end_to_end_is_rounded`,
+`seam_ends::a_foot_whose_ball_crosses_a_ribs_seam_past_its_low_end_is_rounded`.
 
 **Where a side's face goes on tangent into another across an edge beside the run** — not from the
 run's vertex, as a smooth crease's side does — and is narrower than the ball's touch over a stretch
@@ -1033,8 +1037,20 @@ the plane its arc — not in that other ball's plane: the next run's ball there 
 contacts the same, so the two pieces end on one arc, where the other plane, leaning off it where
 the face beyond curves across the run (the eaves round the house's corner), cut the two canals,
 which part beyond it, along two curves, and the Boolean adding the second piece left a lens
-between them (benchy's roof, 0.6 long and 1.2e-6 across, refused by a door frame added after). A
-stretch running
+between them (benchy's roof, 0.6 long and 1.2e-6 across, refused by a door frame added after).
+
+**And it may run to an end a face cuts off** (#1873: the foot of a rib whose sloping top is rounded
+into its side, the rib's low end no higher than the ball's touch): the ball rolls on past that end
+against the face beyond, as it does against the side's own, its contact read against the seam's
+curve run on past its edge from there to the canal's end alone, and the cut takes off the whole
+piece there. Where the contact crosses the seam only past an end, as far as the ball rolls on,
+the canal changes face there as anywhere else. So it is of a seam that is a line or a conic and a
+face a closed form carries on past its edge; onto a sheet, which ends at its edge, it is not built.
+Before, such a ball was refused as larger than the side can hold, or, its touch past the seam from
+one cut end to the other, rolled on the side's plane run on, up to where no ball stands, with
+nothing said.
+
+A stretch running
 to any other end of the canal, across a seam's end or on both sides at once, or past the seam by
 no more than rounding, is none: the run is built as before, and a ball wider than its face refused
 as larger than the face can hold.
@@ -1057,6 +1073,13 @@ off that section (by Green's theorem over its lines and arcs) over the run, to 1
 With the house's wall straight only to `|y| = 3.7`, the eaves curving round its corner where the
 side's run hands over to the corner's, the two runs cut from the slab leave no face smaller than a
 thousandth of a square millimetre (before, a lens of 5.2e-7 between the two curves).
+The rib's gates have its side `y = 0` rounded into its top across a line falling along it: a foot's
+ball of 1 against the floor and a round of 1, a bottom edge's within the rib against one of 3, the
+touch crossing the seam midway, a twelfth past the high end, two and a half past it, and nowhere; and
+touching the side all along the rib, the seam crossed a fifth past the low end. The spine is
+the closed form (the ball's radius off the side, or off the round's axis by the two radii's sum or
+difference) to 1e-6 on past both ends, and the volume the integral of the columns between the rib and
+the balls' envelope, to a millionth.
 
 ## A ball rolls on against a sharp edge beside the run where the face beyond turns back over it
 
