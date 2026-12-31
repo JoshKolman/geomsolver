@@ -125,6 +125,7 @@ mod loose_slivers;
 mod loose_walks;
 mod measured_gaps;
 mod measured_past_the_border;
+mod seam_ends;
 mod seam_overruns;
 mod seams_apart;
 mod seams_aslant;
