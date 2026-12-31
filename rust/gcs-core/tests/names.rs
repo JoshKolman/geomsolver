@@ -749,7 +749,8 @@ fn what_a_name_for_a_chain_a_set_or_a_body_is_told_to_write_is_taken() {
     same("component C(b: solid, t: solid) { t cut b }\nC(part, bore)\n", plain);
     same("component W(t: solid) {\ncore := solid(t)\nout := solid(core)\n}\nw := W(block)\n\
           bore cut w.core\nbore cut w.out\n", plain);
+    // (a pin is the bore's own shape, so nothing of it is left to cut `part` with)
     same("repeat 2 as k {\nbore cut pin[k]\nx := solid(block)\ny := solid(x)\nbore cut x\n}\n",
-         plain);
+         [plain[0], plain[0]]);
     same("w := solid(block)\nv := solid(part)\n", plain);
 }
