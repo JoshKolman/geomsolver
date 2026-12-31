@@ -6372,7 +6372,7 @@ fn pieces_of_face(f: &Face,halves: &[Half],out: &[WEdge],loose: &[f64],pool: &Po
         r => r,
     };
     let cycles = match trace(false) {
-        Err(_) if f.surface.sheet() => match trace(true) {
+        Err(_) => match trace(true) {
             Err(e) => match nodes_apart(halves,&nodes,&ends) {
                 Some(apart) => {
                     if super::debug() { eprintln!("pieces: the walk read again, its outline's corners within a node of each other apart") }
