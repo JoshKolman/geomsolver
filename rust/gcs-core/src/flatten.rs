@@ -59,6 +59,7 @@ mod lists;
 mod given;
 pub(crate) mod said;
 
+pub(crate) use queries::FACES;
 pub(crate) use faces::REACH;
 pub(crate) use faces::not_beside;
 pub use faces::{CurvePlace, CurveTouch, FaceAxis, FacePlane, LinkWanted, RoundLean, RoundSide,
@@ -547,6 +548,9 @@ pub struct Expansion {
     pub directions_wanted: BTreeSet<String>,
     /// Each path into something drawn that a set's body puts its point in, or out of (`FacePast`).
     pub set_paths: Vec<FacePast>,
+    /// Each definition written as a path past a solid (`side := part.block.r`), refused as no
+    /// number until the elaborator tells whether it names a face or a body (`NamedPast`, #1876).
+    pub named_past: Vec<NamedPast>,
     /// Every set of faces that held a face against a direction of a solid whose boundary was not built
     /// where the drawing is seeded (#948), by where its E103 is said: for the elaborator to read
     /// again where it solves (`program::at_solve`) — a seed off its arc's circle builds no face,
@@ -1260,6 +1264,11 @@ struct Checks {
     /// in and what is to be said: judged once every name is known, since only then can a name for
     /// a point be told from one for nothing (`names_as_values`).
     named: Vec<(String, Ref, Scope, Diag)>,
+    /// Those among them naming a path past a solid: see `Expansion::named_past`.
+    past: Vec<NamedPast>,
+    /// Each name a block or a set of faces runs over that names nothing, with its scope and why:
+    /// said once what a call or a use was given is (`Walk::missing_walks`).
+    missing: Vec<(Ref, Scope, (Code, String))>,
     /// Where a statement read a name nothing declares (E101): the statement is not emitted, so
     /// the name never reaches the expression graph to become an unknown of its own making.
     refused: Vec<Span>,
@@ -1943,6 +1952,7 @@ impl<'a> Walk<'a> {
             every: self.faces.every.into_inner(),
             directions_wanted: self.faces.wanted,
             set_paths,
+            named_past: self.checks.past,
             unread: self.faces.unread,
             unbuilt: self.faces.unbuilt,
             across: self.faces.across,
@@ -1960,8 +1970,18 @@ pub struct FacePast {
     pub at: Span,
 }
 
+/// A definition that came to no number and is written as a path past a solid, `side :=
+/// part.block.r`: the path and where, the name defined, and the path as written.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NamedPast {
+    pub past: FacePast,
+    pub name: String,
+    pub written: String,
+}
+
 // Object file schema.
 crate::record!(FacePast { of, path, at });
+crate::record!(NamedPast { past, name, written });
 crate::record!(AlongRead { solid, face, layer, along, line, held });
 crate::record!(Apart { solid, faces, layer, at });
 crate::record!(ThroughRead { solid, face, layer, point, held });
