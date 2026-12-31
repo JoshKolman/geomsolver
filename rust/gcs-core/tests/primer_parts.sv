@@ -1533,3 +1533,11 @@ blank := solid(std.solids.Prism(face(tip, rim, root, back), from: -steel.t, to: 
 //// here
 //// use gearbox                          // gearbox.step: a housing, two bolts, an input shaft of a gear and a key
 //// here
+//// a distance(<= 40mm) c             // the solve finds a drawing where it holds
+unit mm
+use std
+in std.front {
+a := fix((0, 0)) point
+c := point hint((50, 30))
+}
+//// here

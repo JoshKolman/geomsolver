@@ -196,7 +196,7 @@ pub(super) fn bends(sk: &Sketch, steps: &[usize], scattered: &BTreeSet<usize>,
 fn radius_of(sk: &Sketch, arc: usize) -> Option<f64> {
     let e = EntRef::arc(arc);
     let r = match sk.constraints.iter()
-        .find(|c| c.kind == CKind::Radius && !c.claim && c.args[0].ent() == e) {
+        .find(|c| c.kind == CKind::Radius && c.states_rows() && c.args[0].ent() == e) {
         Some(c) => number(sk, &c.args[1])?,
         None => {
             let p = &sk.params[sk.arcs[arc].radius as usize];

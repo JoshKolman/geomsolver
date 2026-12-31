@@ -483,6 +483,13 @@ where a rule came from.
     neither, or whose bounds all hold, solves to the same bits.
   - **Said** by `report::limits_text`, off `Diagnosis::limits`: read at the solved pose, not kept
     from the drive.
+  - **Claimed** ([0.405]): `claim over t { m distance(>= 3mm) g }` is the same `Constraint` with
+    `claim` set, made by `Walk::walk_claim_over` of each statement of the body that writes a bound,
+    over a declared parameter alone; the rest of the body is the swept claim's.  It is no limit:
+    `limits::stated`, which all that drives reads, leaves it out, and `limits::claimed` reads it as
+    `limits::read` reads a stated one.  `Diagnosis::claims_over` has each, and one refuted is in
+    `claims_violated` too; one that holds is in no list, being read and not proved.
+    `report::claims_over_texts`, `claimsOver` in the JSON; `tests/claimed_bounds.rs` is the gate.
   - **Gate**: `tests/limits.rs`, against closed forms: the least move, a hump come up past the one
     brought down, one out of reach, two against each other, nothing free, several starts, a stretch.
 - **General drives** (#391 S5, [0.143]): a joint's value that reads a declared parameter

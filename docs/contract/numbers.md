@@ -211,7 +211,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   space) and `expr::judge_measured` decides it by `Cmp::keeps`: **holds** or **refuted**, never
   a theorem — `report::measured_claim_text` and `measured_claims_json` (`measuredClaims`).  The
   drawing is the same with one deleted.  `tests/claim.rs`'s
-  `a_claim_over_measurements_is_judged_where_the_drawing_solved` is the gate.
+  `a_claim_over_measurements_is_judged_where_the_drawing_solved` is the gate.  Of one measurement
+  against a number the relation's bound says the same and can be stated too ([0.405], solver.md): a
+  comparison stated outside a set is refused naming it (`regions::of_the_drawing`).
 - **A claim over a set of faces is an `every` no face asks** (#993, [0.320]).  `claim every b in
   S.faces: COND` is a value claim's text (`ValueClaim::over_faces`; the notation passes it on where
   the range ends in `.faces`, and lowers `every q in a: q in b` as before).  The walk sets it aside

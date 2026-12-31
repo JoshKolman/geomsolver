@@ -595,8 +595,8 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   from `P.origin`, `<=`/`>=` 0, lowered by `relations::side_of_plane`; `Written::side`).
   Parsed as `OpArg::Bound { cmp: syntax::Cmp, hi }` before the number's `OpArg::Dim`, which every
   number reader keeps reading; `RelationForm::bound`, `ResolvedRelation::bound`, the canonical
-  form's `bound`; checked by `relations::bound_of` (`CKind::boundable`: ordinate, distances; not a
-  claim; E040). `Constraint::bound` compiles **no row**: `Constraint::states_rows()` (false for a
+  form's `bound`; checked by `relations::bound_of` (`CKind::boundable`: ordinate, distances, sizes;
+  E040). `Constraint::bound` compiles **no row**: `Constraint::states_rows()` (false for a
   claim or a bound) is what every seam that compiles, counts or welds rows asks (`System::new`,
   `n_residuals`, `cgraph`, `witness`, `graft::Part`), and `acts()` is `!soft && states_rows()`;
   callouts skip it, the witness drops it, `topology_key` marks it `~`. `Constraint::reading` is the number that
@@ -653,8 +653,21 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   `Diagnosis::claims_along` alone.  `claimsAlong` in the JSON, `report::claims_along_texts` the
   lines.  The edge is `bound_tol`, a stated bound's, so a band stated and then claimed agree.
   `tests/claims_along.rs` is the gate.
-  **A bound that steers nothing** (#345 S3, [0.115]): `CKind::steers` is `boundable` less
-  `RegularWithin`, a flank's least area factor read at a point a search finds — no point of the
+  **Any other bound is claimed as it is stated** ([0.405]): `claim a distance(<= 40mm) b` is the
+  `Constraint` the statement is, with `claim` set.  It drives nothing (every reader of `bound` that
+  steers leaves a claim out), so the drawing is what it is without it.  `diagnose::claims::bounded`
+  judges it: whether it holds is `solve::claim_reading`, which `bound_reading` is for a stated one,
+  so the two cannot disagree.  It has no row to test the rank of: it is a theorem where no freedom of
+  the drawing (`limits::ways`) moves how far what it reads is from its edges, by slope or by crease (a distance of nothing
+  has no slope), else consuming.  A theorem that is a bound is given no certified margin.  In a `claim
+  { … }` block one is E040: the block's witnesses are drawn by equations.
+  `report::claimed_bound_text` says what it reads.  `tests/claimed_bounds.rs` is the gate.
+  **A bound on a size is met by moving** ([0.405]): `CKind::sizes`, a radius and the length of an arc,
+  a spline or a curve, has no point to carry across its edge, so it does not `steer`; it is met by
+  `System::banded`, with the bounds along a curve.  What reads the number a `Radius` states (a round's,
+  a bend's, `cgraph`'s) asks `states_rows`: a bound states none.  The same gate.
+  **A bound that steers nothing** (#345 S3, [0.115]): `CKind::steers` is `boundable` less the sizes
+  and `RegularWithin`, a flank's least area factor read at a point a search finds — no point of the
   drawing to carry across its edge, no root to choose.  `solve::bounds::broken`, so `cross_bounds`
   and `steer`'s crossings and its block search, and `blocks::Search`'s bounds read only bounds
   that steer; the verdict reads every bound (`bounds_hold`), so one broken is still `BOUND_BROKEN`.

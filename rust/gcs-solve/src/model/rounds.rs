@@ -415,7 +415,8 @@ pub fn overruns(sk: &Sketch) -> Vec<String> {
     let radius = |k: &Round| {
         let arc = EntRef::arc(k.arc as usize);
         sk.constraints.iter()
-            .find(|c| c.kind == crate::constraints::CKind::Radius && c.args[0].ent() == arc)
+            .find(|c| c.kind == crate::constraints::CKind::Radius && c.states_rows()
+                && c.args[0].ent() == arc)
             .map(|c| c.args[1].value(sk))
             .unwrap_or(sk.params[sk.arcs[k.arc as usize].radius as usize].value)
     };

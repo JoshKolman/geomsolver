@@ -45,12 +45,16 @@ pub(in crate::program) fn solid_claims(
 
 /// A statement of a swept claim's body that is no claim a sweep judges (#74), refused: left
 /// alone it would read as one that held.
-fn unswept(st: &Stmt, what: &str, over: &crate::model::Sweep, diags: &mut Vec<Diag>) {
+fn unswept(sk: &Sketch, st: &Stmt, what: &str, over: &crate::model::Sweep,
+           diags: &mut Vec<Diag>) {
     diags.push(Diag::within(Code::E040, st.span, st.id, format!(
-        "a claim over `{}` judges solids (`clear`, `fits`, `every q in a: q in b`) and \
-         measurements (`distance(p, l) >= 2mm`, `angle(l1, l2) <= 5deg`), and {what} is neither: \
-         claim what it comes to as a measurement, or claim it by itself where the drawing solved",
-        over.name())));
+        "a claim over `{n}` judges solids (`clear`, `fits`, `every q in a: q in b`), measurements \
+         (`distance(p, l) >= 2mm`, `angle(l1, l2) <= 5deg`){}, and {what} is neither: claim what it \
+         comes to as a measurement, or claim it by itself where the drawing solved",
+        match sk.parameters.contains_key(over.name()) {
+            true => " and bounds (`p distance(>= 2mm) l`)",
+            false => "",
+        }, n = over.name())));
 }
 
 fn solid_claim(
@@ -64,7 +68,7 @@ fn solid_claim(
 ) {
     let StmtKind::Relation(r) = &st.kind else {
         if let Some(over) = over {
-            unswept(st, "this", over, diags);
+            unswept(sk, st, "this", over, diags);
         }
         return;
     };
@@ -73,7 +77,7 @@ fn solid_claim(
     }
     let Some(w) = r.form.written() else {
         if let Some(over) = over {
-            unswept(st, "this", over, diags);
+            unswept(sk, st, "this", over, diags);
         }
         return;
     };
@@ -82,7 +86,7 @@ fn solid_claim(
     }
     let Some(word) = crate::constraints::solid_word(&w.word.text) else {
         if let Some(over) = over {
-            unswept(st, &format!("`{}`", w.spelled()), over, diags);
+            unswept(sk, st, &format!("`{}`", w.spelled()), over, diags);
         }
         return;
     };
@@ -90,7 +94,7 @@ fn solid_claim(
     // ends a region's term, not a claim about solids (§9.6, #183, `constrain`'s one reading)
     if !matches!(crate::program::relations::shape(sk, res, w), crate::program::relations::Shape::Other) {
         if let Some(over) = over {
-            unswept(st, &format!("this `{}`", w.spelled()), over, diags);
+            unswept(sk, st, &format!("this `{}`", w.spelled()), over, diags);
         }
         return;
     }
@@ -284,7 +288,7 @@ fn on_face(sk: &mut Sketch, res: &Resolver, st: &Stmt, r: &crate::ir::Relation,
         return true;
     };
     if let Some(over) = over {
-        unswept(st, "a curve on a face", over, diags);
+        unswept(sk, st, "a curve on a face", over, diags);
         return true;
     }
     // a face there never was, said as that: one a cut left nothing of is the judgement's to say

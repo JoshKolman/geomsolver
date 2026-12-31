@@ -27,6 +27,8 @@ pub(super) struct Claims {
     pub consuming: Vec<u32>,
     /// Those of a curve's points, each as it came to, filed above too where it is told.
     pub along: Vec<crate::solve::ranged::proved::Judged>,
+    /// Those along a parameter, `claim over t { … }`, each as it was read, one broken filed above.
+    pub over: Vec<crate::limits::Limited>,
 }
 
 /// Whether a claim's row holds (§9.7): the rule `violated_constraints` states against a compiled
@@ -62,8 +64,87 @@ pub(super) fn judge(
         return out;
     }
     plain(sk, sys, tol, numeric, &mut out);
+    bounded(sk, sys, numeric, &mut out);
     blocks(sk, sys, tol, numeric, &mut out);
     along(sk, &mut out);
+    out.over = crate::limits::claimed(sk);
+    out.violated.extend(out.over.iter().filter(|l| l.places.is_ok() && !l.holds()).map(|l| l.id));
+    out
+}
+
+/// How much of a move along a freedom a bound's reading may show and still be the drawing's: well
+/// over the curve of the drawing's solutions at the step it is read over.
+const STILL: f64 = 1e-4;
+
+/// The bounds claimed (`claim a distance(<= 40mm) b`), each held or not by the rule a stated one is
+/// (`solve::claim_reading`).  A bound adds no rank, so what tells one the drawing says from one only
+/// its pose keeps is whether the number it reads is the drawing's: **a theorem where no freedom
+/// moves it**, and else consuming.
+fn bounded(sk: &Sketch, sys: &mut System, numeric: bool, out: &mut Claims) {
+    let claims: Vec<&Constraint> = sk.constraints.iter()
+        .filter(|c| c.claim && c.bound.is_some() && c.witness.is_none())
+        .filter(|c| c.ranged.is_none() && c.over.is_none())
+        .collect();
+    let tol = crate::solve::bound_tol(sk);
+    let held: Vec<&Constraint> = claims.into_iter().filter(|c| {
+        // one nothing can be read of holds of nothing
+        let holds = crate::solve::claim_reading(sk, c, tol).is_some_and(|r| r.holds);
+        if !holds {
+            out.violated.push(c.id);
+        }
+        holds
+    }).collect();
+    let moves = match numeric && !held.is_empty() {
+        true => moving(sk, sys, &held),
+        false => vec![false; held.len()],
+    };
+    for (c, moves) in held.iter().zip(moves) {
+        if moves { &mut out.consuming } else { &mut out.theorem }.push(c.id);
+    }
+}
+
+/// Whether some freedom of the drawing moves how far what each of `claims` reads stands from its
+/// edges: its slope along each, and its crease, which a distance of nothing has where its slope is
+/// none.  An edge may read an unknown of the drawing, and move as the reading does or by itself.
+fn moving(sk: &Sketch, sys: &mut System, claims: &[&Constraint]) -> Vec<bool> {
+    let z = sys.z0(sk);
+    let ways = crate::limits::ways(sys, &z);
+    // one read by a search is asked of no freedom: it holds where it was found
+    let mut out: Vec<bool> = claims.iter().map(|c| ways.cols > 0 && c.kind.searched()).collect();
+    let size = sk.extent().max(f64::MIN_POSITIVE);
+    let h = 1e-6 * size;
+    let read = |sk: &Sketch| -> Vec<[f64; 2]> {
+        claims.iter().map(|c| {
+            if c.kind.searched() {
+                return [0.0; 2];
+            }
+            let at = c.reading(sk).unwrap_or(f64::NAN);
+            let edge = c.free.map_or(0.0, |f| f.m * sk.params[f.param as usize].value + f.c);
+            [at - edge, if c.bound.is_some_and(|b| b.hi.is_some()) { at } else { 0.0 }]
+        }).collect()
+    };
+    let here = read(sk);
+    let mut moved = sk.clone();
+    for j in 0..ways.cols {
+        let mut put = |s: f64| {
+            let to: Vec<f64> = z.iter().enumerate().map(|(i, x)| x + s * ways.at(i, j)).collect();
+            moved.set_x(&sys.full_x(&to));
+            let _ = crate::expr::evaluate(&mut moved);
+            read(&moved)
+        };
+        let (ahead, back) = (put(h), put(-h));
+        for (k, c) in claims.iter().enumerate() {
+            let unit = match c.kind.dimension_kind() {
+                crate::constraints::SpecKind::Length => 1.0,
+                _ => size,
+            };
+            for e in 0..2 {
+                let (a, b) = (ahead[k][e] - here[k][e], back[k][e] - here[k][e]);
+                // not read there is not still
+                out[k] |= !(unit * a.abs().max(b.abs()) / h <= STILL);
+            }
+        }
+    }
     out
 }
 
@@ -82,11 +163,12 @@ fn along(sk: &Sketch, out: &mut Claims) {
 }
 
 /// The claims stated one at a time.  A claim with witnesses of its own is judged by its block
-/// (`blocks`), and one of a curve's points by the curve (`along`).
+/// (`blocks`), and a bound by what it reads (`bounded`), of a curve's points by the curve
+/// (`along`).
 fn plain(sk: &Sketch, sys: &mut System, tol: f64, numeric: bool, out: &mut Claims) {
     let claims: Vec<&Constraint> =
         sk.constraints.iter()
-            .filter(|c| c.claim && c.witness.is_none() && c.ranged.is_none()).collect();
+            .filter(|c| c.claim && c.witness.is_none() && c.bound.is_none()).collect();
     if claims.is_empty() {
         return;
     }

@@ -592,14 +592,21 @@ pub(crate) fn stated(sk: &Sketch) -> bool {
         .any(|c| c.bound.is_some() && !c.claim && (c.ranged.is_some() || c.over.is_some()))
 }
 
+/// Whether the drawing bounds a size, a radius or a length along a curve, which is met by moving it
+/// too (`CKind::sizes`).
+fn bounds_sizes(sk: &Sketch) -> bool {
+    sk.constraints.iter().any(|c| c.bound.is_some() && !c.claim && c.kind.sizes())
+}
+
 /// Whether every bound of the drawing holds, its limits along a parameter too.
 pub fn all_hold(sk: &Sketch) -> bool {
     bounds_hold(sk) && crate::limits::hold(sk)
 }
 
 impl System {
-    /// **The drawing moved to where every bound along a curve and every limit along a parameter
-    /// holds** (#74), from the solution it stands at, along the freedom its rows leave: each bound —
+    /// **The drawing moved to where every bound along a curve, every limit along a parameter and
+    /// every bound on a size holds** (#74), from the solution it stands at, along the freedom its
+    /// rows leave: each bound —
     /// one read at its own point too, so none is broken for another — held at the places it comes
     /// nearest to breaking, and the drawing taken to the nearest to where it stood that meets them
     /// all to first order; the rows solved again from there, a step halved until it comes to less by
@@ -607,7 +614,7 @@ impl System {
     /// drawing is left where it breaks them least.  `None`, the drawing as it stood, where nothing
     /// moved it.
     pub(super) fn banded(&mut self, sk: &mut Sketch, opts: SolveOpts) -> Option<SolveResult> {
-        if !stated(sk) || !crate::follow::limited() {
+        if !(stated(sk) || bounds_sizes(sk)) || !crate::follow::limited() {
             return None;
         }
         let stood = sk.standing.is_some();

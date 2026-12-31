@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.404 — December 2026**
+**Specification, Draft 0.405 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -3349,10 +3349,12 @@ p in P                        // behind P's normal: p distance(<= 0, along: n) P
 p not in P                       // in front of it
 ```
 
-- **What takes one:** a measure a solve can be steered along — an ordinate (so `inside` and `outside` a plane, the point's ordinate along the plane's normal from its origin), a distance between points, and a point's or a parallel line's distance from a line, or a point's from an axis. A bound on any other kind is **E040**.
+- **What takes one:** a measure a solve can be steered along — an ordinate (so `inside` and `outside` a plane, the point's ordinate along the plane's normal from its origin), a distance between points, and a point's or a parallel line's distance from a line, or a point's from an axis; **[0.405]** and a size, a circle's or an arc's `radius` and the `length` of an arc, a spline or a curve as of a line. A bound on any other kind is **E040**.
 - **Closed:** `>=`, `<=` and `in:` include their edge, where a solution may stand. `>` and `<` are refused.
-- **Its number:** zero may be written, as it may in an ordinate's equality **[0.188]** (§6.7). A bound may not be a `claim` (**E040**): a bound chooses which solution is meant, and a claim asks about the one there is. It may read an unknown only where a row of the drawing reads it too (**[0.64]**, a cone's half its side is chosen against), read as it stands: on the seeds its seed, on the solution its solution; one nothing else reads is **E040**, since a bound adds no freedom. **[0.370]** One that `least` settles (§9.13) it may read with no row beside it.
+- **Its number:** zero may be written, as it may in an ordinate's equality **[0.188]** (§6.7). It may read an unknown only where a row of the drawing reads it too (**[0.64]**, a cone's half its side is chosen against), read as it stands: on the seeds its seed, on the solution its solution; one nothing else reads is **E040**, since a bound adds no freedom. **[0.370]** One that `least` settles (§9.13) it may read with no row beside it.
 - **Meaning:** outside a set body, a bound **chooses the root**. It adds no row and no freedom, and is drawn as no callout. It does the work a seed did when the seed only picked a side, so it is read on the seeds first: a point whose seed breaks a bound is carried across its edge, to the mirror of its reading, as if it had been seeded there, and everything seeded from it or placed through it follows. The solver then checks it on the solution. Where it still does not hold, the solver looks for the root where it does, from the seeds and from the solution, and fails the solve where none is found (`a bound does not hold`). **[0.78]** A solver that constructs the drawing a block at a time (§15) holds each block to the bounds it decides — every quantity they read is the block's or placed before it — and looks for a block's root there, so the words choose the roots of a drawing with no seed at all. The diagnosis tells which bounds are violated, and which hold with the solution on their edge (*active*).
+- **[0.405] Stated or claimed, a bound is written alike.** `claim a distance(<= 40mm) c` asks of the solved drawing what `a distance(<= 40mm) c` holds it to (§9.7), so a requirement is never rewritten to be checked where it drove, or to drive where it was checked. Every bound of this section takes `claim`: an interval, an ordinate, `every` and `some` of a curve, a word that comes to one, and a limit, `claim over t { … }`. In a `claim { … }` block, which draws what it asks of by equations, a bound is **E040**.
+- **[0.405] A bound on a size** is met as one along a curve is (below): a size has no point to carry across an edge, so where the solution breaks one a solver moves the drawing along the freedom its equations leave, to the nearest pose it finds where every bound holds, and fails the solve where it finds none.
 - **A region's land** **[0.76]**. A region draws no tip line for `length(>= d) tip` to stand on: its rounds and faces are worked out, not solved. A tooth whose flanks are drawn through the ends of its tip — a face mill's blade, given by its point width — says its land on those ends, `eb distance(<= -d, along: u) ea` in the tooth's section: on the seeds and on the solution it is the same root choice as the drawn section's, so a start on the root where the flanks cross above the tip (the tooth an edge, its tip no face) is carried to the tooth with its land.
 - **Inside a set body** a bound makes the set a region, and `inside`/`outside` put a point in one (§6.21) **[0.61]**. `solid(R)` is a region's solid (§6.9) **[0.62]**. `distance(<= d, side: outside|inside)` grows a side by `d` (§6.21) **[0.64]**, its one spelling **[0.86]**.
 - **Along a curve** **[0.350]**. `every q in c: B` is the bound `B` at every point `q` of the curve `c`, and `some q in c: B` at one or more of them, `c` a line, an arc, a circle, a spline, a curve or a trace, and `B` any bound of this section that reads `q`:
@@ -3369,7 +3371,7 @@ some q in path: q distance(<= 2mm) peg                       // the path comes w
   - **It states no row:** the freedoms left are the drawing's still, and are counted. Where fewer places are met than there are freedoms the answer rests on the hints, and an implementation MUST say so.
   - **Reported:** where each is only just met, by the parameter's value; where it is met with room, the least it comes to. One that is not met fails the solve (`a limit along a parameter does not hold`), and an implementation MUST say the worst place and how far short it is, and which it is: that no number is free to move, or which other limits stand at their edges or past them with it. The numbers are then left where the limits are least short, as far as was found.
   - **It is read, not proved:** at the instants the drawing is followed to, and closed in on between them about each low place, as a swept claim is (§9.8); a place that comes up past another as the numbers move is met too. The nearest found is a local one.
-  - **What it holds** is a bound, as above, or a relation word that comes to one. An equation, a claim, a measurement and a declaration in the body are **E040**, and so is a parameter the drawing does not declare. A bound outside such a block still only chooses.
+  - **What it holds** is a bound, as above, or a relation word that comes to one. An equation, a claim, a measurement and a declaration in the body are **E040**, and so is a parameter the drawing does not declare. **[0.405]** `claim` before the block asks the same bounds of the drawing as it solved and moves nothing (§9.8). A bound outside such a block still only chooses.
 - `inside` between two solids remains the claim of §9.8; which one a statement is follows from its operands. **[0.206]** It is written `claim every q in a: q in b`, what holds of every point of `a`; `claim a inside b` is refused naming that.
 
 ### 9.7 Claims **[0.5]**
@@ -3397,6 +3399,13 @@ A claim MUST be judged. At a solution, diagnosis classifies each claim as exactl
 * **violated** — the claim does not hold at this solution;
 * **consuming** — the claim holds, but its rows add rank: only the pose satisfies it, and
   enforcing it would have removed a freedom. The claim claims too much.
+
+**[0.405]** **A claimed bound** (`claim a distance(<= 40mm) c`, §9.6) has no row to add rank, and is
+judged by the number it reads, to the tolerance a stated bound is held to: **violated** where that is
+past its edge; a **theorem** where it holds and no freedom of the drawing moves the number; and
+**consuming** where it holds and one does. It may read an unknown the drawing binds, as a stated bound
+may. A bound along a curve is judged as below, and one along a parameter in §9.8. Through 0.404 a
+claimed bound was **E040**, except along a curve.
 
 **[0.387] A claim of a curve's points.** `claim every q in c: B` and `claim some q in c: B`, `c` and `B` as §9.6 has them, ask whether the bound holds along the curve as the drawing has it. Each MUST be reported as one of three:
 
@@ -3490,9 +3499,11 @@ otherwise, said before the solve); a name that is no geometry, or geometry that 
 measure (a point's length, an angle between a point and a line), is **E101**; the numbers beside
 it are worked out where it stands and MUST NOT read an unknown (**E040**). In a component's body it
 is judged once per instance, its names read in that instance. Through 0.217 such a claim was
-E040 (`unexpected `length``), and a bound on a claimed relation (`claim a distance(<= 96) b`)
-still is: the bound is the solve's, the comparison the claim's. **[0.258]** In a swept claim's
-body it is judged at every sample (§9.8).
+E040 (`unexpected `length``). **[0.258]** In a swept claim's body it is judged at every sample
+(§9.8). **[0.405]** A bound on one measurement is also a relation, and only the relation can be stated
+as well as claimed: `claim a distance(<= 96in) b` says what `claim distance(a, b) <= 96in` does. The
+comparison is for arithmetic over several, a strict comparison and what has no relation. Stated, a
+comparison of measurements is a set's (§6.21) and elsewhere **E040**, which SHOULD name the relation.
 
 **[0.320]** **A claim over a set of faces.** `claim every b in X.faces: CONDITION` says that the
 condition holds with `b` naming each face of `X`, a solid, a path naming faces of one or a set of
@@ -3557,6 +3568,7 @@ claim over crank.theta in (0deg, 360deg) {
 - `A` and `B` are read in the units the unknown's readers are written in: an interval of an angle is an angle, and one of a length is a length.
 - An implementation MUST state that its answer is by **sampling**, and how many poses it took. A pose that did not solve or produced invalid solid geometry cannot certify the claim; the report identifies those failed parameter values, and a sweep with unresolved poses cannot be reported as holding.  A claim that holds at every sample is a claim that held at every sample; a swept claim is honest about that in the way a faceted one is honest about its margin.
 - **[0.258]** **What a body holds.** Claims about solids (above), and claims over measurements (§9.7), each with or without `claim` before it: `claim over t { distance(toe, ground) <= 2mm }` measures the drawing where it stands at each sample, followed along a declared parameter or solved again with an unknown held there. **[0.367]** An implementation MUST then look between the samples: about each one with less room than those beside it, for the place with the least, which is read as a sample is. It MUST say how many places it read before it did so, and it proves nothing of the places it did not read: a hump begun and ended between two samples may be missed. The claim is refuted by any place that refutes it, reported at the one it fails by most at; where one refutes it and another could not be had, it is refuted; where none does and one could not be had, it has no answer; and where it holds an implementation SHOULD say the sample with the least room. A comparison's room is how far its sides may move before it fails; of a condition of several, each is taken over the most it comes to at any sample, `and` the least and `or` the greatest. A frame's roll turns the solids placed under it and no geometry a claim measures, so over one a claim over measurements is **E040**. Any other statement in the body — a relation (`l parallel m`), which is judged where the drawing solved — is **E040**. Through 0.257 a comparison written without `claim`, and a relation, were judged nowhere and said nothing, and a comparison written with it was E103.
+- **[0.405]** **Bounds.** Over a declared parameter a body holds the bounds a limit does (§9.6), each claimed: `claim over t { m distance(>= 3mm, along: std.z) guard }` asks of the drawing as it solved what `over t { … }` moves it to meet, is read along `t` as that limit is, and moves nothing. It holds, is **violated**, reported at the instant it fails by most at, or has no answer, with why; held, it is read and not proved, and is no theorem. Over anything else, a frame's roll or an unknown, a bound is **E040**: compare its measurement.
 
 *Non-normative:* the two together are what make a drawing's claims a test suite for the *object* rather than for one picture of it at one moment.  The loop an author works in — write, run, read the verdicts — needs the verdicts to be about the thing being made.
 
