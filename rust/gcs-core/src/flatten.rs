@@ -321,6 +321,27 @@ fn copy_members(vals: &Vals, from: &str, to: &str, sub: &mut BTreeMap<String, Af
     }
 }
 
+/// The names a body makes — what each of its statements binds, and each relation's label — and
+/// whether each is a number, a group or an instance, or is what is drawn by it.
+fn names_made(body: &[Stmt]) -> impl Iterator<Item = (&str, bool)> {
+    body.iter().filter_map(|st| match &st.kind {
+        StmtKind::Relation(r) => r.name.as_ref().map(|n| (n, false)),
+        kind => {
+            let read =
+                matches!(kind, StmtKind::Param(_) | StmtKind::Group(_) | StmtKind::Instance(_));
+            kind.bound_name().map(|n| (n, read))
+        }
+    }).map(|(n, read)| (n.text.as_str(), read)).filter(|(n, _)| !n.starts_with('#'))
+}
+
+/// The names `body` makes (`names_made`), each a name of the scope whose numbers are `vals`
+/// (#1865).
+fn bind_names(body: &[Stmt], vals: &mut Vals) {
+    for (name, read) in names_made(body) {
+        if read { vals.bind(name) } else { vals.draw(name) }
+    }
+}
+
 /// Whether a prefix ends in a block copy's segments, `…#<statement>.<copy>.`, or in those of a
 /// word's application, `…#<statement>.u<n>.`: neither is an instance's.
 fn is_copy_prefix(p: &str) -> bool {
@@ -1602,6 +1623,7 @@ pub(crate) fn expand_component(prog: &Program, comp: &Component, units: Units,
     };
     let mut vals = Vals::over(constants);
     for f in &comp.formals {
+        vals.bind(&f.name.text);
         match f.ty {
             Ty::Ent(_) | Ty::Path | Ty::Group | Ty::Set => {
                 w.names.insert(f.name.text.clone());

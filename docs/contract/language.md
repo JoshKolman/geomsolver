@@ -1219,8 +1219,25 @@ before ports 0.9 s to 0.4 s.
   block's copy, a `when` that holds, a word's application and a number an application gives
   (`Application::give`) each add a frame of only the names they make over the table around them,
   shared by `Rc` and never copied: a copy of the root's (every instance's numbers) per block copy
-  or per `when` is the instances times the copies.  An inner frame's name hides an outer one's,
-  as an insert into a copy would.  An instance's table starts afresh with its call's numbers, so
+  or per `when` is the instances times the copies.  **A name a frame binds, it binds whole**
+  (#1865): the innermost frame to bind the first segment of `dims.h` answers for it, so a group,
+  a list, an instance, a number, or a formal given anything hides everything an outer frame holds
+  by its name — the members it lacks, the items past its own, and all of them where it carries no
+  number (`{at: o}`, a point) — and what is missing is said as it would be of a name nothing else
+  has.  The names are given to the frame before anything is read in it (`Vals::bind`, by
+  `bind_names` for a body's statements, `walk_instance` for the formals, `copies` for an item,
+  `apply_word` for a word's operands and parameters, `members` for a body read from outside), and
+  every reader asks through them: `get`, `under`, `has_under`, `failed`, `binds`, and
+  `out_of_reach` and `file_group` (`Vals::hides`).  Two frames hold a name without hiding it. A
+  thing a body **draws** (`gasket := line(…)`) hides the members of its name and not a number of
+  it, which it has none of to be read by (`Vals::draw`; `engine/head.sv` reads its file's `gasket`
+  so); and a number of the document a use of a word writes into the word's body (`leg.theta`) is
+  carried there by its whole name and binds none of it (`Vals::carry`).  In the outermost frame,
+  a file's own, its top-level names hide the path of a module it `use`s that begins with one
+  (`Walk::used_params`).  A group a body defines over a number of its file is the body's, as a
+  number is; over one of the body around a block it is E001 still.  `tests/hidden_names.rs` is
+  the gate, reading each document with the outer thing named as the inner one and named otherwise.
+  An instance's table starts afresh with its call's numbers, so
   the depth is the blocks nested inside one instance.  Nothing reads the whole table per
   statement: a member is read under its prefix (`Table::under`), whether a value is affine in an
   unknown is asked of each frame's index of them (`Table::binds`), and a seed reads the table
@@ -1577,7 +1594,7 @@ before ports 0.9 s to 0.4 s.
   `statements::list_members` gives it the one member `#empty` (`syntax::NO_ITEMS`), a number like
   any other, which goes wherever a group's numbers go — a formal, an import, a name for the group,
   an item holding the list — and `lists::named` reads as no items: a block over it makes no copies,
-  a `cycle` as `cycle 0`.  It hides the items of a list of its name further out (`Vals::under`), is
+  a `cycle` as `cycle 0`.  It hides a list of its name further out, as any name does (#1865), is
   printed back `[]`, is no value published (`named_values` keeps no name with a `#`), is named in
   nothing said (`unbound_read` offers only a member a source can write), and an empty group, `{}`,
   is still no list (E103).  Gates: `lists::an_empty_list_makes_no_copies`,
