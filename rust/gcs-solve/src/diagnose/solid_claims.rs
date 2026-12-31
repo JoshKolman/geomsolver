@@ -550,9 +550,10 @@ impl ClaimJudge {
         let before = sk.caches.evaluations();
         let stands = &self.current_pose;
         let checking = self.checking.get_or_insert_with(|| among::check(sk, c, stands));
+        // (asked again here, so that a build of the solver without solids links none of it)
         let done = match checking {
-            Ok(checking) => checking.done() || checking.step(sk),
-            Err(_) => true,
+            Ok(checking) if crate::solid::EVALUATES => checking.done() || checking.step(sk),
+            _ => true,
         };
         let meshes = self.meshes.get_or_insert_with(|| Meshes::of(sk));
         meshes.made.extend(sk.caches.evaluations().difference(&before));
