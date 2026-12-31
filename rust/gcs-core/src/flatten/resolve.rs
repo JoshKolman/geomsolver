@@ -691,6 +691,27 @@ impl Lookup<'_> {
         None
     }
 
+    /// Whether `r` reads through a name already said to name nothing (`read_through`), its own or
+    /// a member of the group it is handed: `o.f`, `o` given `{ f: skin.r }` (#1890).
+    fn through_said(&self, r: &Ref, sc: &Scope, failed: &BTreeSet<String>) -> bool {
+        if read_through(r, sc, failed) {
+            return true;
+        }
+        let fields: Vec<&str> = std::iter::once(r.root.text.as_str())
+            .chain(r.path.iter().map_while(|s| match s {
+                Seg::Field(f) => Some(f.text.as_str()),
+                _ => None,
+            })).collect();
+        let root = (!sc.closed).then(String::new);
+        let prefixes: Vec<String> = sc.prefixes.iter().cloned().chain(root).collect();
+        self.handed_at(&fields, &prefixes).is_some_and(|(take, _, mut to)| {
+            failed.contains(&to) || fields[take..].iter().any(|f| {
+                to = format!("{to}.{f}");
+                failed.contains(&to)
+            })
+        })
+    }
+
     /// `raw`, unless what it finds is a member private to where `r` is read.
     pub(super) fn find(&self, r: &Ref, sc: &Scope) -> Option<(String, Vec<String>)> {
         let found = self.raw(r, sc)?;
@@ -881,6 +902,12 @@ fn rewrite(
                 r.path = path.1;
             }
             Ok(None) => {
+                hit.set(true);
+                unresolved.set(true);
+                quiet.borrow_mut().insert(r.span);
+            }
+            // (a path past the set an operand was given, said there, #1890)
+            Err(_) if look.through_said(r, sc, failed) => {
                 hit.set(true);
                 unresolved.set(true);
                 quiet.borrow_mut().insert(r.span);
@@ -1782,6 +1809,16 @@ impl<'a> Walk<'a> {
             let Some(over) = &b.over else { continue };
             let sc = self.pending_scope(&p);
             let r = &over.chain;
+            // a path past a set of faces names nothing, whether or not the set is made (#1890)
+            let past = over.walks().find_map(|(_, r)| {
+                let (abs, rest) = self.look(&alias).find(r, &sc)?;
+                Some((r, self.no_faces_past(&abs, &rest)?))
+            });
+            if let Some((r, why)) = past {
+                let r = Ref { span: self.said_at(r.span, p.at), ..r.clone() };
+                self.checks.missing.push((r, sc, why));
+                continue;
+            }
             // a set of faces not made: said there, or waiting on its solid's (#993)
             if self.look(&alias).find(r, &sc).is_some_and(|(abs, _)| self.is_face_set(&abs)) {
                 continue;
@@ -2028,7 +2065,7 @@ impl<'a> Walk<'a> {
         self.names_as_values(&alias);
         let given: BTreeSet<String> = self.checks.paths.iter().map(|p| p.0.clone()).collect();
         let failed = self.check_aliases(&alias);
-        self.missing_walks(&failed);
+        self.missing_walks(&alias, &failed);
         self.check_bindings(&alias, &failed);
         // what each instance was given, now that the aliases its arguments made are absolute
         for info in self.instances.iter_mut() {
@@ -2339,9 +2376,9 @@ impl<'a> Walk<'a> {
     /// where it is written — but not one reading what is said already (`failed`): a word's operand
     /// is said at the use, and a definition that did not work out where it is defined, never at
     /// the word's own line (#1876).
-    fn missing_walks(&mut self, failed: &BTreeSet<String>) {
+    fn missing_walks(&mut self, alias: &BTreeMap<String, String>, failed: &BTreeSet<String>) {
         for (r, sc, (code, why)) in std::mem::take(&mut self.checks.missing) {
-            if !read_through(&r, &sc, failed) {
+            if !self.look(alias).through_said(&r, &sc, failed) {
                 self.once(code, r.span, why);
             }
         }
@@ -2415,8 +2452,9 @@ impl<'a> Walk<'a> {
     }
 
     /// Every alias a call or a use made, checked once every name is known: one naming a private
-    /// member is E101; one naming nothing is said at the operand — the names said so (or left
-    /// to `conform`) are the ones returned, not said again where a body reads them.
+    /// member is E101; one naming nothing, a path past a set of faces (`skin.r`, #1890) among them,
+    /// is said at the operand — the names said so (or left to `conform`) are the ones returned,
+    /// not said again where a body reads them.
     fn check_aliases(&mut self, alias: &BTreeMap<String, String>) -> BTreeSet<String> {
         // an operand a use wrote that names nothing is said there, once, and not again at every
         // place in the body that reads it (#103)
@@ -2432,9 +2470,17 @@ impl<'a> Walk<'a> {
             // read past what an interface declares (§8.1 [0.84]), as the argument is written
             let past = raw.as_ref().is_some_and(|(t, rest)| !rest.is_empty() && self.typed.contains_key(t));
             match self.found(raw) {
-                Some((target, _)) => {
+                Some((target, rest)) => {
                     if let Some(member) = self.look(alias).private(&r, &sc, &target) {
                         self.once(Code::E101, r.span, format!("`{}` names private member `{member}`", ref_text(&r)));
+                    // a path past a set of faces names nothing (#1890), unless it was said where
+                    // the name it is read through was given
+                    } else if let Some((code, why)) = self.past_face_set(&target, &rest) {
+                        if !self.look(alias).through_said(&r, &sc, &failed) {
+                            self.once(code, r.span, why);
+                        }
+                        self.checks.voided.extend(groups.get(&key).cloned());
+                        failed.insert(key);
                     }
                 }
                 // a member of what is not there, which was said of it (#317), or a definition that did

@@ -598,7 +598,15 @@ path (`past_faces`), unless a face the solid lists is so named.  `.side` is one 
 (`ListedFaces::one_surface`, `BodyFaces::same_surface`): of several, E040, whichever way the side is
 written.  **An empty set is said once, at the set** (W116, `holds_none`: the face breaking the fewest
 conditions, and which), or left to W122 where a point is on none of the faces it asked; an operand
-over none is E080.  **A set in a block is one for each copy**, and empty in some is an answer: one
+over none is E080.  **A path past a set names nothing** (#1890): `skin.r` is E101 (`Read::has_no`),
+once at each place it is written, whatever reads it.  Given to a word, a formal, a group or a list
+it is said there (`check_aliases`), and nothing read through the name says it again
+(`Lookup::through_said`); a block, a set of its faces, or a condition or a claim over it says it
+where it stands (`Walk::no_faces_past`, `Checks::missing`), and so of a member of the set's faces
+(`skin.smooth`), which a relation reads and no block runs over.  It is never taken for a set not
+made yet, which is said elsewhere: a block over one was, and a round on it was dropped in silence.
+Gate: `names::a_path_past_a_set_of_faces_is_refused_where_it_is_written`.  **A set in a block is one
+for each copy**, and empty in some is an answer: one
 the document writes in its own statement is W116 where every copy leaves it empty
 (`FaceState::empty`), a word's own never, its statement being judged as it stands (W120).  A set
 made in a copy stands, for W120, for what it is chosen of (`Listing::within`): `round`'s `beside` is

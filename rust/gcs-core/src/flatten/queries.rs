@@ -113,6 +113,8 @@ pub(super) struct Heard {
     unmade: Option<String>,
     /// The first solid it asked the faces of that are not named.
     unnamed: Option<String>,
+    /// The first path past a set of faces it asked for (`Asked::past_set`).
+    past_set: Option<super::expand::PastSet>,
     /// Of each condition that is an `every` that did not hold, the name its face stands under and
     /// the first face that broke it.
     broken_by: Vec<Option<(String, String)>>,
@@ -203,6 +205,13 @@ impl<'f> Read<'f> {
         (!own).then_some((path, member))
     }
 
+    /// That the set `abs` has nothing by the name `past`.
+    fn has_no(&self, abs: &str, past: &str) -> (Code, String) {
+        (Code::E101, format!(
+            "`{0}` is a set of faces, and has no `{past}`: a face in it is put a name to by \
+             `repeat a in {0}`, or by a set of its own", self.called(abs)))
+    }
+
     /// What the set `abs` is called.
     fn called(&self, abs: &str) -> String {
         match self.faces.sets.get(abs) {
@@ -217,17 +226,14 @@ impl<'f> Read<'f> {
         -> Result<Option<(String, Vec<Seg>)>, (Code, String)> {
         let (solid, name, faces, on_several, member) = match self.faces.sets.get(abs) {
             Some(set) => {
-                let (path, member) = parted(rest);
-                let path = match path { [f, path @ ..] if f == FACES => path, _ => path };
+                let (path, member) = past_set(rest);
                 if path == ["side"] {
                     return Err((Code::E040, format!(
                         "the side of a set of faces is asked of a set's point, `p in {}.side`",
                         self.called(abs))));
                 }
                 if let Some(past) = path.first() {
-                    return Err((Code::E101, format!(
-                        "`{0}` is a set of faces, and has no `{past}`: a face in it is put a name \
-                         to by `repeat a in {0}`, or by a set of its own", self.called(abs))));
+                    return Err(self.has_no(abs, past));
                 }
                 let Some(set) = set else { return Ok(None) };
                 (set.solid.clone(), set.called.clone(), set.faces.clone(), set.several, member)
@@ -289,7 +295,47 @@ fn parted(rest: &[String]) -> (&[String], Option<Member>) {
     }
 }
 
+/// `rest` read past a set of faces, the set's own `.faces` off, and the member it ends in: nothing
+/// is left of what names the set or a member of its faces.
+fn past_set(rest: &[String]) -> (&[String], Option<Member>) {
+    let (path, member) = parted(rest);
+    (match path { [f, path @ ..] if f == FACES => path, _ => path }, member)
+}
+
 impl Walk<'_> {
+    /// **Why `rest` past `abs` is no operand** (#1890): a path past a set of faces (`skin.r`),
+    /// which names nothing, made or not.  A member of the set's faces, or its side, is one: what
+    /// it may be read for is the reader's to say.
+    pub(super) fn past_face_set(&self, abs: &str, rest: &[String]) -> Option<(Code, String)> {
+        if !self.is_face_set(abs) {
+            return None;
+        }
+        let (path, _) = past_set(rest);
+        let past = path.first().filter(|_| path != ["side"])?;
+        Some(Read::of(&self.faces).has_no(abs, past))
+    }
+
+    /// **Why `rest` past `abs` names no faces to run over or choose from** (#1890): a path past a
+    /// set of faces, or a member of its faces (`skin.smooth`).  `None` for the set itself, which
+    /// is said where it is written where it is not made, and for what is no set.
+    pub(super) fn no_faces_past(&self, abs: &str, rest: &[String]) -> Option<(Code, String)> {
+        self.past_face_set(abs, rest).or_else(|| {
+            let past = match rest { [f, past @ ..] if f == FACES => past, _ => rest };
+            if past.is_empty() || !self.is_face_set(abs) {
+                return None;
+            }
+            let set = Read::of(&self.faces).called(abs);
+            Some((Code::E101, format!("`{set}.{}` names no faces: they are those of `{set}`",
+                                      past.join("."))))
+        })
+    }
+
+    /// Where a name written at `span` and read under the document's statement at `at` is said:
+    /// itself, or for a line of a module's the statement.
+    pub(super) fn said_at(&self, span: Span, at: Span) -> Span {
+        if self.prog.owns(span) { span } else { at }
+    }
+
     /// `Expansion::set_paths`: of the sets drawn, one of a region solid's body being refused where
     /// the solid is built.
     pub(super) fn set_paths(&self) -> Vec<super::FacePast> {
@@ -365,6 +411,7 @@ impl Walk<'_> {
             across: names.across.take(),
             unmade: names.unmade.take(),
             unnamed: names.unnamed.take(),
+            past_set: names.past_set.take(),
             broken_by,
         }
     }
@@ -521,6 +568,11 @@ impl Walk<'_> {
             let vals = Vals::over(c.scope.vals.clone());
             let mark = std::mem::replace(&mut self.faces.at, c.at);
             let mut heard = self.ask_faces(&[&c.text], &vals, &c.scope, None, &Overs::default());
+            if let Some((r, sc, why)) = heard.past_set {
+                self.checks.missing.push((Ref { span: self.said_at(c.span, c.at), ..r }, sc, why));
+                self.faces.at = mark;
+                continue;
+            }
             // of a set that waits, or was refused where it is written
             let unmade = heard.unmade.as_ref()
                 .and_then(|set| self.faces.waiting.iter().find(|w| w.set == *set));
@@ -679,6 +731,10 @@ impl Walk<'_> {
             let why = self.look(&alias).missing(of, &sc);
             return Settled::Missing(of.clone(), Box::new(sc), why);
         };
+        if let Some(why) = self.no_faces_past(&abs, &rest) {
+            let r = Ref { span: self.said_at(of.span, q.at), ..of.clone() };
+            return Settled::Missing(r, Box::new(sc), why);
+        }
         let Some(list) = self.listing(&abs, &rest, sc.prefix()) else {
             return match self.faces.sets.get(&abs) {
                 Some(None) => Settled::Reads(abs),
@@ -722,6 +778,11 @@ impl Walk<'_> {
             let face = format!("{}.{f}", list.solid);
             let heard = self.ask_faces(&conds, &vals, sc, Some(Bound { name, face: &face }), &over);
             if let Err((code, m)) = &heard.decided {
+                if let Some((r, sc, why)) = heard.past_set {
+                    self.faces.at = mark;
+                    let r = Ref { span: self.said_at(q.set.span, q.at), ..r };
+                    return Settled::Missing(r, Box::new(sc), why);
+                }
                 if let Some(set) = heard.unmade {
                     self.faces.at = mark;
                     return Settled::Reads(set);
