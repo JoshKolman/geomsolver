@@ -16,6 +16,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A round whose run goes round from one side of what crosses it to the other (a boss's foot with a rib
   across it) stops at both sides. It was cut to nothing, with no error, or lost the stretch beside each
   end.
+- An edge that lies along a face but for a stretch a few tolerances off it is read as lying along it,
+  proved in intervals; it was refused with "its search read more boxes than any search may". So the two
+  pieces of a foot rolled along a drum and on along the fillet beside it are united (#1872).
 
 ## [0.45.2] - 2026-12-30
 

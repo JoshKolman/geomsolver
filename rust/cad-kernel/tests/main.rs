@@ -79,6 +79,7 @@ mod far_from_origin;
 mod fillet_definition;
 mod fits_between;
 mod fmath;
+mod foot_over_fillet;
 mod grazed_walls;
 mod interval;
 mod json_escapes;
