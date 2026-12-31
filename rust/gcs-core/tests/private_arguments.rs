@@ -349,5 +349,8 @@ fn a_block_set_aside_reads_the_private_names_made_before_it() {
         repeat e in i.seen {{\n    k := Inner()\n    {}  }}\n}}\nt := Holds()", over(chain)));
     solved(&holds("k.seen"));
     refused(&holds("k.c"), "k.c", "t.k[0].c");
-    refused(&holds("k.c"), "k.c", "t.k[1].c");
+    // one statement, said once for its two copies (#1876); and the later copy's chain is as private
+    let named = |errs: Vec<(Code, String)>| errs.iter().filter(|(c, _)| *c == Code::E101).count();
+    assert_eq!(named(errors(&holds("k.c"))), 1);
+    refused(&format!("{}{}", holds("k.seen"), over("t.k[1].c")), "t.k[1].c", "t.k[1].c");
 }
