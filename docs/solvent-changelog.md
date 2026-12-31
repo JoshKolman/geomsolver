@@ -4,6 +4,21 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.403] A name in a set is read whether or not the set is used, and a condition compares only what
+is there.** `t := { p | p in nob }` with no `nob` is E101 where it is written, and so is a number no
+one defines; nothing was said until something used `t` (#1908). A set in a component nothing makes
+is not read, as nothing else there is. `a != skin.nosuch` in a condition was true of every face and
+is E101, and so with `==`, `meets`, `in`, `parallel`, `area(…)` and `every`, in a claim and a `when`
+too. A path past a solid naming no face of it is W116 there.
+
+A chain given to a word that asks of faces, `loop round(r: 5mm) part.block.b`, is E103 at the use;
+it was said at a line of `std.rounds`. `side := loop.r` is E103 saying that it is a line and that
+`r` is its name. A set of points asked of as a face, `b meets side`, is told to write `.faces`. What
+reads a solid that was refused adds no error of its own.
+
+A `Through` prism may cut a body and that body grown or shrunk (#1904), which ran out of stack, and
+goes through the whole of both. A body whose own faces are read to make it is E080 by its name.
+
 **[0.402] A path past a set of faces is refused wherever it is read, and three refusals say what is
 wrong.** `skin.r round(r: 5mm) skin.b`, `skin` a set of faces, is E101 at each path, as a relation over
 one was (#1890). The round was never made and nothing was said; so with `chamfer`, `sharp`, `shell`, a
