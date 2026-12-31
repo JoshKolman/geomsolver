@@ -827,7 +827,10 @@ E101 outside `row`'s component whatever `q` is. A reference the walk writes itse
 found (a group written in place, a symmetric family's first instance, a face a block walks, a
 frame's datums) is read in `Scope::absolute`, which no reader answers for (`Scope::found`): never
 the document's root standing in for one. A message says a hidden key by `keys::said`.
-`tests/private_arguments.rs` is the gate.
+`tests/private_arguments.rs` is the gate. The table is shared by the scopes that read it (`Rc`), so
+looking up a block set aside, a set of faces or the document's references copies none of it (#1877):
+a name is added through `Walk::keep_private`, which copies the table only while a scope holds it.
+`tests/many_instances.rs` is that gate, by the bytes allocated.
 
 **Closed components:** model dependencies enter through arguments. Definitions and built-ins stay
 callable. **A definition's standard datums are those of the frame it stands in** ([0.167], #524):

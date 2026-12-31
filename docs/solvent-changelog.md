@@ -4,6 +4,18 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.401] A body bounds the sets it is kept with, and a face is refused a second name in words.**
+`solid({ q | q in ring; q not in shaft })` is ended by the ring where `shaft` is a cylinder, a ball or
+a cone, as it was where every other term is a half-space, and `q in shaft` alike (#1870). It was E080,
+"has no end: bound it all round". A set of these kept with no body is E080 still, as is a drawn face's
+or a grown cone's that nothing of its own closes.
+
+`side := part.block.r`, a face, a group of faces or a set of them, and `skin := part.block`, a body
+reached through another, are E103 saying what the path names, that `:=` gives it no second name, and
+what to write: for faces, `side := { a | a in part.block.r.faces }` (#1876). It said "is not a number
+here". An operand of a word that names nothing is said at the use, never at a line of the library, and
+a name read by a block's copies once, where it is written, not once a copy.
+
 **[0.400] A name hides the whole of one further out, and a call in a valued frame's block is carried
 whole.** The innermost scope to bind a name answers for all of it (#1865): `dims.h` of a `dims` given
 only `w` is E103, not the file's `dims.h`, and `Row(one)` whose formal `pins` has one item makes one

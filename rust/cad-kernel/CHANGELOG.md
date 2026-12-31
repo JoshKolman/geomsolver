@@ -11,6 +11,19 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A face's area and a solid's volume no longer miss a sharp turn an edge makes on a pinched face
   between two of the points it was traced through (up to 2e-3 of the face seen).
 - A generated cut whose sheet all but folds is no longer refused for a second patch that is not there.
+- A ball whose touch runs off its face across a tangent seam, on to an end where another face cuts the
+  run off, rolls on the face beyond to that end and past it: the foot of a rib with a rounded top, where
+  the rib comes down lower than the ball's touch. It was refused as larger than the face can hold, or,
+  its touch past the seam from end to end, rolled on the face's plane run on past its edge, and took
+  what no ball reaches.
+- A round whose run goes round from one side of what crosses it to the other (a boss's foot with a rib
+  across it) stops at both sides. It was cut to nothing, with no error, or lost the stretch beside each
+  end.
+- An edge that lies along a face but for a stretch a few tolerances off it is read as lying along it,
+  proved in intervals; it was refused with "its search read more boxes than any search may". So the two
+  pieces of a foot rolled along a drum and on along the fillet beside it are united (#1872).
+- A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
+  is kept with, as `Node::Half` ends a half-space.
 
 ## [0.45.2] - 2026-12-30
 

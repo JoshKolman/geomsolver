@@ -334,7 +334,16 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   **A file's failures go with its constants** (`Walk::unworked_in`), so a definition reading one
   is quiet as well.  One written
   as a name alone waits until every name is known (`names_as_values`): naming what is drawn
-  (`O := std.origin`), it says what that is, and that `:=` gives it no second name.  A
+  (`O := std.origin`), it says what that is, and that `:=` gives it no second name.  **So does one
+  naming a face, or a body reached through another** (#1876, `side := part.block.r`, `skin :=
+  part.block`, a copy's index in the path or none): what the path past a solid names is read off
+  the solid's definitions once it is made (`Expansion::named_past`, `elaborate::named_past`) — a
+  face, a group of faces, a set of them or a body — and the refusal says what to write: the path
+  itself, an argument, and for faces the set that is a name for them (`side := { a | a in
+  part.block.r.faces }`).  A path that names neither is no number, as it was.  **A name a word
+  reads is never said to be missing at the word's own line** (`Walk::missing_walks`): what a block
+  or a set of faces in `std.rounds` runs over is the use's operand, said there, or a definition
+  that did not work out, said where it is defined.  A
   dotted name read in a body is made absolute under `Scope::instance_prefix`.  `t == s` over an
   unknown is `Arg::Tie` seeded by the declaration (a `hint(t:)` beside it is E040 in `assemble`).
   `commit_seeds` writes each declared unknown's solved value into its `hint(…)`
