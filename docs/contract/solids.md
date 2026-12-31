@@ -669,10 +669,24 @@ placement carries inside the blank; CLI test readers zero the offset.
   nothing.  Exact by construction, and gated by nothing.  **A region its terms close is built as
   it was**, by its meridian or its own common, and only then kept in common.  **One kept with no
   body is refused** for having no end (E080): nothing else ends it.  A set of any other shape (a
-  drawn face's, a cone grown) is still refused where nothing of its own closes it.  Through 0.400
+  drawn face's) is still refused where nothing of its own closes it.  Through 0.400
   all but the half-spaces were refused, though the body bounded them.  `tests/region_solids.rs` is
   the gate (`a_body_kept_with_a_set_of_no_end_is_ended_by_its_own_material` and the three after
   it), each volume by hand, and the kernel's `tests/endless_sets.rs`.
+- **A cone grown is ended by the body it is kept with too** (#1896, `bounded::cone_grown`).  The
+  points at most `g` outside a cone of half `a` are, shrunk (`g < 0`), the cone alone whose apex
+  stands `-g / sin a` along, and grown, the one whose apex stands `g / sin a` back rounded by the
+  ball of `g` about the apex, the two tangent along the circle `g sin a` behind it: one section
+  turned once (the kernel's `Endless::ConeGrown`), so nothing tangent is joined.  The cone's outside
+  grown is all but the cone shrunk, a cone alone; one wider than square is all but the cone the
+  other way, which shrinks as it grows, so there it is the outside grown that has the ball; one
+  square is a half-space moved.  A cone grown or shrunk ends no region of its own here
+  (`region::closes`): a region that needs it to is ended by the body, the same solid.  One closed
+  by its other terms is its meridian, and refused, as it was, where those share no axis
+  (`bounded::construction` takes no offset).  A cone of no width has no offset.  Through 0.401 every
+  one was refused as having no end.  **Gate:** `region_solids.rs`,
+  `a_body_kept_with_a_cone_grown_is_ended_by_its_own_material` and the two after it, by integrals of
+  the distance from the cone's generator; the kernel's `endless_sets.rs`, aslant too.
 - **The sheet is a report** (Solvent §6.12, `hidden::generated`; issue #48).
   `dimensions(body) in views.right` asks for the callouts that *follow from the object*: overall
   extents in that view and the diameter of every round feature seen square on.  They go through

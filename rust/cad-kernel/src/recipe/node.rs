@@ -130,6 +130,10 @@ pub enum Endless {
     /// The points whose way from `apex` leans at most `half` (radians, less than a right angle)
     /// off `axis`.
     Cone { apex: V,axis: V,half: f64 },
+    /// The points within `by` (> 0) of that cone (#1896): the cone whose apex stands `by / sin half`
+    /// further back, rounded there by the ball of `by` about `apex`, which it touches all along the
+    /// circle `by sin half` behind `apex`.
+    ConeGrown { apex: V,axis: V,half: f64,by: f64 },
     /// All of space: what a region kept within nothing is taken away from.
     Space,
 }

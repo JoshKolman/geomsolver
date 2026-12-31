@@ -241,7 +241,8 @@ fn has_end(sk: &Sketch, i: u32, none: &dyn Fn(usize) -> bool) -> bool {
 
 /// **Whether region solid `i` is ended by the body it is kept in common with, and by nothing of
 /// its own** (#953, #1870): a set of half-spaces (`kept_half`), or one of half-spaces, balls,
-/// cylinders and cones, within them or outside, that they do not close (`region::closes`) — a
+/// cylinders and cones, a cone grown or shrunk too (#1896; a ball's and a cylinder's offset is its
+/// radius moved), within them or outside, that they do not close (`region::closes`) — a
 /// ring outside a cylinder.  Read with no end (`region::general`) and built over that body's
 /// material (`bounded::kept`).  One its own terms close is the region it is, kept in common as
 /// any solid is.
@@ -255,8 +256,8 @@ pub fn kept_endless(sk: &Sketch, i: usize) -> bool {
 /// Whether `terms` are half-spaces, balls, cylinders and cones that close no region.
 fn open(sk: &Sketch, terms: &[RegionTerm]) -> bool {
     !terms.is_empty() && terms.iter().all(|t| match t.shape {
-        RegionShape::Plane { .. } => true,
-        RegionShape::Ball { .. } | RegionShape::Cylinder { .. } | RegionShape::Cone { .. } => t.grow.is_none(),
+        RegionShape::Plane { .. } | RegionShape::Cone { .. } => true,
+        RegionShape::Ball { .. } | RegionShape::Cylinder { .. } => t.grow.is_none(),
         _ => false,
     }) && !super::region::closes(sk, terms)
 }

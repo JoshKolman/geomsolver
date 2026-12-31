@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `recipe::Endless::ConeGrown`: a cone grown by a length, the points within it of the cone, bounded by
+  the material it is kept with: a cone further back, rounded by the ball about the first apex, one
+  section turned once (#1896).
+
 - `Brep::proved_bounds`: a box the whole boundary is proved to lie in, or none where that is not
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a
   verdict may rest on, where `bounds` is what a cull may (#1888).

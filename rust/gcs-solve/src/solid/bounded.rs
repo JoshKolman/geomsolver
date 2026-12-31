@@ -68,7 +68,7 @@ enum Shape {
     /// `defined::kept_half`): the block standing on its plane over the box of the body's material,
     /// which whoever writes the node gives it (`Node::Half`).
     Kept { o: V, n: V },
-    /// A cylinder, a cone or all of space kept in common with a body (#1870,
+    /// A cylinder, a cone, grown or not, or all of space kept in common with a body (#1870, #1896,
     /// `defined::kept_endless`; model units): ended past the box of the body's material, given it
     /// alike (`Node::Endless`).
     Endless(Endless),
@@ -134,6 +134,8 @@ fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer, material: &[u32]) -> R
                         Endless::Cylinder { origin, axis, radius } =>
                             Endless::Cylinder { origin: w.line_origin(mm(origin), axis), axis, radius: radius * scale_by },
                         Endless::Cone { apex, axis, half } => Endless::Cone { apex: w.point(apex), axis, half },
+                        Endless::ConeGrown { apex, axis, half, by } =>
+                            Endless::ConeGrown { apex: w.point(apex), axis, half, by: by * scale_by },
                         Endless::Space => Endless::Space,
                     };
                     Node::Endless { set, sources: material.iter().map(|&s| s as i64).collect(), face: piece.name.clone() }
@@ -191,7 +193,8 @@ pub fn built(sk: &Sketch, solid: usize) -> Option<Result<Rc<Bounded>, String>> {
 /// **A set kept in common with a body, ended by it** (#953, #1870, `defined::kept_endless`): each
 /// term the primitive it bounds, run past the material of the bodies the set is kept with — a
 /// half-space's block on its plane, a cylinder, a cone; a ball whole — kept within, or taken away
-/// where the set is outside it, from all of space where it is within nothing.  Exact by
+/// where the set is outside it, from all of space where it is within nothing.  A cone's or a
+/// half-space's offset (`RegionTerm::grow`) is its own primitive too (`cone_grown`).  Exact by
 /// construction, so no gate reads it (each is its set wherever the material reaches).
 fn kept(sk: &Sketch, solid: usize) -> Result<Bounded, String> {
     use crate::solid::field::region::Measure;
@@ -201,7 +204,7 @@ fn kept(sk: &Sketch, solid: usize) -> Result<Bounded, String> {
     let name = &sk.solids[solid].name;
     let (mut keeps, mut cuts) = (Vec::new(), Vec::new());
     for t in terms {
-        let lo = t.lo.value(sk).map_err(|e| format!("`{name}`: {e}"))?;
+        let (lo, grow) = t.value(sk).map_err(|e| format!("`{name}`: {e}"))?;
         let Ok(Some(measure)) = super::region::measure_of(sk, &t.shape) else {
             return Err(format!("`{name}`: a term that is no half-space, ball, cylinder or cone"));
         };
@@ -220,30 +223,32 @@ fn kept(sk: &Sketch, solid: usize) -> Result<Bounded, String> {
                         return Err(format!("`{name}`: a half-space of no direction"));
                     }
                     // `n · x ≤ e`, or `≥ e` turned round
-                    let (n, e) = (scale(n, 1.0 / len), (dot(n, o) + v) / len);
+                    let (n, e) = (scale(n, 1.0 / len), (dot(n, o) + v) / len + grow);
                     let (n, e) = if within { (n, e) } else { (scale(n, -1.0), -e) };
                     (true, Shape::Kept { o: scale(n, e), n })
                 }
                 // within nothing holds nowhere; outside nothing, everywhere
                 _ if v <= 0.0 => {
+                    if grow != 0.0 { return Err(no_width(name)) }
                     if within { return Err(format!("`{name}` holds nowhere")) }
                     continue;
                 }
                 Measure::Point(c) => (within, Shape::Ball { c, r: v }),
                 Measure::Line { a, d } => (within, Shape::Endless(Endless::Cylinder { origin: a, axis: d, radius: v })),
-                // no way leans more than half a turn off the axis
+                // no way leans more than half a turn off the axis, and what is left out is a line
                 Measure::Cone { .. } if v >= PI => {
+                    if grow != 0.0 { return Err(no_width(name)) }
                     if !within { return Err(format!("`{name}` holds nowhere")) }
                     continue;
                 }
                 Measure::Cone { a, d } if (v - FRAC_PI_2).abs() <= 1e-9 => {
                     let n = if within { scale(d, -1.0) } else { d };
-                    (true, Shape::Kept { o: a, n })
+                    (true, Shape::Kept { o: sub(a, scale(d, grow)), n })
                 }
-                // wider than square: all but the cone the other way
+                // wider than square: all but the cone the other way, shrunk as this one grows
                 Measure::Cone { a, d } if v > FRAC_PI_2 =>
-                    (!within, Shape::Endless(Endless::Cone { apex: a, axis: scale(d, -1.0), half: PI - v })),
-                Measure::Cone { a, d } => (within, Shape::Endless(Endless::Cone { apex: a, axis: d, half: v })),
+                    (!within, Shape::Endless(cone_grown(a, scale(d, -1.0), PI - v, -grow))),
+                Measure::Cone { a, d } => (within, Shape::Endless(cone_grown(a, d, v, grow))),
                 Measure::Signed(_) => return Err(format!("`{name}`: a term read point by point")),
             };
             let pieces = if within { &mut keeps } else { &mut cuts };
@@ -255,6 +260,22 @@ fn kept(sk: &Sketch, solid: usize) -> Result<Bounded, String> {
     }
     keeps.extend(cuts);
     Ok(Bounded { pieces: keeps })
+}
+
+/// Why a cone of no width, or all of space but one, is not offset (as `region::meridian` says it).
+fn no_width(name: &str) -> String {
+    format!("`{name}`: a cone of no width, which has no offset")
+}
+
+/// The points at most `g` outside the cone opening `half` (less than square) off the unit `d` from
+/// `a` (§6.21, F4, #1896): shrunk (`g < 0`), the cone alone whose apex stands `-g / sin half` along;
+/// grown, the one whose apex stands `g / sin half` back, rounded by the ball of `g` about `a`.
+fn cone_grown(a: V, d: V, half: f64, g: f64) -> Endless {
+    if g > 0.0 {
+        Endless::ConeGrown { apex: a, axis: d, half, by: g }
+    } else {
+        Endless::Cone { apex: sub(a, scale(d, g / half.dsin())), axis: d, half }
+    }
 }
 
 /// The pieces of region solid `solid`, or `None` where it is not read in general position or a
