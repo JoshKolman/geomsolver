@@ -563,6 +563,22 @@ placement carries inside the blank; CLI test readers zero the offset.
   ([kernel.md](../../rust/cad-kernel/contract/kernel.md)), before any body among its nodes is asked of
   its own recipe (`exact::nodes`).  `tests/through_rounds.rs` is the gate, each case against the same
   drawing with a drill that states its ends.
+- **What is made off a body's faces ends no tool where those faces are read** (#1904,
+  `faces::standing_on`).  A tool with no end of its own that cuts a body and that body grown, or
+  shrunk, or a lid drawn off its faces, or is kept with both, is ended by the material of both, and the
+  second's is read off the first's faces as the tool's cut leaves them.  So the stratum of a body
+  (`faces::without`), what those faces are read off, leaves each body whose material is made from it
+  with no cut and nothing kept with it: none of them is the stratum's, and the tool is ended there by
+  the rest.  Everywhere else the tool is ended by every body it is applied to, so it goes through the
+  second's whole height, what it is grown by among it.  **In a recipe** the solid grown or shrunk is
+  written over that body's boundary, given built (`BodyFaces::given`, the boundary its gate was held
+  over), wherever the body's own node would be made from it (`document::made_from`): the tool waits on
+  the solid grown, and that on no node the tool cuts.  And a tool's end is no term of the body it cuts,
+  so a body cut so is grown exactly as one cut by a drill with ends is (`faces::stratum_is_whole`).
+  **A body whose faces are read to make it is refused by its name** wherever it is met
+  (`Held::stratum_read`: the bodies being read, shared with every copy of the drawing a stratum is read
+  in), and never runs out of stack: one cut by a placed copy of itself grown, which no order of its
+  statements makes.  `tests/through_grown.rs` is the gate, against the same drill with ends.
 - **A body kept within half-spaces is the body in common with them** (#953, [0.221],
   `solid::defined::trimmed`, called from `program/solids.rs` once every solid is built).  A
   region whose terms keep it within one solid named whole or more (`p in hull`), outside any

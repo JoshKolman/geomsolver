@@ -134,7 +134,12 @@ impl BodyFaces {
         read: impl FnOnce(&Sketch) -> Result<T, String>) -> Result<T, String> {
         let readers = readers_of(sk, body);
         if readers.is_empty() { return read(sk) }
-        read(&without(sk, &readers)?)
+        // read to make itself, it is made by no order of its terms (#1904)
+        let Some(_reading) = sk.caches.held.stratum_read(body) else {
+            return Err(format!("`{}` is made over faces it makes itself: what is read off a body's faces is made of \
+                the body without it", sk.solid_name(body)));
+        };
+        read(&without(sk, body, &readers)?)
     }
 
     /// Solid `body`'s faces as the drawing finishes it, the terms that read them made too (its
@@ -277,6 +282,16 @@ impl BodyFaces {
 
     /// A box holding every face, its bulges included (model units): its low corner and its high.
     pub fn reach(&self) -> (V, V) { (self.back(self.reach.0), self.back(self.reach.1)) }
+
+    /// **The boundary given as a recipe's node** written by `w`: the B-rep these faces are read off,
+    /// where the drawing stands it.  What a solid grown from it is built over where a node of the
+    /// body itself would be made from that solid (#1904).
+    pub(crate) fn given(&self, w: &crate::brep::recipe::Writer) -> crate::brep::recipe::Given {
+        let about = w.about.unwrap_or([0.0; 3]);
+        let t = std::array::from_fn(|k| self.origin[k] * self.mm - about[k]);
+        let by = crate::brep::geom::Rigid { t, ..crate::brep::geom::Rigid::identity() };
+        crate::brep::recipe::Given { by, ..crate::brep::recipe::Given::of(std::sync::Arc::new(self.loc.b.clone().into_owned())) }
+    }
 
     /// How near a face a point is read as on it (model units): the boundary's tolerance.
     pub fn tolerance(&self) -> f64 { self.loc.tol.length() / self.mm }

@@ -10,7 +10,7 @@ use crate::common::{ent, text::solved};
 /// A block 40 square and 20 high, a boss `p` leaning out of it, and a line `spin` up through
 /// (16.7, 14.3), a quarter turn about which carries the drill at (8, 8) to (23, 5.6): through the
 /// fill at the boss's foot, clear of the boss.
-const DRAWN: &str = "unit mm\nuse std\nuse std.solids (cut, union)\nuse std.sets\n\
+pub const DRAWN: &str = "unit mm\nuse std\nuse std.solids (cut, union)\nuse std.sets\n\
     use std.rounds (round)\nuse std.motion (turns)\nin std.top {\n\
     loop := step(u: 40mm, v: 0mm) (r := line) -> step(v: 40mm) (b := line) ->\n\
     step(u: 0mm) (l := line) -> step(v: 0mm) (f := line) -> close\n\
@@ -21,8 +21,8 @@ const DRAWN: &str = "unit mm\nuse std\nuse std.solids (cut, union)\nuse std.sets
     part := solid(std.solids.Prism(face(loop), from: 0mm, to: 20mm))\n";
 
 const ROUND: &str = "part.p round(r: 1mm) part.near\n";
-const THROUGH: &str = "construction drill := solid(std.solids.Through(face(hole)))\n";
-const ENDED: &str = "construction drill := solid(std.solids.Prism(face(hole), from: -200mm, to: 200mm))\n";
+pub const THROUGH: &str = "construction drill := solid(std.solids.Through(face(hole)))\n";
+pub const ENDED: &str = "construction drill := solid(std.solids.Prism(face(hole), from: -200mm, to: 200mm))\n";
 
 const SILENT: Say = Say { stage: &|_| {}, mark: &|_| {} };
 
@@ -38,7 +38,7 @@ fn leaning() -> String { format!("{DRAWN}{}", boss("p", [20.0, 10.0], 26.0)) }
 
 /// The volume of `name`, a valid solid, as the kernel's export builds it and as a reader of its
 /// faces does.
-fn built(e: &Elaborated, name: &str) -> f64 {
+pub fn built(e: &Elaborated, name: &str) -> f64 {
     let i = ent(e, name).i();
     let b = export::exact(&e.sketch, i, None, None, &SILENT)
         .unwrap_or_else(|m| panic!("`{name}` exported: {m}")).solid;
@@ -50,7 +50,7 @@ fn built(e: &Elaborated, name: &str) -> f64 {
 }
 
 /// `name` of `drawn`, the drill going through everything in it, as with the drill that has ends.
-fn as_with_ends(drawn: &str, name: &str) -> f64 {
+pub fn as_with_ends(drawn: &str, name: &str) -> f64 {
     assert!(drawn.contains(THROUGH));
     let [through, ended] =
         [drawn.to_string(), drawn.replace(THROUGH, ENDED)].map(|s| built(&solved(&s), name));

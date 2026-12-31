@@ -44,8 +44,10 @@ enum Poses {
     /// Relative to the plane `to`, with `rigid` false once anything read stands in the world
     /// itself, and `reach` the largest number a pose was worked from: a `ShapeKey`'s.  `by` is
     /// the placement the solid in hand is read under (#697): each plane it reads is read where
-    /// the placements above it put it, so a solid placed elsewhere is one shape moved.
-    Relative { to: Basis, rigid: bool, reach: f64, by: Motion },
+    /// the placements above it put it, so a solid placed elsewhere is one shape moved.  `copies`
+    /// are the placements whose sources are being read, the outermost first: one met again is of a
+    /// solid made from itself, which is built nowhere (#1904), and is read no deeper.
+    Relative { to: Basis, rigid: bool, reach: f64, by: Motion, copies: Vec<u32> },
 }
 
 impl Poses {
@@ -231,15 +233,7 @@ fn reads_with(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, p
 fn ended_by_reader(sk: &Sketch, copy: u32, source: u32) -> bool {
     let through = |s: &crate::model::SolidE|
         matches!(s.def, SolidDef::Through { .. } | SolidDef::Swept { roll: Roll::Through, .. });
-    if !sk.solids.iter().any(through) { return false }
-    let mut seen = vec![false; sk.solids.len()];
-    let mut pending = vec![source as usize];
-    while let Some(i) = pending.pop() {
-        if i == copy as usize { return true }
-        if i >= seen.len() || std::mem::replace(&mut seen[i], true) { continue }
-        pending.extend(super::document::built_on(sk, i));
-    }
-    false
+    sk.solids.iter().any(through) && super::document::made_from(sk, source, copy)
 }
 
 /// `reads_with`, solid `si` read under the placement `by`.
@@ -315,9 +309,14 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                             v.extend(reads_where(sk, *source as usize, unit, skip, taken));
                             continue;
                         }
-                        if let Poses::Relative { to, reach, .. } = poses {
+                        if let Poses::Relative { to, reach, copies, .. } = poses {
+                            if copies.contains(&s) {
+                                v.push(UNREAD);
+                                continue;
+                            }
+                            let copies = copies.iter().copied().chain([s]).collect();
                             let mut own = Poses::Relative { to: *to, rigid: true, reach: *reach,
-                                                            by: under };
+                                                            by: under, copies };
                             let read = reads_from(sk, *source as usize, unit, skip, taken, &mut own,
                                                   under);
                             let Poses::Relative { rigid, reach: far, .. } = own else {
@@ -709,7 +708,8 @@ impl ShapeKey {
     pub fn of(sk: &Sketch, si: usize) -> ShapeKey {
         let pose = reference(sk, si);
         let reach = pose.o.iter().fold(1.0, |m: f64, x| m.max(x.abs()));
-        let mut poses = Poses::Relative { to: pose, rigid: true, reach, by: Motion::identity() };
+        let mut poses = Poses::Relative { to: pose, rigid: true, reach, by: Motion::identity(),
+                                          copies: Vec::new() };
         let mut shape = reads_with(sk, si, 0.0, &|_| false, &mut poses);
         let Poses::Relative { rigid, reach, .. } = poses else { unreachable!() };
         if !rigid {

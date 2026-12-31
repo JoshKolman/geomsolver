@@ -77,6 +77,19 @@ pub struct Held {
     /// Each body's stratum (`faces::cached`), by body.
     strata: RefCell<BTreeMap<usize, Result<std::sync::Arc<crate::solid::faces::BodyFaces>,
                                             String>>>,
+    /// The bodies whose strata are being read, the outermost first: shared with the copies those
+    /// are read in (`beneath`), so one read to make itself is met however many copies down
+    /// (`stratum_read`, #1904).
+    reading: Rc<RefCell<Vec<usize>>>,
+}
+
+/// Body strata being read, until this is dropped (`Held::stratum_read`).
+pub(crate) struct Reading(Rc<RefCell<Vec<usize>>>);
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        self.0.borrow_mut().pop();
+    }
 }
 
 impl Clone for Held {
@@ -119,7 +132,8 @@ impl Held {
     /// each of them, a second a time.
     fn beneath(&self) -> Held {
         let families = if self.holding() { self.families.clone() } else { Default::default() };
-        Held { depth: std::cell::Cell::new(self.holding() as usize), families, ..Held::default() }
+        Held { depth: std::cell::Cell::new(self.holding() as usize), families, reading: self.reading.clone(),
+               ..Held::default() }
     }
 
     /// Whether a reading is open.
@@ -176,6 +190,16 @@ impl Held {
         read: impl FnOnce() -> Result<std::sync::Arc<crate::solid::faces::BodyFaces>, String>)
         -> Result<std::sync::Arc<crate::solid::faces::BodyFaces>, String> {
         self.of(&self.strata, body, read)
+    }
+
+    /// Body `body`'s stratum being read for as long as what is returned lives; `None` where it is
+    /// being read already, so that it is read to make itself (#1904).
+    pub(crate) fn stratum_read(&self, body: usize) -> Option<Reading> {
+        if self.reading.borrow().contains(&body) {
+            return None;
+        }
+        self.reading.borrow_mut().push(body);
+        Some(Reading(self.reading.clone()))
     }
 }
 
