@@ -31,6 +31,11 @@ was refused (#1911). A body kept within or outside a cone grown by a distance is
 (#1896). A drill through several bodies builds each that can be built (#1912), and may cut a body and one
 made of a placed copy or mirror image of it, which was E041 (#1913).
 
+A round or a chamfer filling a concave edge is refused where it would hang in the air past the edge of a
+face it stands on, naming the face and how low it ends (#1915). It was built wherever some edge of that
+face, anywhere, was high enough. **So a foot's round too large for a low end, or for a flange or a disc
+that ends too near, may be refused where it was built**: make the round smaller or the face larger.
+
 A set's body is read where it is written, used or not, in its relation words, arguments and `along:`
 directions as in its names, and each mistake is said once (#1917). A part seated on another axis carries
 the frames its body holds along its own lines (`std.Turned`) and starts where its seat puts it, whatever

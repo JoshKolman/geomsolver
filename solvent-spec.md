@@ -1097,7 +1097,10 @@ faces that meet. And which faces meet (`meets`) and how a face lies (`parallel`,
 **A round over a rounded body** is a round of a solid of it: `part := solid(box)` is `box` as its
 rounds leave it, the faces they made among `part.box`'s, and `part.box.near round(r: 1mm)
 part.box` rounds the top's whole rim, round the arcs of the rounds that came to it, one tangent
-run. **[0.149]** **Against the smooth surface**: the ball and
+run. **[0.406]** **What fills a concave edge
+stands on both faces, all along its run**: a round or a chamfer that would reach past an edge where
+either ends, with nothing beyond it, would hang in the air there, and is refused (**E080**), naming the
+face, the edge it ends at and how low that is. **[0.149]** **Against the smooth surface**: the ball and
 the flat stand against each face's `F.smooth` (§6.21), so where a face goes on tangent into another
 — the far face of a plate into its rim's round — a chamfer's leg, or a ball rolled along an edge on
 it, follows it across the seam, and what a concave chamfer adds rests on the round rather than on

@@ -620,6 +620,22 @@ end a hair of a face); and the face is lower than that touch. A face as low whos
 Asked of a crease a face cuts off at both its ends, and only once the run is refused, by a seam or by
 the ball's coming back.
 
+## A fill's flat stands on the faces it lies along
+
+**Gate:** `flats_on_faces::a_flat_past_a_leaning_end_lower_in_its_middle_than_at_its_corners_is_refused`,
+`flats_on_faces::a_flat_round_a_boss_past_its_floors_rim_is_refused`,
+`flats_on_faces::a_flat_past_a_ledge_is_refused_and_a_convex_one_is_not_asked`.
+
+**The strip of each face between a concave crease and the flat's leg on it, what the ends' cuts leave
+of it, is entered by no edge the face ends at with the open beyond it** (#1915,
+`fillet::fill_stands`), or the flat is refused by that face, the one across the edge, and how far off
+the other the edge stands at its lowest: past it the flat would stand in the air. It is a ball's band
+(`Band::enters`) between the crease and the leg, asked of a flat however it is built: fitted, turned
+about one axis or a prism. An edge under the leg from end to end crosses no level of the band, and is
+read at its samples. An edge the faces turn in at has the body beyond it, and one they go on tangent
+across the next face, so neither is asked of; nor is a convex edge's flat, which takes material off.
+The sentence is one with the carried flat's (`wider_than_face`).
+
 ## A run's piece stands on the body wherever its ends leave it
 
 **Gate:** `flush_end::a_foot_round_a_low_rib_is_right_or_refused`,

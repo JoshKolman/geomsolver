@@ -714,6 +714,10 @@ impl BodyFaces {
     /// hold its patch; model units): no farther than the patch, and nothing within one of them.
     pub fn patch_gap(&self, fi: usize, p: V) -> f64 { self.loc.patch_gap(fi, self.q(p)) / self.mm }
 
+    /// How far edge `e`'s box is from `p` (`Located::edge_gap`; model units): no point of the edge is
+    /// nearer.
+    pub fn edge_gap(&self, e: u32, p: V) -> f64 { self.loc.edge_gap(e, self.q(p)) / self.mm }
+
     /// Where `p`'s foot on face `fi`'s surface lies off the face: the edge of the face nearest it
     /// (`None` where it lies on the face).
     pub fn off_face(&self, fi: usize, p: V) -> Option<u32> {
