@@ -382,11 +382,13 @@ fn settled(a: f64,b: f64,pieces: usize,floor: f64,f: &mut dyn FnMut(f64) -> f64)
     // beside a pole: the latter refines rounding noise ever more finely near the singularity.
     let within = (1e-13*size*(b-a).abs()/(2*pieces*GAUSS.len()) as f64).max(floor).max(1e-300);
     let h = (b-a)/pieces as f64;
+    let mut rule = |x: f64,y: f64| (gauss(x,y,1,f),0.);
     let cells = (0..pieces).map(|i| {
         let (x,y) = (a+i as f64*h,a+(i+1) as f64*h);
-        Reading::new(x,y,gauss(x,y,1,f),0,&mut |x,y| (gauss(x,y,1,f),0.))
+        let whole = rule(x,y).0;
+        Reading::new(x,y,whole,0,&mut rule)
     }).collect();
-    refined(cells,within,&mut |x,y| (gauss(x,y,1,f),0.))
+    refined(cells,within,&mut rule)
 }
 
 /// The sum of `cells`, the worst read halved until their errors come to `within` or halving stops
@@ -825,6 +827,7 @@ fn across_span(tr: &super::geom::Traced,at: &[(f64,[f64;3])],n: [f64;3],len: f64
     }
     let mut failed = false;
     let mut halved = |a: f64,b: f64| {
+        if failed { return (0.,0.) }
         let mut foot = |x: f64| -> Option<Crossed> {
             let i = ends.partition_point(|e| e.x < x);
             if let Some(e) = ends.get(i).filter(|e| e.x == x) { return Some(*e) }

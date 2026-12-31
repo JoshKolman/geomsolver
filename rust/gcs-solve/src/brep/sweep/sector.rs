@@ -61,13 +61,17 @@ fn left_out(recipe: &StaticRecipe,distinct: &[usize]) -> std::collections::BTree
 /// One cell judged: its volume, its deepest interior sample and how far about it is asked, its index.
 struct Cell { index: usize,point: V,clear: f64,volume: f64 }
 
+/// How far about a sample a field is asked, `boundary` its distance from its cell's boundary: half
+/// that, at most 0.05 mm.
+fn about(boundary: f64) -> f64 { (boundary*0.5).min(0.05) }
+
 /// Cells of the given volumes judged by the material field at their interior samples (points with
 /// a lower bound on their distance from the cell's boundary, deepest first): every sample far
 /// enough from its cell's boundary is probed, at half that distance (at most 0.05 mm), and all of a
 /// cell's must agree. An unresolved probe or a cell reading both ways refuses.
 fn judge(volumes: &[f64],sampled: Vec<Vec<(V,f64)>>,field: &Millimetres<MaterialField>) -> Result<(Vec<Cell>,Vec<Cell>),String> {
     let (mut kept,mut removed) = (Vec::new(),Vec::new());
-    let asked: Vec<(V,f64)> = sampled.iter().flatten().map(|&(p,b)| (p,(b*0.5).min(0.05))).filter(|&(_,d)| d > 1e-4).collect();
+    let asked: Vec<(V,f64)> = sampled.iter().flatten().map(|&(p,b)| (p,about(b))).filter(|&(_,d)| d > 1e-4).collect();
     let answers = crate::par::indices_with(asked.len(),|| field.evaluator(cad::POSE_CACHE),|material,i| {
         let (point,distance) = asked[i];
         material.ball(point,distance)
@@ -75,11 +79,11 @@ fn judge(volumes: &[f64],sampled: Vec<Vec<(V,f64)>>,field: &Millimetres<Material
     let mut answers = answers.into_iter();
     for (k,(&volume,samples)) in volumes.iter().zip(sampled).enumerate() {
         if samples.is_empty() { return Err(format!("a cell of volume {volume} has no interior sample")) }
-        let cell = Cell {index:k,point:samples[0].0,clear:(samples[0].1*0.5).min(0.05),volume};
+        let cell = Cell {index:k,point:samples[0].0,clear:about(samples[0].1),volume};
         let mut verdict: Option<(bool,V)> = None;
         let deepest = samples[0];
         for (point,boundary) in samples {
-            if (boundary*0.5).min(0.05) <= 1e-4 { continue }
+            if about(boundary) <= 1e-4 { continue }
             let probe = answers.next().expect("an answer a probe asked")?;
             let inside = match probe {
                 ProbeState::InteriorBall => true,
@@ -122,7 +126,7 @@ fn crossed(sk: &Sketch,recipe: &StaticRecipe,swept: usize,scale_mm: f64,cells: &
         match sweep.ball(back[i%n].point(c.point),c.clear)? {
             ProbeState::InteriorBall => Ok(true),
             ProbeState::ExteriorBall => Ok(false),
-            state => Err(format!("what a placement of the sweep removes at {:?} ({:.3} mm from a cell boundary) is {state:?}",c.point,2.*c.clear)),
+            state => Err(format!("what a placement of the sweep removes within {:.4} mm of {:?}, inside a cell, is {state:?}",c.clear,c.point)),
         }
     }).into_iter().collect::<Result<Vec<bool>,String>>()?;
     Ok(held.chunks(n).map(|by| by.iter().filter(|&&h| h).count() > 1).collect())

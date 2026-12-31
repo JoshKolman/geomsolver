@@ -515,7 +515,7 @@ pub fn feet_near(face: &Brep,points: &[V],guesses: &[[f64;2]],trust: f64) -> Vec
 /// 4 µm off and 8° turned, the sheet within 0.02 µm of its own contacts). **A foot near enough shows
 /// a contact on the sheet; only the nearest shows it off** (#1864): where the sheet is pinched, its two
 /// sides nearer each other than `LOCAL_TRUST`, a search from the nearest node may settle on the far
-/// side, its normal turned past the bar, 4 µm from a contact's own foot.
+/// side, near enough and its normal turned past the bar.
 pub fn left_off(fitted: &Fitted,contacts: &[(V,V)],unit: f64,tolerance: Option<Tolerance>) -> Vec<usize> {
     let (nu,nv) = (4*(fitted.sheet.rows-1)+1,4*(fitted.sheet.columns-1)+1);
     let points: Vec<V> = contacts.iter().map(|c| c.0).collect();
