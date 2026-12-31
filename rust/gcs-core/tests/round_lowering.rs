@@ -1953,19 +1953,10 @@ fn a_rims_rounds_are_the_same_a_metre_and_ten_off() {
     }
 }
 
-/// **A foot over a drum and the fillet that joins a boss to it** (#1872): a rib standing across a
-/// fillet of 6 made a stage earlier, so that its face is a fitted canal, rounded at its foot by 1, 2
-/// and 3. The foot is a ring's stretch round the drum and the crease's rolled piece on from it, cut
-/// at the section where they meet: the seam strayed a hair past the tolerance off the other's round,
-/// and was refused at 1 and 2 ("its search read more boxes than any search may"); and the two were
-/// cut in planes a millionth of a radian apart, which left faces 4 nm wide at 3 and a solid touching
-/// itself at 1. What the near side's foot adds is an integral worked out apart from the kernel: the
-/// ball's centre runs in the plane `4 + r` out, a distance `r` from the drum, the boss and the canal
-/// (each a distance itself), and its sections are summed along it, cut off at the rib's two ends.
-/// The foot all round is held to its field.
-#[test]
-fn a_foot_over_a_drum_and_the_fillet_beside_it_is_built() {
-    let doc = |foot: &str| format!("unit mm\nuse std\nuse std.solids (union)\nuse std.rounds (round)\n\
+/// A rib standing across a drum and the fillet of 6, made a stage earlier, that joins a boss to it,
+/// with `foot` said of it (#1872): the fillet's face a fitted canal, the drum and the boss crossing.
+fn rib_over_a_fillet(foot: &str) -> String {
+    format!("unit mm\nuse std\nuse std.solids (union)\nuse std.rounds (round)\n\
         in std.front {{\n\
         sec := step(v: 30mm) (n0 := line) -> step(u: 120mm) (side := line) -> step(v: 0mm) (n1 := line) -> \
         step(u: 0mm) (ax := line) -> close\n\
@@ -1978,19 +1969,33 @@ fn a_foot_over_a_drum_and_the_fillet_beside_it_is_built() {
         nose := solid(std.solids.Revolution(face(sec), about: std.x))\n\
         rib := solid(std.solids.Prism(face(web), from: -4mm, to: 4mm))\n\
         body := solid(drum)\nnose union body\nbody.nose round(r: 6mm) body.drum\n\
-        part := solid(body)\nrib union part\n{foot}");
-    let of = |side: &str, r: f64| {
-        let src = doc(&format!("{side} round(r: {r:?}mm) part.body\n"));
-        // (no face of it thinner than the export's tolerance)
-        let volume = exported_volume(&src, "part");
-        (volume, src)
-    };
-    let sharp = exported_volume(&doc(""), "part");
+        part := solid(body)\nrib union part\n{foot}")
+}
+
+/// **A foot over a drum and the fillet that joins a boss to it** (#1872): that rib rounded at
+/// its foot by 1, 2 and 3. The foot is a ring's stretch round the drum and the crease's rolled piece on from it, cut
+/// at the section where they meet: the seam strayed a hair past the tolerance off the other's round,
+/// and was refused at 1 and 2 ("its search read more boxes than any search may"); and the two were
+/// cut in planes a millionth of a radian apart, which left faces 4 nm wide at 3 and a solid touching
+/// itself at 1. What the near side's foot adds is an integral worked out apart from the kernel: the
+/// ball's centre runs in the plane `4 + r` out, a distance `r` from the drum, the boss and the canal
+/// (each a distance itself), and its sections are summed along it, cut off at the rib's two ends.
+#[test]
+fn a_foot_over_a_drum_and_the_fillet_beside_it_is_built() {
+    // (each with no face of it thinner than the export's tolerance)
+    let of = |foot: &str| exported_volume(&rib_over_a_fillet(foot), "part");
+    let sharp = of("");
     for (r, near) in [(1.0, 8.0658), (2.0, 31.5357), (3.0, 69.5098)] {
-        let got = of("part.rib.near", r).0 - sharp;
+        let got = of(&format!("part.rib.near round(r: {r:?}mm) part.body\n")) - sharp;
         assert!((got - near).abs() < 3e-5 * near, "{r}: the near side's foot is {got}, the integral {near}");
-        let (all, src) = of("part.rib", r);
-        assert!(all - sharp > 2.0 * near, "{r}: {all}");
-        close(agrees_with_field(&solved(&src), "part", 0.01), all);
+        let all = of(&format!("part.rib round(r: {r:?}mm) part.body\n")) - sharp;
+        assert!(all > 2.0 * near, "{r}: {all}");
     }
+}
+
+/// **That foot all round is its field's** (#1872), at 1, where the two pieces cut a millionth of a
+/// radian apart left a solid touching itself.
+#[test]
+fn a_foot_over_a_drum_and_the_fillet_beside_it_is_its_field() {
+    agrees_with_field(&solved(&rib_over_a_fillet("part.rib round(r: 1mm) part.body\n")), "part", 0.01);
 }
