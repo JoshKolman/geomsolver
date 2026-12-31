@@ -18,6 +18,7 @@ use crate::plane;
 use crate::solid;
 
 mod assembly;
+mod boxes;
 mod closed;
 mod evidence;
 mod finer;
@@ -296,8 +297,24 @@ pub fn judge(
     evaluate(sk, &requirement, a, b, unit)
 }
 
-/// Evaluate a complete requirement using the shared validated-solid interface (#53).
+/// Evaluate a complete requirement using the shared validated-solid interface (#53): by the solids'
+/// boxes where those settle it, nothing meshed (`boxes::apart`, #1888), else measured.
 pub(crate) fn evaluate(
+    sk: &Sketch,
+    requirement: &crate::model::SolidRequirement,
+    a: usize,
+    b: usize,
+    unit: f64,
+) -> Verdict {
+    match boxes::apart(sk, requirement, a, b, unit) {
+        Some(evidence) => Verdict { evidence: Ok(evidence) },
+        None => measure(sk, requirement, a, b, unit),
+    }
+}
+
+/// `evaluate`, the distance always measured: what a pose of a sweep asks, whose report says where
+/// along it the two come nearest.
+pub(crate) fn measure(
     sk: &Sketch,
     requirement: &crate::model::SolidRequirement,
     a: usize,

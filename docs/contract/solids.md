@@ -635,6 +635,26 @@ placement carries inside the blank; CLI test readers zero the offset.
   claim decided within the faceting is **undecided**, a third answer.  The implicit min/max
   reading of a term is only a lower bound for a difference, so it culls; the answer is piece
   against piece.
+  **A clearance the solids' boxes settle is not measured** (#1888, `clear/boxes.rs`): two solids in
+  boxes standing apart by what is asked, less what the boxes may be off, hold it, and neither is
+  meshed.  **The box is a proof or none is read** (`EvaluatedSolid::box_ahead`): the exact B-rep's
+  (`Brep::proved_bounds`), its edges' and vertices' tolerances in it, less for a build with a curved
+  face the sagitta its facets would be read to, and for one a sweep is cut in the gross bar its sheets
+  are fitted to; a solid with no exact build in hand, or no proved box, is measured.
+  **It settles that a claim holds and nothing else**: boxes that meet or stand nearer than is asked,
+  a containment, a fit, a press fit and every pose of a sweep (whose report says where the two come
+  nearest) are measured.  What is said is the bound, `holds, at least 19.9988 apart by their boxes`,
+  never a distance measured: the JSON's `measurement` is `{"kind": "atLeast", "lower": …}`, its
+  `measured` and `nearest` null.  `clearance_memory.rs`'s
+  `a_claim_the_boxes_settle_meshes_neither_solid`, `a_claim_the_boxes_do_not_settle_is_measured`.
+  **What judging meshes is let go once no claim to come reads it** (`solid_claims::Meshes`): between
+  two claims are held the evaluations the next reads, a placed copy's with the one it is placed from,
+  and of those only a later one reads the soonest read, up to a bound of facets
+  (`solid_claims::WAITING`, `ClaimJudge::keeping`).  So memory goes as the pair in hand and not as
+  the solids named, and a solid many claims name is meshed once, or again only where the bound let
+  it go.  An evaluation held before the judging stays.  It is gated by counts (`solid::brep_meshes`,
+  `Caches::facets_held`): `what_is_held_is_the_pairs_in_hand_and_not_every_solid`,
+  `a_solid_many_claims_name_is_meshed_once`, `what_waits_for_a_later_claim_is_bounded`.
   **A clearance the faceting leaves undecided is read again finer near the closest approach**
   (#904 A17, `clear/finer.rs`): the B-rep faces with a facet within the gap and twice the
   uncertainty of the other solid are the only ones the closest approach can be on, so they alone
@@ -655,7 +675,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   cross; and where material is common, the centre of the deepest ball `overlap` found
   (`deepest`), with the face of each nearest it.  A sweep that held the moving operand still says
   its points where the motion stands them (`GeometricEvidence::moved`).  The text says it under a
-  claim refuted or undecided, the JSON (`nearest`) always.  `solid_claim.rs`'s
+  claim refuted or undecided, the JSON (`nearest`) of every pair measured.  `solid_claim.rs`'s
   `a_refuted_claim_names_the_faces_and_where`, `a_refuted_sweep_says_where_at_its_counterexample`.
   **A gap at the figure the drawing gives is decided in closed form** (#1372, `clear/closed.rs`),
   asked only where the facets' interval leaves the claim open and both solids are meshed from an
