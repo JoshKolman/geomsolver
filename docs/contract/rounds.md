@@ -1776,7 +1776,10 @@ plane, a face of its own, which the end's ball's trace closes onto the edge at `
 0.741 µm across at `z_s` for the issue's vane, which exports saying "`part` holds 2 faces thinner
 than the export's 10.000 µm: the first, `far`, 763.758 nm across" (read off the fitted trace). On a
 flat disc both reach the edge `r` over it and the tip is a vertex
-(`sphere_rounds::a_vane_on_a_flat_disc_leaves_no_sliver`). Still refused: a flat vane's foot
+(`sphere_rounds::a_vane_on_a_flat_disc_leaves_no_sliver`). So at a rib's upright corner on a shaft,
+its two fills stopped each by the other's face, and where a rib's foot crosses a shaft's cylinder
+onto its cone (#1874): the fills' contacts reach the edge left sharp apart, and the export says the
+round leaves the tip (`foot_fillets::a_sliver_a_round_leaves_is_said_as_the_rounds`). Still refused: a flat vane's foot
 chamfered onto the crown, its ring of the conic's turn cut by the vane's end plane along its axis,
 as "a run cut off at its end: a shell of the arrangement is kept on one side of a sphere (`a`) and
 dropped on another", as on `main` (the plane's meeting with the conic's turn stands 3.7e-4 off the
