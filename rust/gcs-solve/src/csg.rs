@@ -20,6 +20,9 @@ use crate::fmath::Det;
 use crate::plane;
 use crate::solid::{Box3, Csg, Facet, Prim, RayIndex};
 
+mod common;
+pub use common::{common_boundary, Common};
+
 /// A face of the solid: a planar convex piece of some primitive's facet that survived
 /// classification, with its outward normal and the path the document reaches it by.
 #[derive(Clone, Debug)]
@@ -892,32 +895,6 @@ fn intersection(mut a: Vec<Poly>, mut b: Vec<Poly>, tol: f64) -> Vec<Poly> {
     let mut out = flipped(tb.clip(flipped(a), tol));
     out.extend(flipped(ta.clip(flipped(ta.clip(b, tol)), tol)));
     rejoin(out, inputs)
-}
-
-/// Common material, evaluated in one local frame. Boundary sampling cannot find all crossings.
-pub(crate) fn common_boundary(a: &Csg, b: &Csg, eps: f64) -> Vec<Piece> {
-    if !a.bbox().overlaps(&b.bbox()) {
-        return Vec::new();
-    }
-    let origin = a
-        .prims
-        .iter()
-        .flat_map(|p| &p.facets)
-        .find_map(|f| f.pts.first())
-        .copied()
-        .unwrap_or([0.0; 3]);
-    let tol = eps * 1e-3;
-    intersection(polys_of(a, &a.term, tol, origin), polys_of(b, &b.term, tol, origin), tol)
-        .into_iter()
-        .filter(|p| p.pts.len() >= 3)
-        .map(|p| Piece {
-            pts: p.pts.iter().map(|v| std::array::from_fn(|k| v[k] + origin[k])).collect(),
-            n: p.n,
-            path: p.path,
-            prim: p.prim,
-            smooth: p.smooth,
-        })
-        .collect()
 }
 
 fn polys_of(csg: &Csg, t: &crate::solid::Term, tol: f64, origin: [f64; 3]) -> Vec<Poly> {

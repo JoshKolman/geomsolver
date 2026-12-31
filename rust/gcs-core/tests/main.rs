@@ -441,6 +441,7 @@ mod threads;
 mod tight_corners;
 mod timeline;
 mod topology;
+mod touching;
 mod trace;
 mod traced;
 mod traced_dimensions;
