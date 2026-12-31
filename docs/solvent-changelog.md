@@ -4,6 +4,22 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.400] A name hides the whole of one further out, and a call in a valued frame's block is carried
+whole.** The innermost scope to bind a name answers for all of it (#1865): `dims.h` of a `dims` given
+only `w` is E103, not the file's `dims.h`, and `Row(one)` whose formal `pins` has one item makes one
+copy, however many the file's `pins` holds. It holds of groups, lists, instances, numbers, a block's
+items, formals of every type and a word's operands, and of a file's own name over the path of a module
+beginning with it (an own `dims` hides `dims.len` of a module `dims`). What a body draws hides the
+members of its name and not a number of it. A component's group may take the name of a number of its
+file, as a number could; it was E001.
+
+Every plane an instance is handed in the block of a frame with a value, by position, by label or in a
+group, and the `std` its body reads, are read as the frames' values carry them, whether or not the
+block draws in that plane itself; so are the datums a mate of the instance names (#1866). It holds in
+a `repeat` or a `when` of the block, and in a plane of a single such frame. Such an instance was left
+at rest, nothing said. Refused there (E080): a `ring` about a plane's axis, and a group with a plane
+in it that a definition was given and hands on whole.
+
 **[0.399] A list may have no items** (#1851). `repeat x in pins` over `pins := []` makes no copies,
 and `cycle` likewise, however the list is reached: named, a group's member, handed to a `group`
 formal, imported, or held by another list's item. It was E103, as no list; and a list whose first item held

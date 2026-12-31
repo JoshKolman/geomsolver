@@ -358,6 +358,15 @@ impl<'a> Walk<'a> {
                     // inside a definition is the file's, under the key the walk holds it by — as
                     // a group written here is, whose numbers are read by the formal's name
                     let text = ref_text(r);
+                    // a number of a block, whatever the document calls so around it (#1865)
+                    if literal.is_none() && !scope.closed && vals.has_inside(&text) {
+                        self.err(Code::E103, a.span, format!(
+                            "`{}` wants a group or layout instance, not `{text}`, a number",
+                            f.name.text));
+                        self.checks.voided.insert(
+                            formal_name(&prefix, &inst.name.text, &f.name.text));
+                        continue;
+                    }
                     let (file, actual) = match &literal {
                         Some(_) => (Some(text), f.name.text.clone()),
                         None => match self.file_group_any(&text, scope) {
@@ -564,7 +573,7 @@ impl<'a> Walk<'a> {
         let mut vals = Vals::default();
         let (body, uses) = (m.root.body.clone(), m.uses.iter().map(|u| u.name.clone()).collect::<Vec<_>>());
         // the modules it uses first, under their paths, so its own params may read them
-        let mut used = self.used_params(&uses);
+        let mut used = self.used_params(&uses, &body);
         used.extend(self.imported_params(Some(k)));
         for (name, v) in &used {
             vals.insert(name.clone(), v.clone());
@@ -669,7 +678,8 @@ impl<'a> Walk<'a> {
     fn module_numbers(&mut self, k: usize) -> BTreeMap<String, Aff> {
         let uses: Vec<String> =
             self.prog.modules[k].uses.iter().map(|u| u.name.clone()).collect();
-        let mut t = self.used_params(&uses);
+        let prog = self.prog;
+        let mut t = self.used_params(&uses, &prog.modules[k].root.body);
         t.extend(self.imported_params(Some(k)));
         t.extend(self.module_params(k));
         t
@@ -726,10 +736,15 @@ impl<'a> Walk<'a> {
 
     /// The params of the modules a file names in its `use`s, each under the module's full path
     /// (`hardware.nut14_af`, `components.dims.vtwin_dims.bore`): nothing a module defines is read
-    /// bare outside it (§14.4).
-    pub(super) fn used_params(&mut self, uses: &[String]) -> BTreeMap<String, Aff> {
+    /// bare outside it (§14.4).  `body` is the file's own top level, whose names hide a module's
+    /// path beginning with one (#1865): `dims.w` is the file's `dims`, though it `use`s a `dims`.
+    pub(super) fn used_params(&mut self, uses: &[String], body: &[Stmt]) -> BTreeMap<String, Aff> {
+        let own: BTreeSet<&str> = super::names_made(body).map(|(n, _)| n).collect();
         let mut out: BTreeMap<String, Aff> = BTreeMap::new();
         for name in uses {
+            if own.contains(super::values::head(name)) {
+                continue;
+            }
             let Some(k) = self.prog.modules.iter().position(|m| &m.name == name) else { continue };
             for (n, v) in self.module_params(k) {
                 out.insert(format!("{name}.{n}"), v);
