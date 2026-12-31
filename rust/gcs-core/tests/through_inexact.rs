@@ -87,7 +87,7 @@ fn a_tool_of_no_end_is_kept_with_a_body_beside_one_with_no_exact_build() {
     let v = as_with_ends(&kept, "part");
     assert!((v - 20.0 * BORE).abs() < 1e-6 * v, "{v}");
     for (set, want) in [("std.sets.Cylinder(spin, r: 6mm)", PI * 36.0 * 20.0), ("std.sets.HalfSpace(so, std.z, d: 5mm)", 8000.0)] {
-        let text = drawn(BIG, &format!("post := solid({set})\npost common part\npost common big.body\n"));
+        let text = drawn(BIG, &format!("post := solid({set})\npost common part\npost common big.body\n")).replace(THROUGH, "");
         let v = built(&solved(&text), "part");
         assert!((v - want).abs() < 1e-6 * want, "{set}: {v} against {want}");
     }
