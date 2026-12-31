@@ -41,6 +41,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   union takes or one that adds what no ball reaches: it is refused by the face. A run whose contact the
   body does not bear, or of which its ends leave nothing, is refused too; that was `Ok` with a wrong
   piece, or one of no faces (#1906).
+- A concave edge's chamfer whose flat reaches past an edge one of its faces ends at is refused by that
+  face, the face across the edge and how low the edge stands. It was built, the flat standing in the air
+  past the edge (#1915).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
 - A solid shelled inward (or shrunk) where bores cross: the bores' broken walls are swept as the bands
