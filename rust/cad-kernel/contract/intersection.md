@@ -257,6 +257,23 @@ within the reach, the step past it, each to its closed form within the tolerance
 boundary) and `the_fixtures_elbow_cored_and_flanged_is_built` (the issue's document cored by a bent
 passage of radius 17 and flanged at each end, to its closed form) are the gate.
 
+## A crossing no curve leaves is the whole of the meeting there
+
+**Gate:** `grown_over_an_edge::a_boss_leaning_across_an_edge_is_grown_to_the_points_within_reach`.
+
+**A crossing no curve leaves is the whole of the meeting there** (`boolean`'s `traced_meeting_with`,
+#1914): a patch may come to the other face at its corner alone, as the wall a leaning boss's foot
+sweeps does to the planes beside the vertex where the boss crosses the block's edge. An edge's
+crossing seeds a march there, both ways off the patch, so no curve is laid. The search for unseen
+meetings knows curves only, found the corner again, and was refused ("in a curve that could not be
+traced"). Two things hold it:
+
+- a meeting found where a surface runs on past its patch's edge is none of the patch's
+  (`ssi::unseen_beside`): held to the patch as a march is, by `Tol::flat`, and the cell halved;
+- one no march leaves is an edge's crossing already seeded where it stands within `Tol::near` of it,
+  or where every point between them is on both surfaces and both patches by that same reach. It is
+  known from then on, and the search goes on for the rest. Any other is refused as before.
+
 ## A march that steps across a touch on a face's edge ends at the touch, not where it landed
 
 **Gate:** in the solver's suite `rim_rounds::rounds_that_cross_at_a_corner_are_built_on_either_cap`.

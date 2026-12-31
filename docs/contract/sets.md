@@ -986,6 +986,14 @@ than it between its feet, are the kernel's offset's to build or refuse.  Gated b
 field (`agreement::gate`, the node built about the body's boundary as its faces read it), which
 reads within (or beyond) every face of a body, and nothing more, by the body's own signed distance
 (`SetDistance::Body`, `BodyFaces::signed_distance`, where `distance_slack` says it is exact).
+**An ellipse is an edge it is exact about** (#1914): a cylinder leaning on a plane, a boss's foot or
+a hole's rim, meets it in one, whose nearest point is a closed form round the whole of it and
+searched to a billionth over a stretch.  Refused there, the set was read as each face's surface's side
+alone, which bounds no body with a concave edge: a block with a leaning boss stood square at its
+edges in the field, where the kernel's rounds them rightly, and was not built.
+`tests/grown_leaning.rs` is the gate, the field and the exact body each held to the distance worked
+out apart from both (a boss leaning by as much as 6 in 20, two ways and across the block's edge; a
+body shrunk; a leaning hole grown and shrunk).
 Refused by name, the field's: the reach of only some of a body's faces, a body a term of which
 reads its faces (a round), and what the kernel's offset refuses, in its words.  The native host
 refuses an `offset` node by name.  `tests/grown.rs` is the gate (a block, a post, a hex bar and a
