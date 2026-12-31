@@ -13,6 +13,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   the rib comes down lower than the ball's touch. It was refused as larger than the face can hold, or,
   its touch past the seam from end to end, rolled on the face's plane run on past its edge, and took
   what no ball reaches.
+- A round whose run goes round from one side of what crosses it to the other (a boss's foot with a rib
+  across it) stops at both sides. It was cut to nothing, with no error, or lost the stretch beside each
+  end.
 
 ## [0.45.2] - 2026-12-30
 
