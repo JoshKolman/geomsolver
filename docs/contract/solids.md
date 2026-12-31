@@ -881,6 +881,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   whether both solids hold it (`Csg::inside_indexed` over each primitive's `RayIndex`) — the
   same answers as every piece and every facet read, in their logarithm: a refuted sweep of two
   gears read every facet of both at every point of every pose, minutes a pose.
+  A long facet is boxed there in several pieces (`solid::slabs`, #1905), so a ray is tried against
+  as many facets however far they run, and what it is answered is what one box of each gives, the
+  rays called ambiguous too (`renderer::a_ray_is_tried_against_as_many_faces_however_many_holes_a_plate_has`,
+  `renderer::a_long_thin_face_boxed_in_pieces_hides_what_the_whole_face_does`).
   **What two solids share is read where their boundaries meet** (#1887, `csg::common_boundary`,
   `csg/common.rs`): a facet no facet of the other solid reaches is wholly in it or wholly out, for
   the other's boundary would have to cross it to be otherwise, so a facet is cut by the facets that

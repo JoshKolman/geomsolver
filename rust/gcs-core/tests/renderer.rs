@@ -4,7 +4,7 @@ use gcs_core::{
     plane::Basis,
     program,
     renderer::{end_to_end, Renderer, Stroke, View},
-    solid::{ApproximationPolicy, PageFrame},
+    solid::{ApproximationPolicy, LocalPoint, PageFrame},
     solve,
 };
 
@@ -119,7 +119,6 @@ fn exhaustive_visibility(solid: &gcs_core::solid::EvaluatedSolid, m: [f64; 3], e
 
 #[test]
 fn spatial_visibility_matches_exhaustive_rays_near_faces_and_section_limits() {
-    use gcs_core::solid::LocalPoint;
     let mut throttle = gcs_core::examples::vtwin_throttle();
     assert!(solve::solve(&mut throttle, Default::default()).success);
     for sk in [throttle, document().sketch] {
@@ -304,32 +303,114 @@ fn strokes_thrown_together_join_as_the_plain_rule_joins_them() {
     assert!(carried > 200 * 30, "{carried}");
 }
 
+/// A plate with a row of holes drilled through it, 20 mm apart (#1889).  Its drilled faces are
+/// triangulated in long thin triangles, some from one end of it to the other.
+fn plate(holes: usize) -> std::rc::Rc<gcs_core::solid::EvaluatedSolid> {
+    let source = format!("unit mm\nuse std\nuse std.solids (cut)\nin std.top {{\n\
+        loop := step(u: {}mm, v: 0mm) (r := line) -> step(v: 40mm) (b := line) ->\n\
+          step(u: 0mm) (l := line) -> step(v: 0mm) (f := line) -> close\n\
+        c := point\n std.top.origin distance(10mm, along: u) c\n\
+        std.top.origin distance(20mm, along: v) c\n k := circle(center: c)\n radius(6mm) k\n}}\n\
+        plate := solid(std.solids.Prism(face(loop), from: 0mm, to: 10mm))\n\
+        construction drill := solid(std.solids.Prism(face(k), from: -1mm, to: 11mm))\n\
+        repeat {holes} as i {{\n construction hole := drill at(along: std.x) 20mm * i\n\
+        hole cut plate\n}}\n", 20 * holes);
+    let (p, errors) = crate::common::parse(&source);
+    assert!(errors.is_empty(), "{errors:?}");
+    let mut e = program::elaborate(&p);
+    assert!(solve::solve(&mut e.sketch, Default::default()).success);
+    let i = e.map.ent_named("plate").unwrap().i();
+    e.sketch.evaluated_solid(i, ApproximationPolicy::View { unit: 0.2 }).unwrap()
+}
+
+/// An oblique view, one from above and one from the front.
+fn sides() -> [Basis; 3] {
+    let r = 0.5f64.sqrt();
+    [Basis { u: [r, r, 0.0], v: [-0.5 * r, 0.5 * r, 0.75f64.sqrt()], o: [0.0; 3] },
+     Basis { u: [1.0, 0.0, 0.0], v: [0.0, 1.0, 0.0], o: [0.0; 3] },
+     Basis { u: [1.0, 0.0, 0.0], v: [0.0, 0.0, 1.0], o: [0.0; 3] }]
+}
+
+/// **What a ray is tried against does not grow with the part** (#1905): from any side, and with
+/// eight times the holes, the faces tried for a ray of a drawing are as many, and so are the facets
+/// tried to say whether a point is in the solid.
+#[test]
+fn a_ray_is_tried_against_as_many_faces_however_many_holes_a_plate_has() {
+    let tried = |holes: usize| {
+        let solid = plate(holes);
+        let mut out: Vec<f64> = sides().iter().map(|&side| {
+            let renderer = Renderer::prepare(&solid);
+            renderer.project(View { frame: frame(side), section: None });
+            let stats = renderer.stats();
+            assert!(stats.visibility_rays > 40 * holes, "{stats:?}");
+            stats.boundary_candidates as f64 / stats.visibility_rays as f64
+        }).collect();
+        // just under the edges' middles, where long triangles meet about the holes
+        let edges = solid.edges();
+        out.push(edges.iter().map(|e| solid.facets_tried(LocalPoint(std::array::from_fn(|k| {
+            0.5 * (e.a[k] + e.b[k]) - [0.003, 0.004, 0.01][k]
+        })))).sum::<usize>() as f64 / edges.len() as f64);
+        out
+    };
+    let (few, many) = (tried(16), tried(128));
+    for (i, (few, many)) in few.iter().zip(&many).enumerate() {
+        assert!(*many < 8.0 && *many < 1.25 * few, "{i}: {few} faces a ray, then {many}");
+    }
+}
+
+/// The long triangles of a drilled face, boxed in pieces, hide what they did: every ray of three
+/// views, and rays aimed about each acute corner along the mitre its tolerance reaches to.
+#[test]
+fn a_long_thin_face_boxed_in_pieces_hides_what_the_whole_face_does() {
+    let solid = plate(6);
+    let eps = solid.epsilon();
+    let unit = |a: [f64; 3], b: [f64; 3]| {
+        let d: [f64; 3] = std::array::from_fn(|k| b[k] - a[k]);
+        let n = d[0].dhypot(d[1]).dhypot(d[2]);
+        d.map(|x| x / n)
+    };
+    let mut at: Vec<[f64; 3]> = Vec::new();
+    for f in solid.boundary() {
+        let n = f.pts.len();
+        for i in 0..n {
+            let (into, out) = (unit(f.pts[(i + n - 1) % n], f.pts[i]), unit(f.pts[i], f.pts[(i + 1) % n]));
+            let c: f64 = (0..3).map(|k| into[k] * out[k]).sum();
+            if c > -0.99 { continue }
+            let reach = eps / (1.0 - c * c).sqrt();
+            for k in [0.5, 0.999, 1.001] {
+                at.push(std::array::from_fn(|j| f.pts[i][j] + k * reach * (into[j] - out[j])));
+            }
+        }
+    }
+    assert!(at.len() > 100, "{}", at.len());
+    at.extend(solid.edges().iter().map(|e| std::array::from_fn(|k| 0.5 * (e.a[k] + e.b[k]))));
+    let renderer = Renderer::prepare(&solid);
+    for eye in sides().map(|b| b.normal()) {
+        for p in &at {
+            for back in [0.0, 3.0, 12.0] {
+                let p = std::array::from_fn(|k| p[k] - back * eye[k]);
+                assert_eq!(renderer.occludes(LocalPoint(p), eye, None),
+                    exhaustive_visibility(&solid, p, eye, None), "{p:?}, {eye:?}");
+            }
+        }
+    }
+    // and the solid is where it was
+    for p in at {
+        for off in [-2.0 * eps, 2.0 * eps] {
+            let p = LocalPoint(p.map(|x| x + off));
+            assert_eq!(solid.contains(p), solid.contains_exhaustive(solid.to_world(p)), "{p:?}");
+        }
+    }
+}
+
 /// **A drawing's strokes are joined in about as many tries as there are strokes** (#1889): a plate
 /// of holes, each an edge of many short pieces, and a page of them of one kind.
 #[test]
 fn joining_strokes_takes_tries_in_proportion_to_them() {
     let drawn = |holes: usize| {
-        let source = format!("unit mm\nuse std\nuse std.solids (cut)\nin std.top {{\n\
-            loop := step(u: {}mm, v: 0mm) (r := line) -> step(v: 40mm) (b := line) ->\n\
-              step(u: 0mm) (l := line) -> step(v: 0mm) (f := line) -> close\n\
-            c := point\n std.top.origin distance(10mm, along: u) c\n\
-            std.top.origin distance(20mm, along: v) c\n k := circle(center: c)\n radius(6mm) k\n}}\n\
-            plate := solid(std.solids.Prism(face(loop), from: 0mm, to: 10mm))\n\
-            construction drill := solid(std.solids.Prism(face(k), from: -1mm, to: 11mm))\n\
-            repeat {holes} as i {{\n construction hole := drill at(along: std.x) 20mm * i\n\
-            hole cut plate\n}}\n", 20 * holes);
-        let (p, errors) = crate::common::parse(&source);
-        assert!(errors.is_empty(), "{errors:?}");
-        let mut e = program::elaborate(&p);
-        assert!(solve::solve(&mut e.sketch, Default::default()).success);
-        let i = e.map.ent_named("plate").unwrap().i();
-        let solid = e.sketch.evaluated_solid(i, ApproximationPolicy::View { unit: 0.2 }).unwrap();
+        let solid = plate(holes);
         let renderer = Renderer::prepare(&solid);
-        let r = 0.5f64.sqrt();
-        let lines = renderer.project(View {
-            frame: frame(Basis { u: [r, r, 0.0], v: [-0.5 * r, 0.5 * r, 0.75f64.sqrt()], o: [0.0; 3] }),
-            section: None,
-        }).strokes.len();
+        let lines = renderer.project(View { frame: frame(sides()[0]), section: None }).strokes.len();
         (lines, renderer.stats())
     };
     for holes in [4, 16] {
