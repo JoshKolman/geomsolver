@@ -184,7 +184,12 @@ fn named(sk: &Sketch, map: &SourceMap, prefixes: &[String], name: &str)
         reads(&key).or_else(|| map.read_through(&key).into_iter()
             .filter(|(shown, _)| *shown == key).find_map(|(_, to)| reads(&to)))
             .map(|e| (e, key))
-    }).ok_or_else(|| format!("`{name}` names no geometry here"))
+    }).ok_or_else(|| no_geometry(name))
+}
+
+/// That `name` is no geometry of the drawing.
+pub(super) fn no_geometry(name: &str) -> String {
+    format!("`{name}` names no geometry here")
 }
 
 /// A line's two ends in space.

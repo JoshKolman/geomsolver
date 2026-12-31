@@ -335,7 +335,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   is quiet as well.  One written
   as a name alone waits until every name is known (`names_as_values`): naming what is drawn
   (`O := std.origin`, or a chain, `side := loop`, #1892), it says what that is, and that `:=` gives
-  it no second name.  **So does one
+  it no second name.  A link past its chain (`side := loop.r`, #1908) is said by its kind and its
+  own name, `r`, which is how it is read beside the chain (`Walk::link_named`); where only the chain
+  is in reach, a formal's, the link is to be handed in.  **So does one
   naming a face, or a body reached through another** (#1876, `side := part.block.r`, `skin :=
   part.block`, a copy's index in the path or none): what the path past a solid names is read off
   the solid's definitions once it is made (`Expansion::named_past`, `elaborate::named_past`, `solids::Past`) — a

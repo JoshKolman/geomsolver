@@ -1,5 +1,6 @@
 //! Resolve names and child paths, including forward references.
 
+use super::Code;
 use crate::model::{EntKind, EntRef, FaceRef, Field, Named, Sketch};
 use crate::syntax::{Member, Ref, Seg, Span};
 use std::collections::BTreeMap;
@@ -54,6 +55,9 @@ pub(super) struct Resolver {
     /// Each profile generated in the plane, by its curve: its tool and the motion it is under,
     /// what a settled motion's is cut again from.
     pub(super) profiles: BTreeMap<usize, (EntRef, usize)>,
+    /// Each solid refused as it was built, by name, with where its refusal is said: what reads
+    /// one says nothing more (`solids::said_once`, #1908).
+    pub(super) refused: BTreeMap<String, Vec<(Code, Span)>>,
 }
 
 /// A plane's member naming its normal, `P.normal`: `u × v`, an axis (`Sketch::plane_normal`).

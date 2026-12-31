@@ -1399,6 +1399,13 @@ impl<'a> Walk<'a> {
             return;
         }
         if b.kind == BlockKind::When {
+            // (one of a trace reads names the drawing has none of)
+            if self.sym.is_none() {
+                let missing = self.misnamed(&[&b.count], vals, scope, None, false);
+                if let Some((.., (code, why))) = missing {
+                    return self.once(code, b.head, format!("`{}`: {why}", b.count));
+                }
+            }
             let over = Overs::default();
             let names = Asked::new(self, scope, None, &over);
             let truth = super::values::decided_all(&[&b.count], vals, scope, self.units, &names);

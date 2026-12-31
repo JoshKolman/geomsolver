@@ -442,7 +442,7 @@ fn numbers(c: &Cond, env: &Vals, scope: &Scope, names: &dyn Names) -> Result<(),
 }
 
 /// Why `name`, which nothing here gives a number or a thing drawn, is refused.
-fn no_number(name: &str, env: &Vals, scope: &Scope) -> (Code, String) {
+pub(super) fn no_number(name: &str, env: &Vals, scope: &Scope) -> (Code, String) {
     out_of_reach(name, env, scope).unwrap_or_else(|| (Code::E101, format!(
         "`{name}` is not a number here, nor anything drawn — nothing in scope gives it one"
     )))
@@ -1221,7 +1221,7 @@ impl<'a> Walk<'a> {
     /// Whether a bare name is one nothing in scope declares — no number or unknown of the scope,
     /// no built-in, no text a trace kept — which is E101 wherever it is read.  A dotted name is
     /// `resolve`'s to judge.
-    fn undeclared(&self, name: &str, vals: &Vals, scope: &Scope) -> bool {
+    pub(super) fn undeclared(&self, name: &str, vals: &Vals, scope: &Scope) -> bool {
         crate::syntax::is_name(name) && self.unanswered_here(name, vals, scope)
     }
 

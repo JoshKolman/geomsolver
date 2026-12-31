@@ -162,6 +162,7 @@ fn build_solids(
         }
         let e = EntRef::solid(sk.solids.len());
         let (first_face, first_line) = (sk.faces.len(), sk.lines.len());
+        let said = diags.len();
         match build_solid(sk, res, map, d, st, probes, diags) {
             // where phase 1 put it: a solid makes nothing past itself while the solids are
             // built (a body kept within a half-space pushes its region once all are, `solids`)
@@ -175,6 +176,7 @@ fn build_solids(
                 sk.solid(SolidDef::Body { stock: e.idx, on: Vec::new(), through: Vec::new(),
                                           bound: Vec::new() }, &d.name.key().text);
                 refused.insert(e);
+                note_refused(res, e, &diags[said..]);
                 strike(res, probes, e);
             }
         }
@@ -190,12 +192,15 @@ fn build_solids(
     }) {
         let (e, Built { st, d, .. }) = (EntRef::solid(i), &built[i - base]);
         refused.insert(e);
+        let names = names_of(res, e);
         strike(res, probes, e);
         if let Some(crate::syntax::Sweep::Region { probe }) = &d.sweep {
             probes.refused.extend(res.lookup(probe).map(|p| p.i()));
         }
         let (faces, lines, solids) = (sk.faces.len(), sk.lines.len(), sk.solids.len());
+        let said = diags.len();
         let again = build_solid(sk, res, map, d, st, probes, diags);
+        note(res, names, &diags[said..]);
         debug_assert!(again.is_none(), "a solid over a refused one was built");
         sk.faces.truncate(faces);
         sk.lines.truncate(lines);
@@ -458,6 +463,71 @@ fn res_forget(res: &mut Resolver, probes: &mut super::regions::Probes, name: &st
 /// **A refused solid's names bound to nothing**, its place kept (`build_solids`).
 fn strike(res: &mut Resolver, probes: &mut super::regions::Probes, gone: EntRef) {
     renumber(res, probes, &|e| (e != gone).then_some(e));
+}
+
+/// Every name solid `e` goes by.
+fn names_of(res: &Resolver, e: EntRef) -> Vec<String> {
+    res.of.iter().filter(|(_, x)| **x == e).map(|(n, _)| n.clone()).collect()
+}
+
+/// Solid `e` refused, its refusal said by `said` — nothing noted where nothing was.
+fn note_refused(res: &mut Resolver, e: EntRef, said: &[Diag]) {
+    let names = names_of(res, e);
+    note(res, names, said);
+}
+
+fn note(res: &mut Resolver, names: Vec<String>, said: &[Diag]) {
+    let at: Vec<_> = said.iter().filter(|d| d.severity() == super::Severity::Error)
+        .map(|d| (d.code, d.span)).collect();
+    if !at.is_empty() {
+        res.refused.extend(names.into_iter().map(|n| (n, at.clone())));
+    }
+}
+
+/// **What reads a solid that was refused adds nothing** (#1908): `bore cut w`, `w` refused where it
+/// is written, found no `w`, and said so as well.  Each such error is dropped where the refusal it
+/// follows from is still said, itself or through another solid's, so no document loses its only
+/// one.  A name the flattener found missing is of no statement here (`Diag::stmt`), and is kept: a
+/// component's body reading a name outside it is a mistake of its own.
+pub(super) fn said_once(res: &Resolver, diags: &mut Vec<Diag>) {
+    if res.refused.is_empty() {
+        return;
+    }
+    let words = |name: &str| {
+        let public = |m: String| crate::vocab::public_words(&m);
+        (public(format!("no such entity: `{name}`")), public(super::claimed::no_geometry(name)))
+    };
+    let named: Vec<(&String, (String, String))> =
+        res.refused.keys().map(|n| (n, words(n))).collect();
+    let follows = |d: &Diag| -> Option<&String> {
+        if d.code != Code::E101 {
+            return None;
+        }
+        named.iter().find(|(_, (missing, unmeasured))| {
+            d.stmt.is_some() && d.message == *missing || d.message.ends_with(unmeasured.as_str())
+        }).map(|(n, _)| *n)
+    };
+    let of: Vec<Option<&String>> = diags.iter().map(follows).collect();
+    // the refused solids whose refusal stands in words of its own, and those that follow from one
+    let mut said: BTreeSet<&String> = BTreeSet::new();
+    loop {
+        let before = said.len();
+        for (n, at) in &res.refused {
+            let stands = diags.iter().zip(&of).any(|(d, of)| at.contains(&(d.code, d.span))
+                && of.is_none_or(|m| said.contains(m)));
+            if stands {
+                said.insert(n);
+            }
+        }
+        if said.len() == before {
+            break;
+        }
+    }
+    // (and a name for nothing a solid is of was said by the flattener and by the solid, alike)
+    let mut told: BTreeSet<(u32, u32, String)> = BTreeSet::new();
+    let mut of = of.into_iter();
+    diags.retain(|d| !of.next().flatten().is_some_and(|n| said.contains(n))
+        && (d.code != Code::E101 || told.insert((d.span.lo, d.span.hi, d.message.clone()))));
 }
 
 /// Every name, and every set read, of what `map` moves, moved with it — a name of what it drops
