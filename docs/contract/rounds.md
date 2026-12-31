@@ -1263,11 +1263,13 @@ a straight band, the eye's end 5.8 inside it, rounded 2 (5 points of the 1294 re
 where the floor meets the eye's end and the run along the far side read pockets at the eye's end
 whose nearest centre the projection does not find (a local nearest, the chain read through the eye's
 cylinder at its end). The clevis bowed out 3 and rounded 1 is the kernel's over the whole body, and
-held there. Refused: bowed out 3 and rounded 2, "disagrees with the field" at the far side's run
-(`taken[13]`, 2 of 578 probes); bowed out 1, "its ball, of radius 1mm,
-rolled against `part.plate.far` comes 0.242mm past `part.blend.filled.round`" — read against the
-round's side carried past its patch beyond the eye's end, where the floor runs on flat for less than
-a millimetre before the bowed side; whether the shape has that ball is open.
+held there (its field had a pad on the eye's end, off the floor bowed out past it, until #1907:
+[sets.md](sets.md)). Refused: bowed out 3 and rounded 2, "disagrees with the field" at the far
+side's run (23 of 800 probes, beside the eye's end, where the floor is narrower than the ball);
+bowed out 1, "its ball, of radius 1mm, rolled against `part.plate.far` comes 0.242mm past
+`part.blend.filled.round`" — read against the round's side carried past its patch beyond the eye's
+end, where the floor runs on flat for less than a millimetre before the bowed side; whether the
+shape has that ball is open.
 
 **A band tapering to nothing on a plate** (#994 item 2d, fixture 142). A band unioned onto a plate's
 face (or a disc's) thins to nothing at its ends, its top coming down onto the plate; the fill where
