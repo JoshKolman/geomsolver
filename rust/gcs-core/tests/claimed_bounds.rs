@@ -61,6 +61,21 @@ fn a_claimed_bound_is_judged_by_what_it_reads() {
     }
 }
 
+/// A link the drawing states is a theorem however small it is beside the rest: turning, it leaves a
+/// straight step by the step's square over its length, which is no freedom of the length.
+#[test]
+fn a_small_link_in_a_large_drawing_is_the_drawings() {
+    for (link, far) in [("1", 1000), ("0.1", 1000), ("30", 10000)] {
+        let src = |claim: &str| format!("unit mm\nuse std\nin std.front {{\n  \
+            a := fix((0, 0)) point\n  b := fix(({far}, 0)) point\n  c := point hint(({link}, {link}))\n}}\n\
+            a distance({link}) c\nclaim {claim}\n");
+        let (_, ok, d) = run(&src(&format!("a distance(<= {link}) c")));
+        assert!(ok && d.claims_theorem.len() == 1, "{link} in {far}: {:?}", d.claims_consuming);
+        let (_, ok, d) = run(&src(&format!("b distance(<= {}) c", 2 * far)));
+        assert!(ok && d.claims_consuming.len() == 1, "{link} in {far}: it turns");
+    }
+}
+
 /// `claim` moves nothing: the drawing is the one without it, number for number, and fails no solve;
 /// the same words without `claim` move it to where they hold.
 #[test]
@@ -200,6 +215,18 @@ fn a_claimed_limit_moves_no_number() {
     let (h, d) = free("over t { a distance(>= 5mm, along: v) tip }\n\
                        claim over t { a distance(>= 5mm, along: v) tip }");
     assert!((h - 15.0).abs() < 1e-4 && d.claims_violated.is_empty(), "{h}");
+}
+
+/// A size brought to its bound stays there as the drawing runs, as what a bound along a curve moved
+/// does; one with room is a free function of the parameter still.
+#[test]
+fn a_size_at_its_bound_is_held_along_a_parameter() {
+    let rim = |bound: &str| over(&format!("in std.front {{ k := circle(center: o) hint(r: 8) }}\n\
+                                           radius({bound}) k\nclaim over t {{ radius(<= 6) k }}"));
+    let (_, d, said) = rim("<= 5");
+    assert!(d.claims_over[0].places.is_ok() && d.claims_violated.is_empty(), "{said:?}");
+    let (_, d, said) = rim("<= 9");
+    assert!(d.claims_over[0].places.is_err(), "{said:?}");
 }
 
 /// What is no claimed bound is refused in its own words, and a bound written as a measurement of the

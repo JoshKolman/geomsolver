@@ -464,8 +464,8 @@ where a rule came from.
     `follow::settle` lets them go before the texts are worked out: a fixed unknown is a retired one
     to `expr::free_param`, which starts it at its hint again.
   - **A number a bound has set is held for every march** (`ranged::at_edges`): where no limit runs
-    over the parameter, the march holds those of them a bound along a curve, or a limit over another
-    parameter, stands against at its edge.  It stays where the solve put it, so
+    over the parameter, the march holds those of them a bound along a curve, a bound on a size or a
+    limit over another parameter stands against at its edge.  It stays where the solve put it, so
     `level_stride.sv`'s three rods and its ground have a claim over the crank.  One no bound stands
     against (a slack band's) is a free function of `t` still, and the claim says so.
   - **Met by the one exchange** (`solve::ranged`, with the bounds along a curve): `touches` lists

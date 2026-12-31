@@ -654,18 +654,20 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   lines.  The edge is `bound_tol`, a stated bound's, so a band stated and then claimed agree.
   `tests/claims_along.rs` is the gate.
   **Any other bound is claimed as it is stated** ([0.405]): `claim a distance(<= 40mm) b` is the
-  `Constraint` the statement is, with `claim` set.  It drives nothing (every reader of `bound` that
-  steers leaves a claim out), so the drawing is what it is without it.  `diagnose::claims::bounded`
+  `Constraint` the statement is, with `claim` set.  It drives nothing (`Constraint::steers` and
+  `moves` leave a claim out), so the drawing is what it is without it.  `diagnose::claims::bounded`
   judges it: whether it holds is `solve::claim_reading`, which `bound_reading` is for a stated one,
   so the two cannot disagree.  It has no row to test the rank of: it is a theorem where no freedom of
-  the drawing (`limits::ways`) moves how far what it reads is from its edges, by slope or by crease (a distance of nothing
-  has no slope), else consuming.  A theorem that is a bound is given no certified margin.  In a `claim
-  { … }` block one is E040: the block's witnesses are drawn by equations.
+  the drawing (`limits::ways`) moves how far what it reads is from its edges, by slope or by crease (a
+  distance of nothing has no slope), else consuming.  A bend counts as a crease only where a shorter
+  step has it still: the drawing's own curve falls away with the step, and is no freedom however small
+  the link.  A theorem that is a bound is given no certified margin.  In a `claim { … }` block one is
+  E040: the block's witnesses are drawn by equations.
   `report::claimed_bound_text` says what it reads.  `tests/claimed_bounds.rs` is the gate.
   **A bound on a size is met by moving** ([0.405]): `CKind::sizes`, a radius and the length of an arc,
   a spline or a curve, has no point to carry across its edge, so it does not `steer`; it is met by
-  `System::banded`, with the bounds along a curve.  What reads the number a `Radius` states (a round's,
-  a bend's, `cgraph`'s) asks `states_rows`: a bound states none.  The same gate.
+  `System::banded`, with the bounds along a curve (`Constraint::moves`).  What reads the number a `Radius` states (a round's,
+  a bend's, `cgraph`'s) asks `states_rows` (`Sketch::radius_row`): a bound states none.  The same gate.
   **A bound that steers nothing** (#345 S3, [0.115]): `CKind::steers` is `boundable` less the sizes
   and `RegularWithin`, a flank's least area factor read at a point a search finds — no point of the
   drawing to carry across its edge, no root to choose.  `solve::bounds::broken`, so `cross_bounds`

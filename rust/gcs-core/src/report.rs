@@ -3324,17 +3324,15 @@ fn limit_json(sk: &Sketch, l: &crate::limits::Limited) -> Json {
 
 /// A number the bound of constraint `id` reads, in the document's unit or degrees.
 fn bound_read(sk: &Sketch, id: u32, v: f64) -> String {
-    match sk.constraint(id).map(|c| c.kind.dimension_kind()) {
-        Some(SpecKind::Angle) => format!("{}deg", crate::expr::reading(SpecKind::Angle, v)),
-        Some(kind @ SpecKind::Float) => crate::expr::reading(kind, v),
-        _ => format!("{}{}", crate::expr::reading(SpecKind::Length, v), sk.units.name()),
-    }
+    let kind = sk.constraint(id).map_or(SpecKind::Length, |c| c.kind.dimension_kind());
+    let v = crate::expr::reading(kind, v).parse().unwrap_or(v);
+    kind.dim().number_text(v, sk.units)
 }
 
 /// An instant of the parameter limit `l` runs over, `t = 90deg`.
-fn instant_text(sk: &Sketch, l: &crate::limits::Limited, t: f64) -> String {
+fn limit_at(sk: &Sketch, l: &crate::limits::Limited, t: f64) -> String {
     match sk.parameters.get(&l.over.name) {
-        Some(p) => format!("{} = {}", l.over.name, crate::follow::reading(p, t, sk.units)),
+        Some(p) => crate::follow::at_text(p, t, sk.units),
         None => format!("{} = {t}", l.over.name),
     }
 }
@@ -3354,17 +3352,16 @@ pub fn claims_over_texts(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> Strin
         let held = crate::follow::held_text(&crate::follow::held_beside(sk, &l.over.name));
         let what = said(l.id);
         let what = what.strip_prefix("claim ").unwrap_or(&what);
+        let read = |v: f64| bound_read(sk, l.id, v);
+        let at = |t: f64| limit_at(sk, l, t);
         let found = match (&l.places, l.worst()) {
             (Err(why), _) => format!("no answer: {why}"),
             (_, None) => "no answer".to_string(),
-            (_, Some(w)) => {
-                let (m, at) = (bound_read(sk, l.id, w.reading), instant_text(sk, l, w.at));
-                match l.holds() {
-                    true => format!("holds, its least room at {at}: it reads {m}"),
-                    false => format!("refuted at {at}: it reads {m}, {} past its edge",
-                                     bound_read(sk, l.id, -w.room)),
-                }
+            (_, Some(w)) if l.holds() => {
+                format!("holds, its least room at {}: it reads {}", at(w.at), read(w.reading))
             }
+            (_, Some(w)) => format!("refuted at {}: it reads {}, {} past its edge", at(w.at),
+                                    read(w.reading), read(-w.room)),
         };
         format!("claim over {}{held}: {what} — {found}", l.over.name)
     }).collect()
@@ -3380,7 +3377,7 @@ pub fn limits_text(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> String) -> 
     let edge = |l: &crate::limits::Limited| l.holds() && !l.touched().is_empty();
     for l in limits {
         let read = |v: f64| bound_read(sk, l.id, v);
-        let at = |t: f64| instant_text(sk, l, t);
+        let at = |t: f64| limit_at(sk, l, t);
         let held = crate::follow::held_text(&crate::follow::held_beside(sk, &l.over.name));
         let (what, over) = (said(l.id), format!("{}{held}", l.over.name));
         let line = match (&l.places, l.worst()) {

@@ -1790,22 +1790,19 @@ impl<'a> Walk<'a> {
         // a bound over a declared parameter is the limit `over t { … }` states, claimed (§9.8)
         let limits = c.seen_from.is_none()
             && self.parameter(&crate::syntax::ref_text(&c2.formal), scope).is_some();
-        let bounds = |st: &Stmt| matches!(&st.kind, StmtKind::Relation(r)
-            if r.form.written().is_some_and(|w| w.bound().is_some()));
+        let over = limits.then(|| Box::new(c2.stretch()));
+        let any = !body.is_empty();
         let mut rest = Vec::with_capacity(body.len());
-        let mut stated = false;
         for (made, own) in body {
             let (at, sc) = own.as_ref().map_or((path, scope), |(p, s)| (p.as_slice(), s));
-            let kind = match &made.kind {
-                StmtKind::Relation(r) if limits && bounds(&made) => {
-                    let over = Some(Box::new(crate::syntax::Stretch {
-                        formal: c2.formal.clone(), from: c2.from.clone(), to: c2.to.clone(),
-                        span: c2.span,
-                    }));
-                    StmtKind::Relation(crate::syntax::Relation { claim: true, over, ..r.clone() })
+            let kind = match (&made.kind, &over) {
+                (StmtKind::Relation(r), Some(over)) if r.form.bound().is_some() => {
+                    StmtKind::Relation(crate::syntax::Relation {
+                        claim: true, over: Some(over.clone()), ..r.clone()
+                    })
                 }
                 // a parameter is called alike in every scope, so the claim is made in the word's
-                _ if limits && own.is_some() => StmtKind::ClaimOver(crate::syntax::ClaimOver {
+                (_, Some(_)) if own.is_some() => StmtKind::ClaimOver(crate::syntax::ClaimOver {
                     body: vec![made.clone()], measured: Vec::new(), ..c2.clone()
                 }),
                 _ => {
@@ -1814,9 +1811,8 @@ impl<'a> Walk<'a> {
                 }
             };
             self.emit(kind, &made, sc, at);
-            stated = true;
         }
-        if stated && rest.is_empty() && c2.measured.is_empty() {
+        if any && rest.is_empty() && c2.measured.is_empty() {
             return;
         }
         c2.body = rest;
@@ -1834,9 +1830,7 @@ impl<'a> Walk<'a> {
         path: &[PathStep],
         depth: usize,
     ) {
-        let over = crate::syntax::Stretch {
-            formal: c.formal.clone(), from: c.from.clone(), to: c.to.clone(), span: c.span,
-        };
+        let over = c.stretch();
         let name = crate::syntax::ref_text(&c.formal);
         if let Some(g) = &c.seen_from {
             self.once(Code::E040, g.span, format!(
