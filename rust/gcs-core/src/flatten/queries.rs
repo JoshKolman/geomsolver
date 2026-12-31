@@ -591,6 +591,46 @@ impl Walk<'_> {
              faces of, and `repeat {var} in chosen` runs over it", b.count, b.count))
     }
 
+    /// **What is run over as faces, or as edges, and has none** (#1892): `r`, read in `sc`, which
+    /// names `abs`.  A set of the points of a face, `side := { a | a in part.block.r }`, wants
+    /// `.faces`, and is said where it is defined: any other reading of it, a distance from it say,
+    /// is right, so only what runs over it tells.  Anything else a word was given is said at its
+    /// use, never at the word's own line; `None` for a name read where it is written.
+    pub(super) fn no_faces(&self, r: &Ref, sc: &Scope, abs: &str, alias: &dyn super::resolve::Aliases)
+        -> Option<(Span, String)> {
+        self.points_of_faces(abs, alias).or_else(|| {
+            let given = super::apply::given_a_word(&self.aliases, &self.words.use_aliases, r, sc)?;
+            let what = match self.sets.made.contains_key(abs) {
+                true => "is a set of points, and the word it is given to runs over faces or edges",
+                false => "has no faces nor edges, and the word it is given to runs over them",
+            };
+            Some((given.span, format!("`{}` {what}: name a solid or a path past one \
+                (`part.plate.near`), a set of faces (`{{ a | a in part.faces; … }}`), or a chain",
+                ref_text(&given))))
+        })
+    }
+
+    /// The set `abs`, where the document writes it as the points of a solid's faces: where it is
+    /// written, and what to write for the faces themselves.
+    fn points_of_faces(&self, abs: &str, alias: &dyn super::resolve::Aliases) -> Option<(Span, String)> {
+        let site = self.sets.made.get(abs)?;
+        let (name, lit) = (site.written()?, site.lit());
+        let p = &lit.bound.text;
+        let (first, more) = lit.body.split_first()?;
+        let StmtKind::Relation(rel) = &first.kind else { return None };
+        let w = rel.form.written().filter(|w| w.lowered == crate::syntax::Lowered::Set
+            && w.ops.len() == 2 && ref_text(&w.ops[0]) == *p
+            && matches!(w.side(), Some((crate::syntax::Cmp::Le, None))))?;
+        let (of, rest) = self.look(alias).find(&w.ops[1], site.scope())?;
+        if !self.names_solid(&of) || parted(&rest).1.is_some() {
+            return None;
+        }
+        let x = ref_text(&w.ops[1]);
+        let more = if more.is_empty() { "" } else { "; …" };
+        Some((lit.span, format!("`{name}` is a set of points, those in `{x}`, and it is run over as \
+            a set of faces, which is of `.faces`: write `{name} := {{ {p} | {p} in {x}.faces{more} }}`")))
+    }
+
     /// Whether `abs` is a set of faces, made or not.
     pub(super) fn is_face_set(&self, abs: &str) -> bool { self.faces.sets.contains_key(abs) }
 
@@ -643,10 +683,13 @@ impl Walk<'_> {
             return match self.faces.sets.get(&abs) {
                 Some(None) => Settled::Reads(abs),
                 _ if self.names_solid(&abs) => Settled::Waits(abs),
-                _ => Settled::Not(Code::E103, of.span, format!(
-                    "`{0}.faces` is no solid's faces: a set of faces is of a solid (`part.faces`), of \
-                     a path naming faces of one (`part.plate.faces`), or of another such set",
-                    ref_text(of))),
+                _ => {
+                    let (at, m) = self.no_faces(of, &sc, &abs, &alias).unwrap_or_else(|| (of.span,
+                        format!("`{0}.faces` is no solid's faces: a set of faces is of a solid \
+                            (`part.faces`), of a path naming faces of one (`part.plate.faces`), or \
+                            of another such set", ref_text(of))));
+                    Settled::Not(Code::E103, at, m)
+                }
             };
         };
         drop(alias);

@@ -502,9 +502,9 @@ pub fn past_step<'r, S: AsRef<str>>(body: &SolidE, operand: &SolidE, route: &'r 
     route_past(&step_through(body, operand), route)
 }
 
-/// Whether `path` past solid `si` is one body among its operands (`plate` of `part.plate`),
-/// written by the document: not a face of one, nor every copy of one, nor what a round's use made.
-pub fn reaches_body<S: AsRef<str>>(sk: &Sketch, si: usize, path: &[S]) -> bool {
+/// The one body among solid `si`'s operands `path` past it is (`plate` of `part.plate`), written by
+/// the document: not a face of one, nor every copy of one, nor what a round's use made.
+pub fn body_reached<S: AsRef<str>>(sk: &Sketch, si: usize, path: &[S]) -> Option<usize> {
     let mut reached = std::collections::BTreeSet::new();
     let mut seen = std::collections::BTreeSet::new();
     let mut pending = vec![(si as u32, path)];
@@ -530,7 +530,7 @@ pub fn reaches_body<S: AsRef<str>>(sk: &Sketch, si: usize, path: &[S]) -> bool {
             }
         }
     }
-    reached.len() == 1
+    reached.pop_first().filter(|_| reached.is_empty()).map(|o| o as usize)
 }
 
 /// Whether `route` begins with `step` (`step_through`'s), and the rest of it past.

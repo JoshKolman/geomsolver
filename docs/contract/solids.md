@@ -35,7 +35,18 @@ claimed `claim every q in a: q in b` (`notation::every`, lowered to the claim wo
 marked `Lowered::Every`, judged as before; the printer and the report write it as written,
 `print::notation_text`, `describe_solid_claim`); `claim a inside b` is refused naming it, and
 `every` outside a claim is refused.
-`tests/body_words.rs` is the gate. Spiral bevel (**one file, `spiral_bevel/hypoid.sv`**, #217: no `project`, no `hint` — every root chosen by a
+`tests/body_words.rs` is the gate.
+
+**A body is read by its own name** (#1892, `program/solids/past.rs`): `bore cut part.block`,
+`block` a body `part` is made of, is E080, and `solid(part.block)` E101, for past a solid a path is a
+face.  Each says what the path names (`Past`, which a definition naming one asks too) and what to
+write: the body's own name as the statement reads it — a block's copy by the block's name, one private
+to an instance or outside a component not at all, where it is to be handed in — or the body the path is
+past; neither where it would join a body to itself or to what it is made of.  `F.body` is the solid a
+face is of, as it was.  The operands of a word's `SolidRel` stand where its use wrote them
+(`Walk::apply`), so what is wrong with one is said in the use's words.  Gate: `tests/names.rs`.
+
+Spiral bevel (**one file, `spiral_bevel/hypoid.sv`**, #217: no `project`, no `hint` — every root chosen by a
 word, the layout solved from them alone; README walks it). **The pair is one component**,
 `pair := HypoidPair(std.top, std.y, std.z, …)` over the root's `param`s (std's datums its
 arguments, its unknowns `mn`, `rp`, `pa` formals the call leaves out), its steps components below

@@ -12,6 +12,8 @@ use std::ops::Range;
 mod claims;
 mod faces;
 mod build;
+mod past;
+pub(super) use past::Past;
 pub(super) use claims::{solid_claims, stretch};
 use faces::{chain_face,validate_chain,build_face};
 pub(super) use faces::{arcs_looped, arcs_turned_in};
@@ -29,6 +31,7 @@ pub(super) fn solids(
     body: &[&Stmt],
     skip: &BTreeSet<StmtId>,
     probes: &mut super::regions::Probes,
+    instances: &[crate::flatten::InstanceInfo],
     diags: &mut Vec<Diag>,
 ) {
     let has = body.iter().any(|st| {
@@ -65,6 +68,8 @@ pub(super) fn solids(
             terms.clear();
         }
     }
+    // and what a body read by a path past another names, now each is what it is made of (#1892)
+    past::bodies_past(doc, sk, res, body, instances, &map.private_names, diags);
 }
 
 /// Every face, a chain closed into one included: bound and recorded with the lines it made,
