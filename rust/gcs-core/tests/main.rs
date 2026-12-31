@@ -391,6 +391,7 @@ mod solid_regressions;
 mod solid_sweep;
 mod solid_sweeps_examples;
 mod solids_as_sets;
+mod through_rounds;
 mod space_paths;
 mod spatial;
 mod spatial_lang;

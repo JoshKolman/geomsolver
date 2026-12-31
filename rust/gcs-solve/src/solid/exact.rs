@@ -177,6 +177,11 @@ fn nodes(sk: &Sketch, si: usize, recipe: &Recipe, origin: [f64; 3],
          only: Option<&BTreeSet<i64>>, offer: bool)
     -> Result<(BTreeMap<i64, Brep>, BTreeSet<String>, Option<crate::brep::recipe::Offered>), String> {
     use crate::brep::recipe::{self as recipe_, Node};
+    // no order builds a node made of itself, and a body among the nodes is asked of its own recipe,
+    // which would ask for this one's again (#1891): refused by its solid first
+    if let Some(refused) = recipe_::plan::cyclic(recipe, [recipe.root]) {
+        return Err(refused.to_string());
+    }
     let mm = cad::millimetres(sk);
     let floor = floor(origin, mm);
     let mut built = BTreeMap::new();

@@ -24,6 +24,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   pieces of a foot rolled along a drum and on along the fillet beside it are united (#1872).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
+- A recipe a node of which is built from itself is refused by the name of that node's solid. It ran out
+  of stack.
 
 ## [0.45.2] - 2026-12-30
 

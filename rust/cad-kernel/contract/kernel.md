@@ -299,6 +299,19 @@ going no further); an operand with nothing of it where the step reads it changes
 common leaves nothing. Faces are named by their nodes as `build` names them (`FaceOrigin`, routes) or,
 for a graph a program wrote, left as the kernel built them (`Plan::unnamed`).
 
+## A recipe a node of which is built from itself is refused by a solid of the cycle
+
+**Gate:** `cyclic_recipes::a_drill_ended_by_a_round_of_what_it_cuts_is_refused_by_name`,
+`cyclic_recipes::a_cycle_of_any_kind_and_length_is_refused_by_the_name_of_a_solid_in_it`,
+`cyclic_recipes::what_only_looks_like_a_cycle_is_built`.
+
+**A recipe is walked for a cycle before any of it is asked or built** (#1891, `plan::cyclic`): from the
+root, through what each node reads (`plan::reads`), the walk keeping its own stack. A node met on its
+own path is refused, by the first of the cycle that has a name and through which others it is built
+from itself, about that node (`About::Node`). The plan's own walks go down the graph with no guard, and
+end because it does. A node read by several is no cycle, nor is one the root does not reach, and the
+order the nodes are listed in is nothing to it.
+
 ## A meridian asked for towards its own line is read in the line's own half-plane
 
 **Gate:** `planar::a_meridian_towards_its_own_line_is_read_in_the_lines_half_plane`, in the solver's

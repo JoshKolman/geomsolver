@@ -223,6 +223,25 @@ fn reads_with(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, p
     reads_from(sk, si, unit, skip, false, poses, Motion::identity())
 }
 
+/// **Whether what the placement `copy` places, `source`, is read off what the copy is a term of**
+/// (#1891): a tool through everything is read with the material of the bodies its copies cut, and a
+/// round there with the body it rounds, the copy among its terms.  Such a source is no solid that
+/// moves with the copy, and reading it as one under each copy in turn never ends: it is keyed where
+/// it stands.  Nothing else in a drawing is read off its own reader.
+fn ended_by_reader(sk: &Sketch, copy: u32, source: u32) -> bool {
+    let through = |s: &crate::model::SolidE|
+        matches!(s.def, SolidDef::Through { .. } | SolidDef::Swept { roll: Roll::Through, .. });
+    if !sk.solids.iter().any(through) { return false }
+    let mut seen = vec![false; sk.solids.len()];
+    let mut pending = vec![source as usize];
+    while let Some(i) = pending.pop() {
+        if i == copy as usize { return true }
+        if i >= seen.len() || std::mem::replace(&mut seen[i], true) { continue }
+        pending.extend(super::document::built_on(sk, i));
+    }
+    false
+}
+
 /// `reads_with`, solid `si` read under the placement `by`.
 fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, taken: bool,
               poses: &mut Poses, by: Motion) -> Vec<f64> {
@@ -292,6 +311,10 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                         // at the same relative pose is the solid moved, wherever the placement
                         // has put it (a planetary's gears, cut by their hobs, rolled under a
                         // claim were each built again at every sample, where they are moved)
+                        if !poses.in_world() && ended_by_reader(sk, s, *source) {
+                            v.extend(reads_where(sk, *source as usize, unit, skip, taken));
+                            continue;
+                        }
                         if let Poses::Relative { to, reach, .. } = poses {
                             let mut own = Poses::Relative { to: *to, rigid: true, reach: *reach,
                                                             by: under };
