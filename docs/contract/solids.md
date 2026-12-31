@@ -546,6 +546,23 @@ placement carries inside the blank; CLI test readers zero the offset.
   on, a revolution by hand's named side, a draft read off its tree, a through prism bounded by
   what it cuts — two bodies at different heights, a copy through its own — the retired labels naming the set), and `tests/extrude.rs`'s
   `a_family_saying_a_prism_is_resized_by_its_set` the gestures'.
+- **A tool through everything is ended by its bodies' material, and by no round rolled on them**
+  (#1891, `cad::Walk::rolled`).  A prism through everything, and a set of no end kept with a body, is
+  written in the recipe over the stock and additions of the bodies it is applied to
+  (`document::material_of`), a late term among them — a pad read off a face of the body, which may
+  stand well past the rest of it — but for a fillet or a chamfer rolled along a traced run.  That one
+  is built against the body as its other terms make it, the tool's cut among them, so it waits on the
+  tool: named as the tool's material, each waited on the other and the export ran out of stack.
+  **The tool goes through it all the same**: what a ball adds lies between the ball and the faces it
+  touches, farthest any way at a point of one of those, so within the box of the material the tool is
+  ended by.  So one leaves out every rolled round, the tool's own bodies' or another's, whichever is
+  written first.  And **a placed copy of such a tool is keyed where it stands**
+  (`reads::ended_by_reader`): its tool is read with the body's material, the round there with the body
+  it rounds, and that with the copy, which read relative to each copy in turn never ended.  What cycle
+  a recipe is still written with is refused by a solid of it
+  ([kernel.md](../../rust/cad-kernel/contract/kernel.md)), before any body among its nodes is asked of
+  its own recipe (`exact::nodes`).  `tests/through_rounds.rs` is the gate, each case against the same
+  drawing with a drill that states its ends.
 - **A body kept within half-spaces is the body in common with them** (#953, [0.221],
   `solid::defined::trimmed`, called from `program/solids.rs` once every solid is built).  A
   region whose terms keep it within one solid named whole or more (`p in hull`), outside any

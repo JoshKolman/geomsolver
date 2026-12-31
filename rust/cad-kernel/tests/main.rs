@@ -54,6 +54,7 @@ mod crossed_cylinders;
 mod crossed_foot;
 mod ctc_booleans;
 mod cubic;
+mod cyclic_recipes;
 mod cylinders_touching;
 mod defeature;
 mod defined_curves;

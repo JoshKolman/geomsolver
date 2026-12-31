@@ -374,9 +374,12 @@ impl Walk<'_> {
                 SolidDef::Body {..} => Vec::new(),
                 // a tool through a body reads its material, and a region lowered to nothing is none of
                 // it: a convex edge's fill beside a flat cut `through:` the body it rounds; nor one built
-                // with others as one (`lump`), which the first of them stands for
+                // with others as one (`lump`), which the first of them stands for; nor a rolled
+                // round, built after what it is rolled on is cut (`rolled`)
                 _ => {
-                    let mut on: Vec<u32> = super::evaluation_operands(sk,i)?.into_iter().filter(|o| !walk.nowhere(o) && !walk.stood_for(*o)).collect();
+                    let operands = sk.solids[i].operands();
+                    let mut on: Vec<u32> = super::evaluation_operands(sk,i)?.into_iter().filter(|o| !walk.nowhere(o)
+                        && !walk.stood_for(*o) && (operands.contains(o) || !walk.rolled(*o))).collect();
                     // a body grown is built on the body's own boundary
                     on.extend(walk.route(i).and_then(|r| r.built_on()));
                     on
@@ -461,6 +464,18 @@ impl<'a> Walk<'a> {
     /// Whether region `o` is built as one with others that the first of them stands for (`lump`).
     fn stood_for(&self,o: u32) -> bool {
         self.groups.iter().any(|(&first,members)| first != o as usize && members.contains(&o))
+    }
+
+    /// **Whether region `o`, with those it stands for, is built with a ball rolled or a flat cut along a
+    /// traced run** (#1891): built against the body it rounds as that body's other terms make it, its
+    /// cuts among them, so never the material a tool cutting that body is ended by — the tool would
+    /// wait on the round and the round on the tool.  The tool is ended no shorter for it: what a ball
+    /// adds lies between the ball and the faces it touches, and is farthest any way at a point of one
+    /// of those faces, never on the ball's own side, which the ball lies beyond; so it is within the
+    /// box of the body it rounds, whose material the tool is ended by.
+    fn rolled(&self,o: u32) -> bool {
+        let members = self.groups.get(&(o as usize)).map_or(std::slice::from_ref(&o),|m| &m[..]);
+        members.iter().any(|&m| self.pieces_of(m).iter().any(|p| matches!(p,super::lowering::Piece::Rolled(_))))
     }
 
     /// Body `i`'s sets, read on its first visit: its swept cuts listed apart where only static
