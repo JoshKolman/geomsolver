@@ -48,6 +48,7 @@ mod reflected;
 mod image;
 mod carried;
 mod valued;
+mod handed;
 mod same;
 mod table;
 mod framed;
@@ -118,6 +119,8 @@ struct Ring {
 pub struct RingInfo {
     pub prefix: String,
     pub about: Ref,
+    /// The centre as the source writes it, where a frame's value carries what it is of (#1866).
+    pub carried: Option<String>,
     pub n: u32,
     pub span: Span,
 }
@@ -1834,6 +1837,13 @@ impl<'a> Walk<'a> {
             let mut vals = Vals::of(self.module_params(comp.module.unwrap()));
             let path = self.standard.frames.get(&frame).map(|f| f.path.clone()).unwrap_or_default();
             self.body(&comp.body, &scope, &mut vals, &path, 1);
+            // the world a frame with a value carries is said by its planes, `std.front in f`
+            if let Some(top) = self.carried_planes.get(&frame).cloned() {
+                for d in self.standard.own.keys() {
+                    let said = top.replacen("std.top", &format!("std.{d}"), 1);
+                    self.carried_planes.insert(format!("{}{d}", keys::frame_datums(&frame)), said);
+                }
+            }
         }
     }
 

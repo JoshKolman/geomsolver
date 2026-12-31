@@ -2623,7 +2623,11 @@ impl<'a> Walk<'a> {
             resolved.root = Name { text: abs, span: r.root.span };
             resolved.path = rest.into_iter().map(|f| Seg::Field(Name::new(f))).collect();
             about.insert(prefix.clone(), ref_text(&resolved));
-            self.rings.infos.push(RingInfo { prefix, about: resolved, n: n as u32, span });
+            let abs = ref_text(&resolved);
+            let carried = self.carried_planes.keys().any(|k| abs.starts_with(k.as_str()))
+                .then(|| self.prog.span_text(r.span).map_or_else(|| ref_text(&r), str::to_string));
+            let n = n as u32;
+            self.rings.infos.push(RingInfo { prefix, about: resolved, carried, n, span });
         }
         about
     }
@@ -2687,9 +2691,17 @@ impl<'a> Walk<'a> {
                     || centres.get(&s.abs).is_some_and(|c| c.as_ref() == Some(centre))
                     || centres.contains_key(&s.abs) && *centre == format!("{}.center", s.abs);
                 if !invariant {
-                    self.once(Code::E021, s.span, format!("`{}` is outside the `ring` and does not \
-                        turn with it: from inside, only its centre `{centre}`, a circle about it and \
-                        values may be read — pass what turns as part of the ring", s.written));
+                    // one read through a frame's value (`flatten::valued`) is said as the source
+                    // writes it (#1866)
+                    let ring = self.rings.infos.iter().find(|i| i.prefix == prefix);
+                    let centre = ring.and_then(|i| i.carried.as_ref()).unwrap_or(centre);
+                    let written = match self.prog.span_text(s.span) {
+                        Some(text) if s.written.starts_with('#') => text,
+                        _ => &s.written,
+                    };
+                    self.once(Code::E021, s.span, format!("`{written}` is outside the `ring` and \
+                        does not turn with it: from inside, only its centre `{centre}`, a circle \
+                        about it and values may be read — pass what turns as part of the ring"));
                 }
             }
         }
