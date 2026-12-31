@@ -12,6 +12,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a
   verdict may rest on, where `bounds` is what a cull may (#1888).
 
+- A face bent both ways (a round, a ball, a torus, a spline sheet) is meshed into fewer triangles, to
+  the same sag: a disc's round into two fifths as many, a ball into three quarters. Its triangles are
+  drawn out along its lesser curvature, and laid at the size the sag allows before any is refined. The
+  surface stands no further off the mesh than it did, and beside a ball's pole less far (#1907).
+
 - The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
   far below the sag it is made to. The points crowded there, and written as an STL, in single precision,
   the mesh of brep-bench's tumbling Benchy was not closed.
@@ -32,6 +37,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A foot whose run ends on a face too low for its ball, a rib ending all but flush on a barrel with its
   top rounded, is refused by that face and how far it stands off the barrel, where the ball turns back
   over it. It was refused for "no one section joins the run to the piece going on" (#1886).
+- A foot whose run ends on a face too low for its ball is never built over that face and back, a piece no
+  union takes or one that adds what no ball reaches: it is refused by the face. A run whose contact the
+  body does not bear, or of which its ends leave nothing, is refused too; that was `Ok` with a wrong
+  piece, or one of no faces (#1906).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
 - A solid shelled inward (or shrunk) where bores cross: the bores' broken walls are swept as the bands

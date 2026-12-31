@@ -134,7 +134,12 @@ impl BodyFaces {
         read: impl FnOnce(&Sketch) -> Result<T, String>) -> Result<T, String> {
         let readers = readers_of(sk, body);
         if readers.is_empty() { return read(sk) }
-        read(&without(sk, &readers)?)
+        // read to make itself, it is made by no order of its terms (#1904)
+        let Some(_reading) = sk.caches.held.stratum_read(body) else {
+            return Err(format!("`{}` is made over faces it makes itself: what is read off a body's faces is made of \
+                the body without it", sk.solid_name(body)));
+        };
+        read(&without(sk, body, &readers)?)
     }
 
     /// Solid `body`'s faces as the drawing finishes it, the terms that read them made too (its
@@ -277,6 +282,16 @@ impl BodyFaces {
 
     /// A box holding every face, its bulges included (model units): its low corner and its high.
     pub fn reach(&self) -> (V, V) { (self.back(self.reach.0), self.back(self.reach.1)) }
+
+    /// **The boundary given as a recipe's node** written by `w`: the B-rep these faces are read off,
+    /// where the drawing stands it.  What a solid grown from it is built over where a node of the
+    /// body itself would be made from that solid (#1904).
+    pub(crate) fn given(&self, w: &crate::brep::recipe::Writer) -> crate::brep::recipe::Given {
+        let about = w.about.unwrap_or([0.0; 3]);
+        let t = std::array::from_fn(|k| self.origin[k] * self.mm - about[k]);
+        let by = crate::brep::geom::Rigid { t, ..crate::brep::geom::Rigid::identity() };
+        crate::brep::recipe::Given { by, ..crate::brep::recipe::Given::of(std::sync::Arc::new(self.loc.b.clone().into_owned())) }
+    }
 
     /// How near a face a point is read as on it (model units): the boundary's tolerance.
     pub fn tolerance(&self) -> f64 { self.loc.tol.length() / self.mm }
@@ -1057,7 +1072,8 @@ impl BodyFaces {
     /// band's top: beside the band the plate, within it the band's top, though the other's patch
     /// is the nearer (a casting's floor its drafted side leans over stands between nothing) — the
     /// nearest of those whose surface's foot lies on it, where one does (where none does, a hole a
-    /// boss's foot cuts in a side, the nearest face's still), that foot on the point's own side of
+    /// boss's foot cuts in a side, the nearest face's still — but one that face bounds, its foot off
+    /// past its rim to a third face, is read run on, #1907), that foot on the point's own side of
     /// the face between: a blade's far wall, leaning, has the foot of a point just under the
     /// platform on it above the platform, and goes round nothing (#243).  A point in the plane of a face the
     /// rim is to that the set holds its point outside of or within (`held`, `true` outside) reads as
@@ -1129,8 +1145,19 @@ impl BodyFaces {
             let foot = self.back(self.foot_of(g, self.q(p)).0);
             between.iter().all(|&c| self.side(c, foot) * self.side(c, p) > -self.past(p) * self.side(c, p).abs())
         };
-        Some(fs.iter().copied().filter(|&g| g != fi && (at_end(g) || stepped(g)) && self.off_face(g, p).is_none() && round(g))
-            .map(|g| (self.side(g, p).abs(), g)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(fi, |(_, g)| g))
+        // the face the chain goes on to: one the point's foot lies on — or else, round a face
+        // between, one the foot runs off past its rim to a third face, neither the chain's nor
+        // the one gone round: its surface is read on there, as the nearest face's is past a rim
+        let own = |c: usize| reach.iter().any(|(on, _)| on.contains(&c));
+        let runs_on = |g: usize, x: u32| stepped(g) && self.faces_of(x).iter().any(|c| !fs.contains(c))
+            && !self.faces_of(x).iter().any(|&c| own(c));
+        let on = |past: bool| fs.iter().copied()
+            .filter(|&g| g != fi && (at_end(g) || stepped(g)) && match self.off_face(g, p) {
+                None => !past,
+                Some(x) => past && runs_on(g, x),
+            } && round(g))
+            .map(|g| (self.side(g, p).abs(), g)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, g)| g);
+        Some(on(false).or_else(|| on(true)).unwrap_or(fi))
     }
 
     /// The vertices three groups of faces share: where a face of each meets, with the faces of

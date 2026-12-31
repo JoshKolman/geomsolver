@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.403 — December 2026**
+**Specification, Draft 0.404 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -2418,6 +2418,19 @@ that name. A face in it is named by `repeat a in skin`, or by a set of its own. 
 face makes no copies. **A set of the points of a face is no set of faces**: `side := { a | a in
 part.block.r }`, with no `.faces`, is read as points as any set is, and run over by a block or a word,
 or read as `side.faces`, is **E103** at its definition, saying to write `part.block.r.faces`.
+
+**[0.404] A name in a set's body is read where the set is written**, whether or not anything uses
+the set: one that names nothing — `t := { p | p in nob }` with no `nob`, or a number no one defines
+— is **E101** there, once. What the body binds or declares itself is a name, and so are a formal and
+a name declared later in the file; a set in a component is read once for each instance, and not at
+all where nothing makes one. **Every name a condition reads names something**: `a != skin.nosuch`
+and `a == nob` are **E101** at the set, the claim or the `when` they stand in, and never true or
+false of nothing. A path past a solid that names no face of it is **W116** there, as it is in a set
+of points. A condition that asks of one face — `b meets side` — where `side` is a set of points is
+**E103**.
+
+**[0.404] A word that asks of faces is given faces.** A chain, or a face drawn, given to one — `loop
+round(r: 5mm) part.block.b` — is **E103** at the use, never at a line of the word's own body.
 
 A set of faces is read **wherever a path naming faces is**, as the faces in it: a round's or a
 chamfer's operand (also in place after the word, `round(r: 1mm) { a | a in part.faces; p in a }`),

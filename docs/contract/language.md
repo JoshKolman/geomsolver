@@ -562,7 +562,22 @@ a distance measured from it, so its definition alone is never refused.  Where a 
 over it, or a set of faces is of it, it is E103 at the definition, once however many read it, saying
 to write `.faces`.  **Anything else a word is given that has no faces nor edges** — a set of points of
 no face, a point — is said at its use, what the use wrote (`apply::given_a_word`), never at the word's
-own line.  Gate: `tests/names.rs`.
+own line.  **So is a chain, or a face drawn, given to a word that asks of faces** (#1908, `loop
+round(r) B`): a word may run over edges, so it is refused by what its block asks of each, a set of
+faces' condition that takes the block's own name for a face (`Walk::edges_asked`, before a copy is
+made), and an operand a condition reads itself the same way (`Walk::no_faces_asked`).  A set of the
+points of a face asked of so in a condition of the document's (`b meets side`) is E103 at the set the
+condition stands in, saying to write `.faces` and how the faces in it are then asked, `every`
+(`PointsOf::asked`): a condition's `meets` is of one face and never of a set.  Gate: `tests/names.rs`.
+
+**A name in a condition is a name of something** (#1908, `Walk::misnamed`): `a != b` compares what two
+names stand for, and holds of what is nothing, so each name a condition reads is resolved before a
+face is asked.  A path past a set of faces is E101 as anywhere (#1890), and so is one past an
+instance, a group, a chain or anything drawn that has no such part (`Walk::no_part`) — said at the
+set, the claim or the `when`; one past a solid is kept for the elaborator (`Walk::compared_past`,
+`Expansion::set_paths`), W116 as a set's is, and leaves the set made.  Where the set is of no face, no
+condition is asked, and a name nothing gives is found there too.  Gate:
+`names::a_condition_comparing_with_nothing_is_said`.
 
 **What a face measures ([0.318], #993).** `radius(a)` and `area(a)` in a set of faces' condition,
 compared as numbers are.  `area` is read only there (`expr::OF_FACES`, `parse_face_condition_in`):

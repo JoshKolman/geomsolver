@@ -169,6 +169,25 @@ fn a_foot_round_a_flush_rib_names_the_ribs_end() {
     }
 }
 
+/// **A rib ending lower than the ball's touch is refused by its end, its top rounded or not** (#1906):
+/// a ball in the corner of the barrel and `rib.end`, 0.5 proud, touches the end's plane 2 up, where there
+/// is no rib. With the top rounded it was built, the end's round a wall in the air from the top's edge
+/// up to 42; a ball it does hold is built.
+#[test]
+fn a_foot_round_a_rib_half_proud_is_refused_by_its_end_rounded_or_not() {
+    let low = "u: 100mm, v: 40.5mm";
+    for rounds in ["", TOP] {
+        for on in ["body.rib", "body.rib.end"] {
+            let why = refusal(&flush(low, rounds, on));
+            assert!(why.contains("its ball, of radius 2mm, is larger than `rib.end` can hold"), "{rounds}{on}: {why}");
+            assert!(why.contains("where the ball touches it, 2mm off `nose.side`"), "{rounds}{on}: {why}");
+        }
+        let held = |r: f64| volume(&solved(&flush(low, rounds, "body.rib.end").replace("body.rib.end round(r: 2mm)",
+            &format!("body.rib.end round(r: {r}mm)"))), "body");
+        assert!(held(0.4) > held(0.2), "{rounds}");
+    }
+}
+
 /// The rib's end standing 2 proud, a window through the rib under the foot's ball: the run is refused at
 /// its seam, and the end, which the ball clears, is not blamed.
 #[test]

@@ -168,10 +168,11 @@ impl Route {
         matches!(self, Route::Lowered(Err(e)) if e.impossible)
     }
 
-    /// The solid whose recipe node its own reads, where it reads one: a body grown's body.
+    /// The solid whose recipe node its own reads, where it reads one: a body grown's body, but
+    /// where that is given built (`grown::Grown`).
     pub fn built_on(&self) -> Option<u32> {
         match self {
-            Route::Grown(Ok(g)) => Some(g.body()),
+            Route::Grown(Ok(g)) => g.body(),
             _ => None,
         }
     }

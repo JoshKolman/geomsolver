@@ -37,6 +37,7 @@ mod resolve;
 mod words;
 mod apply;
 mod sets;
+mod set_names;
 pub mod developable;
 mod faces;
 mod interfaces;
@@ -1440,6 +1441,8 @@ struct SetState<'a> {
     of_solids: BTreeSet<String>,
     /// See `SourceMap::made_of`.
     made_of: BTreeSet<String>,
+    /// Where a set's body names what is nothing, said so (`Walk::set_names`).
+    said: BTreeSet<Span>,
 }
 
 /// A document statement whose `a meets b` read a solid not built where the drawing stands
@@ -1546,6 +1549,8 @@ struct FaceState {
     empty: BTreeMap<Span, Option<String>>,
     /// See `Expansion::face_sets`.
     waiting: Vec<Waiting>,
+    /// The paths past a solid a condition only compares (`Walk::compared_past`).
+    compared: Vec<FacePast>,
     /// See `Expansion::apart`.
     apart: BTreeSet<Apart>,
     /// See `Expansion::pruned`.
@@ -1808,7 +1813,7 @@ impl<'a> Walk<'a> {
                 ranging: BTreeMap::new(),
                 sheets: Vec::new(),
                 shells: Vec::new(),
-                by: BTreeMap::new(),
+                by: BTreeMap::new(), said: BTreeSet::new(),
                 of_solids: BTreeSet::new(),
                 made_of: BTreeSet::new(),
             },

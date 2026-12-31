@@ -52,6 +52,7 @@ pub struct Rolled {
 /// out), the run's edges (closing on itself, or ending at the two vertices `stops`), the uses of
 /// every edge and the faces each bounds (`by`), the edge's middle `p` and the directions into each face from there, whether the edge is concave, and the way each surface is offset toward the region
 /// (`sides`).
+#[derive(Clone)]
 struct Meeting<'b> {
     uses: Vec<Vec<(usize,usize,usize)>>,
     by: Vec<Vec<usize>>,
@@ -1437,7 +1438,9 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
         let piece = carried(&section_on(&surfaces,corner,c0,e,r,d),span,&trims)?;
         let touch = |c: V,k: usize| add(c,scale(e[k],r));
         let contacts = [segment(touch(c0,0),touch(c1,0))?,segment(touch(c0,1),touch(c1,1))?];
-        return Ok(Rolled {piece,chain,spine:segment(c0,c1)?,contacts,concave,r,reach,trims})
+        let near: Vec<usize> = sides_faces.concat();
+        let x = Rolled {piece,chain,spine:segment(c0,c1)?,contacts,concave,r,reach,trims};
+        return if wedge.is_empty() { smooth::on_body(b,&|| meeting(b,at,tol),&near,x,tol) } else { Ok(x) }
     }
     // the spine read along a smooth guide: a trace's own parameter turns at every point it was
     // marched through, which no smooth fit follows; a cubic through its points, by chord length,
@@ -1566,7 +1569,10 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     let mut ed = piece.edit();
     ed.give_all(&given);
     let piece = ed.finish();
-    Ok(Rolled {piece,chain,spine:spine_fit,contacts,concave,r,reach,trims})
+    // (what its cuts leave of it stands on the body, `on_body`: a wedge's run rolls on past the seam
+    // the piece beyond it is made at)
+    let x = Rolled {piece,chain,spine:spine_fit,contacts,concave,r,reach,trims};
+    if wedge.is_empty() { smooth::on_body(b,&|| meeting(b,at,tol),&held.concat(),x,tol) } else { Ok(x) }
 }
 
 /// **Where along a run (`u` in `[0, 1]`) its `contact` with a sheet run on (`run_on_past`) crosses
@@ -1811,7 +1817,7 @@ fn open_run(b: &Brep,chain: &[usize],net: &Net,net_err: f64,strips: [Surface;2],
         for t in &again {
             let at = [0.,1.].map(|u| distance(frame_at(u).0,t.o));
             let last = at[1] < at[0];
-            let near = t.about_end(&sections,last,r_at(f64::from(last)),bar)?;
+            let near = t.about_end(b,chain,&sections,last,r_at(f64::from(last)),bar)?;
             run = smooth::trimmed_near(run,std::slice::from_ref(t),&[near])?;
         }
     }
@@ -4094,15 +4100,35 @@ impl Trim {
                 within.is_none_or(|w| in_box(w,x)) && c.kept(x) < -bar })))
     }
 
+    /// What a run of `chain` is refused by where its ball, of radius `r`, has no section whole within what
+    /// cuts it off at this end (`about_end`): the faces it rolls between end lower than it touches them.
+    fn too_low(&self,b: &Brep,chain: &[usize],r: f64) -> KernelError {
+        let at_end = |e: usize| b.edges()[e].v.contains(&VertexId(self.vertex));
+        let of = |want: &dyn Fn(usize) -> bool| -> Vec<usize> { b.faces().iter().enumerate()
+            .filter(|(_,f)| f.loops.iter().flatten().any(|c| want(c.edge.index()))).map(|(i,_)| i).collect() };
+        let sides = of(&|e| at_end(e) && chain.contains(&e));
+        let cutting: Vec<usize> = of(&at_end).into_iter().filter(|f| !sides.contains(f)).collect();
+        let named = |l: &[usize]| l.iter().map(|&i| format!("`{}`",b.faces()[i].name.joined())).collect::<Vec<_>>().join(" and ");
+        let e = KernelError::failed(format!("the ball of radius {} is larger than {} can hold: {} cut its run off at {:.4?} with no \
+            section of it left whole, the faces it rolls between ending there lower than it touches them",
+            crate::util::json::fmt_g(r,6),named(&sides),named(&cutting),self.o)).at(Witness::Point(self.o));
+        sides.into_iter().fold(e,|e,f| e.of(About::Face(f)))
+    }
+
     /// **The box what this end's cuts take off is taken within, where the crease goes across them
     /// again** (`crossed_again`, #1871): the box about what the ball rolled on past this end, from
     /// the first of its `sections` wholly on the kept side out to the cap (`last`: this end is the
     /// canal's last), grown by as much of its radius `r` as holds nothing of the run's other
     /// stretches past a cut. Refused where the ball rolled on past this end reaches the run's other end.
-    fn about_end(&self,sections: &[Vec<V>],last: bool,r: f64,bar: f64) -> Result<[V;2],KernelError> {
+    /// And refused where no section of the run is wholly on the kept side.
+    fn about_end(&self,b: &Brep,chain: &[usize],sections: &[Vec<V>],last: bool,r: f64,bar: f64) -> Result<[V;2],KernelError> {
         let n = sections.len();
         let from_end = |i: usize| &sections[if last { n-1-i } else { i }];
-        let own = (0..n).find(|&i| from_end(i).iter().all(|&x| self.cuts.iter().all(|c| c.kept(x) >= 0.))).map_or(n,|i| i+1);
+        // (none wholly on the kept side: the faces at this end stand lower than the ball touches, and what
+        // they would cut off is the run itself, a wedge of it left between them or nothing, #1906)
+        let Some(own) = (0..n).find(|&i| from_end(i).iter().all(|&x| self.cuts.iter().all(|c| c.kept(x) >= 0.))).map(|i| i+1) else {
+            return Err(self.too_low(b,chain,r))
+        };
         let taken: Vec<V> = (own..n).flat_map(|i| from_end(i).iter().copied())
             .filter(|&x| self.cuts.iter().any(|c| c.kept(x) < -bar)).collect();
         let clear = |w: &[V;2]| !taken.iter().any(|&x| in_box(*w,x));

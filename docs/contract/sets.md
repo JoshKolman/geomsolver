@@ -21,6 +21,20 @@ declares it under a name it can write (`lift::declarable`: `pc_half`, apart from
 unknown's) and every dimension reading it says so (`flatten::substitute_with`).
 `tests/spatial_surfaces.rs` and `tests/spatial_lang.rs` are the gates.
 
+**A name in a set's body is read whether or not the set is used** (#1908, `flatten/set_names.rs`): the
+body is applied at each use, so `t := { p | p in nob }` was silent with `nob` nothing until something
+used it, and then said it and what followed of it.  Once every name is known (`resolve`), each set an
+author wrote is read where it stands (`Walk::set_names`) — a component's once for each instance, its
+formals bound, and one no document makes not at all — and a name that is nothing is E101 where it is
+written, once; so is a number no one declares, and a call of no component E103.  What the body binds
+or declares itself is the use's to make and is not judged, nor an index only a use works out, nor the
+library's own sets.  The spans said are kept (`SetState::said`): a statement a use makes of one is
+quiet, and a region solid over it unmade (`unmade_by_refusal`), as with any other name said to be
+nothing.  Reading a frame's datum there is no use of it, and makes none.  Not read: a direction
+misspelt at `along:`, which the elaborator says with what it takes, at a use.  Gate:
+`names::a_name_for_nothing_in_a_set_is_said_used_or_not`,
+`names::a_set_nothing_uses_may_name_anything_there_is`.
+
 **The notation of sets** (#783, [0.205]): the parser lowers it, token by token, to the forms the
 rest of this file reads (`syntax/notation.rs`, run on every text `parse_at` reads, a module's
 included): `p in S` as `p inside S`, `p not in S` as `p outside S`, `p in a.side` as `p inside a`
@@ -859,7 +873,13 @@ with the field", `tests/resting_touches.rs`); a band's side on its plate bounds 
 chain, and reads as before (`tests/tapered_bands.rs`); and the face gone round to has the point's
 foot on it on the point's own side of the face between (#243): of a point a hair under a blade's
 platform the airfoil's far wall, leaning, has the foot above the platform, and is no way round it
-(`turbine_blade::the_airfoils_foot_is_a_balls_rolled_round_it`). `d(p, E) <= d(p, M)` with `E` on the patches
+(`turbine_blade::the_airfoils_foot_is_a_balls_rolled_round_it`). **Where the foot lies on
+none of the faces gone round to, one it runs off past its rim to a third face is read, its surface
+run on** (#1907): a floor bowed out past an eye's end bounds that end, and a ball's centre off the end
+stands past the floor's bow. The eye's cylinder was read there and held the centre within, so no
+centre was found anywhere and the field had a pad on the end, 5 by 4 and as thick as the ball, that no
+ball leaves (`resting_touches::an_eyes_end_beside_a_floor_bowed_out_past_it_carries_no_pad`). A foot
+off a face into a hole the chain itself cuts in it, or past the face gone round, reads as before. `d(p, E) <= d(p, M)` with `E` on the patches
 of the faces `M` is on the surfaces of is read as `d(p, E) − d(p, rest)` (`Rest`: `M`'s
 nearest point when off `E`, where `E`'s run ends, and, where `M` comes nearer `p` going on past an
 end, the nearest it comes, walked to along `M` from that end, `conditions::past`), the same points

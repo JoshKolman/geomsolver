@@ -46,6 +46,13 @@ past; neither where it would join a body to itself or to what it is made of.  `F
 face is of, as it was.  The operands of a word's `SolidRel` stand where its use wrote them
 (`Walk::apply`), so what is wrong with one is said in the use's words.  Gate: `tests/names.rs`.
 
+**What reads a solid that was refused adds nothing** (#1908, `solids::said_once`): a solid refused
+where it is defined leaves its name naming nothing, and each statement reading it said so again.
+`Resolver::refused` keeps where each refusal was said, and an E101 that such a name names nothing is
+dropped while one of those is still among the diagnostics, through as many solids as were made of it —
+never on the name alone, so no document loses its only error.  Gate:
+`names::what_reads_a_refused_solid_says_nothing_more`.
+
 Spiral bevel (**one file, `spiral_bevel/hypoid.sv`**, #217: no `project`, no `hint` — every root chosen by a
 word, the layout solved from them alone; README walks it). **The pair is one component**,
 `pair := HypoidPair(std.top, std.y, std.z, …)` over the root's `param`s (std's datums its
@@ -563,6 +570,22 @@ placement carries inside the blank; CLI test readers zero the offset.
   ([kernel.md](../../rust/cad-kernel/contract/kernel.md)), before any body among its nodes is asked of
   its own recipe (`exact::nodes`).  `tests/through_rounds.rs` is the gate, each case against the same
   drawing with a drill that states its ends.
+- **What is made off a body's faces ends no tool where those faces are read** (#1904,
+  `faces::standing_on`).  A tool with no end of its own that cuts a body and that body grown, or
+  shrunk, or a lid drawn off its faces, or is kept with both, is ended by the material of both, and the
+  second's is read off the first's faces as the tool's cut leaves them.  So the stratum of a body
+  (`faces::without`), what those faces are read off, leaves each body whose material is made from it
+  with no cut and nothing kept with it: none of them is the stratum's, and the tool is ended there by
+  the rest.  Everywhere else the tool is ended by every body it is applied to, so it goes through the
+  second's whole height, what it is grown by among it.  **In a recipe** the solid grown or shrunk is
+  written over that body's boundary, given built (`BodyFaces::given`, the boundary its gate was held
+  over), wherever the body's own node would be made from it (`document::made_from`): the tool waits on
+  the solid grown, and that on no node the tool cuts.  And a tool's end is no term of the body it cuts,
+  so a body cut so is grown exactly as one cut by a drill with ends is (`faces::stratum_is_whole`).
+  **A body whose faces are read to make it is refused by its name** wherever it is met
+  (`Held::stratum_read`: the bodies being read, shared with every copy of the drawing a stratum is read
+  in), and never runs out of stack: one cut by a placed copy of itself grown, which no order of its
+  statements makes.  `tests/through_grown.rs` is the gate, against the same drill with ends.
 - **A body kept within half-spaces is the body in common with them** (#953, [0.221],
   `solid::defined::trimmed`, called from `program/solids.rs` once every solid is built).  A
   region whose terms keep it within one solid named whole or more (`p in hull`), outside any
@@ -672,6 +695,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   it go.  An evaluation held before the judging stays.  It is gated by counts (`solid::brep_meshes`,
   `Caches::facets_held`): `what_is_held_is_the_pairs_in_hand_and_not_every_solid`,
   `a_solid_many_claims_name_is_meshed_once`, `what_waits_for_a_later_claim_is_bounded`.
+  **A facet's corners and path are held once** (#1907): a piece of the boundary that is a whole facet
+  shares its corners (`solid::Facet::pts`, `csg::Piece::pts`), a copy carried into another solid's
+  frame its carried facet's (`evaluated::moved_with`), and a face's pieces one path
+  (`csg::pieces_of`): `a_facets_corners_and_its_faces_path_are_held_once`.
   **A clearance the faceting leaves undecided is read again finer near the closest approach**
   (#904 A17, `clear/finer.rs`): the B-rep faces with a facet within the gap and twice the
   uncertainty of the other solid are the only ones the closest approach can be on, so they alone
@@ -865,6 +892,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   whether both solids hold it (`Csg::inside_indexed` over each primitive's `RayIndex`) — the
   same answers as every piece and every facet read, in their logarithm: a refuted sweep of two
   gears read every facet of both at every point of every pose, minutes a pose.
+  A long facet is boxed there in several pieces (`solid::slabs`, #1905), so a ray is tried against
+  as many facets however far they run, and what it is answered is what one box of each gives, the
+  rays called ambiguous too (`renderer::a_ray_is_tried_against_as_many_faces_however_many_holes_a_plate_has`,
+  `renderer::a_long_thin_face_boxed_in_pieces_hides_what_the_whole_face_does`).
   **What two solids share is read where their boundaries meet** (#1887, `csg::common_boundary`,
   `csg/common.rs`): a facet no facet of the other solid reaches is wholly in it or wholly out, for
   the other's boundary would have to cross it to be otherwise, so a facet is cut by the facets that

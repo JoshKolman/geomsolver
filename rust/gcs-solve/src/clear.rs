@@ -67,7 +67,7 @@ fn overlap(
     for piece in common.iter().step_by((common.len() / 48).max(1)) {
         let origin = piece.pts[0];
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
-        for p in common.iter().flat_map(|p| &p.pts) {
+        for p in common.iter().flat_map(|p| p.pts.iter()) {
             let h = plane::dot(piece.n, std::array::from_fn(|k| p[k] - origin[k]));
             lo = lo.min(h);
             hi = hi.max(h);
@@ -181,7 +181,7 @@ fn piece_nearest(p: &Piece, q: &Piece) -> (f64, [f64; 3], [f64; 3]) {
                 }
             }
         }
-        for v in &a.pts {
+        for v in a.pts.iter() {
             let (d, foot) = nearest_on_piece(*v, b);
             if d < best.0 {
                 best = if swap { (d, foot, *v) } else { (d, *v, foot) };
@@ -462,7 +462,7 @@ fn measure_pair(
     let (cb, pb) = a.relative(b, pose);
     if pb
         .iter()
-        .flat_map(|p| &p.pts)
+        .flat_map(|p| p.pts.iter())
         .flatten()
         .any(|x| !x.is_finite())
     {

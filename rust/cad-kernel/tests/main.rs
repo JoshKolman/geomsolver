@@ -110,6 +110,7 @@ mod rim_rounds;
 mod rims_left_open;
 mod rolled_on_seams;
 mod roots;
+mod round_facets;
 mod rounds_far_off;
 mod rounds_meeting;
 mod rounds_together;

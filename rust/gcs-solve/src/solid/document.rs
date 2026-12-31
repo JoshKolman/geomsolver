@@ -278,6 +278,19 @@ pub fn reaches(sk: &Sketch, from: u32, goal: u32) -> bool {
     false
 }
 
+/// **Whether solid `from` is made from solid `goal`**: `goal` is `from`, or one of what it is built on
+/// (`built_on`), however far down — the material a tool through everything is ended by among it.
+pub(super) fn made_from(sk: &Sketch, from: u32, goal: u32) -> bool {
+    let mut seen = vec![false; sk.solids.len()];
+    let mut pending = vec![from as usize];
+    while let Some(i) = pending.pop() {
+        if i == goal as usize { return true }
+        if i >= seen.len() || std::mem::replace(&mut seen[i], true) { continue }
+        pending.extend(built_on(sk, i));
+    }
+    false
+}
+
 /// **Resolve a solid into primitives and a term.**  The term walk: a body is its stock, plus
 /// everything in `union` with it, minus everything that `cut`s it, each operand resolved the
 /// same way.
@@ -589,7 +602,7 @@ fn build(
                                 std::array::from_fn(|k| world[k]-origin[k])
                             }).collect();
                             if turned { pts.reverse(); }
-                            Facet {pts,n:pose.vector(f.n),face:f.face,smooth:f.smooth}
+                            Facet {pts:pts.into(),n:pose.vector(f.n),face:f.face,smooth:f.smooth}
                         }).collect();
                         let path = paths.get(&p.of).map(String::as_str).unwrap_or(&p.of);
                         let mut copy = finish(facets,p.faces.clone(),&placed_name(&name,path));
