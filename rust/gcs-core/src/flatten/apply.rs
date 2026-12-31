@@ -229,6 +229,7 @@ impl<'a> Walk<'a> {
         dims_at(&mut body, dims, u.at);
         let mut path = u.path.to_vec();
         path.push(PathStep::Instance(u.st.id));
+        self.apart_from_others();
         for pass in walks {
             scope.pred.pass = pass.clone();
             let mut vals = Vals::over(scope.vals.clone());
