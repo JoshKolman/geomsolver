@@ -89,8 +89,15 @@ material, or one of several copies that cuts where another is a part. They are a
 so a run builds no solid for one: the quick look at a layout whose full check builds every part.
 Where their verdicts would be, the report says how many it left (`3 claims about solids not judged:
 no solid was built to judge them, …`; `solidClaimsUnjudged` in `--json`), a curve stated on a face
-on a line of its own: only an output that would carry it judges it. `--no-diagnose`, which solves
-and skips the diagnosis, leaves the same ones and says so too. A `--png` (or `--gltf`, or a faceted
+on a line of its own: only an output that would carry it judges it. A claim over a set of faces
+(`claim every b in part.faces: radius(b) >= 3mm`) is judged still where elaborating the document has
+read the faces already, for then it builds nothing more; where it would build the solid, as for a
+document taken compiled (`--compiled`, `--cache-dir`), it is left and counted on a line of its own
+(`faceClaimsUnjudged` in `--json`, beside the `faceClaims` that were judged). `--no-diagnose`, which
+solves and skips the diagnosis, leaves the claims about solids and the curves too and says so,
+judges every claim over a set of faces, and leaves the claims over the geometry (`claim vertical
+rail`), which the diagnosis judges (`2 claims over the geometry not judged: no diagnosis was made,
+…`; `geometryClaimsUnjudged` in `--json`). A `--png` (or `--gltf`, or a faceted
 `--stl`) builds what it draws, and says against its file each solid drawn from its material field or
 its facets rather than its exact build, with the refusal an export would give (`` `keeper` is drawn
 from its material field, not built: … ``): the file is written and the exit unchanged, but a quick
