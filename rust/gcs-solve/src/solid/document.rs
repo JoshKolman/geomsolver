@@ -148,6 +148,24 @@ pub(crate) fn material_of(sk: &Sketch, bodies: &[u32]) -> Result<Vec<u32>, Strin
     Ok(out)
 }
 
+/// **The material half-space `half` is built over** (#953, `defined::kept_half`): that of every body
+/// it is kept with, but what a body's own late unions add (`faces::stratum`: the fill of a round of
+/// its faces), which goes on after the half-space has bounded it and is made of the body so
+/// bounded — read here, a rolled fill would be built before the body it is rolled on (#1869).
+fn kept_material(sk: &Sketch, half: usize) -> Result<Vec<u32>, String> {
+    let mut out: Vec<u32> = Vec::new();
+    for b in applied_to(sk, half) {
+        let SolidDef::Body { stock, on, .. } = &sk.solids[b as usize].def else { continue };
+        let [on, ..] = super::faces::stratum(sk, b as usize, on.iter().copied(), []);
+        for o in std::iter::once(*stock).chain(on) {
+            for m in material_sources(sk, o)? {
+                if !out.contains(&m) { out.push(m); }
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// **The span of a prism through everything** (#737) along the normal `n` of its section through
 /// `o`: over each use of `tool`, the box `bounds_of` gives about that use's body's material (asked
 /// once a body), read from where the use puts the section (`brep::geom::through_span`).  `None`
@@ -201,9 +219,7 @@ pub fn evaluation_operands(sk: &Sketch, i: usize) -> Result<Vec<u32>, String> {
     match s.def {
         SolidDef::Through { .. } => material_of(sk, &applied_to(sk, i)),
         // a half-space kept with a body is built over its material (#953)
-        SolidDef::Region { .. } if super::defined::kept_half(sk, i) => {
-            material_of(sk, &applied_to(sk, i))
-        }
+        SolidDef::Region { .. } if super::defined::kept_half(sk, i) => kept_material(sk, i),
         // a roll through everything reads its tool and that material (#271)
         SolidDef::Swept { source, roll: Roll::Through, .. } => {
             Ok(std::iter::once(source).chain(material_of(sk, &applied_to(sk, i))?).collect())
