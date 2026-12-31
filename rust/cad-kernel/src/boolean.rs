@@ -3632,8 +3632,21 @@ impl<'a> Arrangement<'a> {
                 // the ball about the foot holding the one about `p`
                 located[k].face_clear(fs[k],foot,r+distance(foot,p)+tol.length())
             });
+            // **a crossing no curve leaves is the whole of the meeting there** (#1914): a patch that
+            // comes to the other face at its corner alone (the wall a leaning boss's foot sweeps, at
+            // the vertex where the boss crosses the block's edge) is seeded there, and both ways
+            // from it the march is off the patch. The search, which knows curves, finds the corner
+            // again, as far from it as the two patches stay within a march's reach of each other
+            // (`Tol::flat`, farther the shallower the patch's edge leaves the other's surface): a
+            // point no march leaves, with nothing out of that reach between, is that crossing
+            let mut alone: Vec<V> = Vec::new();
+            let one = |s: V,q: V| distance(s,q) <= tol.near() || (1..=8).all(|k| {
+                let x = crate::util::space::lerp(s,q,k as f64/8.);
+                [sa,sb].iter().all(|f| f.implicit(x).abs().max(f.off_patch(x).unwrap_or(0.)) <= tol.flat())
+            });
             // the edges they touch along are meetings already known, over their own stretch
-            while let Some(p) = super::ssi::unseen_beside(mine,domain,theirs,&traced,&stretches,met.beside,clear,lo,hi,tol)? {
+            while let Some(p) = super::ssi::unseen_beside(mine,domain,theirs,&traced,&stretches,
+                &mut |q| (met.beside)(q) || alone.iter().any(|&s| one(s,q)),clear,lo,hi,tol)? {
                 self.say.unseen(faces,surfaces,p);
                 found += 1;
                 if found > LOOPS {
@@ -3647,6 +3660,10 @@ impl<'a> Arrangement<'a> {
                     other => other?,
                 };
                 if more.is_empty() {
+                    if let Some(&s) = seeds.iter().find(|&&s| !interior.contains(&s) && one(s,p)) {
+                        alone.push(s);
+                        continue
+                    }
                     return Err(KernelError::failed(format!("a {} and a {} meet at {p:?}, where no edge crosses, in a curve that could not be \
                         traced, not built yet",sa.kind(),sb.kind())).at(Witness::Point(p)).into())
                 }

@@ -63,6 +63,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   wide is found wherever round the rim it stands (#1885).
 - A recipe a node of which is built from itself is refused by the name of that node's solid. It ran out
   of stack.
+- Two faces that meet at a corner of one of them alone are united: a block with a boss leaning across
+  one of its edges is grown. It was refused for a meeting "where no edge crosses, in a curve that could
+  not be traced" (#1914).
 
 ## [0.45.2] - 2026-12-30
 

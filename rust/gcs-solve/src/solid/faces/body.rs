@@ -311,11 +311,14 @@ impl BodyFaces {
 
     /// **Whether `signed_distance` reads the distance itself, and how far off it may be near
     /// which edges**: every face a plane, a cylinder, a sphere or a torus, whose foot is the
-    /// nearest point (`Surface::inverse`), and every edge a line, a circle or a pole, whose nearest
-    /// point is exact, or a traced intersection, found by its nearest chord and then Newton — off
-    /// the curve's nearest by twice its chords' sag at most, taken twice over with its tolerance
-    /// (model units).  Per traced edge that slack; `None` where any face or edge is read by a foot
-    /// that need not be the nearest.
+    /// nearest point (`Surface::inverse`), and every edge a line, a circle, a whole ellipse or a
+    /// pole, whose nearest point is exact, a stretch of an ellipse, searched to a billionth of its
+    /// distance (`Located::nearest`), or a traced intersection, found by its nearest chord and then
+    /// Newton — off the curve's nearest by twice its chords' sag at most, taken twice over with its
+    /// tolerance (model units).  Per traced edge that slack, and per stretch of an ellipse a
+    /// billionth of the body's size, twice over; `None` where any face or edge is read by a foot
+    /// that need not be the nearest.  An ellipse is where a cylinder leans on a plane (#1914): a
+    /// boss's foot, a hole's rim.
     pub fn distance_slack(&self) -> Option<Vec<(u32, f64)>> {
         use crate::brep::geom::{Curve, Surface};
         let b = &self.loc.b;
@@ -329,6 +332,11 @@ impl BodyFaces {
             match &e.curve {
                 EdgeCurve::Degenerate => {}
                 EdgeCurve::Curve(Curve::Line { .. } | Curve::Circle(..)) => {}
+                EdgeCurve::Curve(Curve::Ellipse(..)) => {
+                    if e.t[1] - e.t[0] < std::f64::consts::TAU * (1.0 - 1e-12) {
+                        out.push((k as u32, 2e-9 * self.size / self.mm));
+                    }
+                }
                 EdgeCurve::Curve(c @ Curve::Traced(t)) => {
                     let sag = t.pts.windows(2).enumerate().map(|(i, w)| {
                         distance(c.point(t.parameter_at_index(i as f64 + 0.5)), lerp(w[0], w[1], 0.5))
