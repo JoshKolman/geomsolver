@@ -101,6 +101,8 @@ pub use field::{BoundaryOptions,BoundaryError,BoundaryStage,FieldBoundary,Bounda
 pub(crate) use field::{BuiltField, RegionField};
 pub use field::BoundaryComponent;
 mod raycast;
+#[doc(hidden)]
+pub mod slabs;
 mod section;
 pub(crate) mod family;
 pub use family::{integrated, Stepping, Steppings};

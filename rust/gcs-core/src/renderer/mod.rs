@@ -14,7 +14,6 @@ mod visibility;
 pub use dimensions::{generated, Dim};
 pub use document::{detail_free, inputs, layout, layout_with_stats, section, view, Drawn};
 use std::cell::{Cell, OnceCell};
-use crate::bvh::Bvh;
 use crate::{plane::Basis, solid::{EvaluatedSolid, LocalPoint, PageFrame}};
 
 /// One projection and its placement on the page. `section` is a world-space cutting plane;
@@ -71,7 +70,7 @@ pub struct RenderStats {
 /// All view-dependent work lives here, and no editor or document is needed to project it.
 pub struct Renderer<'a> {
     solid: &'a EvaluatedSolid,
-    visibility: OnceCell<Bvh<3>>,
+    visibility: OnceCell<visibility::FaceIndex>,
     stats: Cell<RenderStats>,
 }
 impl<'a> Renderer<'a> {

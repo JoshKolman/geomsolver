@@ -983,6 +983,16 @@ impl EvaluatedSolid {
     pub fn contains(&self, p: LocalPoint) -> bool {
         self.shape.csg.inside_indexed(p.0, self.ray_indices())
     }
+    /// How many facets `contains` tries for its first ray from `p`, that its work may be tested
+    /// without a clock.
+    #[doc(hidden)]
+    pub fn facets_tried(&self, p: LocalPoint) -> usize {
+        let mut tried = 0;
+        for index in self.ray_indices() {
+            index.visit(p.0, super::RAYS[0], &mut |_| { tried += 1; Some(()) });
+        }
+        tried
+    }
     /// Its term's prims each indexed for the rays cast through it, in its order: made once.
     pub(crate) fn ray_indices(&self) -> &[RayIndex] {
         let shape = &self.shape;
