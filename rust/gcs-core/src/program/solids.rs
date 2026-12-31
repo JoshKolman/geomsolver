@@ -1,11 +1,11 @@
 //! Build faces and solids, then apply solid claims and placement.
 
-use super::resolve::Resolver;
+use super::resolve::{Operand, Resolver};
 use super::{Code, Diag, Made, SourceMap};
 use crate::ir::{Decl, Kid, Operation as StmtKind, Statement as Stmt};
 use crate::model::{EntKind, EntRef, Extent, Sense, Sketch, SolidDef};
 use crate::style::Classes;
-use crate::syntax::{Span, StmtId};
+use crate::syntax::{Ref, Span, StmtId};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 

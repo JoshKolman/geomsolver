@@ -159,6 +159,7 @@ mod faces_claimed;
 mod faces_every;
 mod faces_measured;
 mod faces_queried;
+mod faces_touching;
 mod face_names;
 mod face_sets;
 mod fillet_meridian;

@@ -142,6 +142,7 @@ claim { DECL* CONSTRAINT* }             a claim with witnesses of its own       
 claim CONDITION                         a comparison of the document's values, judged  (1.11)
 claim length(l) <= 96"                  a measurement of the solved drawing compared   (1.11)
 claim every b in S.faces: CONDITION     a condition of each face of a set or a solid   (1.11)
+claim SOLID.FACE touches SOLID.FACE     two faces bear on each other, over some area   (1.11)
 fix((E, E[, E])) REF | fix(MEMBER == E, ...) REF   hold an entity's own numbers      (1.4)
 ccw(a, b, c)                            choose a root; adds no equation              (1.5)
 K minimizes E | K maximizes E           a free curve's energy                        (1.10)
@@ -1906,6 +1907,27 @@ nearest — or, overlapping, the deepest of their common material:
 curve and one face of a solid, flat or round: judged on the exact face, and where it is refuted, the
 place it leaves the face and the edge it crosses (*Sketching on a face*). It moves nothing and
 is written to no file; without `claim`, `score in body.far` does both.
+
+**`claim ring.back touches shaft.shoulder`** says two faces of two solids bear on each other: they
+lie on one surface, face opposite ways and share some area, which the report gives. No clearance says
+this: a ring a millimetre off its shoulder is as clear of the shaft as one seated on it.
+
+```text
+  claim ring.back touches shaft.shoulder — holds: over 803.493 mm^2, to within 1.4e-05 mm^2
+  claim ring.back touches shaft.shoulder — refuted: they stand 1 mm apart, nearest between ring.back at (12.01, 0, 11) and shaft.shoulder at (12.01, 0, 10)
+```
+
+- Faces on one surface that lie side by side, share only an edge or a point, or face the same way
+  are refuted, and so are two sunk past each other; each is said, with where. Two surfaces are one
+  within a millionth of the larger part's size, the film `--interference` takes for contact.
+- Each face is read as its body is finished, past every cut and round, in however many pieces, and
+  where a copy stands; either may be a set of faces. The claim is of the two faces alone: parts that
+  share material elsewhere may still touch here (`clear` says whether they do).
+- It reads flat faces, a pin in a bore of its own radius, a cone in its seat and a ball in a seat of
+  its radius. Any other two that may lie on one surface are **undecided**, never held.
+- It moves nothing, `claim` written or not: place the ring with `seats` or another word of
+  `std.place`. A whole solid is E040 (name the face), as are two faces of one solid, and the claim
+  within `claim over`. Between a free curve and a line `touches` is a constraint (1.10).
 
 **A claim between solids that holds is certified where it can be** (0.349): `claim pin clear(2mm) rod
 — holds, certified to 0.0011mm, measured 18` says that where the drawing's equations hold exactly the

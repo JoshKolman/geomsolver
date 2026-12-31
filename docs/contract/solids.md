@@ -665,6 +665,23 @@ placement carries inside the blank; CLI test readers zero the offset.
   curves.  A mark on what a part is made of (its stock) is in no file, and is said against it
   (`export::unmarked`).  Where a mark runs is model; how one looks is the drawing's.
   `tests/line_on_face.rs` is the gate.
+- **Two faces touch where they lie on one surface, face opposite ways and share area** (#1895,
+  `solid/touching.rs`): `ring.back touches shaft.shoulder`, a `model::FaceTouch`, judged after the
+  curves on faces (`ClaimJudge`, `Diagnosis::face_touches`) and unjudged with them.  It compiles no
+  row, and is a claim whether or not it says so.  `touches` between a free curve and a line is that
+  curve's constraint still: `relations::faces_touch` reads the operands, not the word, and takes the
+  statement where either is a face or a solid, so a solid named whole is refused by name.
+  **The exact faces are read, as finished** (`BodyFaces::whole`), every patch of one against every
+  patch of the other, both boundaries put in one frame and a mirrored one reflected into it
+  (`Brep::placed`); the reading is the kernel's (`brep::bearing`, its contract's *A face bears on a
+  face where the two share area*).  **Two surfaces are one to `clear::CONTACT`** of the larger
+  solid's size, what an assembly's interference takes for contact, and what they share is read to
+  the kernel's own tolerance where they are one to that.  **What is not read never holds**: a body
+  with no exact build, a face nothing is left of, a pose that is no solution, two faces that may lie
+  on one surface the kernel has no reading of — undecided, and why.  A patch unread beside one that
+  touches leaves the area `at least`.  The claim is of the two faces and nothing else: material the
+  solids share elsewhere is `clear`'s to say.  Not read over a sweep (`claims::unswept`).
+  `tests/faces_touching.rs` is the gate.
 - **A claim about a solid is judged, and can never act** (Solvent §9.8, `clear.rs`; issue #48).
   `disc clear(2mm) cyl`, `head fits(0.15mm) trap`, `every q in piston: q in bore` ([0.206])
   compile **no row** —

@@ -1092,7 +1092,17 @@ fn solid_word(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> bool {
         cx.diags.push(Diag::on(Code::E040, st, message));
         return true;
     }
-    crate::constraints::solid_word(&w.word.text).is_some()
+    crate::constraints::solid_word(&w.word.text).is_some() || faces_touch(&cx.sk, &cx.res, w)
+}
+
+/// **Whether `w` says two faces of solids touch** (#1895), or was meant to: `touches` with a face,
+/// or a solid, to either side.  Between a free curve and a line it is that curve's constraint.
+pub(super) fn faces_touch(sk: &Sketch, res: &Resolver, w: &crate::syntax::Written) -> bool {
+    w.word.text == "touches" && w.ops.len() == 2 && w.ops.iter().any(|o| match res.operand(sk, o) {
+        Ok(Operand::Face(_)) => true,
+        Ok(Operand::Ent(e) | Operand::Body(e)) => e.kind == EntKind::Solid,
+        _ => false,
+    })
 }
 
 /// What a set's use may be: a set's points are points — `coincident` puts one on it, `inside` and

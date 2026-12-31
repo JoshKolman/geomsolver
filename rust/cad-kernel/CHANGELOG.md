@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- Whether a face of one solid bears on a face of another (`bearing::bearing`): the area they share on
+  a plane, a cylinder, a cone or a sphere, and to what, or how they stand instead, how far apart and
+  where. A pair not read is refused by what it is (#1895).
+
 - `Brep::proved_bounds`: a box the whole boundary is proved to lie in, or none where that is not
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a
   verdict may rest on, where `bounds` is what a cull may (#1888).

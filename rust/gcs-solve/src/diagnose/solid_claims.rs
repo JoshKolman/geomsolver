@@ -1,5 +1,5 @@
 //! Sample coverage and geometric evidence are retained; outcomes are always derived.
-use crate::solid::on_face::FaceVerdict;
+use crate::solid::{on_face::FaceVerdict, touching::TouchVerdict};
 use crate::{
     clear,
     constraints::SpecKind,
@@ -455,6 +455,8 @@ pub struct ClaimJudge {
     verdicts: Vec<SolidVerdict>,
     /// The curves said to lie on a face (`Sketch::on_faces`), read after the claims about solids.
     on_faces: Vec<FaceVerdict>,
+    /// The faces claimed to touch (`Sketch::face_touches`), read after those.
+    face_touches: Vec<TouchVerdict>,
     /// What it has meshed of the drawing's solids, read from the first claim on.
     meshes: Option<Meshes>,
     /// The most facets kept for claims later than the next (`WAITING`).
@@ -465,11 +467,11 @@ impl ClaimJudge {
     pub fn new(sk: &Sketch) -> ClaimJudge {
         // A single-pose claim must describe the current drawing, not a newly solved copy.
         // Check once for all such claims; sweeps solve and validate their own attempted poses.
-        let current_pose = if sk.solid_claims.iter().any(|c| c.over.is_none()) { current_pose(sk) }
-            else { Ok(()) };
+        let current_pose = if sk.solid_claims.iter().any(|c| c.over.is_none())
+            || !sk.face_touches.is_empty() { current_pose(sk) } else { Ok(()) };
         ClaimJudge {
             current_pose, claim: 0, reading: None, poses: Vec::new(), verdicts: Vec::new(),
-            on_faces: Vec::new(), meshes: None, waiting: WAITING,
+            on_faces: Vec::new(), face_touches: Vec::new(), meshes: None, waiting: WAITING,
         }
     }
 
@@ -481,6 +483,7 @@ impl ClaimJudge {
     /// Whether every claim of `sk` is judged.
     pub fn done(&self, sk: &Sketch) -> bool {
         self.claim >= sk.solid_claims.len() && self.on_faces.len() >= sk.on_faces.len()
+            && self.face_touches.len() >= sk.face_touches.len()
     }
 
     /// Judge the next pose of `sk`, the drawing the judge was made for: whether every claim is now
@@ -489,6 +492,9 @@ impl ClaimJudge {
         let Some(c) = sk.solid_claims.get(self.claim) else {
             if let Some(m) = sk.on_faces.get(self.on_faces.len()) {
                 self.on_faces.push(crate::solid::on_face::verdict(sk, m));
+            } else if let Some(t) = sk.face_touches.get(self.face_touches.len()) {
+                let read = crate::solid::touching::verdict(sk, t, &self.current_pose);
+                self.face_touches.push(read);
             }
             return self.done(sk);
         };
@@ -578,14 +584,17 @@ impl ClaimJudge {
     /// judged of how many — `claim` equal to `claims` once every one is.
     pub fn progress(&self, sk: &Sketch) -> ClaimProgress {
         let c = sk.solid_claims.get(self.claim);
-        let on = sk.on_faces.get(self.on_faces.len()).filter(|_| c.is_none());
+        // (one pose each, of the curves on faces and then the faces that touch)
+        let on = sk.on_faces.get(self.on_faces.len()).map(|m| (m.text(sk), m.stmt))
+            .or_else(|| sk.face_touches.get(self.face_touches.len()).map(|t| (t.text(sk), t.stmt)))
+            .filter(|_| c.is_none());
         ClaimProgress {
-            claim: self.claim + self.on_faces.len(),
-            claims: sk.solid_claims.len() + sk.on_faces.len(),
+            claim: self.claim + self.on_faces.len() + self.face_touches.len(),
+            claims: sk.solid_claims.len() + sk.on_faces.len() + sk.face_touches.len(),
             pose: self.poses.len(),
             poses: c.map_or(on.is_some() as usize, pose_count),
-            text: c.map(|c| describe_solid_claim(sk, c)).or_else(|| on.map(|m| m.text(sk))),
-            stmt: c.map(|c| c.stmt).or_else(|| on.map(|m| m.stmt)),
+            stmt: c.map(|c| c.stmt).or_else(|| on.as_ref().map(|o| o.1)),
+            text: c.map(|c| describe_solid_claim(sk, c)).or(on.map(|o| o.0)),
         }
     }
 
@@ -597,6 +606,11 @@ impl ClaimJudge {
     /// The curves on faces read so far, in the drawing's order.
     pub fn on_faces(&self) -> &[FaceVerdict] {
         &self.on_faces
+    }
+
+    /// The faces claimed to touch read so far, in the drawing's order.
+    pub fn face_touches(&self) -> &[TouchVerdict] {
+        &self.face_touches
     }
 
     pub fn into_verdicts(self) -> Vec<SolidVerdict> {

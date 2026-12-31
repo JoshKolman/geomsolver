@@ -1144,7 +1144,8 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
     // the claims about solids, and the curves said to lie on one's face, a quick run leaves: under
     // `--no-diagnose` as under `--no-check` (#1852)
     let leaves = opts.no_check || opts.no_diagnose;
-    let unjudged = if leaves { sk.solid_claims.len() + sk.on_faces.len() } else { 0 };
+    let claimed = sk.solid_claims.len() + sk.on_faces.len() + sk.face_touches.len();
+    let unjudged = if leaves { claimed } else { 0 };
     // the claims over a set of faces (#993) to judge, and how many are left (#1867): under
     // `--no-check` those a solid would be built for, asked before anything below builds one
     let judges = |c: &&FacesClaimed| {
@@ -1319,6 +1320,10 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             // it does not hold
             for v in d.on_faces.iter().filter(|v| v.on.claim || v.holds() != Some(true)) {
                 println!("  {}", gcs_core::report::on_face_text(sk.units, v));
+            }
+            // each two faces claimed to touch (#1895)
+            for v in &d.face_touches {
+                println!("  {}", gcs_core::report::touch_text(sk.units, v));
             }
             say_unjudged();
             // each meshing's contact over its phase, in the core's words (#283)
