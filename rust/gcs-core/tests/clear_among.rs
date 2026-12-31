@@ -378,7 +378,7 @@ fn a_page_judges_it_a_step_at_a_time() {
 #[test]
 fn a_page_judges_it_beside_faces_that_touch() {
     use gcs_core::program::{stated_json, ClaimsJudge};
-    let e = solved(&format!("{}{}claim c.near touches b.far\nclaim clear\nclaim b clear(1mm) c\n",
+    let e = solved(&format!("{}{}claim c.far touches b.near\nclaim clear\nclaim b clear(1mm) c\n",
                             slab("b", 0., -5., 0.), slab("c", 4., 0., 6.)).replacen("", HEAD, 1));
     let stated = stated_json(&e.sketch, &[]);
     let mut judge = ClaimsJudge::new(e.sketch.clone(), e.map.clone(), vec![]);
@@ -397,5 +397,5 @@ fn a_page_judges_it_beside_faces_that_touch() {
     }
     let lines: Vec<&str> = said.arr().iter().map(|v| text(v, "line")).collect();
     assert!(lines[0].contains("refuted") && lines[1].starts_with("claim clear — holds"), "{lines:?}");
-    assert!(lines[2].contains("touches b.far — holds: over 60"), "{lines:?}");
+    assert!(lines[2].contains("touches b.near — holds: over 60"), "{lines:?}");
 }
