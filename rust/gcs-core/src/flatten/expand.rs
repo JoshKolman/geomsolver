@@ -1912,6 +1912,11 @@ impl<'a> Walk<'a> {
                             self.settle_dim(text, *span, vals, scope)
                         }
                     }
+                    crate::syntax::OpArg::Through(through) => {
+                        for (text, span) in through {
+                            self.settle_dim(text, *span, vals, scope)
+                        }
+                    }
                     // a binder's point and where it ranges are names, settled where they stand
                     crate::syntax::OpArg::Some { .. } | crate::syntax::OpArg::Ent(_) => {}
                 }

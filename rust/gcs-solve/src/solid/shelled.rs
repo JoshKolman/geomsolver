@@ -101,7 +101,7 @@ struct Recognised {
 fn whole(t: &RegionTerm, cmp: Cmp) -> Option<u32> {
     let RegionShape::FaceSide { face } = &t.shape else { return None };
     let at_nothing = t.lo.free.is_none() && t.lo.c == 0.0;
-    (t.cmp == cmp && at_nothing && t.hi.is_none() && t.grow.is_none() && face.path.is_whole() && !face.surface
+    (t.cmp == cmp && at_nothing && t.hi.is_none() && t.unmoved() && face.path.is_whole() && !face.surface
         && !face.smooth).then_some(face.solid)
 }
 
@@ -121,7 +121,7 @@ fn recognised(sk: &Sketch, solid: usize) -> Option<Recognised> {
                 let RegionShape::Measured { of } = &t.shape else { return None };
                 let [(Target::Face(f), c)] = &of[..] else { return None };
                 if *c != 1.0 || f.solid != body || f.surface || f.smooth || t.cmp != Cmp::Le || t.hi.is_some()
-                    || t.grow.is_some() {
+                    || !t.unmoved() {
                     return None;
                 }
                 thickness.push(t.lo.clone());
@@ -141,7 +141,7 @@ fn recognised(sk: &Sketch, solid: usize) -> Option<Recognised> {
             let [(Target::Set { terms: beyond, .. }, c)] = &of[..] else { return None };
             let [beyond] = &beyond[..] else { return None };
             (*c == 1.0 && whole(beyond, Cmp::Ge) == Some(body) && reach.cmp == Cmp::Ge && reach.hi.is_none()
-                && reach.grow.is_none())
+                && reach.unmoved())
                 .then(|| Recognised { body, thickness: vec![reach.lo.clone()], kept: None, under: Vec::new() })
         }
         _ => None,

@@ -240,7 +240,7 @@ fn has_end(sk: &Sketch, i: u32, unsolved: Unsolved, none: &dyn Fn(usize) -> bool
                 // a Boolean of solids named whole, not yet read as the body it is (`membership`)
                 Some(of) => pending.extend(of.iter().filter(|(_, c)| *c == Cmp::Le).map(|(s, _)| *s)),
                 None if open(sk, terms) =>
-                    if unsolved == Unsolved::Ended && terms.iter().any(|t| t.value(sk).is_err()) { return true },
+                    if unsolved == Unsolved::Ended && terms.iter().any(|t| t.stood(sk).is_err()) { return true },
                 None => return true,
             },
             _ => return true,
@@ -411,7 +411,7 @@ pub(crate) fn held(t: &RegionTerm) -> bool {
 
 /// A stated number of a term, its `lo`, where nothing grows it.
 fn stated(t: &RegionTerm) -> Option<f64> {
-    (t.grow.is_none() && t.lo.free.is_none()).then_some(t.lo.c)
+    (t.unmoved() && t.lo.free.is_none()).then_some(t.lo.c)
 }
 
 /// The face plane's frame and the frame's origin point, where the face is drawn in a plane.

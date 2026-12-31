@@ -263,6 +263,7 @@ mod module_search;
 mod motions;
 mod names;
 mod native_sweeps;
+mod nested_offsets;
 mod nominal_clearance;
 mod notation;
 mod number_functions;

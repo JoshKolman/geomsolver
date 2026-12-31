@@ -204,8 +204,8 @@ fn kept(sk: &Sketch, solid: usize) -> Result<Bounded, String> {
     let name = &sk.solids[solid].name;
     let (mut keeps, mut cuts) = (Vec::new(), Vec::new());
     for t in terms {
-        let (lo, grow) = t.value(sk).map_err(|e| format!("`{name}`: {e}"))?;
-        let Ok(Some(measure)) = super::region::measure_of(sk, &t.shape) else {
+        let crate::model::OffsetBy { lo, first, grow } = t.stood(sk).map_err(|e| format!("`{name}`: {e}"))?;
+        let Ok(Some(measure)) = super::region::measure_at(sk, &t.shape, lo, first) else {
             return Err(format!("`{name}`: a term that is no half-space, ball, cylinder or cone"));
         };
         // each `(within, number)`: the points at most the number, or at least it
@@ -405,8 +405,9 @@ fn gather(sk: &Sketch, name: &str, terms: &[crate::model::RegionTerm], middle: V
             cuts.push(Piece { keep: false, shape: Shape::Region(within), name: t.name.clone() });
             continue;
         }
-        let Some(lo) = t.lo.read(sk) else {
-            return Some(Err(format!("`{name}`: a term reads an unknown nothing determines")));
+        let lo = match t.value(sk) {
+            Ok((lo, _)) => lo,
+            Err(e) => return Some(Err(format!("`{name}`: {e}"))),
         };
         let piece = |keep: bool, shape: Shape| Piece { keep, shape, name: super::faces::term_face(t) };
         // a face's side: the solid its surface bounds at each of the term's numbers

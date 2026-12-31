@@ -700,7 +700,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   square is a half-space moved.  A cone grown or shrunk ends no region of its own here
   (`region::closes`): a region that needs it to is ended by the body, the same solid.  One closed
   by its other terms is its meridian, and refused, as it was, where those share no axis
-  (`bounded::construction` takes no offset).  A cone of no width has no offset.  Through 0.401 every
+  (`bounded::construction` takes no offset).  One shrunk and then grown is the grown one about the
+  apex it was shrunk to, never the one grown by the difference (#1920; sets.md, a set offset more
+  than once).  A cone of no width has no offset.  Through 0.401 every
   one was refused as having no end.  **Gate:** `region_solids.rs`,
   `a_body_kept_with_a_cone_grown_is_ended_by_its_own_material` and the two after it, by integrals of
   the distance from the cone's generator; the kernel's `endless_sets.rs`, aslant too.

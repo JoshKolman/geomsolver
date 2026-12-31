@@ -153,7 +153,8 @@ crate::choice!(ItemKind { Support { hold, at, along }, Load { kind, at, value },
 crate::choice!(LoadText { Vector(a0), Along { magnitude, along }, Scalar(a0) });
 crate::record!(RequirementText { claim, output, of, along, count, compare, value });
 crate::choice!(OpArg { Named(a0, a1), Ent(a0), Slot { key, arg }, Vector { key, parts, span }, Dim(a0, a1),
-    Bound { cmp, span, hi, grow }, Within { key, cmp, lo, hi }, Over { key, ends }, Some { var, domain, by } });
+    Bound { cmp, span, hi, grow }, Within { key, cmp, lo, hi }, Over { key, ends }, Some { var, domain, by },
+    Through(a0) });
 crate::choice!(Binds { Set, Every, Some });
 crate::record!(Written { word, fixity, ops, args, span, rates, lowered });
 crate::record!(RateOf { op, over, slot });

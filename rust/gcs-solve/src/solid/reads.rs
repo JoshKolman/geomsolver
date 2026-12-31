@@ -378,6 +378,7 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                     let lo = t.lo.read(sk).unwrap_or(UNREAD);
                     let grow = t.grow_read(sk);
                     v.extend([t.cmp as u8 as f64, lo, hi[0], hi[1], grow.unwrap_or(UNREAD)]);
+                    through_reads(sk, t, &mut v);
                     // which of a body's faces it reads, and what it calls the faces it makes: the
                     // body alone is every such region's, and a pass of the elaboration that reads
                     // one face more gives each region the next one's place
@@ -431,7 +432,9 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                         v.push(13.0);
                         if let crate::model::Target::Set { terms, .. } = set.as_ref() {
                             for u in terms {
-                                v.extend([u.cmp as u8 as f64, u.lo.read(sk).unwrap_or(UNREAD)]);
+                                v.extend([u.cmp as u8 as f64, u.lo.read(sk).unwrap_or(UNREAD),
+                                          u.grow_read(sk).unwrap_or(UNREAD)]);
+                                through_reads(sk, u, &mut v);
                             }
                         }
                         for e in set.entities() {
@@ -1105,6 +1108,12 @@ fn motion_reads(sk: &Sketch,motion: u32,values: &mut Vec<f64>,poses: &mut Poses)
     }
 }
 
+/// What the offsets a term was taken through read, and how many (`RegionTerm::through`).
+fn through_reads(sk: &Sketch, t: &crate::model::RegionTerm, v: &mut Vec<f64>) {
+    v.push(t.through.len() as f64);
+    v.extend(t.through.iter().map(|n| n.read(sk).unwrap_or(UNREAD)));
+}
+
 /// What a join's operands read (`reads_with`'s `Join`): each a point where it stands, or a set's
 /// terms with their numbers and where what each measures stands, a nested join's in turn; each
 /// body a term reads the faces of added to `bodies`, to be keyed as the body is.
@@ -1122,6 +1131,7 @@ fn join_reads(sk: &Sketch, of: &[crate::model::Target], v: &mut Vec<f64>, bodies
         };
         for u in terms {
             v.extend([u.cmp as u8 as f64, u.lo.read(sk).unwrap_or(UNREAD), u.hi.unwrap_or(0.0)]);
+            through_reads(sk, u, v);
             if let RegionShape::Join { of } = &u.shape {
                 join_reads(sk, of, v, bodies, poses);
                 continue;

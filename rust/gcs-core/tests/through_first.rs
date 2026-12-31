@@ -90,6 +90,32 @@ fn a_set_sized_by_a_point_on_it_ends_a_prism_through_everything() {
     }
 }
 
+/// A cone shrunk and then grown (#1920), two offsets that are not one, has no end either: with the slot
+/// alone both are refused, and with a plate it reads the same in every order.
+#[test]
+fn a_cone_shrunk_and_then_grown_ends_no_prism_through_everything() {
+    let cone = "so := point hint((0, 0, 0))\nst := point hint((0, -1, 0))\nfix((0, 0, 0)) so\nfix((0, -1, 0)) st\n\
+        up := line(so, st)\ncone := std.sets.Cone(up, half: 40deg)\nthin := { q | q distance(<= -2mm) cone }\n\
+        fat := { q | q distance(<= 1mm) thin }\n";
+    for terms in orders(&["q in slot", "q in fat"]) {
+        let (_, _, said) = refused(&format!("{DRAWN}{cone}{SLOT}{}", set(&terms)));
+        assert!(said.iter().any(|m| m.contains("`slot` is a prism through everything")), "{said:?}");
+    }
+    let of = orders(&["q in slot", "q in fat", "q in plate"]);
+    let v: Vec<f64> = of.iter()
+        .map(|t| built(&solved(&format!("{DRAWN}{cone}{PLATE}{SLOT}{}", set(t))), "body")).collect();
+    // the cone's apex 2 / sin 40° into the plate, rounded by the millimetre about it, to its far side
+    let (a, h) = (40f64.to_radians(), 5.0 - 2.0 / 40f64.to_radians().sin());
+    let past = |x: f64| (x * a.tan() + 1.0 / a.cos()).powi(2);
+    let from = -a.sin();
+    let cap = 1.0 + from; // the ball below where the cone touches it
+    let steps = 20000;
+    let side: f64 = (0..steps).map(|k| past(from + (h - from) * (k as f64 + 0.5) / steps as f64)).sum::<f64>()
+        * (h - from) / steps as f64;
+    let want = std::f64::consts::PI * (side + cap * cap * (3.0 - cap) / 3.0);
+    for (v, t) in v.iter().zip(&of) { close(*v, want, &t.join("; ")); }
+}
+
 /// Three members in every order: another body, one kept out, a half-space and a cylinder, sets with
 /// no end of their own.
 #[test]

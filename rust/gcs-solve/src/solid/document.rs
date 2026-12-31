@@ -378,7 +378,8 @@ pub fn region_unknowns(sk: &Sketch, si: usize) -> Vec<String> {
         }
         if let SolidDef::Region { terms, .. } = &sk.solids[i].def {
             for t in terms {
-                for n in [&t.lo].into_iter().chain(&t.grow).filter_map(|n| n.free.as_ref()) {
+                let numbers = [&t.lo].into_iter().chain(&t.grow).chain(&t.through);
+                for n in numbers.filter_map(|n| n.free.as_ref()) {
                     if !out.contains(&n.0) {
                         out.push(n.0.clone());
                     }
