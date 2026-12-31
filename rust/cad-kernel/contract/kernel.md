@@ -312,6 +312,16 @@ from itself, about that node (`About::Node`). The plan's own walks go down the g
 end because it does. A node read by several is no cycle, nor is one the root does not reach, and the
 order the nodes are listed in is nothing to it.
 
+## A set of no end is ended by material read where that is made
+
+**Gate:** `endless_sets::a_set_ended_by_material_a_motion_puts_elsewhere_reaches_it`.
+
+**What ends a `through`, a `half` or an `endless` node is a list of `Use`s** (#737, #1913): nodes built
+before it, and the motion that puts what the node says among them. A prism's profile is moved by it
+and spans the box of the nodes; a half-space or a set is ended by that box moved back (`Use::about`).
+So a set may be ended by a copy of a node without the copy being built first, which where the copy is
+of what the set cuts would be a cycle.
+
 ## A meridian asked for towards its own line is read in the line's own half-plane
 
 **Gate:** `planar::a_meridian_towards_its_own_line_is_read_in_the_lines_half_plane`, in the solver's

@@ -22,7 +22,7 @@
 use crate::brep::build::{ball_section, disc, square, Profile, ProfileEdge};
 use crate::brep::geom::Frame;
 use crate::brep::recipe::Writer;
-use crate::brep::recipe::{Endless, Kept, Node};
+use crate::brep::recipe::{Endless, Kept, Node, Use};
 use crate::model::{RegionShape, Sketch, SolidDef};
 use crate::space::{add, dot, norm, scale, sub};
 use crate::vocab::Cmp;
@@ -84,17 +84,17 @@ enum Shape {
 
 impl Bounded {
     /// The recipe's node, written by `w`: `region`, its `pieces` each a `revolve` or a `prism` with
-    /// `keep` beside it.  `material` is the solids written before it that a half-space kept with a
-    /// body is bounded by: the walk's own, since a term of the body lowered to nothing (a convex
+    /// `keep` beside it.  `material` is what of the solids written before it a half-space kept with a
+    /// body is bounded by (`cad::ended_by`): the walk's own, since a term of the body lowered to nothing (a convex
     /// edge's fill) is written nowhere (#1869).  Nothing else reads it.
-    pub fn node(&self, sk: &Sketch, w: &Writer, material: &[u32]) -> Result<Node, String> {
+    pub fn node(&self, sk: &Sketch, w: &Writer, material: &[Use]) -> Result<Node, String> {
         region_node(sk, &self.pieces, w, material)
     }
 }
 
 /// The recipe's `region` node of `pieces`, written by `w`: each a `revolve`, a `prism`, a `hull`
 /// or a `region` of its own, with `keep` beside it.
-fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer, material: &[u32]) -> Result<Node, String> {
+fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer, material: &[Use]) -> Result<Node, String> {
     {
         let scale_by = w.scale;
         let mm = |p: V| p.map(|x| x * scale_by);
@@ -128,7 +128,7 @@ fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer, material: &[u32]) -> R
                 }
                 Shape::Half { o, n, reach } => half_space(w, o, scale(n, -1.0), reach, &piece.name)?,
                 Shape::Kept { o, n } => Node::Half { origin: w.plane_origin(mm(o), n), keep: scale(n, -1.0),
-                    sources: material.iter().map(|&s| s as i64).collect(), face: piece.name.clone() },
+                    uses: material.to_vec(), face: piece.name.clone() },
                 Shape::Endless(set) => {
                     let set = match set {
                         Endless::Cylinder { origin, axis, radius } =>
@@ -136,7 +136,7 @@ fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer, material: &[u32]) -> R
                         Endless::Cone { apex, axis, half } => Endless::Cone { apex: w.point(apex), axis, half },
                         Endless::Space => Endless::Space,
                     };
-                    Node::Endless { set, sources: material.iter().map(|&s| s as i64).collect(), face: piece.name.clone() }
+                    Node::Endless { set, uses: material.to_vec(), face: piece.name.clone() }
                 }
                 Shape::Region(ref inner) => region_node(sk, inner, w, material)?,
                 // its sides named by the face's edges, as a prism's are; one with no name, by the set

@@ -43,6 +43,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   piece, or one of no faces (#1906).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
+- `Node::Half` and `Node::Endless` say what they are ended by as `Node::Through` does, `uses` in place
+  of `sources`: nodes, and a motion that puts the set among them, so one may be ended by a node's copy
+  that is not itself built before it.
 - A solid shelled inward (or shrunk) where bores cross: the bores' broken walls are swept as the bands
   they were cut from. It was refused as walls that could not be traced or do not close, or as a face
   that borders an opening. And with `Join::Sharp`, pipes joined in a cross or a tee, the moved walls

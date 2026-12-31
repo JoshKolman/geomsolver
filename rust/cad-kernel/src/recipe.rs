@@ -164,8 +164,8 @@ impl Node {
                 b.rename_faces(|_,n| *n = FaceOrigin::face(face.clone()));
                 Ok(b)
             }
-            Node::Half {origin,keep,sources,face} => half_node(*origin,*keep,sources,face,built),
-            Node::Endless {set,sources,face} => endless_node(set,sources,face,built),
+            Node::Half {origin,keep,uses,face} => half_node(*origin,*keep,uses,face,built),
+            Node::Endless {set,uses,face} => endless_node(set,uses,face,built),
             Node::Sewn {pieces,tol} => sewn_node(pieces,*tol),
             Node::Placed {source,matrix} => {
                 let source = built.get(source).ok_or_else(|| KernelError::failed("recipe: `source` not built before its user"))?;
@@ -234,17 +234,33 @@ fn offset_made(b: &Brep,by: &Offset,names: &Names) -> Built {
     Ok(out)
 }
 
+/// The box about the sources of `u`, where they stand; a refusal of one not built calls it `what`.
+fn sources_box(u: &Use,built: &BTreeMap<i64,Brep>,what: &str) -> Result<super::geom::Box3,KernelError> {
+    let mut bounds = EMPTY;
+    for s in &u.sources {
+        widen(&mut bounds,built.get(s).ok_or_else(|| KernelError::failed(format!("recipe: {what} not built before it")))?.bounds());
+    }
+    Ok(bounds)
+}
+
+/// The box about the material `uses`, each where the node they end has it (`Use::about`).
+fn material_box(uses: &[Use],built: &BTreeMap<i64,Brep>,what: &str) -> Result<super::geom::Box3,KernelError> {
+    let mut bounds = EMPTY;
+    for u in uses {
+        let b = sources_box(u,built,what)?;
+        if (0..3).all(|k| b.0[k] <= b.1[k]) { widen(&mut bounds,u.about(b)); }
+    }
+    Ok(bounds)
+}
+
 /// A `half` node (#953): the block behind the plane through `origin` (`keep` its unit normal
-/// into the half-space) standing on it over the box of `sources` — reaching past that box's
+/// into the half-space) standing on it over the box of the material `uses` — reaching past that box's
 /// farthest corner across the plane and along `keep`, so its only face the box's material can
 /// meet is the plane's.  Every face called `face`.
-fn half_node(origin: V,keep: V,sources: &[i64],face: &str,built: &BTreeMap<i64,Brep>) -> Built {
+fn half_node(origin: V,keep: V,uses: &[Use],face: &str,built: &BTreeMap<i64,Brep>) -> Built {
     use crate::util::space::{add,dot,norm,scale,sub};
-    let mut bounds = EMPTY;
-    for s in sources {
-        widen(&mut bounds,built.get(s).ok_or_else(|| KernelError::failed("recipe: a half-space's material not built before it"))?.bounds());
-    }
-    if sources.is_empty() || (0..3).any(|k| !(bounds.0[k] <= bounds.1[k])) {
+    let bounds = material_box(uses,built,"a half-space's material")?;
+    if (0..3).any(|k| !(bounds.0[k] <= bounds.1[k])) {
         return Err(KernelError::failed("recipe: a half-space kept with no material"));
     }
     let len = norm(keep);
@@ -262,15 +278,12 @@ fn half_node(origin: V,keep: V,sources: &[i64],face: &str,built: &BTreeMap<i64,B
     Ok(b)
 }
 
-/// An `endless` node (#1870): `set` reaching past every corner of the box of `sources`, the
+/// An `endless` node (#1870): `set` reaching past every corner of the box of the material `uses`, the
 /// block standing for all of space short of where a cylinder or a cone is ended, so no two ends
 /// are flush.  A cone whose apex the whole box is behind is a short one at that apex, clear of it.
-fn endless_node(set: &Endless,sources: &[i64],face: &str,built: &BTreeMap<i64,Brep>) -> Built {
+fn endless_node(set: &Endless,uses: &[Use],face: &str,built: &BTreeMap<i64,Brep>) -> Built {
     use crate::util::space::{add,dot,norm,scale,sub};
-    let mut bounds = EMPTY;
-    for s in sources {
-        widen(&mut bounds,built.get(s).ok_or_else(|| KernelError::failed("recipe: a set's material not built before it"))?.bounds());
-    }
+    let bounds = material_box(uses,built,"a set's material")?;
     if (0..3).any(|k| !(bounds.0[k] <= bounds.1[k])) {
         return Err(KernelError::failed("recipe: a set with no end kept with no material"));
     }
@@ -334,10 +347,7 @@ fn through_node(profile: &Section,uses: &[Use],built: &BTreeMap<i64,Brep>) -> Bu
     let profile = Profile::of(profile)?;
     let mut spans = Vec::with_capacity(uses.len());
     for u in uses {
-        let mut bounds = EMPTY;
-        for s in &u.sources {
-            widen(&mut bounds,built.get(s).ok_or_else(|| KernelError::failed("recipe: a `through` source not built before it"))?.bounds());
-        }
+        let bounds = sources_box(u,built,"a `through` source")?;
         let (o,n) = u.frame(profile.origin,profile.normal);
         spans.push((o,crate::util::space::scale(n,1./crate::util::space::norm(n)),bounds));
     }
