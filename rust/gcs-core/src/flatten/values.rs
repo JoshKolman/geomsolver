@@ -1,6 +1,7 @@
 //! Scoped scalar definitions, dimensional evaluation and text substitution.
 
 use super::*;
+use crate::expr::limits::Verdict;
 use crate::expr::{Ast, Cmp, Cond};
 
 /// The drawing's unknown a declared number stands for when nothing binds it — a formal no call
@@ -448,7 +449,8 @@ pub(super) fn no_number(name: &str, env: &Vals, scope: &Scope) -> (Code, String)
     )))
 }
 
-/// Whether a claim over values holds (#596), and each name it reads with its value; or the code
+/// Whether a claim over values holds as stated (#596), what is found of it over the limits of what
+/// it reads (#1898), and each name it reads with its value; or the code
 /// and the words for why it cannot be decided — a name that is no number here E101, one that is
 /// or reads an unknown of the drawing E040 (a value is worked out before the solve), two
 /// dimensions compared or a text that is no comparison E103, a measurement E107.
@@ -457,7 +459,8 @@ fn claimed(
     c: &Cond,
     env: &Vals,
     scope: &Scope,
-) -> Result<(bool, Vec<(String, super::Valued)>), (Code, String)> {
+) -> Result<(bool, Option<(Verdict, BTreeSet<String>)>, Vec<(String, super::Valued)>),
+              (Code, String)> {
     let said = |code, e: String| (code, format!("`{text}`: {e}"));
     if c.names_geometry() {
         return Err(said(Code::E103, "a claim over values compares numbers; `in`, `meets`, \
@@ -482,11 +485,14 @@ fn claimed(
             Some(a) => reads.push((name, super::Valued { value: a.c, dim: a.dim })),
         }
     }
-    let holds = expr::judge_in(c, env).map_err(|e| {
+    let refused = |e: expr::ExprError| {
         let code = if e.fault == expr::Fault::Measure { Code::E107 } else { Code::E103 };
         said(code, e.message)
-    })?;
-    Ok((holds, reads))
+    };
+    let holds = expr::judge_in(c, env).map_err(refused)?;
+    // over every size within the limits of what it reads, where any has limits (#1898)
+    let within = expr::limits::judge_within(c, env, None, 0.0).map_err(refused)?;
+    Ok((holds, within, reads))
 }
 
 /// **A block's head that measures the solved drawing, read where it stands** (#1056): a count's
@@ -524,7 +530,12 @@ pub(super) fn measured_head(text: &str, when: bool, env: &Vals, scope: &Scope, u
                     expr::reads_unknown(&name, u)
                 )));
             }
-            Some(a) => { numbers.insert(name, a.clone()); }
+            Some(a) => {
+                if let Some(v) = a.varies() {
+                    return Err(said(Code::E040, expr::limits::decides(v)));
+                }
+                numbers.insert(name, a.clone());
+            }
         }
     }
     // its dimensions, which are known before the solve
@@ -593,7 +604,7 @@ fn measured(text: &str, c: &Cond, env: &Vals, scope: &Scope)
 /// `pi` is the dimensionless constant and `tau` is an **angle**, and `tau == 2 * pi * 1rad`
 /// holds where it used to be a coincidence of the same digits.
 pub(super) fn value_of<T: Table + ?Sized>(text: &str, env: &T, units: Units) -> Result<f64, String> {
-    value_dim(text, env, units).map(|(v, _)| v)
+    value_stated(text, env, units).map(|a| a.c)
 }
 
 /// `value_of`, and what the number is.
@@ -603,11 +614,26 @@ pub(super) fn value_dim<T: Table + ?Sized>(text: &str, env: &T, units: Units)
     value_number(text, env, units).map(|a| (a.c, a.dim))
 }
 
+/// `value_number` as it is stated, whatever its limits (#1898): a seed's, a solid's, which no claim
+/// is judged over.
+pub(super) fn value_stated<T: Table + ?Sized>(text: &str, env: &T, units: Units)
+    -> Result<Aff, String>
+{
+    value_aff(text, env, units).map(Aff::as_stated).and_then(|a| one(a, text))
+}
+
 /// A text that comes to a number and to nothing in terms of an unknown, with what it is.
 pub(super) fn value_number<T: Table + ?Sized>(text: &str, env: &T, units: Units)
     -> Result<Aff, String>
 {
-    let a = value_aff(text, env, units)?;
+    one(value_aff(text, env, units)?, text)
+}
+
+/// `a`, what `text` comes to, where it is one plain number.
+fn one(a: Aff, text: &str) -> Result<Aff, String> {
+    if let Some(v) = a.varies() {
+        return Err(expr::limits::one_number(v, text));
+    }
     match a.free {
         None => Ok(a),
         Some(free) => Err(format!(
@@ -643,6 +669,27 @@ pub(crate) fn value_read<T: Table + ?Sized>(
     unknowns: &BTreeMap<String, crate::model::Declared>,
     units: Units,
 ) -> Result<Aff, String> {
+    match value_limited(text, env, unknowns, units)? {
+        a if a.unminted() => Err(expr::limits::NOT_WHOLE.to_string()),
+        a => Ok(a),
+    }
+}
+
+/// `value_aff` of a whole number that may be given its limits where it stands (#1898), `w := 20mm
+/// +/- 0.1mm`: one number, known by `name`.
+pub(crate) fn value_minted<T: Table + ?Sized>(text: &str, env: &T, units: Units, name: &str)
+    -> Result<Aff, String>
+{
+    value_limited(text, env, &BTreeMap::new(), units).map(|a| a.minted(name))
+}
+
+/// `value_read`, limits written in the text left with no name.
+fn value_limited<T: Table + ?Sized>(
+    text: &str,
+    env: &T,
+    unknowns: &BTreeMap<String, crate::model::Declared>,
+    units: Units,
+) -> Result<Aff, String> {
     let t = text.trim();
     if t.is_empty() {
         return Err("nothing to work out".to_string());
@@ -665,7 +712,7 @@ pub(crate) fn value_read<T: Table + ?Sized>(
         return Err(unbound_read(&n, env, &declared));
     }
     let a = expr::eval_in(&p.body, &Over { own: &declared, env }).map_err(|e| e.to_string())?;
-    match a.number() {
+    match a.stated() {
         Some(v) if !v.is_finite() => Err(format!("comes to {v}")),
         _ => Ok(a),
     }
@@ -840,10 +887,8 @@ fn fold(sub: &str, text: &str, units: Units) -> Result<String, String> {
         if let Err(e) = &evaluated { return Err(e.to_string()); }
     }
     if let Ok(a) = evaluated {
-        if let Some(v) = a.number() {
-            if v.is_finite() {
-                return Ok(a.text(v, units));
-            }
+        if a.stated().is_some_and(f64::is_finite) {
+            return Ok(a.whole_text(units));
         }
     }
     Ok(sub.to_string())
@@ -903,6 +948,9 @@ fn of_vals_in<'a, T: Table + ?Sized>(
             // number added to an angle once `phi: Angle` was written in as one
             return Some(format!("({})", a.text(v, units)));
         }
+        if a.free.is_none() {
+            return Some(format!("({})", a.whole_text(units)));
+        }
         let n = a.free.as_ref()?;
         // the constant is of the whole's dimension, so it says so as a number does above, or
         // `(-0.25 * m + 0)` adds a plain number to a length once `m: Length` is written in; and
@@ -912,10 +960,11 @@ fn of_vals_in<'a, T: Table + ?Sized>(
             .filter(|f| f.free.as_ref() == Some(n) && f.m == 1.0 && f.c == 0.0).map(|f| f.dim));
         let k = dim.map(|d| a.dim.div(d)).filter(|k| !k.is_scalar());
         let m = k.map_or_else(|| crate::syntax::num(a.m), |k| k.number_text(a.m, units));
-        Some(match (a.m == 1.0 && k.is_none(), a.c == 0.0) {
+        Some(match (a.m == 1.0 && k.is_none(), a.c == 0.0 && a.varies().is_none()) {
             (true, true) => n.clone(),
             (_, true) => a.said(format!("({m} * {n})")),
-            _ => a.said(format!("({m} * {n} + {})", a.dim.number_text(a.c, units))),
+            _ => a.said(format!("({m} * {n} + {}{})", a.dim.number_text(a.c, units),
+                                a.off_text(units))),
         })
     }
 }
@@ -1241,6 +1290,16 @@ impl<'a> Walk<'a> {
         vals: &Vals,
         scope: &Scope,
     ) {
+        // limits written in place are of a number nothing names (#1898), the statement's own
+        if let Some(t) = self.limits_written(text, span, vals, scope) {
+            match t {
+                Ok(t) => *text = t,
+                Err(e) => {
+                    self.checks.refused.push(span);
+                    return self.err(Code::E103, span, format!("`{text}`: {e}"));
+                }
+            }
+        }
         // what it reads is judged once names are known only where the text settles: one it
         // cannot is said here, once
         match self.settle_text(text, vals, scope) {
@@ -1258,6 +1317,41 @@ impl<'a> Walk<'a> {
                 }
                 self.err(code, span, format!("`{text}`: {e}"))
             }
+        }
+    }
+
+    /// The dimension `text`, given its limits where it stands (`20mm +/- 0.1mm`), as the number
+    /// it is stated as and how far its size is from it: `None` where it is given none.
+    fn limits_written(&mut self, text: &str, span: Span, vals: &Vals, scope: &Scope)
+        -> Option<Result<String, String>>
+    {
+        if !expr::limits::written(text, self.units) {
+            return None;
+        }
+        Some(self.own_number(span, scope).and_then(|name| {
+            let a = value_minted(text, vals, self.units, &name)?;
+            self.limited(&a);
+            Ok(a.whole_text(self.units))
+        }))
+    }
+
+    /// The name of a number given its limits at `span`, which nothing names: one for each instance
+    /// and each copy the statement is drawn in.  What a relation word or a set states is stated by
+    /// each of its uses, which nothing here tells apart.
+    pub(super) fn own_number(&self, span: Span, scope: &Scope) -> Result<String, String> {
+        if self.sym.is_some() || !self.words.applying.is_empty() || self.sets.applying {
+            return Err("a number is given its limits in a drawing or a component, and not in what \
+                        a relation word, a set or a traced body states: take it as a number, \
+                        `word(w)`, and give it its limits where that is used".to_string());
+        }
+        Ok(expr::Limits::unnamed(scope.prefix(), span.lo))
+    }
+
+    /// The numbers with limits `a` reads, known to the drawing (`Expansion::limits`).
+    pub(super) fn limited(&mut self, a: &Aff) {
+        let Some(v) = a.varies().filter(|_| self.sym.is_none()) else { return };
+        for (l, _) in v.of() {
+            self.limits.entry(l.name.clone()).or_insert_with(|| l.clone());
         }
     }
 
@@ -1346,7 +1440,10 @@ impl<'a> Walk<'a> {
                     *a = crate::syntax::Arg::Tie { name, seed: None, m: 1.0, c: 0.0, span: *span };
                     return;
                 }
-                match (value_number(text, vals, self.units), unknown) {
+                // a hint starts where the number is stated; a `fix` holds one
+                let number = if *pinned { value_number(text, vals, self.units) }
+                    else { value_stated(text, vals, self.units) };
+                match (number, unknown) {
                     (Ok(v), _) => {
                         *a = crate::syntax::Arg::Seed { value: v.c, pinned: *pinned, dim: v.dim,
                                                         whose: v.whose() };
@@ -2076,13 +2173,15 @@ impl<'a> Walk<'a> {
                 // a declared type is what the value is, as a formal's is: `param w: Length := 60`
                 // is a length however the 60 was written, and `param w: Length := 60deg` is wrong
                 let named = vals.get(&d.text).filter(|_| d.group_ref).cloned();
-                let worked = named.map_or_else(|| value_aff(&d.text, vals, self.units), Ok);
+                let worked = named.map_or_else(
+                    || value_minted(&d.text, vals, self.units, &format!("{prefix}{}", d.name)), Ok);
                 let worked = worked.and_then(|a| match d.ty {
                     Some(ty) => typed(a, ty, &d.name),
                     None => Ok(a),
                 });
                 match worked {
                     Ok(a) => {
+                        self.limited(&a);
                         vals.insert(d.name.clone(), a);
                     }
                     // References to geometry and groups bind as aliases, not numeric values.
@@ -2226,7 +2325,7 @@ impl<'a> Walk<'a> {
         for d in pending.iter().filter(|d| d.call.is_none()) {
             let abs = format!("{prefix}{}", d.name);
             let Some(a) = vals.get(&d.name) else { continue };
-            let Some(value) = a.number().filter(|v| v.is_finite() && !abs.contains('#')) else {
+            let Some(value) = a.stated().filter(|v| v.is_finite() && !abs.contains('#')) else {
                 continue;
             };
             self.values.entry(abs).or_insert(super::Valued { value, dim: a.dim });
@@ -2323,12 +2422,17 @@ impl<'a> Walk<'a> {
             return;
         }
         match claimed(&c.text, &cond, vals, scope) {
-            Ok((holds, reads)) => {
+            Ok((drawn, within, reads)) => {
+                let (within, limits) = within.unzip();
+                let limits = limits.unwrap_or_default();
                 let reads = reads.into_iter().map(|(name, v)| (format!("{prefix}{name}"), v));
                 self.value_claims.push(super::ValueClaimed {
                     text: c.text.clone(),
                     span: c.span,
-                    holds,
+                    holds: within.as_ref().map_or(drawn, |v| v.holds()),
+                    drawn,
+                    limits,
+                    within,
                     reads: reads.collect(),
                 });
             }
@@ -2368,6 +2472,8 @@ impl<'a> Walk<'a> {
             match a.number() {
                 Some(v) if v.is_finite() => Ok(v),
                 Some(_) => Err(said("an end of a parameter's interval is finite".into())),
+                None if a.varies().is_some() => Err(said("an end of a parameter's interval is one \
+                                                          number, and this has limits".into())),
                 None => Err(said("an end of a parameter's interval is a number, and this reads \
                                   an unknown of the drawing".into())),
             }
@@ -2442,9 +2548,10 @@ impl<'a> Walk<'a> {
             }
             // a member that did not work out was said where it did not
             let Some(a) = vals.get(&format!("{}.{}", g.name.text, label.text)) else { continue };
+            let limits = a.varies().map(|v| expr::limits::one_number(v, p.name()));
             let read = a.number()
-                .ok_or_else(|| format!("`{}` is a number the drawing is made of, and this reads \
-                                        an unknown of the drawing", p.name()))
+                .ok_or_else(|| limits.unwrap_or_else(|| format!("`{}` is a number the drawing is made \
+                                        of, and this reads an unknown of the drawing", p.name())))
                 .and_then(|v| p.read(v, a.dim, self.units));
             match read {
                 Ok(v) => { props.insert(p, v); }
@@ -2522,7 +2629,7 @@ impl<'a> Walk<'a> {
         vals: &Vals,
     ) -> Result<f64, String> {
         let a = value_aff(text, vals, self.units)?;
-        a.taken(ty.dim(), "a seed")?.number().ok_or_else(|| "a seed is a number".to_string())
+        a.taken(ty.dim(), "a seed")?.stated().ok_or_else(|| "a seed is a number".to_string())
     }
 }
 

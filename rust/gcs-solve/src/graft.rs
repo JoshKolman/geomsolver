@@ -145,6 +145,7 @@ fn ledger(sk: &Sketch) {
         placements: _,                // `constraints`
         rates: _,                     // `rates`
         held: _,                      // `document`, `held_reads`
+        limits: _,
         materials: _,                 // `document`
         units: _,                     // `document`, a rebuild's alone
         presentation: _,
@@ -167,6 +168,7 @@ fn ledger(sk: &Sketch) {
         carried: _,                   // as `Constraint::carried`, the walk has never carried
                                       // it (`solid::family::part_of` frees both itself)
         declared: _,                  // the source's alone (parameters.md)
+        varied: _,                    // `expr::evaluate`
         parameters: _,
         beams: _,                     // the source's alone (analysis.md, S1)
         scenarios: _,
@@ -327,6 +329,10 @@ impl<'a> Walk<'a> {
         // lacks
         for (name, m) in &src.materials {
             dst.materials.entry(name.clone()).or_insert_with(|| m.clone());
+        }
+        // and the numbers with limits its dimensions may read (#1898)
+        for (name, l) in &src.limits {
+            dst.limits.entry(name.clone()).or_insert_with(|| l.clone());
         }
         // what each unknown was declared as, which a row's text over it is worked out by
         // (`p distance(v + 0mm) q`): without it the text comes to nothing and its row keeps the

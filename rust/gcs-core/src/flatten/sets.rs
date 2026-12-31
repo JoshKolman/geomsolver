@@ -354,7 +354,7 @@ impl<'a> Walk<'a> {
             StmtKind::Instance(inst) => (&inst.name, Some(inst)),
             _ => return false,
         };
-        let seed = value_aff(radius.text, &*sc.vals, self.units).ok().and_then(|a| a.number())
+        let seed = value_aff(radius.text, &*sc.vals, self.units).ok().and_then(|a| a.stated())
             .filter(|r| r.is_finite() && *r > 0.0);
         // a set written in place, or an unnamed call, is named nothing the source can say
         let name = if outer.stamps.anonymous || written.text.starts_with('#') {

@@ -670,7 +670,7 @@ fn lift_arg(sk: &Sketch, kind: SpecKind, a: &CArg) -> Option<Arg> {
         }
         // a dimension is written as it was written: `h = w / 2` and `3 1/8` each tell a reader
         // what 40 and 3.125 do not
-        CArg::Expr(e) => Arg::Dim { text: e.text.clone(), span: Span::default() },
+        CArg::Expr(e) => Arg::Dim { text: expr::limits::unlimited(&e.text), span: Span::default() },
         CArg::Num(v) if kind.is_dimension() => {
             Arg::Dim { text: num(expr::to_user_units(kind, *v)), span: Span::default() }
         }

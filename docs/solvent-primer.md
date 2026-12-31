@@ -489,6 +489,16 @@ its body or an enclosing one; one defined in terms of itself is E041. A dimensio
 defines none: write `w := 60`, then `a distance(w) b`; its callout reads `w`, and typing over it
 edits `w`'s line.
 
+**Limits** (#1898). `w := 20mm +/- 0.1mm` is 20 mm, good to 0.1 mm either way; uneven limits are a
+pair, lower first, `bore := 25mm +/- (0mm, 0.021mm)`. The drawing is drawn at 20 mm, exactly as
+without them. `+/-` is looser than `+` (`a + 2mm +/- 0.1mm` is all of `a + 2mm`), and only a length
+takes limits yet. The number stated may lie outside its limits (a p6 shaft, `25mm +/- (0.022mm,
+0.035mm)`). **One written `+/-` is one number**: a name read twice, `a := w + 2mm` and an argument
+read twice in a body all vary together, and two written `+/-` vary apart, as does a component's own
+in each instance. A `when`, a count, an `if`'s condition, `fix((w, 0mm))` and a claimed dimension
+take one number and refuse limits (E103, E040); a hint and a solid's size take the number stated.
+Limits say nothing until a claim reads them (1.11).
+
 **Functions of numbers** (0.283). A formula used more than once is a component defined by an
 expression, and a call of it is a number, inline wherever one is written:
 
@@ -1810,6 +1820,26 @@ the measure (a point's length), is E101; an unknown read beside it is E040, as i
 values. In a component's body it is judged once per instance, by the instance's names
 (`length(short.post)`). A bound on a relation stays the solve's (`claim a distance(<= 96) b` is
 E040): a claim compares the measurement.
+
+`distance(a, b, along: d)` is how far `b` is from `a` along `d`, an axis or a line, and is signed:
+`claim distance(second, slot, along: std.front.u) >= 0.05mm`. Write the plane's axis in full.
+
+**A claim over limits** (#1898). A claim whose numbers have limits (`20mm +/- 0.1mm`, 1.6) holds only
+if it holds for every size within them; the CLI says the sizes nearest to failing it, and the
+value as drawn beside it:
+
+```text
+  claim distance(second, slot, along: std.front.u) >= 0.05mm — fails within the limits at 20mm +/- 0.1mm = 19.9mm, 10mm +/- 0.1mm = 10.1mm, 9.8mm +/- 0.1mm = 9.9mm: distance(second, slot, along: std.front.u) = -0.1 mm; as drawn it holds: distance(second, slot, along: std.front.u) = 0.2 mm
+```
+
+**Claim what a fit is for.** An interference is not a failure unless a claim says so. A press fit is two
+claims, each decided at its own sizes: `claim distance(hole, pin, along: std.front.u) > 0mm` (it
+always grips) and `<= 0.035mm` (it is never too tight). Limits that no claim is judged over are
+named in the report. Only a linear drawing is judged: distances `along:` an axis, and `radius`.
+Anything else says **no answer within the limits** and why — a distance with no `along:`, an
+angle, a loop of sizes, a bound, a free point — and never "holds". Relations, claims about solids
+and faces, `claim over`, masses and scenarios are read at the drawing alone and say `(as drawn
+only)`.
 
 **A claim over a set of faces** (0.320). `claim every b in bores.faces: radius(b) >= 3mm` says a
 condition of each face of the set `bores`, or of a solid (`part.faces`) or a path (`part.drill.faces`):

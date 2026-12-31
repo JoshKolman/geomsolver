@@ -1427,7 +1427,7 @@ fn seed_eval(
         }
     }
     let a = expr::eval(&p.body, &env)?;
-    match a.number() {
+    match a.stated() {
         Some(v) if v.is_finite() => Ok(a),
         Some(v) => Err(format!("comes to {v}")),
         None => Err(format!(

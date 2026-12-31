@@ -303,7 +303,7 @@ pub(super) fn settled_number(a: &CArg, sk: &Sketch) -> Option<f64> {
 /// What a dimension's text comes to as written, in the document's units (degrees for an angle):
 /// `None` for a number with no text, or a text that reads an unknown.
 pub(super) fn written_number(a: &CArg, sk: &Sketch) -> Option<f64> {
-    written_aff(a, sk).and_then(|a| a.number())
+    written_aff(a, sk).and_then(|a| a.stated())
 }
 
 /// A dimension's text worked out over no scope, in the document's units: a number, or affine in

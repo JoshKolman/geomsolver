@@ -7,7 +7,7 @@
 
 use crate::constraints::{seed_omitted, side_word, Arg, CKind, Constraint, SpecKind};
 use crate::decompose;
-use crate::expr::{self, reading, READING_SIG};
+use crate::expr::{self, limits, reading, READING_SIG};
 use crate::json::{fmt_g, object, parse, Json};
 use crate::model::{entity_name, EntKind, EntRef, Sketch};
 use crate::program::{SourceMap, WordUse};
@@ -1120,6 +1120,8 @@ pub fn arg_text(kind: SpecKind, a: &Arg) -> String {
         // a number written a particular way keeps the way: `3 1/8` says more than 3.125 does,
         // and it is what somebody typed.  A *formula* still shows what it came to.
         (k, Arg::Expr(e)) if expr::notation(&e.text) => as_written(k, &e.text),
+        // a number with limits says them, as its source does (#1898)
+        (_, Arg::Expr(e)) if expr::has_limits(&e.text) => read_literals(&limits::unlimited(&e.text)),
         // the formula and what it came to: `h = w * 2 = 80`, `sin(h * 10) = 0.342`
         (k, Arg::Expr(e)) => {
             format!("{} = {}", read_literals(&e.text), arg_text(k, &Arg::Num(e.value)))
@@ -1203,9 +1205,19 @@ pub fn dimension_text(c: &Constraint) -> Option<String> {
     // a dimension the elaborator worked out from a name is drawn with the name — `w`, not the
     // `100` the flattener settled it to — and verbatim: it names something, so no degree sign
     if let Some(w) = &c.written {
-        return Some(w.trim().to_string());
+        // the limits its name has are drawn beside it, `bore +0.021mm/0mm` (#1898)
+        return Some(match &c.args[i] {
+            Arg::Expr(e) if expr::has_limits(&e.text) => {
+                let stated = w.contains(limits::SPELLED).then(|| limits::stated_of(&e.text));
+                let name = stated.unwrap_or_else(|| w.trim().to_string());
+                format!("{}{}", read_literals(&name), read_literals(&limits::drawn(&e.text)))
+            }
+            _ => w.trim().to_string(),
+        });
     }
     Some(match &c.args[i] {
+        Arg::Expr(e) if expr::has_limits(&e.text) => read_literals(
+            &format!("{}{}", limits::stated_of(&e.text), limits::drawn(&e.text))),
         Arg::Expr(e) => as_written(kind, &e.text),
         a => arg_text(kind, a),
     })
@@ -1399,6 +1411,11 @@ fn lift_arg(
         // written a particular way keeps the way — `3 1/8` says more than 3.125 does.
         Arg::Expr(e) if expr::notation(&e.text) => S::Dim {
             text: read_literals(&e.text),
+            span: crate::syntax::Span::default(),
+        },
+        // and one with limits says those, and nothing of how they are kept (#1898)
+        Arg::Expr(e) if expr::has_limits(&e.text) => S::Dim {
+            text: read_literals(&limits::unlimited(&e.text)),
             span: crate::syntax::Span::default(),
         },
         Arg::Expr(e) => S::Dim {

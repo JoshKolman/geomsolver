@@ -73,12 +73,16 @@ impl ClaimsJudge {
             let mut o = crate::report::solid_claim_json(v);
             o.set("stmt", v.stmt().into());
             o.set("line", crate::report::solid_claim_text(v).into());
-            o
+            crate::report::as_drawn_json(&self.sketch, o)
         });
-        let on = self.solids.on_faces().iter().map(|v| crate::report::on_face_json(units, v));
+        let on = self.solids.on_faces().iter().map(|v| {
+            let o = crate::report::on_face_json(units, v);
+            if v.on.claim { crate::report::as_drawn_json(&self.sketch, o) } else { o }
+        });
         let faces = self.judged.iter().map(|j| object([
             ("stmt", j.stmt.0.into()),
-            ("line", crate::report::face_claim_text(units, j).into()),
+            ("line", crate::report::as_drawn(
+                &self.sketch, &crate::report::face_claim_text(units, j)).into()),
             ("statement", format!("claim {}", j.text).into()),
             ("verdict", match j.holds {
                 Ok(true) => "holds",

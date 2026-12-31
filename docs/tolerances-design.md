@@ -1,8 +1,9 @@
 # Tolerances on dimensions
 
-The design for #1898. **Decided (31 December 2026): option B, and the first step is to be built**;
-[Decisions](#decisions) lists what was settled. A prototype tested the design and was then dropped:
-[What the prototype showed](#what-the-prototype-showed).
+The design for #1898. **Decided (31 December 2026): option B. The first step is built**
+([numbers.md](contract/numbers.md) has its rules); [Decisions](#decisions) lists what was settled. A
+prototype tested the design and was then dropped: [What the prototype showed](#what-the-prototype-
+showed).
 
 **In short.** A number carries its limits: `20mm +/- 0.1mm`. The drawing is solved and shown
 at 20 mm. A claim holds only if it is proved for every size within the limits. A claim that fails
@@ -200,7 +201,7 @@ anywhere in its interval, independently. There is no list to write and so none t
 report also gives the value as drawn.
 
 **What nobody claims is not judged.** A fit with limits and no claim gets no verdict, loose or tight.
-The report should say that its limits are read by no claim.
+The report says "limits no claim is judged over" and names them.
 
 **A claim that an assembly is free of interference** (#1894) is a claim like any other, so it would
 be about every size within the limits. An intended press would fail it, unless that pair has a claim
