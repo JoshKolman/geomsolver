@@ -774,6 +774,17 @@ pub(crate) fn is_reference(text: &str) -> bool {
     })
 }
 
+/// `text` as the reference it is, a copy's index in it or none (`w`, `part.peg[0].side`): `None`
+/// where it is anything else.
+fn reference(text: &str, span: Span) -> Option<Ref> {
+    let r = Ref::indexed(text.trim(), span);
+    let named = std::iter::once(&r.root.text).chain(r.path.iter().filter_map(|s| match s {
+        Seg::Field(f) => Some(&f.text),
+        _ => None,
+    })).all(|n| is_reference(n));
+    (named && ref_text(&r) == text.trim()).then_some(r)
+}
+
 /// A group's members by their names under `owner` (`dims.bore`), a group written in place
 /// listed before its own members (`dims.cyl`, then `dims.cyl.bore`).
 pub(super) fn members_of<'a>(
@@ -2058,8 +2069,7 @@ impl<'a> Walk<'a> {
                             let said = Diag::new(code, span, None, format!("`{name}`: {e}"));
                             // one written as a name alone may be a name for what is drawn, which
                             // only every name known can tell (`names_as_values`)
-                            if is_reference(&text) {
-                                let r = Ref::dotted(text.trim(), span);
+                            if let Some(r) = reference(&text, span) {
                                 self.checks.named.push((name.clone(), r, scope.clone(), said));
                             } else {
                                 self.diagnostic(said);

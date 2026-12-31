@@ -486,6 +486,37 @@ pub fn past_step<'r, S: AsRef<str>>(body: &SolidE, operand: &SolidE, route: &'r 
     route_past(&step_through(body, operand), route)
 }
 
+/// Whether `path` past solid `si` is one body among its operands (`plate` of `part.plate`),
+/// written by the document: not a face of one, nor every copy of one, nor what a round's use made.
+pub fn reaches_body<S: AsRef<str>>(sk: &Sketch, si: usize, path: &[S]) -> bool {
+    let mut reached = std::collections::BTreeSet::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut pending = vec![(si as u32, path)];
+    while let Some((i, path)) = pending.pop() {
+        let Some(s) = sk.solids.get(i as usize).filter(|_| seen.insert((i, path.len()))) else {
+            continue;
+        };
+        if let SolidDef::Placed { source, .. } | SolidDef::Mirrored { source, .. } = &s.def {
+            pending.push((*source, path));
+            continue;
+        }
+        for o in s.operands() {
+            let Some(operand) = sk.solids.get(o as usize) else { continue };
+            // (a swept solid's own sweep adds no step: `operand_primitives`)
+            if operand.name == s.name {
+                pending.push((o, path));
+                continue;
+            }
+            match past_step(s, operand, path) {
+                Some([]) if !operand.written_name().contains('#') => { reached.insert(o); }
+                Some(rest) if !rest.is_empty() => pending.push((o, rest)),
+                _ => {}
+            }
+        }
+    }
+    reached.len() == 1
+}
+
 /// Whether `route` begins with `step` (`step_through`'s), and the rest of it past.
 pub fn route_past<'r, S: AsRef<str>>(step: &str, route: &'r [S]) -> Option<&'r [S]> {
     let n = step.split('.').count();
