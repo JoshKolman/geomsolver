@@ -493,6 +493,8 @@ about that end alone**: within a cube about the vertex as wide as the ball rolls
 section reaches (`2 reach + r` more), for the face that cuts it off may bound the body about there
 alone (Benchy's band: a carrier's cylinder its stern stands outside of, the aft block holding it
 there) — cut by that face's whole solid, the canal was cut away wherever else it passes outside.
+**Where the crease goes across a cut's surface again** the box is what the ball rolled on past that
+end alone (the rule below).
 `roll` builds these two (`Crease::whole`), and so does a recipe's rolled node marked `whole`
 (`roll_whole`): `rolls_on` answers the crease's ends (none round a loop) and whether it is whole,
 and a lowering that asks for it — where the run's own construction is refused, the caller's to
@@ -534,6 +536,26 @@ trim keeps, two solids flush over five faces. A cut by a sheet is taken in a cub
 the vertex as far as the ball rolls on: the sheet run on past its face meets the other end's run on,
 which is not this end's to cut. **On a sheet the ball rolls, past its patch, on the sheet run on along
 its tangents** (`geom::run_on_net`), as its strips and its caps lie on it.
+
+## A face a run goes across again cuts it off about its own end alone
+
+**Gate:** `crossed_foot::a_foot_crossed_by_a_rib_is_rolled_across_the_drums_seams_to_its_sides`,
+`crossed_foot::a_foot_crossed_by_a_rib_on_the_barrel_alone_is_rolled_to_its_sides`,
+`crossed_foot::a_foot_crossed_by_a_rib_the_ball_rolls_on_through_is_refused`; in the solver's suite
+`round_lowering::a_foot_crossed_by_a_rib_stops_at_the_ribs_sides`.
+
+**A run that ends on faces is kept on its side of each, wherever along it — but not of one whose
+surface its crease goes across again farther on** (`Trim::crossed_again`, #1871): a boss's foot
+crossed by a rib goes round from one of the rib's sides to the other, and those face each other, so
+on its side of both is nowhere. Such a cut takes only what the ball rolled on past its own end: it is
+made within the box about the canal's sections from the first wholly on the kept side out to the cap
+(`Trim::about_end`), grown by a quarter of the ball's radius, or a twentieth where a quarter reaches
+another stretch of the run past the cut. This is so of a run between two faces, which was cut to
+nothing with nothing said, and of a whole smooth crease, whose cubes about its two ends, each as wide
+as the ball's reach, took the other end's stretch. Where the ball rolled on past one end reaches the
+other (a rib thinner than that) the round is refused. The solver's field reads a run's ends by the
+same rule (`BodyFaces::about_end`): such a face bounds the run from its end half way to where the
+crease first goes across it.
 
 ## Past a cut end, a smooth crease's ball rolls on against the faces its contacts go on into
 

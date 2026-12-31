@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A round whose run goes round from one side of what crosses it to the other (a boss's foot with a rib
+  across it) stops at both sides. It was cut to nothing, with no error, or lost the stretch beside each
+  end.
+
 ## [0.45.2] - 2026-12-30
 
 **Rounds and chamfers on turned splines, and some speed.** On a GitHub runner the tumbling Benchy takes

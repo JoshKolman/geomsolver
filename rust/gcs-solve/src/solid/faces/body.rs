@@ -1975,6 +1975,41 @@ impl BodyFaces {
         }).collect()
     }
 
+    /// **The stretch of run `run` that what it ends on (`by`, on the side `sign`) bounds, where the
+    /// run goes across it again farther on** (#1871): a boss's foot rolled round from one side of a
+    /// rib to the other ends on the rib's two sides, facing each other, and within both at once is
+    /// within none.  As the kernel cuts it (`fillet::Trim::crossed_again`), such a face bounds the
+    /// run about its own end alone: from there half way along the run to where it first goes across
+    /// it.  Points along the run, each with whether it is on that stretch; `None` where the run
+    /// stays on its side, which bounds it wherever along it a point stands, and for a run the
+    /// lowering carries (`carried`), which ends on no face it goes across (`ends_at`).
+    pub fn about_end(&self, run: &[u32], by: &EndBy, sign: f64) -> Option<Vec<(V, bool)>> {
+        const N: usize = 64;
+        let EndBy::Face(c) = *by else { return None };
+        if run.iter().all(|&e| self.carried(e)) || !self.goes_across(c, sign, run) {
+            return None;
+        }
+        let ends = self.run_ends(run);
+        let mut on = ends.iter().filter(|&&(v, ..)| self.side(c, v).abs() <= self.past(v));
+        let (Some(&(v, _, mut tip)), None) = (on.next(), on.next()) else { return None };
+        // the run's points in order from that end
+        let mut left = run.to_vec();
+        let mut at = vec![v];
+        while let Some(i) = left.iter().position(|&e| self.touches(e, tip)) {
+            let e = left.remove(i);
+            let ends = self.loc.b.edges()[e as usize].v;
+            let back = ends[0].raw() != tip;
+            tip = ends[usize::from(!back)].raw();
+            at.extend((1..=N).map(|k| self.along(e, (if back { N - k } else { k }) as f64 / N as f64)));
+        }
+        let first = (1..at.len()).find(|&i| self.beyond(c, sign, at[i])).filter(|&i| i > 1)?;
+        let mut gone = vec![0.0; at.len()];
+        for i in 1..at.len() {
+            gone[i] = gone[i - 1] + norm(sub(at[i], at[i - 1]));
+        }
+        Some(at.iter().zip(&gone).map(|(&p, &s)| (p, s <= 0.5 * gone[first])).collect())
+    }
+
     /// `faces` and every face going on from one of them tangent across a seam, and from those
     /// on (`F.smooth`, [0.149]): an edge two of the boundary's faces bound, where their outward
     /// normals are one at its middle, is no edge but a seam.  In the faces' order, then as met

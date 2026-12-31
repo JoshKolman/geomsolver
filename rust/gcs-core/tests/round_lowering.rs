@@ -1549,6 +1549,54 @@ fn a_root_beside_a_tangent_seam_is_rolled_over_it() {
     }
 }
 
+/// **A boss's foot crossed by a rib stops at the rib's sides** (#1871): a boss out of a drum, its foot
+/// reaching from the barrel onto the drum's rounded rims (25 and 22) or staying on the barrel (15), and
+/// a rib joined across it. The first two were refused; the last was built with no round at all and
+/// nothing said, a point being within none of its run where the run's two ends face each other. Each is
+/// the solid with the rib joined in a second stage, one face more than the solid with no round (so no
+/// sliver); the lowering's gate, which every export passes, holds the round's field to what is rolled.
+#[test]
+fn a_foot_crossed_by_a_rib_stops_at_the_ribs_sides() {
+    let src = r"unit mm
+use std
+use std.solids (union)
+use std.rounds (round)
+
+in std.front {
+  sec := step(v: 30mm) (n0 := line) -> step(u: 120mm) (side := line) ->
+    step(v: 0mm) (n1 := line) -> step(u: 0mm) (ax := line) -> close
+  web := step(u: 40mm, v: 10mm) (r4 := line) -> step(v: 55mm) (r0 := line) ->
+    step(u: 110mm, v: 10mm) (top := line) -> close
+}
+in std.top {
+  half := step(u: 60mm, v: -50mm) (d0 := line) -> step(v: 50mm) (barrel := line) ->
+    step(u: 0mm) (d1 := line) -> step(v: -50mm) (ay := line) -> close
+}
+drum := solid(std.solids.Revolution(face(half), about: std.y))
+nose := solid(std.solids.Revolution(face(sec), about: std.x))
+drum.d0 round(r: 25mm) drum.barrel
+drum.d1 round(r: 25mm) drum.barrel
+rib := solid(std.solids.Prism(face(web), from: -4mm, to: 4mm))
+body := solid(drum)
+nose union body
+body.nose round(r: 6mm) body.drum
+rib union body
+";
+    let round = "body.nose round(r: 6mm) body.drum\n";
+    for rim in ["25mm", "22mm", "15mm"] {
+        let src = src.replace("25mm", rim);
+        let e = solved(&src);
+        let whole = exported(&e, "body");
+        whole.check(1e-6).unwrap();
+        let sharp = exported(&solved(&src.replace(round, "")), "body");
+        let staged = exported(&solved(&src.replace("rib union body", "part := solid(body)\nrib union part")), "part");
+        let (got, want) = (props::volume(&whole), props::volume(&staged));
+        assert!(got - props::volume(&sharp) > 100.0, "{rim}: nothing is filled");
+        assert!((got - want).abs() < 1e-8 * want, "{rim}: {got}, in two stages {want}");
+        assert_eq!((whole.connected_shells().len(), whole.faces().len()), (1, sharp.faces().len() + 1), "{rim}");
+    }
+}
+
 /// A plate 60 square and 20 thick, its edge at `x = 30` rounded to 5, of one block or of two flush
 /// along `y = part`; a boss of 8 at `(x, 0)` on it (`union`), or its hole (`cut`), and `rest`.
 fn plate_in_pieces(part: Option<f64>, x: f64, word: &str, rest: &str) -> String {

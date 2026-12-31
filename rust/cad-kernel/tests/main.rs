@@ -51,6 +51,7 @@ mod contract;
 mod coons;
 mod countersunk_thread;
 mod crossed_cylinders;
+mod crossed_foot;
 mod ctc_booleans;
 mod cubic;
 mod cylinders_touching;
