@@ -569,3 +569,108 @@ fn a_round_over_a_name_for_nothing_is_said_once_where_it_is_written() {
         assert_eq!(d, [(at.to_string(), says.to_string())], "{body}");
     }
 }
+
+/// **A path past a set of faces names nothing, and is said to** (#1890): once for each written,
+/// where it is written, whatever reads it, and never at a line of `std.rounds`.  A block over one
+/// made no copies and said nothing, so a round over one was never made.
+#[test]
+fn a_path_past_a_set_of_faces_is_refused_where_it_is_written() {
+    let formals = "use std.rounds (sharp, shell)\n\
+        component Lens(a: face, b: face) := { p | p in a.smooth; p in b.smooth }\n\
+        component W(f: face, g: face) { f round(r: 1mm) g }\n\
+        component G(o: group) { repeat e in o.f { e round(r: 1mm) o.g } }\n\
+        component H(o: group) { G(o: o) }\n\
+        component S(s: face, b: solid) { s.r round(r: 1mm) b.block.b }\n\
+        component U(f: face) { q := point }\n\
+        skin := { a | a in part.block.faces }\n";
+    let says = |past: &str| {
+        let (set, name) = past.split_once('.').unwrap();
+        (past.to_string(), format!("E101 `{set}` is a set of faces, and has no `{name}`: a face in \
+            it is put a name to by `repeat a in {set}`, or by a set of its own"))
+    };
+    for (body, past) in [
+        // the issue's six
+        ("skin.r round(r: 5mm) skin.b", &["skin.r", "skin.b"][..]),
+        ("skin.r round(r: 5mm) part.block.b", &["skin.r"]),
+        ("skin.nosuch round(r: 5mm) skin.b", &["skin.nosuch", "skin.b"]),
+        ("round(r: 1mm) skin.nosuch", &["skin.nosuch"]),
+        ("repeat e in skin.r { e round(r: 5mm) part.block.b }", &["skin.r"]),
+        ("claim skin.r parallel std.front", &["skin.r"]),
+        // the other words, on either side
+        ("part.block.r round(r: 5mm) skin.b", &["skin.b"]),
+        ("skin.r chamfer(d: 1mm) skin.b", &["skin.r", "skin.b"]),
+        ("chamfer(d: 1mm) skin.r", &["skin.r"]),
+        ("skin sharp skin.r", &["skin.r"]),
+        ("skin.r sharp skin", &["skin.r"]),
+        ("skin.r shell(t: 1mm) part", &["skin.r"]),
+        ("part.block.r shell(t: 1mm) skin.b", &["skin.b"]),
+        ("bore cut skin.r", &["skin.r"]),
+        // a list with one in it, a formal given one, itself or in a group, and one read off a
+        // formal given the set
+        ("repeat e in [skin.r, part.block.r] { e round(r: 1mm) part.block.b }", &["skin.r"]),
+        ("fs := [part.block.r, skin.r]\nrepeat e in fs { e round(r: 1mm) part.block.b }",
+         &["skin.r"]),
+        ("W(skin.r, part.block.b)", &["skin.r"]),
+        ("W(part.block.b, skin.r)", &["skin.r"]),
+        ("U(skin.r)", &["skin.r"]),
+        ("lens := Lens(skin.r, part.block.b)", &["skin.r"]),
+        ("lens := solid(Lens(skin.r, part.block.b))", &["skin.r"]),
+        ("G(o: { f: skin.r, g: part.block.b })", &["skin.r"]),
+        ("H(o: { f: part.block.b, g: skin.r })", &["skin.r"]),
+        ("held := { f: skin.r, g: part.block.b }\nG(o: held)", &["skin.r"]),
+        // in a block's copies, and in walks in step
+        ("repeat 2 { repeat e in skin.r { e round(r: 1mm) part.block.b } }", &["skin.r"]),
+        ("repeat 2 { skin.r round(r: 1mm) part.block.b }", &["skin.r"]),
+        ("repeat e in part.block.r { e round(r: 1mm) skin.b }", &["skin.b"]),
+        ("cycle e in skin.r { q := point }", &["skin.r"]),
+        ("repeat (e, g) in (skin.r, loop) { q := point }", &["skin.r"]),
+        // and each statement's own
+        ("skin.r round(r: 1mm) part.block.b\nskin.r chamfer(d: 1mm) part.block.f",
+         &["skin.r", "skin.r"]),
+    ] {
+        let d = said_of(&format!("{formals}{body}\n"));
+        assert_eq!(d, past.iter().map(|p| says(p)).collect::<Vec<_>>(), "{body}");
+    }
+    // off a formal given the set, in the words its body wrote, once for its two instances
+    let d = said_of(&format!("{formals}S(skin, part)\nS(skin, part)\n"));
+    assert_eq!(d, [("s.r".to_string(), says("skin.r").1)]);
+    // a set of faces of one, and a condition or a claim that asks of one: at the set, or the claim
+    for (body, at) in [
+        ("t := { a | a in skin.r.faces }", "skin.r"),
+        ("t := { a | a in skin.faces; a in skin.r }", "{ a | a in skin.faces; a in skin.r }"),
+        ("t := { a | a in skin.faces; every b in skin.r.faces: area(b) <= area(a) }",
+         "{ a | a in skin.faces; every b in skin.r.faces: area(b) <= area(a) }"),
+        ("claim every b in skin.r.faces: area(b) <= 1mm^2",
+         "claim every b in skin.r.faces: area(b) <= 1mm^2"),
+    ] {
+        let d = said_of(&format!("{formals}{body}\n"));
+        assert_eq!(d, [(at.to_string(), says("skin.r").1)], "{body}");
+    }
+    // a member of the set's faces is no path to a face, and there are none by it to run over
+    for (body, at) in [
+        ("repeat e in skin.smooth { q := point }", "skin.smooth"),
+        ("skin.smooth round(r: 1mm) part.block.b", "skin.smooth round(r: 1mm) part.block.b"),
+    ] {
+        let d = said_of(&format!("{formals}{body}\n"));
+        assert_eq!(d, [(at.to_string(), "E101 `skin.smooth` names no faces: they are those of \
+            `skin`".to_string())], "{body}");
+    }
+}
+
+/// A set of faces is read as it was (#1890): `skin.faces` is the set, and one that holds no face
+/// makes no copies, with nothing said but that it is empty (W116, at the set).
+#[test]
+fn a_set_of_faces_read_whole_makes_its_copies() {
+    let skin = "skin := { a | a in part.block.faces }\n";
+    for body in ["skin round(r: 1mm) part.block.b", "skin.faces round(r: 1mm) part.block.b",
+                 "repeat e in skin { q := point }"] {
+        assert_eq!(said_of(&format!("{skin}{body}\n")), [], "{body}");
+    }
+    let none = "none := { a | a in skin.faces; a parallel std.z; a perpendicular std.z }\n";
+    for body in ["", "none round(r: 1mm) skin", "repeat e in none { q := point }",
+                 "repeat e in none.faces { q := point }"] {
+        let d = said_of(&format!("{skin}{none}{body}\n"));
+        assert_eq!(d.len(), 1, "{body}: {d:?}");
+        assert!(d[0].1.starts_with("W116 `none` holds none of the faces of `skin`"), "{d:?}");
+    }
+}
