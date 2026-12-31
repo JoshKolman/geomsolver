@@ -569,3 +569,187 @@ fn a_round_over_a_name_for_nothing_is_said_once_where_it_is_written() {
         assert_eq!(d, [(at.to_string(), says.to_string())], "{body}");
     }
 }
+
+/// **A second name for a chain** (#1892) is refused as one for a face is: open or closed, handed
+/// to a component or made in one, once, whatever then reads the name.
+#[test]
+fn a_value_naming_a_chain_says_what_it_names() {
+    let open = "in std.top { open := step(u: 9mm) (s := line) -> step(v: 9mm) (t := line) }\n";
+    let within = "component I() {\nin std.top { lp := step(u: 9mm) (g := line) -> step(v: 9mm) \
+                  (h := line) }\n}\nj := I()\n";
+    for (body, path, name) in [
+        ("side := loop\n".to_string(), "loop", "side"),
+        ("in std.top {\nside := loop\n}\n".to_string(), "loop", "side"),
+        ("side := loop\nrepeat e in side { length(40mm) e }\n".to_string(), "loop", "side"),
+        ("side := loop\nx := solid(std.solids.Prism(face(side), from: 0mm, to: 5mm))\n".to_string(),
+         "loop", "side"),
+        (format!("{open}side := open\n"), "open", "side"),
+        (format!("{within}side := j.lp\n"), "j.lp", "side"),
+        (format!("{open}component C(p: path) {{\nq := p\nrepeat e in q {{ m := point }}\n}}\n\
+                  c := C(open)\nd := C(loop)\n"), "p", "q"),
+    ] {
+        assert_eq!(said_of(&body), [(path.to_string(), format!("E103 `{path}` is a chain, and \
+            `{name} := …` gives it no second name: write `{path}` where it is read, or hand it to \
+            a component as an argument"))], "{body}");
+    }
+}
+
+/// **A set of the points of a face, run over as faces** (#1892), is refused where it is defined,
+/// with what to write there: whichever word reads it, on whichever side, and through a component.
+#[test]
+fn a_set_of_points_run_over_as_faces_is_said_where_it_is_defined() {
+    let says = |of: &str, more: &str| format!("E103 `side` is a set of points, those in `{of}`, and \
+        it is run over as a set of faces, which is of `.faces`: write `side := {{ a | a in \
+        {of}.faces{more} }}`");
+    for read in ["side round(r: 5mm) part.block.b", "part.block.b round(r: 5mm) side",
+                 "round(r: 5mm) side", "side chamfer(d: 5mm) part.block.b",
+                 "side round(r: 5mm) side", "side.r round(r: 5mm) part.block.b",
+                 "side round(r: 5mm) part.block.b\nside round(r: 5mm) part.block.f",
+                 "repeat s in side { s round(r: 5mm) part.block.b }",
+                 "repeat s in [side] { s round(r: 5mm) part.block.b }",
+                 "top := { b | b in side.faces }",
+                 "component R(a: face, b: face) { a round(r: 5mm) b }\nR(side, part.block.b)"] {
+        let d = said_of(&format!("side := {{ a | a in part.block.r }}\n{read}\n"));
+        assert_eq!(d, [("{ a | a in part.block.r }".to_string(), says("part.block.r", ""))], "{read}");
+    }
+    for (set, of, more) in [("{ a | a in part }", "part", ""),
+                            ("{ a | a in part.pin }", "part.pin", ""),
+                            ("{ a | a in part.block.r; a in part.block.b }", "part.block.r", "; …")] {
+        let d = said_of(&format!("side := {set}\nside round(r: 5mm) part.block.b\n"));
+        assert_eq!(d, [(set.to_string(), says(of, more))], "{set}");
+    }
+    // in a component, in the words its body wrote, once for its two instances
+    let d = said_of("component C(b: solid) {\nside := { a | a in b.block.r }\nside round(r: 1mm) \
+                     b.block.b\n}\np := C(part)\nq := C(part)\n");
+    assert_eq!(d, [("{ a | a in b.block.r }".to_string(), says("b.block.r", ""))]);
+}
+
+/// The same set read as the points it is stands as it did (#1892): defined and read by nothing, and
+/// measured from.
+#[test]
+fn a_set_of_the_points_of_a_face_is_still_one() {
+    for read in ["", "w := solid({ p | p in block; distance(p, side) >= 1mm })\n"] {
+        let d = said_of(&format!("side := {{ a | a in part.block.r }}\n{read}"));
+        assert!(d.is_empty(), "{read}: {d:?}");
+    }
+}
+
+/// **What a word runs over and has no faces is said at its use** (#1892), never at a line of the
+/// library: a set of points of no face, or what is no set.
+#[test]
+fn what_a_word_cannot_run_over_is_said_at_its_use() {
+    let set = "is a set of points, and the word it is given to runs over faces or edges";
+    for (define, given, what) in [
+        ("ball := { a | a distance(<= 5mm) std.origin }\n", "ball", set),
+        ("off := { a | a not in part.block.r }\n", "off", set),
+        ("component S(f: face) := { p | p in f }\ns := S(part.block.r)\n", "s", set),
+        ("", "std.origin", "has no faces nor edges, and the word it is given to runs over them"),
+    ] {
+        for read in [format!("{given} round(r: 5mm) part.block.b"),
+                     format!("part.block.b round(r: 5mm) {given}"),
+                     format!("round(r: 5mm) {given}")] {
+            assert_eq!(said_of(&format!("{define}{read}\n")), [(given.to_string(), format!(
+                "E103 `{given}` {what}: name a solid or a path past one (`part.plate.near`), a set of \
+                 faces (`{{ a | a in part.faces; … }}`), or a chain"))], "{read}");
+        }
+    }
+}
+
+/// **A body read by a path past another** (#1892) is refused naming what the path is and what to
+/// write: the body's own name as the statement reads it, or the one the path is past.
+#[test]
+fn a_body_reached_through_another_says_what_to_write() {
+    let reached = "is a body reached through another";
+    let either = |own: &str, whole: &str| format!(": write `{own}`, or `{whole}`, the body it is \
+        reached through");
+    let of = ": write `part`, the body it is of";
+    let c = "component C(b: solid, t: solid) {\n";
+    for (body, at, path, what, word, write) in [
+        ("bore cut part.block", "", "part.block", reached, "cut", either("block", "part")),
+        ("part.block cut bore", "", "part.block", reached, "cut", either("block", "part")),
+        ("part.block or { p | p in bore }", "", "part.block", reached, "union", either("block", "part")),
+        ("part.block and { p | p in bore }", "", "part.block", reached, "common",
+         either("block", "part")),
+        ("bore cut part.pin[1]", "", "part.pin[1]", reached, "cut", either("pin[1]", "part")),
+        ("w := solid(part.block)", "part.block", "part.block", reached, "solid(…)",
+         either("block", "part")),
+        // each copy's by the name its block reads, and said once
+        ("repeat 2 as k {\nbore cut part.pin[k]\n}", "bore cut part.pin[k]", "part.pin[k]", reached,
+         "cut", either("pin[k]", "part")),
+        ("repeat 2 as k {\nx := solid(block)\ny := solid(x)\nbore cut y.x\n}", "bore cut y.x",
+         "y.x", reached, "cut", either("x", "y")),
+        // in a component, which reads what it is given and what it makes, once for its instances
+        (&format!("{c}t cut b.block\n}}\np := C(part, bore)\nq := C(part, bore)"), "t cut b.block",
+         "b.block", reached, "cut", ": hand the component that body itself as an argument, or write \
+         `b`, the body it is reached through".to_string()),
+        (&format!("{c}t cut b\n}}\np := C(part.block, bore)"), "t cut b", "b", reached, "cut",
+         ": hand the component that body itself as an argument".to_string()),
+        (&format!("{c}core := solid(b)\nout := solid(core)\nt cut out.core\n}}\np := C(block, bore)"),
+         "t cut out.core", "out.core", reached, "cut", either("core", "out")),
+        ("component W(t: solid) {\ncore := solid(t)\nout := solid(core)\n}\nw := W(block)\n\
+          bore cut w.out.core", "bore cut w.out.core", "w.out.core", reached, "cut",
+         either("w.core", "w.out")),
+        // a private one has no name outside, and neither would be a body cut from itself
+        ("component W(t: solid) {\nprivate core := solid(t)\nout := solid(core)\n}\nw := W(block)\n\
+          bore cut w.out.core", "bore cut w.out.core", "w.out.core", reached, "cut",
+         ": write `w.out`, the body it is reached through".to_string()),
+        ("block cut part.block", "", "part.block", reached, "cut", String::new()),
+        // and what is no body
+        ("bore cut part.block.r", "", "part.block.r", "is a face", "cut", of.to_string()),
+        ("bore cut part.pin", "", "part.pin", "is a group of faces", "cut", of.to_string()),
+        ("w := solid(part.block.r)", "part.block.r", "part.block.r", "is a face", "solid(…)",
+         of.to_string()),
+        ("bore cut part.nosuch", "", "part.nosuch", "names neither a face nor a body", "cut",
+         ": write `part`".to_string()),
+    ] {
+        let (at, code) = (if at.is_empty() { body } else { at },
+                          if word == "solid(…)" { "E101" } else { "E080" });
+        assert_eq!(said_of(&format!("{body}\n")), [(at.to_string(), format!(
+            "{code} `{path}` {what}, and `{word}` reads a body by its own name{write}"))], "{body}");
+    }
+    // the solid a face is of is a body by its path, as it was
+    assert_eq!(said_of("bore cut part.block.body\n"), []);
+}
+
+/// What the three above have the refusals advise (#1892): each is taken, and makes what it says.
+#[test]
+fn what_a_name_for_a_chain_a_set_or_a_body_is_told_to_write_is_taken() {
+    let volumes = |body: &str| {
+        let e = crate::common::lenient::solved(&format!("{PLATE}{body}"));
+        assert!(e.diags.is_empty(), "{body}: {:?}", e.diags);
+        ["block", "part"].map(|n| crate::common::gestures::volume(&e, n))
+    };
+    let same = |body: &str, want: [f64; 2]| {
+        let got = volumes(body);
+        // (a mesh's, whose sag is the whole drawing's; each cut told apart is of three times this)
+        assert!(got.iter().zip(&want).all(|(a, b)| (a - b).abs() < 1e-3 * b), "{body}: {got:?}, {want:?}");
+    };
+    let plain = volumes("");
+    // a chain where it is read, and handed to a component
+    same("repeat e in loop {\nm := point in std.top\nm midpoint e\n}\n", plain);
+    same("component C(p: path) {\nrepeat e in p {\nm := point\nm midpoint e\n}\n}\nC(loop)\n", plain);
+    // a set of faces, on either side of each word and in a component
+    let round = volumes("part.block.r round(r: 5mm) part.block.b\n");
+    let flat = volumes("part.block.r chamfer(d: 5mm) part.block.b\n");
+    assert!(round[1] < plain[1] - 1.0 && flat[1] < round[1] - 1.0, "{plain:?}, {round:?}, {flat:?}");
+    let side = "side := { a | a in part.block.r.faces }\n";
+    same(&format!("{side}side round(r: 5mm) part.block.b\n"), round);
+    same(&format!("{side}part.block.b round(r: 5mm) side\n"), round);
+    same(&format!("{side}repeat s in side {{ s round(r: 5mm) part.block.b }}\n"), round);
+    same(&format!("{side}side chamfer(d: 5mm) part.block.b\n"), flat);
+    same("component C(b: solid) {\nside := { a | a in b.block.r.faces }\nside round(r: 5mm) \
+          b.block.b\n}\nC(part)\n", round);
+    // a body by its own name, and the one it is reached through: which of the two is cut tells
+    // (the pins cut from `part` already stand where the bore does)
+    let own = [plain[1], plain[1]];
+    assert!(own[0] < plain[0] * 0.995, "{plain:?}");
+    same("bore cut block\n", own);
+    same("bore cut part\n", plain);
+    same("component C(b: solid, t: solid) { t cut b }\nC(block, bore)\n", own);
+    same("component C(b: solid, t: solid) { t cut b }\nC(part, bore)\n", plain);
+    same("component W(t: solid) {\ncore := solid(t)\nout := solid(core)\n}\nw := W(block)\n\
+          bore cut w.core\nbore cut w.out\n", plain);
+    same("repeat 2 as k {\nbore cut pin[k]\nx := solid(block)\ny := solid(x)\nbore cut x\n}\n",
+         plain);
+    same("w := solid(block)\nv := solid(part)\n", plain);
+}

@@ -1795,7 +1795,9 @@ impl<'a> Walk<'a> {
                 continue;
             }
             match self.look(&alias).find(r, &sc) {
-                Some(_) => self.err(
+                Some((abs, _)) => if let Some((at, m)) = self.no_faces(r, &sc, &abs, &alias) {
+                    self.once(Code::E103, at, m);
+                } else { self.err(
                     Code::E103,
                     r.span,
                     format!(
@@ -1806,7 +1808,7 @@ impl<'a> Walk<'a> {
                         if b.kind.wraps() { "cycle" } else { "repeat" },
                         over.var.text
                     ),
-                ),
+                ) },
                 None => {
                     let why = self.look(&alias).missing(r, &sc);
                     self.checks.missing.push((r.clone(), sc, why));
@@ -2345,8 +2347,9 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// What `r` names where it is drawn, as a sentence says it: a set, an entity by its kind, or a
-    /// point or an axis of one (`l.p1`, `f.u`) — `None` where it names nothing, or a number.
+    /// What `r` names where it is drawn, as a sentence says it: a set, a chain (#1892), an entity by
+    /// its kind, or a point or an axis of one (`l.p1`, `f.u`) — `None` where it names nothing, or a
+    /// number.
     fn what_is(&self, alias: &BTreeMap<String, String>, r: &Ref, sc: &Scope) -> Option<String> {
         let (abs, rest) = self.look(alias).find(r, sc)?;
         if rest.is_empty() && self.is_face_set(&abs) {
@@ -2354,6 +2357,10 @@ impl<'a> Walk<'a> {
         }
         if rest.is_empty() && self.sets.made.contains_key(&abs) {
             return Some("a set".into());
+        }
+        let chain = |st: &StmtKind| matches!(st, StmtKind::Chain(c) if c.name.key().text == abs);
+        if rest.is_empty() && self.out.iter().any(|(st, ..)| chain(&st.kind)) {
+            return Some("a chain".into());
         }
         self.part_kind(&abs, &rest).map(|k| k.a())
     }

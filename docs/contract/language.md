@@ -549,6 +549,14 @@ of points stating `parallel` or `perpendicular` of its own point is E040 at the 
 (`program::lying_points`, `SetLit::lies`): a set's body is otherwise read only where the set is
 used.  What a statement selects (W120) reads no pair of it.  Gate: `tests/faces_every.rs`.
 
+**A set of points run over as faces is said where it is defined** (#1892, `Walk::no_faces`): `side
+:= { a | a in part.block.r }` holds the points of a face, and is right where a point is put in it or
+a distance measured from it, so its definition alone is never refused.  Where a block or a word runs
+over it, or a set of faces is of it, it is E103 at the definition, once however many read it, saying
+to write `.faces`.  **Anything else a word is given that has no faces nor edges** — a set of points of
+no face, a point — is said at its use, what the use wrote (`apply::given_a_word`), never at the word's
+own line.  Gate: `tests/names.rs`.
+
 **What a face measures ([0.318], #993).** `radius(a)` and `area(a)` in a set of faces' condition,
 compared as numbers are.  `area` is read only there (`expr::OF_FACES`, `parse_face_condition_in`):
 elsewhere the name is `std.measures`' word or a function's.  A comparison that measures faces is one
