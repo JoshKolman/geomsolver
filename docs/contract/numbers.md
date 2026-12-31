@@ -223,7 +223,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   by (`EveryRead::each`, `MeasuredRead::decide`).  **It chooses nothing**: no E080 of it, no W116, no
   W120.  Refuted, it names the first face, counts the rest, and says each measurement the condition
   makes of that face, one it has none of included; over no face it holds, said
-  (`report::face_claim_text`, `face_claims_json`, `faceClaims`).  Gate: `tests/faces_claimed.rs`.
+  (`report::face_claim_text`, `face_claims_json`, `faceClaims`).  Under `--no-check` one that would
+  build a solid is left and said (architecture.md).  Gate: `tests/faces_claimed.rs`.
 - **A block's count may measure the solved drawing** (#1056, [0.289]).  `repeat ceil(length(rafter)
   / 7in) as i`, and a `cycle`'s or a `ring`'s count, is no number where the walk stands: the walk
   records the block (`flatten::Counted`: its arithmetic, the numbers it reads and the scopes its
@@ -321,7 +322,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   a dimension, a claim, a `when`, a call's argument, a seed, a parameter's interval, another
   value — is refused in words marked `values::UNWORKED`, which `Walk::diagnostic` does not say; a
   statement naming it where an entity stands is quiet too (`Checks::unworked`, #318).  The
-  innermost frame that defines a name answers for it, so a value worked out hides a failure
+  innermost frame that binds a name answers for it and for its members (#1865, language.md, **The
+  numbers in force are frames**), so a value worked out hides a failure
   further out and a failure a value.  **A number formal whose argument is no number is one**
   (#1854): said at the argument, it is no unknown of the drawing (`Walk::refuse_number`), the
   body is walked with it failed, for what else is wrong there, and a document with one is walked

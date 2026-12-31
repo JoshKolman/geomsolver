@@ -48,6 +48,7 @@ mod reflected;
 mod image;
 mod carried;
 mod valued;
+mod handed;
 mod same;
 mod table;
 mod framed;
@@ -119,6 +120,8 @@ struct Ring {
 pub struct RingInfo {
     pub prefix: String,
     pub about: Ref,
+    /// The centre as the source writes it, where a frame's value carries what it is of (#1866).
+    pub carried: Option<String>,
     pub n: u32,
     pub span: Span,
 }
@@ -319,6 +322,27 @@ fn copy_members(vals: &Vals, from: &str, to: &str, sub: &mut BTreeMap<String, Af
     let start = format!("{from}.");
     for (k, v) in vals.under(&start) {
         sub.insert(format!("{to}.{}", &k[start.len()..]), v);
+    }
+}
+
+/// The names a body makes — what each of its statements binds, and each relation's label — and
+/// whether each is a number, a group or an instance, or is what is drawn by it.
+fn names_made(body: &[Stmt]) -> impl Iterator<Item = (&str, bool)> {
+    body.iter().filter_map(|st| match &st.kind {
+        StmtKind::Relation(r) => r.name.as_ref().map(|n| (n, false)),
+        kind => {
+            let read =
+                matches!(kind, StmtKind::Param(_) | StmtKind::Group(_) | StmtKind::Instance(_));
+            kind.bound_name().map(|n| (n, read))
+        }
+    }).map(|(n, read)| (n.text.as_str(), read)).filter(|(n, _)| !n.starts_with('#'))
+}
+
+/// The names `body` makes (`names_made`), each a name of the scope whose numbers are `vals`
+/// (#1865).
+fn bind_names(body: &[Stmt], vals: &mut Vals) {
+    for (name, read) in names_made(body) {
+        if read { vals.bind(name) } else { vals.draw(name) }
     }
 }
 
@@ -1612,6 +1636,7 @@ pub(crate) fn expand_component(prog: &Program, comp: &Component, units: Units,
     };
     let mut vals = Vals::over(constants);
     for f in &comp.formals {
+        vals.bind(&f.name.text);
         match f.ty {
             Ty::Ent(_) | Ty::Path | Ty::Group | Ty::Set => {
                 w.names.insert(f.name.text.clone());
@@ -1844,6 +1869,13 @@ impl<'a> Walk<'a> {
             let mut vals = Vals::of(self.module_params(comp.module.unwrap()));
             let path = self.standard.frames.get(&frame).map(|f| f.path.clone()).unwrap_or_default();
             self.body(&comp.body, &scope, &mut vals, &path, 1);
+            // the world a frame with a value carries is said by its planes, `std.front in f`
+            if let Some(top) = self.carried_planes.get(&frame).cloned() {
+                for d in self.standard.own.keys() {
+                    let said = top.replacen("std.top", &format!("std.{d}"), 1);
+                    self.carried_planes.insert(format!("{}{d}", keys::frame_datums(&frame)), said);
+                }
+            }
         }
     }
 

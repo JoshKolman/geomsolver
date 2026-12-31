@@ -475,6 +475,19 @@ Currently: **Stage 5 done, and Stage 7a/7b — solids**, in **one** implementati
   stated on a face, on a line of its own, is judged only by an output that would carry it
   (solids.md).  That nothing was built at all is the note's to say (#762, #1056; a `--png` says
   each it draws unbuilt, below) (`no_diagnose_says_what_it_leaves_unjudged`).
+  **A claim over a set of faces is judged under `--no-check` where that builds nothing** (#1867).
+  Whatever its condition asks, judging one reads the boundary of each solid it is of; but the
+  elaboration reads that boundary to name the faces, at the pose the drawing solves to, and what it
+  read is remembered.  So `program::faces_read` asks what is remembered, building nothing, before
+  the run builds anything: read already, or over no face, the claim is judged; otherwise (a
+  document taken compiled, a pose the solve moved since) it is left, and said as those about solids
+  are (`report::face_claims_unjudged_text`; `faceClaimsUnjudged`, `solidClaimsUnjudged` counting
+  what it did) (`a_claim_over_faces_is_judged_or_said_left_under_every_flag`).
+  **No flag drops a claim in silence**: the claims over the geometry are the diagnosis's to judge,
+  so `--no-diagnose` counts them, a statement once however many rows it is
+  (`report::geometry_claims`, `geometryClaimsUnjudged`), and what needs no diagnosis — a claim
+  over measurements, an equation of integrals, a scenario — is in its `--json` as in its text
+  (`no_diagnose_drops_no_other_claim_in_silence`).
   **`--components` classifies each component against the boundary contract** (#452,
   `boundary::classify`, worded by `boundary::text`/`json`): read through its first instance at the
   solved pose (`SourceMap::instances`, each with its path and definition; `holds`/`chosen`, whose

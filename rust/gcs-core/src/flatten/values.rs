@@ -62,7 +62,8 @@ fn out_of_reach(name: &str, vals: &Vals, scope: &Scope) -> Option<(Code, String)
     if vals.failed(name) {
         return Some((Code::E101, unworked(name)));
     }
-    if scope.forbidden.contains(name) {
+    // (nor is it one outside by a name something here has, #1865)
+    if !vals.hides(name) && scope.forbidden.contains(name) {
         // a constant of the file is read (#461 PC1): what is out of reach is an unknown, or a
         // number of the caller's alone
         if scope.forbidden.unknown(name) {
@@ -1710,7 +1711,7 @@ impl<'a> Walk<'a> {
             return None;
         }
         let root = head(text);
-        if self.in_reach(root, scope) {
+        if scope.vals.hides(&format!("{root}.")) || self.in_reach(root, scope) {
             return None;
         }
         let module = |k: usize| format!("{}.{text}", self.prog.modules[k].name);
@@ -1748,6 +1749,7 @@ impl<'a> Walk<'a> {
         &self,
         text: &str,
         here: &BTreeSet<String>,
+        vals: &Vals,
         scope: &Scope,
     ) -> Option<(String, bool)> {
         let prefix = scope.prefix();
@@ -1756,6 +1758,14 @@ impl<'a> Walk<'a> {
         }
         if scope.groups.contains(text) {
             return Some((format!("{prefix}{text}"), false));
+        }
+        // a number by the name, or a name the body itself makes, hides a group further out (#1865)
+        if vals.contains_key(text) {
+            return None;
+        }
+        if vals.binds_here(&format!("{text}.")) {
+            return Some(format!("{prefix}{text}")).filter(|k| self.group_known(k))
+                .map(|k| (k, false));
         }
         let scoped = scope.prefixes.iter().map(|p| format!("{p}{text}"));
         let open = (!scope.closed).then(|| {
@@ -1810,7 +1820,7 @@ impl<'a> Walk<'a> {
             let found: Vec<(&str, (String, bool))> = body.iter().filter_map(|st| match &st.kind {
                 StmtKind::Param(pd) if pd.input.is_none() && is_reference(&pd.text)
                     && !aliased.contains_key(pd.name.text.as_str()) => {
-                    let group = self.group_named(pd.text.trim(), &groups, scope)?;
+                    let group = self.group_named(pd.text.trim(), &groups, vals, scope)?;
                     Some((pd.name.text.as_str(), group))
                 }
                 _ => None,
@@ -1841,7 +1851,7 @@ impl<'a> Walk<'a> {
                         crate::syntax::InstVal::Ref(r) => {
                             let text = ref_text(r);
                             let abs = format!("{prefix}{name}");
-                            let (r, file) = match self.group_named(&text, &groups, scope) {
+                            let (r, file) = match self.group_named(&text, &groups, vals, scope) {
                                 Some(group) => self.alias_group(abs, r.clone(), group),
                                 None => (r.clone(), false),
                             };
