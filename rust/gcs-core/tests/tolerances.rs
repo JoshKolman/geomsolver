@@ -545,7 +545,8 @@ fn a_direction_is_read_turned_round() {
     let src = |claims: &str| fit("25mm +/- (0mm, 0.021mm)", "25mm +/- (0.022mm, 0.035mm)", claims);
     let plain = "claim distance(hole, pin, along: std.front.u) <= 0.03mm\n";
     let want = &judged(&src(plain))[0];
-    let turned = src("aft := -std.front.u\ns := line(foot, hole) in std.front\nback := -s\n\
+    let turned = src("aft := -std.front.u\nin std.front {\ns0 := fix((0mm, 0mm)) point\ns1 := fix((3mm, 0mm)) point\n\
+        s := line(s0, s1)\n}\nback := -s\n\
         claim distance(pin, hole, along: -std.front.u) <= 0.03mm\n\
         claim distance(pin, hole, along: -(std.front.u)) <= 0.03mm\n\
         claim distance(hole, pin, along: -(-std.front.u)) <= 0.03mm\n\
