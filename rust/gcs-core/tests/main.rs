@@ -165,6 +165,7 @@ mod flush_ends;
 mod flush_rims;
 mod followed_frames;
 mod followed_held;
+mod foot_fillets;
 mod formate;
 mod found_distance;
 mod fractions;
