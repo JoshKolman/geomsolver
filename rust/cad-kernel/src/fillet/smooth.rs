@@ -502,10 +502,10 @@ pub(super) fn on_body<'b>(b: &'b Brep,m: &dyn Fn() -> Result<Meeting<'b>,KernelE
             distance(s.point(s.inverse(p)),p) <= bar && whole.face_place(i,p) == super::super::query::Place::In })
             && located.solid_place(p) == super::super::query::Place::Out
     };
-    // (of a run that ends, a contact off the body matters where the piece does something: a round takes
-    // nothing off in the open — past a body's own end, over a notch — nor does a fill add inside the solid)
-    let idle = |p: V| !x.trims.is_empty() && located.solid_place(p) == if x.concave { super::super::query::Place::In }
-        else { super::super::query::Place::Out };
+    // (a round that ends takes nothing off in the open, past a body's own end or over a notch, and its
+    // contact there matters nothing; a fill's off the body is always wrong, in the open or in the solid,
+    // where the ball would stand in the body)
+    let idle = |p: V| !x.trims.is_empty() && !x.concave && located.solid_place(p) == super::super::query::Place::Out;
     if let Some(&p) = doubtful.iter().find(|&&p| !touches(p) && !idle(p) && !over_hole(p)) {
         return Err(KernelError::failed(format!("the ball of {}, of radius {}, is larger than the faces round it can hold: \
             it touches none of them at {p:.4?}, where they end short of it",m.names,x.r)).at(Witness::Point(p)))

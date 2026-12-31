@@ -629,8 +629,8 @@ the ball's coming back.
 **Each contact of a rolled run, but what its ends' cuts take off, lies on a face of the body, or the
 run is refused** (#1906, `smooth::on_body`), whichever construction made it: read at 257 points of
 each contact, on the faces it rolls between first and on the others only where none of those holds it.
-A run that ends is let off where its piece does nothing: a round's contact in the open (past the body's
-own end, over a hole or a notch) and a fill's inside the solid. A run rolled in a wedge between two seams
+A convex round that ends is let off where its contact is in the open, taking nothing off there (past the
+body's own end, over a hole or a notch). A fill never is: buried, its ball would stand in the body. A run rolled in a wedge between two seams
 is not asked, since it rolls on past them for the piece beyond to take. **Nor is a piece its cuts leave
 nothing of, or only a wedge, a round**: where no section lies whole within what cuts the run off
 (`Trim::about_end`), the faces it rolls between end lower than the ball touches them, and they are what it

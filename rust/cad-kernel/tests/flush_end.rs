@@ -117,7 +117,7 @@ fn feet(b: &Brep) -> Vec<(String,V)> {
 /// run its top's rounds cut to nothing or to a wedge of it, is never a piece of nothing, nor of that wedge.
 #[test]
 fn a_foot_round_a_low_rib_is_right_or_refused() {
-    for (end,rim,r) in [([100.,40.05],2.,2.),([100.,40.2],2.,2.),([100.,40.25],2.,2.),([100.,40.5],2.,2.),
+    for (end,rim,r) in [([100.,40.],3.5,2.),([100.,40.05],2.,2.),([100.,40.2],2.,2.),([100.,40.25],2.,2.),([100.,40.5],2.,2.),
         ([100.,40.3],3.5,2.),([100.,40.45],3.5,2.),([90.,40.1],1.,1.5),([70.,40.3],2.,2.),([130.,40.15],3.,1.)] {
         let b = body(end,rim);
         for (on,at) in feet(&b) {
