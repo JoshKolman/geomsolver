@@ -817,6 +817,20 @@ placement carries inside the blank; CLI test readers zero the offset.
   whether both solids hold it (`Csg::inside_indexed` over each primitive's `RayIndex`) — the
   same answers as every piece and every facet read, in their logarithm: a refuted sweep of two
   gears read every facet of both at every point of every pose, minutes a pose.
+  **What two solids share is read where their boundaries meet** (#1887, `csg::common_boundary`,
+  `csg/common.rs`): a facet no facet of the other solid reaches is wholly in it or wholly out, for
+  the other's boundary would have to cross it to be otherwise, so a facet is cut by the facets that
+  reach it and by no others, in a tree of those alone (`cut`), and a point of each part left uncut
+  says for all of it, as one does for a run of facets nothing reaches, joined corner to corner.
+  **That point is asked of the other's whole boundary**, never of the facets
+  near by, so nothing is left out for standing far from a contact: a lump of one inside the other,
+  and a tooth sunk at the far end of a face it lies along, are found by the same reading.  Read of
+  the boundary and not of the term, whose operands have faces the solid does not.  A face the two
+  have in common is given once, where they face one way.  Two in contact so cost what the two
+  standing just clear do, where a tree of either whole solid cut every facet by planes of faces
+  nowhere near it.  `touching.rs` is the gate: held to the whole term's own boundary, volume and
+  area, on solids square, turned at random, hollow and joined, to a count of the cubes bodies of
+  whole blocks share, and to a count of work.
   **A swept claim's names resolve as a lone claim's do** (`flatten/resolve.rs`'s `rewrite`): the
   motion it runs along and the solids its body judges are found through instances
   (`frame.body`) and, inside a component, under the instance's prefix; a free variable is left as
