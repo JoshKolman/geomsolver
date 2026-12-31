@@ -396,6 +396,7 @@ mod solid_sweep;
 mod solid_sweeps_examples;
 mod solids_as_sets;
 mod through_grown;
+mod through_inexact;
 mod through_rounds;
 mod space_paths;
 mod spatial;
