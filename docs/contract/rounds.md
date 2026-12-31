@@ -1680,7 +1680,15 @@ corner at an end of the run does (a band tapering to nothing between its edges, 
 out with it, its ends' arcs running out tangent into the disc) (`lowering::piece::held`, as
 `holds_ball` for a rolled one). A strip nowhere that wide, its edges with the faces the run ends
 on in a corner with the other face lower than the touch too, holds no ball: the round standing
-past it all along stands past those corners, beside the corners' own rounds in the air. Refused by
+past it all along stands past those corners, beside the corners' own rounds in the air. **A face
+standing at a vertex the run ends at, tangent there to neither side (nor in a cusp with it), is such a
+corner whether or not it bounds the run**
+(#1906, `rib_foot::a_foot_round_a_rib_half_proud_is_refused_by_its_end_rounded_or_not`): a rib's end
+0.5 proud of a barrel under a ball of 2, its top rounded or sharp. The rounds of a rounded top
+bound no run whose crease crosses their surfaces again farther on, so the end was read as having no
+corner and was built, a wall in the air 1.5 above the rib. A ball does leave something there, held by
+the end's top edge from side to side (a section of 0.21 where that wall's was 0.86); it is a run
+against a lip, which is not built, so both are refused. Refused by
 that face, the face it ends at, how far that edge stands off the other face and how far off the ball
 touches it, and what to do — the toe's foot rounded at 2 under a face `h` tall is "its ball, of
 radius 2mm, is larger than `blade.vane.close1` can hold: `blade.vane.close1` ends at its edge with

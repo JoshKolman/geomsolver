@@ -486,13 +486,15 @@ pub(super) fn roll(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> Resu
         }
         first
     };
-    // **rolled on past an end** from `t`, the way `dir` goes, until its whole section lies past the cut
+    // **rolled on past an end** from `t`, the way `dir` goes, until its whole section lies past the cut;
+    // refused where it comes back first (`Ball::comes_back`)
     let rolled_past = |j: usize,met: &Met,t: f64,dir: f64,faces: [usize;2]| -> Result<(f64,f64),KernelError> {
         let (oa,ob,_,curve,..) = met;
         let x = |t: f64| ball.contacts(oa,ob,faces,curve.point(t));
         let round = [sides.seams(faces[0]),sides.seams(faces[1])];
-        let (mut t,mut on) = (t,0.);
+        let (mut t,mut on,mut gone) = (t,0.,false);
         while on < ends[j].most && !ball.past(&trims[j],curve.point(t),x(t)) {
+            ball.comes_back(&trims[j],curve.point(t),&mut gone)?;
             let t1 = t+dir*step/norm(curve.tangent(t)).max(1e-300);
             if crossed(curve,[t,t1],faces,&x,[&round[0],&round[1]]).is_some() {
                 return Err(failed("its contact crosses a seam past an end a face cuts it off at"))

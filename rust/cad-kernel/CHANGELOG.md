@@ -32,6 +32,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A foot whose run ends on a face too low for its ball, a rib ending all but flush on a barrel with its
   top rounded, is refused by that face and how far it stands off the barrel, where the ball turns back
   over it. It was refused for "no one section joins the run to the piece going on" (#1886).
+- A foot whose run ends on a face too low for its ball is never built over that face and back, a piece no
+  union takes or one that adds what no ball reaches: it is refused by the face. A run whose contact the
+  body does not bear, or of which its ends leave nothing, is refused too; that was `Ok` with a wrong
+  piece, or one of no faces (#1906).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
 - A solid shelled inward (or shrunk) where bores cross: the bores' broken walls are swept as the bands
