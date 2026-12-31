@@ -1186,7 +1186,7 @@ impl<'a> Walk<'a> {
     }
 
     /// What a trace kept as text for a name (`Sym::texts`, through the scope's prefixes).
-    fn kept(&self, name: &str, scope: &Scope) -> Option<String> {
+    pub(super) fn kept(&self, name: &str, scope: &Scope) -> Option<String> {
         scope.prefixes.iter().find_map(|p| self.kept_texts().get(&format!("{p}{name}")).cloned())
     }
 
@@ -1740,7 +1740,7 @@ impl<'a> Walk<'a> {
     /// The scope a definition written in `scope` reads the name `r` in, once every name is known:
     /// at a module's top, the module alone, whatever the document calls so (#1902) — but for a
     /// path of a module it `use`s, which is a key as written.
-    fn written_in(&self, r: &Ref, scope: &Scope) -> Scope {
+    pub(super) fn written_in(&self, r: &Ref, scope: &Scope) -> Scope {
         let module = !scope.closed && scope.module.is_some()
             && !self.by_path(&ref_text(r), scope.module);
         Scope { closed: scope.closed || module, ..scope.clone() }
@@ -2106,15 +2106,24 @@ impl<'a> Walk<'a> {
                         };
                         let abs = format!("{prefix}{}", d.name);
                         let (text, name, span) = (d.text.clone(), d.name.clone(), d.span);
+                        self.turned_in_curve(&abs, &text, span, scope);
                         if !self.keep_text(abs, &text, span, vals, scope) {
                             // a name nothing answers is what is wrong, not the arithmetic it
                             // came to as a plain number of no dimension (#824)
                             let (code, e) = self.unanswered(&name, &reads[i], pending, vals, scope)
                                 .unwrap_or((Code::E103, e));
                             let said = Diag::new(code, span, None, format!("`{name}`: {e}"));
+                            // an axis or a line turned round, and the name it is given (#1897)
+                            let abs = format!("{prefix}{name}");
+                            let named = code != Code::E101;
+                            if named && self.turned_name(abs, &text, scope, said.clone()) {
+                                continue;
+                            }
                             // one written as a name alone may be a name for what is drawn, which
                             // only every name known can tell (`names_as_values`)
-                            if let Some(r) = reference(&text, span) {
+                            let alone = reference(&text, span)
+                                .or_else(|| super::opposites::signed(&text, span));
+                            if let Some(r) = alone {
                                 let at = self.written_in(&r, scope);
                                 self.checks.named.push((name.clone(), r, at, said));
                             } else {

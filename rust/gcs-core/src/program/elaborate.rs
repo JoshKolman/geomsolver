@@ -10,12 +10,12 @@ use super::relations::{self, constrain, repeated};
 use super::resolve::{self, Resolver};
 use super::solids::{solid_claims, solids};
 use super::{
-    defined_twice, envelopes, generated, motions, planes, rings, shadowing, surfaces,
+    defined_twice, envelopes, generated, motions, opposites, planes, rings, shadowing, surfaces,
     least, variational, views, words, stations,
 };
 use super::{Again, Code, Diag, Elaborated, Made, SourceMap};
 use crate::expr;
-use crate::flatten::{Directions, Expansion, Listed, Named};
+use crate::flatten::{Directions, Expansion, Listed, Named, Opposite};
 use crate::ir::{Operation as StmtKind, Statement};
 use crate::model::{entity_name, EntKind, EntRef, Sketch};
 use crate::syntax::{Program, StmtId};
@@ -151,7 +151,7 @@ pub(super) fn elaborate_in(
         _ => false,
     };
     stray_units(&mut cx, &body);
-    let skip = names(&mut cx, &body);
+    let skip = names(&mut cx, &body, &expansion.opposites);
     // nothing stated of what `names` left unmade either (a round it refused, #948)
     let stating: Vec<&Statement> = body.iter().copied()
         .filter(|st| !skip.contains(&st.id) && (!st.turned || reads_probe(st)))
@@ -392,7 +392,8 @@ fn stray_units(cx: &mut Elab<'_>, body: &[&Statement]) {
 /// which is `primitives()` order, which is the order phase 2 builds in.  The statements skipped,
 /// returned: a redeclaration is skipped rather than merged, and *which* statement was skipped is
 /// remembered — inferring it later from the name would find the one that won.
-fn names(cx: &mut Elab<'_>, body: &[&Statement]) -> BTreeSet<StmtId> {
+fn names(cx: &mut Elab<'_>, body: &[&Statement], opposites: &BTreeMap<String, Opposite>)
+    -> BTreeSet<StmtId> {
     let (p, res) = (cx.doc, &mut cx.res);
     let mut count: BTreeMap<EntKind, u32> = BTreeMap::new();
     let mut skip: BTreeSet<StmtId> = BTreeSet::new();
@@ -528,6 +529,16 @@ fn names(cx: &mut Elab<'_>, body: &[&Statement]) -> BTreeSet<StmtId> {
         res.of.insert(key, EntRef::new(EntKind::Arc, *n as usize));
         *n += 1;
     }
+    // each axis and line read turned round (#1897), after every one declared: a line's ends its
+    // own, the other way about
+    for (key, o) in opposites {
+        let n = count.entry(o.kind).or_insert(0);
+        res.of.insert(key.clone(), EntRef::new(o.kind, *n as usize));
+        *n += 1;
+        if o.kind == EntKind::Line {
+            res.kids.insert(key.clone(), opposites::ends(o).map(Some).to_vec());
+        }
+    }
     // and what states a row of a round left unmade
     for other in body.iter().filter(|_| !unmade.is_empty()) {
         let StmtKind::Relation(rel) = &other.kind else { continue };
@@ -622,6 +633,8 @@ fn geometry(cx: &mut Elab<'_>, flat: &Flat<'_>) -> Vec<Deferred> {
                 }
             }
         }
+        // and what is read turned round of its kind (#1897)
+        opposites::made(sk, res, map, kind, &flat.expansion.opposites);
     }
     deferred
 }
@@ -724,6 +737,8 @@ fn holds(
         }
     }
     cx.gauges.hold_all(&mut cx.sk, &mut cx.diags);
+    // an axis read turned round is held where the one it is of is, and stands as that does (#1897)
+    let waiting = opposites::of(&mut cx.sk, &cx.res, &flat.expansion.opposites);
     // an instance's own frame starts where the frame around its call stands (#548), once that
     // one's holds are in
     views::instance_frames(&mut cx.sk, &cx.res);
@@ -731,6 +746,7 @@ fn holds(
     // its free axes with it
     cx.diags.extend(views::origins_on_axes(&mut cx.sk, &cx.map));
     views::stand_axes(&mut cx.sk);
+    cx.sk.settle_opposites();
     // the images of what is mirrored by name, before a curve over them is asked where it is drawn
     let turned = super::mirrors::reflected(&mut cx.sk, &cx.res, &flat.expansion.reflected,
                                            &mut cx.diags);
@@ -745,11 +761,14 @@ fn holds(
     entities::axes_along(&mut cx.sk, deferred);
     // each normal read turned along its plane as the holds and the lines have stood it
     cx.sk.seed_normals();
+    cx.sk.settle_opposites();
     // a ring's copies, turns of its representative: after the holds, which a copy may not have
     rings::rings(&mut cx.sk, &cx.res, &cx.map, &flat.expansion.rings, &cx.probes, &mut cx.diags);
     // a mirrored instance's images, over its preimage and the rings' copies in it (#578)
     super::mirrors::mirrors(&mut cx.sk, &mut cx.res, &mut cx.map, &flat.expansion.instances,
                             &mut cx.diags);
+    // and what is read turned round of those, which nothing above names
+    opposites::of_images(&mut cx.sk, &cx.res, waiting, &mut cx.diags);
     held
 }
 

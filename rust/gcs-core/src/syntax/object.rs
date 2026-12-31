@@ -139,7 +139,7 @@ crate::choice!(RelationForm { Written(a0), Canonical { kind, args, bound } });
 crate::choice!(Arg { Ref(a0), Num(a0), Int(a0), Bool(a0), Word(a0), Dim { text, span }, Seed { value, pinned, dim,
     whose }, SeedExpr { text, pinned, span }, Tie { name, seed, m, c, span } });
 crate::record!(Ref { root, path, span });
-crate::choice!(Seg { Field(a0), Index(a0), Member(a0), Faces(a0, a1) });
+crate::choice!(Seg { Field(a0), Index(a0), Member(a0), Faces(a0, a1), Opposite });
 crate::choice!(Member { Ends, Surface, Body, Smooth });
 crate::record!(Branch { key, value });
 crate::choice!(Lowered { No, Set, Side, Every });

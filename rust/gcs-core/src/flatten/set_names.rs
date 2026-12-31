@@ -580,8 +580,12 @@ impl Says<'_, '_, '_> {
         }
         let look = walk.look(self.alias);
         let why = match look.find(r, sc) {
-            Some((abs, rest)) => walk.past_face_set(&abs, &rest)
-                .or_else(|| walk.no_part(&abs, &rest, self.alias).then(|| look.missing(r, sc))),
+            Some((abs, mut rest)) => {
+                // (what a sign turns is judged where a use states it, #1897)
+                rest.retain(|s| s != crate::syntax::OPPOSITE);
+                walk.past_face_set(&abs, &rest)
+                    .or_else(|| walk.no_part(&abs, &rest, self.alias).then(|| look.missing(r, sc)))
+            }
             None => Some(look.missing(r, sc)),
         };
         if let Some((code, why)) = why.filter(|_| !look.through_said(r, sc, self.failed)) {

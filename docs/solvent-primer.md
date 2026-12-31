@@ -2157,6 +2157,25 @@ place. Its `origin` is its point nearest the world origin. Wherever an axis is e
 is read as one, from `p1` toward `p2`; the reverse does not hold — a motion's `about:` takes a drawn
 line, not an `axis` (a revolution's takes either, 1.14).
 
+**A sign before an axis or a line turns it round**: `-std.x` is the axis along the same line the
+other way, and `-l` is `l` from its end to its start. Write it wherever an axis or a direction is asked
+for, and name it with `:=`:
+
+```sv part
+aft := -std.x                              // a name for the opposite
+q coincident -std.x                        // the line is the same line
+std.origin distance(4mm, along: aft) q     // q at (-4, 0, 0)
+```
+
+It is a reading of the axis there is: no unknown, no equation, nothing drawn. So write it in place of
+an axis declared only to be held `parallel(sense: opposite)` to another. It goes before any name of an
+axis or a line: a component's formal, a frame's axis (`-f.u`), a plane's normal (`-P.normal`), an
+instance's (`-crank.ax`), a copy a `repeat` runs over (`repeat h in [-std.x, std.y] { … }`). Whatever
+reads which way the axis runs turns round with it: `along:`, `up:`, `east:`, `sense: same`, and the
+turn of `angle(30deg, about: -std.z)`. Two signs are none. A sign before a point, a circle or a plane
+is E040; before a number it is the number's, as ever; and before a direction word (`along: -right`) it is
+E001: write the number negative.
+
 **A plane is two axes through its origin**: `P := plane(u: r, v: s)`. Right is `u`, out of the
 plane `u × v`, up out × u, so `v` need not be square to `u`: it picks the plane and which side is
 up. `P.origin` (drawn in `P`, held at `(0, 0)`) lies on both axes, so where the axes stand the plane

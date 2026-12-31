@@ -355,6 +355,8 @@ pub(super) fn follow(sk: &Sketch, mut e: EntRef, path: &[Seg]) -> Result<EntRef,
             Seg::Index(_) => return Err("an index names a copy, not a part".to_string()),
             Seg::Member(m) => return Err(format!("{} has no `{}`", e.kind.a(), m.word())),
             Seg::Faces(name, _) => return Err(format!("`{name}` is a set of faces, not a part")),
+            // (resolved, one turned round is an entity by its own name, `flatten::opposites`)
+            Seg::Opposite => return Err(format!("{} has no other way to turn", e.kind.a())),
         };
         // a plane's normal is no field of its declaration: an axis minted where it is read
         if e.kind == EntKind::Frame && f.text == NORMAL {

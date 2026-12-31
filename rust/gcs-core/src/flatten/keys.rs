@@ -251,6 +251,18 @@ pub(crate) fn frame_datums(frame: &str) -> String {
     format!("{frame}#std.")
 }
 
+/// The opposite of the axis or the line `key` (#1897), `-std.x`: `{key}#opposite`, bound by the
+/// elaborator to that one read the other way (`flatten::opposites`).
+pub(crate) fn opposite(key: &str) -> String {
+    format!("{key}{}", crate::vocab::OPPOSITE)
+}
+
+/// Whether `key` is an axis among the datums of a frame, or of a mirrored instance's
+/// (`image_datum`), rather than one of its planes or its origin.
+pub(super) fn datum_axis(key: &str) -> bool {
+    frame_datum(key).is_some_and(|(_, name)| matches!(name, "x" | "y" | "z" | "back"))
+}
+
 /// Where `key` is one of a frame's own standard datums (`frame_datums`): the frame, and the
 /// datum's name in `std`'s `FrameDatums`.
 pub(crate) fn frame_datum(key: &str) -> Option<(&str, &str)> {

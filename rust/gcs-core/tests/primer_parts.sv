@@ -148,6 +148,11 @@ radius(Rm) inner
 radius(Rr) outer
 side_r := line(p2, p3)
 side_l := line(p4, p1)
+//// aft := -std.x                              // a name for the opposite
+unit mm
+use std
+q := point hint((1, 1, 1))
+//// here
 //// starboard := port mirrored(front)
 use std
 front := plane(u: std.x, v: std.z) hint(origin: (0, 0, 0))
