@@ -104,6 +104,10 @@ long whose root bends tight, spent the budget on its bends before a facet inside
 over was reached, one a tooth, and which turned on the chamfers at its ends (#904 A7,
 `helical_mesh::a_helical_gear_chamfered_at_both_faces_meshes_facing_out`).
 
+A turn asks for points in the first half of the rounds alone (`TURNING`): beside a pole it can walk
+along a row of thin facets a point a round, and used up every round there was while a facet past the
+bar waited (#1907).
+
 ## No facet shorter than a tenth of the bar is refined for its turn alone
 
 **Gate:** `mesh_sides::a_sheet_folded_over_at_a_corner_is_not_refined_into_the_fold`.
@@ -183,6 +187,38 @@ Edge sampling and `curve::tessellate` test quarter points (a midpoint misses a c
 collapses there** (`brep::mesh`): a horn torus's pinch, every `u` one point, would shrink `u` to
 nothing over the whole face; there the mean speed over the box is taken.
 `brep_offset::an_elliptic_bore_cuts_through_its_plate`, `a_horn_torus_meshes_within_its_sag`.
+
+## A face bent both ways is meshed near the fewest facets its sag allows
+
+**Gate:** `round_facets::a_rounds_facets_are_near_the_fewest_its_sag_allows`,
+`round_facets::a_balls_facets_are_near_the_fewest_its_sag_allows`,
+`round_facets::a_facet_beside_a_pole_is_within_its_bar_in_space`.
+
+**A face bent both ways is meshed near the fewest facets its sag allows** (#1907): within twice the
+fewest a sag allows at all, which is one inscribed facet over `3√3/2 · bar` of `∫ √|κ₁κ₂| dA`. It took
+two and a half times that on a ball and more than four on a disc's round, from two causes, and a
+face with rulings has neither (it is cut only across them).
+
+- *Its facets are drawn out along its lesser curvature* (`mesh::Bends::leaned`): the parameter the
+  face bends less along is shrunk by the root of the two curvatures' ratio. As long as wide, a facet
+  of a round of 4 about a radius of 30 was as fine along the round as across it, where it bends a
+  seventh as much.
+- *Its first points are laid before any is measured* (`mesh::lay`): a lattice of equilateral
+  triangles in those parameters, sized cell by cell by the bar and the curvature there. The
+  refinement puts a point in a triangle's middle, three where one was, so from the boundary's own
+  triangles it stops anywhere from the count needed to three times it.
+
+What the count is still over the fewest is needed. The lattice is laid a little finer than the bar
+asks (`SPACING`), since a facet over the bar is cut in three: laid at the bar's own size, a ball or a
+torus, whose curvature changes within a cell, is cut again over much of itself. It keeps clear of the
+boundary's corners and sides, whose samples are their edges'. And no point is laid in a cell at a
+pole (`POLE`), where the chart collapses and an even lattice is a thread of thin facets.
+
+A facet laid at the bar's own size is measured closer than one refined to under it was. The most of
+the quadratic through its corners and its sides' middles counts too, where that falls inside it
+(`mesh::bowed`); and where the chart collapses across a facet, beside a pole, the surface is read at
+the feet of the facet's own middles, since its parameters' straight sides run outside it in space. So
+the surface stands no further off a mesh than it did.
 
 ## How far a mesh stands from its surface is bounded beside the sag it was made to
 
