@@ -493,7 +493,10 @@ parallelepiped the moved planes and the faces' own bound; anything else refused 
 `brep_offset::an_l_shelled_outward_open_at_its_step_keeps_the_walls_past_its_plane`,
 `brep_offset::a_shell_meeting_its_opening_aslant_is_cut_off_rounded_and_refused_sharp`,
 `brep_offset::a_wall_runs_on_to_its_opening`,
-`brep_offset::a_round_beside_an_opening_is_not_carried_round`.
+`brep_offset::a_round_beside_an_opening_is_not_carried_round`,
+`shell_torture::a_maze_shelled_sharp_through_walls_that_meet_flush_is_counted_by_cells`,
+`shell_torture::a_maze_shelled_round_is_open_where_its_faces_are`,
+`shell_torture::a_cube_bored_three_skew_ways_is_shelled_until_its_cavity_is_crumbs`.
 
 **A shell** (`offset::shelled`) is the wall within `t` of the faces not left open — inside, the
 solid in common with the pieces of those faces; outside, the pieces less the solid, **each piece
