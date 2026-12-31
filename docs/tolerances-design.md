@@ -2,8 +2,8 @@
 
 The design for #1898. **Decided (31 December 2026): option B. The first step is built**
 ([numbers.md](contract/numbers.md) has its rules); [Decisions](#decisions) lists what was settled. A
-prototype tested the design and was then dropped: [What the prototype showed](#what-the-prototype-
-showed).
+prototype tested the design and was then dropped:
+[What the prototype showed](#what-the-prototype-showed).
 
 **In short.** A number carries its limits: `20mm +/- 0.1mm`. The drawing is solved and shown
 at 20 mm. A claim holds only if it is proved for every size within the limits. A claim that fails
