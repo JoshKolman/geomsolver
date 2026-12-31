@@ -454,7 +454,6 @@ pub fn assemble<'a>(pieces: impl IntoIterator<Item = &'a Piece>) -> Assembly {
             }
         }
     }
-    one_plane(&mut out, size);
     // each stretch of a ring by where its turn starts and ends, and its section's hull there
     let hulls: Vec<Option<([V; 2], [Vec<V>; 2])>> = out.rings.iter().map(|g| g.stretch().then(|| {
         ([g.section.origin, g.end().0], ring_ends(g, g.section.section_hull()))
@@ -500,32 +499,6 @@ pub fn assemble<'a>(pieces: impl IntoIterator<Item = &'a Piece>) -> Assembly {
         }
     }
     out
-}
-
-/// **A rolled run cut where a run or a ring ends is cut in that one's own plane** (#1872): a run of
-/// a smooth crease that is a stretch of the crease's one rolled piece (`piece::stretch`) is cut
-/// square to its own edge, a traced one's way at its vertex known only to its fit; the straight run
-/// or the ring it goes on from there ends in its section, which the drawing states. A rib's foot
-/// over a drum and the fillet beside it had the two a millionth of a radian and a third apart, and
-/// their union left a face as thin as that turns over the round's radius, or, thinner than an edge
-/// is known to, a solid touching itself. So the cut takes the other's plane, where they are one
-/// section by `one_section`'s reading of a turn: four times the angle faces meet tangent within.
-fn one_plane(out: &mut Assembly, size: f64) {
-    // (each end's point, and the way out of its piece there)
-    let runs = out.runs.iter().flat_map(|r| [(r.end(0), scale(r.along, -1.0)), (r.end(1), r.along)]);
-    let rings = out.rings.iter().filter(|g| g.stretch())
-        .flat_map(|g| [(g.section.origin, scale(g.section.along, -1.0)), g.end()]);
-    let ends: Vec<(V, V)> = runs.chain(rings).collect();
-    for k in &mut out.rolled {
-        let whole = k.whole.iter_mut().flat_map(|w| &mut w.cuts);
-        for (p, d, _) in k.cuts.iter_mut().chain(whole) {
-            let faced = |&&(q, m): &&(V, V)| distance(*p, q) <= 1e-9 * size
-                && dot(*d, m) > 0.0 && norm(cross(*d, m)) <= 4.0 * TANGENT;
-            if let Some(&(q, m)) = ends.iter().find(faced) {
-                (*p, *d) = (q, m);
-            }
-        }
-    }
 }
 
 /// **Two runs mitred at a corner of their edges** (#952): where two runs' edges end at one vertex

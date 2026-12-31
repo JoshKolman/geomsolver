@@ -575,7 +575,9 @@ section is carried along (`BodyFaces::carried`) and the crease goes on along one
 prism or a circle's ring ending square to it exactly, the stretch is cut square to that edge and not
 to its own. Cut to its own, a rib's foot filled along a first fillet's fitted face stood 1.35e-6 of a
 radian off the ring round the drum it goes on into, and a strip of the rib 4.036 nm wide lay between
-the two caps (`foot_fillets::a_foot_fillet_goes_on_from_a_fillets_face_onto_the_drum_in_one_plane`).
+the two caps (`foot_fillets::a_foot_fillet_goes_on_from_a_fillets_face_onto_the_drum_in_one_plane`),
+and at a radius of 1 the solid touched itself (#1872,
+`round_lowering::a_foot_over_a_drum_and_the_fillet_beside_it_is_built`).
 
 **Rounds built exactly: the lowering table** (#194, #183 L7, `solid::lowering`): a region over a
 body's faces is recognised by its terms' shapes (`recognised`: two or three `FaceSide`s alike, an
@@ -704,12 +706,7 @@ free-form wall cuts it off.  **Stretches that are all of their crease are its on
 rolled beside it that crosses from one to the next rolls on no one face.  **Two stretches of
 one whole crease meeting at a cut are glued there, not unioned** (`lowering::assemble`): cut from one
 canal at one plane, their contact with a face both lie on crosses it a hair from the section, a
-sliver to a union.  **A stretch cut where a ring or a straight run ends is cut in that one's own plane**
-(#1872, `assemble::one_plane`): square to its own traced edge, known only to its fit, the cut leaned a
-millionth of a radian and a third off the section the ring ends in, and the union left a face as thin
-as that turns over the radius (4 nm at 3) or a solid touching itself (at 1); one section by
-`one_section`'s reading of a turn, four times `TANGENT`
-(`round_lowering::a_foot_over_a_drum_and_the_fillet_beside_it_is_built`).  **A foot on a patch's rim that is no foot** — the surface's parameters ending
+sliver to a union.  **A foot on a patch's rim that is no foot** — the surface's parameters ending
 there, the point off the normal by ten tolerances — is past the patch, as a foot run on past the rim
 would be (`BodyFaces`' reading of a point beside a face).  The gate of all three is the whole band,
 its four walls' rims rounded against the section in four statements, its volume brep-bench's:
