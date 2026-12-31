@@ -78,12 +78,12 @@ boundary being edited read as it stands
 
 `Brep::bounds` is what a cull may rest on: a traced edge's box is grown by a measured sag, and how
 far a face runs over its surface is read at points along its loops. `Brep::proved_bounds` takes
-neither (geomsolver #1888). An edge is boxed by its curve's closed form or its poles, and any
-other by its enclosure (geometry.md), the solid given no box where that is measured
-(`Patch::proved` false); a face that may bulge past its edges is boxed as the whole of its surface,
-and one run on past its surface's domain gives none; and all is grown by the farthest tolerance an edge or a vertex states and the tolerance a solid of the
-size is worked to. Half a ball is so boxed as the ball: too wide costs its reader a measurement, too
-narrow a wrong verdict.
+neither (geomsolver #1888). An edge is boxed by its curve's closed form or its poles, and any other
+by its enclosure (geometry.md), the solid given no box where that is measured (`Patch::proved`
+false); a face that may bulge past its edges is boxed as the whole of its surface, and one run on
+past its surface's domain gives none; and all is grown by the farthest tolerance an edge or a vertex
+states and the tolerance a solid of the size is worked to. Half a ball is so boxed as the ball: too
+wide costs its reader a measurement, too narrow a wrong verdict.
 
 ## An edge's nearest point is sought within its stretch
 
