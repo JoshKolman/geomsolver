@@ -1500,8 +1500,13 @@ and leaves no strip of wall (`brep_flush::an_end_within_reach_of_a_face_is_moved
 
 ## A sliver is found by its boundary
 
-**Gate:** `brep_flush::a_sliver_is_found_by_its_boundary_wherever_it_stands`; in the solver's suite
-`brep_export::a_sliver_the_brep_holds_is_said_wherever_it_stands`.
+**Gate:** `brep_flush::a_sliver_is_found_by_its_boundary_wherever_it_stands`,
+`brep_flush::a_hole_near_the_rim_is_as_thin_at_any_angle`,
+`brep_flush::a_corner_clear_of_the_rim_is_not_thin`,
+`brep_flush::a_hole_near_an_ellipse_or_a_spline_is_as_thin_as_it_is`,
+`brep_flush::an_edge_is_as_long_as_its_curve`; in the solver's suite
+`brep_export::a_sliver_the_brep_holds_is_said_wherever_it_stands`,
+`brep_export::a_face_is_said_thin_by_its_curves_not_their_chords`.
 
 **A sliver is found by its boundary** (`sliver::slivers`): a face thinner than a bar somewhere — two
 points of its boundary nearer than the bar, on edges sharing no vertex (no corner is a sliver,
@@ -1510,6 +1515,18 @@ a vertex twice), where the boundary between them runs more than four bars and si
 distance (two loops, or one far round) — and an edge shorter than the bar of no such face; a pole is
 none. Read off the B-rep, it is the same wherever the solid stands
 (`brep_flush::a_sliver_is_found_by_its_boundary_wherever_it_stands`).
+
+**The distance is the curves', not their chords'** (#1885), whatever a curve's size or kind. An
+edge's chords, sixteen a smooth stretch, say only where two curves may come within the bar: each
+chord is held to how far its curve stands off it (`sliver::off_chord`: an arc's rise; for a spline a
+quarter of the stretch times the range of its enclosed rate; for a trace, or a curve its feature
+defines, twice the sag measured, over no more than an eighth of a turn), and a pair nearer than the
+bar and the two sags is halved until the chords lie on the curves to a thousandth of the bar, the
+least found then followed down on the curves. So a coarse chord costs time and never the
+answer, and only curves that come near each other are read finely. Read off the sixteen chords
+themselves, a 10 mm circle stood 0.19 mm inside its own rim: a face 0.19 mm wide was said to be
+640 nm, and one 5 µm wide was missed where it stood half a chord round. An edge is as long as its
+curve, too.
 
 ## A closed spline meeting is one edge round
 

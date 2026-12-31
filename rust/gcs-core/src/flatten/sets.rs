@@ -38,6 +38,8 @@ pub(super) struct Site {
     scope: Scope,
     depth: usize,
     shape: BodyShape,
+    /// The name the document defines it by, where a statement writes it (`ball := { p | … }`).
+    written: Option<String>,
 }
 
 /// What a set's body is, read once where the set is made (`Site::of`): every question a use asks
@@ -119,6 +121,11 @@ impl Site {
         &self.lit
     }
 
+    /// See the field.
+    pub(super) fn written(&self) -> Option<&str> {
+        self.written.as_deref()
+    }
+
     /// The scope its body reads names in.
     pub(super) fn scope(&self) -> &Scope {
         &self.scope
@@ -139,7 +146,7 @@ impl Site {
     /// A set whose body is already as a site holds it, its shape read.
     fn of(lit: SetLit, scope: Scope, depth: usize) -> Site {
         let shape = BodyShape::of(&lit);
-        Site { lit, scope, depth, shape }
+        Site { lit, scope, depth, shape, written: None }
     }
 }
 
@@ -302,7 +309,11 @@ impl<'a> Walk<'a> {
         // (what is asked of a face and stated of a point is said of the text, `lying_points`)
         let mut read = lit.clone();
         read.body.retain(|st| lit.lies(st).is_none());
-        self.sets.made.insert(abs.clone(), Site::new(read, scope.clone(), depth));
+        let mut site = Site::new(read, scope.clone(), depth);
+        if let StmtKind::Set(set) = &made.st.kind {
+            site.written = Some(set.name.text.clone());
+        }
+        self.sets.made.insert(abs.clone(), site);
         if !abs.contains('#') {
             self.sets.by.insert(public_path(&abs), made.st.id);
         }

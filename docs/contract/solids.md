@@ -35,7 +35,18 @@ claimed `claim every q in a: q in b` (`notation::every`, lowered to the claim wo
 marked `Lowered::Every`, judged as before; the printer and the report write it as written,
 `print::notation_text`, `describe_solid_claim`); `claim a inside b` is refused naming it, and
 `every` outside a claim is refused.
-`tests/body_words.rs` is the gate. Spiral bevel (**one file, `spiral_bevel/hypoid.sv`**, #217: no `project`, no `hint` — every root chosen by a
+`tests/body_words.rs` is the gate.
+
+**A body is read by its own name** (#1892, `program/solids/past.rs`): `bore cut part.block`,
+`block` a body `part` is made of, is E080, and `solid(part.block)` E101, for past a solid a path is a
+face.  Each says what the path names (`Past`, which a definition naming one asks too) and what to
+write: the body's own name as the statement reads it — a block's copy by the block's name, one private
+to an instance or outside a component not at all, where it is to be handed in — or the body the path is
+past; neither where it would join a body to itself or to what it is made of.  `F.body` is the solid a
+face is of, as it was.  The operands of a word's `SolidRel` stand where its use wrote them
+(`Walk::apply`), so what is wrong with one is said in the use's words.  Gate: `tests/names.rs`.
+
+Spiral bevel (**one file, `spiral_bevel/hypoid.sv`**, #217: no `project`, no `hint` — every root chosen by a
 word, the layout solved from them alone; README walks it). **The pair is one component**,
 `pair := HypoidPair(std.top, std.y, std.z, …)` over the root's `param`s (std's datums its
 arguments, its unknowns `mn`, `rp`, `pa` formals the call leaves out), its steps components below
@@ -535,6 +546,23 @@ placement carries inside the blank; CLI test readers zero the offset.
   on, a revolution by hand's named side, a draft read off its tree, a through prism bounded by
   what it cuts — two bodies at different heights, a copy through its own — the retired labels naming the set), and `tests/extrude.rs`'s
   `a_family_saying_a_prism_is_resized_by_its_set` the gestures'.
+- **A tool through everything is ended by its bodies' material, and by no round rolled on them**
+  (#1891, `cad::Walk::rolled`).  A prism through everything, and a set of no end kept with a body, is
+  written in the recipe over the stock and additions of the bodies it is applied to
+  (`document::material_of`), a late term among them — a pad read off a face of the body, which may
+  stand well past the rest of it — but for a fillet or a chamfer rolled along a traced run.  That one
+  is built against the body as its other terms make it, the tool's cut among them, so it waits on the
+  tool: named as the tool's material, each waited on the other and the export ran out of stack.
+  **The tool goes through it all the same**: what a ball adds lies between the ball and the faces it
+  touches, farthest any way at a point of one of those, so within the box of the material the tool is
+  ended by.  So one leaves out every rolled round, the tool's own bodies' or another's, whichever is
+  written first.  And **a placed copy of such a tool is keyed where it stands**
+  (`reads::ended_by_reader`): its tool is read with the body's material, the round there with the body
+  it rounds, and that with the copy, which read relative to each copy in turn never ended.  What cycle
+  a recipe is still written with is refused by a solid of it
+  ([kernel.md](../../rust/cad-kernel/contract/kernel.md)), before any body among its nodes is asked of
+  its own recipe (`exact::nodes`).  `tests/through_rounds.rs` is the gate, each case against the same
+  drawing with a drill that states its ends.
 - **A body kept within half-spaces is the body in common with them** (#953, [0.221],
   `solid::defined::trimmed`, called from `program/solids.rs` once every solid is built).  A
   region whose terms keep it within one solid named whole or more (`p in hull`), outside any
@@ -624,6 +652,26 @@ placement carries inside the blank; CLI test readers zero the offset.
   claim decided within the faceting is **undecided**, a third answer.  The implicit min/max
   reading of a term is only a lower bound for a difference, so it culls; the answer is piece
   against piece.
+  **A clearance the solids' boxes settle is not measured** (#1888, `clear/boxes.rs`): two solids in
+  boxes standing apart by what is asked, less what the boxes may be off, hold it, and neither is
+  meshed.  **The box is a proof or none is read** (`EvaluatedSolid::box_ahead`): the exact B-rep's
+  (`Brep::proved_bounds`), its edges' and vertices' tolerances in it, less for a build with a curved
+  face the sagitta its facets would be read to, and for one a sweep is cut in the gross bar its sheets
+  are fitted to; a solid with no exact build in hand, or no proved box, is measured.
+  **It settles that a claim holds and nothing else**: boxes that meet or stand nearer than is asked,
+  a containment, a fit, a press fit and every pose of a sweep (whose report says where the two come
+  nearest) are measured.  What is said is the bound, `holds, at least 19.9988 apart by their boxes`,
+  never a distance measured: the JSON's `measurement` is `{"kind": "atLeast", "lower": …}`, its
+  `measured` and `nearest` null.  `clearance_memory.rs`'s
+  `a_claim_the_boxes_settle_meshes_neither_solid`, `a_claim_the_boxes_do_not_settle_is_measured`.
+  **What judging meshes is let go once no claim to come reads it** (`solid_claims::Meshes`): between
+  two claims are held the evaluations the next reads, a placed copy's with the one it is placed from,
+  and of those only a later one reads the soonest read, up to a bound of facets
+  (`solid_claims::WAITING`, `ClaimJudge::keeping`).  So memory goes as the pair in hand and not as
+  the solids named, and a solid many claims name is meshed once, or again only where the bound let
+  it go.  An evaluation held before the judging stays.  It is gated by counts (`solid::brep_meshes`,
+  `Caches::facets_held`): `what_is_held_is_the_pairs_in_hand_and_not_every_solid`,
+  `a_solid_many_claims_name_is_meshed_once`, `what_waits_for_a_later_claim_is_bounded`.
   **A clearance the faceting leaves undecided is read again finer near the closest approach**
   (#904 A17, `clear/finer.rs`): the B-rep faces with a facet within the gap and twice the
   uncertainty of the other solid are the only ones the closest approach can be on, so they alone
@@ -644,7 +692,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   cross; and where material is common, the centre of the deepest ball `overlap` found
   (`deepest`), with the face of each nearest it.  A sweep that held the moving operand still says
   its points where the motion stands them (`GeometricEvidence::moved`).  The text says it under a
-  claim refuted or undecided, the JSON (`nearest`) always.  `solid_claim.rs`'s
+  claim refuted or undecided, the JSON (`nearest`) of every pair measured.  `solid_claim.rs`'s
   `a_refuted_claim_names_the_faces_and_where`, `a_refuted_sweep_says_where_at_its_counterexample`.
   **A gap at the figure the drawing gives is decided in closed form** (#1372, `clear/closed.rs`),
   asked only where the facets' interval leaves the claim open and both solids are meshed from an
@@ -817,6 +865,20 @@ placement carries inside the blank; CLI test readers zero the offset.
   whether both solids hold it (`Csg::inside_indexed` over each primitive's `RayIndex`) — the
   same answers as every piece and every facet read, in their logarithm: a refuted sweep of two
   gears read every facet of both at every point of every pose, minutes a pose.
+  **What two solids share is read where their boundaries meet** (#1887, `csg::common_boundary`,
+  `csg/common.rs`): a facet no facet of the other solid reaches is wholly in it or wholly out, for
+  the other's boundary would have to cross it to be otherwise, so a facet is cut by the facets that
+  reach it and by no others, in a tree of those alone (`cut`), and a point of each part left uncut
+  says for all of it, as one does for a run of facets nothing reaches, joined corner to corner.
+  **That point is asked of the other's whole boundary**, never of the facets
+  near by, so nothing is left out for standing far from a contact: a lump of one inside the other,
+  and a tooth sunk at the far end of a face it lies along, are found by the same reading.  Read of
+  the boundary and not of the term, whose operands have faces the solid does not.  A face the two
+  have in common is given once, where they face one way.  Two in contact so cost what the two
+  standing just clear do, where a tree of either whole solid cut every facet by planes of faces
+  nowhere near it.  `touching.rs` is the gate: held to the whole term's own boundary, volume and
+  area, on solids square, turned at random, hollow and joined, to a count of the cubes bodies of
+  whole blocks share, and to a count of work.
   **A swept claim's names resolve as a lone claim's do** (`flatten/resolve.rs`'s `rewrite`): the
   motion it runs along and the solids its body judges are found through instances
   (`frame.body`) and, inside a component, under the instance's prefix; a free variable is left as

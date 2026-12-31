@@ -1158,9 +1158,12 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // (said where a run is refused, `too_large`: a loop is built by its runs from each of its edges, and
     // each of them rolled the whole of it, and read the wall behind it, for words none was refused in)
     let mut whole_refused: Option<(smooth::Crease,Option<KernelError>)> = None;
+    // (and one a face cuts off lower than the ball, asked where a seam refuses the run, #1886)
+    let mut cut_off: Option<smooth::Crease> = None;
     if wedge.is_empty() {
         if let Some(crease) = smooth::carried(b,&m,r,tol) {
             if !crease.whole() { return smooth::roll_on(b,&m,crease,r,tol) }
+            cut_off = Some(crease.clone());
             if turns.is_some() {
                 let why = if smooth::elsewhere(b,&m,&crease,r,tol) { None } else {
                     match smooth::rolled_or_apart(b,&m,crease.clone(),r,tol) { Ok(rolled) => return Ok(rolled),Err(why) => Some(why) }
@@ -1176,6 +1179,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
         let why = smooth::says(b,&m,&crease,r,tol,why);
         (!why.about.is_empty()).then_some(why)
     };
+    let turned_back = || smooth::turned_back(b,&meeting(b,at,tol).ok()?,cut_off.as_ref()?,r,tol);
     let onto = super::geom::Traced::new(oa,ob,Vec::new(),false);
     // **about one axis the round is turned**: between surfaces turned about one axis with straight
     // meridians round a loop that closes, the ball's centre runs round a circle about it and the
@@ -1219,7 +1223,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
         // must stand on the seam too, or no one section joins this run to the next
         let section = |k: usize,f: usize,leaving: V| -> Result<Cut,KernelError> {
             ball_section(b,&uses,&sides_faces[k],f,v,(c,[toward(0,c),toward(1,c)],r),k,leaving,tol,&names())
-                .map_err(|e| too_large().unwrap_or(e))
+                .map_err(|e| too_large().or_else(turned_back).unwrap_or(e))
         };
         // (where the run turns at a shallow crease and goes on, `turning`'s, it is cut off at the
         // mitre there, the next run's piece taking on from it)
@@ -3982,6 +3986,10 @@ fn seam_aligned(b: &Brep,uses: &[Vec<(usize,usize,usize)>],side: &[usize],going:
     Err(KernelError::failed(format!("the fillet of {names} runs on smoothly into `{}`, but its contact crosses their seam in another section than \
         its edge does ({off:.2e} off it there): no one section joins the run to the piece going on",b.faces()[going].name)))
 }
+
+/// The phase a run is refused in where its ball turns back over the face that cuts it off
+/// (`smooth::turned_back`): what the face is the cause of, however the body's other faces are named.
+pub const PAST_END: &str = "rolling past a run's end";
 
 /// **The section of a ball over a tangent seam** at vertex `v`, where face `f` goes on from side
 /// `k` (`side` its faces): the plane square to the ball's arc through its centre, the run kept the

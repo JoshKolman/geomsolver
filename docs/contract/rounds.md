@@ -267,7 +267,8 @@ the floor). The field reads each piece with its own chain, the one whose named p
 the point (`faces::reading`, `BodyFaces::chains_apart`), and the lowering's check of where a ball
 stands the same (`piece::stands_within`); where such a round is still not built it is said with
 "… names the faces of rounds or chamfers of several statements written bare under one name …:
-name each of those statements" (`faces::uses_naming`, `cad::faces_said`). **Still refused, by the gate**: two steps
+name each of those statements" (`faces::uses_naming`, `cad::faces_said`) — but where the face a run
+ends on is the cause (`Refusal::by_end`, #1886), which no name moves. **Still refused, by the gate**: two steps
 meeting at a corner in its three statements. The block's top over the upright is a ring whose
 ball is as wide as the upright's round (`tests/tight_corners.rs`: its centres closing onto the
 axis, read face by face over a smooth chain bulging toward the ball, `BodyFaces::bulging`); here

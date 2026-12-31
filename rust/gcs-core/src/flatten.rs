@@ -60,6 +60,7 @@ mod lists;
 mod given;
 pub(crate) mod said;
 
+pub(crate) use keys::copy;
 pub(crate) use queries::FACES;
 pub(crate) use faces::REACH;
 pub(crate) use faces::not_beside;

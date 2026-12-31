@@ -87,7 +87,7 @@ pub use reads::{reads,same_reads,Memo,MemoKey,ShapeKey};
 pub(crate) use reads::Rigidly;
 mod static_boundary;
 pub use static_boundary::{static_solid,indexed,indexed_faces,primitive_triangles,StaticSolid,static_solid_at_unit};
-pub use document::{applied_to,built_on,evaluation_operands,region_unknowns,operand_paths,past_step,reaches,reaches_body,
+pub use document::{applied_to,built_on,evaluation_operands,region_unknowns,operand_paths,past_step,reaches,body_reached,
                    operands_reached,route_past,step_between,step_labels,step_through,uses,Use};
 use document::{frame_origin,resolve_at};
 mod field;
@@ -396,7 +396,7 @@ impl Csg {
 
 /// The directions a ray is cast along, in order.  Irrational ratios, so a facet of a drawing
 /// written in round numbers is never parallel to one; tried in turn when a cast is degenerate.
-const RAYS: [[f64; 3]; 4] = [
+pub(crate) const RAYS: [[f64; 3]; 4] = [
     [0.4472135954999579, 0.6155870112510924, 0.6494442148951877],
     [-0.7071067811865476, 0.5000000000000000, 0.5000000000000000],
     [0.3015113445777636, -0.9045340337332909, 0.3015113445777636],
@@ -421,20 +421,7 @@ fn cast(prim: &Prim, p: [f64; 3], d: [f64; 3], index: Option<&RayIndex>) -> Opti
     let mut hits = 0usize;
     let mut visit = |i: usize| {
         let f = &prim.facets[i];
-        let denom = plane::dot(f.n, d);
-        if denom.abs() < 1e-12 {
-            return Some(());
-        }
-        let t = (f.offset() - plane::dot(f.n, p)) / denom;
-        if t <= 0.0 {
-            return Some(());
-        }
-        let x = [p[0] + t * d[0], p[1] + t * d[1], p[2] + t * d[2]];
-        match in_facet(f, x) {
-            Hit::In => hits += 1,
-            Hit::Out => {}
-            Hit::Edge => return None,
-        }
+        hits += crossing(&f.pts, f.n, f.offset(), p, d)? as usize;
         Some(())
     };
     if let Some(index) = index {
@@ -445,6 +432,25 @@ fn cast(prim: &Prim, p: [f64; 3], d: [f64; 3], index: Option<&RayIndex>) -> Opti
     Some(hits)
 }
 
+/// Whether the ray `p + t·d`, `t > 0`, crosses the convex facet `pts` of the plane `n·x = w`;
+/// `None` where it passes too near the outline for that to be said.
+pub(crate) fn crossing(pts: &[[f64; 3]], n: [f64; 3], w: f64, p: [f64; 3], d: [f64; 3])
+    -> Option<bool> {
+    let denom = plane::dot(n, d);
+    if denom.abs() < 1e-12 {
+        return Some(false);
+    }
+    let t = (w - plane::dot(n, p)) / denom;
+    if t <= 0.0 {
+        return Some(false);
+    }
+    match in_facet(pts, n, [p[0] + t * d[0], p[1] + t * d[1], p[2] + t * d[2]]) {
+        Hit::In => Some(true),
+        Hit::Out => Some(false),
+        Hit::Edge => None,
+    }
+}
+
 enum Hit {
     In,
     Out,
@@ -453,21 +459,21 @@ enum Hit {
 
 /// Is `x` — already on the facet's plane — inside its convex outline?  `Edge` when it is within
 /// a hair of the outline, where a crossing count would be a coin toss.
-fn in_facet(f: &Facet, x: [f64; 3]) -> Hit {
+fn in_facet(pts: &[[f64; 3]], n: [f64; 3], x: [f64; 3]) -> Hit {
     let mut scale = 0.0f64;
-    for i in 0..f.pts.len() {
-        let a = f.pts[i];
-        let b = f.pts[(i + 1) % f.pts.len()];
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
         scale = scale.max(plane::norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]));
     }
     let tol = scale.max(1e-12) * 1e-9;
     let mut sign = 0i32;
-    for i in 0..f.pts.len() {
-        let a = f.pts[i];
-        let b = f.pts[(i + 1) % f.pts.len()];
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
         let e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         let w = [x[0] - a[0], x[1] - a[1], x[2] - a[2]];
-        let c = plane::dot(f.n, plane::cross(e, w));
+        let c = plane::dot(n, plane::cross(e, w));
         let len = plane::norm(e).max(1e-300);
         if (c / len).abs() < tol {
             return Hit::Edge;
@@ -597,8 +603,11 @@ pub(crate) fn field_only_reasons(sk: &Sketch, operands: &std::collections::BTree
                 sk.solid_name(i)).into()),
             SolidDef::Region { .. } => {
                 let route = region::route(sk, i).ok()?;
-                let why = cad::said(sk, i, route.refusal()?);
-                Some(lowering::Refusal { why, impossible: route.impossible() })
+                let why = match &route {
+                    region::Route::Lowered(Err(e)) => cad::refused(sk, i, e),
+                    _ => cad::said(sk, i, route.refusal()?),
+                };
+                Some(lowering::Refusal { why, impossible: route.impossible(), by_end: false })
             }
             _ => None,
         }

@@ -4,6 +4,23 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.402] A path past a set of faces is refused wherever it is read, and three refusals say what is
+wrong.** `skin.r round(r: 5mm) skin.b`, `skin` a set of faces, is E101 at each path, as a relation over
+one was (#1890). The round was never made and nothing was said; so with `chamfer`, `sharp`, `shell`, a
+`repeat` or `cycle` over one, a list or a group holding one, and a condition asking of one. It is
+refused though nothing reads it.
+
+A second name for a chain, `side := loop`, is E103 saying what it names, as for a face (#1892). A set of
+the points of a face, `{ a | a in part.block.r }`, run over by a block or a word or read as `.faces`, is
+E103 at its definition, saying to write `.faces`; read as points it is as it was. Anything else a word
+is given that has no faces nor edges is said at the use, never at a line of the library. A body reached
+through another, `bore cut part.block` (E080) or `solid(part.block)` (E101), is refused naming what the
+path is and what to write: the body's own name, or the body it is reached through.
+
+A `clear(d)` that the solids' boxes alone settle is not measured, and its report gives the bound: `holds,
+at least 19.9988 apart by their boxes` (#1888). It was `measured 20`. No verdict changes; one that fails
+or is undecided is measured, and so is every pose of a sweep. Claim nearer the gap to have the distance.
+
 **[0.401] A body bounds the sets it is kept with, and a face is refused a second name in words.**
 `solid({ q | q in ring; q not in shaft })` is ended by the ring where `shaft` is a cylinder, a ball or
 a cone, as it was where every other term is a half-space, and `q in shaft` alike (#1870). It was E080,

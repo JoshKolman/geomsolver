@@ -33,6 +33,9 @@ Empty drawings have no tight bounds.
   cross. Polygon and segment tests still determine each surviving candidate's exact result.
   Face bounds include the tolerance expansion at acute corners; slivers fall back to unbounded
   boxes. Segment bounds include endpoint tolerance. Tree traversal allocates no per-query stack.
+  Strokes are joined through an index of where the lines already out end (`end_to_end`, #1889):
+  each is carried on by the first line of its kind that runs on into it, as if every line had been
+  tried in turn, and is tried only against those that end about where it does.
 - `renderer/document.rs` adapts document views and applies source identities and styles. Its
   `layout` function feeds both the JSON ABI used by the browser and SVG export. Generated
   dimension measurements live in `renderer/dimensions.rs`; label placement stays in `callout`.
@@ -49,7 +52,8 @@ placements. There is one concrete implementation; a backend trait can follow an 
 
 `Renderer::stats()` reports cumulative visibility-ray and candidate counts for a prepared solid.
 `layout_with_stats` returns the document drawing and totals across its renderers, including the
-number of face/edge candidates an exhaustive walk would have tested. These counters are separate
+number of face/edge candidates an exhaustive walk would have tested, and the lines strokes were
+tried against to be joined (`join_candidates`). These counters are separate
 from the serialized drawing and make culling effectiveness testable without wall-clock gates.
 
 ## Verification and measurement

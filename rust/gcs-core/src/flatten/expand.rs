@@ -3041,12 +3041,18 @@ pub(super) struct Asked<'w, 'a> {
     pub(super) unmade: std::cell::RefCell<Option<String>>,
     /// The first solid asked for whose faces are not named yet, and are to be.
     pub(super) unnamed: std::cell::RefCell<Option<String>>,
+    /// The first path past a set of faces asked for as faces, `a in skin.r` (#1890).
+    pub(super) past_set: std::cell::RefCell<Option<PastSet>>,
     /// Each name an `every` gives a face, with the face by its absolute name, the innermost last.
     every_of: std::cell::RefCell<Vec<(String, String)>>,
     /// What each `every` of the set's conditions ranges over, as it is written, by place in
     /// `FaceState::every`: one list for every face the set asks of.
     over: &'w Overs,
 }
+
+/// A path past a set of faces, the scope it is read in, and why it names none
+/// (`Walk::no_faces_past`).
+pub(super) type PastSet = (Ref, Scope, (Code, String));
 
 /// See `Asked::over`.
 pub(super) type Overs = std::cell::RefCell<BTreeMap<String, usize>>;
@@ -3075,6 +3081,7 @@ impl<'w, 'a> Asked<'w, 'a> {
             across: Default::default(),
             unmade: Default::default(),
             unnamed: Default::default(),
+            past_set: Default::default(),
             every_of: Default::default(),
             over,
         }
@@ -3152,6 +3159,15 @@ impl<'w, 'a> Asked<'w, 'a> {
                 crate::program::public_path(solid))
     }
 
+    /// Why `r`, asked for as faces, names none where it is a path past the set of faces `abs`:
+    /// kept, and the condition not decided.
+    fn past_a_set(&self, r: &Ref, sc: &Scope, abs: &str, rest: &[String])
+        -> Option<(Code, String)> {
+        let why = self.walk.no_faces_past(abs, rest)?;
+        self.past_set.borrow_mut().get_or_insert_with(|| (r.clone(), sc.clone(), why.clone()));
+        Some(why)
+    }
+
     /// `ask` of `name`, through the aliases read lazily.
     fn ask<T: PartialEq + std::fmt::Debug>(&self, name: &str,
         ask: impl Fn(&Ref, &Scope, &dyn super::resolve::Aliases) -> T) -> T {
@@ -3207,8 +3223,10 @@ impl super::values::Names for Asked<'_, '_> {
         self.ask(name, |r, sc, alias| {
             let among = self.walk.among(me, r, sc, alias);
             if among.is_none() {
-                let set = self.walk.look(alias).find(r, sc).map(|(abs, _)| abs)
-                    .filter(|abs| self.walk.is_face_set(abs));
+                let set = self.walk.look(alias).find(r, sc)
+                    .filter(|(abs, rest)| self.walk.is_face_set(abs)
+                        && self.past_a_set(r, sc, abs, rest).is_none())
+                    .map(|(abs, _)| abs);
                 let mut unmade = self.unmade.borrow_mut();
                 *unmade = unmade.take().or(set);
             }
@@ -3372,6 +3390,9 @@ impl super::values::Names for Asked<'_, '_> {
         let found = self.ask(of, |r, sc, alias| {
             let look = self.walk.look(alias);
             let Some((abs, rest)) = look.find(r, sc) else { return Err(look.missing(r, sc)) };
+            if let Some(why) = self.past_a_set(r, sc, &abs, &rest) {
+                return Err(why);
+            }
             let listing = self.walk.listing(&abs, &rest, sc.prefix());
             // a path that names no face, misspelled, would hold of none: said as a set of it is
             if let Some((code, why)) = listing.as_ref().and_then(|l| l.nothing.clone()) {

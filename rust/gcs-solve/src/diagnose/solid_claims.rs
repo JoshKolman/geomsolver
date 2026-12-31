@@ -3,7 +3,7 @@ use crate::solid::on_face::FaceVerdict;
 use crate::{
     clear,
     constraints::SpecKind,
-    model::{Sketch, SolidClaim, Sweep},
+    model::{Evaluation, Sketch, SolidClaim, Sweep},
 };
 
 /// Number of uniform intervals; both endpoints are attempted.
@@ -176,8 +176,10 @@ impl SolidVerdict {
 /// both gears' fields, minutes a pose, where their builds are made once).
 fn geometry(sk: &Sketch, c: &SolidClaim) -> Result<clear::GeometricEvidence, String> {
     supply(sk, c);
-    clear::evaluate(sk, &c.requirement, c.a as usize, c.b as usize, crate::solid::REPORT_UNIT)
-        .into_evidence()
+    // a pose of a sweep is measured however far apart the two stand: the report says where along it
+    // they come nearest, which a bound at each pose does not tell
+    let read = if c.over.is_some() { clear::measure } else { clear::evaluate };
+    read(sk, &c.requirement, c.a as usize, c.b as usize, crate::solid::REPORT_UNIT).into_evidence()
 }
 
 /// Claim `c`'s operands supplied their exact B-reps where this kernel builds them: a swept operand
@@ -377,6 +379,64 @@ pub fn current_pose(sk: &Sketch) -> Result<(), String> {
     }
 }
 
+/// The most facets kept for claims later than the next (`Meshes`): some 400 MB, three discs 60 mm
+/// across rounded at the rim, and room for the castings most of an assembly's claims are of (at
+/// 500,000 the differential's case and housing, 502,000 between them, were each meshed twice).
+const WAITING: usize = 750_000;
+
+/// **The evaluations the judging made, let go once no claim to come reads them** (#1888).  Each
+/// claim reads two solids and there may be thousands of claims, so what is held is the pair in
+/// hand, what the next claim reads, and of what claims after it read the soonest read, up to
+/// `WAITING` facets: a solid many claims name is meshed once and not once a claim, and a drawing
+/// whose claims come back to every solid in the end does not hold them all.  An evaluation
+/// that was there before the judging is its reader's, and stays.
+#[derive(Default)]
+struct Meshes {
+    /// The claims each solid's evaluation is read by, in order: its own, and as one of a binding
+    /// placed.  Read off the drawing at the first claim.
+    own: std::collections::BTreeMap<usize, Vec<usize>>,
+    placed: std::collections::BTreeMap<usize, Vec<usize>>,
+    made: std::collections::BTreeSet<Evaluation>,
+}
+
+impl Meshes {
+    fn of(sk: &Sketch) -> Meshes {
+        let mut m = Meshes::default();
+        for (k, c) in sk.solid_claims.iter().enumerate() {
+            for i in [c.a as usize, c.b as usize] {
+                m.placed.entry(i).or_default().push(k);
+                for j in sk.evaluated_from(i) { m.own.entry(j).or_default().push(k); }
+            }
+        }
+        m
+    }
+
+    /// Claim `claim` is the next to judge: let go what need not be kept for it and those after, of
+    /// which `most` facets wait.
+    fn settle(&mut self, sk: &Sketch, claim: usize, most: usize) {
+        let next = |e: Evaluation| {
+            let read = if matches!(e, Evaluation::Own(_)) { &self.own } else { &self.placed };
+            let by = read.get(&e.solid())?;
+            by.get(by.partition_point(|&k| k < claim)).copied()
+        };
+        let mut held: Vec<(usize, Evaluation)> =
+            self.made.iter().map(|&e| (next(e).unwrap_or(usize::MAX), e)).collect();
+        held.sort();
+        let mut waiting = 0;
+        for (read, e) in held {
+            if read > claim {
+                let size = sk.caches.facets(e);
+                if read == usize::MAX || waiting + size > most {
+                    sk.caches.let_go(e);
+                    self.made.remove(&e);
+                    continue;
+                }
+                waiting += size;
+            }
+        }
+    }
+}
+
 /// **The drawing's claims about solids, judged a pose at a time** (`step`), so a host can say
 /// where the judging stands between poses and drop it for a newer drawing: a claim over a sweep
 /// is 37 poses, each a solid evaluated, and a drawing's claims take seconds.  `judge_solids` is
@@ -395,6 +455,10 @@ pub struct ClaimJudge {
     verdicts: Vec<SolidVerdict>,
     /// The curves said to lie on a face (`Sketch::on_faces`), read after the claims about solids.
     on_faces: Vec<FaceVerdict>,
+    /// What it has meshed of the drawing's solids, read from the first claim on.
+    meshes: Option<Meshes>,
+    /// The most facets kept for claims later than the next (`WAITING`).
+    waiting: usize,
 }
 
 impl ClaimJudge {
@@ -405,8 +469,13 @@ impl ClaimJudge {
             else { Ok(()) };
         ClaimJudge {
             current_pose, claim: 0, reading: None, poses: Vec::new(), verdicts: Vec::new(),
-            on_faces: Vec::new(),
+            on_faces: Vec::new(), meshes: None, waiting: WAITING,
         }
+    }
+
+    /// The same judge, keeping no more than `facets` for claims later than the next.
+    pub fn keeping(self, facets: usize) -> ClaimJudge {
+        ClaimJudge { waiting: facets, ..self }
     }
 
     /// Whether every claim of `sk` is judged.
@@ -423,8 +492,11 @@ impl ClaimJudge {
             }
             return self.done(sk);
         };
+        let before = sk.caches.evaluations();
         let pose = self.pose(sk, c);
         self.poses.push(pose);
+        let meshes = self.meshes.get_or_insert_with(|| Meshes::of(sk));
+        meshes.made.extend(sk.caches.evaluations().difference(&before));
         if self.poses.len() >= pose_count(c) {
             self.verdicts.push(SolidVerdict {
                 stmt: c.stmt,
@@ -438,6 +510,7 @@ impl ClaimJudge {
             });
             self.reading = None;
             self.claim += 1;
+            meshes.settle(sk, self.claim, self.waiting);
         }
         self.done(sk)
     }

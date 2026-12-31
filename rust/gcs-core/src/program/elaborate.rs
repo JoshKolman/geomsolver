@@ -1145,7 +1145,7 @@ fn solids_and_surfaces(
     super::regions::settle_bound(&cx.sk, &mut cx.probes, &mut cx.diags);
     let Elab { doc, sk, res, map, diags, probes, .. } = cx;
     let (body, skip) = (&flat.body, &flat.skip);
-    solids(doc, sk, res, map, body, skip, probes, diags);
+    solids(doc, sk, res, map, body, skip, probes, &flat.expansion.instances, diags);
     // and what a definition written as a path past one names (#1876)
     named_past(sk, res, &flat.expansion.named_past, diags);
     // each stamped with its binding (#566) before a body's faces are read: a round meets what a
@@ -1273,27 +1273,19 @@ fn named_past(sk: &crate::model::Sketch, res: &Resolver, named: &[crate::flatten
         let Some(e) = res.of.get(&n.past.of)
             .filter(|e| e.kind == EntKind::Solid && e.i() < sk.solids.len()) else { continue };
         let (name, w) = (&n.name, &n.written);
-        let faces = crate::solid::faces::face_paths(sk, e.i());
-        let count = |path: &[String]| faces.iter().filter(|f| f.listed_by(path, "")).count();
-        // (a face listed as `faces` is itself)
-        let (path, set) = match n.past.path.split_last() {
-            Some((l, path)) if l == crate::flatten::FACES && count(&n.past.path) == 0 => {
-                (path, true)
-            }
-            _ => (&n.past.path[..], false),
-        };
-        let chosen = |what: &'static str, faces: &str| (what, format!(
+        let chosen = |faces: &str| format!(
             "write `{w}` where it is read, hand it to a component as an argument, or name it \
-             as a set of faces, `{name} := {{ a | a in {w}{faces} }}`"));
-        let (what, write) = match count(path) {
-            0 => continue,
-            _ if set => chosen("a set of faces", ""),
-            _ if crate::solid::reaches_body(sk, e.i(), path) => ("a body reached through another",
-                format!("write `{w}` where its faces are read, or hand it to a component as an \
-                    argument, and use the body's own name in a `cut`, a `union` or a `common`")),
-            1 => chosen("a face", ".faces"),
-            _ => chosen("a group of faces", ".faces"),
+             as a set of faces, `{name} := {{ a | a in {w}{faces} }}`");
+        let past = super::solids::Past::of(sk, e.i(), &n.past.path);
+        let write = match past {
+            super::solids::Past::Nothing => continue,
+            super::solids::Past::Set => chosen(""),
+            super::solids::Past::Body(_) => format!("write `{w}` where its faces are read, or hand it \
+                to a component as an argument, and use the body's own name in a `cut`, a `union` or \
+                a `common`"),
+            super::solids::Past::Face | super::solids::Past::Faces => chosen(".faces"),
         };
+        let what = past.a();
         for d in diags.iter_mut().filter(|d| d.span == n.past.at && d.code == Code::E103) {
             d.message = format!("`{w}` is {what}, and `{name} := …` gives it no second name: \
                 {write}");

@@ -374,9 +374,12 @@ impl Walk<'_> {
                 SolidDef::Body {..} => Vec::new(),
                 // a tool through a body reads its material, and a region lowered to nothing is none of
                 // it: a convex edge's fill beside a flat cut `through:` the body it rounds; nor one built
-                // with others as one (`lump`), which the first of them stands for
+                // with others as one (`lump`), which the first of them stands for; nor a rolled
+                // round, built after what it is rolled on is cut (`rolled`)
                 _ => {
-                    let mut on: Vec<u32> = super::evaluation_operands(sk,i)?.into_iter().filter(|o| !walk.nowhere(o) && !walk.stood_for(*o)).collect();
+                    let operands = sk.solids[i].operands();
+                    let mut on: Vec<u32> = super::evaluation_operands(sk,i)?.into_iter().filter(|o| !walk.nowhere(o)
+                        && !walk.stood_for(*o) && (operands.contains(o) || !walk.rolled(*o))).collect();
                     // a body grown is built on the body's own boundary
                     on.extend(walk.route(i).and_then(|r| r.built_on()));
                     on
@@ -461,6 +464,18 @@ impl<'a> Walk<'a> {
     /// Whether region `o` is built as one with others that the first of them stands for (`lump`).
     fn stood_for(&self,o: u32) -> bool {
         self.groups.iter().any(|(&first,members)| first != o as usize && members.contains(&o))
+    }
+
+    /// **Whether region `o`, with those it stands for, is built with a ball rolled or a flat cut along a
+    /// traced run** (#1891): built against the body it rounds as that body's other terms make it, its
+    /// cuts among them, so never the material a tool cutting that body is ended by — the tool would
+    /// wait on the round and the round on the tool.  The tool is ended no shorter for it: what a ball
+    /// adds lies between the ball and the faces it touches, and is farthest any way at a point of one
+    /// of those faces, never on the ball's own side, which the ball lies beyond; so it is within the
+    /// box of the body it rounds, whose material the tool is ended by.
+    fn rolled(&self,o: u32) -> bool {
+        let members = self.groups.get(&(o as usize)).map_or(std::slice::from_ref(&o),|m| &m[..]);
+        members.iter().any(|&m| self.pieces_of(m).iter().any(|p| matches!(p,super::lowering::Piece::Rolled(_))))
     }
 
     /// Body `i`'s sets, read on its first visit: its swept cuts listed apart where only static
@@ -600,7 +615,7 @@ impl<'a> Walk<'a> {
                 // over a body's faces, an entry of the lowering table (#194): its pieces, with those
                 // of the regions it stands for in its body's set
                 super::region::Route::Lowered(l) => {
-                    if l.map_err(|e| said(sk,i,e))?.is_empty() {
+                    if l.map_err(|e| refused(sk,i,&e))?.is_empty() {
                         return Err(format!("`{}` holds nowhere",sk.solid_said(i)))
                     }
                     let members = self.groups.get(&i).cloned().unwrap_or_else(|| vec![i as u32]);
@@ -923,15 +938,22 @@ pub(crate) fn face_brep(sk: &Sketch,face: usize) -> Result<crate::brep::Brep,Str
     crate::brep::build::face(&p).map_err(|e| name(String::from(e)))
 }
 
+/// What a lowered region `i` is refused by, as `said` says it: of naming the statements that left its
+/// faces under one name but where the face its run ends on is the cause (`Refusal::by_end`, #1886).
+pub(super) fn refused(sk: &Sketch,i: usize,e: &super::lowering::Refusal) -> String { said_of(sk,i,&e.why,!e.by_end) }
+
 /// A refusal of solid `i` in its words: `` `name`: why `` (`Sketch::solid_said`), its name not
 /// said again where `why` begins with the solid's key already — a region's refusal names its
 /// solid, and a chain reads `` `x`: x: `` (#948).
-pub(super) fn said(sk: &Sketch,i: usize,why: impl std::fmt::Display) -> String {
+pub(super) fn said(sk: &Sketch,i: usize,why: impl std::fmt::Display) -> String { said_of(sk,i,why,true) }
+
+/// `said`, and of a name its faces share only where `naming`.
+fn said_of(sk: &Sketch,i: usize,why: impl std::fmt::Display,naming: bool) -> String {
     let why = why.to_string();
     let key = format!("{}: ",sk.solids[i].name);
     let why = why.strip_prefix(&key).unwrap_or(&why);
     let (faces,shared) = faces_said(sk,i).map_or((String::new(),String::new()),|(faces,shared)| {
-        (format!(" (where {faces} meet)"),shared.map_or(String::new(),|s| format!("; {s}")))
+        (format!(" (where {faces} meet)"),shared.filter(|_| naming).map_or(String::new(),|s| format!("; {s}")))
     });
     format!("`{}`{faces}: {why}{shared}",sk.solid_said(i))
 }

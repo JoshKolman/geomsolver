@@ -464,6 +464,29 @@ impl EvaluatedSolid {
             unbuilt: why,
         }))
     }
+    /// **Solid `si`'s exact build and how far it may stand off what is drawn** (model units), nothing
+    /// meshed (#1888): what a claim is settled by where two solids' boxes are far enough apart
+    /// (`clear::boxes`).  The build of a solid with a curved face is trusted no nearer than its facets
+    /// are at `unit`, and one a sweep is cut in, held to no tolerance here, no nearer than `GROSS_FIT`
+    /// besides.  `None` where no exact build is in hand or to be had: a solid that does not validate,
+    /// one the facet term or a field evaluates, one a host builds.
+    pub(crate) fn box_ahead(sk: &Sketch, si: usize, unit: f64) -> Option<Ahead> {
+        if !crate::solid::EVALUATES || facets_only() || sk.awaits_supply(si) {
+            return None;
+        }
+        super::validate(sk, si).ok()?;
+        let swept = super::cad::contains_sweep(sk, si);
+        // a sweep's build is the one supplied for a claim, never one begun here
+        if swept {
+            sk.supplied_exact_solid(sk.bound(si).map_or(si, |b| b.rep))?;
+        }
+        let exact = sk.exact_solid(si).ok()?;
+        let curved = exact.brep.faces().iter()
+            .any(|f| !matches!(f.surface, crate::brep::geom::Surface::Plane(_)));
+        let off = if curved { crate::curve::flatness(unit) } else { 0.0 }
+            + if swept { GROSS_FIT / exact.mm } else { 0.0 };
+        Some(Ahead { exact, off })
+    }
     /// **What an evaluation of solid `si` is about to mesh from its field, said before it does**
     /// (#961): where its boundary is its material field's (`sweeps_among`), no surface or exact
     /// build was supplied for it, and the sketch meshes fields here and now
@@ -1217,6 +1240,10 @@ impl EvaluatedSolid {
         if !self.provisional() { return Ok(()) }
         Err(format!("`{}`: its surface is still being refined", self.shape.called()))
     }
+    /// How many facets its evaluation holds.
+    pub(crate) fn facet_count(&self) -> usize {
+        self.shape.csg.prims.iter().map(|p| p.facets.len()).sum()
+    }
     pub(crate) fn classifier(&self) -> &Csg {
         &self.shape.csg
     }
@@ -1500,6 +1527,35 @@ const BREP_ANGULAR: f64 = std::f64::consts::TAU / 64.0;
 /// length the approximation names: a solid a micron across is meshed as finely, for its size, as
 /// one a metre across — the facet term's rule too, which never cuts a turn coarser than 64 steps.
 const BREP_RELATIVE_SAG: f64 = 5e-4;
+
+/// A solid's exact build in hand, and how far (model units) it may stand off what is drawn
+/// (`EvaluatedSolid::box_ahead`).
+pub(crate) struct Ahead {
+    exact: std::rc::Rc<crate::solid::Exact>,
+    off: f64,
+}
+
+impl Ahead {
+    /// The box its B-rep is culled by, in the world: read cheaply, and proof of nothing.
+    pub(crate) fn culled(&self) -> Box3 {
+        self.world(self.exact.brep.bounds())
+    }
+    /// The box in the world it is proved to lie in, and how far what is drawn may stand out of it;
+    /// `None` where none is proved.
+    pub(crate) fn proved(&self) -> Option<(Box3, f64)> {
+        let b = self.world(self.exact.brep.proved_bounds()?);
+        let far = b.lo.iter().chain(&b.hi).chain(&self.exact.origin).fold(0.0f64, |m, x| m.max(x.abs()));
+        Some((b, self.off + 8.0 * f64::EPSILON * far))
+    }
+    fn world(&self, (lo, hi): ([f64; 3], [f64; 3])) -> Box3 {
+        let at = |p: [f64; 3]| std::array::from_fn(|k| self.exact.origin[k] + p[k] / self.exact.mm);
+        Box3 { lo: at(lo), hi: at(hi) }
+    }
+}
+
+/// How far (mm) a sheet fitted to a sweep may stand off it where the build is held to no tolerance:
+/// the kernel's gross bar (`sheet::Tolerance`).
+const GROSS_FIT: f64 = 0.25;
 
 /// Whether `SOLVENT_SOLIDS=facets` asks every static solid of the facet term (for comparison and
 /// measurement against the exact B-rep).

@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `Brep::proved_bounds`: a box the whole boundary is proved to lie in, or none where that is not
+  proved (a trace along which two surfaces all but touch, whose box is a measured one). What a
+  verdict may rest on, where `bounds` is what a cull may (#1888).
+
 - The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
   far below the sag it is made to. The points crowded there, and written as an STL, in single precision,
   the mesh of brep-bench's tumbling Benchy was not closed.
@@ -25,6 +29,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - An edge that lies along a face but for a stretch a few tolerances off it is read as lying along it,
   proved in intervals; it was refused with "its search read more boxes than any search may". So the two
   pieces of a foot rolled along a drum and on along the fillet beside it are united (#1872).
+- A foot whose run ends on a face too low for its ball, a rib ending all but flush on a barrel with its
+  top rounded, is refused by that face and how far it stands off the barrel, where the ball turns back
+  over it. It was refused for "no one section joins the run to the piece going on" (#1886).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
 - A solid shelled inward (or shrunk) where bores cross: the bores' broken walls are swept as the bands
@@ -32,6 +39,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   that borders an opening. And with `Join::Sharp`, pipes joined in a cross or a tee, the moved walls
   extended until they meet; one joined with `Join::Round`, open at its ends, is still refused.
   brep-bench's five new cases of these are built.
+- A face's thinness and an edge's length (`sliver::slivers`) are read off the curves, not off sixteen
+  chords of each: a face 0.19 mm wide beside a 10 mm rim is no longer said to be 640 nm, and one 5 µm
+  wide is found wherever round the rim it stands (#1885).
+- A recipe a node of which is built from itself is refused by the name of that node's solid. It ran out
+  of stack.
 
 ## [0.45.2] - 2026-12-30
 

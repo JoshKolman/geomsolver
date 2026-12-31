@@ -74,6 +74,11 @@ pub(super) fn block(prefix: &str, stmt: u32) -> String {
     format!("{prefix}#{stmt}.")
 }
 
+/// The prefix of the `k`th copy of the block `stmt`, past what the block stands under.
+pub(crate) fn copy(stmt: u32, k: u32) -> String {
+    format!("{}{k}.", block("", stmt))
+}
+
 /// The point a measurement's `k`th set is measured from, local to where the statement stands:
 /// `#{statement}.m{k}`.
 pub(super) fn measured(stmt: u32, k: usize) -> String {
