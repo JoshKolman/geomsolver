@@ -41,6 +41,7 @@ export interface Diagnosis {
   claimsTheorem: Constraint[];     /* `claim ...` statements: hold, and add no rank */
   claimsViolated: Constraint[];    /* do not hold at this solution */
   claimsConsuming: Constraint[];   /* hold only by the pose; enforcing one would take a DOF */
+  claimsAsDrawnOnly: boolean;      /* each judged at the drawing alone: its numbers have limits */
   /* each claim of a curve's points (#1669), in the lists above too where it is told: `holds` null
    * where it is not, and why; the place it is told by, or not told at, in space */
   claimsAlong: { constraint: Constraint; holds: boolean | null; why: string | null;
@@ -141,6 +142,7 @@ interface RawDiagnosis {
   claimsTheorem: number[];
   claimsViolated: number[];
   claimsConsuming: number[];
+  claimsAsDrawnOnly?: boolean;
   claimsAlong: { constraint: number; holds: boolean | null; why: string | null;
                  reading: number | null; past: number | null; at: number | null;
                  point: number[] | null }[];
@@ -193,6 +195,7 @@ function fromRaw(sk: Sketch, d: RawDiagnosis): Diagnosis {
     claimsTheorem: cons(d.claimsTheorem),
     claimsViolated: cons(d.claimsViolated),
     claimsConsuming: cons(d.claimsConsuming),
+    claimsAsDrawnOnly: d.claimsAsDrawnOnly ?? false,
     claimsAlong: d.claimsAlong.flatMap(({ constraint: id, holds, why, reading, past, point }) => {
       const c = sk.constraintById(id);
       return c ? [{ constraint: c, holds, why, reading, past, point }] : [];

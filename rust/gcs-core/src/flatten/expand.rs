@@ -2056,7 +2056,7 @@ impl<'a> Walk<'a> {
             let Some(t) = w.text.take() else { continue };
             let t = self.subst_sym(&t, vals, scope);
             match super::values::value_aff(&t, vals, self.units) {
-                Ok(a) if a.free.is_none() && a.dim.is_scalar() => w.value = a.c,
+                Ok(a) if a.number().is_some() && a.dim.is_scalar() => w.value = a.c,
                 Ok(_) => faults.push((w.span, format!("a weight is a plain number, and `{t}` is not"))),
                 Err(e) => faults.push((w.span, format!("`{t}`: {e}"))),
             }
@@ -2114,7 +2114,7 @@ impl<'a> Walk<'a> {
         of: &str,
     ) -> Result<Option<f64>, String> {
         let t = self.subst_sym(&t, vals, scope);
-        match super::values::value_number(&t, vals, self.units) {
+        match super::values::value_stated(&t, vals, self.units) {
             Ok(v) => {
                 let v = crate::program::member_takes(of, &v).map_err(|e| format!("`{t}`: {e}"))?;
                 Ok(Some(v.c))

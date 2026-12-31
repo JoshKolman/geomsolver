@@ -16,6 +16,7 @@ use super::*;
 use super::apply::Use;
 use std::rc::Rc;
 use crate::constraints::{builtin_word, Fixity};
+use crate::expr::limits;
 use crate::syntax::{Arg, OpArg, Relation, WordDef, Worded, Written};
 
 /// How a word's parameter is read in its body: a number bound in its scope, a selector word put
@@ -600,6 +601,11 @@ impl<'a> Walk<'a> {
         for (name, (text, span)) in &values {
             let kind = kinds.get(name).copied().unwrap_or(Param::Number);
             let number = match kind {
+                Param::Number | Param::Passed if limits::written(text, self.units) => {
+                    Some(self.own_number(*span, scope).and_then(|own| {
+                        super::values::value_minted(text, &*scope.vals, self.units, &own)
+                    }).inspect(|a| self.limited(a)))
+                }
                 Param::Number => Some(value_aff(text, &*scope.vals, self.units)),
                 Param::Passed => value_aff(text, &*scope.vals, self.units).ok().map(Ok),
                 _ => None,

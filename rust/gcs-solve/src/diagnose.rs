@@ -67,6 +67,7 @@ pub mod analysis;
 mod parts;
 mod certified;
 pub(crate) use certified::inverse;
+pub use certified::linear;
 mod certified_solids;
 mod claims;
 mod mobile;

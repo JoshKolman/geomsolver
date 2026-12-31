@@ -2031,6 +2031,11 @@ fn bound_of(
                 super::regions::of_slot(&v, sk, ckind.dimension_kind(), ckind.spec()[i].0)
                     .map_err(|m| (Code::E103, arg_span(a), m))?;
             }
+            // nothing would say how the bound moves with it (#1898)
+            if matches!(&v, CArg::Expr(e) if crate::expr::has_limits(&e.text)) {
+                return Err((Code::E103, arg_span(a), "an interval's upper end is one number, and \
+                    this has limits: write two bounds, `distance(>= a)` and `distance(<= b)`".into()));
+            }
             Some(settled_number(&v, sk).ok_or_else(not)?)
         }
     };

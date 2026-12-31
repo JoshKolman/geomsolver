@@ -11,7 +11,7 @@
 //! where it is written.
 
 use super::*;
-use super::values::{is_reference, group_members, value_aff};
+use super::values::{is_reference, group_members};
 use crate::syntax::{InstVal, Instance};
 use std::rc::Rc;
 
@@ -337,7 +337,8 @@ impl Walk<'_> {
         let a = match read.defs.get(name).cloned() {
             Some((text, ty)) => {
                 self.ready(read, &text, depth)?;
-                let a = value_aff(&text, &read.table, self.units)?;
+                let own = format!("{}{name}", read.key);
+                let a = super::values::value_minted(&text, &read.table, self.units, &own)?;
                 match ty {
                     Some(ty) => typed(a, ty, name)?,
                     None => a,

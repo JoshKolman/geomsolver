@@ -346,6 +346,7 @@ fn expand(
                                     comp: i.comp, drawn: i.drawn })
         .collect();
     cx.sk.declared = std::mem::take(&mut expansion.unknowns);
+    cx.sk.limits = std::mem::take(&mut expansion.limits);
     cx.sk.parameters = std::mem::take(&mut expansion.parameters);
     cx.sk.materials = std::mem::take(&mut expansion.materials);
     // each face family's running number, held where its drawn station stands (#243 L1)

@@ -160,7 +160,7 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
             ])
         })
         .collect();
-    object([
+    let mut o = object([
         ("nParams", (d.n_params as i64).into()),
         ("nEquations", (d.n_equations as i64).into()),
         ("structuralRank", (d.structural_rank as i64).into()),
@@ -252,7 +252,7 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
             Json::Arr(
                 d.solid_claims
                     .iter()
-                    .map(solid_claim_json)
+                    .map(|v| as_drawn_json(sk, solid_claim_json(v)))
                     .chain(d.clear_among.iter().map(|v| clear_among_json(sk, v)))
                     .collect(),
             ),
@@ -260,10 +260,13 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         // what the ones certified rest on, where one is
         ("solidClaimsRest", certified_solids_text(&d.solid_claims).map_or(Json::Null, Json::from)),
         // each curve said to lie on a face, stated and claimed, read off the exact face (#1394)
-        ("onFaces", Json::Arr(d.on_faces.iter().map(|v| on_face_json(sk.units, v)).collect())),
+        ("onFaces", Json::Arr(d.on_faces.iter().map(|v| {
+            let o = on_face_json(sk.units, v);
+            if v.on.claim { as_drawn_json(sk, o) } else { o }
+        }).collect())),
         // each two faces claimed to touch (#1895)
-        ("faceTouches",
-         Json::Arr(d.face_touches.iter().map(|v| touch_json(sk.units, v)).collect())),
+        ("faceTouches", Json::Arr(
+            d.face_touches.iter().map(|v| as_drawn_json(sk, touch_json(sk.units, v))).collect())),
         ("underParams", ids(&d.under_params)),
         ("structuralUnderParams", ids(&d.structural_under_params)),
         ("components", Json::Arr(components)),
@@ -315,7 +318,10 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
             }
             o
         }).collect())),
-    ])
+    ]);
+    // each of these claims judged at the drawing alone, which has numbers with limits (#1898)
+    if toleranced(sk) { o.set("claimsAsDrawnOnly", true.into()); }
+    o
 }
 
 /// **What an energy came to** (§9.10, #121), of its statement as `said`: its verdict, and why, where it
@@ -521,7 +527,7 @@ pub fn claims_along_texts(sk: &Sketch, d: &Diagnosis, map: &crate::program::Sour
             }
             (Outcome::Open(why), None) => format!("not proved: {why}"),
         };
-        Some(format!("{text} — {said}"))
+        Some(as_drawn(sk, &format!("{text} — {said}")))
     }).collect()
 }
 
@@ -1012,6 +1018,7 @@ pub fn scenario_answers(sk: &Sketch, s: &crate::program::Stated, read: &crate::b
             Err(why) => (None, None, format!("{head} has no answer: {why}")),
         };
         let text = format!("scenario `{}`: {said}", s.scenario.name);
+        let text = if r.grade() == Grade::Claim { as_drawn(sk, &text) } else { text };
         let error = value.and(error);
         out.push(ScenarioAnswer { index: k, head, grade, value, error, holds, text });
     }
@@ -1072,6 +1079,7 @@ pub fn measure_answers(sk: &Sketch, measures: &[crate::program::MeasureStated])
             }
             Err(why) => (None, None, None, format!("{head} has no answer: {why}")),
         };
+        let text = if m.claim { as_drawn(sk, &text) } else { text };
         Some(ScenarioAnswer { index: k, head, grade, value, error, holds, text })
     }).collect()
 }
@@ -1119,6 +1127,9 @@ pub fn value_text(units: crate::units::Units, name: &str, v: &crate::flatten::Va
 /// what it says, whether it is a theorem or refuted (a value is worked out before the solve, so
 /// it is never consuming), and each value it reads.
 pub fn value_claim_text(units: crate::units::Units, c: &crate::flatten::ValueClaimed) -> String {
+    if let Some(v) = &c.within {
+        return within_text(units, &c.text, v, &[], &Ok(c.drawn), &c.reads);
+    }
     let verdict = if c.holds { "theorem" } else { "refuted" };
     let reads: Vec<String> = c.reads.iter().map(|(n, v)| value_text(units, n, v)).collect();
     if reads.is_empty() {
@@ -1126,6 +1137,133 @@ pub fn value_claim_text(units: crate::units::Units, c: &crate::flatten::ValueCla
     } else {
         format!("claim {} — {verdict}: {}", c.text, reads.join(", "))
     }
+}
+
+/// What a claim not judged over the drawing's limits says of itself (#1898).
+pub const DRAWN_ONLY: &str = "as drawn only";
+
+/// Whether a drawing reads a number with limits: known to it, or, of one read back from data, in its
+/// dimensions.
+fn toleranced(sk: &Sketch) -> bool { !(sk.limits.is_empty() && sk.varied.is_empty()) }
+
+/// `text`, a claim's verdict read at the drawing alone, saying so where the drawing has numbers with
+/// limits (#1898): no size but the one stated was asked of.
+pub fn as_drawn(sk: &Sketch, text: &str) -> String {
+    if !toleranced(sk) { text.to_string() } else { format!("{text} ({DRAWN_ONLY})") }
+}
+
+/// `claim`, a claim's verdict as JSON, saying so as `as_drawn` does: `asDrawnOnly`, there only
+/// where the drawing has numbers with limits.
+pub fn as_drawn_json(sk: &Sketch, mut claim: Json) -> Json {
+    if !toleranced(sk) { return claim; }
+    for key in ["text", "line"] {
+        let said = claim.get(key).map(|t| as_drawn(sk, t.as_str()));
+        if let Some(said) = said { claim.set(key, said.into()); }
+    }
+    claim.set("asDrawnOnly", true.into());
+    claim
+}
+
+/// The most sizes a claim's line names before it counts the rest.
+const SIZES: usize = 8;
+
+/// **A claim judged over every size within the limits** (#1898): `claim distance(a, b, along: d) >=
+/// 0.05mm — fails within the limits at bore = 25mm, shaft = 25.022mm: distance(a, b, along: d) =
+/// -0.022 mm; as drawn it holds: …`.  `at` is what is measured there and `reads` what it is drawn as.
+fn within_text(
+    units: crate::units::Units,
+    text: &str,
+    verdict: &crate::expr::limits::Verdict,
+    at: &[(String, crate::flatten::Valued)],
+    drawn: &Result<bool, String>,
+    reads: &[(String, crate::flatten::Valued)],
+) -> String {
+    use crate::expr::limits::Verdict;
+    let said = |v: &[(String, crate::flatten::Valued)]| v.iter()
+        .map(|(n, v)| value_text(units, n, v)).collect::<Vec<_>>().join(", ");
+    let sizes = |s: &crate::expr::limits::Sizes| {
+        let mut out: Vec<String> = s.values().take(SIZES).map(|(l, off)| {
+            let (name, value) = size_said(units, l, *off);
+            format!("{name} = {value}")
+        }).collect();
+        if s.len() > SIZES { out.push(format!("and {} more", s.len() - SIZES)); }
+        out.join(", ")
+    };
+    let there = |lead: &str, s: &crate::expr::limits::Sizes| match (s.is_empty(), at.is_empty()) {
+        (true, _) => String::new(),
+        (false, true) => format!("{lead} at {}", sizes(s)),
+        (false, false) => format!("{lead} at {}: {}", sizes(s), said(at)),
+    };
+    let found = match verdict {
+        Verdict::Holds(s) => format!("holds for every size within the limits{}",
+                                     there(", nearest to failing", s)),
+        Verdict::Fails(s) => format!("fails within the limits{}", there("", s)),
+        Verdict::Unsettled(why) => format!("no answer within the limits: {why}"),
+    };
+    let drawn = match drawn {
+        Ok(true) => "it holds".to_string(),
+        Ok(false) => "it fails".to_string(),
+        Err(why) => format!("no answer: {why}"),
+    };
+    let reads = if reads.is_empty() { String::new() } else { format!(": {}", said(reads)) };
+    format!("claim {text} — {found}; as drawn {drawn}{reads}")
+}
+
+/// A number with limits as a person names it, and its size `off` from what is stated.
+fn size_said(units: crate::units::Units, l: &crate::expr::Limits, off: f64) -> (String, String) {
+    let name = l.called().map_or_else(|| l.text(units), crate::program::public_path);
+    (name, crate::expr::limits::said(l.stated + off, units))
+}
+
+/// **The limits no claim is judged over** (#1898), said so: a fit drawn and not claimed is not
+/// judged.  Nothing where a claim has no answer, whose numbers are not known.
+pub fn unread_limits_text(
+    sk: &Sketch,
+    values: &[crate::flatten::ValueClaimed],
+    measured: &[crate::program::MeasuredJudged],
+) -> Option<String> {
+    use crate::expr::limits::Verdict;
+    let open = |v: Option<&Verdict>| matches!(v, Some(Verdict::Unsettled(_)));
+    if values.iter().any(|c| open(c.within.as_ref()))
+        || measured.iter().any(|c| open(c.within.as_ref().map(|w| &w.verdict))) {
+        return None;
+    }
+    let read: std::collections::BTreeSet<&str> = values.iter().map(|c| &c.limits)
+        .chain(measured.iter().filter_map(|c| c.within.as_ref()).map(|w| &w.limits))
+        .flatten().map(String::as_str).collect();
+    let mut left: Vec<String> = sk.limits.values().filter(|l| !read.contains(l.name.as_str()))
+        .map(|l| l.called().map_or_else(|| l.text(sk.units), crate::program::public_path)).collect();
+    if left.is_empty() { return None; }
+    let more = left.len().saturating_sub(SIZES);
+    left.truncate(SIZES);
+    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+    Some(format!("limits no claim is judged over: {}{more}", left.join(", ")))
+}
+
+/// What `within_text` says, as JSON: whether it `holds` (`null` where there is no answer), the
+/// `sizes` nearest to failing by name, what it `reads` there, and whether it holds `asDrawn`.
+fn within_json(
+    units: crate::units::Units,
+    verdict: &crate::expr::limits::Verdict,
+    at: &[(String, crate::flatten::Valued)],
+    drawn: &Result<bool, String>,
+) -> Json {
+    use crate::expr::limits::Verdict;
+    let (holds, sizes) = match verdict {
+        Verdict::Holds(s) => (Json::Bool(true), Some(s)),
+        Verdict::Fails(s) => (Json::Bool(false), Some(s)),
+        Verdict::Unsettled(_) => (Json::Null, None),
+    };
+    let sizes = sizes.into_iter().flat_map(|s| s.values()).map(|(l, off)| {
+        let (name, value) = size_said(units, l, *off);
+        (name, Json::from(value.as_str()))
+    }).collect();
+    object([
+        ("holds", holds),
+        ("sizes", Json::Obj(sizes)),
+        ("reads", values_json(units, at.iter().map(|(n, v)| (n, v)))),
+        ("asDrawn", drawn.as_ref().map_or(Json::Null, |h| Json::Bool(*h))),
+    ])
 }
 
 /// **`value_text` as JSON** (#596): each name to its `value` in the unit it reads in, that
@@ -1153,6 +1291,15 @@ pub fn values_json<'v>(
 pub fn measured_claim_text(units: crate::units::Units, c: &crate::program::MeasuredJudged)
     -> String
 {
+    if let Some(w) = &c.within {
+        return within_text(units, &c.text, &w.verdict, &w.at, &w.drawn, &c.reads);
+    }
+    let text = measured_as_drawn(units, c);
+    if c.drawn_only { format!("{text} ({DRAWN_ONLY})") } else { text }
+}
+
+/// A claim over measurements judged where the drawing solved to, or along its sweep.
+fn measured_as_drawn(units: crate::units::Units, c: &crate::program::MeasuredJudged) -> String {
     let reads: Vec<String> = c.reads.iter().map(|(n, v)| value_text(units, n, v)).collect();
     let (over, at) = c.swept.as_ref().map_or_else(Default::default, |s| {
         let at = value_text(units, &s.over, &s.at);
@@ -1229,6 +1376,9 @@ pub fn measured_claims_json(units: crate::units::Units, claims: &[crate::program
             ("text", measured_claim_text(units, c).into()),
         ]);
         if let Err(why) = &c.holds { o.set("why", why.as_str().into()); }
+        if let Some(w) = &c.within {
+            o.set("within", within_json(units, &w.verdict, &w.at, &w.drawn));
+        }
         // the sample it is reported at, where it was judged over a sweep (#74)
         if let Some(s) = &c.swept {
             o.set("at", values_json(units, [(&s.over, &s.at)]));
@@ -1276,12 +1426,19 @@ pub fn certified_solids_text(claims: &[crate::diagnose::SolidVerdict]) -> Option
 pub fn value_claims_json(units: crate::units::Units, claims: &[crate::flatten::ValueClaimed])
     -> Json
 {
-    Json::Arr(claims.iter().map(|c| object([
-        ("claim", c.text.as_str().into()),
-        ("holds", c.holds.into()),
-        ("values", values_json(units, c.reads.iter().map(|(n, v)| (n, v)))),
-        ("text", value_claim_text(units, c).into()),
-    ])).collect())
+    Json::Arr(claims.iter().map(|c| {
+        let mut o = object([
+            ("claim", c.text.as_str().into()),
+            ("holds", c.holds.into()),
+            ("values", values_json(units, c.reads.iter().map(|(n, v)| (n, v)))),
+            ("text", value_claim_text(units, c).into()),
+        ]);
+        if let Some(v) = &c.within {
+            if matches!(v, crate::expr::limits::Verdict::Unsettled(_)) { o.set("holds", Json::Null); }
+            o.set("within", within_json(units, v, &[], &Ok(c.drawn)));
+        }
+        o
+    }).collect())
 }
 
 /// **The parameters a drawing declares** (#398 L), for a timeline: each by name, what it is and
@@ -2662,18 +2819,19 @@ fn outcome_text(outcome: crate::diagnose::SolidOutcome) -> &'static str {
 
 /// **A claim that no two of several solids share material** (#1894), a line each: what it came to and
 /// how much was read, then what a check of every pair lists (`interference_text`) — each pair that
-/// shares material, how deep and between which faces, and what could not be judged.
+/// shares material, how deep and between which faces, and what could not be judged.  The first says
+/// so where the drawing has numbers with limits (`as_drawn`).
 pub fn clear_among_texts(sk: &Sketch, v: &crate::diagnose::AmongVerdict) -> Vec<String> {
     use crate::clear::Checked;
     let nowhere = |_: usize| None;
     let head = format!("{} — {}", v.text(), outcome_text(v.outcome()));
     let (read, rows) = match v.found() {
-        Err(why) => return vec![format!("{head}: {why}")],
+        Err(why) => return vec![as_drawn(sk, &format!("{head}: {why}"))],
         Ok(Checked::Here(f)) => (interference_counts(f), interference_rows(sk, f, &nowhere)),
         Ok(Checked::Over(f)) => (format!("sampled at {}, {}", f.samples,
             interference_over_counts(f)), interference_over_rows(sk, f, &nowhere)),
     };
-    let mut lines = vec![format!("{head}, {read}")];
+    let mut lines = vec![as_drawn(sk, &format!("{head}, {read}"))];
     lines.extend(rows.into_iter().map(Row::text));
     lines
 }
@@ -2683,7 +2841,7 @@ pub fn clear_among_texts(sk: &Sketch, v: &crate::diagnose::AmongVerdict) -> Vec<
 pub fn clear_among_json(sk: &Sketch, v: &crate::diagnose::AmongVerdict) -> Json {
     use crate::clear::Checked;
     let deepest = v.witness();
-    object([
+    let mut o = object([
         ("statement", v.text().into()),
         ("text", clear_among_texts(sk, v).join("\n").into()),
         ("measured", deepest.map_or(Json::Null, |m| Json::Num(-m.depth))),
@@ -2698,7 +2856,9 @@ pub fn clear_among_json(sk: &Sketch, v: &crate::diagnose::AmongVerdict) -> Json 
             Ok(Checked::Over(f)) => interference_over_json(sk, f),
             Err(_) => Json::Null,
         }),
-    ])
+    ]);
+    if toleranced(sk) { o.set("asDrawnOnly", true.into()); }
+    o
 }
 
 /// The same immutable claim result supplies terminal and JSON reports.

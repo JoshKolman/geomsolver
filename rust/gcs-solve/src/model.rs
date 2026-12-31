@@ -303,6 +303,12 @@ pub struct Sketch {
     /// `expr::evaluate` when it allocates the unknown (its seed, its dimension).  Set by
     /// elaboration and never written to a document.
     pub declared: BTreeMap<String, Declared>,
+    /// **The numbers with limits the drawing states** (#1898), by name: what a claim is judged
+    /// over.  The drawing is solved at what each is stated as.
+    pub limits: BTreeMap<String, crate::expr::Limits>,
+    /// How each dimension varies with them, by its constraint and which argument it is; made with
+    /// the dimensions' numbers (`expr::evaluate`).
+    pub varied: BTreeMap<(u32, u32), crate::expr::Varies>,
     /// **The parameter axes the source declares** (#391 S1), by name: `param t: Angle over
     /// (0deg, 360deg)`, a number that runs over an interval rather than one the solve answers
     /// for.  Represented once, as every running number is (`Running`); nothing reads one yet.
@@ -480,6 +486,8 @@ impl Sketch {
             leasts: self.leasts.clone(),
             free_dimensions: self.free_dimensions.clone(),
             declared: self.declared.clone(),
+            limits: self.limits.clone(),
+            varied: self.varied.clone(),
             parameters: self.parameters.clone(),
             materials: self.materials.clone(),
             beams: self.beams.clone(),
@@ -613,8 +621,8 @@ crate::record!(Sketch { roles, params, points, lines, circles, axes, zero, arcs,
     duals, set_uses, twins, rides, curves, faces, solids, surfaces, motions, envelopes, meshings, traced, derived,
     solid_claims, clear_among, solid_bearings, on_faces, face_touches, plane_names, curve_defs, turns, mirrors, rigid,
     constraints, branches, orientations, placements, free_vars, ties, held, rates, carried, spline_traced, walked_back,
-    reversed,
-    rounds, variational, free_dimensions, declared, parameters, materials, beams, scenarios, measured, panels,
+    reversed, rounds, variational, free_dimensions, declared, limits, varied, parameters, materials, beams,
+    scenarios, measured, panels,
     hidden, kinds, shown_anyway, opened, on_parts, cut, distributed, units, style_epoch, shape_epoch, next_cid,
     meshed_at;
     caches, leasts, presentation, meshed, field_surfaces, field_meshing, standing });

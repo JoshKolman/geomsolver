@@ -80,7 +80,8 @@ pub(crate) use keys::{swept_edge, control_of, is_of_a_set, frame_datum, frame_da
                       held_said, is_probe};
 use crate::lowering::Lowered;
 
-pub(crate) use values::{bearing_read, is_reference, substitute_with, value_aff, value_read};
+pub(crate) use values::{bearing_read, is_reference, substitute_with, value_aff, value_minted,
+                        value_read};
 use values::{free, typed, value_of, reads_geometry};
 use resolve::Lookup;
 pub(crate) use resolve::names_no_face;
@@ -454,6 +455,8 @@ pub struct Expansion {
     /// Every number the document names and the walk worked out (#596), by absolute name — see
     /// `Valued`.
     pub values: BTreeMap<String, Valued>,
+    /// Every number with limits the drawing states (#1898), by name (`Sketch::limits`).
+    pub limits: BTreeMap<String, crate::expr::Limits>,
     /// Every claim over values, judged, in the order walked (#596) — see `ValueClaimed`.
     pub value_claims: Vec<ValueClaimed>,
     /// Every claim over measurements of the solved drawing, to be judged after the solve (#940)
@@ -928,8 +931,16 @@ pub struct Valued {
 pub struct ValueClaimed {
     pub text: String,
     pub span: Span,
+    /// Whether it holds: for every size within the limits, where it reads a number with limits.
     pub holds: bool,
     pub reads: Vec<(String, Valued)>,
+    /// Whether it holds of the numbers as they are stated.
+    pub drawn: bool,
+    /// What is found of it over the limits of what it reads (#1898); `None` where nothing it reads
+    /// has any.
+    pub within: Option<crate::expr::limits::Verdict>,
+    /// The numbers with limits it reads, by name.
+    pub limits: std::collections::BTreeSet<String>,
 }
 
 /// **A claim over measurements of the solved drawing** (#940): `claim length(post) <= 96"`,
@@ -1246,6 +1257,8 @@ struct Walk<'a> {
     /// and `Expansion::value_claims` — the claims by where each stands and the prefix it is
     /// walked under, so a body walked again (§6.21) judges nothing twice.
     values: BTreeMap<String, Valued>,
+    /// See `Expansion::limits`.
+    limits: BTreeMap<String, crate::expr::Limits>,
     value_claims: Vec<ValueClaimed>,
     measured_claims: Vec<MeasuredClaim>,
     /// See `Expansion::face_claims`.
@@ -1812,6 +1825,7 @@ impl<'a> Walk<'a> {
             parameters: BTreeMap::new(),
             materials: BTreeMap::new(),
             values: BTreeMap::new(),
+            limits: BTreeMap::new(),
             value_claims: Vec::new(),
             measured_claims: Vec::new(),
             face_claims: Vec::new(),
@@ -2107,6 +2121,7 @@ impl<'a> Walk<'a> {
             parameters: self.parameters,
             materials: self.materials.into_iter().filter_map(|(k, m)| Some((k, m?))).collect(),
             values: self.values,
+            limits: self.limits,
             value_claims: self.value_claims,
             measured_claims: self.measured_claims,
             face_claims: self.face_claims,
@@ -2195,6 +2210,6 @@ crate::record!(Unbuilt { at, solid, why });
 crate::record!(Unmade { of, uses });
 crate::record!(Stated { site, instance, under, block });
 crate::record!(Selected { path, solid, blocks, pairs, pruned });
-crate::record!(ValueClaimed { text, span, holds, reads });
+crate::record!(ValueClaimed { text, span, holds, reads, drawn, within, limits });
 crate::record!(Valued { value, dim });
 crate::record!(SetRead { at, set, truth, reads });
