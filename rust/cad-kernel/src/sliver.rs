@@ -157,7 +157,7 @@ fn boxed(spans: &[Span]) -> Box3 { hull(spans.iter().flat_map(|x| [x.bx.0,x.bx.1
 /// at the middle, as `Curve::bounds` reads a trace's, and at the quarters too of a defined curve,
 /// whose stretches are no more than an eighth of a turn (`spans`).
 fn off_chord(c: &Curve,t: [f64;2],p: [V;2]) -> f64 {
-    let arc = |r: f64| { let h = 0.5*(t[1]-t[0]).abs(); if h < std::f64::consts::FRAC_PI_2 { 2.*r*(0.5*h).dsin().powi(2) } else { 2.*r } };
+    let arc = |r: f64| { let h = 0.5*(t[1]-t[0]).abs(); if h < std::f64::consts::FRAC_PI_2 { 2.*r*(0.5*h).dsin().dpowi(2) } else { 2.*r } };
     let off = |u: f64| distance(c.point(t[0]+u*(t[1]-t[0])),lerp(p[0],p[1],u));
     match c {
         Curve::Line {..} => return 0.,
