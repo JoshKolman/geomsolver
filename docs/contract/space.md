@@ -307,6 +307,19 @@ are `Parallel3`/`Perpendicular3`/`Angle3` (slots `SpecKind::Direction`, a line o
 axis is handed to the line kernels as the segment
 `(0, d)` from `Sketch::origin_param`, a fixed 0 (`Constraint::axis_columns`). An unsigned angle
 of 0°/180° is E040 by value (`program/relations.rs`). `tests/axis.rs` is the gate.
+**Held in a definition's body, an axis is held in the frame the body stands in** (#1900,
+`flatten/held_axes.rs`): `fix(dir == …, origin == …) t`, either alone, or any one of their numbers,
+says of `t` what `std.y` and `fix((x, y, z)) p` say there, so a seated part's axis goes with the
+part. An axis's own numbers stay the world's, as every reader of them reads them: the flattener
+writes the hold out, once every name is known, as holds of hidden points drawn in the frame
+(`t#from`, `t#to`, `t#at`) and relations of `t` to them — parallel in the same sense to the line
+from the frame's origin, through the point its place is held at, and nearest the frame's origin
+there where the two are not both held whole. A plane's `origin`, and its own `P.u` and `P.v`, are
+held so too. The frame is that of the **declaration** (`Lookup::stood_in`, `std`'s own rule), as a
+point's numbers are of where it is drawn: an axis handed to a word or to another definition, or
+held from outside its instance, keeps it. At the root, and in an instance that stands in no frame,
+the numbers held are the world's and the axis is no unknown. `tests/held_axes.rs` is the gate
+(`a_seated_pin_keeps_its_cross_hole`, `an_axis_outside_a_body_is_held_in_the_world`).
 `l perpendicular P` of a drawn line and a plane ([0.153]) is `LinePerpendicularPlane`, either way
 round: the line's ends' hidden points, two rows across `P`'s normal as `AxisPerpendicularPlane`'s
 (`kernels::line_perpendicular_plane_rows`, its directions read off the pose, `reads_pose`).
