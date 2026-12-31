@@ -624,7 +624,8 @@ fn stretch(body: &crate::solid::faces::BodyFaces, run: &[u32], stops: &[u32]) ->
 /// surface as the field reads it), nor where no face the run ends on meets the other in a corner with an edge of it
 /// lower than the touch (a band tapering to nothing into concave arcs that run out tangent into
 /// the other, its round running out with it).  A strip nowhere that wide, its edges with the faces
-/// the run ends on in corners lower than the touch too, cannot hold the ball: a sliver a slope left
+/// at the run's ends, whether or not they bound it (#1906), in corners lower than the touch too,
+/// cannot hold the ball: a sliver a slope left
 /// at a vane's toe, an upright face `1e-4` tall whose foot is rounded at 2, the slope running along
 /// the foot above it.  The ball would roll on across its edge against the face beyond (rung 3, as
 /// `holds_ball` refuses an L's inside edge filled wider than its faces), and the round standing
@@ -661,6 +662,7 @@ fn held(body: &crate::solid::faces::BodyFaces, edge: u32, ends: &Ends,
         }
     }
     let slack = (10.0 * body.tolerance()).max(1e-9 * r);
+    let corners = body.run_ends(&[edge]);
     for (q, c) in touches {
         let Some(f) = faces.iter().copied().min_by(|&a, &b| body.side(a, c).abs().total_cmp(&body.side(b, c).abs())) else {
             continue;
@@ -684,8 +686,16 @@ fn held(body: &crate::solid::faces::BodyFaces, edge: u32, ends: &Ends,
         // (an end face meeting the other face in a corner, not running out into it tangent)
         let ends_here = |c: usize| ends.iter().any(|&(by, _, far)| far.is_none() && by == EndBy::Face(c))
             && body.edges_between(&[c], &[other]).into_iter().any(|x| !body.seam(x));
+        // (or a face standing at an end of the run on neither tangent, cutting it off there or not: a
+        // face whose surface the run goes across again farther on bounds none of it, `goes_across`,
+        // and is no less a corner of the strip — a rib's end between its top's rounds, 0.5 proud of
+        // a barrel, #1906.  Tangent either way round: an arc a band tapers into runs out into the
+        // other face in a cusp, their normals opposed, which is no seam)
+        let sharp = |c: usize, x: usize, p: V, v: u32| body.edges_between(&[c], &[x]).into_iter()
+            .any(|e| body.ends(e).contains(&v)) && norm(cross(body.normal(c, p), body.normal(x, p))) > 1f64.to_radians();
+        let stands_here = |c: usize| corners.iter().any(|&(p, _, v)| sharp(c, f, p, v) && sharp(c, other, p, v));
         let cornered = body.face_edges(f).iter()
-            .any(|&x| body.faces_of(x).iter().any(|&c| c != g && c != f && ends_here(c)));
+            .any(|&x| body.faces_of(x).iter().any(|&c| c != g && c != f && (ends_here(c) || stands_here(c))));
         if !cornered {
             continue;
         }
