@@ -104,6 +104,17 @@ long whose root bends tight, spent the budget on its bends before a facet inside
 over was reached, one a tooth, and which turned on the chamfers at its ends (#904 A7,
 `helical_mesh::a_helical_gear_chamfered_at_both_faces_meshes_facing_out`).
 
+## No facet shorter than a tenth of the bar is refined for its turn alone
+
+**Gate:** `mesh_sides::a_sheet_folded_over_at_a_corner_is_not_refined_into_the_fold`.
+
+**No facet shorter than a tenth of the bar is refined for its turn alone**, turned right over or not:
+one so short is no thicker, and `Mesh::turned` never counts it. Beside a tight fold — a sheet lapping
+back over itself for a few micrometres at a face's corner — each half of a facet turned over is turned
+over again, and cut without this floor the points crowd until single precision writes two of them as
+one: the tumbling Benchy's STL had 22 sides that more than one triangle ran along each way, on a
+B-rep that is sound (#1846).
+
 ## A face whose facets beside an edge face against it asks that edge's chords halved, up to TURNED_ROUNDS times
 
 **Gate:** in the solver's suite `closed_characteristics::the_drum_screwed_bores_its_helical_groove`.

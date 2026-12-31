@@ -12,6 +12,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a
   verdict may rest on, where `bounds` is what a cull may (#1888).
 
+- The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
+  far below the sag it is made to. The points crowded there, and written as an STL, in single precision,
+  the mesh of brep-bench's tumbling Benchy was not closed.
 - A face's area and a solid's volume no longer miss a sharp turn an edge makes on a pinched face
   between two of the points it was traced through (up to 2e-3 of the face seen).
 - A generated cut whose sheet all but folds is no longer refused for a second patch that is not there.
