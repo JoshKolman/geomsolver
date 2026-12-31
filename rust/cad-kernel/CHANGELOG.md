@@ -29,6 +29,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   that borders an opening. And with `Join::Sharp`, pipes joined in a cross or a tee, the moved walls
   extended until they meet; one joined with `Join::Round`, open at its ends, is still refused.
   brep-bench's five new cases of these are built.
+- A face's thinness and an edge's length (`sliver::slivers`) are read off the curves, not off sixteen
+  chords of each: a face 0.19 mm wide beside a 10 mm rim is no longer said to be 640 nm, and one 5 µm
+  wide is found wherever round the rim it stands (#1885).
 
 ## [0.45.2] - 2026-12-30
 

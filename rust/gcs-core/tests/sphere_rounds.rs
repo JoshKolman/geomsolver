@@ -296,9 +296,10 @@ fn crown_flat(big: f64, c: f64, d: f64, lo: &dyn Fn(f64) -> (f64, f64), hi: &dyn
 /// side's fill meets that edge lower, at `z_s = √((R + r)² − 20² − 4²) − 797 = 10.9684`; between
 /// them the end's fill's cap in the side's plane goes on beside the vane's side in one plane, a face
 /// of its own, which the ball's trace closes onto the edge at `z_e` as a cusp: `0.741 µm` across at
-/// `z_s` (`20 − 18 − √(r² − (√(4 + (z_s + 797)²) − ρ₀)²)`), read `0.76` and `0.79 µm` off the
-/// fitted trace. On a flat disc the two fills reach the edge at one height, `r` over the disc, and
-/// the cusp's tip is a vertex (`a_vane_on_a_flat_disc_leaves_no_sliver`).
+/// `z_s` (`20 − 18 − √(r² − (√(4 + (z_s + 797)²) − ρ₀)²)`), a hair less from the edge's end to the
+/// nearest of the trace, which leans there (read off its chords it was `0.78 µm`, #1885).
+/// On a flat disc the two fills reach the edge at one height, `r` over the disc, and the cusp's tip
+/// is a vertex (`a_vane_on_a_flat_disc_leaves_no_sliver`).
 #[test]
 fn a_vane_filled_into_a_spherical_crown_is_four_torus_stretches() {
     let src = include_str!("../../examples/rounds/vane.sv");
@@ -313,11 +314,17 @@ fn a_vane_filled_into_a_spherical_crown_is_four_torus_stretches() {
     let zs = (rb * rb - 400.0 - 16.0).sqrt();
     let across = 20.0 - 18.0 - (r * r - ((4.0 + zs * zs).sqrt() - rho0).powi(2)).sqrt();
     assert!((across - 0.741e-3).abs() < 1e-6, "{across:e}");
+    // the nearest of the trace to the edge's end at `z_s`, which level across to it is not
+    let nearest = (-10_000..=10_000).map(|k| {
+        let up = k as f64 * 1e-8;
+        let x = 18.0 + (r * r - ((4.0 + (zs + up).powi(2)).sqrt() - rho0).powi(2)).sqrt();
+        (20.0 - x).hypot(up)
+    }).fold(f64::INFINITY, f64::min);
     let thin = gcs_core::brep::sliver::slivers(&b, 0.01);
     assert_eq!(thin.len(), 2, "{thin:?}");
     for s in &thin {
         assert!(matches!(s.thin, gcs_core::brep::sliver::Thin::Face(_)) && b.faces()[s.of[0]].surface.kind() == "plane", "{s:?}");
-        assert!(s.size >= across && s.size <= across + 0.1e-3, "{:e} against {across:e}", s.size);
+        assert!((s.size - nearest).abs() < 1e-8, "{:e} against {nearest:e}", s.size);
         let at = [20.0 - 0.5 * across, s.at[1].signum() * 2.0, zs - 797.0];
         assert!(gcs_core::space::distance(s.at, at) <= 2e-3, "{:?} against {at:?}", s.at);
     }
