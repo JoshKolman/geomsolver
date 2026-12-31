@@ -62,6 +62,8 @@ pub struct RenderStats {
     pub boundary_exhaustive: usize,
     pub crossing_candidates: usize,
     pub crossing_exhaustive: usize,
+    /// Lines a stroke was tried against, to be carried on by one.
+    pub join_candidates: usize,
 }
 
 /// A prepared renderer borrows one immutable evaluated solid. The solid owns the shared
@@ -115,6 +117,13 @@ impl<'a> Renderer<'a> {
             self.solid.to_page(p, frame).0
         }))
     }
+}
+
+/// The strokes joined end to end as a drawing's are, points within `tol` of one another one point,
+/// and how many pairs of them were tried: `projection::end_to_end`, for its tests.
+#[doc(hidden)]
+pub fn end_to_end(strokes: Vec<Stroke>, tol: f64) -> (Vec<Stroke>, usize) {
+    projection::end_to_end(strokes, tol)
 }
 
 /// The box round some page points, `None` for none.
