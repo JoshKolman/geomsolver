@@ -24,6 +24,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   pieces of a foot rolled along a drum and on along the fillet beside it are united (#1872).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
+- A solid shelled inward (or shrunk) where bores cross: the bores' broken walls are swept as the bands
+  they were cut from. It was refused as walls that could not be traced or do not close, or as a face
+  that borders an opening. And with `Join::Sharp`, pipes joined in a cross or a tee, the moved walls
+  extended until they meet; one joined with `Join::Round`, open at its ends, is still refused.
+  brep-bench's five new cases of these are built.
 
 ## [0.45.2] - 2026-12-30
 
