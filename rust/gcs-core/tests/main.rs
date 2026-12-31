@@ -56,6 +56,7 @@ mod cams;
 mod canal;
 mod carried;
 mod carried_along;
+mod called_in_valued_frames;
 mod carried_family;
 mod carried_frame;
 mod catenary;

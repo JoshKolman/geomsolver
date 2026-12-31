@@ -149,7 +149,7 @@ impl<'a> Walk<'a> {
             self.file_vals = scope.vals.clone();
         }
         // what a frame with a value draws in its block, read where the value puts it (#398 B)
-        let lowered = self.valued_blocks(body, scope.prefix());
+        let lowered = self.valued_blocks(body, scope);
         let body: &[Stmt] = lowered.as_deref().unwrap_or(body);
         self.directions_of(body, scope.prefix());
         // in source order, but for what a statement is walked over (P2)
@@ -313,7 +313,9 @@ impl<'a> Walk<'a> {
         });
         // a frame where what it reads is one (#524)
         let abs = format!("{prefix}{}", d.name.key().text);
-        self.declare_frame(abs, Some(self.readings[k].clone()), path);
+        // (the world a frame with a value carries is one, though what it reads is a datum: #1866)
+        let reads = (!super::keys::is_carried_world(&abs)).then(|| self.readings[k].clone());
+        self.declare_frame(abs, reads, path);
         for (s, read) in super::carried::ways(st, d) {
             let sc = Scope { reading: Some((k, read)), ..scope.clone() };
             match &s.kind {
@@ -1194,7 +1196,8 @@ impl<'a> Walk<'a> {
         };
         // read from outside as a frame (#548), it stands in its own, which rides the one around
         // its call
-        let in_plane = match self.own_frame(comp, inst, st, scope, path) {
+        let own = self.own_frame(comp, inst, st, scope, path);
+        let in_plane = match own.clone() {
             Some(own) => {
                 rides.extend(in_plane);
                 Some(own)
@@ -1214,12 +1217,25 @@ impl<'a> Walk<'a> {
             },
             anonymous: scope.stamps.anonymous || inst.name.text.starts_with('#'),
         };
-        if self.same_instance(comp, &key, &sub_vals, &sides, &stamps) {
+        // it stands in the frame its call stands in (#524): every `in` around the call, and
+        // where there is none its parent's — the world, at the root, or in a block of frames with
+        // a value the world as they carry it (#1866), inside what stands around the block
+        let mut stands: Vec<InPlane> = match (&scope.stands, inst.membership.stands()) {
+            (None, []) => stamps.rides.iter().chain(&stamps.plane).cloned().collect(),
+            (around, worlds) => {
+                let around = around.as_ref().map_or_else(
+                    || scope.stamps.rides.iter().chain(&scope.stamps.plane).cloned().collect(),
+                    |s| s.to_vec());
+                around.into_iter().chain(worlds.iter().map(here))
+                    .chain(inst.membership.path().map(here)).collect()
+            }
+        };
+        stands.extend(own);
+        let carried = stands.iter()
+            .any(|ip| super::keys::is_carried_world(&ip.plane.root.text));
+        if !carried && self.same_instance(comp, &key, &sub_vals, &sides, &stamps) {
             return ControlFlow::Continue(());
         }
-        // it stands in the frame its call stands in (#524): every `in` around the call, and
-        // where there is none its parent's — the world, at the root
-        let stands = stamps.rides.iter().chain(&stamps.plane).cloned().collect();
         // the call's numbers over the constants of the file the component is written in (#461),
         // its other numbers out of reach as the caller's are
         let (constants, unknowns) = self.file_numbers(comp.module);
@@ -1312,7 +1328,8 @@ impl<'a> Walk<'a> {
                     let says = by.gather(lit, &bind, &reads, 0);
                     drop(alias);
                     // (one placed in a frame names that frame's datums, not its caller's)
-                    let placed = inst.membership.path().next().is_some();
+                    let placed = inst.membership.path().next().is_some()
+                        || !inst.membership.stands().is_empty();
                     if let Some(s) = says.filter(|s| !placed || s.across.is_empty()) {
                         self.said.insert(name.clone(), (s, scope.clone()));
                     }

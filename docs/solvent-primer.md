@@ -4438,6 +4438,37 @@ fix(value == t) f
 b2 := solid(std.solids.Prism(face(rim), from: 0mm, to: 3mm))         // or outside the block
 ```
 
+**A component called in the block is carried whole**: every plane it is handed is handed as the
+values carry it, whether or not the block draws in that plane itself, and the `std` its body reads
+is the world as they carry it. So a part draws in whatever planes it needs, and stands turned with
+the rest:
+
+```sv part
+component Upright(pl: plane) {
+  in pl {
+    c := point
+    c coords(du: 20mm, dv: 3mm) pl
+    rim := circle(center: c)
+    radius(5mm) rim
+  }
+  body := solid(std.solids.Prism(face(rim), from: 0mm, to: 3mm))
+}
+in (f := frame) {
+  in (g := frame) {
+    u := Upright(std.front)                       // std.front as g, and then f, carry it
+  }
+}
+f spins(1) o
+g spins(1) o
+fix(value == 90deg) f
+fix(value == t) g
+```
+
+It is so in a `repeat` or a `when` of the block, and in a plane of a single frame's block. A `ring`
+in the block turns about a point drawn there, not about an axis (E080). What is not a plane and is
+drawn outside the block — a point, a line, a face — is read where it stands, so a solid over a face
+drawn outside stays where that face is.
+
 Blocks of valued frames nest as deep as a train does, the outer frame's value first; a valued frame
 named in another's block but declared outside it turns about an axis the outer one does not carry
 (E080). The planet's points are drawn in its own block: the carrier's pin is drawn in the
