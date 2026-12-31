@@ -14,6 +14,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - Whether a face of one solid bears on a face of another (`bearing::bearing`): the area they share on
   a plane, a cylinder, a cone or a sphere, and to what, or how they stand instead, how far apart and
   where. A pair not read is refused by what it is (#1895).
+- A recipe's body applies its unions, and its cuts, that stand clear of one another and of the body's
+  edges in one Boolean, and not in one for each: a plate with a row of 1024 holes is built in 1 s where
+  it took 38. What is built is the same, bit for bit. Holes that touch, overlap or cross an edge are cut
+  one after another, as they were. Where a solid pinches, and where a loose edge lies on a flat face, is
+  asked of the faces at a vertex or an edge and not of every face (#1916).
 
 - `Brep::proved_bounds`: a box the whole boundary is proved to lie in, or none where that is not
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a
