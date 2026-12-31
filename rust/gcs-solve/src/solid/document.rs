@@ -200,8 +200,8 @@ pub fn evaluation_operands(sk: &Sketch, i: usize) -> Result<Vec<u32>, String> {
     let s = sk.solids.get(i).ok_or_else(|| format!("no solid at index {i}"))?;
     match s.def {
         SolidDef::Through { .. } => material_of(sk, &applied_to(sk, i)),
-        // a half-space kept with a body is built over its material (#953)
-        SolidDef::Region { .. } if super::defined::kept_half(sk, i) => {
+        // a set with no end kept with a body is built over its material (#953, #1870)
+        SolidDef::Region { .. } if super::defined::kept_endless(sk, i) => {
             material_of(sk, &applied_to(sk, i))
         }
         // a roll through everything reads its tool and that material (#271)

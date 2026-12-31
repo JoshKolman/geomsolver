@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
+  is kept with, as `Node::Half` ends a half-space.
+
 ## [0.45.2] - 2026-12-30
 
 **Rounds and chamfers on turned splines, and some speed.** On a GitHub runner the tumbling Benchy takes

@@ -561,6 +561,22 @@ placement carries inside the blank; CLI test readers zero the offset.
   **Held to** (`tests/hydrostatics.rs`, `the_hull_in_water_is_built_exactly`): the barge's
   immersed body is a `Body`, its faces listed by those paths, its volume `L B T` and its
   waterplane's area `L B`.
+- **A set with no end kept with a body is ended by that body** (#1870,
+  `solid::defined::kept_endless`).  `solid({ q | q in ring; q not in shaft })` is bounded by the
+  ring, whatever `shaft` is: a region of half-spaces, balls, cylinders and cones, within them or
+  outside, that a body is kept in common with (the paragraph before) and that its own terms do not
+  close (`region::closes`) is read with no end, depends on the body's material and is built over
+  it (`bounded::kept`), as a region of half-spaces alone is: a cylinder and a cone the kernel's
+  `endless` node, run past the box of that material; a ball whole; a cone wider than square, all
+  but the narrow one the other way.  What the region is outside of is taken away — from the rest
+  it is within, or from `Endless::Space`, a block holding the material, where it is within
+  nothing.  Exact by construction, and gated by nothing.  **A region its terms close is built as
+  it was**, by its meridian or its own common, and only then kept in common.  **One kept with no
+  body is refused** for having no end (E080): nothing else ends it.  A set of any other shape (a
+  drawn face's, a cone grown) is still refused where nothing of its own closes it.  Through 0.399
+  all but the half-spaces were refused, though the body bounded them.  `tests/region_solids.rs` is
+  the gate (`a_body_kept_with_a_set_of_no_end_is_ended_by_its_own_material` and the three after
+  it), each volume by hand, and the kernel's `tests/endless_sets.rs`.
 - **The sheet is a report** (Solvent §6.12, `hidden::generated`; issue #48).
   `dimensions(body) in views.right` asks for the callouts that *follow from the object*: overall
   extents in that view and the diameter of every round feature seen square on.  They go through
