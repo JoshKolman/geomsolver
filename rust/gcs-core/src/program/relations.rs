@@ -2119,13 +2119,23 @@ pub(crate) fn written_zero(text: &str, units: crate::units::Units) -> bool {
 }
 
 /// What `along:` is, refusing what it is not, `w` the statement it was written in.
-fn no_direction(what: &str, w: Option<&crate::syntax::Written>) -> String {
+pub(crate) fn no_direction(what: &str, w: Option<&crate::syntax::Written>) -> String {
     // a retired word is said as what it became: `x` is the view's `u` (#268), `left` that with
     // the number's sign turned (#76)
     if let Some((now, turned)) = crate::constraints::retired_word(what) {
-        let number = w.and_then(|w| w.dim()).map(|(t, _)| match turned {
+        let way = |t: &str| match turned {
             true => crate::syntax::negated(t),
             false => t.trim().to_string(),
+        };
+        // (a bound is a bound still, and turned with its number)
+        let number = w.and_then(|w| Some((w.dim()?.0, w.bound()))).map(|(t, by)| match by {
+            None => way(t),
+            Some((_, Some((hi, _)))) if turned => format!("in: ({}, {})", way(hi), way(t)),
+            Some((_, Some((hi, _)))) => format!("in: ({}, {})", way(t), way(hi)),
+            Some((c, None)) => {
+                let c = c.turned().filter(|_| turned).unwrap_or(c);
+                format!("{} {}", c.text(), way(t))
+            }
         });
         let write = match (w.map(|w| w.word.text.as_str()), number) {
             (Some("level"), _) => format!("`level({now})`"),
