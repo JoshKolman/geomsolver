@@ -252,9 +252,10 @@ fn ring(b: &Brep,uses: &[Vec<(usize,usize,usize)>],side: &[usize],other: &[usize
                         na <= bar || nb <= bar || dot(da,db) > 0.9*na*nb
                     })
                 };
-                if goes_on(&sheet,&n) { sheet.joined_u(&n,bar).map(|s| (g,s)) }
-                else if goes_on(&n,&sheet) { n.joined_u(&sheet,bar).map(|s| (g,s)) }
-                else { None }
+                // (each order asked whole: the way the nets run says nothing of which comes first, a
+                // gently curved sheet's later piece going on toward its earlier one's way too)
+                let join = |a: &Net,b: &Net| a.joined_u(b,bar).filter(|_| goes_on(a,b));
+                join(&sheet,&n).or_else(|| join(&n,&sheet)).map(|s| (g,s))
             });
         let Some((g,s)) = next else { break };
         faces.push(g);
