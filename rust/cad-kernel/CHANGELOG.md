@@ -12,6 +12,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a
   verdict may rest on, where `bounds` is what a cull may (#1888).
 
+- A face bent both ways (a round, a ball, a torus, a spline sheet) is meshed into fewer triangles, to
+  the same sag: a disc's round into two fifths as many, a ball into three quarters. Its triangles are
+  drawn out along its lesser curvature, and laid at the size the sag allows before any is refined. The
+  surface stands no further off the mesh than it did, and beside a ball's pole less far (#1907).
+
 - The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
   far below the sag it is made to. The points crowded there, and written as an STL, in single precision,
   the mesh of brep-bench's tumbling Benchy was not closed.

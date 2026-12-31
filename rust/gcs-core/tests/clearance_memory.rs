@@ -201,3 +201,24 @@ fn what_waits_for_a_later_claim_is_bounded() {
     let again = sk.evaluated_solid(i, ApproximationPolicy::from_unit(REPORT_UNIT)).unwrap();
     assert!(std::rc::Rc::ptr_eq(&held, &again));
 }
+
+/// **A facet is held once** (#1907): the piece of the boundary it is reads its own corners, and
+/// every piece of a face that face's one path.
+#[test]
+fn a_facets_corners_and_its_faces_path_are_held_once() {
+    use std::sync::Arc;
+    let once = |pieces: &[gcs_core::csg::Piece], what: &str| {
+        // (a corner list is the facet's and the piece's; one read by the piece alone is a copy)
+        let copied = pieces.iter().filter(|p| Arc::strong_count(&p.pts) < 2).count();
+        assert_eq!(copied, 0, "{what}: {copied} of {} pieces hold corners of their own", pieces.len());
+        let held: std::collections::BTreeSet<*const u8> = pieces.iter().map(|p| p.path.as_ptr()).collect();
+        let paths: std::collections::BTreeSet<&str> = pieces.iter().map(|p| &*p.path).collect();
+        assert_eq!(held.len(), paths.len(), "{what}: a path is held more than once");
+    };
+    let sk = discs(&stacked(2), true, "");
+    for name in ["d0.body", "d1.body"] {
+        let s = sk.evaluated_solid(sk.solid_called(name).unwrap(), ApproximationPolicy::from_unit(REPORT_UNIT)).unwrap();
+        assert!(s.boundary().len() > 1000 && s.boundary().iter().any(|p| p.path.starts_with("d")));
+        once(s.boundary(), name);
+    }
+}
