@@ -400,6 +400,26 @@ fn one_unknown(a: &expr::Aff, b: &expr::Aff, k: f64) -> Result<expr::Aff, String
     })
 }
 
+/// How bound `m` on one measurement is written of the drawing, to be held or claimed: the relation
+/// of what it measures, `a distance(<= 40mm) b`.  Nothing for any other.
+fn of_the_drawing(m: &crate::syntax::Measured) -> String {
+    use crate::syntax::{ref_text, Measuring};
+    let (x, cmp, n) = match (&m.lhs, m.cmp, &m.rhs) {
+        (Measuring::Measure(x), Some(cmp), Measuring::Number { text, .. }) => (x, cmp.text(), text),
+        _ => return String::new(),
+    };
+    let said = match (x.measure, x.args.as_slice()) {
+        (expr::Measure::Distance, [a, b]) => {
+            format!("{} distance({cmp} {}) {}", ref_text(a), n.trim(), ref_text(b))
+        }
+        (expr::Measure::Length | expr::Measure::Radius, [a]) => {
+            format!("{}({cmp} {}) {}", x.measure.name(), n.trim(), ref_text(a))
+        }
+        _ => return String::new(),
+    };
+    format!("; of the drawing it is `{said}`, and `claim {said}` where it is judged")
+}
+
 /// `distance(p, f1) + distance(p, f2) <= 10mm` (#183 F3): a term of the region solid whose probe
 /// it measures — each measurement a distance between the probe and what else it names, the
 /// bound on their sum — or refused (E040): read only of a region solid's point.  What each
@@ -497,8 +517,8 @@ pub(super) fn measured_term(
     for (x, c) in terms {
         if x.measure != expr::Measure::Distance || x.at.is_some() {
             return refuse(format!(
-                "a region's bound measures distances from its point; `{}` is not read yet",
-                x.text()
+                "a region's bound measures distances from its point; `{}` is not read yet{}",
+                x.text(), of_the_drawing(m)
             ));
         }
         let ends: Vec<Option<Target>> = x.args.iter().map(target).collect();
@@ -506,8 +526,8 @@ pub(super) fn measured_term(
         let Some(at) = (0..ends.len()).find(|&k| probe_at(&ends[k]).is_some()) else {
             return refuse(format!(
                 "`{}` measures nothing of a region solid's point: a bound on measurements is read \
-                 where a set is applied to one (`solid(S)`)",
-                x.text()
+                 where a set is applied to one (`solid(S)`){}",
+                x.text(), of_the_drawing(m)
             ));
         };
         let p = probe_at(&ends[at]).expect("found");

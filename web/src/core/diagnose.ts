@@ -46,6 +46,9 @@ export interface Diagnosis {
    * where it is not, and why; the place it is told by, or not told at, in space */
   claimsAlong: { constraint: Constraint; holds: boolean | null; why: string | null;
                  reading: number | null; past: number | null; point: number[] | null }[];
+  /* each bound claimed along a parameter, `claim over t { … }`: whether it holds as read along it,
+   * null where it has no answer, and why; one refuted is in the lists above too */
+  claimsOver: { constraint: Constraint; holds: boolean | null; why: string | null }[];
   /* each `k minimizes`/`k maximizes` term: what its stationary curve is, and whether that is what the
    * statement asked for */
   extrema: { constraint: Constraint; verdict: string; asked: boolean }[];
@@ -146,6 +149,7 @@ interface RawDiagnosis {
   claimsAlong: { constraint: number; holds: boolean | null; why: string | null;
                  reading: number | null; past: number | null; at: number | null;
                  point: number[] | null }[];
+  claimsOver: { id: number; holds: boolean; unanswered?: string }[];
   extrema: [number, string, boolean][];
   leasts: [number, boolean, boolean, string][];
   underParams: number[];
@@ -199,6 +203,11 @@ function fromRaw(sk: Sketch, d: RawDiagnosis): Diagnosis {
     claimsAlong: d.claimsAlong.flatMap(({ constraint: id, holds, why, reading, past, point }) => {
       const c = sk.constraintById(id);
       return c ? [{ constraint: c, holds, why, reading, past, point }] : [];
+    }),
+    claimsOver: d.claimsOver.flatMap(({ id, holds, unanswered }) => {
+      const c = sk.constraintById(id);
+      const why = unanswered ?? null;
+      return c ? [{ constraint: c, holds: why === null ? holds : null, why }] : [];
     }),
     extrema: d.extrema.flatMap(([id, verdict, asked]) => {
       const c = sk.constraintById(id);

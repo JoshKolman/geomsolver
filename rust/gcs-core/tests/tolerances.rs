@@ -592,6 +592,27 @@ fn claims_of_an_assembly_say_as_drawn_only() {
     }
 }
 
+/// A bound claimed ([0.405]), of the drawing or along a parameter, is read at the drawing alone and says
+/// so; one that carries limits of its own is refused, as a claimed dimension is.
+#[test]
+fn a_bound_claimed_says_as_drawn_only() {
+    let src = |tol: &str, last: &str| format!("unit mm\nuse std\nparam t: Angle over (0deg, 90deg)\nin std.front {{\n\
+        a := fix((0, 0)) point\nb := point hint((20, 0))\nl := horizontal line(a, b)\n\
+        a distance(20mm{tol}) b\nc := point hint((3, 1))\na distance(3mm) c\nm := line(a, c)\n}}\nl angle(t) m\n{last}");
+    for tol in ["", " +/- 0.1mm"] {
+        let mut e = solved(&src(tol, "claim a distance(<= 40mm) b\nclaim over t { b distance(>= 19mm) c }\n"));
+        let d = gcs_core::diagnose::diagnose(&mut e.sketch, Default::default());
+        assert_eq!((d.claims_theorem.len(), d.claims_over.len()), (1, 1));
+        let said = report::claims_over_texts(&e.sketch, &d, &|_| "claim b distance(>= 19mm) c".to_string());
+        assert!(said[0].contains("refuted at t = 0deg: it reads 17mm"), "{said:?}");
+        assert_eq!(said[0].contains(report::DRAWN_ONLY), !tol.is_empty(), "{said:?}");
+        assert_eq!(report::diagnosis_json(&e.sketch, &d).get("claimsAsDrawnOnly").is_some(), !tol.is_empty());
+    }
+    for claim in ["claim a distance(<= 40mm +/- 0.1mm) b\n", "claim over t { b distance(>= 1mm +/- 0.1mm) c }\n"] {
+        refused(&src("", claim), "which has limits");
+    }
+}
+
 #[test]
 fn a_claim_over_a_sweep_says_as_drawn_only() {
     let src = |tol: &str| format!("{HEAD}r := 40mm{tol}\nparam t: Angle over (0deg, 90deg)

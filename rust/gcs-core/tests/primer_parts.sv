@@ -1556,4 +1556,11 @@ in std.front {
 pump := Pump(a)
 lid := solid(std.solids.Prism(face(lid_r), from: 0mm, to: 5mm))
 base := solid(std.solids.Prism(face(base_r), from: 0mm, to: 5mm))
+//// a distance(<= 40mm) c             // the solve finds a drawing where it holds
+unit mm
+use std
+in std.front {
+a := fix((0, 0)) point
+c := point hint((50, 30))
+}
 //// here

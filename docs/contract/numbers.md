@@ -211,7 +211,9 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   space) and `expr::judge_measured` decides it by `Cmp::keeps`: **holds** or **refuted**, never
   a theorem — `report::measured_claim_text` and `measured_claims_json` (`measuredClaims`).  The
   drawing is the same with one deleted.  `tests/claim.rs`'s
-  `a_claim_over_measurements_is_judged_where_the_drawing_solved` is the gate.
+  `a_claim_over_measurements_is_judged_where_the_drawing_solved` is the gate.  Of one measurement
+  against a number the relation's bound says the same and can be stated too ([0.405], solver.md): a
+  comparison stated outside a set is refused naming it (`regions::of_the_drawing`).
 - **A distance may be measured along a direction** (#1898): `distance(a, b, along: d)`, `d` an axis
   or a line, is how far `b` is from `a` along `d`, **signed** (`Measure::Distance` of three names;
   `program::measure_of`).  A claim stands in no plane, so a bare `u` is refused with the plane's

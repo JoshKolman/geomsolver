@@ -4,6 +4,24 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.405] A bound is written one way, whether it drives or is claimed.** `claim a distance(<= 40mm)
+c` was E040 and told to be rewritten `claim distance(a, c) <= 40mm`, so a requirement changed its
+words when it changed its use. `claim` now goes before any bound: an interval, an ordinate, a word
+or a set that comes to one. It moves nothing. It is a theorem where no freedom of the drawing moves
+what it reads, consuming (`claim independent`) where only the pose keeps it, and else refuted, each
+said with the number read. `claim over t { m distance(>= 3mm) g }`, `t` a declared parameter, takes
+the bounds `over t { … }` holds, and reads them along `t` as that does. A word of a file in such a
+block, `claim over t { tip off(2mm) ground }`, was E101 at the word's own names and is read. In a
+`claim { … }` block a bound is E040, as is one on an angle in a view, claimed or stated.
+
+A `radius` and the `length` of an arc, a spline or a curve take a bound, as a line's length did:
+`radius(>= 3mm) k`, `length(<= 60mm) rim`. They were E040. Stated, the drawing is moved along what is
+free in it to the nearest pose that meets it.
+
+A claim over measurements is as it was, for arithmetic over several, a strict comparison and an angle
+in a view. A comparison stated outside a set, `distance(a, c) <= 40mm`, is E040 as before, and names
+the relation: `a distance(<= 40mm) c`.
+
 **[0.404] A name in a set is read whether or not the set is used, and a condition compares only what
 is there.** `t := { p | p in nob }` with no `nob` is E101 where it is written, and so is a number no
 one defines; nothing was said until something used `t` (#1908). A set in a component nothing makes

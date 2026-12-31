@@ -137,7 +137,7 @@ REF union REF | REF cut REF | REF common REF  material added to, removed from, s
 REF or { p | p in REF } | REF and { p | [not] in REF }   the primitive they are (1.14)
 NAME := envelope | meshing | surface(...)                                           (1.15)
 WORD[(ARGS)] REF | REF WORD[(ARGS)] REF [hint(SLOT: E, ...)]   a constraint          (1.5)
-claim CONSTRAINT                        judged, never solved for                     (1.11)
+claim CONSTRAINT                        judged, never solved for; a bound too        (1.11)
 claim { DECL* CONSTRAINT* }             a claim with witnesses of its own              (1.11)
 claim CONDITION                         a comparison of the document's values, judged  (1.11)
 claim length(l) <= 96"                  a measurement of the solved drawing compared   (1.11)
@@ -1820,8 +1820,23 @@ holds: length(post) = 90 in`; `--json` has them as `measuredClaims`. A measureme
 an angle, so `length(post) <= 96` is E103 (`96in`); a name that is no geometry, or geometry without
 the measure (a point's length), is E101; an unknown read beside it is E040, as in a claim over
 values. In a component's body it is judged once per instance, by the instance's names
-(`length(short.post)`). A bound on a relation stays the solve's (`claim a distance(<= 96) b` is
-E040): a claim compares the measurement.
+(`length(short.post)`). For one measurement against a number write the bound, which can also be
+stated; this form is for arithmetic over several (`distance(a, c) + distance(b, c) <= 110mm`), `==`,
+`<` and `angle` in a view.
+
+**A claim of a bound** (0.405). A requirement is written one way, whether the drawing is driven to
+it or only checked:
+
+```sv part
+a distance(<= 40mm) c             // the solve finds a drawing where it holds
+claim a distance(<= 40mm) c       // the drawing there is, asked whether it does
+```
+
+`claim` goes before any bound of this section: `in: (a, b)`, `along:`, `length(<= 30mm) l`,
+`radius(>= 3mm) k`, a word or a set that comes to one, and all along a parameter (`claim over
+t { … }`, below). It moves nothing and fails no solve. The CLI says each with what it reads: `claim
+theorem` where it holds and no freedom of the drawing moves the number, `claim independent` where it
+holds only as the drawing happens to stand, and `claim refuted`. In a `claim { … }` block a bound is E040.
 
 `distance(a, b, along: d)` is how far `b` is from `a` along `d`, an axis or a line, and is signed:
 `claim distance(second, slot, along: std.front.u) >= 0.05mm`. Write the plane's axis in full.
@@ -1862,8 +1877,8 @@ each. Between samples it closes in on the worst place (0.367): `claim over t: di
 <= 2mm — refuted at t = 91.3 deg, read at 166 places and refined: distance(toe, ground) = 3.1 mm`,
 the place it fails by most at (where it holds, the one with the least room). It is a reading, not a
 proof: a hump that begins and ends between two of those places can be missed. A sweep's body holds
-these and claims about solids; a relation there (`l parallel m`) is E040, as is a measurement over a
-frame's roll, which turns solids and no geometry.
+these, claims about solids and, over a declared parameter, bounds (0.405); an equation there (`l
+parallel m`) is E040, as is a measurement over a frame's roll, which turns solids and no geometry.
 
 **Limits the drawing is moved to meet** (0.369). The same block without `claim` drives:
 
@@ -1887,6 +1902,10 @@ another answer, and the report says so: `limits are met by other numbers too`. O
 solve, `limit broken over t: s distance(>= 25mm) a: 20mm at t = 180deg, 5mm short`, with why: no
 number free to move, or the limits that cannot be met beside it. Outside such a block a bound only
 chooses which root is meant (below).
+
+`claim over t { s distance(>= 25mm) a }` asks the same of the drawing as it solved, moving nothing:
+`claim over t: s distance(>= 25mm) a — refuted at t = 180deg: it reads 20mm, 5mm past its edge`. It is a
+reading along `t`, as the limit is, and not a proof.
 
 **A claim with witnesses of its own.** Some claims need geometry to be stated at all: "the two
 runs of a belt meet on the line of centres" needs a point on both runs. Declared as ordinary
@@ -2012,11 +2031,12 @@ a distance(in: (1, 9), along: v) p
 foot distance(<= 0, along: n) P        // behind plane P along its normal; `>= 0` in front
 ```
 
-It takes an ordinate, a point–point distance or a distance from a line (else E040); `>=`, `<=`,
-`in:` only. A point seeded on the wrong side is carried across before the solve, everything seeded
+It takes an ordinate, a point–point distance, a distance from a line, a `length` or a `radius` (else
+E040); `>=`, `<=`, `in:` only. A point seeded on the wrong side is carried across before the solve, everything seeded
 from it following; off the solution the solve looks for a root where it holds, else fails with `a
-bound does not hold`. The diagnosis lists violated and *active* bounds. Not on a `claim`, and not
-the only reader of an unknown, but one `least` settles. Inside a set's body a bound makes a region (1.13).
+bound does not hold`. One on a radius or a curve's length moves whatever is free by the least that
+meets it. The diagnosis lists violated and *active* bounds. `claim` before one asks it of the drawing
+there is (above). It is not the only reader of an unknown, but one `least` settles. Inside a set's body a bound makes a region (1.13).
 
 **The least of a number** (0.370). `least L` states that no freedom of the drawing makes the
 declared number `L` smaller, near where it is drawn:

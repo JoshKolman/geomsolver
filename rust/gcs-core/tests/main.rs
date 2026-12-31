@@ -66,6 +66,7 @@ mod chain_edges;
 mod choice;
 mod certified;
 mod certified_solids;
+mod claimed_bounds;
 mod claims_along;
 mod claim;
 mod claim_witness;

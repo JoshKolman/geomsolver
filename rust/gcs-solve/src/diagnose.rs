@@ -157,6 +157,10 @@ pub struct Diagnosis {
     /// The claims of every point of a curve, or of some (#1669), each with what it came to and the
     /// place it was told at: proved, refuted, or not told, which is in none of the lists above.
     pub claims_along: Vec<crate::solve::ranged::proved::Judged>,
+    /// The limits claimed along a parameter, `claim over t { … }`, each read all along it as a stated
+    /// one is (`limits`), which is no proof: one broken is in `claims_violated`, and no other is in a
+    /// list above.
+    pub claims_over: Vec<crate::limits::Limited>,
     /// The bounds (§9.6), read on the solution: a bound is no equation either, and chooses which
     /// root is meant.  *Violated*: it does not hold, which a solve reports as a failure.
     /// *Active*: it holds with the solution on its edge — told, not painted.  One that holds
@@ -753,6 +757,7 @@ pub fn diagnose_found(
         claims_violated: claims.violated,
         claims_consuming: claims.consuming,
         claims_along: claims.along,
+        claims_over: claims.over,
         bounds_violated,
         bounds_active,
         limits: crate::limits::read(sk),
