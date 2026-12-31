@@ -892,7 +892,11 @@ fn meshed(b: &Brep,bar: f64,angular: f64,kept: &(dyn Fn(usize) -> bool + Sync),t
                     // scaled parameters can come out turned over in space, near the surface all the same.
                     // Not at a corner whose normal is degenerate (a pole's), and for a turn alone only
                     // while the triangle is longer than twice the bar (a turn finer than the sag is no
-                    // shape), unless it is turned right over
+                    // shape), unless it is turned right over — and then only while it is longer than a
+                    // tenth of the bar: no thicker than that, it is never one `against` counts, and
+                    // beside a tight fold each half of it is turned over again, the points crowding
+                    // until single precision writes two as one and the written mesh is not closed
+                    // (brep-bench's tumbling Benchy, #1846)
                     let n = cross(sub(b3.1,a.1),sub(c.1,a.1));
                     let longest = [distance(a.1,b3.1),distance(b3.1,c.1),distance(c.1,a.1)].into_iter().fold(0.,f64::max);
                     let long = longest > 2.*bar;
@@ -902,7 +906,7 @@ fn meshed(b: &Brep,bar: f64,angular: f64,kept: &(dyn Fn(usize) -> bool + Sync),t
                         let l = norm(n)*norm(m);
                         (sound && l > 0.).then(|| out*dot(n,m)/l)
                     }).collect();
-                    let over = cosines.iter().any(|&c| c < 0.);
+                    let over = longest > 0.1*bar && cosines.iter().any(|&c| c < 0.);
                     let turns = over || long && cosines.iter().any(|&c| c.min(1.).dacos() > angular);
                     // a facet the export refuses — facing against the surface at its middle, thicker
                     // than a tenth of the bar (`against`) — is refined whatever the budget, as a sag
