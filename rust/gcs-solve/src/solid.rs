@@ -597,8 +597,11 @@ pub(crate) fn field_only_reasons(sk: &Sketch, operands: &std::collections::BTree
                 sk.solid_name(i)).into()),
             SolidDef::Region { .. } => {
                 let route = region::route(sk, i).ok()?;
-                let why = cad::said(sk, i, route.refusal()?);
-                Some(lowering::Refusal { why, impossible: route.impossible() })
+                let why = match &route {
+                    region::Route::Lowered(Err(e)) => cad::refused(sk, i, e),
+                    _ => cad::said(sk, i, route.refusal()?),
+                };
+                Some(lowering::Refusal { why, impossible: route.impossible(), by_end: false })
             }
             _ => None,
         }

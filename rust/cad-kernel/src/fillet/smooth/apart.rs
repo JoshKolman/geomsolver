@@ -295,6 +295,71 @@ pub(super) fn parted(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> bo
     ends_of(m,&ball,crease,&chain).is_ok_and(|(_,ends,_)| ends.iter().any(|e| e.on != e.own))
 }
 
+/// **What cuts `crease` off lower than its ball, the ball turning back over it** (#1886): a rib's end
+/// all but flush with the barrel it stands on. Rolled on past the vertex for its section to clear the
+/// end face, the ball goes round over that face and comes back through it, never clear of it as far as
+/// it is rolled, so no section cuts the run off there, whatever its seams are asked. Said by the end
+/// face, and how far it stands off the side it stands on, where the ball in the corner of those two
+/// would touch it farther off than any of its edges reaches: a taller one is not what is in the ball's
+/// way, nor is one whose ball goes on across a seam before it comes back. None for any other crease, and
+/// for one no face cuts off at its other end.
+pub(in crate::fillet) fn turned_back(b: &Brep,m: &Meeting,crease: &Crease,r: f64,tol: f64) -> Option<KernelError> {
+    if !m.concave || crease.closed || crease.cut != [true,true] { return None }
+    let ball = Ball::new(b,&m.names,m.concave,r,tol);
+    let chain: Vec<usize> = crease.links.iter().map(|l| l.edge).collect();
+    let (trims,ends,sides) = ends_of(m,&ball,crease,&chain).ok()?;
+    let step = r/16.;
+    let grow = 4.*r+ends.iter().map(|e| e.most).fold(0.,f64::max);
+    ends.iter().zip(&trims).find_map(|(end,trim)| {
+        // the end face, standing on one of the crease's two sides: `f` on `g`, their edge at the vertex
+        let (f,g) = super::others_at(b,&m.by,&end.own,end.vertex).into_iter().find_map(|f| {
+            let on = |&g: &usize| b.edges().iter().enumerate().any(|(e,ed)| ed.v.contains(&VertexId(end.vertex))
+                && m.by[e].contains(&f) && m.by[e].contains(&g) && super::super::fold(b,e,end.p,f,g).is_some_and(|x| x > 1e-6));
+            end.own.iter().find(|g| on(g)).map(|&g| (f,g))
+        })?;
+        let side = &b.faces()[g].surface;
+        // how far its edges reach off that side, and how far off the ball in their corner touches it
+        let reaches = b.faces()[f].loops.iter().flatten().filter_map(|c| {
+            let ed = &b.edges()[c.edge.index()];
+            if matches!(ed.curve,EdgeCurve::Degenerate) { return None }
+            let at = |i: usize| ed.point(ed.t[0]+(ed.t[1]-ed.t[0])*i as f64/64.,b.vertices());
+            (0..=64).map(|i| side.implicit(at(i)).abs()).reduce(f64::max)
+        }).fold(0.,f64::max);
+        let out = |f: usize| unit(b.faces()[f].outward_gradient(end.p));
+        let corner = across(end.p,[out(f),out(g)],r);
+        let touched = side.implicit(sub(corner,scale(out(f),r))).abs();
+        if reaches >= touched-10.*tol { return None }
+        // the ball rolled on past the end, as `rolled_past` rolls it
+        let (oa,ob,_,curve,t0,dir) = ball.meeting_at(end.on,end.c,end.outward,grow).ok()?;
+        let x = |t: f64| ball.contacts(&oa,&ob,end.on,curve.point(t));
+        let round = end.on.map(|f| sides.seams(f));
+        let ahead = |t: f64| -> Vec<bool> { let x = x(t); (0..2).flat_map(|k| round[k].iter().map(move |s| (k,s)))
+            .map(|(k,s)| sides.past(end.on[k],s,x[k]) > 0. && sides.beside(s,x[k],0.)).collect() };
+        // how far its centre stands within every cut there, and past the end face
+        let kept = |t: f64| trim.cuts.iter().map(|c| c.kept(curve.point(t))).fold(f64::INFINITY,f64::min);
+        let beyond = |t: f64| { let e = &b.faces()[f]; let d = e.surface.implicit(curve.point(t)); if e.reversed { -d } else { d } };
+        let (mut t,mut on,mut gone) = (t0,0.,false);
+        let before = ahead(t0);
+        while on < end.most {
+            if ball.past(trim,curve.point(t),x(t)) || ahead(t).iter().zip(&before).any(|(now,then)| *now && !then) { return None }
+            gone |= beyond(t) > 0.1*r;
+            if gone && kept(t) > 0.1*r {
+                let [face,other] = [f,g].map(|f| b.faces()[f].name.joined());
+                let figure = |x: f64| crate::util::json::fmt_g(x,3);
+                let p = end.p;
+                return Some(KernelError::failed(format!("the ball of {}, of radius {}, cannot roll on past where `{face}` cuts its run \
+                    off at {p:.4?}: it turns back over `{face}`, which stands no more than {}mm off `{other}`, where a ball of \
+                    that radius touches it {}mm off. Make `{face}` reach past the ball's touch, or carry it on into the body under \
+                    `{other}`, or round the edge smaller than `{face}` reaches",m.names,crate::util::json::fmt_g(r,6),figure(reaches),
+                    figure(touched))).at(Witness::Point(p)).of(About::Face(f)).during(super::super::PAST_END))
+            }
+            t += dir*step/norm(curve.tangent(t)).max(1e-300);
+            on += step;
+        }
+        None
+    })
+}
+
 /// **Whether the ball over vertex `v` of a run stands on a face that is not there** (#948): `c` its
 /// centre there against the run's own two faces, `on`. Where a side goes on tangent into another face
 /// at `v` its contact may stand in their seam's line and past the seam's end, on a face beyond both,

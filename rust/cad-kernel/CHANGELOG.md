@@ -22,6 +22,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - An edge that lies along a face but for a stretch a few tolerances off it is read as lying along it,
   proved in intervals; it was refused with "its search read more boxes than any search may". So the two
   pieces of a foot rolled along a drum and on along the fillet beside it are united (#1872).
+- A foot whose run ends on a face too low for its ball, a rib ending all but flush on a barrel with its
+  top rounded, is refused by that face and how far it stands off the barrel, where the ball turns back
+  over it. It was refused for "no one section joins the run to the piece going on" (#1886).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
 
