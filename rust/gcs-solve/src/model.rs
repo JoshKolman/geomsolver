@@ -68,6 +68,7 @@ pub use duals::{Dual, Move, Moves, Toward};
 pub use set_uses::SetUse;
 pub use rates::{RateRow, RateWord};
 pub use caches::Caches;
+pub(crate) use caches::Evaluation;
 pub use running::Running;
 pub use material::{principal, von_mises, Criterion, Material, Property, Strength, FAILS};
 pub use shown::Kinds;

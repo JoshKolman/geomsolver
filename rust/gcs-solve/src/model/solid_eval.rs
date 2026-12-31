@@ -226,6 +226,13 @@ impl Sketch {
         self.own_solid(i, policy)
     }
 
+    /// The solids whose own evaluations `evaluated_solid(i)` may read: `i`, and each its binding is
+    /// placed from.
+    pub(crate) fn evaluated_from(&self, i: usize) -> Vec<usize> {
+        let reps = self.placing(i).into_iter().flat_map(|b| b.tried(i)).map(|b| b.rep);
+        std::iter::once(i).chain(reps).collect()
+    }
+
     /// **Why solid `i`'s next evaluation will be meshed from its material field, asked before it
     /// is** (#961, `EvaluatedSolid::field_ahead`): the `Unbuilt` that evaluation will carry, where
     /// it is its field's and the field is meshed here and now — the refinement a picture then

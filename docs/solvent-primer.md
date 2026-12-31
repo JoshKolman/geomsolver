@@ -1884,8 +1884,10 @@ where it is false the claim is not made at all.
 Three claims apply only to solids: `claim every q in bore: q in stock` (every point of `bore` in
 `stock`; `claim bore inside stock` through 0.205), `claim disc clear(2mm) cyl`, `claim head
 fits(0.15mm) trap`. `clear(d)` is at least `d`, so a gap between parallel planes or coaxial
-cylinders may be claimed at the very figure drawn. The report gives the measurement, and one within
-the faceting of any other round face is **undecided**. A `clear` that is, is first read again finer
+cylinders may be claimed at the very figure drawn. The report gives the measurement — or, of a
+`clear` whose solids' boxes alone stand far enough apart, that bound: `holds, at least 19.9988 apart
+by their boxes`, nothing measured (claim more to have the distance) — and one within the faceting
+of any other round face is **undecided**. A `clear` that is, is first read again finer
 where the two come nearest, and one still undecided says how near the surfaces it was read. One that
 does not hold says where to look: the face of each solid by its path, and the point where they come
 nearest — or, overlapping, the deepest of their common material:

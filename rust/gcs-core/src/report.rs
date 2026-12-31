@@ -1253,9 +1253,18 @@ pub fn certified_text(margin: f64) -> String {
 /// **What a claim certified over solids rests on** (§9.8, #61), said once beneath the claims where
 /// one is: what is proved, and what is taken as the kernel built it.
 pub fn certified_solids_text(claims: &[crate::diagnose::SolidVerdict]) -> Option<&'static str> {
-    claims.iter().any(|v| matches!(v.certified(), Some(Ok(_)))).then_some(
+    let mut certified = claims.iter().filter(|v| matches!(v.certified(), Some(Ok(_)))).peekable();
+    certified.peek()?;
+    // (one its solids' boxes settled was not measured, #1888)
+    let boxed = certified.any(|v| v.measurement().is_some_and(|m| m.at_least().is_some()));
+    Some(if boxed {
+        "certified to X: the two solids are at most X nearer than measured, or than their boxes are \
+         said to stand apart, where the drawing's equations hold exactly. This assumes the kernel \
+         found the right faces of each."
+    } else {
         "certified to X: the two solids are at most X nearer than measured, where the drawing's \
-         equations hold exactly. This assumes the kernel found the right faces of each.")
+         equations hold exactly. This assumes the kernel found the right faces of each."
+    })
 }
 
 /// **`value_claim_text` as JSON** (#596): per claim over values, in the order walked, its
@@ -2671,6 +2680,10 @@ pub fn solid_claim_text(v: &crate::diagnose::SolidVerdict) -> String {
             crate::syntax::num(i.upper())
         );
     }
+    // two told apart by their boxes were not measured, and what is known is said as that (#1888)
+    if let Some(d) = v.measurement().and_then(crate::clear::Measurement::at_least) {
+        text += &format!(", at least {} apart by their boxes", crate::syntax::num(d));
+    }
     if let Some(Err(why)) = v.certified() {
         text += &format!(", not certified: {why}");
     }
@@ -3146,6 +3159,10 @@ fn solid_measurement_json(m: Option<&crate::clear::Measurement>) -> Json {
             ("lower", Json::Num(i.lower())),
             ("upper", Json::Num(i.upper())),
         ]),
+        Some(Measurement::AtLeast(d)) => object([
+            ("kind", "atLeast".into()),
+            ("lower", Json::Num(*d)),
+        ]),
         Some(Measurement::Unbounded) => object([("kind", "unbounded".into())]),
         None => object([("kind", "absent".into())]),
     }
@@ -3208,7 +3225,9 @@ pub fn solid_claim_json(v: &crate::diagnose::SolidVerdict) -> Json {
         ("text", solid_claim_text(v).into()),
         (
             "measured",
-            v.measured().map(Json::Num).unwrap_or(Json::Null),
+            // (a bound is no measurement: it is `measurement`'s alone)
+            v.measured().filter(|_| v.measurement().and_then(crate::clear::Measurement::at_least).is_none())
+                .map(Json::Num).unwrap_or(Json::Null),
         ),
         (
             "tolerance",
