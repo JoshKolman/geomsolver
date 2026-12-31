@@ -873,7 +873,13 @@ with the field", `tests/resting_touches.rs`); a band's side on its plate bounds 
 chain, and reads as before (`tests/tapered_bands.rs`); and the face gone round to has the point's
 foot on it on the point's own side of the face between (#243): of a point a hair under a blade's
 platform the airfoil's far wall, leaning, has the foot above the platform, and is no way round it
-(`turbine_blade::the_airfoils_foot_is_a_balls_rolled_round_it`). `d(p, E) <= d(p, M)` with `E` on the patches
+(`turbine_blade::the_airfoils_foot_is_a_balls_rolled_round_it`). **Where the foot lies on
+none of the faces gone round to, one it runs off past its rim to a third face is read, its surface
+run on** (#1907): a floor bowed out past an eye's end bounds that end, and a ball's centre off the end
+stands past the floor's bow. The eye's cylinder was read there and held the centre within, so no
+centre was found anywhere and the field had a pad on the end, 5 by 4 and as thick as the ball, that no
+ball leaves (`resting_touches::an_eyes_end_beside_a_floor_bowed_out_past_it_carries_no_pad`). A foot
+off a face into a hole the chain itself cuts in it, or past the face gone round, reads as before. `d(p, E) <= d(p, M)` with `E` on the patches
 of the faces `M` is on the surfaces of is read as `d(p, E) − d(p, rest)` (`Rest`: `M`'s
 nearest point when off `E`, where `E`'s run ends, and, where `M` comes nearer `p` going on past an
 end, the nearest it comes, walked to along `M` from that end, `conditions::past`), the same points

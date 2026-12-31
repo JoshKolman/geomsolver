@@ -1072,7 +1072,8 @@ impl BodyFaces {
     /// band's top: beside the band the plate, within it the band's top, though the other's patch
     /// is the nearer (a casting's floor its drafted side leans over stands between nothing) — the
     /// nearest of those whose surface's foot lies on it, where one does (where none does, a hole a
-    /// boss's foot cuts in a side, the nearest face's still), that foot on the point's own side of
+    /// boss's foot cuts in a side, the nearest face's still — but one that face bounds, its foot off
+    /// past its rim to a third face, is read run on, #1907), that foot on the point's own side of
     /// the face between: a blade's far wall, leaning, has the foot of a point just under the
     /// platform on it above the platform, and goes round nothing (#243).  A point in the plane of a face the
     /// rim is to that the set holds its point outside of or within (`held`, `true` outside) reads as
@@ -1144,8 +1145,19 @@ impl BodyFaces {
             let foot = self.back(self.foot_of(g, self.q(p)).0);
             between.iter().all(|&c| self.side(c, foot) * self.side(c, p) > -self.past(p) * self.side(c, p).abs())
         };
-        Some(fs.iter().copied().filter(|&g| g != fi && (at_end(g) || stepped(g)) && self.off_face(g, p).is_none() && round(g))
-            .map(|g| (self.side(g, p).abs(), g)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(fi, |(_, g)| g))
+        // the face the chain goes on to: one the point's foot lies on — or else, round a face
+        // between, one the foot runs off past its rim to a third face, neither the chain's nor
+        // the one gone round: its surface is read on there, as the nearest face's is past a rim
+        let own = |c: usize| reach.iter().any(|(on, _)| on.contains(&c));
+        let runs_on = |g: usize, x: u32| stepped(g) && self.faces_of(x).iter().any(|c| !fs.contains(c))
+            && !self.faces_of(x).iter().any(|&c| own(c));
+        let on = |past: bool| fs.iter().copied()
+            .filter(|&g| g != fi && (at_end(g) || stepped(g)) && match self.off_face(g, p) {
+                None => !past,
+                Some(x) => past && runs_on(g, x),
+            } && round(g))
+            .map(|g| (self.side(g, p).abs(), g)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, g)| g);
+        Some(on(false).or_else(|| on(true)).unwrap_or(fi))
     }
 
     /// The vertices three groups of faces share: where a face of each meets, with the faces of
