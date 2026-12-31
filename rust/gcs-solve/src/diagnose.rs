@@ -946,7 +946,8 @@ fn standing_warnings(sk: &Sketch, refusals: bool) -> Vec<String> {
         }
     } else if refusals {
         for (i, s) in sk.solids.iter().enumerate() {
-            if !matches!(s.def, crate::model::SolidDef::Body { .. }) {
+            // (one that is nothing was said where it is declared)
+            if !matches!(s.def, crate::model::SolidDef::Body { .. } | crate::model::SolidDef::Empty) {
                 if let Err(message) = crate::solid::validate(sk, i) { warnings.push(message); }
             }
         }

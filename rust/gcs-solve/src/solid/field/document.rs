@@ -376,6 +376,7 @@ fn read(sk: &Sketch,solid: usize,axis_tolerance: f64,left_out: &std::collections
                 // a face family (#243): what its section sweeps, read whole as the shell it is
                 // built as, where every wall of it is one of those surfaces too
                 SolidDef::Family {..} => boundary_field(sk,i,"the face family")?,
+                SolidDef::Empty => return Err(crate::model::EMPTY.into()),
             })
         })().map_err(|e: String| format!("`{}`: {e}",s.name))?;
         if left_out.contains(&i) || matches!(s.def,SolidDef::Placed {source,..} | SolidDef::Mirrored {source,..} if empty.contains(&(source as usize))) { empty.insert(i); }

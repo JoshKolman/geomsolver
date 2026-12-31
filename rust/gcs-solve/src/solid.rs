@@ -698,6 +698,7 @@ fn sound(sk: &Sketch, i: usize, unit: f64) -> Result<Vec<u32>, String> {
             return Ok(on);
         }
         SolidDef::Body { .. } => return Ok(s.operands()),
+        SolidDef::Empty => return Err(fail(crate::model::EMPTY)),
         // a body a file gives was held sound as it was read (`brep::step_read`)
         SolidDef::Given(_, at) => {
             return match sk.stood(at) {

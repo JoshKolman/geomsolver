@@ -49,6 +49,9 @@ pub(super) fn solids(
     // would stand one further on than the terms already read of it say (#993's review, D1)
     for i in 0..sk.solids.len() {
         crate::solid::defined::trimmed(sk, i);
+        // before the body rule puts anything on the stock, so what it adds is added to the same
+        // body whichever of the set's members is written first (#1911)
+        crate::solid::defined::stock_ended(sk, i);
     }
     body_rule(doc, sk, res, map, body, skip, diags);
     // one membership of a whole solid, `solid({ p | p in S })`, is `S`'s body, as `solid(S)` is,
@@ -64,9 +67,7 @@ pub(super) fn solids(
         diags.push(Diag::new(Code::E041, declared_at(body, &name), None, format!(
             "`{}` is made over faces it makes itself: what is read off a body's faces is made of \
              the body without it", super::public_path(&name))));
-        if let SolidDef::Region { terms, .. } = &mut sk.solids[i].def {
-            terms.clear();
-        }
+        sk.solids[i].def = SolidDef::Empty;
     }
     // and what a body read by a path past another names, now each is what it is made of (#1892)
     past::bodies_past(doc, sk, res, body, instances, &map.private_names, diags);
@@ -173,8 +174,7 @@ fn build_solids(
             None => {
                 sk.faces.truncate(first_face);
                 sk.lines.truncate(first_line);
-                sk.solid(SolidDef::Body { stock: e.idx, on: Vec::new(), through: Vec::new(),
-                                          bound: Vec::new() }, &d.name.key().text);
+                sk.solid(SolidDef::Empty, &d.name.key().text);
                 refused.insert(e);
                 note_refused(res, e, &diags[said..]);
                 strike(res, probes, e);
@@ -215,7 +215,8 @@ fn build_solids(
             })
         };
         let solids = sk.solids.split_off(base);
-        sk.solids.extend(solids.into_iter().filter_map(|s| {
+        sk.solids.extend((base..).zip(solids).filter_map(|(i, s)| {
+            stands(&refused, EntRef::solid(i))?;
             Some(crate::model::SolidE { def: s.def.remapped(&past)?, ..s })
         }));
         sk.rides = std::mem::take(&mut sk.rides).into_iter()
@@ -288,20 +289,19 @@ fn body_rule(
             Err((code, span, m)) => diags.push(Diag::within(code, span, st.id, m)),
         }
     }
-    // **an empty body** (`solid()`, its own stock) is its first `union` and the rest of them, so
+    // **an empty body** (`solid()`) is its first `union` and the rest of them, so
     // a pattern joins every copy alike and none is the stock written apart
     let (mut taken, mut empty) = (BTreeSet::new(), BTreeSet::new());
     for i in 0..sk.solids.len() {
-        let SolidDef::Body { stock, on, .. } = &sk.solids[i].def else { continue };
-        if *stock as usize != i || !on.is_empty() {
+        if !matches!(sk.solids[i].def, SolidDef::Empty) {
             continue;
         }
         let first = stated.iter()
             .position(|(_, word, _, _, b)| *word == crate::syntax::BodyWord::Union && b.i() == i);
         match first {
             Some(k) => {
-                let SolidDef::Body { stock, .. } = &mut sk.solids[i].def else { unreachable!() };
-                *stock = stated[k].3.idx;
+                sk.solids[i].def = SolidDef::Body { stock: stated[k].3.idx, on: Vec::new(),
+                                                    through: Vec::new(), bound: Vec::new() };
                 taken.insert(k);
             }
             None => {
@@ -339,25 +339,26 @@ fn body_rule(
         map.joined.entry((b.i(), a.i()))
             .or_insert(super::Site { stmt: st.id, span: st.span, path: super::InstPath(st.path.clone()) });
     }
-    // a body swept over its whole roll, or a section through everything, that nothing bounds —
-    // cut from no body, nor kept in common with one, itself or by a copy: refused where it is
-    // declared
+    // a body kept in common with what ends its stock, by the statements (`plate common body`)
     for i in 0..sk.solids.len() {
+        crate::solid::defined::stock_ended(sk, i);
+    }
+    // a body swept over its whole roll, or a section through everything, that nothing bounds —
+    // cut from no body with an end, nor kept in common with one, itself or by a copy: refused where
+    // it is declared
+    for i in crate::solid::defined::unended(sk) {
         let name = sk.solids[i].name.clone();
-        let unbounded = || crate::solid::applied_to(sk, i).is_empty();
         let why = match sk.solids[i].def {
-            SolidDef::Through { .. } if unbounded() => format!(
+            SolidDef::Through { .. } => format!(
                 "`{name}` is a prism through everything, which only the bodies it is cut from \
                  bound: cut it from one (`{name} cut body`), or bound it by two ordinates"),
-            SolidDef::Swept { roll: crate::model::Roll::Through, .. } if unbounded() => format!(
+            _ => format!(
                 "`{name}` is what a body occupies under a motion at any roll, which only the \
                  bodies it is cut from bound: cut it from one (`{name} cut body`), or bound the \
                  roll, `some t in (a, b)`"),
-            _ => continue,
         };
         diags.push(Diag::new(Code::E080, declared_at(body, &name), None, why));
-        sk.solids[i].def = SolidDef::Body { stock: i as u32, on: Vec::new(), through: Vec::new(),
-                                            bound: Vec::new() };
+        sk.solids[i].def = SolidDef::Empty;
     }
 }
 
@@ -432,10 +433,6 @@ fn declared_at(body: &[&Stmt], name: &str) -> Span {
 /// document says something that is not about any object (§6.9).
 fn made_of_itself(sk: &mut Sketch, body: &[&Stmt], diags: &mut Vec<Diag>) {
     for i in 0..sk.solids.len() {
-        // an empty body nothing joined is said where it is written (`body_rule`)
-        if matches!(&sk.solids[i].def, SolidDef::Body { stock, .. } if *stock as usize == i) {
-            continue;
-        }
         if crate::solid::reaches(sk, i as u32, i as u32) {
             let name = sk.solids[i].name.clone();
             let at = declared_at(body, &name);
@@ -445,9 +442,8 @@ fn made_of_itself(sk: &mut Sketch, body: &[&Stmt], diags: &mut Vec<Diag>) {
                 None,
                 format!("`{name}` is made of itself"),
             ));
-            // left standing but emptied, so nothing below it walks the cycle
-            sk.solids[i].def =
-                SolidDef::Body { stock: i as u32, on: Vec::new(), through: Vec::new(), bound: Vec::new() };
+            // left standing but emptied, so nothing walks the cycle
+            sk.solids[i].def = SolidDef::Empty;
         }
     }
 }
