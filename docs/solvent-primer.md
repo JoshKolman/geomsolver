@@ -141,6 +141,7 @@ claim CONSTRAINT                        judged, never solved for                
 claim { DECL* CONSTRAINT* }             a claim with witnesses of its own              (1.11)
 claim CONDITION                         a comparison of the document's values, judged  (1.11)
 claim length(l) <= 96"                  a measurement of the solved drawing compared   (1.11)
+claim clear [REF | [REF, ...]]          no two of an assembly's solids share material     (1.11)
 claim every b in S.faces: CONDITION     a condition of each face of a set or a solid   (1.11)
 fix((E, E[, E])) REF | fix(MEMBER == E, ...) REF   hold an entity's own numbers      (1.4)
 ccw(a, b, c)                            choose a root; adds no equation              (1.5)
@@ -1883,7 +1884,7 @@ nothing outside it may name a witness (E040), and its relations are claims, so n
 unknown. A precondition is a `when` over the drawing's numbers, `when rb != ra { claim { … } }`:
 where it is false the claim is not made at all.
 
-Three claims apply only to solids: `claim every q in bore: q in stock` (every point of `bore` in
+Three claims relate two solids: `claim every q in bore: q in stock` (every point of `bore` in
 `stock`; `claim bore inside stock` through 0.205), `claim disc clear(2mm) cyl`, `claim head
 fits(0.15mm) trap`. `clear(d)` is at least `d`, so a gap between parallel planes or coaxial
 cylinders may be claimed at the very figure drawn. The report gives the measurement — or, of a
@@ -1921,6 +1922,33 @@ that is pressed in first, since it is read of the first solid's points. It is me
 solids, not on facets. `--interference`, which lists every pair that shares material, leaves out one
 whose claim holds and counts it (`1 sharing material, as claimed`); pressed deeper, the claim fails and the pair is
 listed. Contact and clearance need no claim: neither is listed.
+
+**That nothing clashes is one claim.** `clear`, written before what it is said of and with no
+distance, says that no two of its solids share material:
+
+```sv part
+claim clear pump                // every two of the instance's bodies
+claim clear [lid, base, pump]   // of the solids and instances listed
+claim clear                     // of the whole drawing; in a component, of all of each instance
+claim over t { clear }          // the same at samples along a declared parameter
+```
+
+It is the check `--interference` runs, reported with the claims: refuted, it names each pair that shares
+material, how deep and between which faces, deepest first.
+
+```text
+  claim clear — refuted, 2 solids, 1 pair (1 near): 1 sharing material
+    `part` and `head` overlap 0.924027mm deep (within 0.00228349mm)
+      deepest at (11.9619, 15.0007, 8.46147), between filled[1][0].round and head.far
+```
+
+Two that touch are clear, where `a clear(0mm) b` asks that they stand apart. A pair with a press
+claim of its own, `bush clear(-0.03mm) eye`, is held to that one. A drawing's or an instance's bodies are
+those no other solid is made of, so a body is not held clear of its own cutter or stock, nor of
+anything `construction`: mark so a part drawn at rest beside its placed copy (`arm_at := arm at
+swing`). A solid named in the claim is itself, whichever it is. A solid that does not build, or a
+pair not decided, leaves the claim undecided and is named. Over `t`, `t` is a parameter the drawing
+declares; over a frame's roll or a free number it is E040.
 
 **A bound** is a dimension's number that adds no row: it says which of the drawing's solutions is
 meant, which a seed could only pick by where it started.

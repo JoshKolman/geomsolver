@@ -69,6 +69,7 @@ mod certified_solids;
 mod claims_along;
 mod claim;
 mod claim_witness;
+mod clear_among;
 mod clearance_memory;
 mod clockwise_arc;
 mod closed_characteristics;

@@ -1533,3 +1533,22 @@ blank := solid(std.solids.Prism(face(tip, rim, root, back), from: -steel.t, to: 
 //// here
 //// use gearbox                          // gearbox.step: a housing, two bolts, an input shaft of a gear and a key
 //// here
+//// claim clear pump                // every two of the instance's bodies
+use std
+use std.solids
+param t: Angle over (0deg, 90deg)
+component Pump(at: point) {
+  rim := radius(5mm) circle(center: at)
+  body := solid(std.solids.Prism(face(rim), from: 0mm, to: 5mm))
+}
+in std.front {
+  a := fix((0, 0)) point
+  b := fix((20, 0)) point
+  c := fix((40, 0)) point
+  lid_r := radius(5mm) circle(center: b)
+  base_r := radius(5mm) circle(center: c)
+}
+pump := Pump(a)
+lid := solid(std.solids.Prism(face(lid_r), from: 0mm, to: 5mm))
+base := solid(std.solids.Prism(face(base_r), from: 0mm, to: 5mm))
+//// here

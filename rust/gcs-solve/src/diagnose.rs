@@ -71,6 +71,7 @@ mod certified_solids;
 mod claims;
 mod mobile;
 mod numeric;
+mod among;
 mod solid_claims;
 mod surplus;
 mod witnessed;
@@ -80,8 +81,9 @@ pub use parts::rank_by_parts;
 pub use surplus::{surplus, Beside};
 pub use crate::solid::on_face::FaceVerdict;
 pub use certified_solids::proved_length_text;
+pub use among::AmongVerdict;
 pub use solid_claims::{
-    current_pose, describe_solid_claim, judge_solids, Along, ClaimJudge, ClaimProgress, SolidOutcome, SolidPose,
+    current_pose, describe_solid_claim, judge_all_solids, judge_solids, Along, ClaimJudge, ClaimProgress, SolidOutcome, SolidPose,
     SolidVerdict, SWEEP_STEPS,
 };
 
@@ -181,6 +183,8 @@ pub struct Diagnosis {
     /// for it to consume and *consuming* has no meaning.  It holds, it is refuted, or the
     /// faceting cannot tell — which is the honest third answer and not a failure.
     pub solid_claims: Vec<SolidVerdict>,
+    /// Those that no two of several solids share material (#1894), judged with them.
+    pub clear_among: Vec<AmongVerdict>,
     /// Each curve the document says lies on a face, stated and claimed, read off the exact face
     /// (#1394); empty where the claims about solids are not judged.
     pub on_faces: Vec<FaceVerdict>,
@@ -677,7 +681,8 @@ pub fn diagnose_found(
     // **judged, at the very end, and never compiled.**  A solid claim reads the solved pose and the
     // terms over it; it enters no system, so nothing above this line can see it and nothing it says
     // can move a number.
-    let mut solid_claims = if opts.solid_claims { judge_solids(sk) } else { Vec::new() };
+    let (mut solid_claims, clear_among) =
+        if opts.solid_claims { judge_all_solids(sk) } else { Default::default() };
     let claims_certified = if opts.certify {
         let mut boxes = certified::Boxes::new(sk, sys);
         certified_solids::certify_all(sk, &mut boxes, &mut solid_claims);
@@ -751,6 +756,7 @@ pub fn diagnose_found(
         extrema: crate::variational::extrema(sk),
         leasts: sk.leasts.clone(),
         solid_claims,
+        clear_among,
         on_faces: if opts.solid_claims { crate::solid::on_face::judge(sk) } else { Vec::new() },
         under_params,
         structural_under_params: structural_under,

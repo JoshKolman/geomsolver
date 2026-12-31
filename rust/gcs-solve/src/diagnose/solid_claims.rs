@@ -1,9 +1,10 @@
 //! Sample coverage and geometric evidence are retained; outcomes are always derived.
+use super::among::{self, AmongVerdict};
 use crate::solid::on_face::FaceVerdict;
 use crate::{
-    clear,
+    clear::{self, Checking, Checkpoint},
     constraints::SpecKind,
-    model::{Evaluation, Sketch, SolidClaim, Sweep},
+    model::{ClearAmong, Evaluation, Sketch, SolidClaim, Sweep},
 };
 
 /// Number of uniform intervals; both endpoints are attempted.
@@ -23,6 +24,13 @@ impl SolidOutcome {
             Self::SampledSuccess => "sampled-success",
             Self::Refuted => "refuted",
             Self::Indeterminate => "undecided",
+        }
+    }
+    pub fn holds(self) -> Option<bool> {
+        match self {
+            Self::Holds | Self::SampledSuccess => Some(true),
+            Self::Refuted => Some(false),
+            Self::Indeterminate => None,
         }
     }
 }
@@ -122,11 +130,7 @@ impl SolidVerdict {
         }
     }
     pub fn holds(&self) -> Option<bool> {
-        match self.outcome() {
-            SolidOutcome::Holds | SolidOutcome::SampledSuccess => Some(true),
-            SolidOutcome::Refuted => Some(false),
-            SolidOutcome::Indeterminate => None,
-        }
+        self.outcome().holds()
     }
     /// The worst pose refuted: the least room measured, the first of them where it is a tie or
     /// none is measured — a sweep reports where the claim fails most, not where it starts to.
@@ -408,6 +412,15 @@ impl Meshes {
                 for j in sk.evaluated_from(i) { m.own.entry(j).or_default().push(k); }
             }
         }
+        // the claims of every pair come after, each reading all of its solids
+        for (k, c) in sk.clear_among.iter().enumerate() {
+            for i in c.solids(sk) {
+                m.placed.entry(i).or_default().push(sk.solid_claims.len() + k);
+                for j in sk.evaluated_from(i) {
+                    m.own.entry(j).or_default().push(sk.solid_claims.len() + k);
+                }
+            }
+        }
         m
     }
 
@@ -453,7 +466,11 @@ pub struct ClaimJudge {
     /// Its poses judged so far.
     poses: Vec<SolidPose>,
     verdicts: Vec<SolidVerdict>,
-    /// The curves said to lie on a face (`Sketch::on_faces`), read after the claims about solids.
+    /// The claims that no two of several solids share material (`Sketch::clear_among`), read after
+    /// those of a pair, and the check of the one in hand.
+    among: Vec<AmongVerdict>,
+    checking: Option<Result<Checking, String>>,
+    /// The curves said to lie on a face (`Sketch::on_faces`), read last.
     on_faces: Vec<FaceVerdict>,
     /// What it has meshed of the drawing's solids, read from the first claim on.
     meshes: Option<Meshes>,
@@ -465,11 +482,12 @@ impl ClaimJudge {
     pub fn new(sk: &Sketch) -> ClaimJudge {
         // A single-pose claim must describe the current drawing, not a newly solved copy.
         // Check once for all such claims; sweeps solve and validate their own attempted poses.
-        let current_pose = if sk.solid_claims.iter().any(|c| c.over.is_none()) { current_pose(sk) }
-            else { Ok(()) };
+        let current_pose = if sk.solid_claims.iter().any(|c| c.over.is_none())
+            || sk.clear_among.iter().any(|c| c.over.is_none()) { current_pose(sk) } else { Ok(()) };
         ClaimJudge {
             current_pose, claim: 0, reading: None, poses: Vec::new(), verdicts: Vec::new(),
-            on_faces: Vec::new(), meshes: None, waiting: WAITING,
+            among: Vec::new(), checking: None, on_faces: Vec::new(), meshes: None,
+            waiting: WAITING,
         }
     }
 
@@ -480,13 +498,18 @@ impl ClaimJudge {
 
     /// Whether every claim of `sk` is judged.
     pub fn done(&self, sk: &Sketch) -> bool {
-        self.claim >= sk.solid_claims.len() && self.on_faces.len() >= sk.on_faces.len()
+        self.claim >= sk.solid_claims.len() && self.among.len() >= sk.clear_among.len()
+            && self.on_faces.len() >= sk.on_faces.len()
     }
 
     /// Judge the next pose of `sk`, the drawing the judge was made for: whether every claim is now
     /// judged.
     pub fn step(&mut self, sk: &Sketch) -> bool {
         let Some(c) = sk.solid_claims.get(self.claim) else {
+            if let Some(c) = sk.clear_among.get(self.among.len()) {
+                self.step_among(sk, c);
+                return self.done(sk);
+            }
             if let Some(m) = sk.on_faces.get(self.on_faces.len()) {
                 self.on_faces.push(crate::solid::on_face::verdict(sk, m));
             }
@@ -513,6 +536,35 @@ impl ClaimJudge {
             meshes.settle(sk, self.claim, self.waiting);
         }
         self.done(sk)
+    }
+
+    /// The next solid or pair of claim `c`, the one in hand, that no two solids share material.
+    fn step_among(&mut self, sk: &Sketch, c: &ClearAmong) {
+        let before = sk.caches.evaluations();
+        let stands = &self.current_pose;
+        let checking = self.checking.get_or_insert_with(|| among::check(sk, c, stands));
+        let done = match checking {
+            Ok(checking) => checking.done() || checking.step(sk),
+            Err(_) => true,
+        };
+        let meshes = self.meshes.get_or_insert_with(|| Meshes::of(sk));
+        meshes.made.extend(sk.caches.evaluations().difference(&before));
+        if done {
+            let found = self.checking.take().expect("the check in hand").map(|c| c.found());
+            self.among.push(AmongVerdict::of(c, found));
+            meshes.settle(sk, sk.solid_claims.len() + self.among.len(), self.waiting);
+        }
+    }
+
+    /// Judge the claim in hand that no two solids share material to its end.
+    fn finish_among(&mut self, sk: &Sketch, c: &ClearAmong) {
+        let k = self.among.len();
+        while self.among.len() == k {
+            if let Some(Ok(checking)) = &self.checking {
+                crate::progress::gauge(|| checking.progress(sk).doing);
+            }
+            self.step_among(sk, c);
+        }
     }
 
     /// Claim `c`, the one in hand, at its next pose: undecided where this build evaluates no
@@ -578,20 +630,29 @@ impl ClaimJudge {
     /// judged of how many — `claim` equal to `claims` once every one is.
     pub fn progress(&self, sk: &Sketch) -> ClaimProgress {
         let c = sk.solid_claims.get(self.claim);
-        let on = sk.on_faces.get(self.on_faces.len()).filter(|_| c.is_none());
+        let among = sk.clear_among.get(self.among.len()).filter(|_| c.is_none());
+        let on = sk.on_faces.get(self.on_faces.len()).filter(|_| c.is_none() && among.is_none());
         ClaimProgress {
-            claim: self.claim + self.on_faces.len(),
-            claims: sk.solid_claims.len() + sk.on_faces.len(),
+            claim: self.claim + self.among.len() + self.on_faces.len(),
+            claims: sk.solid_claims.len() + sk.clear_among.len() + sk.on_faces.len(),
             pose: self.poses.len(),
-            poses: c.map_or(on.is_some() as usize, pose_count),
-            text: c.map(|c| describe_solid_claim(sk, c)).or_else(|| on.map(|m| m.text(sk))),
-            stmt: c.map(|c| c.stmt).or_else(|| on.map(|m| m.stmt)),
+            poses: c.map_or((among.is_some() || on.is_some()) as usize, pose_count),
+            check: among.and(self.checking.as_ref()).and_then(|c| c.as_ref().ok())
+                .map(|c| c.progress(sk)),
+            text: c.map(|c| describe_solid_claim(sk, c)).or_else(|| among.map(ClearAmong::text))
+                .or_else(|| on.map(|m| m.text(sk))),
+            stmt: c.map(|c| c.stmt).or_else(|| among.map(|c| c.stmt)).or_else(|| on.map(|m| m.stmt)),
         }
     }
 
     /// The verdicts so far, in the drawing's order.
     pub fn verdicts(&self) -> &[SolidVerdict] {
         &self.verdicts
+    }
+
+    /// The verdicts so far on the claims that no two solids share material, in the drawing's order.
+    pub fn among(&self) -> &[AmongVerdict] {
+        &self.among
     }
 
     /// The curves on faces read so far, in the drawing's order.
@@ -613,6 +674,8 @@ pub struct ClaimProgress {
     /// Its poses judged, and how many it is judged at.
     pub pose: usize,
     pub poses: usize,
+    /// Where the check of its pairs stands, of one that no two solids share material.
+    pub check: Option<Checkpoint>,
     /// The claim in hand as the report words it (`claim a clear(1mm) b`), and its statement.
     pub text: Option<String>,
     pub stmt: Option<u32>,
@@ -622,7 +685,11 @@ impl ClaimProgress {
     /// The fraction of the judging done, every claim weighed alike.
     pub fn fraction(&self) -> f64 {
         if self.claims == 0 { return 1.0; }
-        let within = if self.poses == 0 { 0.0 } else { self.pose as f64 / self.poses as f64 };
+        let within = match &self.check {
+            Some(check) => check.fraction,
+            None if self.poses == 0 => 0.0,
+            None => self.pose as f64 / self.poses as f64,
+        };
         ((self.claim as f64 + within) / self.claims as f64).min(1.0)
     }
 
@@ -636,20 +703,37 @@ impl ClaimProgress {
         let mut said = format!("judging {text}");
         if self.claims > 1 { said += &format!(" ({} of {})", self.claim + 1, self.claims); }
         if self.poses > 1 { said += &format!(", pose {} of {}", self.pose + 1, self.poses); }
+        if let Some(check) = &self.check { said += &format!(", {}", check.doing); }
         said
     }
 }
 
-/// Every claim of the drawing judged, each said to whoever listens (`progress::during`).
+/// Every claim of the drawing about two solids judged, each said to whoever listens
+/// (`progress::during`).
 pub fn judge_solids(sk: &Sketch) -> Vec<SolidVerdict> {
     let mut judge = ClaimJudge::new(sk);
+    judge_pairs(&mut judge, sk);
+    judge.into_verdicts()
+}
+
+/// And with them every claim that no two of several share material, by the one judge.
+pub fn judge_all_solids(sk: &Sketch) -> (Vec<SolidVerdict>, Vec<AmongVerdict>) {
+    let mut judge = ClaimJudge::new(sk);
+    judge_pairs(&mut judge, sk);
+    for c in &sk.clear_among {
+        crate::progress::during(|| crate::progress::Work::claim(c.text(), c.stmt),
+                                || judge.finish_among(sk, c));
+    }
+    (judge.verdicts, judge.among)
+}
+
+fn judge_pairs(judge: &mut ClaimJudge, sk: &Sketch) {
     while judge.claim < sk.solid_claims.len() {
         let c = &sk.solid_claims[judge.claim];
         let judged =
             || crate::progress::Work::claim(describe_solid_claim(sk, c), c.stmt);
         crate::progress::during(judged, || judge.finish_claim(sk));
     }
-    judge.into_verdicts()
 }
 
 /// **A claim about two solids, in the core's own words** (§9.8).

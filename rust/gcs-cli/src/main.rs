@@ -933,9 +933,11 @@ fn where_written(prog: &Program, e: &Elaborated) -> Places {
         };
         if let Some(lo) = lo { places.insert(At::Solid(i), lo); }
     }
-    for c in &e.sketch.solid_claims {
-        if let Some(st) = prog.document_stmt(gcs_core::syntax::StmtId(c.stmt())) {
-            places.insert(At::Stmt(c.stmt()), st.span.lo);
+    let claims = e.sketch.solid_claims.iter().map(|c| c.stmt())
+        .chain(e.sketch.clear_among.iter().map(|c| c.stmt));
+    for stmt in claims {
+        if let Some(st) = prog.document_stmt(gcs_core::syntax::StmtId(stmt)) {
+            places.insert(At::Stmt(stmt), st.span.lo);
         }
     }
     places
@@ -1144,7 +1146,9 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
     // the claims about solids, and the curves said to lie on one's face, a quick run leaves: under
     // `--no-diagnose` as under `--no-check` (#1852)
     let leaves = opts.no_check || opts.no_diagnose;
-    let unjudged = if leaves { sk.solid_claims.len() + sk.on_faces.len() } else { 0 };
+    let unjudged = if leaves {
+        sk.solid_claims.len() + sk.clear_among.len() + sk.on_faces.len()
+    } else { 0 };
     // the claims over a set of faces (#993) to judge, and how many are left (#1867): under
     // `--no-check` those a solid would be built for, asked before anything below builds one
     let judges = |c: &&FacesClaimed| {
@@ -1314,6 +1318,11 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
             }
             if let Some(line) = gcs_core::report::certified_solids_text(&d.solid_claims) {
                 println!("  {line}");
+            }
+            // and each that no two of several solids share material (#1894), with the pairs that do
+            for line in d.clear_among.iter()
+                .flat_map(|v| gcs_core::report::clear_among_texts(&sk, v)) {
+                println!("  {}", line.replace('\n', "\n  "));
             }
             // each curve said to lie on a face (#1394): a claim answered, a statement said where
             // it does not hold
@@ -1640,7 +1649,9 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
     // a check builds no solid, and says so (#1056): read last, once everything asked has built what
     // it builds, and never where the run was asked to build, whatever came of it
     let asked = opts.build || opts.interference || !opts.outputs.is_empty() || !opts.measure.is_empty();
-    let judged = d.as_ref().is_some_and(|d| !d.solid_claims.is_empty());
+    let judged = d.as_ref().is_some_and(|d| {
+        !d.solid_claims.is_empty() || !d.clear_among.is_empty()
+    });
     let none_built = (solved && !asked).then(|| report::none_built_text(&sk, judged)).flatten();
     if let Some(note) = none_built.as_ref().filter(|_| !opts.json) {
         println!("  note: {note}");

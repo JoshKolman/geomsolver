@@ -900,6 +900,25 @@ placement carries inside the blank; CLI test readers zero the offset.
   march does not reach are said, never read as clear.  `interference.rs`'s
   `a_pair_is_kept_at_its_worst_as_a_parameter_runs`, `cli.rs`'s
   `interference_is_followed_over_a_declared_parameter`.
+  **And it is claimed in the document** (#1894): `claim clear pump`, that no two of several solids
+  share material (`model::ClearAmong`, `diagnose::AmongVerdict`).  The word `clear` stands before what
+  it is said of, as `round` does before a solid all of whose edges it rounds, and takes no figure:
+  between two solids it asks for room, which contact refutes, and here contact is clear.  **It is
+  the same check**, `clear::Checking` stepped by the judge (`ClaimJudge::step_among`) after the claims
+  about two solids, so their builds are shared and nothing is decided a second way.  Of a list it
+  is of the solids named and of the bodies of the instances named, every two of them all; with
+  nothing named, of the inmost instance the statement stands in, or of the whole drawing at its top.
+  **What an instance or a drawing holds is its parts** (`model::objects`): no solid another is made
+  of, whose material is that other's, no construction, and no body a file gives until it is
+  used.  One hidden is still a part, hiding being the drawing's.  A solid named by itself is
+  itself, whichever it is.  A pair with a clearance below none of its own is held to that one, and
+  where that one is undecided the pair is listed with why and refutes nothing (`Meeting::open`).
+  It holds only where every pair was judged: one undecided, a solid that does not build and an
+  instant not reached leave it undecided, named.  Over a declared parameter it is
+  `interference_over`'s sampling; over a frame's roll or a free unknown it is refused (E040), the
+  check standing the drawing at a parameter's instants and nowhere else.  It compiles no row, and leaves the
+  exit code.  `clear_among.rs` is the gate, and `cli.rs`'s
+  `a_claim_that_no_two_parts_share_material_is_judged_in_a_plain_run`.
   **And the page steps it** (`clear::Checking`): a solid built, a pair measured or a sample read at
   a time, so a worker can say between steps where the check stands and what it has found, and stop.
   The CLI's check is the same one run to the end.  What a page lists is the report's own sentences
