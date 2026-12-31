@@ -3802,3 +3802,43 @@ fn a_report_names_nothing_the_document_does_not() {
     }
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A claim over limits (#1898): the sizes nearest to failing with the value as drawn beside, what
+/// is judged at the drawing alone, and the limits nothing is judged over, in the text and the JSON.
+#[test]
+fn a_claim_over_limits_is_said_with_its_sizes() {
+    let path = std::env::temp_dir().join(format!("solventc-limits-{}.sv", std::process::id()));
+    std::fs::write(&path, "unit mm
+use std
+bore := 25mm +/- (0mm, 0.021mm)
+shaft := 25mm +/- (0.022mm, 0.035mm)
+spare := 3mm +/- 0.1mm
+in std.front {
+  foot := fix((0mm, 0mm)) point
+  hole := point
+  pin := point
+  foot distance(bore, along: u) hole
+  foot distance(shaft, along: u) pin
+  foot distance(0mm, along: v) hole
+  foot distance(0mm, along: v) pin
+}
+claim distance(hole, pin, along: std.front.u) > 0mm
+claim foot distance(25mm, along: u) hole
+").unwrap();
+    let path = path.to_str().unwrap();
+    let out = run(&[path]);
+    let said = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert_eq!(out.status.code(), Some(0), "{said}");
+    for want in ["holds for every size within the limits, nearest to failing at bore = 25.021mm, \
+                  shaft = 25.022mm", "as drawn it fails", "claim theorem (as drawn only)",
+                 "limits no claim is judged over: spare"] {
+        assert!(said.contains(want), "{want}\n{said}");
+    }
+    let out = run(&["--json", path]);
+    let json = String::from_utf8_lossy(&out.stdout).into_owned();
+    for want in ["\"within\"", "\"asDrawn\": false", "\"claimsAsDrawnOnly\": true", "\"limitsUnjudged\""] {
+        assert!(json.contains(want), "{want}\n{json}");
+    }
+    assert!(!said.contains("#off") && !json.contains("#off"));
+    let _ = std::fs::remove_file(path);
+}
