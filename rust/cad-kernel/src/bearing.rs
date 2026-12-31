@@ -56,6 +56,10 @@ pub enum How {
 /// The least part of a gap that must run along both faces' normals for each to be past the other.
 const SQUARELY: f64 = 0.999;
 
+/// The part of a step across a face's parameters below which the search for its nearest point stops:
+/// thirty halvings, past which a distance no longer changes by what a report shows of it.
+const SETTLED: f64 = 1e-9;
+
 /// One of the two solids, and which of its faces are read.
 struct Side<'a> { b: &'a Brep,loc: Located<'a>,feet: Feet }
 
@@ -399,7 +403,7 @@ fn nearest_from(s: &Side,i: usize,other: &mut Side,j: usize) -> Option<(f64,V,V)
     inside.sort_by(|a,b| a.0.total_cmp(&b.0));
     for &(mut d,mut uv) in inside.iter().take(BEST) {
         let mut h = 0.5;
-        while h > 1e-9 {
+        while h > SETTLED {
             let next = [[1.,0.],[-1.,0.],[0.,1.],[0.,-1.]].into_iter()
                 .map(|w: [f64;2]| [uv[0]+w[0]*h*step[0],uv[1]+w[1]*h*step[1]])
                 .filter(|&uv| s.loc.holds_parameters(i,uv))

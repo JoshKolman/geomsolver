@@ -227,6 +227,9 @@ fn bulk(sk: &Sketch, shape: &RegionShape) -> Result<Bulk, String> {
         },
         _ => return Ok(Bulk::Neither),
     };
+    if !crate::solid::EVALUATES {
+        return Err(crate::solid::UNEVALUATED.to_string());
+    }
     let r = reading(sk, face, &mut Vec::new())?;
     let plane = r.half_space().is_some();
     if side && plane {
