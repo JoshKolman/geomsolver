@@ -456,7 +456,8 @@ cannot be decided is said as it was.  The pairs it leaves are kept as one record
 (`flatten::Pruned`: `y`, the faces it is of, and the place and layer of each read apart), and
 every reader takes the `Apart`s and these as one list of the pairs read apart
 (`flatten::read_apart`, `SourceMap::read_apart`): read where the drawing solves
-(`at_solve::read_again`) and by W120 (`at_solve::unmade`, `Walk::unmade`) — every one as if its
+(`at_solve::read_again`) and by W120 (`at_solve::unmade`, its statement's own alone,
+`Selected::pruned`) — every one as if its
 other conditions held, so a face newly meeting `y` there elaborates at that pose, though another
 condition would have left it out too.  Not where `y` is
 no face, is of another solid (refused where it is asked) or of a boundary that cannot say: every
@@ -615,9 +616,11 @@ Gate: `names::a_path_past_a_set_of_faces_is_refused_where_it_is_written`.  **A s
 for each copy**, and empty in some is an answer: one
 the document writes in its own statement is W116 where every copy leaves it empty
 (`FaceState::empty`), a word's own never, its statement being judged as it stands (W120).  A set
-made in a copy stands, for W120, for what it is chosen of (`Listing::within`): `round`'s `beside` is
-its `B`, and is so named.  A round inside a block over faces is judged by the block's faces and the round's
-other operand (`at_solve::unmade`), so a copy that makes its edges is never W120.  Gate:
+made in a copy stands, for W120, for what it is chosen of (`Listing::within`), to the application that
+made it alone: `round`'s `beside` is its `B`, and is so named, where a set the author picks in a copy
+and gives to a round is that round's operand.  A round inside a block over faces is judged copy by
+copy, its own two operands in each (`at_solve::unmade`, [rounds.md](rounds.md)), so one that makes its
+edges in any copy is never W120.  Gate:
 `tests/faces_queried.rs`, each case over one body drawn and given.
 
 **The expansion's limit is said once (#625).** A walk past `MAX_FLAT` statements says one E103

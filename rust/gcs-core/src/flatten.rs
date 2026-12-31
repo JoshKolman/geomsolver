@@ -561,8 +561,8 @@ pub struct Expansion {
     /// Every block over a solid's faces that copied only the faces meeting one (#994), with the
     /// pairs it read apart and made nothing of: read as `apart` is.
     pub pruned: Vec<Pruned>,
-    /// Every statement whose blocks over a solid's faces may have selected no edge (#962) — for
-    /// the elaborator to read where it is solved (`program::at_solve::unmade`).
+    /// Every statement whose blocks over a solid's faces may have selected no edge (#962), in
+    /// each instance that states it (#1901) — for the elaborator to read where it is solved (`program::at_solve::unmade`).
     pub unmade: Vec<Unmade>,
     /// Every set of faces that read faces along a direction or square to it (#763), where the drawing
     /// is seeded — for the elaborator to decide again where it is solved (`program::at_solve`).
@@ -600,12 +600,39 @@ pub struct Expansion {
 /// round's or a chamfer's, whose sets read faces and none of whose pairs read where the drawing
 /// stands met in a way that could not be told — to be read edge by edge where it is solved
 /// (`program::at_solve::unmade`), and said there if no two of its faces meet in an edge.  The
-/// pairs its blocks made no copy of, read apart (#994), are pairs too: the `Pruned` at its
-/// statement.
-#[derive(Clone, Debug, PartialEq)]
+/// pairs its blocks made no copy of, read apart (#994), are pairs too: its `Pruned`s.  It is one
+/// statement as it is written, in one instance of the body it stands in (#1901, `Stated`), with
+/// what each application of a word under it selected: a statement in a `repeat` has one a copy,
+/// and selects an edge where any of them does.
+#[derive(Clone, Debug)]
 pub struct Unmade {
-    /// The document's statement that made the blocks.
-    pub at: Span,
+    pub of: Stated,
+    pub uses: Vec<Selected>,
+}
+
+/// **A statement as the document or a module of its author's writes it** (#1901), in one instance
+/// of the body it stands in: what a round's faces are judged under (W120).  A word's use is one,
+/// whatever its body states, and so is an instance of a component of `std`'s, whose own rounds are
+/// that library's affair; an instance of any other component is none, its body's statements each
+/// their own.
+#[derive(Clone, Debug)]
+pub struct Stated {
+    /// Where it is written, and by which path the walk first reached it.
+    pub site: crate::program::Site,
+    /// The instance whose body it is of, by its absolute name: empty in the document's own.
+    pub instance: String,
+    /// The document's statement it was met under (`FaceState::at`).
+    pub under: Span,
+    /// Whether it is a block, whose sets and blocks over faces its author wrote by hand.
+    pub block: bool,
+}
+
+/// **What one application of a word under a statement selected** (`Unmade`), or a block written by
+/// hand.
+#[derive(Clone, Debug)]
+pub struct Selected {
+    /// The statement's own path, its copies' among them.
+    pub path: crate::program::InstPath,
     /// The solid, by its absolute name.
     pub solid: String,
     /// What each block ran over is called (the path from the solid, or a set of faces' name) and
@@ -614,16 +641,44 @@ pub struct Unmade {
     /// Each pair of faces a set asked `meets` of (each by its name from the solid), with the
     /// layer it read them in — none where no set paired two (one face, paired with itself).
     pub pairs: Vec<([String; 2], usize)>,
+    /// The pairs its blocks made no copy of (#994), by place in `Expansion::pruned`.
+    pub pruned: Vec<usize>,
 }
 
-/// What the sets of faces under one statement read of faces and made (`Unmade`): the blocks over a
-/// solid's faces met under it, the pairs asked `meets` of, whether any read a face, how many
+/// **What the walk is judged under as it reads faces** (`FaceState::judged`, #1901): the statement,
+/// and which application of a word under it.  A block or a set set aside keeps its own.
+#[derive(Clone, Default)]
+struct By {
+    /// `None` before any statement is met.
+    of: Option<std::rc::Rc<Stated>>,
+    /// The application, numbered as they are met.
+    nth: u32,
+    within: Within,
+}
+
+/// Where a statement being walked stands, as to which it is judged under (`Walk::judge_under`).
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Within {
+    /// A body's own statement.
+    #[default]
+    Body,
+    /// In a block: a word's use is still its own statement, a set or a block over faces the block's.
+    Block,
+    /// In a word's body, which is its use's.
+    Word,
+}
+
+/// What the sets of faces under one application read of faces and made (`Selected`): the blocks
+/// over a solid's faces met under it, the pairs asked `meets` of, whether any read a face, how many
 /// were made, and whether any was refused or read faces whose meeting no boundary says (faces of
-/// two solids, or of one not built where the drawing stands).
+/// two solids, or of one not built where the drawing stands) or ran over a path naming none (W116).
 #[derive(Default)]
 struct Selecting {
+    by: By,
     blocks: Vec<(String, String, Vec<String>)>,
     pairs: BTreeSet<(String, [String; 2], usize)>,
+    /// The pairs its blocks made no copy of, by place in `FaceState::pruned`.
+    pruned: BTreeSet<usize>,
     /// How many copies' sets of faces held: made (#994).
     made: usize,
     asked: bool,
@@ -1059,6 +1114,8 @@ struct Pending {
     depth: usize,
     /// The document's statement it was met under (`FaceState::at`).
     at: Span,
+    /// What its faces are judged under (`FaceState::judged`).
+    by: By,
 }
 
 /// One link of a walk a block runs over (#243 L8).
@@ -1462,13 +1519,14 @@ pub enum Drawn {
 /// **What a document statement's blocks over a solid's faces run over** (#994): what is said of
 /// it (`Walk::tally`) — how many faces, and how many of them meet — as the first is expanded,
 /// and in the one E103 where its expansion passes the limit; how many copies its sets of
-/// faces will hold as its faces meet, where its boundary says or its field's is taken to; and
-/// the statements its blocks over faces have made so far.  What an expansion is projected to
+/// faces will hold as its faces meet, where its boundary says or its field's is taken to; the
+/// statements its blocks over faces have made so far, and how many copies held.  What an expansion is projected to
 /// by, to be refused before it is made (`Walk::projection`).
 struct Tally {
     said: String,
     will: Option<usize>,
     made: usize,
+    held: usize,
 }
 
 /// The solids' faces read as sets, and the blocks over them (`Walk::faces`).
@@ -1496,17 +1554,20 @@ struct FaceState {
     /// what every block listing them alike shares.
     lists: BTreeMap<std::sync::Arc<[String]>, usize>,
     /// Each `Pruned` in `pruned` by its statement, solid, face, list (by its order in `lists`)
-    /// and the pairs it read apart: what the same record is not kept twice by.
-    recorded: BTreeSet<(Span, String, String, usize, Vec<(u32, u32)>)>,
+    /// and the pairs it read apart, to its place there: what the same record is not kept twice by.
+    recorded: BTreeMap<(Span, String, String, usize, Vec<(u32, u32)>), usize>,
     /// What each document statement's blocks over a solid's faces run over, by the statement —
     /// see `Tally`.
     tally: BTreeMap<Span, Tally>,
     /// Each solid's faces in `given` by name from the solid, to their place in its paths: what
     /// a set looks a face up by, as often as it is asked (#994).
     index: BTreeMap<String, BTreeMap<String, usize>>,
-    /// What the sets of faces under each statement read of faces and made (#962), by the statement —
-    /// see `Expansion::unmade`.
-    selecting: BTreeMap<Span, Selecting>,
+    /// What the sets of faces under each application read of faces and made (#962), by its number
+    /// (`By::nth`) — see `Expansion::unmade`.
+    selecting: BTreeMap<u32, Selecting>,
+    /// What is judged under as the walk stands, and how many applications it has numbered.
+    judged: By,
+    applied: u32,
     /// See `Expansion::along`.
     along: Vec<SetRead>,
     /// See `Expansion::every`: added to as a set of faces is asked its conditions.
@@ -1774,40 +1835,112 @@ impl<'a> Walk<'a> {
         self.diagnostic(Diag::new(code, span, None, message.into()));
     }
 
-    /// **The statements whose blocks over a solid's faces may have selected no edge** (#962):
-    /// each whose sets read faces, none of them refused nor reading faces whose meeting no
-    /// boundary says, of one solid — where they paired faces, every pair asked (to be read edge by
-    /// edge where the drawing is solved); where none did and none was made, its blocks ran over
-    /// one face alone.  None said already to name no face (W116).  Taken out of the state, as
-    /// `finish` hands it on.
+    /// **The statements whose blocks over a solid's faces may have selected no edge** (#962), each
+    /// in each instance that states it (#1901): one with an application whose sets read faces, none
+    /// of its applications' refused nor reading faces whose meeting no boundary says, nor over a
+    /// path said to name no face (W116) — where an application paired faces, every pair asked of
+    /// its one solid (to be read edge by edge where the drawing is solved); where none did and none
+    /// was made, its blocks ran over one face alone.  An application that read none (a set empty in
+    /// this copy) is none of it.  Taken out of the state, as `finish` hands it on.
     fn unmade(&mut self) -> Vec<Unmade> {
-        std::mem::take(&mut self.faces.selecting).into_iter().filter_map(|(at, s)| {
-            if !s.asked || s.unsure || s.blocks.is_empty()
-                || self.diagnostics.iter().any(|d| d.code == Code::W116 && d.span == at) {
-                return None;
+        let mut all: BTreeMap<(Span, String), Option<Unmade>> = BTreeMap::new();
+        for s in std::mem::take(&mut self.faces.selecting).into_values() {
+            let Some(of) = s.by.of.clone().filter(|_| s.asked || s.unsure) else { continue };
+            let selected = self.selected(s);
+            let unmade = all.entry((of.site.span, of.instance.clone()))
+                .or_insert_with(|| Some(Unmade { of: (*of).clone(), uses: Vec::new() }));
+            match selected {
+                Some(s) => if let Some(u) = unmade { u.uses.extend(s) },
+                // of one that cannot be told, nothing is said of the statement
+                None => *unmade = None,
             }
-            let solid = &s.blocks[0].0;
-            // the pairs read apart at the statement: those a set read are among the pairs
-            // it asked, those its blocks made no copy of are not (#994)
-            let mut apart = read_apart(&self.faces.apart, &self.faces.pruned)
-                .filter(|&(of, ..)| of == at).peekable();
-            let none_apart = apart.peek().is_none();
-            if s.blocks.iter().any(|b| &b.0 != solid) || s.pairs.iter().any(|p| &p.0 != solid)
-                || apart.any(|(_, of, ..)| of != solid) {
-                return None;
+        }
+        all.into_values().flatten().filter(|u| !u.uses.is_empty()).collect()
+    }
+
+    /// What one application selected, to be judged; `Some(None)` where it ran over no face, `None`
+    /// where it cannot be told (`unmade`).
+    fn selected(&self, s: Selecting) -> Option<Option<Selected>> {
+        let of = s.by.of.as_ref()?;
+        if s.unsure || self.diagnostics.iter()
+            .any(|d| d.code == Code::W116 && d.span == of.site.span) {
+            return None;
+        }
+        let Some((solid, ..)) = s.blocks.first() else { return Some(None) };
+        // the pairs a set read are among those it asked; those its blocks made no copy of are
+        // not (#994)
+        if s.blocks.iter().any(|b| &b.0 != solid) || s.pairs.iter().any(|p| &p.0 != solid)
+            || s.pruned.iter().any(|&k| &self.faces.pruned[k].solid != solid) {
+            return None;
+        }
+        // what a block written by hand makes in a copy is its own: made, it is something
+        if of.block && s.made > 0 {
+            return None;
+        }
+        // where no set paired two, one face, and no copy made
+        let faces = || s.blocks.iter().flat_map(|b| &b.2).collect::<BTreeSet<_>>().len();
+        if s.pairs.is_empty() && s.pruned.is_empty() && (s.made > 0 || faces() != 1) {
+            return None;
+        }
+        Some(Some(Selected {
+            path: of.site.path.clone(),
+            solid: solid.clone(),
+            blocks: s.blocks.into_iter().map(|(_, called, listed)| (called, listed)).collect(),
+            pairs: s.pairs.into_iter().map(|(_, faces, layer)| (faces, layer)).collect(),
+            pruned: s.pruned.into_iter().collect(),
+        }))
+    }
+
+    /// **What `st`'s faces are judged under** (#1901, W120), met at `path` in `scope`: the
+    /// statement itself — a word's use or an instance wherever a body or a block of its author's
+    /// holds it, and a block or a set of faces that is a body's own.  What stands in a word's body
+    /// is its use's; a statement of `std`'s is that of the author's that reached it; and one in a
+    /// `when` stands as the `when` does.
+    fn judge_under(&mut self, st: &Stmt, scope: &Scope, path: &[PathStep]) {
+        let within = self.faces.judged.within;
+        let to = match &st.kind {
+            // a word's body is its use's, but for a component it makes an instance of
+            StmtKind::Instance(_) if within == Within::Word => {
+                self.faces.judged.within = Within::Body;
+                return;
             }
-            // where no set paired two, one face, and no copy made
-            let faces = || s.blocks.iter().flat_map(|b| &b.2).collect::<BTreeSet<_>>().len();
-            if s.pairs.is_empty() && none_apart && (s.made > 0 || faces() != 1) {
-                return None;
-            }
-            Some(Unmade {
-                at,
-                solid: solid.clone(),
-                blocks: s.blocks.into_iter().map(|(_, called, listed)| (called, listed)).collect(),
-                pairs: s.pairs.into_iter().map(|(_, faces, layer)| (faces, layer)).collect(),
-            })
-        }).collect()
+            _ if within == Within::Word => return,
+            // (a relation the language defines makes no block)
+            StmtKind::Relation(r) if r.form.written()
+                .is_some_and(|w| !crate::constraints::builtin_word(&w.word.text, w.fixity)) => Within::Word,
+            StmtKind::Instance(_) => Within::Body,
+            StmtKind::Block(b) if b.kind != crate::syntax::BlockKind::When => Within::Block,
+            StmtKind::Faces(_) => within,
+            _ => return,
+        };
+        self.faces.judged.within = to;
+        let own = within == Within::Body
+            || matches!(&st.kind, StmtKind::Relation(_) | StmtKind::Instance(_));
+        let authored = self.prog.owns(st.span) || self.prog.source_at(st.span.lo as usize).0
+            .is_none_or(|k| !crate::modules::is_std(&self.prog.modules[k].name));
+        if !own || !authored {
+            return;
+        }
+        let site = crate::program::Site {
+            stmt: st.id, span: st.span, path: crate::program::InstPath(path.to_vec()),
+        };
+        self.faces.judged.of = Some(std::rc::Rc::new(Stated {
+            site, instance: scope.owner.trim_end_matches('.').to_string(), under: self.faces.at,
+            block: matches!(to, Within::Block),
+        }));
+        self.apart_from_others();
+    }
+
+    /// Another application of a word begun under the statement in hand.
+    fn apart_from_others(&mut self) {
+        self.faces.applied += 1;
+        self.faces.judged.nth = self.faces.applied;
+    }
+
+    /// What the application `by` selected, so far.
+    fn selecting(&mut self, by: &By) -> &mut Selecting {
+        self.faces.selecting.entry(by.nth)
+            .or_insert_with(|| Selecting { by: by.clone(), ..Selecting::default() })
     }
 
     /// An error said once at its place, however many times the walk passes it — a block in a
@@ -2028,7 +2161,9 @@ crate::record!(MeasuredClaim { text, span, prefix, prefixes, cond, env, over });
 crate::record!(Pruned { solid, face, faces, apart, at });
 crate::choice!(Truth { Is(a0), Read(a0, a1), And(a0, a1), Or(a0, a1), Not(a0) });
 crate::record!(Unbuilt { at, solid, why });
-crate::record!(Unmade { at, solid, blocks, pairs });
+crate::record!(Unmade { of, uses });
+crate::record!(Stated { site, instance, under, block });
+crate::record!(Selected { path, solid, blocks, pairs, pruned });
 crate::record!(ValueClaimed { text, span, holds, reads });
 crate::record!(Valued { value, dim });
 crate::record!(SetRead { at, set, truth, reads });

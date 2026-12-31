@@ -105,6 +105,7 @@ mod cusps;
 mod cut_planes;
 mod cutters;
 mod cylinders_touching;
+mod dead_rounds;
 mod decompose;
 mod definitions;
 mod delaunay;

@@ -3539,7 +3539,9 @@ pad.boss round(r: 3mm) pad.plate     // where the boss stands on the plate
   faces meet, convex and concave alike, so one whose faces meet nowhere (`part.near round(r: 1mm)
   part.far`), only along a tangent seam (a line running on into an arc), only at a corner, whose
   faces the body took in (a block unioned inside it), or that names one face (`round(r: 1mm)
-  part.near`) makes nothing — **W120** at the statement, saying which and why. Two
+  part.near`) makes nothing — **W120** at the statement, saying which and why. Each statement of a
+  component's body is judged by itself, and one in a `repeat` by all its copies: it is said where the
+  round is written, naming the instances it makes nothing in. Two
   solids' faces lying flush in one plane stay two faces after a `union`, each its own solid's, with an
   edge between them: give the set both (`{ a | a in part.faces; … }`) where a round is to run along
   what looks like one. A face with an edge

@@ -94,7 +94,7 @@ W116) selects is empty exactly when no two of its faces — one of `A` and one o
 body's other terms (a Boolean ate them: `Meets` gives such a face no point), they meet only at a
 corner, or only along seams where one goes on tangent into the other (no edge, `BodyFaces::seam`:
 a ball rolled there or a flat cut takes nothing; `meets` reads them as meeting, so the copy is
-made and is empty), or `X` is one face, paired with nothing. The walk records, for each document
+made and is empty), or `X` is one face, paired with nothing. The walk records, for each
 statement whose blocks over one solid's faces had a set of them asked, the blocks and every pair
 asked `meets` (`flatten::Unmade`, `Walk::unmade`; none where a set was refused, read faces of
 two solids or of an unread boundary, or the path was W116), and after the solve each pair of a
@@ -106,6 +106,22 @@ it was asked in (`Layered::listed_in`, `ListedFaces::meeting`); where none meets
 face, nor at a statement `read_again` said E080 at. `tests/face_names.rs`
 (`a_round_that_selects_no_edge_says_why`, `a_round_that_selects_an_edge_says_nothing_of_it`) is
 the gate.
+
+**Each statement is judged by itself, in each instance of the body it is written in** (#1901,
+`flatten::Stated`, `Walk::judge_under`): never under the document's statement that instances the
+body, where one round that works hid every dead one beside it. A statement is a word's use, in a
+body or a block of its author's; whatever the word's own body states is that use's, and so is
+whatever a component of `std` rounds the instance's, so nothing is said inside the library. Of one
+statement, each application of a word is read apart, its own `A` against its own `B`
+(`flatten::Selected`) — one in a `repeat` has one a copy — and the statement is alive where any of
+them selects an edge, and not judged where any cannot be told. It is said once, where the document
+writes it, naming the instances it is dead in (`in `a` and `c`: …`) and no other; where a module of
+the author's writes it, at the document's first such instance, led by its place there
+(`Placing::said`). A block over faces written by hand is one statement with the sets in it, and
+says nothing where a copy of it was made. What is *read again* where the drawing solves
+(`Apart`, `Pruned`, `SetRead`: E080), W116's place and the expansion's tally stay the document's
+statement's (`FaceState::at`). `tests/dead_rounds.rs`.
+
 **Which edges are the faces'** (#763, [0.204]): a word takes every edge where its faces meet, and
 a block over the faces picks among them — by name, or by how each face lies (`{ f | f in hub.bar.faces; f parallel l }`,
 [language.md](language.md)) — so the words take no option saying which edges: `rounds/hub.sv`
