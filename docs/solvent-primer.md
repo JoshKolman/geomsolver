@@ -1094,7 +1094,9 @@ t0 := Rung(l0, len: 50) in std.front
   link (the face family, below).
 - **Passing an entity is aliasing**: formal and actual are one entity, so a boundary costs nothing.
   That is the one way to give an entity another name: `O := std.origin` is E103, since `:=` names a
-  value or what it declares.
+  value or what it declares; so are `side := part.block.r`, a face, and `skin := part.block`, a body
+  reached through another. A face's long path is shortened by a set of faces,
+  `side := { a | a in part.block.r.faces }`, which a round or a chamfer takes as it takes the path.
 - **Entities by position, numbers by label**: `Rung(l0, len: 50)`, never `Rung(l0, 50)`,
   and nothing positional after a label. Either mistake is **E004** at the argument.
 - **An unbound numeric formal is an unknown** named under the instance (`c.theta`): a mechanism is

@@ -2691,14 +2691,19 @@ fn a_check_that_builds_no_solid_says_so() {
     let claimed = format!("{solid}q := solid(std.solids.Prism(face(c), from: 6mm, to: 9mm))\n\
         claim p clear(0.5mm) q\n");
     let stuck = format!("{solid}radius(6mm) c\n");
+    // a round is lowered for what is asked to build it, and never to say that nothing was (#1875)
+    let rounded = format!("{solid}part := solid(p)\npart.p.near round(r: 1mm) part.p.c\n")
+        .replace("use std.solids\n","use std.solids\nuse std.rounds (round)\n");
     let picture = ["--size","60","--png",png.to_str().unwrap()];
     let export = ["--step",step.to_str().unwrap()];
-    let cases: [(&str,&[&str],i32,bool); 11] = [
+    let cases: [(&str,&[&str],i32,bool); 15] = [
         (&solid,&[],0,true), (&solid,&["--lint"],0,true), (&solid,&["--no-diagnose"],0,true),
         (&claimed,&["--no-check"],0,true),
         (&claimed,&[],0,false), (&solid,&["--build"],0,false), (&solid,&["--parts"],0,false),
         (&solid,&picture,0,false), (&solid,&export,0,false),
         (drawn,&[],0,false), (&stuck,&[],2,false),
+        (&rounded,&[],0,true), (&rounded,&["--no-check"],0,true),
+        (&rounded,&["--build"],0,false), (&rounded,&export,0,false),
     ];
     for (text,args,exit,said) in cases {
         std::fs::write(&source,text).unwrap();

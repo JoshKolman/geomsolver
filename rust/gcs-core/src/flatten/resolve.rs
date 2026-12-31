@@ -1432,10 +1432,15 @@ impl<'a> Walk<'a> {
         f.filter(|(target, rest)| rest.is_empty() || !self.group_names.contains(target))
     }
 
+    /// `name` kept private to the scope that declares it.
+    pub(super) fn keep_private(&mut self, name: String, scope: &Scope) {
+        std::rc::Rc::make_mut(&mut self.private_names).insert(name, scope.owner.clone());
+    }
+
     /// The scope a set-aside block's chain is looked up in, with the access table the resolve
     /// pass would give it — so a private chain is no more reachable by iterating it.
     pub(super) fn pending_scope(&self, p: &Pending) -> Scope {
-        Scope { access: std::rc::Rc::new(self.private_names.clone()), ..p.scope.clone() }
+        Scope { access: self.private_names.clone(), ..p.scope.clone() }
     }
 
     /// The links of one walk a set-aside block runs over, where it can be found yet: a named
@@ -1803,8 +1808,8 @@ impl<'a> Walk<'a> {
                     ),
                 ),
                 None => {
-                    let (code, msg) = self.look(&alias).missing(r, &sc);
-                    self.err(code, r.span, msg)
+                    let why = self.look(&alias).missing(r, &sc);
+                    self.checks.missing.push((r.clone(), sc, why));
                 }
             }
         }
@@ -1850,12 +1855,10 @@ impl<'a> Walk<'a> {
         let alias = Lazy::new(self);
         let missing: Vec<_> = listed.iter()
             .filter(|(r, sc)| self.reading(&alias, r, sc).is_none())
-            .map(|(r, sc)| (r.span, self.look(&alias).missing(r, sc)))
+            .map(|(r, sc)| (r.clone(), sc.clone(), self.look(&alias).missing(r, sc)))
             .collect();
         drop(alias);
-        for (span, (code, msg)) in missing {
-            self.once(code, span, msg);
-        }
+        self.checks.missing.extend(missing);
     }
 
     /// Where a set-aside block stands in the walk's output — the block statement itself, at its
@@ -2007,7 +2010,7 @@ impl<'a> Walk<'a> {
 
     /// Turn every reference into the absolute name of what it denotes.
     pub(super) fn resolve(&mut self) -> (Vec<crate::ir::Statement>, BTreeMap<String, String>) {
-        let access = std::rc::Rc::new(self.private_names.clone());
+        let access = self.private_names.clone();
         let typed = std::rc::Rc::new(self.typed.clone());
         let scopes = self.out.iter_mut().map(|(_, _, sc)| sc);
         for sc in scopes.chain(self.aliases.iter_mut().map(|(_, _, sc)| sc)) {
@@ -2023,6 +2026,7 @@ impl<'a> Walk<'a> {
         self.names_as_values(&alias);
         let given: BTreeSet<String> = self.checks.paths.iter().map(|p| p.0.clone()).collect();
         let failed = self.check_aliases(&alias);
+        self.missing_walks(&failed);
         self.check_bindings(&alias, &failed);
         // what each instance was given, now that the aliases its arguments made are absolute
         for info in self.instances.iter_mut() {
@@ -2316,9 +2320,27 @@ impl<'a> Walk<'a> {
                 said.message = format!("`{0}` is {what}, and `{name} := …` gives it no second \
                     name: write `{0}` where it is read, or hand it to a component as an \
                     argument", ref_text(&r));
+            } else if let Some((of, path)) = self.look(alias).find(&r, &sc)
+                .filter(|(of, path)| !path.is_empty() && self.names_solid(of)) {
+                // a path past a solid, which only the elaborator can tell for a face's (#1876)
+                self.checks.past.push(super::NamedPast {
+                    past: super::FacePast { of, path, at: said.span }, name, written: ref_text(&r),
+                });
             }
             if !self.diagnostics.iter().any(|d| d.span == said.span && d.message == said.message) {
                 self.diagnostic(said);
+            }
+        }
+    }
+
+    /// Each name a block or a set of faces runs over that names nothing (`Checks::missing`), said
+    /// where it is written — but not one reading what is said already (`failed`): a word's operand
+    /// is said at the use, and a definition that did not work out where it is defined, never at
+    /// the word's own line (#1876).
+    fn missing_walks(&mut self, failed: &BTreeSet<String>) {
+        for (r, sc, (code, why)) in std::mem::take(&mut self.checks.missing) {
+            if !read_through(&r, &sc, failed) {
+                self.once(code, r.span, why);
             }
         }
     }
