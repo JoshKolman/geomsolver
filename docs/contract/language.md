@@ -38,7 +38,13 @@ file's own `use`, or bare where it lists the name: `use std.place (horizontal, v
 values and groups under their bare names at a root (a group as an alias of the module's). Per
 file, not transitive, no prelude. `program/words.rs` checks every import as written: undefined
 E101, twice / two modules / over the file's own top-level name / over a built-in word E071; a
-module names its own bare.
+module names its own bare. **What a module's top level reads is found in the module** (#1902): its
+own names, what it imports bare, and the paths of the modules it `use`s, each by the key the walk
+holds it under (`Walk::file_keys`), never a name of the document, whichever file is the document.
+So `use big (seal)` and `mine := seal` name `big`'s group from any file importing the module, bare
+or by path, to run over or hand on, and a name the module lacks is refused there though the
+document has one (`Walk::written_in`). `tests/imported_groups.rs` is the gate, reading each module
+alone and from files calling something of their own by the names it reads.
 `Program::resolve_component(name, from)` resolves from the calling file (`Scope::module`);
 `component_id` is program-wide identity (keys `CurveDef`s). `Walk::used_params` qualifies module
 numbers (`module_params` keeps the module's own); groups register under their path.
@@ -450,7 +456,8 @@ cannot be decided is said as it was.  The pairs it leaves are kept as one record
 (`flatten::Pruned`: `y`, the faces it is of, and the place and layer of each read apart), and
 every reader takes the `Apart`s and these as one list of the pairs read apart
 (`flatten::read_apart`, `SourceMap::read_apart`): read where the drawing solves
-(`at_solve::read_again`) and by W120 (`at_solve::unmade`, `Walk::unmade`) — every one as if its
+(`at_solve::read_again`) and by W120 (`at_solve::unmade`, its statement's own alone,
+`Selected::pruned`) — every one as if its
 other conditions held, so a face newly meeting `y` there elaborates at that pose, though another
 condition would have left it out too.  Not where `y` is
 no face, is of another solid (refused where it is asked) or of a boundary that cannot say: every
@@ -624,9 +631,11 @@ Gate: `names::a_path_past_a_set_of_faces_is_refused_where_it_is_written`.  **A s
 for each copy**, and empty in some is an answer: one
 the document writes in its own statement is W116 where every copy leaves it empty
 (`FaceState::empty`), a word's own never, its statement being judged as it stands (W120).  A set
-made in a copy stands, for W120, for what it is chosen of (`Listing::within`): `round`'s `beside` is
-its `B`, and is so named.  A round inside a block over faces is judged by the block's faces and the round's
-other operand (`at_solve::unmade`), so a copy that makes its edges is never W120.  Gate:
+made in a copy stands, for W120, for what it is chosen of (`Listing::within`), to the application that
+made it alone: `round`'s `beside` is its `B`, and is so named, where a set the author picks in a copy
+and gives to a round is that round's operand.  A round inside a block over faces is judged copy by
+copy, its own two operands in each (`at_solve::unmade`, [rounds.md](rounds.md)), so one that makes its
+edges in any copy is never W120.  Gate:
 `tests/faces_queried.rs`, each case over one body drawn and given.
 
 **The expansion's limit is said once (#625).** A walk past `MAX_FLAT` statements says one E103
@@ -1037,13 +1046,15 @@ written in place, so one inside another's nests), held in its text (`Chained::In
 (#594, [0.184]): `small := sizes`, a definition whose text names a group (`Walk::group_named`:
 the body's, a group formal, one under the scope's prefixes, a bare import, or the file's), is
 an alias of it found before the body's numbers are worked out (`definitions`, a name for a name
-in any order), its members named under it as a member naming a group's are, and recorded in
+in any order), its members named under it as a member naming a group's are — a list's items among
+them, each read as the name it is (`own.0`, no text of a number, #1902) — and recorded in
 `Walk::group_aliases`; a group written in braces where a `group` formal takes it is defined under
 `keys::literal` (`Walk::group_literal`: its numbers over the caller's, a member naming geometry
 an alias read in the caller's scope) and bound as one named, its numbers read by the formal's
 name so an interface says what it lacks by that name; braces at any other formal are E103. A
 closed body hands on a group of its file whole as it reads its numbers (`Walk::file_group`, by
-the key the file holds it under: its own, `{module}.g`, a used module's path, or a bare import),
+the key the file holds it under, `file_keys`: its own, `{module}.g`, a bare import, or a used
+module's path),
 unless a formal or a name of the body hides it; one carrying geometry, itself or through a group
 it names (`carries_geometry`), is E103 at the argument, and an instance is no group of the file
 (`Walk::defined_groups`). `value_read` says a group read as a number is one. A member may name a

@@ -242,8 +242,10 @@ A point *is* its place, so it is seeded and held whole by a vector — `hint((3,
 `fix(at) p`, and a point declared where it is held: `p := fix((3mm, 4mm)) point`. A vector held
 whole is as long as what it holds, so
 `fix((0, 0)) p` cannot leave a point in space's height free unsaid (E105; `fix(x == 0, y == 0) p`
-says so). A number is held once: two `fix`es at different values, or `ccw` both ways round of one
-triangle, are E031 at both. `o := (10mm, 20mm)` names a vector, read as `o.x` and `o.y`.
+says so). In a component's body the numbers are those of the frame its instance stands in, an axis's
+and a plane's as a point's, so a seated part's held axis goes with the part.
+A number is held once: two `fix`es at different values, or `ccw` both ways round of one triangle, are
+E031 at both. `o := (10mm, 20mm)` names a vector, read as `o.x` and `o.y`.
 
 **Children** go by position or by label; a label skips earlier slots (`l := line(p2: c)` leaves
 `p1` for a chain to thread). A slot may be left out, which mints an anonymous point, or hold a
@@ -3538,7 +3540,9 @@ pad.boss round(r: 3mm) pad.plate     // where the boss stands on the plate
   faces meet, convex and concave alike, so one whose faces meet nowhere (`part.near round(r: 1mm)
   part.far`), only along a tangent seam (a line running on into an arc), only at a corner, whose
   faces the body took in (a block unioned inside it), or that names one face (`round(r: 1mm)
-  part.near`) makes nothing — **W120** at the statement, saying which and why. Two
+  part.near`) makes nothing — **W120** at the statement, saying which and why. Each statement of a
+  component's body is judged by itself, and one in a `repeat` by all its copies: it is said where the
+  round is written, naming the instances it makes nothing in. Two
   solids' faces lying flush in one plane stay two faces after a `union`, each its own solid's, with an
   edge between them: give the set both (`{ a | a in part.faces; … }`) where a round is to run along
   what looks like one. A face with an edge

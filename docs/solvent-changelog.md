@@ -4,7 +4,7 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.403] A name in a set is read whether or not the set is used, and a condition compares only what
+**[0.404] A name in a set is read whether or not the set is used, and a condition compares only what
 is there.** `t := { p | p in nob }` with no `nob` is E101 where it is written, and so is a number no
 one defines; nothing was said until something used `t` (#1908). A set in a component nothing makes
 is not read, as nothing else there is. `a != skin.nosuch` in a condition was true of every face and
@@ -18,6 +18,26 @@ reads a solid that was refused adds no error of its own.
 
 A `Through` prism may cut a body and that body grown or shrunk (#1904), which ran out of stack, and
 goes through the whole of both. A body whose own faces are read to make it is E080 by its name.
+
+**[0.403] A held axis is held in its part's frame, each round is judged by itself, and a module may
+rename a group it imports.** `fix(dir == …, origin == …) t` in a component's body, either alone, any
+one of their numbers, and a plane's `origin` and axes, are read in the frame the instance stands in, as
+a held point and the body's `std` are (#1900). They were the world's, so a part used twice kept its
+cross hole only where it was drawn. Nothing changes at the root or in an instance that stands in no
+frame.
+
+A round or a chamfer that selects no edge is said though another of its component works (#1901). W120
+was judged once per statement of the document, so every one in a component's body was judged together:
+one that made an edge hid every dead one, and where all were dead the first alone was said, at the
+instance. Each is judged by itself now and said where it is written, once, naming the instances it makes
+nothing in; one in a module is said at the document's instance, led by its place there. One in a
+`repeat` is said only where no copy of it makes an edge, where the first copy's faces alone were read.
+
+`use big (seal)` and `mine := seal` in a module was E103 in every file importing from it, unless that
+file had a `seal` of its own (#1902). It now names `big`'s group from any file, bare or by path. A name
+the module lacks is E103 there though the importing file has one; it was read as that file's. A name for
+a list holds the list's items, so `repeat x in mine` runs over them, and a renamed group imported bare
+may be handed to a `group` formal; both were refused.
 
 **[0.402] A path past a set of faces is refused wherever it is read, and three refusals say what is
 wrong.** `skin.r round(r: 5mm) skin.b`, `skin` a set of faces, is E101 at each path, as a relation over

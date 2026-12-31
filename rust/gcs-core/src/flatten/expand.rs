@@ -152,11 +152,15 @@ impl<'a> Walk<'a> {
         let lowered = self.valued_blocks(body, scope);
         let body: &[Stmt] = lowered.as_deref().unwrap_or(body);
         self.directions_of(body, scope.prefix());
+        // what the faces each statement reads are judged under is its own, or the body's
+        let by = self.faces.judged.clone();
         // in source order, but for what a statement is walked over (P2)
         for st in self.walked_over(body, scope.module) {
             if depth == 0 {
                 self.faces.at = st.span;
             }
+            self.faces.judged = by.clone();
+            self.judge_under(st, scope, path);
             // a set's body walked again for a tangency states its relations' derivatives and
             // makes nothing a second time, and one walked for what it makes states nothing (§6.21)
             let relation = matches!(st.kind, StmtKind::Relation(_));
@@ -287,6 +291,7 @@ impl<'a> Walk<'a> {
                 other => self.emit(other.clone(), st, scope, path),
             }
         }
+        self.faces.judged = by;
     }
 
     /// **A reading at an instant** (#391 S2), `n := x at τ`: walked as each of what it may be — a
@@ -1454,6 +1459,7 @@ impl<'a> Walk<'a> {
                 path: path.to_vec(),
                 depth,
                 at: self.faces.at,
+                by: self.faces.judged.clone(),
             });
             self.out.push((st.clone(), path.to_vec(), scope.clone()));
             return;
@@ -2905,12 +2911,11 @@ impl Walk<'_> {
     }
 
     /// **The faces a set left out unasked, being apart from the one it asks `meets` of, kept**
-    /// (#994): `face` and `apart` as `apart_from` gives them, of the set met under `at` over
+    /// (#994): `face` and `apart` as `apart_from` gives them, of the set `q` over
     /// `listed` — one `Pruned`, its list of faces the one every set listing them alike shares, and
-    /// none where the same is kept already.
-    pub(super) fn prune(&mut self, at: Span, solid: &str, face: String, listed: &[String],
+    /// none where the same is kept already, which is the set's application's too (#1901).
+    pub(super) fn prune(&mut self, q: &super::queries::Query, solid: &str, face: String, listed: &[String],
         apart: Vec<(u32, u32)>) {
-        self.faces.selecting.entry(at).or_default().asked = true;
         let next = self.faces.lists.len();
         let (faces, &order) = match self.faces.lists.get_key_value(listed) {
             Some(found) => found,
@@ -2920,13 +2925,20 @@ impl Walk<'_> {
             }
         };
         let faces = faces.clone();
-        let key = (at, solid.to_string(), face, order, apart);
-        if self.faces.recorded.contains(&key) {
-            return;
-        }
-        let (at, solid, face, _, apart) = key.clone();
-        self.faces.recorded.insert(key);
-        self.faces.pruned.push(super::Pruned { solid, face, faces, apart, at });
+        let key = (q.at, solid.to_string(), face, order, apart);
+        let place = match self.faces.recorded.get(&key) {
+            Some(&k) => k,
+            None => {
+                let k = self.faces.pruned.len();
+                let (at, solid, face, _, apart) = key.clone();
+                self.faces.recorded.insert(key, k);
+                self.faces.pruned.push(super::Pruned { solid, face, faces, apart, at });
+                k
+            }
+        };
+        let s = self.selecting(&q.by);
+        s.asked = true;
+        s.pruned.insert(place);
     }
 }
 

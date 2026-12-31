@@ -1779,7 +1779,7 @@ impl<'a> Walk<'a> {
                     let (said, will) = self.tally(&p, &o.solid, &o.faces);
                     crate::progress::during(|| crate::progress::Work::expand(said.clone()), || ());
                     crate::progress::gauge(|| format!("expanding {said}"));
-                    self.faces.tally.insert(p.at, Tally { said, will, made: 0 });
+                    self.faces.tally.insert(p.at, Tally { said, will, made: 0, held: 0 });
                 }
             }
             if let Some(o) = over {
@@ -1789,14 +1789,20 @@ impl<'a> Walk<'a> {
                 match o.nothing {
                     // said at the document's statement it was met under (a round's, not the
                     // word's block), however many copies reach it
-                    Some((code, m)) => self.once(code, p.at, m),
-                    // a set chosen under the statement stands for what it is chosen of, already
+                    Some((code, m)) => {
+                        self.once(code, p.at, m);
+                        self.selecting(&p.by).unsure = true;
+                    }
+                    // a set chosen under the application stands for what it is chosen of, already
                     // recorded (`make_set`), and each face in it is a copy made
-                    None if o.within => {
-                        self.faces.selecting.entry(p.at).or_default().made += o.faces.len();
+                    None if o.within == Some(p.by.nth) => {
+                        self.selecting(&p.by).made += o.faces.len();
+                        if let Some(t) = self.faces.tally.get_mut(&p.at) {
+                            t.held += o.faces.len();
+                        }
                     }
                     // and what it ran over, for what its sets select to be read (#962)
-                    None if !o.faces.is_empty() => self.ran_over(p.at, o),
+                    None if !o.faces.is_empty() => self.ran_over(&p.by, o),
                     None => {}
                 }
             }
@@ -1885,12 +1891,11 @@ impl<'a> Walk<'a> {
     /// with how far it got and what to do, and nothing more is walked (`overflowed`).  One that
     /// projects nearer the limit is walked, and said as any past it is.
     fn projection(&mut self, at: Span, more: usize) {
-        let Some(Tally { will: Some(will), made, .. }) = self.faces.tally.get_mut(&at) else {
+        let Some(Tally { will: Some(will), made, held, .. }) = self.faces.tally.get_mut(&at) else {
             return;
         };
         *made += more;
-        let (will, made) = (*will, *made);
-        let held = self.faces.selecting.get(&at).map_or(0, |s| s.made);
+        let (will, made, held) = (*will, *made, *held);
         if self.overflowed || held == 0 || will <= held {
             return;
         }
@@ -2008,6 +2013,7 @@ impl<'a> Walk<'a> {
         self.aside.held = outer.len();
         // what the copies make is the document's statement's that met the block
         self.faces.at = p.at;
+        self.faces.judged = p.by.clone();
         let b = b.clone();
         let vars: Vec<Name> = named.iter().map(|(v, _)| (*v).clone()).collect();
         let edges: Vec<(&Name, &[Link])> =
@@ -2085,6 +2091,7 @@ impl<'a> Walk<'a> {
         self.faces_of_copies(&alias);
         self.threads(&alias);
         self.drawn_incidences(&alias);
+        self.held_in_frames(&alias);
         self.names_as_values(&alias);
         let given: BTreeSet<String> = self.checks.paths.iter().map(|p| p.0.clone()).collect();
         let failed = self.check_aliases(&alias);

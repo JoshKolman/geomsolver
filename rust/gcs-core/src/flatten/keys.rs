@@ -295,6 +295,30 @@ pub(crate) fn frame_instance(key: &str) -> Option<&str> {
     key.strip_suffix("#frame")
 }
 
+/// What an axis or a plane held in a body's frame is held by (`flatten::held_axes`, #1900):
+/// `{of}#{part}`, the points its direction runs from and to and the line between them, and the
+/// point its place is held of.
+pub(super) fn held(of: &str, part: &str) -> String {
+    format!("{of}#{part}")
+}
+pub(super) const HELD_FROM: &str = "from";
+pub(super) const HELD_TO: &str = "to";
+pub(super) const HELD_ALONG: &str = "along";
+pub(super) const HELD_AT: &str = "at";
+
+/// The number of what is held (`held`) that `member` of the point `key` is, as the source names
+/// both: `x` of `hole#to` is `dir.x` of `hole`.
+pub(crate) fn held_said<'k>(key: &'k str, member: &str) -> Option<(&'k str, &'static str)> {
+    let (of, part) = key.rsplit_once('#')?;
+    let vector = match part {
+        HELD_TO => "dir",
+        HELD_AT => "origin",
+        _ => return None,
+    };
+    let names = crate::model::EntKind::Axis.members();
+    Some((of, names.iter().find(|n| n.split_once('.') == Some((vector, member)))?))
+}
+
 /// A group written in braces where a `group` formal takes it (#594), defined under the formal's
 /// key: `{formal}#group`, which the formal is then an alias of.
 pub(super) fn literal(formal: &str) -> String {

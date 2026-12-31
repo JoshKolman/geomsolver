@@ -44,8 +44,10 @@ pub(super) struct Query {
     /// What it is called: its name, or as it is written where it stands in place.
     called: String,
     scope: Scope,
-    /// The document's statement it was met under (`FaceState::at`).
-    at: Span,
+    /// The document's statement it was met under (`FaceState::at`), and what its faces are judged
+    /// under (`FaceState::judged`).
+    pub(super) at: Span,
+    pub(super) by: super::By,
     /// Whether it stands in a copy of a block, one set for each.
     copied: bool,
 }
@@ -63,7 +65,7 @@ pub(super) struct Members {
     /// Whether they lie on more than one surface, so that no one side is theirs.
     pub several: bool,
     /// See `Listing::within`.
-    within: bool,
+    within: Option<u32>,
 }
 
 /// What a block, a condition or a set reads the faces of, by name.
@@ -74,10 +76,10 @@ pub(super) struct Listing {
     pub faces: Vec<String>,
     /// Why there are none, where a path names none (W116, or E101: `names_no_face`).
     pub nothing: Option<(Code, String)>,
-    /// Of a set chosen in a copy of a block over faces, under the statement that block is of (the
-    /// `b`s of a round's `B` that meet its `a`): what the statement ranges over is what the set is
-    /// chosen of.
-    pub within: bool,
+    /// Of a set chosen in a copy of a block over faces, under the application that block is of (the
+    /// `b`s of a round's `B` that meet its `a`): which (`By::nth`), what that ranges over being
+    /// what the set is chosen of.
+    pub within: Option<u32>,
 }
 
 /// How far a set of faces can be made.
@@ -619,7 +621,8 @@ impl Walk<'_> {
         }
         // for what the statement selects to be read (#962)
         if faced {
-            let s = self.faces.selecting.entry(at).or_default();
+            let by = self.faces.judged.clone();
+            let s = self.selecting(&by);
             s.asked = true;
             s.unsure |= decided.is_err() || reads.iter().any(|r| matches!(r, FaceRead::Fixed(_)));
             s.pairs.extend(reads.iter().filter_map(|r| match r {
@@ -683,6 +686,7 @@ impl Walk<'_> {
                 .unwrap_or_else(|| set.name.text.clone()),
         };
         let q = Query { set: set.clone(), abs, called, scope: scope.clone(), at: self.faces.at,
+                        by: self.faces.judged.clone(),
                         copied: path.iter().any(|s| matches!(s, PathStep::Copy { .. })) };
         if !matches!(self.query(&q, false), Settled::Made) {
             self.aside.queries.push(q);
@@ -803,9 +807,9 @@ impl Walk<'_> {
                                           at: q.set.span });
     }
 
-    /// What a block over faces under the statement at `at` ran over, kept once (#962).
-    pub(super) fn ran_over(&mut self, at: Span, list: Listing) {
-        let blocks = &mut self.faces.selecting.entry(at).or_default().blocks;
+    /// What a block over faces under the application `by` ran over, kept once (#962).
+    pub(super) fn ran_over(&mut self, by: &super::By, list: Listing) {
+        let blocks = &mut self.selecting(by).blocks;
         let block = (list.solid, list.called, list.faces);
         if !blocks.contains(&block) {
             blocks.push(block);
@@ -997,7 +1001,7 @@ impl Walk<'_> {
         let nothing = faces.is_empty().then(|| names_no_face(abs, rest, paths)).flatten();
         let called = std::iter::once(abs).chain(rest.iter().map(String::as_str))
             .collect::<Vec<_>>().join(".");
-        Some(Listing { solid: abs.to_string(), called, faces, nothing, within: false })
+        Some(Listing { solid: abs.to_string(), called, faces, nothing, within: None })
     }
 
     /// Whether the set of faces `abs` holds the face at place `k` of the list of solid `solid`:
@@ -1100,7 +1104,7 @@ impl Walk<'_> {
         }
         // what it read is kept with it, and it is made
         if let Some((face, apart)) = adjacent {
-            self.prune(q.at, &list.solid, face, &list.faces, apart);
+            self.prune(q, &list.solid, face, &list.faces, apart);
         }
         let sure = asked.iter().all(|(_, h)| h.decided.is_ok() && !h.unread && h.unbuilt.is_empty());
         let off = asked.iter().flat_map(|(_, h)| &h.reads).filter_map(|r| match r {
@@ -1111,6 +1115,7 @@ impl Walk<'_> {
             .map(|(k, h)| (*k, h.held.clone(), h.broken_by.clone()));
         let mut made = Vec::new();
         let mut refused = false;
+        let was = std::mem::replace(&mut self.faces.judged, q.by.clone());
         for (k, heard) in asked {
             match self.hear(heard, q.set.span, &q.called) {
                 Some(true) => made.push(k),
@@ -1118,19 +1123,21 @@ impl Walk<'_> {
                 None => refused = true,
             }
         }
+        self.faces.judged = was;
         self.faces.at = mark;
         if refused {
             // said, or to be asked again: what reads it is unmade with it
             return Settled::Made;
         }
-        // a statement's blocks over faces range over what a set in one is chosen of (#962)
-        let within = q.copied && self.faces.selecting.get(&q.at)
+        // an application's blocks over faces range over what a set in one is chosen of (#962)
+        let within = q.copied && self.faces.selecting.get(&q.by.nth)
             .is_some_and(|s| !s.blocks.is_empty());
         // a module's set is its word's affair, whose statement here is judged as it stands (W120)
         let ours = self.prog.owns(q.set.span);
         if let Some((code, m)) = &list.nothing {
             let at = if within || !ours { q.at } else { q.set.span };
             self.once(*code, at, m.clone());
+            self.selecting(&q.by).unsure |= within || !ours;
         } else if q.copied {
             // one that is empty in some copies is an answer; in all of them, a set the document
             // writes in its own statement chose nothing
@@ -1151,8 +1158,8 @@ impl Walk<'_> {
             self.once(Code::W116, q.set.span, m);
         }
         if within && !list.faces.is_empty() {
-            self.ran_over(q.at, Listing { faces: list.faces.clone(), called: list.called.clone(),
-                                          solid: list.solid.clone(), nothing: None, within });
+            self.ran_over(&q.by, Listing { faces: list.faces.clone(), called: list.called.clone(),
+                                           solid: list.solid.clone(), nothing: None, within: None });
         }
         let faces: Vec<String> = made.iter().map(|&k| list.faces[k].clone()).collect();
         let index = self.faces.index.get(&list.solid);
@@ -1165,7 +1172,7 @@ impl Walk<'_> {
             self.faces.unread.insert(q.at);
         }
         let made = Members { solid: list.solid, called: q.called.clone(), faces, places, several,
-                             within };
+                             within: within.then_some(q.by.nth) };
         self.faces.sets.insert(q.abs.clone(), Some(made));
         Settled::Made
     }
