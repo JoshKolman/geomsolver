@@ -54,8 +54,9 @@ fn covered(foot: V,a: V,d: f64) -> f64 {
         cuts.push(hi);
         cuts.windows(2).flat_map(|w| {
             let n = (N as f64*(w[1]-w[0])/(hi-lo)).ceil().max(1.) as usize;
-            let h = (w[1]-w[0])/n as f64;
-            (0..n).map(move |i| (w[0]+(i as f64+0.5)*h,h))
+            // (closing on each part's ends as a cosine does, where a stretch falls off as a root)
+            let (mid,half,step) = (0.5*(w[0]+w[1]),0.5*(w[1]-w[0]),PI/n as f64);
+            (0..n).map(move |i| { let t = (i as f64+0.5)*step; (mid-half*t.cos(),half*t.sin()*step) })
         }).collect::<Vec<_>>()
     });
     // the part of an upright line within `d` of a convex solid
