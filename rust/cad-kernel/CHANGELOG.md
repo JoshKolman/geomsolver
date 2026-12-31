@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
+  far below the sag it is made to. The points crowded there, and written as an STL, in single precision,
+  the mesh of brep-bench's tumbling Benchy was not closed.
+
 ## [0.45.2] - 2026-12-30
 
 **Rounds and chamfers on turned splines, and some speed.** On a GitHub runner the tumbling Benchy takes
