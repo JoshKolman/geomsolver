@@ -36,14 +36,15 @@ pub struct Opposite {
     pub span: Span,
 }
 
-/// `text`, written at `at`, where it is a reference turned round (`-std.x`): `None` for a name, and
-/// for anything else a number may be.
+/// `text`, written at the end of `at` (past its label, where it has one), where it is a reference
+/// turned round (`-std.x`): `None` for a name, and for anything else a number may be.
 pub(crate) fn signed(text: &str, at: Span) -> Option<Ref> {
+    let from = (at.hi as usize).saturating_sub(text.len());
     let text = crate::expr::bare(text);
     if !text.starts_with('-') {
         return None;
     }
-    syntax::reference_at(&text, at.lo as usize)
+    syntax::reference_at(&text, from)
 }
 
 impl InstVal {
@@ -120,11 +121,10 @@ fn read(p: &Program, x: &mut (impl crate::archive::Wire + 'static), file: Option
     any
 }
 
-/// `v` as the reference turned round it is, where it is one: past its label, where it has one.
+/// `v` as the reference turned round it is, where it is one.
 fn named(v: &mut InstVal, at: Span) -> bool {
     let InstVal::Expr(t) = v else { return false };
-    let from = (at.hi as usize).saturating_sub(t.len());
-    let Some(r) = signed(t, Span::new(from, at.hi as usize)) else { return false };
+    let Some(r) = signed(t, at) else { return false };
     *v = InstVal::Ref(r);
     true
 }

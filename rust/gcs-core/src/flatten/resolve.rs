@@ -727,9 +727,14 @@ impl Lookup<'_> {
 
     /// Why `find` found nothing for `r`: the code and the words.
     pub(super) fn missing(&self, r: &Ref, sc: &Scope) -> (Code, String) {
-        // (turned round, it is what it is of that is not there, #1897)
+        // (turned round, it is what it is of that is not there, #1897 — or is a number)
         if r.is_opposite() {
-            return self.missing(&r.clone().opposite(), sc);
+            let of = r.clone().opposite();
+            if super::values::value_dim(&ref_text(&of), &*sc.vals, self.units).is_ok() {
+                return (Code::E103, format!("`{}` is a number, and what is wanted here is drawn",
+                                            ref_text(r)));
+            }
+            return self.missing(&of, sc);
         }
         for s in &r.path {
             let Seg::Index(text) = s else { continue };

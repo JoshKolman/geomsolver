@@ -349,9 +349,8 @@ fn before_what_has_no_direction_it_is_refused() {
         c := circle(center: std.top.origin)\nradius(2mm) c\n}}\n");
     for of in ["p", "c", "std.top", "std.origin", "c.center"] {
         let said = format!("`-{of}` turns `{of}` round, which is neither an axis nor a line");
-        // (a group's member is said at its label, as every fault of one is)
-        refused(&format!("{have}g := {{ax: -{of}}}\n"), "E040", &said, "ax");
-        for doc in [format!("repeat h in [-{of}, std.x] {{\nq := point\nq coincident h\n}}\n"),
+        for doc in [format!("g := {{ax: -{of}}}\n"),
+                    format!("repeat h in [-{of}, std.x] {{\nq := point\nq coincident h\n}}\n"),
                     format!("std.origin distance(3mm, along: -{of}) p\n"),
                     format!("t := axis\nt parallel(sense: same) -{of}\n"),
                     format!("back := -{of}\n"),
