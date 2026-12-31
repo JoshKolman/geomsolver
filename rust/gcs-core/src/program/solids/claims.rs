@@ -115,7 +115,9 @@ fn solid_claim(
         return;
     }
     let mut ends = Vec::new();
-    for o in &w.ops {
+    // (what names nothing first: what the other is wanted to be is told by it, #1908)
+    let (missing, found): (Vec<_>, Vec<_>) = w.ops.iter().partition(|o| res.lookup(o).is_none());
+    for o in missing.into_iter().chain(found) {
         match res.lookup(o) {
             Some(e) if e.kind == EntKind::Solid => ends.push(e.idx),
             Some(e) => {

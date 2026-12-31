@@ -46,6 +46,13 @@ past; neither where it would join a body to itself or to what it is made of.  `F
 face is of, as it was.  The operands of a word's `SolidRel` stand where its use wrote them
 (`Walk::apply`), so what is wrong with one is said in the use's words.  Gate: `tests/names.rs`.
 
+**What reads a solid that was refused adds nothing** (#1908, `solids::said_once`): a solid refused
+where it is defined leaves its name naming nothing, and each statement reading it said so again.
+`Resolver::refused` keeps where each refusal was said, and an E101 that such a name names nothing is
+dropped while one of those is still among the diagnostics, through as many solids as were made of it —
+never on the name alone, so no document loses its only error.  Gate:
+`names::what_reads_a_refused_solid_says_nothing_more`.
+
 Spiral bevel (**one file, `spiral_bevel/hypoid.sv`**, #217: no `project`, no `hint` — every root chosen by a
 word, the layout solved from them alone; README walks it). **The pair is one component**,
 `pair := HypoidPair(std.top, std.y, std.z, …)` over the root's `param`s (std's datums its

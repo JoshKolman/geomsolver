@@ -1475,6 +1475,7 @@ fn finish(mut cx: Elab<'_>, flat: &Flat<'_>) -> Elaborated {
     }
     let claimed = super::claimed::checked(&cx.sk, &cx.map, &measured_claims);
     cx.diags.extend(claimed);
+    super::solids::said_once(&cx.res, &mut cx.diags);
     crate::modules::localize(p, &mut cx.diags);
     Elaborated {
         sketch: cx.sk, map: cx.map, diags: cx.diags, scenarios, measures,

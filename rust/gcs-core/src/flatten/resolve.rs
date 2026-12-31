@@ -693,7 +693,7 @@ impl Lookup<'_> {
 
     /// Whether `r` reads through a name already said to name nothing (`read_through`), its own or
     /// a member of the group it is handed: `o.f`, `o` given `{ f: skin.r }` (#1890).
-    fn through_said(&self, r: &Ref, sc: &Scope, failed: &BTreeSet<String>) -> bool {
+    pub(super) fn through_said(&self, r: &Ref, sc: &Scope, failed: &BTreeSet<String>) -> bool {
         if read_through(r, sc, failed) {
             return true;
         }
@@ -795,6 +795,8 @@ struct Known<'k> {
     /// Every solid declared, by absolute name: what a member `surface` or `body` is read past.
     solids: &'k BTreeSet<String>,
     failed: &'k BTreeSet<String>,
+    /// Where a set's body names what is nothing, said there (`SetState::said`).
+    said: &'k BTreeSet<Span>,
     /// The names bound to what a call or a use wrote (`WordState::arguments`).
     arguments: &'k BTreeSet<String>,
     /// Set where a reference names nothing that was said elsewhere, or reads past what an
@@ -851,7 +853,7 @@ fn rewrite(
     bad: &mut Vec<(Code, Span, String)>,
     seen: &std::cell::RefCell<Vec<Seen>>,
 ) {
-    let Known { look, sets, solids, failed, arguments, unresolved, normals, charts, joints,
+    let Known { look, sets, solids, failed, said, arguments, unresolved, normals, charts, joints,
         quiet, materials, unmade, hit, probed, faces } = known;
     // only a ring's representative is judged by what it reads (E021)
     let judged = sc.block.ring.as_ref().is_some_and(|r| !r.turned);
@@ -872,6 +874,12 @@ fn rewrite(
     };
     let fix = |r: &mut Ref, bad: &mut Vec<(Code, Span, String)>| match look.find(r, sc)
     {
+        // a name in a set's body that is nothing, said there: what a use makes of it is quiet
+        _ if said.contains(&r.span) => {
+            hit.set(true);
+            unresolved.set(true);
+            quiet.borrow_mut().insert(r.span);
+        }
         // a set is no entity: what it means is said where it is used (§6.21)
         Some((abs, rest)) if rest.is_empty() && sets.contains(&abs) => bad.push((
             Code::E040,
@@ -918,7 +926,8 @@ fn rewrite(
             }
         },
         Some((abs, mut rest)) => {
-            if let Some(probed) = probed.filter(|_| super::keys::is_probe(&abs)) {
+            if let Some(probed) = probed
+                .filter(|_| rest.is_empty() || super::keys::is_probe(&abs)) {
                 probed.borrow_mut().insert(abs.clone());
             }
             // a plane's normal is minted only where it is read (`Sketch::plane_normal`)
@@ -1089,7 +1098,7 @@ fn rewrite(
 /// A declaration's references rewritten (`rewrite`): its children, the plane it is drawn in —
 /// one an instance gave it resolved in the caller's scope — its sweep, motion, curve, place and
 /// a seeded axis's direction.
-fn rewrite_decl(
+pub(super) fn rewrite_decl(
     d: &mut Decl,
     sc: &Scope,
     look: Lookup,
@@ -1265,7 +1274,7 @@ fn shadowed(
 
 /// A relation's references rewritten (`rewrite`): a defined word's operands as written, a
 /// derivative row's point and line, and its operands and arguments.
-fn rewrite_relation(
+pub(super) fn rewrite_relation(
     rel: &mut crate::syntax::Relation,
     sc: &Scope,
     look: Lookup,
@@ -1749,7 +1758,21 @@ impl<'a> Walk<'a> {
                 self.expand_sheets();
                 continue;
             };
+            // a word's block over edges that asks of faces is refused at the use (#1908)
+            let edges = match &self.aside.blocks[i] {
+                p if over.is_none() => match &p.st.kind {
+                    StmtKind::Block(b) => self.edges_asked(b, &self.pending_scope(p), &alias),
+                    _ => None,
+                },
+                _ => None,
+            };
+            drop(alias);
             let p = self.aside.blocks.remove(i);
+            if let Some((at, m)) = edges {
+                self.take_placeholder(&p);
+                self.once(Code::E103, at, m);
+                continue;
+            }
             // and what a statement's blocks over faces run over said, as the first is expanded
             if let (Ok(_), Some(o)) = (&walks, &over) {
                 if !o.faces.is_empty() && !self.faces.tally.contains_key(&p.at) {
@@ -2066,6 +2089,7 @@ impl<'a> Walk<'a> {
         let given: BTreeSet<String> = self.checks.paths.iter().map(|p| p.0.clone()).collect();
         let failed = self.check_aliases(&alias);
         self.missing_walks(&alias, &failed);
+        self.set_names(&alias, &failed);
         self.check_bindings(&alias, &failed);
         // what each instance was given, now that the aliases its arguments made are absolute
         for info in self.instances.iter_mut() {
@@ -2133,7 +2157,7 @@ impl<'a> Walk<'a> {
             let unresolved = std::cell::Cell::new(false);
             hit.set(false);
             let known = Known {
-                look, sets, solids, failed, arguments,
+                look, sets, solids, failed, said: &self.sets.said, arguments,
                 unresolved: &unresolved, normals: &normals, charts: &charts, joints: &joints,
                 quiet: &quiet, materials: &materials, unmade: &unmade, hit: &hit, probed: None,
                 faces: &faces,
@@ -2290,7 +2314,8 @@ impl<'a> Walk<'a> {
         // nor is a set of faces not made, its solid's faces not named (#993)
         let faces = super::queries::Read::of(&self.faces);
         unmade.extend(faces.unmade());
-        if unmade.is_empty() && failed.is_empty() && !self.standard.given.any_several()
+        if unmade.is_empty() && failed.is_empty() && self.sets.said.is_empty()
+            && !self.standard.given.any_several()
             && !faces.waits_on(out.iter().map(|o| &o.0.kind)) {
             return unmade;
         }
@@ -2319,7 +2344,7 @@ impl<'a> Walk<'a> {
                 }
                 let (unresolved, hit, probed) = Default::default();
                 let known = Known {
-                    look: self.look(alias), sets, solids, failed,
+                    look: self.look(alias), sets, solids, failed, said: &self.sets.said,
                     arguments: &self.words.arguments, unresolved: &unresolved, normals: &normals,
                     charts: &charts, joints: &joints, quiet: &quiet, materials,
                     unmade: &unmade, hit: &hit, probed: Some(&probed), faces: &faces,
@@ -2330,7 +2355,14 @@ impl<'a> Walk<'a> {
                 if !hit.get() && !self.over_unread(&kind) {
                     continue;
                 }
-                let owners = probed.into_inner().into_iter()
+                let read = probed.into_inner();
+                // a point a set is measured at, or one a `some` binds, that a name for nothing
+                // left with no place (#1908): what is measured from it is not made either
+                if !faces.waited() {
+                    more.extend(read.iter().filter(|p| !super::keys::is_probe(p)
+                        && self.sets.probes.contains(p)).cloned());
+                }
+                let owners = read.into_iter()
                     .filter_map(|p| p.strip_suffix(super::keys::probe("").as_str()).map(String::from))
                     // (a solid with a term over its own faces is made without it, and its faces
                     // named so: that term stands on it)
@@ -2355,7 +2387,16 @@ impl<'a> Walk<'a> {
     /// that it needs no second name, and any other what was found wrong as it was worked out.
     fn names_as_values(&mut self, alias: &BTreeMap<String, String>) {
         for (name, r, sc, mut said) in std::mem::take(&mut self.checks.named) {
-            if let Some(what) = self.what_is(alias, &r, &sc) {
+            if let Some((what, own)) = self.link_named(alias, &r, &sc) {
+                let write = match own {
+                    Some(own) => format!("write `{own}`, its own name, where it is read, or hand \
+                        that to a component as an argument"),
+                    None => "hand the component that link itself as an argument"
+                        .to_string(),
+                };
+                said.message = format!("`{}` is {what}, and `{name} := …` gives it no second name: \
+                    {write}", ref_text(&r));
+            } else if let Some(what) = self.what_is(alias, &r, &sc) {
                 said.message = format!("`{0}` is {what}, and `{name} := …` gives it no second \
                     name: write `{0}` where it is read, or hand it to a component as an \
                     argument", ref_text(&r));
@@ -2382,6 +2423,28 @@ impl<'a> Walk<'a> {
                 self.once(code, r.span, why);
             }
         }
+    }
+
+    /// What `r`, a path past a chain, names by one of its links (#1908): `loop.r`, the link `r` of
+    /// `loop` or a point of it, as a sentence says it, with what it is read by where `r` is
+    /// written.  A link is a declaration of its own beside its chain, so that is its own name and no
+    /// path past the chain; `None` for one nothing in reach names, a chain a component was given.
+    fn link_named(&self, alias: &BTreeMap<String, String>, r: &Ref, sc: &Scope)
+        -> Option<(String, Option<String>)> {
+        let look = self.look(alias);
+        let (abs, rest) = look.find(r, sc)?;
+        let (first, part) = rest.split_first()?;
+        let link = self.links_of(&abs)?.iter().find_map(|(l, sc)| look.find(l, sc)
+            .filter(|(to, past)| past.is_empty() && to.rsplit('.').next() == Some(first)))?.0;
+        let what = self.part_kind(&link, part)?.a();
+        // beside the chain, by the path the chain is read by
+        let written = ref_text(r);
+        let chain = written.strip_suffix(&format!(".{}", rest.join(".")))?;
+        let beside = chain.rsplit_once('.').map_or(String::new(), |(at, _)| format!("{at}."));
+        let own = format!("{beside}{}", rest.join("."));
+        let own = Some(own).filter(|n| look.find(&Ref::indexed(n, r.span), sc)
+            .is_some_and(|(to, past)| to == link && past == part));
+        Some((what.to_string(), own))
     }
 
     /// What `r` names where it is drawn, as a sentence says it: a set, a chain (#1892), an entity by

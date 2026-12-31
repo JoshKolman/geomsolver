@@ -21,6 +21,20 @@ declares it under a name it can write (`lift::declarable`: `pc_half`, apart from
 unknown's) and every dimension reading it says so (`flatten::substitute_with`).
 `tests/spatial_surfaces.rs` and `tests/spatial_lang.rs` are the gates.
 
+**A name in a set's body is read whether or not the set is used** (#1908, `flatten/set_names.rs`): the
+body is applied at each use, so `t := { p | p in nob }` was silent with `nob` nothing until something
+used it, and then said it and what followed of it.  Once every name is known (`resolve`), each set an
+author wrote is read where it stands (`Walk::set_names`) — a component's once for each instance, its
+formals bound, and one no document makes not at all — and a name that is nothing is E101 where it is
+written, once; so is a number no one declares, and a call of no component E103.  What the body binds
+or declares itself is the use's to make and is not judged, nor an index only a use works out, nor the
+library's own sets.  The spans said are kept (`SetState::said`): a statement a use makes of one is
+quiet, and a region solid over it unmade (`unmade_by_refusal`), as with any other name said to be
+nothing.  Reading a frame's datum there is no use of it, and makes none.  Not read: a direction
+misspelt at `along:`, which the elaborator says with what it takes, at a use.  Gate:
+`names::a_name_for_nothing_in_a_set_is_said_used_or_not`,
+`names::a_set_nothing_uses_may_name_anything_there_is`.
+
 **The notation of sets** (#783, [0.205]): the parser lowers it, token by token, to the forms the
 rest of this file reads (`syntax/notation.rs`, run on every text `parse_at` reads, a module's
 included): `p in S` as `p inside S`, `p not in S` as `p outside S`, `p in a.side` as `p inside a`
