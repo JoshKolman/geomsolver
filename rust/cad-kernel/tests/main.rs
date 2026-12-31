@@ -21,6 +21,7 @@ mod analytical;
 mod any_cores;
 mod apex_touches;
 mod arrangement;
+mod bearing;
 mod bench_cases;
 mod axis_sections;
 mod blend_feet;

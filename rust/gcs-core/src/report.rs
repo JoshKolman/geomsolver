@@ -261,6 +261,9 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
         ("solidClaimsRest", certified_solids_text(&d.solid_claims).map_or(Json::Null, Json::from)),
         // each curve said to lie on a face, stated and claimed, read off the exact face (#1394)
         ("onFaces", Json::Arr(d.on_faces.iter().map(|v| on_face_json(sk.units, v)).collect())),
+        // each two faces claimed to touch (#1895)
+        ("faceTouches",
+         Json::Arr(d.face_touches.iter().map(|v| touch_json(sk.units, v)).collect())),
         ("underParams", ids(&d.under_params)),
         ("structuralUnderParams", ids(&d.structural_under_params)),
         ("components", Json::Arr(components)),
@@ -2537,7 +2540,8 @@ pub fn meshings_json(sk: &Sketch) -> Json {
 /// judges it for itself (`solid::on_face::marks`).
 pub fn solid_claims_unjudged_texts(sk: &Sketch) -> Vec<String> {
     let stated = sk.on_faces.iter().filter(|m| !m.claim).count();
-    let claims = sk.solid_claims.len() + sk.clear_among.len() + sk.on_faces.len() - stated;
+    let claims = sk.solid_claims.len() + sk.clear_among.len() + sk.on_faces.len()
+        + sk.face_touches.len() - stated;
     let mut said = Vec::new();
     if let Some((s, them, holds)) = one_or_many(claims) {
         said.push(format!("{claims} claim{s} about solids not judged: no solid was built to judge \
@@ -2840,6 +2844,76 @@ pub fn on_face_json(units: crate::units::Units, v: &crate::diagnose::FaceVerdict
         ("nearest", Json::Null),
         ("at", off.map_or(Json::Null, |o| Json::Arr(o.at.map(Json::Num).to_vec()))),
         ("over", off.and_then(|o| o.over.clone()).map_or(Json::Null, Json::Str)),
+    ])
+}
+
+/// **What two faces claimed to touch came to** (#1895), in one line: the area they touch over and
+/// how closely that is known, or how they stand instead, how far apart and where.
+pub fn touch_text(units: crate::units::Units, v: &crate::diagnose::TouchVerdict) -> String {
+    use crate::solid::touching::{How, Touch};
+    let length = |x: f64| format!("{} {}",
+        crate::expr::reading(crate::constraints::SpecKind::Length, x), units.name());
+    let area = |x: f64, figures| {
+        let length = crate::units::Dim::LENGTH;
+        length.mul(length).reading(x, units, figures)
+    };
+    let (how, gap, at) = match &v.read {
+        Err(why) => return format!("{} — undecided: {}", v.text, crate::vocab::public_words(why)),
+        Ok(Touch::Over { area: a, within, whole }) => return format!(
+            "{} — holds: over {}{}, to within {}", v.text, if *whole { "" } else { "at least " },
+            area(*a, 6), area(*within, 2)),
+        Ok(Touch::Off { how, gap, at }) => (how, *gap, at.map(point_text)),
+    };
+    let [a, b] = &v.faces;
+    let [p, q] = &at;
+    let nearest = || format!("{} apart, nearest between {a} at {p} and {b} at {q}", length(gap));
+    let why = match how {
+        How::Apart => format!("they stand {}", nearest()),
+        How::Sunk => format!("they are sunk {} past each other, from {a} at {p} to {b} at {q}",
+                             length(gap)),
+        How::Beside => format!("they lie on one surface side by side, {}", nearest()),
+        How::Edge => format!("they lie on one surface and share an edge and no area, at {p}"),
+        How::Point => format!("they lie on one surface and meet at a point and share no area, at \
+                               {p}"),
+        How::SameWay => format!("they lie on one surface and face the same way, at {p}: the two \
+                                 solids are to one side of it"),
+        // (as near square on as two surfaces' normals are read)
+        How::Meets(lean) if lean.to_degrees() < 1e-3 => format!("they meet at {p} and lie on two \
+            surfaces, tangent there"),
+        How::Meets(lean) => format!("they meet at {p} and lie on two surfaces, {}° between them \
+            there", crate::json::fmt_g(lean.to_degrees(), 3)),
+    };
+    format!("{} — refuted: {why}", v.text)
+}
+
+/// `touch_text`'s, as the JSON reports carry it: a claim's verdict in `solid_claim_json`'s words,
+/// `measured` how far apart the two stand and `at` where, a point of each; the `area` they touch
+/// over and how closely it is known (`within`), at least that where not `whole`.
+pub fn touch_json(units: crate::units::Units, v: &crate::diagnose::TouchVerdict) -> Json {
+    use crate::solid::touching::Touch;
+    let (over, off) = match &v.read {
+        Ok(Touch::Over { area, within, whole }) => (Some((*area, *within, *whole)), None),
+        Ok(Touch::Off { gap, at, .. }) => (None, Some((*gap, *at))),
+        Err(_) => (None, None),
+    };
+    let point = |p: [f64; 3]| Json::Arr(p.map(Json::Num).to_vec());
+    object([
+        ("stmt", Json::Int(v.on.stmt as i64)),
+        ("statement", v.text.as_str().into()),
+        ("line", touch_text(units, v).into()),
+        ("claim", true.into()),
+        ("verdict", match v.holds() {
+            Some(true) => "holds",
+            Some(false) => "refuted",
+            None => "undecided",
+        }.into()),
+        ("measured", off.map_or(Json::Null, |o| Json::Num(o.0))),
+        ("tolerance", Json::Null),
+        ("nearest", Json::Null),
+        ("at", off.map_or(Json::Null, |o| Json::Arr(o.1.map(point).to_vec()))),
+        ("area", over.map_or(Json::Null, |o| Json::Num(o.0))),
+        ("within", over.map_or(Json::Null, |o| Json::Num(o.1))),
+        ("whole", over.map_or(Json::Null, |o| o.2.into())),
     ])
 }
 

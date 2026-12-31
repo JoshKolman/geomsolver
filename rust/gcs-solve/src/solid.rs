@@ -68,6 +68,7 @@ pub mod says;
 pub mod carried;
 pub mod faces;
 pub mod on_face;
+pub mod touching;
 pub mod conditions;
 pub mod carrier;
 pub(crate) mod profile;

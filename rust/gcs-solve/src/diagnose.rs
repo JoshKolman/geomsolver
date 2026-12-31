@@ -80,6 +80,7 @@ pub use numeric::{parts_null_spaces, rank_and_null, removable_constraints};
 pub use parts::rank_by_parts;
 pub use surplus::{surplus, Beside};
 pub use crate::solid::on_face::FaceVerdict;
+pub use crate::solid::touching::TouchVerdict;
 pub use certified_solids::proved_length_text;
 pub use among::AmongVerdict;
 pub use solid_claims::{
@@ -188,6 +189,9 @@ pub struct Diagnosis {
     /// Each curve the document says lies on a face, stated and claimed, read off the exact face
     /// (#1394); empty where the claims about solids are not judged.
     pub on_faces: Vec<FaceVerdict>,
+    /// Each two faces of two solids claimed to touch, read off the exact faces (#1895); empty
+    /// where the claims about solids are not judged.
+    pub face_touches: Vec<TouchVerdict>,
     /// Parameters that can move *at the configuration diagnosed*.
     pub under_params: Vec<u32>,
     pub structural_under_params: Vec<u32>,
@@ -758,6 +762,8 @@ pub fn diagnose_found(
         solid_claims,
         clear_among,
         on_faces: if opts.solid_claims { crate::solid::on_face::judge(sk) } else { Vec::new() },
+        face_touches: if opts.solid_claims { crate::solid::touching::judge(sk) }
+            else { Vec::new() },
         under_params,
         structural_under_params: structural_under,
         components,

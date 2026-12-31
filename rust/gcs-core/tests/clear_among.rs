@@ -372,3 +372,30 @@ fn a_page_judges_it_a_step_at_a_time() {
     assert!(text(v, "line").contains("\n  `a` and `b` overlap 2mm deep"));
     assert_eq!(v.get("stmt").unwrap().as_i64(), stated.arr()[1].get("stmt").unwrap().as_i64());
 }
+
+/// Beside a claim that two faces touch (#1895) and one about a pair, the last written first: each is
+/// judged once, and the verdicts come in the order the claims are stated in.
+#[test]
+fn a_page_judges_it_beside_faces_that_touch() {
+    use gcs_core::program::{stated_json, ClaimsJudge};
+    let e = solved(&format!("{}{}claim c.near touches b.far\nclaim clear\nclaim b clear(1mm) c\n",
+                            slab("b", 0., -5., 0.), slab("c", 4., 0., 6.)).replacen("", HEAD, 1));
+    let stated = stated_json(&e.sketch, &[]);
+    let mut judge = ClaimsJudge::new(e.sketch.clone(), e.map.clone(), vec![]);
+    let mut last = -1.;
+    loop {
+        let p = judge.progress();
+        assert!(p.fraction() >= last, "{} after {last}", p.fraction());
+        last = p.fraction();
+        if judge.step() { break; }
+    }
+    assert_eq!(judge.progress().doing(), "judged 3 claims");
+    let said = judge.verdicts_json();
+    assert_eq!(said.arr().len(), 3);
+    for (v, c) in said.arr().iter().zip(stated.arr()) {
+        assert_eq!(v.get("stmt").unwrap().as_i64(), c.get("stmt").unwrap().as_i64());
+    }
+    let lines: Vec<&str> = said.arr().iter().map(|v| text(v, "line")).collect();
+    assert!(lines[0].contains("refuted") && lines[1].starts_with("claim clear — holds"), "{lines:?}");
+    assert!(lines[2].contains("touches b.far — holds: over 60"), "{lines:?}");
+}
