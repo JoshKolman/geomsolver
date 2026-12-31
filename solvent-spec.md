@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.402 — December 2026**
+**Specification, Draft 0.403 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -760,7 +760,8 @@ line, either way round: four rows, the seed choosing the sense as it does for `p
 way round: both its ends on the axis's line, four rows, placing the axis as `p coincident t` does.
 `fix(dir == (0, 0, 1)) t` holds its direction, and **[0.43]** `fix(origin == (0, 0, 0)) t`
 where it stands — its `origin` **[0.45]** is its point nearest the world origin. An axis read only
-as a direction has two freedoms, and one whose place a relation reads has two more. **A drawn line
+as a direction has two freedoms, and one whose place a relation reads has two more. **[0.403]** In a
+definition's body both are held in the frame its instance stands in (§13). **A drawn line
 is an axis** wherever an axis is asked for, from its `p1` toward its `p2`, as its points stand.
 **[0.43]** A plane over a line holds a hidden axis that is the line: parallel to it, and through
 its `p1` — or, where the plane's two lines share an end, through that end, the plane's origin
@@ -2731,7 +2732,9 @@ names no face of its solid makes nothing, and is said (**W116**), with the steps
 are named by where the path leaves them. **[0.225]** One whose faces are the solid's but meet in no
 edge of it where the drawing is solved — nowhere, at a corner alone, along seams alone where one
 goes on tangent into the other, all taken in by the body's other terms, or one face alone — makes
-nothing too, and is said (**W120**), with why.
+nothing too, and is said (**W120**), with why. **[0.403]** Each statement of a component's body is
+judged by itself, in each instance, and one in a `repeat` by all its copies: it is said where it is
+written, naming the instances it makes nothing in.
 
 **Members** **[0.70]**. `S.ends` (where the edge a set is ends, below), `boundary(F.side)` (a face's or a
 set's whole surface), **[0.149]** `F.smooth` (a face's surface carried on across every seam where a
@@ -3917,7 +3920,12 @@ fix(r == 25) c                        // holds one of an entity's own numbers: r
 **[0.34]** A `fix` names an entity and states each number of its own it holds, pinned with `==`
 under the field it is (`x`, `y` of a point, **[0.42]** and `z` of one standing in space; `r` of a
 circle or arc; **[0.42]** `x`, `y`, `z` of a plane's
-place and of an axis's direction, **[0.43]** and `px`, `py`, `pz` of an axis's place). The values are expressions over the parameters in scope, with units, and MAY
+place and of an axis's direction, **[0.43]** and `px`, `py`, `pz` of an axis's place). **[0.403]** A
+direction or a place held in a definition's body — an axis's `dir` and `origin`, a plane's `origin`
+and its own `P.u` and `P.v` — is held in the frame the axis or the plane was declared in, the one its
+instance stands in, as `fix((x, y, z)) p` and the body's `std` are; at the root, and in an instance
+that stands in no frame, it is the world's. An axis's place so held, alone or in part, is its point
+nearest that frame's origin. *Through 0.402 they were the world's wherever the instance stood.* The values are expressions over the parameters in scope, with units, and MAY
 NOT read geometry. A `fix` is a gauge: it takes the numbers out of the solve at the values stated
 and adds no equation, so it never takes part in a conflict set. **[0.52]** Two holds of one number
 are one gauge where they state one value; where they differ, each statement is **E031** and the
@@ -4156,6 +4164,8 @@ use engine.parts (Crank)
 
 A value or group so named is read in the file's root body (components are closed, §5); a component may be called from anywhere in the file, and a relation word written anywhere in it. A module names its *own* definitions bare. Only a module the file itself `use`s may be named — one reached through another module's `use` is that module's business, and naming it is an error that says which `use` to write. So two modules may define one name, and only two definitions in one file are **E071**. A relation word is reached only bare: there is no `a std.place.horizontal b`, so a file writing one imports it.
 
+**[0.403]** What a module's top level names is found in the module: its own names, those its `use`s list, and the paths of the modules it `use`s. A module MAY give an imported group or list a name of its own (`use big (seal)`, `mine := seal`), and a file reads `mine` from it as any group of the module's. A name the module lacks is refused there, whatever the file using it calls its own.
+
 **[0.48] Imports.** Any name a module defines may be listed — a relation word (both fixities of its spelling), a component, a value or input, a group. The full path still works beside the bare name. Imports are **per file and not transitive**, as `use` is: a module's imports are its own, and a file importing from a module that imported a name has not imported it. There is **no prelude**: `use std` alone imports nothing bare, and a file writing `a horizontal b` says `use std.place (horizontal)`. A listed name the module does not define is **E101**, at the name; the same name imported twice, or from two modules, is **E071**; an import of a name the file defines itself at its top level — a component, a word, a value, a group, an instance or a declaration — is **E071**; and an import of a name that is a word of the language's own (a keyword, a constraint word, a built-in function or constant) that is not a relation word of the module's is **E071**, read by its path instead.
 
 The standard datums follow the rule: `std.front` needs the file's own `use std` (with or without names) — **[0.167]** in a definition's body too, where the file is the one the definition is written in, so a module's definitions read them by the module's `use std` and the document says none (**[0.169]** a frame's own as well). A drawn callout of a dimension written `engine.dims.D` shows `D`. A module's own errors — a parse error, a faulty `param`, a faulty relation word or import — are reported to a reader of the document *at the `use` that brought the module in*, with the module's name, line and column in front of the message, since that line is the one the document can edit.
@@ -4345,7 +4355,7 @@ The numerical method is unspecified. Whatever the method, a conforming solver:
 | W114 | a free curve whose length nothing holds and none was found that its energy is stationary in (§9.10) **[0.57]** |
 | W116 | a face path a block over a solid's faces runs over (a round's, a chamfer's, §12.8) that names no face of the solid: the block makes nothing **[0.203]**; or a set of faces no face is in (§6.21) **[0.316]**; or such a path read by a condition of faces or a set of points **[0.320]** |
 | W117 | a solid a claim over a frame's roll names (§9.8) placed at an instant of another frame's motion: the sweep turns only what is placed under the frame it names, so the solid stands still **[0.214]** |
-| W120 | a round or a chamfer (§12.8) whose faces are the solid's but meet in no edge of it where the drawing is solved — nowhere, at a corner alone, along tangent seams alone, all taken in by the body's other terms, or one face alone: it makes nothing **[0.223]** |
+| W120 | a round or a chamfer (§12.8) whose faces are the solid's but meet in no edge of it where the drawing is solved — nowhere, at a corner alone, along tangent seams alone, all taken in by the body's other terms, or one face alone: it makes nothing **[0.223]**; said of each statement by itself, naming the instances it is dead in **[0.403]** |
 | W121 | a trace whose body is had nowhere at its anchor where the drawing is solved (§6.5): no place of its points was found that meets its relations, or only one turned against an orientation it states **[0.259]** |
 | W122 | a drawn point a set of faces' `p in a` asks a solid's faces of (§12.9) that is on none of them where the drawing is solved: no face is chosen by it **[0.291]** |
 | W123 | an arc run on into from one line and out of to another by more than half a turn, the two lines crossing (§6.6): the outline loops there, a side being shorter than the rounds at its ends **[0.273]** |

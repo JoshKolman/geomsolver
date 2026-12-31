@@ -244,7 +244,8 @@ whole is as long as what it holds, so
 `fix((0, 0)) p` cannot leave a point in space's height free unsaid (E105; `fix(x == 0, y == 0) p`
 says so). In a component's body the numbers are those of the frame its instance stands in, an axis's
 and a plane's as a point's, so a seated part's held axis goes with the part.
-A number is held once: two `fix`es at different values, or `ccw` both ways round of one triangle, are E031 at both. `o := (10mm, 20mm)` names a vector, read as `o.x` and `o.y`.
+A number is held once: two `fix`es at different values, or `ccw` both ways round of one triangle, are
+E031 at both. `o := (10mm, 20mm)` names a vector, read as `o.x` and `o.y`.
 
 **Children** go by position or by label; a label skips earlier slots (`l := line(p2: c)` leaves
 `p1` for a chain to thread). A slot may be left out, which mints an anonymous point, or hold a
