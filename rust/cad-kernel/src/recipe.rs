@@ -17,6 +17,7 @@ type Built = Result<Brep,KernelError>;
 mod node;
 pub mod plan;
 mod sectioned;
+mod together;
 pub use node::{Body,Corner,Endless,Given,Kept,Lowered,Named,Names,Node,Offset,Recipe,Rolled,Run,SewnPiece,Swept,Use,Whole};
 // a profile as written and a face family's walls are what `build` takes and makes (#1079): the
 // recipe names them as it always did
@@ -780,13 +781,15 @@ fn fetched(built: &BTreeMap<i64,Brep>,x: i64) -> Result<Fetched<'_>,KernelError>
 
 /// **What a body's step is handed for an operand** (#1068): the operand built (whole, or within the
 /// region the step asked it in, `plan`), or the step itself answered — the body so far with the
-/// operand applied, by a rule fused over the two (`plan::Rule::Pieces`, `Arrangement`).
-pub(crate) enum Fetched<'b> { Operand(std::borrow::Cow<'b,Brep>),Done(Brep) }
+/// operand applied, by a rule fused over the two (`plan::Rule::Pieces`, `Arrangement`). Fetched with
+/// no body so far, an operand read of it `Asks` for one, and is fetched again with it.
+pub(crate) enum Fetched<'b> { Operand(std::borrow::Cow<'b,Brep>),Done(Brep),Asks }
 
 /// `body`, its stock and its operands fetched as a build hands them: `stock` the stock as the
-/// body's request asks it, `fetch` each operand by its id, the set's Boolean and the body so far.
+/// body's request asks it, `fetch` each operand by its id, the set's Boolean and the body so far
+/// (none where the operands before it are not applied yet: `Fetched::Asks`).
 pub(crate) fn body_by<'b,E: From<KernelError>>(n: &Body,built_names: &BTreeMap<i64,String>,floor: f64,strata: &mut Strata,
-    stock: &mut dyn FnMut() -> Result<Brep,E>,fetch: &mut dyn FnMut(i64,Op,&Brep) -> Result<Fetched<'b>,E>) -> Result<Brep,E> {
+    stock: &mut dyn FnMut() -> Result<Brep,E>,fetch: &mut dyn FnMut(i64,Op,Option<&Brep>) -> Result<Fetched<'b>,E>) -> Result<Brep,E> {
     let floor = floor.max(n.floor);
     // a body nothing goes on from is built straight into its own B-rep, kept nowhere
     if n.is_written() && !strata.holds(n,floor) {
@@ -821,7 +824,7 @@ pub fn written(n: &Body,built: &BTreeMap<i64,Brep>,built_names: &BTreeMap<i64,St
 
 /// `written`, its stock and operands fetched as a build hands them (`body_by`).
 fn written_by<'b,E: From<KernelError>>(n: &Body,built_names: &BTreeMap<i64,String>,floor: f64,strata: &mut Strata,
-    stock: &mut dyn FnMut() -> Result<Brep,E>,fetch: &mut dyn FnMut(i64,Op,&Brep) -> Result<Fetched<'b>,E>)
+    stock: &mut dyn FnMut() -> Result<Brep,E>,fetch: &mut dyn FnMut(i64,Op,Option<&Brep>) -> Result<Fetched<'b>,E>)
     -> Result<std::sync::Arc<Stratum>,E> {
     let key = strata.key(n,floor);
     if let Some(s) = strata.get(&key) { return Ok(s) }
@@ -838,28 +841,16 @@ fn written_by<'b,E: From<KernelError>>(n: &Body,built_names: &BTreeMap<i64,Strin
 /// faces the rest make, fills then cuts), combined with `solid` in turn, `known` handed from each
 /// step to the next.
 fn combined_sets_by<'b,E: From<KernelError>>(n: &Body,late_sets: bool,solid: &mut Brep,known: &mut Option<super::boolean::Known>,
-    built_names: &BTreeMap<i64,String>,floor: f64,fetch: &mut dyn FnMut(i64,Op,&Brep) -> Result<Fetched<'b>,E>) -> Result<(),E> {
+    built_names: &BTreeMap<i64,String>,floor: f64,fetch: &mut dyn FnMut(i64,Op,Option<&Brep>) -> Result<Fetched<'b>,E>) -> Result<(),E> {
     let sets = n.sets();
     let (sets,ops) = if late_sets { (&sets[3..],&[Op::Union,Op::Cut][..]) } else { (&sets[..3],&[Op::Union,Op::Cut,Op::Common][..]) };
     // the rounds and chamfers applied so far, for where one leaves the body touching itself
     let mut late: Vec<std::borrow::Cow<'b,Brep>> = Vec::new();
     for (&(key,list),&op) in sets.iter().zip(ops) {
         let written = !late_sets;
-        for x in list {
-            let operand = match fetch(*x,op,solid)? {
-                Fetched::Operand(o) => o,
-                // the step answered by a rule fused over the body and the operand (#1068): what the
-                // body knew of its faces goes no further
-                Fetched::Done(s) => { (*solid,*known) = (s,None); continue }
-            };
-            // (an operand with nothing of it where the step reads it: the step changes nothing,
-            // or, kept in common, leaves nothing)
-            if operand.faces().is_empty() && written {
-                if op == Op::Common { (*solid,*known) = (Brep::default(),None) }
-                continue
-            }
+        let mut step = |solid: &mut Brep,known: &mut Option<super::boolean::Known>,x: i64,operand: std::borrow::Cow<'b,Brep>| -> Result<(),E> {
             // (as a failure calls it, `Named::called`)
-            let name = built_names.get(x).cloned().unwrap_or_default();
+            let name = built_names.get(&x).cloned().unwrap_or_default();
             // a written operand's end all but flush with a face of the body is on it (#836); what
             // reads the faces is built on them already
             let combine = if written { super::boolean::combined_written } else { super::boolean::combined_known };
@@ -888,7 +879,54 @@ fn combined_sets_by<'b,E: From<KernelError>>(n: &Body,late_sets: bool,solid: &mu
                 late.push(operand);
             }
             (*solid,*known) = (s,Some(k));
+            Ok(())
+        };
+        // the written operands fetched and not applied yet: those standing clear of one another are
+        // applied at once, a plate's holes in one arrangement and not one for each (`together`, #1916)
+        let mut waiting: Vec<(i64,std::borrow::Cow<'b,Brep>)> = Vec::new();
+        let mut applied = |solid: &mut Brep,known: &mut Option<super::boolean::Known>,waiting: &mut Vec<(i64,std::borrow::Cow<'b,Brep>)>| -> Result<(),E> {
+            let mut left = std::mem::take(waiting);
+            let apart = together::Apart::of(solid,&left.iter().map(|(_,o)| &**o).collect::<Vec<_>>(),floor);
+            let mut at = 0;
+            while at < left.len() {
+                let run = apart.run(solid,&|i| &*left[i].1,op,at);
+                let end = at+run.len().max(1);
+                match together::combined(solid,known.as_ref(),&run,op,floor) {
+                    Some((s,k)) => (*solid,*known) = (s,Some(k)),
+                    None => {
+                        drop(run);
+                        for (x,o) in &mut left[at..end] { step(solid,known,*x,std::mem::replace(o,std::borrow::Cow::Owned(Brep::default())))? }
+                    }
+                }
+                at = end;
+            }
+            Ok(())
+        };
+        for &x in list {
+            // an operand built of itself alone is fetched before those waiting are applied; one read of
+            // the body so far (a sweep, `Fetched::Asks`) after, and whatever refuses it is said after
+            // what refuses them
+            let ahead = written && op != Op::Common;
+            let mut fetched = if ahead { fetch(x,op,None) } else { fetch(x,op,Some(solid)) };
+            if !matches!(fetched,Ok(Fetched::Operand(_))) { applied(solid,known,&mut waiting)?; }
+            if matches!(fetched,Ok(Fetched::Asks)) { fetched = fetch(x,op,Some(solid)); }
+            let operand = match fetched? {
+                Fetched::Operand(o) => o,
+                // the step answered by a rule fused over the body and the operand (#1068): what the
+                // body knew of its faces goes no further
+                Fetched::Done(s) => { (*solid,*known) = (s,None); continue }
+                Fetched::Asks => return Err(KernelError::failed("recipe: an operand asked for the body it was given").into()),
+            };
+            // (an operand with nothing of it where the step reads it: the step changes nothing,
+            // or, kept in common, leaves nothing)
+            if operand.faces().is_empty() && written {
+                if op == Op::Common { (*solid,*known) = (Brep::default(),None) }
+                continue
+            }
+            waiting.push((x,operand));
+            if !ahead { applied(solid,known,&mut waiting)?; }
         }
+        applied(solid,known,&mut waiting)?;
     }
     Ok(())
 }

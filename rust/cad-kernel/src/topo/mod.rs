@@ -1157,6 +1157,32 @@ impl Brep {
         Brep {vertices,edges,faces:self.faces,given:self.given,shells:self.shells,lumps:self.lumps,history:self.history,uses:std::sync::OnceLock::new(),nets:Default::default(),rolls:Rolls::default(),boxed:Some(Default::default())}
     }
 
+    /// The same boundary with its edges in the order of `rank` (those of one rank as they are), and its
+    /// vertices in the order the edges reach them: what a run of Booleans numbers them by, each step's
+    /// own after those it was handed (`recipe::together`).
+    pub(crate) fn ranked(mut self,rank: &[usize]) -> Brep {
+        let mut order: Vec<usize> = (0..self.edges.len()).collect();
+        order.sort_by_key(|&e| rank[e]);
+        let mut edge_at = vec![0u32;order.len()];
+        for (k,&e) in order.iter().enumerate() { edge_at[e] = k as u32; }
+        let mut vertex_at = vec![u32::MAX;self.vertices.len()];
+        let mut vertices = Vec::with_capacity(self.vertices.len());
+        let mut edges = Vec::with_capacity(order.len());
+        for &e in &order {
+            let mut e = self.edges[e].clone();
+            for v in &mut e.v {
+                let at = &mut vertex_at[v.index()];
+                if *at == u32::MAX { *at = vertices.len() as u32; vertices.push(self.vertices[v.index()]); }
+                *v = VertexId(*at);
+            }
+            edges.push(e);
+        }
+        for c in self.faces.iter_mut().flat_map(|f| f.loops.iter_mut().flatten()) { c.edge = EdgeId(edge_at[c.edge.index()]); }
+        Brep {vertices,edges,faces:self.faces,given:self.given,shells:self.shells,lumps:self.lumps,history:self.history,uses:std::sync::OnceLock::new(),nets:Default::default(),rolls:Rolls::default(),boxed:Some(Default::default())}
+    }
+    /// The same boundary, its faces' provenance `history`.
+    pub(crate) fn sourced(mut self,history: Vec<FaceSource>) -> Brep { self.history = history; self }
+
     /// **Every place `check` would refuse at `tol` by its measures, and by how much** (#942): each
     /// vertex off an edge's curve (`vertex_off`), each corner where a loop's two pcurves part
     /// (`corner_apart`), and each pcurve off its edge (`pcurve_readings`, the most of its readings) —
@@ -1451,23 +1477,43 @@ impl Brep {
         out
     }
 
+    /// The faces with a corner at each vertex, in their order: read off the loops once, where asking
+    /// every face of every vertex reads them all for each.
+    pub(crate) fn faces_at(&self) -> Vec<Vec<usize>> {
+        let mut at: Vec<Vec<usize>> = vec![Vec::new();self.vertices.len()];
+        for (f,face) in self.faces.iter().enumerate() {
+            for v in face.loops.iter().flatten().flat_map(|c| self.edges[c.edge.index()].v) {
+                if at[v.index()].last() != Some(&f) { at[v.index()].push(f) }
+            }
+        }
+        at
+    }
+
+    /// The faces using edge `e`, in their order, each once.
+    pub(crate) fn faces_on(&self,e: EdgeId) -> Vec<usize> {
+        let mut on: Vec<usize> = self.edge_uses(e).iter().map(|u| u.face.index()).collect();
+        on.dedup();
+        on
+    }
+
     /// Where the solid pinches: vertices whose faces fall into more than one fan — joined round
     /// the vertex only through the edges that end there — so the solid touches itself at a point
     /// (a bore whose end is tangent to another's wall). A valid boundary, but not a manifold one.
     pub fn pinches(&self) -> Vec<V> {
         let mut out = Vec::new();
-        for (vi,v) in self.vertices.iter().enumerate() {
-            let vi = VertexId::new(vi);
-            let faces: Vec<usize> = (0..self.faces.len()).filter(|&f| self.faces[f].loops.iter().flatten()
-                .any(|c| self.edges[c.edge.index()].v.contains(&vi))).collect();
+        // the edges ending at each vertex but the degenerate, a closed one once
+        let mut ending: Vec<Vec<usize>> = vec![Vec::new();self.vertices.len()];
+        for (ei,e) in self.edges.iter().enumerate() {
+            if matches!(e.curve,EdgeCurve::Degenerate) { continue }
+            for v in e.v { if ending[v.index()].last() != Some(&ei) { ending[v.index()].push(ei) } }
+        }
+        for ((v,faces),ending) in self.vertices.iter().zip(self.faces_at()).zip(ending) {
             if faces.len() < 2 { continue }
             // union the faces sharing an edge that ends at the vertex
             let mut root: Vec<usize> = (0..faces.len()).collect();
             fn find(r: &mut Vec<usize>,i: usize) -> usize { if r[i] == i { i } else { let j = find(r,r[i]); r[i] = j; j } }
-            for (ei,e) in self.edges.iter().enumerate() {
-                if !e.v.contains(&vi) || matches!(e.curve,EdgeCurve::Degenerate) { continue }
-                let using: Vec<usize> = faces.iter().enumerate().filter(|(_,&f)| self.faces[f].loops.iter().flatten()
-                    .any(|c| c.edge.index() == ei)).map(|(k,_)| k).collect();
+            for ei in ending {
+                let using: Vec<usize> = self.faces_on(EdgeId::new(ei)).iter().filter_map(|f| faces.binary_search(f).ok()).collect();
                 for w in using.windows(2) { let (a,b) = (find(&mut root,w[0]),find(&mut root,w[1])); root[a] = b; }
             }
             let mut roots: Vec<usize> = (0..faces.len()).map(|i| find(&mut root,i)).collect();
