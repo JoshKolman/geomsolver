@@ -208,9 +208,9 @@ fn extruded(sk: &Sketch,face: usize,range: [f64;2],draft: f64) -> Result<Extrude
 fn through_range(sk: &Sketch,tool: usize,basis: &Basis,nowhere: &dyn Fn(u32) -> bool,
                  support: &dyn Fn(u32) -> Result<Option<V>,crate::interval::Error>)
     -> Result<[f64;2],String> {
-    let bounds = |body: u32| -> Result<crate::solid::Box3,String> {
+    let bounds = |sources: &[u32]| -> Result<crate::solid::Box3,String> {
         let mut corners = Vec::new();
-        for o in crate::solid::document::material_sources(sk,body)? {
+        for &o in sources {
             if nowhere(o) { continue; }
             let b = support(o).map_err(|e| format!("material field: {e:?}"))?
                 .ok_or("a through extent needs every material source bounded")?;

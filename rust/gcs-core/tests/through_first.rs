@@ -60,6 +60,36 @@ fn a_prism_through_everything_is_written_first_or_last() {
     }
 }
 
+/// **A set the drawing sizes ends what one of a stated size does** (#1911): a ball and a cylinder whose
+/// radius a point on each sets, unknown when the drawing is read, cut by the slot, kept with it either
+/// way round, and written before or after a plate.
+#[test]
+fn a_set_sized_by_a_point_on_it_ends_a_prism_through_everything() {
+    let at = "so := point hint((0, 0, 0))\nsp := point hint((0, 9, 0))\nst := point hint((0, 0, 1))\nfix((0, 0, 0)) so\n\
+        fix((0, 9, 0)) sp\nfix((0, 0, 1)) st\nup := line(so, st)\nlow := std.sets.HalfSpace(so, std.z, d: 4mm)\n";
+    let ends = "q in rod; q in low; so distance(>= -4mm, along: std.z) q";
+    for (free, stated, can) in [
+        ("rod := std.sets.Ball(so)\nsp in boundary(rod)\n", "rod := std.sets.Ball(so, r: 9mm)\n", "q in rod"),
+        ("rod := std.sets.Cylinder(up)\nsp in boundary(rod)\n", "rod := std.sets.Cylinder(up, r: 9mm)\n", ends),
+    ] {
+        let can = format!("can := {{ q | {can} }}\n");
+        let cut = [free, stated].map(|rod| {
+            built(&solved(&format!("{DRAWN}{at}{rod}{can}{SLOT}body := solid(can)\nslot cut body\n")), "body")
+        });
+        close(cut[0], cut[1], free);
+        let want = built(&solved(&format!("{DRAWN}{at}{stated}{can}{ENDED}{}", set(&["q in can", "q in slot"]))), "body");
+        let plated = built(&solved(&format!("{DRAWN}{at}{stated}{PLATE}{}", set(&["q in plate", "q in rod"]))), "body");
+        for terms in orders(&["q in slot", "q in can"]) {
+            let text = format!("{DRAWN}{at}{free}{can}{SLOT}{}", set(&terms));
+            close(built(&solved(&text), "body"), want, &text);
+        }
+        for terms in orders(&["q in plate", "q in rod"]) {
+            let text = format!("{DRAWN}{at}{free}{PLATE}{}", set(&terms));
+            close(built(&solved(&text), "body"), plated, &text);
+        }
+    }
+}
+
 /// Three members in every order: another body, one kept out, a half-space and a cylinder, sets with
 /// no end of their own.
 #[test]

@@ -8,7 +8,7 @@
 //! distance measured to its generator and never read of the two surfaces it is built on.
 use cad_kernel::props::volume;
 use cad_kernel::recipe::plan::{Mode,Plan};
-use cad_kernel::recipe::{Body,Edge,Endless,Kept,Named,Node,Recipe,Section,Stroke};
+use cad_kernel::recipe::{Body,Edge,Endless,Kept,Named,Node,Recipe,Section,Stroke,Use};
 use std::f64::consts::PI;
 
 /// The block 20 along x and y about the z axis, from the ground to 10 up.
@@ -38,7 +38,35 @@ fn left_of(tool: Node,common: bool,across: f64) -> f64 {
     a
 }
 
-fn endless(set: Endless) -> Node { Node::Endless {set,sources:vec![1],face:"set".into()} }
+fn endless(set: Endless) -> Node { Node::Endless {set,uses:vec![Use {sources:vec![1],matrix:None}],face:"set".into()} }
+
+/// **Material read from where it stands before a copy moves it** (#1913): the body is the block's copy
+/// far off, turned, and what ends the tool is the block itself and the motion undone.  A cylinder and
+/// a half-space reach the copy, which the block's own box is nowhere near.
+#[test]
+fn a_set_ended_by_material_a_motion_puts_elsewhere_reaches_it() {
+    // (x,y,z) goes to (5000+z,y,-x), and back
+    let there = [0.,0.,1.,5000., 0.,1.,0.,0., -1.,0.,0.,300.];
+    let back = [0.,0.,-1.,300., 0.,1.,0.,0., 1.,0.,0.,-5000.];
+    let uses = |m| vec![Use {sources:vec![1],matrix:m}];
+    let line = |m| Node::Endless {uses:uses(m),face:"set".into(),
+        set:Endless::Cylinder {origin:[0.,0.,300.],axis:[1.,0.,0.],radius:4.}};
+    let half = |m| Node::Half {origin:[5003.,0.,0.],keep:[-1.,0.,0.],uses:uses(m),face:"set".into()};
+    let kept = |tool: Node| {
+        let named = |id: i64,name: &str,node: Node| Named {id,name:name.into(),node,said:None};
+        let r = Recipe {root:4,nodes:vec![named(1,"block",block()),named(2,"copy",Node::Placed {source:1,matrix:there}),
+            named(3,"set",tool),named(4,"body",Node::Body(Body {stock:2,bound:vec![3],..Default::default()}))]};
+        r.build().map(|b| { b.check(1e-9*b.size()).unwrap(); volume(&b) })
+    };
+    let whole = { let r = Recipe {root:1,nodes:vec![Named {id:1,name:"block".into(),node:block(),said:None}]}; r.build().unwrap() };
+    let (lo,hi) = whole.bounds();
+    let [wide,deep,high] = [0,1,2].map(|k| hi[k]-lo[k]);
+    let near = |got: f64,want: f64| assert!((got-want).abs() <= 1e-6*want,"{got} against {want}");
+    near(kept(line(Some(back))).unwrap(),PI*16.*high);
+    near(kept(half(Some(back))).unwrap(),wide*deep*(3.-lo[2]));
+    // (and ended by the block where it stands, the cylinder is nowhere near the copy)
+    assert!(kept(line(None)).map_or(true,|v| v < 1.));
+}
 
 #[test]
 fn a_set_with_no_end_reaches_past_its_material() {

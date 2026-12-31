@@ -378,17 +378,21 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
 /// planes about those the region lies within close a box (`polytope_box`), as `field_of`'s support
 /// is found.  A cone wider than `CLOSING` closes nothing here, so one a plane ends far out is
 /// ended by the body it is kept with, which is the same solid; and so is a cone grown or shrunk,
-/// which only a meridian builds with an end of its own (#1896).  `false` for a number nothing gives.
+/// which only a meridian builds with an end of its own (#1896).  What lies within a ball is ended
+/// whatever the ball's radius, which the drawing may be still to find; else `false` for a number
+/// nothing gives.
 pub(crate) fn closes(sk: &Sketch, terms: &[RegionTerm]) -> bool {
     use crate::solid::field::region::{polytope_box, Measure};
     let mut planes: Vec<(V, f64)> = Vec::new();
+    if terms.iter().any(|t| t.cmp != Cmp::Ge && matches!(measure_of(sk, &t.shape), Ok(Some(Measure::Point(_))))) {
+        return true;
+    }
     for t in terms {
         let (Ok((lo, grow)), Ok(Some(m))) = (t.value(sk), measure_of(sk, &t.shape)) else { return false };
         // the most its measure may be, and the least
         let most = (t.cmp != Cmp::Ge).then(|| t.hi.unwrap_or(lo));
         let least = (t.cmp != Cmp::Le).then_some(lo);
         match m {
-            Measure::Point(_) if most.is_some() => return true,
             Measure::Line { a, d } => if let Some(r) = most {
                 let (e1, e2) = across(d);
                 planes.extend([e1, e2, scale(e1, -1.0), scale(e2, -1.0)].map(|e| (e, dot(e, a) + r)));

@@ -721,7 +721,10 @@ impl<'a> Walk<'a> {
                 }
                 // in general position: the common of its terms' primitives, where they are ones that
                 // construction makes (#238)
-                super::region::Route::Bounded(b) => b.map_err(|e| said(sk,i,e))?.node(sk,w,dependencies)?,
+                super::region::Route::Bounded(b) => b.map_err(|e| said(sk,i,e))?.node(sk,w,&match super::defined::kept_endless(sk,i) {
+                    true => ended_by(sk,i,w,dependencies,self.ended_apart(i).as_deref())?,
+                    false => Vec::new(),
+                })?,
                 // within reach of a body: the body and what lies within reach of each face, edge
                 // and corner, glued to it
                 super::region::Route::Grown(g) => g.map_err(|e| said(sk,i,e))?.node(w),
@@ -750,19 +753,9 @@ impl<'a> Walk<'a> {
                 Node::Prism {profile:profile(sk,*face as usize,w)?,from:from.value*scale,to:to.value*scale,
                     draft:draft.as_ref().map(|d| d.value)}
             }
-            // through everything (#737): a use a body it is applied to, its material as the walk
-            // keeps it (`dependencies`), and the placement its copy stands the profile at
-            SolidDef::Through {face} => {
-                let ended = self.ended_apart(i);
-                let own = |u: &super::Use| ended.as_ref().is_none_or(|bodies| bodies.contains(&u.body));
-                let uses = super::uses(sk,i).into_iter().filter(own).map(|u| {
-                    let material = super::document::material_sources(sk,u.body)?;
-                    let sources: Vec<u32> = material.into_iter()
-                        .filter(|o| dependencies.contains(o)).collect();
-                    Ok(recipe::Use {sources:ids(&sources),matrix:u.pose.map(|pose| w.matrix(placement_matrix(pose,scale)))})
-                }).collect::<Result<Vec<_>,String>>()?;
-                Node::Through {profile:profile(sk,*face as usize,w)?,uses}
-            }
+            // through everything (#737): ended by the material of each body it is applied to
+            SolidDef::Through {face} =>
+                Node::Through {profile:profile(sk,*face as usize,w)?,uses:ended_by(sk,i,w,dependencies,self.ended_apart(i).as_deref())?},
             SolidDef::Revolve {face,axis,sweep,sense} => {
                 // Use the profile's frame for both axis endpoints, as the solid
                 // evaluator does; a line need not have its own plane membership.
@@ -789,6 +782,16 @@ impl<'a> Walk<'a> {
         };
         Ok((node,called))
     }
+}
+
+/// **What ends tool `i`, one with no end of its own, as its node says it** (`document::ends`): its
+/// material as the walk keeps it (`written`, the solids written before it), and where the tool
+/// stands among it.  Only the bodies `by`, where not every one it is applied to (`Walk::ended_apart`).
+pub(super) fn ended_by(sk: &Sketch,i: usize,w: &Writer,written: &[u32],by: Option<&[u32]>) -> Result<Vec<recipe::Use>,String> {
+    Ok(super::document::ends(sk,i,by)?.into_iter().map(|e| {
+        let sources: Vec<u32> = e.sources.into_iter().filter(|o| written.contains(o)).collect();
+        recipe::Use {sources:ids(&sources),matrix:e.pose.map(|pose| w.matrix(placement_matrix(pose,w.scale)))}
+    }).collect())
 }
 
 /// **A sweep as a node of its body's graph** (#1068 G4): its tool's node, its motion's trajectory

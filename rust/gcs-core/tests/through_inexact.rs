@@ -11,8 +11,8 @@ use crate::common::{ent, text::solved};
 use crate::through_rounds::{as_with_ends, built, DRAWN, ENDED, THROUGH};
 
 /// A body grown over a round, which no exact construction builds, standing where the block does.
-const BIG: &str = "disc := solid(part)\ndisc.part.r round(r: 3mm) disc.part.b\nbig := std.rounds.Grown(disc, d: 2mm)\n";
-const WHY: &str = "`big.body`: a body grown whose faces a term of it reads (a round) is read by the field";
+pub const BIG: &str = "disc := solid(part)\ndisc.part.r round(r: 3mm) disc.part.b\nbig := std.rounds.Grown(disc, d: 2mm)\n";
+pub const WHY: &str = "`big.body`: a body grown whose faces a term of it reads (a round) is read by the field";
 const MOVED: &str = "moved := drill at(under: turn) 90deg\n";
 const BORE: f64 = PI * 9.0;
 

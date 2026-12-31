@@ -580,7 +580,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   the body's faces.  **What nothing ends is refused** (`defined::unended`, E080 at its declaration): a
   tool applied to no body, or only to bodies of such tools, so two prisms through everything kept in
   common are both refused, whichever is first.  A union with one is refused in every order, whatever
-  the union is kept within.  `tests/through_first.rs` is the gate.
+  the union is kept within.  Both are asked before the drawing is solved, so a set a number still to be
+  found sizes (a cylinder with a point stated on it) ends what nothing else does (`defined::Unsolved`).
+  `tests/through_first.rs` is the gate.
 - **A refused solid is nothing, and names no solid** (#1911, `SolidDef::Empty`).  One the elaborator
   refuses once it is declared — a tool nothing ends, an empty body nothing joins, a solid made of
   itself (E041) — keeps its place and its name, and its definition is `Empty`: no operand, no entity,
@@ -620,6 +622,21 @@ placement carries inside the blank; CLI test readers zero the offset.
   the one it was.  A cycle is refused however its tools are ended.  A roll through everything is found
   by every body's field all the same (`roll::interval`), so a body with no field refuses it.
   `tests/through_inexact.rs` is the gate.
+- **What ends a tool is nothing the body it cuts is made of, and is read past a copy of that body**
+  (#1913, `document::Materials`).  A tool with no end of its own (a prism or a roll through
+  everything, a set of no end kept with a body) that cuts a body, and a body made of a placed copy of
+  it or a mirror image, is ended by the copy's material, and the copy is of the body *cut*: read
+  whole, the tool was made from itself, and the document was E041.  So a copy whose source leads back
+  to the tool is read as its source's own stock and additions, each where the copy puts it, a copy of a
+  copy alike.  A cut only takes away, so the tool goes through all the copy holds.  A source may lead
+  back through another tool it is cut by, ended by a body the first one cuts.  **Every other copy is one
+  source, as it stands**, so nothing else is read or keyed otherwise.  A source so read is left where it
+  is made and the tool is moved instead, the copy's motion undone (`document::ends`): one reading of
+  where the tool is ended, for the facets, the field and the recipe's `uses`; a roll moves the source's
+  field, and a key says the pose in the world (`reads::ending_reads`).  `solid::unmakeable` tells the two
+  cycles apart: a body reached from itself by its operands is made of itself; one reached only by what
+  ends a tool, a sweep of a body the tool cuts among what it cuts, is E041 too, said of the tool.
+  `tests/through_copies.rs` is the gate, against the same drawings with a drill that states its ends.
 - **A body kept within half-spaces is the body in common with them** (#953, [0.221],
   `solid::defined::trimmed`, called from `program/solids.rs` once every solid is built).  A
   region whose terms keep it within one solid named whole or more (`p in hull`), outside any
@@ -647,7 +664,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   the recipe's walk wrote before the node** (#1869, `Bounded::node`), as a prism through
   everything's is, never a list of the construction's own: a convex edge's fill is lowered to
   nothing and is no node, the rounds built as one are the first one's, and the late unions of the
-  trimmed body itself go on after the half-space (`document::kept_material`).  Before that a
+  trimmed body itself go on after the half-space (`document::material_ending`).  Before that a
   rounded or chamfered body kept within a half-space was refused, "a half-space's
   material not built before it".  What the node still refuses is said by its solid
   (`exact::nodes`), so its statement is found (`tests/region_solids.rs`,

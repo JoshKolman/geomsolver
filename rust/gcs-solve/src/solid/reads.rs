@@ -236,6 +236,29 @@ fn ended_by_reader(sk: &Sketch, copy: u32, source: u32) -> bool {
     sk.solids.iter().any(through) && super::document::made_from(sk, source, copy)
 }
 
+/// What a key says of the material of `body` tool `tool`, one with no end of its own, is ended by:
+/// each source to be read (`source`), and where one read through a copy stands (`document::Stood`),
+/// in the world — the source is read where it is found, and moves with nothing else that is.
+fn ending_reads(sk: &Sketch, tool: u32, body: u32, v: &mut Vec<f64>, poses: &mut Poses,
+                source: &mut dyn FnMut(u32)) {
+    let Ok(ending) = super::document::material_ending(sk, tool as usize, body) else {
+        return v.push(UNREAD);
+    };
+    for stood in ending {
+        match stood.pose(sk) {
+            Ok(None) => {}
+            Ok(Some(pose)) => {
+                poses.world();
+                v.push(18.);
+                v.extend(stood.sources.iter().map(|&o| poses.id(EntKind::Solid, o as usize)));
+                v.extend(frame_of(pose).into_iter().flatten());
+            }
+            Err(_) => v.push(UNREAD),
+        }
+        stood.sources.into_iter().for_each(&mut *source);
+    }
+}
+
 /// `reads_with`, solid `si` read under the placement `by`.
 fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, taken: bool,
               poses: &mut Poses, by: Motion) -> Vec<f64> {
@@ -283,9 +306,8 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                 let bodies = super::applied_to(sk, s as usize);
                 v.extend(bodies.iter().map(|&b| f64::from(b)));
                 motion_reads(sk,*motion,&mut v,poses);
-                match super::document::material_of(sk, &bodies) {
-                    Ok(sources) => stack.extend(sources.into_iter().map(|o| (o, by))),
-                    Err(_) => v.push(f64::MAX),
+                for b in bodies {
+                    ending_reads(sk, s, b, &mut v, poses, &mut |o| stack.push((o, by)));
                 }
             }
             // a placement's value is read as the pose it puts its solid at, which relative to a
@@ -512,9 +534,8 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                     bodies.insert(body);
                 });
                 for m in motions { motion_reads(sk, m, &mut v, poses); }
-                match super::document::material_of(sk, &bodies.into_iter().collect::<Vec<_>>()) {
-                    Ok(sources) => stack.extend(sources.into_iter().map(|o| (o, by))),
-                    Err(_) => v.push(UNREAD),
+                for b in bodies {
+                    ending_reads(sk, s, b, &mut v, poses, &mut |o| stack.push((o, by)));
                 }
             }
             SolidDef::Revolve { face, axis, sweep, sense } => {

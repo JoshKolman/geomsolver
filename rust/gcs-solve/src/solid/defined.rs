@@ -166,14 +166,17 @@ fn in_common(sk: &Sketch, i: usize) -> bool {
 /// solid `i`'s stock and the first of `bound` with an end change places, which common material
 /// allows wherever nothing is in union with the stock but what reads the body's own faces, and so
 /// acts after both (`faces::stratum`).  Any other body is left as it is, and a stock no solid ends
-/// is refused.
+/// is refused.  One whose numbers the drawing is still to find (`Unsolved`) stands on what is known to
+/// have an end, and ends a stock known to have none.
 pub fn stock_ended(sk: &mut Sketch, i: usize) {
     let Some(SolidDef::Body { stock, on, bound, .. }) = sk.solids.get(i).map(|s| &s.def) else { return };
-    let ended = |s: u32| has_end(sk, s, &|t| through(sk, t));
-    if bound.is_empty() || ended(*stock) {
+    let ended = |s: u32, unsolved| has_end(sk, s, unsolved, &|t| through(sk, t));
+    if bound.is_empty() || ended(*stock, Unsolved::Open) {
         return;
     }
-    let Some(k) = bound.iter().position(|&b| ended(b)) else { return };
+    let first = |unsolved| bound.iter().position(|&b| ended(b, unsolved));
+    let known = first(Unsolved::Open);
+    let Some(k) = known.or_else(|| first(Unsolved::Ended).filter(|_| !ended(*stock, Unsolved::Ended))) else { return };
     let [on, ..] = super::faces::stratum(sk, i, on.iter().copied(), []);
     if !on.is_empty() {
         return;
@@ -187,14 +190,15 @@ pub fn stock_ended(sk: &mut Sketch, i: usize) {
 /// **The tools through everything that nothing ends** (#737, #1911): a prism or a roll of no end
 /// applied to no body (`applied_to`), or only to bodies of such tools — `{ q | q in slot; q in
 /// other }`, each a prism through everything, ends neither, whichever is written first.  One a body
-/// made of it would end is made of itself, which is another refusal's to say (`reaches`).
+/// made of it would end is made of itself, which is another refusal's to say (`reaches`).  Asked before
+/// the drawing is solved, so a set whose numbers it is still to find is no reason to refuse one.
 pub fn unended(sk: &Sketch) -> Vec<usize> {
     let mut left: Vec<usize> = (0..sk.solids.len())
         .filter(|&i| through(sk, i) && !super::reaches(sk, i as u32, i as u32)).collect();
     loop {
         // one ended by a body may be what ends the next
         let ended: Vec<usize> = left.iter().copied().filter(|&t| {
-            super::applied_to(sk, t).iter().any(|&b| has_end(sk, b, &|o| left.contains(&o)))
+            super::applied_to(sk, t).iter().any(|&b| has_end(sk, b, Unsolved::Ended, &|o| left.contains(&o)))
         }).collect();
         if ended.is_empty() {
             return left;
@@ -208,10 +212,15 @@ fn through(sk: &Sketch, i: usize) -> bool {
     matches!(sk.solids[i].def, SolidDef::Through { .. } | SolidDef::Swept { roll: Roll::Through, .. })
 }
 
+/// What a set is taken for whose terms may close it or not, by a number the drawing is still to find: a
+/// cylinder's planes, where a point stated on one sets how far off it stands.
+#[derive(Clone, Copy, PartialEq)]
+enum Unsolved { Open, Ended }
+
 /// Whether anything solid `i` is made of or kept within has an end of its own: what is neither a
-/// tool `none` says has none nor a set its terms do not close (`open`).  What reads a body's own
-/// faces ends nothing, being made of the body.
-fn has_end(sk: &Sketch, i: u32, none: &dyn Fn(usize) -> bool) -> bool {
+/// tool `none` says has none nor a set its terms do not close (`open`), `unsolved` one they are not
+/// yet known to.  What reads a body's own faces ends nothing, being made of the body.
+fn has_end(sk: &Sketch, i: u32, unsolved: Unsolved, none: &dyn Fn(usize) -> bool) -> bool {
     let (mut pending, mut seen) = (vec![i], std::collections::BTreeSet::new());
     while let Some(i) = pending.pop().filter(|&i| (i as usize) < sk.solids.len()) {
         if !seen.insert(i) || none(i as usize) {
@@ -230,7 +239,8 @@ fn has_end(sk: &Sketch, i: u32, none: &dyn Fn(usize) -> bool) -> bool {
             SolidDef::Region { terms, .. } => match terms.iter().map(whole).collect::<Option<Vec<_>>>() {
                 // a Boolean of solids named whole, not yet read as the body it is (`membership`)
                 Some(of) => pending.extend(of.iter().filter(|(_, c)| *c == Cmp::Le).map(|(s, _)| *s)),
-                None if open(sk, terms) => {}
+                None if open(sk, terms) =>
+                    if unsolved == Unsolved::Ended && terms.iter().any(|t| t.value(sk).is_err()) { return true },
                 None => return true,
             },
             _ => return true,

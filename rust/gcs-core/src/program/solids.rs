@@ -433,14 +433,14 @@ fn declared_at(body: &[&Stmt], name: &str) -> Span {
 /// document says something that is not about any object (§6.9).
 fn made_of_itself(sk: &mut Sketch, body: &[&Stmt], diags: &mut Vec<Diag>) {
     for i in 0..sk.solids.len() {
-        if crate::solid::reaches(sk, i as u32, i as u32) {
+        if let Some(why) = crate::solid::unmakeable(sk, i as u32, None) {
             let name = sk.solids[i].name.clone();
             let at = declared_at(body, &name);
             diags.push(Diag::new(
                 Code::E041,
                 at,
                 None,
-                format!("`{name}` is made of itself"),
+                why,
             ));
             // left standing but emptied, so nothing walks the cycle
             sk.solids[i].def = SolidDef::Empty;

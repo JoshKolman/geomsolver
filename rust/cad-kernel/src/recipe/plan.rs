@@ -699,8 +699,7 @@ pub fn reads(n: &Node) -> Option<Vec<i64>> {
         Node::Prism {..} | Node::Revolve {..} | Node::Hull {..} | Node::Sewn {..} | Node::Canal {..} | Node::Family(_)
         | Node::Carried {..} | Node::Given(_) => Vec::new(),
         Node::Placed {source,..} => vec![*source],
-        Node::Through {uses,..} => uses.iter().flat_map(|u| u.sources.iter().copied()).collect(),
-        Node::Half {sources,..} | Node::Endless {sources,..} => sources.clone(),
+        Node::Through {uses,..} | Node::Half {uses,..} | Node::Endless {uses,..} => uses.iter().flat_map(|u| u.sources.iter().copied()).collect(),
         Node::Body(b) => std::iter::once(&b.stock).chain(b.sets().into_iter().flat_map(|(_,l)| l)).copied().collect(),
         Node::Grown {body,pieces} => { let mut out = all(&mut pieces.iter())?; out.push(*body); out }
         Node::Region(kept) => all(&mut kept.iter().map(|k| &k.node))?,
