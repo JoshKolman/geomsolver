@@ -857,7 +857,7 @@ fn inside(b: &Brep,wall: &Band,own: &Band,met: &[EdgeId],d: f64) -> Option<(Fram
     let mut run = wall.over.1;
     if wall.square == [true;2] { return Some((f,r-d,run)) }
     // along the edges, where the moved walls meet: stepped to from the edge in the two normals' plane
-    let off = |f: &Frame,p: V| { let l = f.local(p); let w = l[0].hypot(l[1]); (w,f.dir([l[0]/w,l[1]/w,0.])) };
+    let off = |f: &Frame,p: V| { let l = f.local(p); let w = l[0].dhypot(l[1]); (w,f.dir([l[0]/w,l[1]/w,0.])) };
     let (mut lo,mut hi) = (f64::INFINITY,f64::NEG_INFINITY);
     for &e in met {
         let e = &b[e];
@@ -921,7 +921,7 @@ fn tube_of(b: &Brep,uses: &[Vec<(usize,bool)>],own: &Band,others: &[&Band],locat
     }
     // the band's least and greatest distance from its axis
     let axis = surface.frame();
-    let [near,wide] = { let r = vs.map(|v| { let l = axis.local(surface.point([0.,v])); l[0].hypot(l[1]) }); [r[0].min(r[1]),r[0].max(r[1])] };
+    let [near,wide] = { let r = vs.map(|v| { let l = axis.local(surface.point([0.,v])); l[0].dhypot(l[1]) }); [r[0].min(r[1]),r[0].max(r[1])] };
     let rest: Vec<usize> = (0..b.faces().len()).filter(|g| !own.faces.contains(g)).collect();
     // whether a surface stands clear of the band all over the `reach` about its point `p`, whose
     // normal there is `n`: off it by more than a path of that length along the band can close on it,
@@ -938,21 +938,21 @@ fn tube_of(b: &Brep,uses: &[Vec<(usize,bool)>],own: &Band,others: &[&Band],locat
     // whether a point's `reach` along the band lies within a wall it runs into
     let within = |p: V,n: V,reach: f64| t.less.iter().any(|&(f,r,[v0,v1])| {
         let l = f.local(p);
-        l[0].hypot(l[1]) < r+d && v0+reach <= l[2] && l[2]+reach <= v1 && apart(&Surface::Cylinder(f,r+d),p,n,reach)
+        l[0].dhypot(l[1]) < r+d && v0+reach <= l[2] && l[2]+reach <= v1 && apart(&Surface::Cylinder(f,r+d),p,n,reach)
     });
     // whether the normal inward from there, as deep as the wall, may enter one it does not run into
     let third = |p: V,n: V,reach: f64| !t.less.is_empty() && others.iter().filter(|w| !w.edges.iter().any(|e| t.met.contains(e))).any(|w| {
         let Surface::Cylinder(f,r) = b.faces()[w.faces[0]].surface else { return true };
         let (a,c) = (f.local(p),f.local(sub(p,scale(n,d))));
         let k = { let m = sub(c,a); let q = m[0]*m[0]+m[1]*m[1]; if q > 0. { (-(a[0]*m[0]+a[1]*m[1])/q).clamp(0.,1.) } else { 0. } };
-        (a[0]+k*(c[0]-a[0])).hypot(a[1]+k*(c[1]-a[1])) < r+reach
+        (a[0]+k*(c[0]-a[0])).dhypot(a[1]+k*(c[1]-a[1])) < r+reach
             && a[2].min(c[2])-reach < w.over.1[1] && a[2].max(c[2])+reach > w.over.1[0]
     });
     let mut cells: Vec<[Uv;2]> = Vec::new();
     for i in 0..8 { cells.push([[us[0]+TAU*i as f64/8.,vs[0]],[us[0]+TAU*(i+1) as f64/8.,vs[1]]]); }
     while let Some([a,z]) = cells.pop() {
         let (du,dv) = ((z[0]-a[0])*wide,z[1]-a[1]);
-        let (mid,reach) = ([0.5*(a[0]+z[0]),0.5*(a[1]+z[1])],0.5*du.hypot(dv)+tolerance(b.size()));
+        let (mid,reach) = ([0.5*(a[0]+z[0]),0.5*(a[1]+z[1])],0.5*du.dhypot(dv)+tolerance(b.size()));
         let p = surface.point(mid);
         let Some(n) = surface.normal(mid) else { return Ok(None) };
         let on = || own.faces.iter().any(|&g| located.face_place(g,p) != super::query::Place::Out);
@@ -967,8 +967,8 @@ fn tube_of(b: &Brep,uses: &[Vec<(usize,bool)>],own: &Band,others: &[&Band],locat
         } else if located.nearest_unsigned(p,reach).is_none() && located.solid_place(p) == super::query::Place::Out && far(reach) { continue }
         if reach <= LEAST*d {
             // astride a wall it runs into, where the band comes out past it: in it, or outside
-            let astride = t.less.iter().any(|&(f,r,[v0,v1])| { let l = f.local(p); (l[0].hypot(l[1])-r-d).abs() <= 2.*reach && v0 <= l[2] && l[2] <= v1 });
-            if astride && !third(p,n,reach) && (on() || located.solid_place(p) != super::query::Place::In || t.less.iter().any(|&(f,r,_)| { let l = f.local(p); l[0].hypot(l[1]) <= r+d })) { continue }
+            let astride = t.less.iter().any(|&(f,r,[v0,v1])| { let l = f.local(p); (l[0].dhypot(l[1])-r-d).abs() <= 2.*reach && v0 <= l[2] && l[2] <= v1 });
+            if astride && !third(p,n,reach) && (on() || located.solid_place(p) != super::query::Place::In || t.less.iter().any(|&(f,r,_)| { let l = f.local(p); l[0].dhypot(l[1]) <= r+d })) { continue }
             let beside = own.edges.iter().any(|&e| nearest_within(&b[e].curve,b[e].t,b[b[e].v[0]].p,p,2.*reach).is_some());
             if beside && (on() || !t.less.is_empty() || far(0.)) { continue }
             if reach <= LEAST*LEAST*d { return Ok(None) }
