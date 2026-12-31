@@ -789,6 +789,34 @@ impl BodyFaces {
         *self.convex.get(e as usize)?.get_or_init(|| self.edge_convex(e))
     }
 
+    /// **Whether the material is convex**, where its faces show it: one shell of planes, cylinders,
+    /// cones and spheres, each bulging out of the material, any two meeting convex or tangent — convex
+    /// about every point of its boundary, and so convex, being closed and in one piece.  A face of any
+    /// other surface shows nothing.
+    pub fn is_convex(&self) -> bool {
+        use crate::brep::geom::Surface;
+        let bulges = |fi: usize| {
+            let f = &self.loc.b.faces()[fi];
+            match f.surface {
+                Surface::Plane(_) => true,
+                Surface::Cylinder(..) | Surface::Cone { .. } | Surface::Sphere(..) => !f.reversed,
+                _ => false,
+            }
+        };
+        // two faces tangent there, the same way out
+        let tangent = |e: u32, fa: usize, fb: usize| {
+            let edge = &self.loc.b.edges()[e as usize];
+            let x = edge.point(0.5 * (edge.t[0] + edge.t[1]), self.loc.b.vertices());
+            norm(sub(self.outward(fa, x), self.outward(fb, x))) < TANGENT
+        };
+        self.shells.1 == 1 && (0..self.loc.b.faces().len()).all(bulges)
+            && (0..self.loc.b.edges().len() as u32).all(|e| match *self.faces_of(e) {
+                [fa, fb] => self.convex(e) == Some(true) || tangent(e, fa, fb),
+                [_] => true,
+                _ => false,
+            })
+    }
+
     /// The material's angle at the point of edges `es` nearest `p` (radians), or `None` where
     /// there is no edge or it is no corner.
     pub fn angle(&self, es: &[u32], p: V) -> Option<f64> {

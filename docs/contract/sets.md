@@ -955,6 +955,41 @@ down, so `PredWalk::written` keeps their uses apart). `region_body` counts no bo
 another set among a body's numbers (a distance from one is the set grown's). `tests/offsets.rs` is
 the gate.
 
+**A set offset more than once (#1920)** is one offset, by the sum, only where that is the same set, and
+`solid::region::offsets::moves` is the one place that says where (`S` grown by `a` is `S ⊕ aB`, and
+shrunk by `a` all but what is outside it grown by `a`):
+
+* offsets **the same way** always add: a point within `a + b` of a set is within `b` of a point within
+  `a` of it, on the straight line to the set;
+* **there and back again** always adds, back no further than it went either side (`a`, `−b`, `c` with `b`
+  no more than `a` or `c`): growing, shrinking and growing by one distance is growing by it once;
+* a **convex** set grown and then shrunk, by less or by more, adds: `(S ⊕ aB) ⊖ aB = S`; and offset
+  either way it is convex still, so this holds wherever in a row the pair comes;
+* a set **whose outside is convex** adds shrunk and then grown, the same said of its outside; a half-space
+  adds in every order;
+* a ball or a cylinder shrunk by its radius or more is **nothing**, and nothing grown is nothing;
+* any other pair leaves another set: a convex one shrunk and then grown is rounded wherever its corners
+  were, and one neither convex nor all but a convex one, grown and then shrunk, filled at its hollows.
+
+So a use keeps what its number came to after each offset but the last (`OpArg::Through`, no source's
+spelling, given to the application beside `#grow`; `RegionTerm::through`), dropped where the sum is
+known to be the same (`offsets::taken`), and every reader of a term's numbers reads them by
+`RegionTerm::stood` — or by `value`, which refuses a term of two.  **A cone's two are built**: what it is
+first shrunk to is a cone, its apex `s / sin a` along, and the second offset is of that one
+(`OffsetBy::first`, `general::measure_at`, `meridian`'s `within`, `bounded`'s pieces, the regularity
+search's `Term::first`); one wider than square the other way about.  Any other is refused by name
+(`offsets::not_one`): a body whose faces do not show it convex (`BodyFaces::is_convex`: one shell of
+planes and of cylinders, cones and spheres seen from outside, no edge concave), and a **drawn point's**
+distance from a cone offset both ways, whose foot is on the cone and one distance from it, decided where
+it is written, an unknown taken for a length more than nothing.  A drawn point's distance from a ball or a
+cylinder that an unknown shrinks is stated with a bound beside it, that something was left of it
+(`relations::still_there`).
+
+**A set is the same named or written in place.**  What a body writes in place is made where the body is
+walked, at a use, so a set measured from makes it itself (`Walk::in_place`), a set or a call of one, where
+it reads neither the point the body binds nor anything else the body makes; `distance(…)` takes one as
+`in` does (`P::inline_set_ahead`).  `tests/nested_offsets.rs` is the gate for all of this.
+
 **A body grown, built exactly** (`std.rounds.Grown`, [0.194]): `B` grown by `d` is a set of the
 language's own words, `near := { p | distance(p, within) <= d }` over `within := { c | c inside B }`
 (B shrunk, `{ p | p inside B; distance(p, beyond) >= -d }` over `beyond := { c | c outside B }`),

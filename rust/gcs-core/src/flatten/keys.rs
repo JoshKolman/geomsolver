@@ -25,6 +25,11 @@ pub(super) const SET: &str = "#set";
 /// The number a set's side is grown by, given to the application (`Application::give`).
 pub(super) const GROW: &str = "#grow";
 
+/// What the number a set's side is grown by was after the `k`th of the offsets before it.
+pub(super) fn through(k: usize) -> String {
+    format!("{GROW}{k}")
+}
+
 /// The signed distance a reach's point stands from its foot, given to the application.
 pub(super) const REACH: &str = "#reach";
 
@@ -119,6 +124,11 @@ pub(super) fn foot_chart(application: &str, k: u8) -> String {
 /// A set's surface, made beside it: `{set}#surface`.
 pub(super) fn surface(set: &str) -> String {
     format!("{set}{}", Member::Surface.key())
+}
+
+/// A set written in place in another's body, made beside it: `{set}#in{name}`.
+pub(super) fn in_place(set: &str, name: &str) -> String {
+    format!("{set}#in{name}")
 }
 
 /// The set a set's surface is made beside (`surface`), and whether `set` is one: itself where not.

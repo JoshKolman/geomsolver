@@ -316,7 +316,7 @@ pub(crate) fn held(t: &RegionTerm) -> bool {
 
 /// A stated number of a term, its `lo`, where nothing grows it.
 fn stated(t: &RegionTerm) -> Option<f64> {
-    (t.grow.is_none() && t.lo.free.is_none()).then_some(t.lo.c)
+    (t.unmoved() && t.lo.free.is_none()).then_some(t.lo.c)
 }
 
 /// The face plane's frame and the frame's origin point, where the face is drawn in a plane.
