@@ -148,13 +148,13 @@ pub(crate) fn material_of(sk: &Sketch, bodies: &[u32]) -> Result<Vec<u32>, Strin
     Ok(out)
 }
 
-/// **The material half-space `half` is built over** (#953, `defined::kept_half`): that of every body
+/// **The material set `set` is built over** (#953, #1870, `defined::kept_endless`): that of every body
 /// it is kept with, but what a body's own late unions add (`faces::stratum`: the fill of a round of
-/// its faces), which goes on after the half-space has bounded it and is made of the body so
+/// its faces), which goes on after the set has bounded it and is made of the body so
 /// bounded — read here, a rolled fill would be built before the body it is rolled on (#1869).
-fn kept_material(sk: &Sketch, half: usize) -> Result<Vec<u32>, String> {
+fn kept_material(sk: &Sketch, set: usize) -> Result<Vec<u32>, String> {
     let mut out: Vec<u32> = Vec::new();
-    for b in applied_to(sk, half) {
+    for b in applied_to(sk, set) {
         let SolidDef::Body { stock, on, .. } = &sk.solids[b as usize].def else { continue };
         let [on, ..] = super::faces::stratum(sk, b as usize, on.iter().copied(), []);
         for o in std::iter::once(*stock).chain(on) {
@@ -218,8 +218,8 @@ pub fn evaluation_operands(sk: &Sketch, i: usize) -> Result<Vec<u32>, String> {
     let s = sk.solids.get(i).ok_or_else(|| format!("no solid at index {i}"))?;
     match s.def {
         SolidDef::Through { .. } => material_of(sk, &applied_to(sk, i)),
-        // a half-space kept with a body is built over its material (#953)
-        SolidDef::Region { .. } if super::defined::kept_half(sk, i) => kept_material(sk, i),
+        // a set with no end kept with a body is built over its material (#953, #1870)
+        SolidDef::Region { .. } if super::defined::kept_endless(sk, i) => kept_material(sk, i),
         // a roll through everything reads its tool and that material (#271)
         SolidDef::Swept { source, roll: Roll::Through, .. } => {
             Ok(std::iter::once(source).chain(material_of(sk, &applied_to(sk, i))?).collect())

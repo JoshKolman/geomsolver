@@ -22,11 +22,11 @@
 use crate::brep::build::{ball_section, disc, square, Profile, ProfileEdge};
 use crate::brep::geom::Frame;
 use crate::brep::recipe::Writer;
-use crate::brep::recipe::{Kept, Node};
+use crate::brep::recipe::{Endless, Kept, Node};
 use crate::model::{RegionShape, Sketch, SolidDef};
 use crate::space::{add, dot, norm, scale, sub};
 use crate::vocab::Cmp;
-use std::f64::consts::{FRAC_PI_2, TAU};
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
 use std::rc::Rc;
 
 #[allow(unused_imports)]
@@ -68,6 +68,10 @@ enum Shape {
     /// `defined::kept_half`): the block standing on its plane over the box of the body's material,
     /// which whoever writes the node gives it (`Node::Half`).
     Kept { o: V, n: V },
+    /// A cylinder, a cone or all of space kept in common with a body (#1870,
+    /// `defined::kept_endless`; model units): ended past the box of the body's material, given it
+    /// alike (`Node::Endless`).
+    Endless(Endless),
     /// The solid torus about the line through `c` along `d` (unit): the tube of radius `r` about
     /// the circle of radius `big` about that line.
     Torus { c: V, d: V, big: f64, r: f64 },
@@ -125,6 +129,15 @@ fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer, material: &[u32]) -> R
                 Shape::Half { o, n, reach } => half_space(w, o, scale(n, -1.0), reach, &piece.name)?,
                 Shape::Kept { o, n } => Node::Half { origin: w.plane_origin(mm(o), n), keep: scale(n, -1.0),
                     sources: material.iter().map(|&s| s as i64).collect(), face: piece.name.clone() },
+                Shape::Endless(set) => {
+                    let set = match set {
+                        Endless::Cylinder { origin, axis, radius } =>
+                            Endless::Cylinder { origin: w.line_origin(mm(origin), axis), axis, radius: radius * scale_by },
+                        Endless::Cone { apex, axis, half } => Endless::Cone { apex: w.point(apex), axis, half },
+                        Endless::Space => Endless::Space,
+                    };
+                    Node::Endless { set, sources: material.iter().map(|&s| s as i64).collect(), face: piece.name.clone() }
+                }
                 Shape::Region(ref inner) => region_node(sk, inner, w, material)?,
                 // its sides named by the face's edges, as a prism's are; one with no name, by the set
                 Shape::Prism { face, from, to } => {
@@ -165,7 +178,7 @@ fn half_space(w: &Writer, o: V, keep: V, reach: f64, name: &str) -> Result<Node,
 pub fn built(sk: &Sketch, solid: usize) -> Option<Result<Rc<Bounded>, String>> {
     let SolidDef::Region { .. } = &sk.solids.get(solid)?.def else { return None };
     sk.caches.bounded.get_or(solid, super::MemoKey::of(sk, solid), || {
-        if super::defined::kept_half(sk, solid) {
+        if super::defined::kept_endless(sk, solid) {
             return Some(kept(sk, solid).map(Rc::new));
         }
         construction(sk, solid).map(|b| b.and_then(|b| {
@@ -175,44 +188,73 @@ pub fn built(sk: &Sketch, solid: usize) -> Option<Result<Rc<Bounded>, String>> {
     })
 }
 
-/// **A half-space kept in common with a body** (#953, `defined::kept_half`): each of its terms the
-/// block on its plane over the material of the bodies it is kept with — exact by construction, so
-/// no gate reads it (the block is the half-space wherever the material reaches).
+/// **A set kept in common with a body, ended by it** (#953, #1870, `defined::kept_endless`): each
+/// term the primitive it bounds, run past the material of the bodies the set is kept with — a
+/// half-space's block on its plane, a cylinder, a cone; a ball whole — kept within, or taken away
+/// where the set is outside it, from all of space where it is within nothing.  Exact by
+/// construction, so no gate reads it (each is its set wherever the material reaches).
 fn kept(sk: &Sketch, solid: usize) -> Result<Bounded, String> {
+    use crate::solid::field::region::Measure;
     let SolidDef::Region { terms, .. } = &sk.solids[solid].def else {
         return Err("no region".into());
     };
     let name = &sk.solids[solid].name;
-    let mut pieces = Vec::new();
+    let (mut keeps, mut cuts) = (Vec::new(), Vec::new());
     for t in terms {
         let lo = t.lo.value(sk).map_err(|e| format!("`{name}`: {e}"))?;
-        let Ok(Some(super::field::region::Measure::Ordinate { o, n })) =
-            super::region::measure_of(sk, &t.shape) else {
-            return Err(format!("`{name}`: a term that is no half-space"));
+        let Ok(Some(measure)) = super::region::measure_of(sk, &t.shape) else {
+            return Err(format!("`{name}`: a term that is no half-space, ball, cylinder or cone"));
         };
-        let len = norm(n);
-        if !(len > 0.0) {
-            return Err(format!("`{name}`: a half-space of no direction"));
-        }
-        let (n, e) = (scale(n, 1.0 / len), (dot(n, o) + lo) / len);
-        // `n · x ≤ e`, `≥ e` turned round, and an interval two of them
-        let sides: Vec<(V, f64)> = match t.cmp {
-            Cmp::Le => vec![(n, e)],
-            Cmp::Ge => vec![(scale(n, -1.0), -e)],
-            Cmp::In => {
-                let hi = (dot(n, o) * len + t.hi.unwrap_or(lo)) / len;
-                vec![(n, hi), (scale(n, -1.0), -e)]
-            }
+        // each `(within, number)`: the points at most the number, or at least it
+        let sides: Vec<(bool, f64)> = match t.cmp {
+            Cmp::Le => vec![(true, lo)],
+            Cmp::Ge => vec![(false, lo)],
+            Cmp::In => vec![(true, t.hi.unwrap_or(lo)), (false, lo)],
         };
-        for (n, e) in sides {
-            let o = scale(n, e);
-            pieces.push(Piece { keep: true, shape: Shape::Kept { o, n }, name: t.name.clone() });
+        for (within, v) in sides {
+            // the primitive, and whether the set is within it
+            let (within, shape) = match measure {
+                Measure::Ordinate { o, n } => {
+                    let len = norm(n);
+                    if !(len > 0.0) {
+                        return Err(format!("`{name}`: a half-space of no direction"));
+                    }
+                    // `n · x ≤ e`, or `≥ e` turned round
+                    let (n, e) = (scale(n, 1.0 / len), (dot(n, o) + v) / len);
+                    let (n, e) = if within { (n, e) } else { (scale(n, -1.0), -e) };
+                    (true, Shape::Kept { o: scale(n, e), n })
+                }
+                // within nothing holds nowhere; outside nothing, everywhere
+                _ if v <= 0.0 => {
+                    if within { return Err(format!("`{name}` holds nowhere")) }
+                    continue;
+                }
+                Measure::Point(c) => (within, Shape::Ball { c, r: v }),
+                Measure::Line { a, d } => (within, Shape::Endless(Endless::Cylinder { origin: a, axis: d, radius: v })),
+                // no way leans more than half a turn off the axis
+                Measure::Cone { .. } if v >= PI => {
+                    if !within { return Err(format!("`{name}` holds nowhere")) }
+                    continue;
+                }
+                Measure::Cone { a, d } if (v - FRAC_PI_2).abs() <= 1e-9 => {
+                    let n = if within { scale(d, -1.0) } else { d };
+                    (true, Shape::Kept { o: a, n })
+                }
+                // wider than square: all but the cone the other way
+                Measure::Cone { a, d } if v > FRAC_PI_2 =>
+                    (!within, Shape::Endless(Endless::Cone { apex: a, axis: scale(d, -1.0), half: PI - v })),
+                Measure::Cone { a, d } => (within, Shape::Endless(Endless::Cone { apex: a, axis: d, half: v })),
+                Measure::Signed(_) => return Err(format!("`{name}`: a term read point by point")),
+            };
+            let pieces = if within { &mut keeps } else { &mut cuts };
+            pieces.push(Piece { keep: within, shape, name: t.name.clone() });
         }
     }
-    if pieces.is_empty() {
-        return Err(format!("`{name}` keeps within no half-space"));
+    if keeps.is_empty() {
+        keeps.push(Piece { keep: true, shape: Shape::Endless(Endless::Space), name: name.to_string() });
     }
-    Ok(Bounded { pieces })
+    keeps.extend(cuts);
+    Ok(Bounded { pieces: keeps })
 }
 
 /// The pieces of region solid `solid`, or `None` where it is not read in general position or a
