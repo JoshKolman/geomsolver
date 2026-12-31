@@ -265,6 +265,8 @@ fn half_node(origin: V,keep: V,sources: &[i64],face: &str,built: &BTreeMap<i64,B
 /// An `endless` node (#1870): `set` reaching past every corner of the box of `sources`, the
 /// block standing for all of space short of where a cylinder or a cone is ended, so no two ends
 /// are flush.  A cone whose apex the whole box is behind is a short one at that apex, clear of it.
+/// A cone grown is one section turned once, its ball's arc running on into its generator where they
+/// touch (#1896): no two solids tangent to each other are joined.
 fn endless_node(set: &Endless,sources: &[i64],face: &str,built: &BTreeMap<i64,Brep>) -> Built {
     use crate::util::space::{add,dot,norm,scale,sub};
     let mut bounds = EMPTY;
@@ -286,20 +288,8 @@ fn endless_node(set: &Endless,sources: &[i64],face: &str,built: &BTreeMap<i64,Br
             let foot = add(origin,scale(d,dot(sub(middle,origin),d)));
             prism(&super::build::disc(foot,d,radius),-3.*h,3.*h)?
         }
-        Endless::Cone {apex,axis,half} => {
-            if !(half > 0. && half < std::f64::consts::FRAC_PI_2) {
-                return Err(KernelError::failed("recipe: a cone no narrower than square"));
-            }
-            let d = unit(axis)?;
-            let reach = dot(sub(middle,apex),d).max(0.)+3.*h;
-            // the triangle from the apex to the rim and back along the axis, turned once
-            let f = super::geom::Frame::about(apex,d);
-            let tip = add(apex,scale(d,reach));
-            let rim = add(tip,scale(f.x,reach*half.dtan()));
-            let line = |a: V,b: V| super::build::ProfileEdge::Line {a,b};
-            let edges = vec![line(apex,rim),line(rim,tip),line(tip,apex)];
-            revolve(&Profile {origin:apex,normal:f.y,loops:vec![edges],names:Vec::new()},apex,d,std::f64::consts::TAU)?
-        }
+        Endless::Cone {apex,axis,half} => endless_cone(apex,unit(axis)?,half,None,middle,h)?,
+        Endless::ConeGrown {apex,axis,half,by} => endless_cone(apex,unit(axis)?,half,Some(by),middle,h)?,
         Endless::Space => {
             let up = [0.,0.,1.];
             prism(&super::build::square(middle,up,2.*h),-2.*h,2.*h)?
@@ -307,6 +297,35 @@ fn endless_node(set: &Endless,sources: &[i64],face: &str,built: &BTreeMap<i64,Br
     };
     b.rename_faces(|_,n| *n = FaceOrigin::face(face));
     Ok(b)
+}
+
+/// The cone opening `half` off the unit `d` from `apex`, `grown` by a length where it is, past the box
+/// about `middle` whose corners stand `h` from it: its section in a meridian turned once.
+fn endless_cone(apex: V,d: V,half: f64,grown: Option<f64>,middle: V,h: f64) -> Built {
+    use crate::util::space::{add,dot,scale,sub};
+    use super::build::ProfileEdge;
+    if !(half > 0. && half < std::f64::consts::FRAC_PI_2) {
+        return Err(KernelError::failed("recipe: a cone no narrower than square"));
+    }
+    if grown.is_some_and(|by| !(by > 0. && by.is_finite())) {
+        return Err(KernelError::failed("recipe: a cone grown by no length"));
+    }
+    let f = super::geom::Frame::about(apex,d);
+    let at = |rho: f64,z: f64| add(apex,add(scale(f.x,rho),scale(d,z)));
+    let line = |a: V,b: V| ProfileEdge::Line {a,b};
+    let reach = dot(sub(middle,apex),d).max(0.)+3.*h;
+    let (sin,cos) = (half.dsin(),half.dcos());
+    // where the generator begins, and what leads to it from the axis: the apex, or the ball's arc
+    // from its pole to where it touches the generator
+    let by = grown.unwrap_or(0.);
+    let (start,tip) = (at(by*cos,-by*sin),at(0.,reach));
+    let rim = at(by*cos+(reach+by*sin)*half.dtan(),reach);
+    let mut edges = vec![line(start,rim),line(rim,tip),line(tip,at(0.,-by))];
+    if by > 0. {
+        let frame = super::geom::Frame::new(apex,scale(f.y,-1.),scale(d,-1.));
+        edges.push(ProfileEdge::Arc {frame,r:by,span:Some([0.,std::f64::consts::FRAC_PI_2-half])});
+    }
+    Ok(revolve(&Profile {origin:apex,normal:f.y,loops:vec![edges],names:Vec::new()},apex,d,std::f64::consts::TAU)?)
 }
 
 /// A `sewn` node (#953): each piece made — a profile's planar face, a net's sheet — its faces
