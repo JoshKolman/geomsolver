@@ -80,6 +80,7 @@ mod far_from_origin;
 mod fillet_definition;
 mod fits_between;
 mod fmath;
+mod flush_end;
 mod foot_over_fillet;
 mod grazed_walls;
 mod interval;

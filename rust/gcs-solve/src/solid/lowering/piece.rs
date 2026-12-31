@@ -267,7 +267,7 @@ fn stands_within(body: &crate::solid::faces::BodyFaces, f: &Faces, groups: [&[us
                 let why = format!("its ball, of radius {}, rolled against {own} comes {near} {}, which {own} goes on \
                     into smoothly{past}: hollow there to a radius of {}, it takes the ball over short of the edge's \
                     end, and a round handed on so is not built yet", length(r), said(g), length(wide));
-                return Err(super::Refusal { why, impossible: false });
+                return Err(super::Refusal { why, impossible: false, by_end: false });
             }
             // (a corner tighter than the ball holds none, whatever it rolls over; one that only comes too
             // near a face it goes on into might be rolled on over it)
@@ -280,7 +280,7 @@ fn stands_within(body: &crate::solid::faces::BodyFaces, f: &Faces, groups: [&[us
                     goes on into smoothly{past}, nearer than to {own} itself, so no chamfer of the edge is made of it",
                     length(need), said(g)),
             };
-            return Err(super::Refusal { why, impossible });
+            return Err(super::Refusal { why, impossible, by_end: false });
         }
     }
     Ok(())
@@ -1344,7 +1344,7 @@ fn wider(body: &crate::solid::faces::BodyFaces, faces: [usize; 2], section: Sect
             runs round, {} where the chamfer runs: the flat crosses the axis of {face}, so no chamfer of the \
             edge is made of it", length(size), length(radius)),
     };
-    Err(super::Refusal { why, impossible: matches!(section, Section::Round(_)) })
+    Err(super::Refusal { why, impossible: matches!(section, Section::Round(_)), by_end: false })
 }
 
 /// The ring round circle `edge` (between `faces`, face `c` a plane going on tangent across the

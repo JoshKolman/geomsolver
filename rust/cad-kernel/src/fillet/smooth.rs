@@ -25,7 +25,7 @@ use crate::util::space::polyline_length;
 
 mod apart;
 mod thin;
-pub(super) use apart::elsewhere;
+pub(super) use apart::{elsewhere,turned_back};
 
 /// A link of the smooth crease: an edge of the body, its face on each side, and whether it is
 /// walked from its second vertex to its first.

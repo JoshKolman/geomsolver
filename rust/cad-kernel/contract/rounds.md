@@ -595,6 +595,23 @@ its crease turned back into the cut's side 5 into the bow — the ball stops 23 
 knuckle, and of the bow's run nothing is taken (109 of 1733 points read otherwise before, the canal
 rolled 57 on to a cap 20 into the bow).
 
+## A fill's run whose ball turns back over the face it ends on is refused by that face
+
+**Gate:** `flush_end::a_foot_ending_on_a_flush_face_is_refused_by_that_face`; in the solver's suite
+`rib_foot::a_foot_round_a_flush_rib_names_the_ribs_end`.
+
+**Where a seam refuses a run of a smooth crease (`seam_aligned`) and the crease's ball never clears a
+face that cuts it off, the refusal is that face's** (#1886, `smooth::turned_back`): a rib with its
+top's edges rounded, ending all but flush on a barrel. Rolled on past the end, the ball goes round
+over the end face and comes back through it, so no section cuts the crease off, and its runs apart
+have none at the seam either. Said are the end face, the most any of its edges stands off the side it
+stands on, and how far off a ball in their corner touches it. It is said only where both hold: the
+ball gone past the cut comes back to the kept side, no whole section having cleared it, nor a contact
+crossed a seam, or the crease comes to the face along it (a top rounded almost to a half circle, its
+end a hair of a face); and the face is lower than that touch. A face as low whose ball does clear it (a rib
+0.5 proud under a ball of 2) is rolled, and any other run a seam refuses is still told of the seam.
+Asked of a crease a face cuts off at both its ends, and only once the run is refused.
+
 ## A convex round whose wall is thinner than its ball is refused by the wall
 
 **Gate:** `seams_apart::a_mouth_whose_wall_is_thinner_than_the_ball_is_refused_by_the_wall`.

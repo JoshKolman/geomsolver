@@ -600,7 +600,7 @@ impl<'a> Walk<'a> {
                 // over a body's faces, an entry of the lowering table (#194): its pieces, with those
                 // of the regions it stands for in its body's set
                 super::region::Route::Lowered(l) => {
-                    if l.map_err(|e| said(sk,i,e))?.is_empty() {
+                    if l.map_err(|e| refused(sk,i,&e))?.is_empty() {
                         return Err(format!("`{}` holds nowhere",sk.solid_said(i)))
                     }
                     let members = self.groups.get(&i).cloned().unwrap_or_else(|| vec![i as u32]);
@@ -923,15 +923,22 @@ pub(crate) fn face_brep(sk: &Sketch,face: usize) -> Result<crate::brep::Brep,Str
     crate::brep::build::face(&p).map_err(|e| name(String::from(e)))
 }
 
+/// What a lowered region `i` is refused by, as `said` says it: of naming the statements that left its
+/// faces under one name but where the face its run ends on is the cause (`Refusal::by_end`, #1886).
+pub(super) fn refused(sk: &Sketch,i: usize,e: &super::lowering::Refusal) -> String { said_of(sk,i,&e.why,!e.by_end) }
+
 /// A refusal of solid `i` in its words: `` `name`: why `` (`Sketch::solid_said`), its name not
 /// said again where `why` begins with the solid's key already — a region's refusal names its
 /// solid, and a chain reads `` `x`: x: `` (#948).
-pub(super) fn said(sk: &Sketch,i: usize,why: impl std::fmt::Display) -> String {
+pub(super) fn said(sk: &Sketch,i: usize,why: impl std::fmt::Display) -> String { said_of(sk,i,why,true) }
+
+/// `said`, and of a name its faces share only where `naming`.
+fn said_of(sk: &Sketch,i: usize,why: impl std::fmt::Display,naming: bool) -> String {
     let why = why.to_string();
     let key = format!("{}: ",sk.solids[i].name);
     let why = why.strip_prefix(&key).unwrap_or(&why);
     let (faces,shared) = faces_said(sk,i).map_or((String::new(),String::new()),|(faces,shared)| {
-        (format!(" (where {faces} meet)"),shared.map_or(String::new(),|s| format!("; {s}")))
+        (format!(" (where {faces} meet)"),shared.filter(|_| naming).map_or(String::new(),|s| format!("; {s}")))
     });
     format!("`{}`{faces}: {why}{shared}",sk.solid_said(i))
 }
