@@ -253,6 +253,7 @@ pub fn diagnosis_json(sk: &Sketch, d: &Diagnosis) -> Json {
                 d.solid_claims
                     .iter()
                     .map(solid_claim_json)
+                    .chain(d.clear_among.iter().map(|v| clear_among_json(sk, v)))
                     .collect(),
             ),
         ),
@@ -2536,7 +2537,7 @@ pub fn meshings_json(sk: &Sketch) -> Json {
 /// judges it for itself (`solid::on_face::marks`).
 pub fn solid_claims_unjudged_texts(sk: &Sketch) -> Vec<String> {
     let stated = sk.on_faces.iter().filter(|m| !m.claim).count();
-    let claims = sk.solid_claims.len() + sk.on_faces.len() - stated;
+    let claims = sk.solid_claims.len() + sk.clear_among.len() + sk.on_faces.len() - stated;
     let mut said = Vec::new();
     if let Some((s, them, holds)) = one_or_many(claims) {
         said.push(format!("{claims} claim{s} about solids not judged: no solid was built to judge \
@@ -2644,15 +2645,61 @@ pub fn field_read_instead(sk: &crate::model::Sketch, i: usize, way: &str) -> Opt
          the field, not built, and not held to the export's tolerance", sk.solid_name(i)))
 }
 
-/// The same immutable claim result supplies terminal and JSON reports.
-pub fn solid_claim_text(v: &crate::diagnose::SolidVerdict) -> String {
+/// What a claim about solids came to, in a word or two.
+fn outcome_text(outcome: crate::diagnose::SolidOutcome) -> &'static str {
     use crate::diagnose::SolidOutcome;
-    let outcome = match v.outcome() {
+    match outcome {
         SolidOutcome::SampledSuccess => "sampled success (continuous interval unproven)",
         SolidOutcome::Holds => "holds",
         SolidOutcome::Refuted => "refuted",
         SolidOutcome::Indeterminate => "undecided",
+    }
+}
+
+/// **A claim that no two of several solids share material** (#1894), a line each: what it came to and
+/// how much was read, then what a check of every pair lists (`interference_text`) — each pair that
+/// shares material, how deep and between which faces, and what could not be judged.
+pub fn clear_among_texts(sk: &Sketch, v: &crate::diagnose::AmongVerdict) -> Vec<String> {
+    use crate::clear::Checked;
+    let nowhere = |_: usize| None;
+    let head = format!("{} — {}", v.text(), outcome_text(v.outcome()));
+    let (read, rows) = match v.found() {
+        Err(why) => return vec![format!("{head}: {why}")],
+        Ok(Checked::Here(f)) => (interference_counts(f), interference_rows(sk, f, &nowhere)),
+        Ok(Checked::Over(f)) => (format!("sampled at {}, {}", f.samples,
+            interference_over_counts(f)), interference_over_rows(sk, f, &nowhere)),
     };
+    let mut lines = vec![format!("{head}, {read}")];
+    lines.extend(rows.into_iter().map(Row::text));
+    lines
+}
+
+/// The same as data, in the shape of a claim about two solids (`solid_claim_json`): what was
+/// measured is the deepest overlap, as a room below none; and all of it (`interference`).
+pub fn clear_among_json(sk: &Sketch, v: &crate::diagnose::AmongVerdict) -> Json {
+    use crate::clear::Checked;
+    let deepest = v.witness();
+    object([
+        ("statement", v.text().into()),
+        ("text", clear_among_texts(sk, v).join("\n").into()),
+        ("measured", deepest.map_or(Json::Null, |m| Json::Num(-m.depth))),
+        ("tolerance", deepest.map_or(Json::Null, |m| Json::Num(m.within))),
+        ("nearest", deepest.and_then(|m| m.nearest.as_ref()).map_or(Json::Null, nearest_json)),
+        ("verdict", v.outcome().as_str().into()),
+        ("method", match v.sampled() { true => "sampling", false => "single-pose" }.into()),
+        ("continuousProof", false.into()),
+        ("reason", v.found().err().map_or(Json::Null, Json::from)),
+        ("interference", match v.found() {
+            Ok(Checked::Here(f)) => interference_json(sk, f),
+            Ok(Checked::Over(f)) => interference_over_json(sk, f),
+            Err(_) => Json::Null,
+        }),
+    ])
+}
+
+/// The same immutable claim result supplies terminal and JSON reports.
+pub fn solid_claim_text(v: &crate::diagnose::SolidVerdict) -> String {
+    let outcome = outcome_text(v.outcome());
     let mut text = format!("{} — {outcome}", v.text());
     // how much nearer than was measured the two may come, where it is proved (#61)
     if let Some(Ok(by)) = v.certified() {
@@ -2905,6 +2952,12 @@ fn meeting_depth(sk: &crate::model::Sketch, m: &crate::clear::Meeting) -> String
     format!("overlap {} deep{within}", length(m.depth))
 }
 
+/// That the pair's own claim may allow what it shares, where that is not decided.
+fn meeting_open(m: &crate::clear::Meeting) -> String {
+    m.open.as_ref().map_or(String::new(), |why|
+        format!(", and whether its own claim allows that is undecided: {why}"))
+}
+
 /// Where a pair meets, on a line of its own.
 fn meeting_place(m: &crate::clear::Meeting) -> String {
     m.nearest.as_ref().map_or(String::new(), |n| format!("\n    {}", nearest_text(n)))
@@ -2912,6 +2965,16 @@ fn meeting_place(m: &crate::clear::Meeting) -> String {
 
 fn counted(n: usize, what: &str) -> String {
     format!("{n} {what}{}", if n == 1 { "" } else { "s" })
+}
+
+fn interference_counts(f: &crate::clear::Interference) -> String {
+    interference_head(f.solids.len(), f.pairs(), f.near, f.overlapping.len(), f.undecided.len(),
+                      f.claimed, f.unbuilt.len())
+}
+
+fn interference_over_counts(f: &crate::clear::Swept) -> String {
+    interference_head(f.solids.len(), f.pairs(), f.near, f.overlapping.len(), f.undecided.len(),
+                      f.claimed, 0)
 }
 
 /// How much a check of every pair read and what it came to.
@@ -2938,9 +3001,7 @@ fn interference_head(solids: usize, pairs: usize, near: usize, overlapping: usiz
 /// neither reading decides, and each solid left unchecked, with why.
 pub fn interference_text(sk: &crate::model::Sketch, found: &crate::clear::Interference, site: Site)
     -> Vec<String> {
-    let mut lines = vec![format!("interference: {}", interference_head(found.solids.len(),
-        found.pairs(), found.near, found.overlapping.len(), found.undecided.len(),
-        found.claimed, found.unbuilt.len()))];
+    let mut lines = vec![format!("interference: {}", interference_counts(found))];
     lines.extend(interference_rows(sk, found, site).into_iter().map(Row::text));
     lines
 }
@@ -2977,7 +3038,7 @@ impl Row<'_> {
 fn interference_rows<'a>(sk: &crate::model::Sketch, found: &'a crate::clear::Interference,
                          site: Site) -> Vec<Row<'a>> {
     let pair = |m: &'a crate::clear::Meeting, kind, said: String| Row {
-        said: format!("{} {said}", meeting_pair(sk, m, site)), meeting: Some(m),
+        said: format!("{} {said}{}", meeting_pair(sk, m, site), meeting_open(m)), meeting: Some(m),
         solids: vec![m.a, m.b], at: None, kind,
     };
     let mut rows: Vec<Row> = found.overlapping.iter()
@@ -3000,9 +3061,8 @@ pub fn interference_over_text(sk: &crate::model::Sketch, found: &crate::clear::S
     let value = |v: f64| crate::follow::reading(over, v, sk.units);
     let held = crate::follow::held_text(&crate::follow::held_beside(sk, &over.name));
     let mut lines = vec![format!("interference over {} in ({}, {}){held}, sampled at {}: {}",
-        over.name, value(over.from), value(over.to), found.samples, interference_head(found.solids.len(),
-            found.pairs(), found.near, found.overlapping.len(), found.undecided.len(),
-            found.claimed, 0))];
+        over.name, value(over.from), value(over.to), found.samples,
+        interference_over_counts(found))];
     lines.extend(interference_over_rows(sk, found, site).into_iter().map(Row::text));
     lines
 }
@@ -3016,7 +3076,8 @@ fn interference_over_rows<'a>(sk: &crate::model::Sketch, found: &'a crate::clear
         n => format!(" and {} more", counted(n - 1, "sample")),
     };
     let pair = |w: &'a crate::clear::Worst, kind, said: String| Row {
-        said: format!("{} {said}", meeting_pair(sk, &w.meeting, site)), meeting: Some(&w.meeting),
+        said: format!("{} {said}{}", meeting_pair(sk, &w.meeting, site), meeting_open(&w.meeting)),
+        meeting: Some(&w.meeting),
         solids: vec![w.meeting.a, w.meeting.b], at: Some(w.at), kind,
     };
     let mut rows: Vec<Row> = found.overlapping.iter().map(|w| {

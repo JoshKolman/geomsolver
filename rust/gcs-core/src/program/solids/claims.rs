@@ -16,14 +16,14 @@ pub(in crate::program) fn solid_claims(
     // through one reader: the block says how its body is judged and asserts nothing itself.
     for st in body {
         match &st.kind {
-            StmtKind::Relation(_) => solid_claim(sk, res, st, None, map, skip, diags),
+            StmtKind::Relation(_) => solid_claim(sk, res, st, st, None, map, skip, diags),
             StmtKind::ClaimOver(c) if !skip.contains(&st.id) => {
                 let over = match sweep_of_claim(sk, res, c, st, diags) {
                     Some(o) => o,
                     None => continue,
                 };
                 for inner in &c.body {
-                    solid_claim(sk, res, inner, Some(&over), map, skip, diags);
+                    solid_claim(sk, res, inner, st, Some(&over), map, skip, diags);
                 }
                 // a frame's roll places solids again and moves no geometry
                 if over.motion().is_some() && !c.measured.is_empty() {
@@ -53,10 +53,13 @@ fn unswept(st: &Stmt, what: &str, over: &crate::model::Sweep, diags: &mut Vec<Di
         over.name())));
 }
 
+/// The claim `st`, which stands where `at` does: itself, or the swept claim it is written in.
+#[allow(clippy::too_many_arguments)]
 fn solid_claim(
     sk: &mut Sketch,
     res: &Resolver,
     st: &Stmt,
+    at: &Stmt,
     over: Option<&crate::model::Sweep>,
     map: &mut SourceMap,
     skip: &BTreeSet<StmtId>,
@@ -94,6 +97,10 @@ fn solid_claim(
         }
         return;
     }
+    if w.fixity == crate::constraints::Fixity::Prefix {
+        among(sk, res, st, at, &w.ops, over, map, diags);
+        return;
+    }
     let mut say = |code: Code, span: Span, m: String| {
         diags.push(Diag::within(
             code,
@@ -114,6 +121,7 @@ fn solid_claim(
         );
         return;
     }
+    let w_ops = &w.ops;
     let mut ends = Vec::new();
     // (what names nothing first: what the other is wanted to be is told by it, #1908)
     let (missing, found): (Vec<_>, Vec<_>) = w.ops.iter().partition(|o| res.lookup(o).is_none());
@@ -183,15 +191,15 @@ fn solid_claim(
             }
         }
         (true, []) => {
-            say(
-                Code::E040,
-                st.span,
-                format!(
-                    "`{}` asks for room: `{}(2mm)`",
-                    word.as_str(),
-                    word.as_str()
-                ),
-            );
+            let w = word.as_str();
+            let mut m = format!("`{w}` asks for room: `{w}(2mm)`");
+            // no room is asked where they may touch, which is said of every two of several (#1894)
+            if crate::constraints::among_word(w) {
+                let named = |o: &crate::syntax::Ref| crate::syntax::ref_text(o);
+                m += &format!("; that they share no material, and may touch, is `claim {w} [{}, {}]`",
+                              named(&w_ops[0]), named(&w_ops[1]));
+            }
+            say(Code::E040, st.span, m);
             return;
         }
         _ => {
@@ -234,6 +242,77 @@ fn solid_claim(
     }
     sk.solid_claims.push(crate::model::SolidClaim::new(requirement, ends[0], ends[1],
         over.cloned(), st.id.0));
+    map.record(st, Made::Gauge);
+}
+
+/// **That no two of several solids share material** (#1894), `clear pump`: every two of the parts of
+/// an instance named, of the solids named, or — nothing named — of the instance the statement stands
+/// in, the whole drawing at its top.  Which solids are parts is `model::objects`', read once every
+/// solid stands (`ClearAmong::solids`).
+#[allow(clippy::too_many_arguments)]
+fn among(sk: &mut Sketch, res: &Resolver, st: &Stmt, at: &Stmt, ops: &[crate::syntax::Ref],
+         over: Option<&crate::model::Sweep>, map: &mut SourceMap, diags: &mut Vec<Diag>) {
+    if let Some(s) = over.filter(|s| !s.is_declared()) {
+        diags.push(Diag::within(Code::E040, st.span, st.id, format!(
+            "that no two solids share material is judged along a parameter the drawing declares, \
+             `param t: Angle over (a, b)`, and `{0}` is none: claim over one{1}, or claim each \
+             pair along `{0}`, `a clear(0mm) b`", s.name(),
+            s.motion().map_or(String::new(), |m| format!(", the frame's value stated by it (`{}`)",
+                                                         tied(sk, Some(m), s.name()))))));
+        return;
+    }
+    let said: Vec<String> =
+        ops.iter().map(|o| super::super::public_path(&crate::syntax::ref_text(o))).collect();
+    let mut claim = crate::model::ClearAmong {
+        said: match &said[..] {
+            [] => String::new(),
+            [one] => one.clone(),
+            many => format!("[{}]", many.join(", ")),
+        },
+        inside: None, named: vec![], held: vec![], whole: false, over: over.cloned(),
+        stmt: st.id.0,
+    };
+    for (o, name) in ops.iter().zip(&said) {
+        match res.lookup(o) {
+            Some(e) if e.kind == EntKind::Solid => claim.named.push(e.idx),
+            Some(e) => {
+                diags.push(Diag::within(Code::E040, o.span, st.id, format!(
+                    "`clear` is claimed of solids and of instances of components, and `{name}` is {}",
+                    e.kind.a())));
+                return;
+            }
+            None => {
+                let held = res.bodies_under(sk, &crate::syntax::ref_text(o));
+                if held.is_empty() {
+                    let prefix = format!("{}.", crate::syntax::ref_text(o));
+                    let made = map.instances.iter().any(|i| i.prefix == prefix);
+                    // (what names nothing may have been said where its name was read)
+                    if made || !diags.iter().any(|d| d.code == Code::E101 && d.span == o.span) {
+                        let (code, m) = match made {
+                            true => (Code::E040, format!("`{name}` is an instance with no solid in it")),
+                            false => (Code::E101, format!("no such entity: `{name}`")),
+                        };
+                        diags.push(Diag::within(code, o.span, st.id, m));
+                    }
+                    return;
+                }
+                claim.held.extend(held.iter().map(|&i| i as u32));
+            }
+        }
+    }
+    if ops.is_empty() {
+        let here = crate::program::InstPath(at.path.clone());
+        let inmost = map.instances.iter().filter(|i| i.drawn && i.contains(&here))
+            .max_by_key(|i| i.path.0.len());
+        match inmost.and_then(|i| i.prefix.strip_suffix('.')) {
+            Some(name) => {
+                claim.inside = Some(super::super::public_path(name));
+                claim.held = res.bodies_under(sk, name).iter().map(|&i| i as u32).collect();
+            }
+            None => claim.whole = true,
+        }
+    }
+    sk.clear_among.push(claim);
     map.record(st, Made::Gauge);
 }
 

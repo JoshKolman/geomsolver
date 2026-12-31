@@ -18,11 +18,12 @@ pub struct ClaimsJudge {
     judged: Vec<FacesJudged>,
 }
 
-/// Every claim a `ClaimsJudge` judges, in its order — about solids, a curve said to lie on a face,
-/// over a set of faces: the statement each is and its words.
+/// Every claim a `ClaimsJudge` judges, in its order — about two solids, about every two of several
+/// (#1894), a curve said to lie on a face, over a set of faces: the statement each is and its words.
 pub fn stated_json(sk: &Sketch, faces: &[FacesClaimed]) -> Json {
     let said = |stmt: u32, text: String| object([("stmt", stmt.into()), ("text", text.into())]);
     Json::Arr(sk.solid_claims.iter().map(|c| said(c.stmt(), describe_solid_claim(sk, c)))
+        .chain(sk.clear_among.iter().map(|c| said(c.stmt, c.text())))
         .chain(sk.on_faces.iter().map(|m| said(m.stmt, m.text(sk))))
         .chain(faces.iter().map(|c| said(c.stmt.0, worded(c)))).collect())
 }
@@ -65,14 +66,20 @@ impl ClaimsJudge {
     }
 
     /// The verdicts so far, in the order of `stated_json`: each `report::solid_claim_json`'s,
-    /// `report::on_face_json`'s, or a claim over faces' in its shape, with its statement (`stmt`)
-    /// and the report's `line`.
+    /// `report::clear_among_json`'s, `report::on_face_json`'s, or a claim over faces' in its
+    /// shape, with its statement (`stmt`) and the report's `line`.
     pub fn verdicts_json(&self) -> Json {
         let units = self.sketch.units;
         let solids = self.solids.verdicts().iter().map(|v| {
             let mut o = crate::report::solid_claim_json(v);
             o.set("stmt", v.stmt().into());
             o.set("line", crate::report::solid_claim_text(v).into());
+            o
+        });
+        let among = self.solids.among().iter().map(|v| {
+            let mut o = crate::report::clear_among_json(&self.sketch, v);
+            o.set("stmt", v.stmt().into());
+            o.set("line", crate::report::clear_among_texts(&self.sketch, v).join("\n").into());
             o
         });
         let on = self.solids.on_faces().iter().map(|v| crate::report::on_face_json(units, v));
@@ -89,6 +96,6 @@ impl ClaimsJudge {
             ("tolerance", Json::Null),
             ("nearest", Json::Null),
         ]));
-        Json::Arr(solids.chain(on).chain(faces).collect())
+        Json::Arr(solids.chain(among).chain(on).chain(faces).collect())
     }
 }

@@ -1278,7 +1278,11 @@ fn write_written(out: &mut String, w: &Written) {
         out.push_str(&format!("({})", parts.join(", ")));
     }
     let last = if infix { 1 } else { 0 };
-    if last < w.ops.len() {
+    // several solids, every two of them (#1894): `clear [a, b]`
+    if !infix && w.ops.len() > 1 {
+        let ops: Vec<String> = w.ops.iter().map(super::ref_text).collect();
+        out.push_str(&format!(" [{}]", ops.join(", ")));
+    } else if last < w.ops.len() {
         out.push(' ');
         operand(out, last);
     }

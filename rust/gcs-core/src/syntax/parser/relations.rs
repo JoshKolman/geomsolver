@@ -1,7 +1,7 @@
 //! Constraint arguments and dimension spellings.
 
 use super::P;
-use crate::constraints::{builtin_word, call_word, is_operator, retired_call, Fixity};
+use crate::constraints::{among_word, builtin_word, call_word, is_operator, retired_call, Fixity};
 use crate::style::Classes;
 use crate::syntax::lexer::Tok;
 use crate::syntax::words;
@@ -37,9 +37,14 @@ impl<'a> P<'a> {
             {
                 let word = Name { text: w, span: self.here() };
                 self.i += 1;
-                let args = self.op_args(&word.text, Fixity::Prefix)?;
-                let r = self.operand(0, &mut rates)?;
-                (word, Fixity::Prefix, vec![r], args)
+                if among_word(&word.text) {
+                    let ops = self.among(&word.text)?;
+                    (word, Fixity::Prefix, ops, Vec::new())
+                } else {
+                    let args = self.op_args(&word.text, Fixity::Prefix)?;
+                    let r = self.operand(0, &mut rates)?;
+                    (word, Fixity::Prefix, vec![r], args)
+                }
             }
             _ => {
                 let left = self.operand(0, &mut rates)?;
@@ -84,6 +89,34 @@ impl<'a> P<'a> {
             w.rates = rates;
         }
         Some(r)
+    }
+
+    /// **What every two of are claimed apart** (#1894), the word `clear` read: a solid's or an
+    /// instance's name, several in brackets, or nothing, the whole of where the statement stands.
+    fn among(&mut self, word: &str) -> Option<Vec<Ref>> {
+        if self.peek() == Some(&Tok::P('(')) {
+            self.fail(&format!("`{word}` of several solids says that no two share material, and \
+                takes no distance: room is claimed of a pair, `a {word}(2mm) b`"));
+            return None;
+        }
+        if self.statement_ends() {
+            return Some(Vec::new());
+        }
+        if !self.eat_p('[') {
+            return Some(vec![self.refr()?]);
+        }
+        let mut ops = Vec::new();
+        while !self.eat_p(']') {
+            ops.push(self.refr()?);
+            if !self.eat_p(',') && self.peek() != Some(&Tok::P(']')) {
+                return self.want_p(']').then_some(ops);
+            }
+        }
+        if ops.is_empty() {
+            self.fail(&format!("`{word} [a, b]` names the solids no two of which share material"));
+            return None;
+        }
+        Some(ops)
     }
 
     /// Whether the constraint word `w` opening a statement is a name the document gave instead (a

@@ -39,6 +39,7 @@ mod beam;
 mod rounds;
 mod shown;
 pub mod developed;
+mod among;
 mod on_face;
 mod intrinsic;
 
@@ -50,6 +51,7 @@ pub use entities::{
 
 pub(crate) use entities::{renumbered, renumbered_opt, renumbered_all};
 pub use curves::{CURVE_STEPS, CurveDef, CurveBody, CurveE, Extremal, Home, Trim, extremal_def, whole};
+pub use among::ClearAmong;
 pub use on_face::OnFace;
 pub use developed::{developed_def, Developed, Panel, Rail};
 pub use intrinsic::{same_row, Along, Origin, Owner, Place, RoundIn};
@@ -189,6 +191,8 @@ pub struct Sketch {
     /// figures into one drag part or paint a sketch Over — the bargain §9.7 already struck for a
     /// 2D claim, one stratum further out.
     pub solid_claims: Vec<SolidClaim>,
+    /// The claims that no two of several solids share material (#1894), judged with those.
+    pub clear_among: Vec<ClearAmong>,
     pub solid_bearings: Vec<SolidBearing>,
     /// The curves said to lie on a solid's face, stated and claimed (#1394, `OnFace`).
     pub on_faces: Vec<OnFace>,
@@ -446,6 +450,7 @@ impl Sketch {
             traced: self.traced.clone(),
             derived: self.derived.clone(),
             solid_claims: self.solid_claims.clone(),
+            clear_among: self.clear_among.clone(),
             solid_bearings: self.solid_bearings.clone(),
             on_faces: self.on_faces.clone(),
             plane_names: self.plane_names.clone(),
@@ -601,7 +606,7 @@ crate::record!(MeshedFrom { key, at, coarser, digest });
 crate::choice!(MeshedKey { Deflection { scenario, at, along }, Measure(a0) });
 crate::record!(Sketch { roles, params, points, lines, circles, axes, zero, arcs, splines, frames, lifts,
     duals, set_uses, twins, rides, curves, faces, solids, surfaces, motions, envelopes, meshings, traced, derived,
-    solid_claims, solid_bearings, on_faces, plane_names, curve_defs, turns, mirrors, rigid, constraints, branches,
+    solid_claims, clear_among, solid_bearings, on_faces, plane_names, curve_defs, turns, mirrors, rigid, constraints, branches,
     orientations, placements, free_vars, ties, held, rates, carried, spline_traced, walked_back, reversed,
     rounds, variational, free_dimensions, declared, parameters, materials, beams, scenarios, measured, panels,
     hidden, kinds, shown_anyway, opened, on_parts, cut, distributed, units, style_epoch, shape_epoch, next_cid,

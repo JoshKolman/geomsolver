@@ -192,6 +192,7 @@ fn ledger(sk: &Sketch) {
         // not carried, though each names entities: gaps, not choices — a copy goes without them
         rides: _,
         solid_claims: _,
+        clear_among: _,
         solid_bearings: _,
         on_faces: _,
         plane_names: _,
