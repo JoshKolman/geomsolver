@@ -412,6 +412,27 @@ fn a_gently_curved_side_cut_in_two_is_one_side_from_either_face() {
     }
 }
 
+/// A shallow crease between two authored sheets stays a boundary of each rim run.
+#[test]
+fn a_rim_run_stops_at_a_shallow_crease() {
+    let wall = |xy: &[[f64;2]]| Net::of(xy.len()-1,1,clamped(xy.len()-1),clamped(1),
+        xy.iter().map(|&[x,y]| vec![[x,y,0.],[x,y,3.]]).collect(),None);
+    // The transverse derivatives turn by about 14° at the shared row.
+    let halves = [wall(&[[10.,4.],[7.5,4.2],[5.,4.5]]),wall(&[[5.,4.5],[2.5,4.2],[0.,4.]])];
+    let b = lofted([0.;3],[0.,0.,1.],[0.,3.],vec![vec![wall(&[[0.,0.],[10.,0.]]),
+        wall(&[[10.,0.],[10.,4.]]),halves[0].clone(),halves[1].clone(),wall(&[[0.,4.],[0.,0.]])]]).unwrap();
+    let tol = tolerance(b.size());
+    let cap = b.faces().iter().position(|f| matches!(&f.surface,Surface::Plane(_)) && f.outward([5.,2.,3.]).is_some_and(|n| n[2] > 0.5)).unwrap();
+    let edges = |f: usize| b.faces()[f].loops.iter().flatten().map(|c| c.edge.index()).collect::<Vec<_>>();
+    let cap_edges = edges(cap);
+    for half in &halves {
+        let side = b.faces().iter().position(|f| matches!(&f.surface,Surface::BSpline(_,n) if n.poles == half.poles)).unwrap();
+        let rim: Vec<usize> = edges(side).into_iter().filter(|e| cap_edges.contains(e)).collect();
+        assert_eq!(rim.len(),1);
+        assert_eq!(cad_kernel::fillet::sheet_run(&b,&rim,[&[side],&[cap]],tol),None);
+    }
+}
+
 /// **Two nets whose `v` knots differ by rounding are one sheet's** (#904): faces cut from one swept
 /// sheet are fitted each on its own, their ends apart by a part in 10¹². Joined where that moves the
 /// surface by less than the joint's tolerance, the joined net each half's own to it; refused where it
