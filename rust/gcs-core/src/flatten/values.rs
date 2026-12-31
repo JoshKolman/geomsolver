@@ -1473,8 +1473,8 @@ impl<'a> Walk<'a> {
         for (name, reference, absolute) in self.named_first(references, &prefix) {
             let abs = format!("{prefix}{name}");
             self.checks.group_fields.push((abs.clone(), reference.span));
-            let read = if absolute { &root } else { &at };
-            self.aliases.push((abs, reference, read.clone()));
+            let read = if absolute { root.clone() } else { self.written_in(&reference, &at) };
+            self.aliases.push((abs, reference, read));
         }
     }
 
@@ -1714,15 +1714,38 @@ impl<'a> Walk<'a> {
         if scope.vals.hides(&format!("{root}.")) || self.in_reach(root, scope) {
             return None;
         }
-        let module = |k: usize| format!("{}.{text}", self.prog.modules[k].name);
-        let own = scope.module.map_or_else(|| text.to_string(), module);
-        let imported = self.prog.imported(root, scope.module).map(module);
-        [Some(own), Some(text.to_string()), imported].into_iter().flatten()
+        self.file_keys(text, scope.module).into_iter()
             .find(|k| self.defined_groups.contains(k) || self.group_aliases.contains_key(k))
     }
 
+    /// **The keys the walk may hold `text` under, as `file` reads it at its top**, the nearest
+    /// first: the file's own, what a `use` of it imports bare, and a path of a module it `use`s.
+    /// The document's names are the keys as written, and are none of a module's (#1902).
+    fn file_keys(&self, text: &str, file: Option<usize>) -> Vec<String> {
+        let within = |k: usize| format!("{}.{text}", self.prog.modules[k].name);
+        let own = file.map_or_else(|| text.to_string(), within);
+        let imported = self.prog.imported(head(text), file).map(within);
+        let path = Some(text.to_string()).filter(|t| file.is_some() && self.by_path(t, file));
+        [Some(own), imported, path].into_iter().flatten().collect()
+    }
+
+    /// The scope a definition written in `scope` reads the name `r` in, once every name is known:
+    /// at a module's top, the module alone, whatever the document calls so (#1902) — but for a
+    /// path of a module it `use`s, which is a key as written.
+    fn written_in(&self, r: &Ref, scope: &Scope) -> Scope {
+        let module = !scope.closed && scope.module.is_some()
+            && !self.by_path(&ref_text(r), scope.module);
+        Scope { closed: scope.closed || module, ..scope.clone() }
+    }
+
+    /// Whether `text` is written by the path of a module `file` `use`s (`big.seal`, `std.front`).
+    fn by_path(&self, text: &str, file: Option<usize>) -> bool {
+        self.prog.use_stmts(file).iter()
+            .any(|u| text.strip_prefix(u.name.as_str()).is_some_and(|t| t.starts_with('.')))
+    }
+
     /// Whether `key` is a group the walk knows, or a name for one.
-    fn group_known(&self, key: &str) -> bool {
+    pub(super) fn group_known(&self, key: &str) -> bool {
         self.group_names.contains(key) || self.group_aliases.contains_key(key)
     }
 
@@ -1767,16 +1790,16 @@ impl<'a> Walk<'a> {
             return Some(format!("{prefix}{text}")).filter(|k| self.group_known(k))
                 .map(|k| (k, false));
         }
-        let scoped = scope.prefixes.iter().map(|p| format!("{p}{text}"));
-        let open = (!scope.closed).then(|| {
-            let imported = self.prog.imported(head(text), scope.module)
-                .map(|k| format!("{}.{text}", self.prog.modules[k].name));
-            std::iter::once(text.to_string()).chain(imported)
-        });
-        if let Some(k) = scoped.chain(open.into_iter().flatten()).find(|k| self.group_known(k)) {
+        let mut scoped = scope.prefixes.iter().map(|p| format!("{p}{text}"));
+        if let Some(k) = scoped.find(|k| self.group_known(k)) {
             return Some((k, false));
         }
-        self.file_group(text, scope).map(|k| (k, true))
+        if scope.closed {
+            return self.file_group(text, scope).map(|k| (k, true));
+        }
+        // a module's is read by its key, no name of the document's (#1902)
+        self.file_keys(text, scope.module).into_iter().find(|k| self.group_known(k))
+            .map(|k| (k, scope.module.is_some()))
     }
 
     /// A name for a group (`abs`), written as `written`, an alias of the group `group_named`
@@ -1986,6 +2009,8 @@ impl<'a> Walk<'a> {
             .iter()
             .map(|d| match &d.call {
                 Some(c) => c.reads.clone(),
+                // (a list's item, `places.0`, is a name and no text of a number, #1902)
+                None if d.group_ref => BTreeSet::from([d.text.clone()]),
                 // (a name alone where a condition is asked is read all the same, #1855)
                 None => expr::parse_named_in(d.text.trim(), self.units, &|_| true)
                     .map(|p| p.body.deps()).unwrap_or_default(),
@@ -2019,7 +2044,7 @@ impl<'a> Walk<'a> {
                 let d = &pending[i];
                 // the cause is already reported, at the definition it reads — but not what its own
                 // text gets wrong beside it (`if(hit and k, 1, 2)` of a number `k`, #1855)
-                if reads[i].iter().any(|n| vals.failed(n)) && (d.call.is_some()
+                if reads[i].iter().any(|n| vals.failed(n)) && (d.call.is_some() || d.group_ref
                     || parsed(d.text.trim(), &*vals, self.units).map_or_else(|e| is_unworked(&e),
                                                                             |_| true)) {
                     self.unworked(vals, prefix, d.name.clone());
@@ -2050,7 +2075,9 @@ impl<'a> Walk<'a> {
                 }
                 // a declared type is what the value is, as a formal's is: `param w: Length := 60`
                 // is a length however the 60 was written, and `param w: Length := 60deg` is wrong
-                let worked = value_aff(&d.text, vals, self.units).and_then(|a| match d.ty {
+                let named = vals.get(&d.text).filter(|_| d.group_ref).cloned();
+                let worked = named.map_or_else(|| value_aff(&d.text, vals, self.units), Ok);
+                let worked = worked.and_then(|a| match d.ty {
                     Some(ty) => typed(a, ty, &d.name),
                     None => Ok(a),
                 });
@@ -2080,7 +2107,8 @@ impl<'a> Walk<'a> {
                             // one written as a name alone may be a name for what is drawn, which
                             // only every name known can tell (`names_as_values`)
                             if let Some(r) = reference(&text, span) {
-                                self.checks.named.push((name.clone(), r, scope.clone(), said));
+                                let at = self.written_in(&r, scope);
+                                self.checks.named.push((name.clone(), r, at, said));
                             } else {
                                 self.diagnostic(said);
                             }

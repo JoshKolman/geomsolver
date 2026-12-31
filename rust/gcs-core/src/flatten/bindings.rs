@@ -725,7 +725,7 @@ impl<'a> Walk<'a> {
                     }
                 }
                 let full = format!("{module}.{n}");
-                if from.is_none() && self.group_names.contains(&full) {
+                if from.is_none() && self.group_known(&full) {
                     let root = Scope { prefixes: vec![String::new()], ..Scope::default() };
                     self.aliases.push((n.clone(), Ref::new(full), root));
                 }

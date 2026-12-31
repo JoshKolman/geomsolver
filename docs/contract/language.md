@@ -38,7 +38,13 @@ file's own `use`, or bare where it lists the name: `use std.place (horizontal, v
 values and groups under their bare names at a root (a group as an alias of the module's). Per
 file, not transitive, no prelude. `program/words.rs` checks every import as written: undefined
 E101, twice / two modules / over the file's own top-level name / over a built-in word E071; a
-module names its own bare.
+module names its own bare. **What a module's top level reads is found in the module** (#1902): its
+own names, what it imports bare, and the paths of the modules it `use`s, each by the key the walk
+holds it under (`Walk::file_keys`), never a name of the document, whichever file is the document.
+So `use big (seal)` and `mine := seal` name `big`'s group from any file importing the module, bare
+or by path, to run over or hand on, and a name the module lacks is refused there though the
+document has one (`Walk::written_in`). `tests/imported_groups.rs` is the gate, reading each module
+alone and from files calling something of their own by the names it reads.
 `Program::resolve_component(name, from)` resolves from the calling file (`Scope::module`);
 `component_id` is program-wide identity (keys `CurveDef`s). `Walk::used_params` qualifies module
 numbers (`module_params` keeps the module's own); groups register under their path.
@@ -1022,13 +1028,15 @@ written in place, so one inside another's nests), held in its text (`Chained::In
 (#594, [0.184]): `small := sizes`, a definition whose text names a group (`Walk::group_named`:
 the body's, a group formal, one under the scope's prefixes, a bare import, or the file's), is
 an alias of it found before the body's numbers are worked out (`definitions`, a name for a name
-in any order), its members named under it as a member naming a group's are, and recorded in
+in any order), its members named under it as a member naming a group's are — a list's items among
+them, each read as the name it is (`own.0`, no text of a number, #1902) — and recorded in
 `Walk::group_aliases`; a group written in braces where a `group` formal takes it is defined under
 `keys::literal` (`Walk::group_literal`: its numbers over the caller's, a member naming geometry
 an alias read in the caller's scope) and bound as one named, its numbers read by the formal's
 name so an interface says what it lacks by that name; braces at any other formal are E103. A
 closed body hands on a group of its file whole as it reads its numbers (`Walk::file_group`, by
-the key the file holds it under: its own, `{module}.g`, a used module's path, or a bare import),
+the key the file holds it under, `file_keys`: its own, `{module}.g`, a bare import, or a used
+module's path),
 unless a formal or a name of the body hides it; one carrying geometry, itself or through a group
 it names (`carries_geometry`), is E103 at the argument, and an instance is no group of the file
 (`Walk::defined_groups`). `value_read` says a group read as a number is one. A member may name a
