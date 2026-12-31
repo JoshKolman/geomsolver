@@ -538,6 +538,7 @@ fn reads_from(sk: &Sketch, si: usize, unit: f64, skip: &dyn Fn(usize) -> bool, t
                     entity_reads(sk, *axis, &mut v, poses);
                 }
             }
+            SolidDef::Empty => v.push(17.0),
             SolidDef::Body { stock, on, through, bound } => {
                 // a stratum's terms are the body's but those taken out (`taken`, #994): the same
                 // key as the body's where it was drawn without them, as an earlier pass drew it

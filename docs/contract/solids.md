@@ -125,10 +125,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   makes it the body over its own sweep (`program/solids.rs`'s body pass) — the name keeps its
   index, and the sweep moves to a stock of the same name (`SourceMap::also_made`), which
   `operand_paths` gives no step, so `plate.near` stays its name.
-  **An empty body** (§6.9 [0.99], #313): `solid()` is built its own stock (`build::body`), and the
+  **An empty body** (§6.9 [0.99], #313): `solid()` is built nothing (`build::body`, `SolidDef::Empty`), and the
   body pass, having resolved every statement first, gives it the first `union` naming it in that
-  place before any is joined; with none it is E080 at its declaration, and no statement joins it
-  (nor does `made_of_itself` call it E041).  A solid swept in a `ring` is one solid a copy
+  place before any is joined; with none it is E080 at its declaration, and no statement joins it.  A solid swept in a `ring` is one solid a copy
   (`peg[3]`), so a pattern is `repeat n as i { peg[i] union pegs }`.  `tests/solid_lang.rs`.
   **Nothing three-dimensional is solved for past the sketch** (axes and planes are, with the
   sketch).  `EntKind::Face` and `EntKind::Solid` own no `Param`, and every extent is an `Extent`:
@@ -570,6 +569,27 @@ placement carries inside the blank; CLI test readers zero the offset.
   ([kernel.md](../../rust/cad-kernel/contract/kernel.md)), before any body among its nodes is asked of
   its own recipe (`exact::nodes`).  `tests/through_rounds.rs` is the gate, each case against the same
   drawing with a drill that states its ends.
+- **Which member of a set is written first decides nothing** (#1911, `defined::stock_ended`).
+  `{ q | q in slot; q in plate }`, `slot` a prism through everything, is `{ q | q in plate; q in slot }`:
+  a body's stock is the first solid its points are in, a stock is no use of a tool (`solid::uses`), and
+  a stock with no end of its own — a prism or a roll through everything, a set its terms do not close, a
+  copy of one — changes places with the first solid the body is kept within that has an end.  Asked
+  once every solid is built and before any statement joins it, so what is put on the body is put on the
+  same one in either order; and again once they have, for a body kept in common by a statement
+  (`body := solid(slot)`, `plate common body`), where nothing is in union with the stock but what reads
+  the body's faces.  **What nothing ends is refused** (`defined::unended`, E080 at its declaration): a
+  tool applied to no body, or only to bodies of such tools, so two prisms through everything kept in
+  common are both refused, whichever is first.  A union with one is refused in every order, whatever
+  the union is kept within.  `tests/through_first.rs` is the gate.
+- **A refused solid is nothing, and names no solid** (#1911, `SolidDef::Empty`).  One the elaborator
+  refuses once it is declared — a tool nothing ends, an empty body nothing joins, a solid made of
+  itself (E041) — keeps its place and its name, and its definition is `Empty`: no operand, no entity,
+  no object of the drawing.  So no walk over `SolidE::operands` runs round, with no guard of its own,
+  where such a solid once was a body whose stock was itself and any walk unguarded ran out of
+  stack.  A reader of it is refused by its name (`model::EMPTY`), and as its cause was said where it is
+  declared, neither the diagnosis nor `solid_diagnostics` says it again, only what follows from it
+  (N080).  Gates: `through_first::a_prism_nothing_ends_is_refused_by_name_and_read_by_nothing`,
+  `through_first::whatever_a_refusal_empties_is_read_by_nothing`.
 - **What is made off a body's faces ends no tool where those faces are read** (#1904,
   `faces::standing_on`).  A tool with no end of its own that cuts a body and that body grown, or
   shrunk, or a lid drawn off its faces, or is kept with both, is ended by the material of both, and the

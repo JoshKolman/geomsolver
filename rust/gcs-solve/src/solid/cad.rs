@@ -783,6 +783,7 @@ impl<'a> Walk<'a> {
             // about another origin than the world's
             SolidDef::Given(g,at) => Node::Given(g.node(sk.stood(at)
                 .ok_or_else(|| format!("`{}`: the frame it stands in is not there",solid.name))?,w.about)),
+            SolidDef::Empty => return Err(format!("`{}`: {}",solid.name,crate::model::EMPTY)),
             SolidDef::Family {..} => Node::Family(super::family::family(&super::family::walls(sk,i)
                 .map_err(|e| format!("`{}`: {e}",solid.name))?,w)),
         };

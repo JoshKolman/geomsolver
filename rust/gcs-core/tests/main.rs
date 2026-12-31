@@ -395,6 +395,7 @@ mod solid_regressions;
 mod solid_sweep;
 mod solid_sweeps_examples;
 mod solids_as_sets;
+mod through_first;
 mod through_grown;
 mod through_inexact;
 mod through_rounds;

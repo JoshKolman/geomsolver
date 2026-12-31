@@ -796,7 +796,7 @@ fn build(
             }
             SolidDef::Body { .. } | SolidDef::Placed { .. } | SolidDef::Mirrored { .. }
                 | SolidDef::Swept { .. } | SolidDef::Region { .. }
-                | SolidDef::Family { .. } | SolidDef::Given(..) => unreachable!(),
+                | SolidDef::Family { .. } | SolidDef::Given(..) | SolidDef::Empty => unreachable!(),
         };
         let Some(p) = built else { return Term::Empty };
         prims.push(p);
