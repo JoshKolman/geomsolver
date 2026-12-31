@@ -584,7 +584,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   nothing.  Exact by construction, and gated by nothing.  **A region its terms close is built as
   it was**, by its meridian or its own common, and only then kept in common.  **One kept with no
   body is refused** for having no end (E080): nothing else ends it.  A set of any other shape (a
-  drawn face's, a cone grown) is still refused where nothing of its own closes it.  Through 0.399
+  drawn face's, a cone grown) is still refused where nothing of its own closes it.  Through 0.400
   all but the half-spaces were refused, though the body bounded them.  `tests/region_solids.rs` is
   the gate (`a_body_kept_with_a_set_of_no_end_is_ended_by_its_own_material` and the three after
   it), each volume by hand, and the kernel's `tests/endless_sets.rs`.

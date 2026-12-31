@@ -322,7 +322,7 @@ fn kept(body: &str, terms: &str, want: f64, inside: [f64; 3], outside: [f64; 3])
 
 /// **A body less a cylinder, a ball or a cone, or in common with one, is ended by its own
 /// material** (#1870, `defined::kept_endless`): a set with no end of its own kept with a ring or
-/// a block, each against its volume by hand.  Refused through 0.399: "has no end".
+/// a block, each against its volume by hand.  Refused through 0.400: "has no end".
 #[test]
 fn a_body_kept_with_a_set_of_no_end_is_ended_by_its_own_material() {
     let ring = PI * (1600.0 - 100.0) * 20.0;
