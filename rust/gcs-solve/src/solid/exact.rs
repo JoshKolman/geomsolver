@@ -107,20 +107,22 @@ pub(crate) fn build_stratum(sk: &Sketch, si: usize, offer: bool)
     crate::progress::made(crate::progress::Made::Built, || sk.solids[si].name.clone());
     let mm = cad::millimetres(sk);
     let origin = frame_origin(sk, si, REPORT_UNIT);
-    let recipe = cad::recipe_about(sk, si, origin.map(|x| x * mm))?;
+    let about = cad::RecipeOf { about: Some(origin.map(|x| x * mm)), ..Default::default() };
     let mut stratum = None;
-    let mut build = || {
-        let (mut built, leading, offered) = nodes(sk, si, &recipe, origin, None, offer)?;
-        stratum = offered;
-        let brep = built.remove(&recipe.root).ok_or("recipe: no root")?;
-        Ok(named(brep, mm, origin, leading))
-    };
-    // (one read back offers no stratum: the body's own build, where it too is not read back, makes
-    // the terms again)
-    let ex = match &sk.caches.incremental {
-        Some(cache) => cache.body(sk, si, &recipe, mm, origin, build)?,
-        None => build()?,
-    };
+    let ex = cad::built(sk, si, about, |recipe| {
+        let mut build = || {
+            let (mut built, leading, offered) = nodes(sk, si, recipe, origin, None, offer)?;
+            stratum = offered;
+            let brep = built.remove(&recipe.root).ok_or("recipe: no root")?;
+            Ok(named(brep, mm, origin, leading))
+        };
+        // (one read back offers no stratum: the body's own build, where it too is not read back, makes
+        // the terms again)
+        match &sk.caches.incremental {
+            Some(cache) => cache.body(sk, si, recipe, mm, origin, build),
+            None => build(),
+        }
+    })??;
     Ok((ex, stratum))
 }
 

@@ -586,6 +586,20 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`Held::stratum_read`: the bodies being read, shared with every copy of the drawing a stratum is read
   in), and never runs out of stack: one cut by a placed copy of itself grown, which no order of its
   statements makes.  `tests/through_grown.rs` is the gate, against the same drill with ends.
+- **A body with no exact build keeps none beside it from being built** (#1912, `document::Apart`).  A
+  tool with no end of its own that only cuts bodies, or is kept in common with them, shows no end: past
+  the material of each, it leaves the same of it wherever it ends.  So where a solid is not had with each
+  such tool ended by every body it is applied to — the material of one refused by its recipe
+  (`cad::recipe_walk`), by the kernel (`cad::built`), or as no sound solid (`solid::validate_at`) — it is
+  read again with them ended by the bodies it is itself made of: its operands and the bodies its terms
+  read the faces of, all the way down.  **No bound on the other's extent is asked for**, so none has to
+  be proved: a field's support is a box to size by, not a proof (`region::general`).  The body with no
+  exact build is refused still, in its own name.  **An end that shows is every body's**: the tool asked
+  for itself, or standing as material, or its faces read, is ended by all it is applied to and refused
+  with any of them, never made short.  Where every body is built nothing is read again, and the solid is
+  the one it was.  A cycle is refused however its tools are ended.  A roll through everything is found
+  by every body's field all the same (`roll::interval`), so a body with no field refuses it.
+  `tests/through_inexact.rs` is the gate.
 - **A body kept within half-spaces is the body in common with them** (#953, [0.221],
   `solid::defined::trimmed`, called from `program/solids.rs` once every solid is built).  A
   region whose terms keep it within one solid named whole or more (`p in hull`), outside any

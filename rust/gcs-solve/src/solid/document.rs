@@ -148,13 +148,13 @@ pub(crate) fn material_of(sk: &Sketch, bodies: &[u32]) -> Result<Vec<u32>, Strin
     Ok(out)
 }
 
-/// **The material set `set` is built over** (#953, #1870, `defined::kept_endless`): that of every body
-/// it is kept with, but what a body's own late unions add (`faces::stratum`: the fill of a round of
+/// **The material a set kept with `bodies` is built over** (#953, #1870, `defined::kept_endless`): that
+/// of each of them, but what a body's own late unions add (`faces::stratum`: the fill of a round of
 /// its faces), which goes on after the set has bounded it and is made of the body so
 /// bounded — read here, a rolled fill would be built before the body it is rolled on (#1869).
-fn kept_material(sk: &Sketch, set: usize) -> Result<Vec<u32>, String> {
+fn kept_material(sk: &Sketch, bodies: &[u32]) -> Result<Vec<u32>, String> {
     let mut out: Vec<u32> = Vec::new();
-    for b in applied_to(sk, set) {
+    for &b in bodies {
         let SolidDef::Body { stock, on, .. } = &sk.solids[b as usize].def else { continue };
         let [on, ..] = super::faces::stratum(sk, b as usize, on.iter().copied(), []);
         for o in std::iter::once(*stock).chain(on) {
@@ -216,15 +216,85 @@ pub fn region_unknowns(sk: &Sketch, si: usize) -> Vec<String> {
 /// tool's the material of the bodies it is applied to (`material_of`).
 pub fn evaluation_operands(sk: &Sketch, i: usize) -> Result<Vec<u32>, String> {
     let s = sk.solids.get(i).ok_or_else(|| format!("no solid at index {i}"))?;
-    match s.def {
-        SolidDef::Through { .. } => material_of(sk, &applied_to(sk, i)),
-        // a set with no end kept with a body is built over its material (#953, #1870)
-        SolidDef::Region { .. } if super::defined::kept_endless(sk, i) => kept_material(sk, i),
-        // a roll through everything reads its tool and that material (#271)
-        SolidDef::Swept { source, roll: Roll::Through, .. } => {
-            Ok(std::iter::once(source).chain(material_of(sk, &applied_to(sk, i))?).collect())
+    if ends_nowhere(sk, i) { ended_by(sk, i, &applied_to(sk, i)) } else { Ok(s.operands()) }
+}
+
+/// Whether solid `i` has no end of its own, and is ended by the bodies it is applied to: a prism
+/// through everything (#737), a set kept with a body (#953, #1870), a roll through everything (#271).
+pub(super) fn ends_nowhere(sk: &Sketch, i: usize) -> bool {
+    match sk.solids[i].def {
+        SolidDef::Through { .. } | SolidDef::Swept { roll: Roll::Through, .. } => true,
+        SolidDef::Region { .. } => super::defined::kept_endless(sk, i),
+        _ => false,
+    }
+}
+
+/// What tool `i`, which `ends_nowhere`, is evaluated over where the material of `bodies` ends it: a
+/// roll's own tool among it.
+pub(super) fn ended_by(sk: &Sketch, i: usize, bodies: &[u32]) -> Result<Vec<u32>, String> {
+    match sk.solids[i].def {
+        SolidDef::Region { .. } => kept_material(sk, bodies),
+        SolidDef::Swept { source, .. } => Ok(std::iter::once(source).chain(material_of(sk, bodies)?).collect()),
+        _ => material_of(sk, bodies),
+    }
+}
+
+/// **What a solid is made of, and its tools of no end ended by that alone** (#1912): `root`, its
+/// operands and the bodies its terms read the faces of, all the way down, and nothing that only ends a
+/// tool.
+///
+/// **No end shows of a tool that only cuts bodies, or is kept in common with them**: past the material
+/// of each, it leaves the same of it wherever it ends.  So a body beside, which `root` is not made of,
+/// need not be built, nor be sound, to say where.  What is read so is `root` where it is not had with
+/// each tool ended by every body it is applied to (`cad::recipe_walk`, `solid::validate_at`), and never
+/// where it is.
+pub(super) struct Apart { root: usize, pub among: std::collections::BTreeSet<usize> }
+
+impl Apart {
+    pub fn of(sk: &Sketch, root: usize) -> Apart {
+        let mut among = std::collections::BTreeSet::new();
+        let mut pending = vec![root];
+        while let Some(i) = pending.pop() {
+            let Some(s) = sk.solids.get(i).filter(|_| among.insert(i)) else { continue };
+            pending.extend(s.operands().into_iter().map(|o| o as usize));
+            pending.extend(super::faces::bodies_read(sk, i));
         }
-        _ => Ok(s.operands()),
+        Apart { root, among }
+    }
+
+    /// The bodies that end solid `i` here, of those it is applied to: `None` where that is all of them,
+    /// where it has an end of its own, and where one it is given shows (`shown`).
+    pub fn ended(&self, sk: &Sketch, i: usize) -> Option<Vec<u32>> {
+        if !ends_nowhere(sk, i) { return None }
+        let all = applied_to(sk, i);
+        let own: Vec<u32> = all.iter().copied().filter(|&b| self.among.contains(&(b as usize))).collect();
+        // (a sweep's roll is its own reading, `roll::interval`, by every body: the material says nothing
+        // of it here)
+        let ends = !matches!(sk.solids[i].def, SolidDef::Swept { .. });
+        (!own.is_empty() && own.len() < all.len() && !(ends && self.shown(sk, i))).then_some(own)
+    }
+
+    /// Whether solid `i`, or a copy of it a placement or a mirror stands, is the root, or is read by
+    /// what the root is made of as anything but what cuts a body or is kept in common with one.
+    fn shown(&self, sk: &Sketch, i: usize) -> bool {
+        let mut copies = vec![i];
+        let mut k = 0;
+        while let Some(&at) = copies.get(k) {
+            k += 1;
+            if at == self.root { return true }
+            for &r in &self.among {
+                let s = &sk.solids[r];
+                let reads = |o: &u32| *o as usize == at;
+                if super::faces::bodies_read(sk, r).contains(&at) { return true }
+                match &s.def {
+                    SolidDef::Body { stock, on, .. } => if reads(stock) || on.iter().any(reads) { return true },
+                    SolidDef::Placed { source, .. } | SolidDef::Mirrored { source, .. } =>
+                        if reads(source) && !copies.contains(&r) { copies.push(r); },
+                    _ => if s.operands().iter().any(reads) { return true },
+                }
+            }
+        }
+        false
     }
 }
 
