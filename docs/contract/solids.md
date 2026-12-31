@@ -672,6 +672,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   it go.  An evaluation held before the judging stays.  It is gated by counts (`solid::brep_meshes`,
   `Caches::facets_held`): `what_is_held_is_the_pairs_in_hand_and_not_every_solid`,
   `a_solid_many_claims_name_is_meshed_once`, `what_waits_for_a_later_claim_is_bounded`.
+  **A facet's corners and path are held once** (#1907): a piece of the boundary that is a whole facet
+  shares its corners (`solid::Facet::pts`, `csg::Piece::pts`), a copy carried into another solid's
+  frame its carried facet's (`evaluated::moved_with`), and a face's pieces one path
+  (`csg::pieces_of`): `a_facets_corners_and_its_faces_path_are_held_once`.
   **A clearance the faceting leaves undecided is read again finer near the closest approach**
   (#904 A17, `clear/finer.rs`): the B-rep faces with a facet within the gap and twice the
   uncertainty of the other solid are the only ones the closest approach can be on, so they alone

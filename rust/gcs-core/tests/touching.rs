@@ -26,7 +26,7 @@ fn made(outlines: Vec<Vec<V>>, to: &dyn Fn(V) -> V) -> Csg {
         let e = |i: usize| -> V { std::array::from_fn(|k| pts[i][k] - pts[0][k]) };
         let n = cross(e(1), e(2));
         let l = n.iter().map(|x| x * x).sum::<f64>().sqrt();
-        Facet { pts, n: n.map(|x| x / l), face: 0, smooth: false }
+        Facet { pts: pts.into(), n: n.map(|x| x / l), face: 0, smooth: false }
     }).collect();
     let bbox = Box3::of(facets.iter().flat_map(|f| f.pts.iter().copied()));
     let prim = Prim { facets, bbox, faces: vec!["side".into()], of: "s".into(), exact: false };

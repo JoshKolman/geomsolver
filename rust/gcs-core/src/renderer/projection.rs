@@ -172,7 +172,7 @@ fn section_edges(renderer: &Renderer<'_>, page: PageFrame, cut: Basis) -> Vec<cr
         if one == two {
             continue;
         }
-        section_edges.push(crate::csg::Edge { a, b, na: n, nb: across, smooth: false, path: p.path.clone() });
+        section_edges.push(crate::csg::Edge { a, b, na: n, nb: across, smooth: false, path: p.path.to_string() });
     }
     section_edges
 }

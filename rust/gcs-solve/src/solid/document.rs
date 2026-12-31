@@ -589,7 +589,7 @@ fn build(
                                 std::array::from_fn(|k| world[k]-origin[k])
                             }).collect();
                             if turned { pts.reverse(); }
-                            Facet {pts,n:pose.vector(f.n),face:f.face,smooth:f.smooth}
+                            Facet {pts:pts.into(),n:pose.vector(f.n),face:f.face,smooth:f.smooth}
                         }).collect();
                         let path = paths.get(&p.of).map(String::as_str).unwrap_or(&p.of);
                         let mut copy = finish(facets,p.faces.clone(),&placed_name(&name,path));

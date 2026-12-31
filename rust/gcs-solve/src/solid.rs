@@ -204,7 +204,8 @@ pub fn mesh_unit(sk: &Sketch, i: usize) -> f64 {
 /// document reaches it by.
 #[derive(Clone, Debug)]
 pub struct Facet {
-    pub pts: Vec<[f64; 3]>,
+    /// Its corners: shared with the piece of the boundary it is, where it is one (`csg::Piece`).
+    pub pts: std::sync::Arc<[[f64; 3]]>,
     pub n: [f64; 3],
     /// Which of the primitive's faces this is a piece of — `near`, `far`, or the edge it was
     /// swept from.  A path, never an index: a boolean never renames, so this is what
@@ -221,7 +222,7 @@ impl Facet {
     pub fn centroid(&self) -> [f64; 3] {
         let k = 1.0 / self.pts.len() as f64;
         let mut c = [0.0; 3];
-        for p in &self.pts {
+        for p in self.pts.iter() {
             for i in 0..3 {
                 c[i] += p[i] * k;
             }
@@ -231,7 +232,7 @@ impl Facet {
 
     pub fn bbox(&self) -> Box3 {
         let mut b = Box3::empty();
-        for p in &self.pts {
+        for p in self.pts.iter() {
             b.add(*p);
         }
         b
