@@ -1105,9 +1105,10 @@ fn write_relation(out: &mut String, r: &Relation) {
     // a limit along a parameter is written in the block that makes it one (#74): bare, it is a
     // bound, which chooses a root and moves nothing
     if let Some(s) = &r.over {
-        out.push_str(&format!("over {} in ({}, {}) {{ ", super::ref_text(&s.formal), dim(&s.from),
-                              dim(&s.to)));
-        write_relation(out, &Relation { over: None, ..r.clone() });
+        let claim = if r.claim { "claim " } else { "" };
+        out.push_str(&format!("{claim}over {} in ({}, {}) {{ ", super::ref_text(&s.formal),
+                              dim(&s.from), dim(&s.to)));
+        write_relation(out, &Relation { over: None, claim: false, ..r.clone() });
         out.push_str(" }");
         return;
     }

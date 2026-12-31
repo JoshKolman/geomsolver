@@ -595,6 +595,14 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
         args[i] = CArg::Num(0.0);
         bound = Some((crate::constraints::Bound { cmp: crate::syntax::Cmp::Ge, hi: None }, None));
     }
+    // a claim's block draws what it asks of by equations, and a bound states none; one of a curve's
+    // points is said in its own words (`ranging::range`)
+    if witness.is_some() && r.bound.is_some() && !super::ranging::reads(cx, &args) {
+        let message = "a `claim { … }` block draws what it asks of by its equations, and a bound \
+                       states none: claim it by itself, `claim a distance(<= 40mm) b`".to_string();
+        cx.diags.push(Diag::on(Code::E040, st, message));
+        return None;
+    }
     let mut c = Constraint::new(ckind, args);
     c.claim = r.claim;
     c.witness = witness;
@@ -1605,7 +1613,7 @@ fn inferred(
         }
         return None;
     }
-    match bound_of(sk, &cx.res, r, ckind, args, super::ranging::reads(cx, args)) {
+    match bound_of(sk, &cx.res, r, ckind, args) {
         Ok(b) => Some(b),
         Err((code, span, message)) => {
             cx.diags.push(Diag::within(code, span.unwrap_or(st.span), st.id, message));
@@ -1957,16 +1965,15 @@ fn side_of_plane(r: &Relation, w: &crate::syntax::Written) -> Relation {
 }
 
 /// The bound a relation's number is, where it is one (§9.6), and where it is written, checked: a
-/// kind whose reading a solve can be steered along (`CKind::boundable`), not a claim but of a
-/// curve's points (`ranging`, #1669), its interval's high end a number.  The low end is the
-/// constraint's own number, read as any dimension is.
+/// kind whose number the drawing can be read for (`CKind::boundable`), stated or claimed alike, its
+/// interval's high end a number.  The low end is the constraint's own number, read as any dimension
+/// is.
 fn bound_of(
     sk: &Sketch,
     res: &Resolver,
     r: &ResolvedRelation<'_>,
     ckind: CKind,
     args: &[CArg],
-    ranging: bool,
 ) -> Result<Option<(crate::constraints::Bound, Option<Span>)>, (Code, Option<Span>, String)> {
     let Some((cmp, hi)) = &r.bound else { return Ok(None) };
     let cmp = *cmp;
@@ -1978,28 +1985,23 @@ fn bound_of(
         // an angle written in a view is signed: bounded, it would be a half-plane, not a cone's
         // wedge, which a set's body says (read in space, §6.21)
         CKind::Angle => {
-            return Err((Code::E040, at, "an angle in a view is signed, and bounded would be a half-plane: a \
-                             region within an angle of a line is a cone's, `std.sets.Cone`, whose \
-                             angle is read in space, unsigned"
-                .to_string()))
+            let mut m = "an angle in a view is signed, and bounded would be a half-plane: a \
+                         region within an angle of a line is a cone's, `std.sets.Cone`, whose \
+                         angle is read in space, unsigned".to_string();
+            if r.claim {
+                m += "; the angle two lines came to is claimed as measured, `claim angle(l1, l2) \
+                      <= 20deg`";
+            }
+            return Err((Code::E040, at, m))
         }
         k if !k.boundable() => {
             return Err((Code::E040, at, format!(
-                "a bound is read off a distance or an ordinate, and `{}` states a number it holds",
+                "a bound is read off a distance, a length, a radius or an ordinate, and `{}` states \
+                 a number it holds",
                 crate::syntax::snake(k.name())
             )))
         }
         _ => {}
-    }
-    // — a point bound whose curve was refused is said there
-    let bound = r.written.is_some_and(|w| {
-        w.ops.iter().any(|o| crate::syntax::bound_name(&o.root.text).is_some())
-    });
-    if r.claim && !ranging && !bound {
-        let m = "a bound chooses which solution is meant, and a claim asks about the one there \
-                 is: write one or the other — a claim over what the solve gives compares its \
-                 measurement, `claim distance(a, b) <= 96in` (#940)";
-        return Err((Code::E040, at, m.to_string()));
     }
     let hi = match hi {
         None => None,

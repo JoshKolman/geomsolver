@@ -899,10 +899,8 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
         // a document is untrusted input: a claim on a kind that owns an unknown would mint a
         // degree of freedom no equation mentions, so the flag is dropped rather than honoured
         nc.claim = c.get("claim").map(|v| v.as_bool()).unwrap_or(false) && kind.claimable();
-        // and a bound on a kind no reading steers along is dropped, as such a claim is
-        // — but of a curve's points, which is asked as it is stated (#1669)
-        let along = c.get("ranged").is_some();
-        if let Some(b) = c.get("bound").filter(|_| kind.boundable() && (!nc.claim || along)) {
+        // and a bound on a kind that takes none is dropped, as such a claim is
+        if let Some(b) = c.get("bound").filter(|_| kind.boundable()) {
             if let Some(cmp) = b.get("cmp").and_then(|v| crate::syntax::Cmp::of(v.as_str())) {
                 let hi = b.get("hi").map(|v| v.as_f64());
                 nc.bound = Some(crate::constraints::Bound { cmp, hi });

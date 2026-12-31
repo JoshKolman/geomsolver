@@ -602,6 +602,14 @@ pub struct ClaimOver {
     pub span: Span,
 }
 
+impl ClaimOver {
+    /// The stretch each bound of the body is a limit all along.
+    pub fn stretch(&self) -> Stretch {
+        Stretch { formal: self.formal.clone(), from: self.from.clone(), to: self.to.clone(),
+                  span: self.span }
+    }
+}
+
 /// **The stretch a bound is a limit all along** (§9.6, #74): `over t { m distance(>= 3mm) g }`,
 /// over a declared parameter's own interval or the part of it written.
 #[derive(Clone, Debug)]
