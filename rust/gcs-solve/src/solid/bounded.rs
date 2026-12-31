@@ -65,9 +65,9 @@ enum Shape {
     /// The hull of `corners` ([0.212]): a join of sets, read as the hull of finitely many points.
     Hull { corners: Vec<V> },
     /// The half-space `n · (x − o) ≤ 0` (`n` unit) kept in common with a body (#953,
-    /// `defined::kept_half`): the block standing on its plane over the box of the solids
-    /// `sources`, the body's material, built before it (`Node::Half`).
-    Kept { o: V, n: V, sources: Vec<u32> },
+    /// `defined::kept_half`): the block standing on its plane over the box of the body's material,
+    /// which whoever writes the node gives it (`Node::Half`).
+    Kept { o: V, n: V },
     /// The solid torus about the line through `c` along `d` (unit): the tube of radius `r` about
     /// the circle of radius `big` about that line.
     Torus { c: V, d: V, big: f64, r: f64 },
@@ -80,15 +80,17 @@ enum Shape {
 
 impl Bounded {
     /// The recipe's node, written by `w`: `region`, its `pieces` each a `revolve` or a `prism` with
-    /// `keep` beside it.
-    pub fn node(&self, sk: &Sketch, w: &Writer) -> Result<Node, String> {
-        region_node(sk, &self.pieces, w)
+    /// `keep` beside it.  `material` is the solids written before it that a half-space kept with a
+    /// body is bounded by: the walk's own, since a term of the body lowered to nothing (a convex
+    /// edge's fill) is written nowhere (#1869).  Nothing else reads it.
+    pub fn node(&self, sk: &Sketch, w: &Writer, material: &[u32]) -> Result<Node, String> {
+        region_node(sk, &self.pieces, w, material)
     }
 }
 
 /// The recipe's `region` node of `pieces`, written by `w`: each a `revolve`, a `prism`, a `hull`
 /// or a `region` of its own, with `keep` beside it.
-fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer) -> Result<Node, String> {
+fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer, material: &[u32]) -> Result<Node, String> {
     {
         let scale_by = w.scale;
         let mm = |p: V| p.map(|x| x * scale_by);
@@ -121,9 +123,9 @@ fn region_node(sk: &Sketch, pieces: &[Piece], w: &Writer) -> Result<Node, String
                     Node::Revolve { profile: profile(section)?, origin: w.line_origin(mm(a), d), axis: d, angle: TAU }
                 }
                 Shape::Half { o, n, reach } => half_space(w, o, scale(n, -1.0), reach, &piece.name)?,
-                Shape::Kept { o, n, ref sources } => Node::Half { origin: w.plane_origin(mm(o), n), keep: scale(n, -1.0),
-                    sources: sources.iter().map(|&s| s as i64).collect(), face: piece.name.clone() },
-                Shape::Region(ref inner) => region_node(sk, inner, w)?,
+                Shape::Kept { o, n } => Node::Half { origin: w.plane_origin(mm(o), n), keep: scale(n, -1.0),
+                    sources: material.iter().map(|&s| s as i64).collect(), face: piece.name.clone() },
+                Shape::Region(ref inner) => region_node(sk, inner, w, material)?,
                 // its sides named by the face's edges, as a prism's are; one with no name, by the set
                 Shape::Prism { face, from, to } => {
                     let mut profile = super::cad::profile(sk, face as usize, w)?;
@@ -181,7 +183,6 @@ fn kept(sk: &Sketch, solid: usize) -> Result<Bounded, String> {
         return Err("no region".into());
     };
     let name = &sk.solids[solid].name;
-    let sources = super::document::material_of(sk, &super::applied_to(sk, solid))?;
     let mut pieces = Vec::new();
     for t in terms {
         let lo = t.lo.value(sk).map_err(|e| format!("`{name}`: {e}"))?;
@@ -205,8 +206,7 @@ fn kept(sk: &Sketch, solid: usize) -> Result<Bounded, String> {
         };
         for (n, e) in sides {
             let o = scale(n, e);
-            pieces.push(Piece { keep: true, shape: Shape::Kept { o, n, sources: sources.clone() },
-                                name: t.name.clone() });
+            pieces.push(Piece { keep: true, shape: Shape::Kept { o, n }, name: t.name.clone() });
         }
     }
     if pieces.is_empty() {
@@ -491,5 +491,5 @@ fn gather(sk: &Sketch, name: &str, terms: &[crate::model::RegionTerm], middle: V
 /// the region's own field agrees with it — every probe a little inside its boundary material by
 /// the field, every one a little outside not (`agreement`, sampled by area).
 fn gate(sk: &Sketch, solid: usize, b: &Bounded) -> Result<(), String> {
-    super::agreement::gate_node(sk, solid, &b.node(sk, &Writer::world(1.0))?)
+    super::agreement::gate_node(sk, solid, &b.node(sk, &Writer::world(1.0), &[])?)
 }

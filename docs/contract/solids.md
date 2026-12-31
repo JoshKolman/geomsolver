@@ -558,7 +558,16 @@ placement carries inside the blank; CLI test readers zero the offset.
   none), depends on the material of the bodies it is kept with (`document::evaluation_operands`),
   and is built as the kernel's `half` node (`bounded::kept`, `Node::Half`): the block standing on
   its plane over the box of that material — wide and deep enough to hold all of it, so nothing
-  but the plane reaches it, exact by construction and so gated by nothing.  Its height may read
+  but the plane reaches it, exact by construction and so gated by nothing.  **That material is what
+  the recipe's walk wrote before the node** (#1869, `Bounded::node`), as a prism through
+  everything's is, never a list of the construction's own: a convex edge's fill is lowered to
+  nothing and is no node, the rounds built as one are the first one's, and the late unions of the
+  trimmed body itself go on after the half-space (`document::kept_material`).  Before that a
+  rounded or chamfered body kept within a half-space was refused, "a half-space's
+  material not built before it".  What the node still refuses is said by its solid
+  (`exact::nodes`), so its statement is found (`tests/region_solids.rs`,
+  `a_rounded_body_is_kept_within_a_half_space`, `rolled_rounds_are_kept_within_a_half_space`,
+  `a_half_space_with_no_material_is_said_by_its_solid`).  Its height may read
   an unknown a row binds (`TermNumber`, a driving measure's columns, [analysis.md](analysis.md)).
   **Held to** (`tests/hydrostatics.rs`, `the_hull_in_water_is_built_exactly`): the barge's
   immersed body is a `Body`, its faces listed by those paths, its volume `L B T` and its
