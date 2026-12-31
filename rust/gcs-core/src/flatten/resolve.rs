@@ -150,6 +150,7 @@ pub(super) fn read_segments(r: &Ref) -> Vec<String> {
         match s {
             Seg::Field(f) => segs.push(f.text.clone()),
             Seg::Index(t) => segs.push(t.clone()),
+            Seg::Opposite => segs.push(crate::syntax::OPPOSITE.to_string()),
             Seg::Member(_) | Seg::Faces(..) => {}
         }
     }
@@ -361,6 +362,7 @@ impl Lookup<'_> {
                     let k = index(t, sc, self.units).map_or_else(|| t.clone(), |k| k.to_string());
                     segs.last_mut().expect("a reference has a root").push_str(&format!("[{k}]"));
                 }
+                Seg::Opposite => segs.push(crate::syntax::OPPOSITE.to_string()),
                 Seg::Member(_) | Seg::Faces(..) => {}
             }
         }
@@ -562,6 +564,7 @@ impl Lookup<'_> {
             .iter()
             .filter_map(|s| match s {
                 Seg::Field(f) => Some(f.text.clone()),
+                Seg::Opposite => Some(crate::syntax::OPPOSITE.to_string()),
                 Seg::Index(_) | Seg::Member(_) | Seg::Faces(..) => None,
             })
             .collect();
@@ -724,6 +727,10 @@ impl Lookup<'_> {
 
     /// Why `find` found nothing for `r`: the code and the words.
     pub(super) fn missing(&self, r: &Ref, sc: &Scope) -> (Code, String) {
+        // (turned round, it is what it is of that is not there, #1897)
+        if r.is_opposite() {
+            return self.missing(&r.clone().opposite(), sc);
+        }
         for s in &r.path {
             let Seg::Index(text) = s else { continue };
             match super::values::value_dim(text, &*sc.vals, self.units) {
@@ -825,6 +832,8 @@ struct Known<'k> {
     probed: Option<&'k std::cell::RefCell<BTreeSet<String>>>,
     /// The sets of faces a reference may name (#993), and what each reading of one came to.
     faces: &'k super::queries::Read<'k>,
+    /// What a sign before a reference may turn round (#1897), and each it turned.
+    turned: &'k super::opposites::Turned<'k>,
 }
 
 /// Whether `r` reads a name bound to what a call or a use wrote — a formal, a bound variable —
@@ -854,7 +863,7 @@ fn rewrite(
     seen: &std::cell::RefCell<Vec<Seen>>,
 ) {
     let Known { look, sets, solids, failed, said, arguments, unresolved, normals, charts, joints,
-        quiet, materials, unmade, hit, probed, faces } = known;
+        quiet, materials, unmade, hit, probed, faces, turned } = known;
     // only a ring's representative is judged by what it reads (E021)
     let judged = sc.block.ring.as_ref().is_some_and(|r| !r.turned);
     // and a relation of an instance declared in it reads its own frame's datums turned (#566)
@@ -872,7 +881,8 @@ fn rewrite(
         });
         read.map(Seg::Member)
     };
-    let fix = |r: &mut Ref, bad: &mut Vec<(Code, Span, String)>| match look.find(r, sc)
+    let read = |r: &mut Ref, found: Option<(String, Vec<String>)>,
+                bad: &mut Vec<(Code, Span, String)>| match found
     {
         // a name in a set's body that is nothing, said there: what a use makes of it is quiet
         _ if said.contains(&r.span) => {
@@ -987,6 +997,24 @@ fn rewrite(
             unresolved.set(unresolved.get() || past);
             let (code, why) = look.missing(r, sc);
             bad.push((code, r.span, why))
+        }
+    };
+    // every reference: found, and read — turned round where it is written so (#1897), once what it
+    // names is read as it would be with no sign
+    let fix = |r: &mut Ref, bad: &mut Vec<(Code, Span, String)>| {
+        let mut found = look.find(r, sc);
+        let signs = found.as_mut().and_then(|(_, rest)| super::opposites::signs(rest));
+        let Some(signs) = signs else { return read(r, found, bad) };
+        let (abs, rest) = found.clone().expect("a path its signs were read in");
+        let (written, said) = (ref_text(r), bad.len());
+        let was = hit.replace(false);
+        read(r, found, bad);
+        let unmade = hit.replace(was || hit.get());
+        if bad.len() == said && !unmade {
+            if let Err(why) = turned.round(r, &abs, &rest, signs, &written) {
+                unresolved.set(true);
+                bad.extend(why.map(|(code, why)| (code, r.span, why)));
+            }
         }
     };
     // what a solid or a beam is made of (#510 P3, S0): a name of the scope, and one that
@@ -1240,7 +1268,7 @@ fn shadowed(
     st: &Stmt,
     sc: &Scope,
     look: Lookup,
-    directions: &BTreeSet<String>,
+    directions: &BTreeMap<String, EntKind>,
 ) -> Option<(Code, Span, String)> {
     use crate::syntax::{Arg, OpArg};
     let StmtKind::Relation(rel) = &st.kind else { return None };
@@ -1260,8 +1288,8 @@ fn shadowed(
     // a formal is what its component types it, whatever a call gives it
     let own = sc.prefixes.iter().map(|p| format!("{p}{word}"))
         .find(|k| look.names.contains(k) || look.alias.alias(k).is_some());
-    let named = rest.is_empty() && directions.contains(&abs);
-    (named || own.is_some_and(|k| directions.contains(&k))).then(|| {
+    let named = rest.is_empty() && directions.contains_key(&abs);
+    (named || own.is_some_and(|k| directions.contains_key(&k))).then(|| {
         let said = match level {
             true => format!("level({word})"),
             false => format!("distance(…, along: {word})"),
@@ -2093,6 +2121,7 @@ impl<'a> Walk<'a> {
         self.drawn_incidences(&alias);
         self.held_in_frames(&alias);
         self.names_as_values(&alias);
+        let unturned = self.turned_names(&alias);
         let given: BTreeSet<String> = self.checks.paths.iter().map(|p| p.0.clone()).collect();
         let failed = self.check_aliases(&alias);
         self.missing_walks(&alias, &failed);
@@ -2107,7 +2136,16 @@ impl<'a> Walk<'a> {
         // and what each closed one is a function of (#566)
         self.bind_closed(&alias);
         let refused = self.refuse_dim_reads(&alias);
-        let about = self.resolve_rings(&alias);
+        // the names an ordinate's direction word could be read as as well (`shadowed`), and what a
+        // sign turns round (#1897)
+        let drawn = self.out.iter().filter_map(|(st, ..)| match &st.kind {
+            StmtKind::Decl(d) if matches!(d.kind, EntKind::Axis | EntKind::Line) =>
+                Some((d.name.key().text.clone(), d.kind)),
+            _ => None,
+        });
+        let directions: BTreeMap<String, EntKind> = drawn.chain(self.given_directions()).collect();
+        let opposites = std::cell::RefCell::new(BTreeMap::new());
+        let about = self.resolve_rings(&alias, &directions, &opposites, &unturned);
         // what a ring's representative reads, judged once every declaration is resolved (E021),
         // and every circle's centre, which a circle about a ring's is judged by
         let mut judged: Vec<(String, Vec<Seen>)> = Vec::new();
@@ -2123,12 +2161,8 @@ impl<'a> Walk<'a> {
             _ => None,
         }).collect();
         self.standard.given.settled();
-        // the names an ordinate's direction word could be read as as well (`shadowed`)
-        let directions: BTreeSet<String> = out.iter().filter_map(|(st, ..)| match &st.kind {
-            StmtKind::Decl(d) if matches!(d.kind, EntKind::Axis | EntKind::Line) =>
-                Some(d.name.key().text.clone()),
-            _ => None,
-        }).chain(self.given_directions()).collect();
+        let turned = super::opposites::Turned { directions: &directions, read: &opposites,
+                                                said: &unturned };
         let mut flat = Vec::with_capacity(out.len());
         let normals = std::cell::RefCell::new(std::mem::take(&mut self.normals));
         let charts = std::cell::RefCell::new(std::mem::take(&mut self.charts));
@@ -2167,7 +2201,7 @@ impl<'a> Walk<'a> {
                 look, sets, solids, failed, said: &self.sets.said, arguments,
                 unresolved: &unresolved, normals: &normals, charts: &charts, joints: &joints,
                 quiet: &quiet, materials: &materials, unmade: &unmade, hit: &hit, probed: None,
-                faces: &faces,
+                faces: &faces, turned: &turned,
             };
             bad.extend(shadowed(&st, &sc, look, &directions));
             rewrite(&mut st.kind, &sc, known, &mut bad, &seen);
@@ -2292,6 +2326,7 @@ impl<'a> Walk<'a> {
         self.joints = joints.into_inner();
         self.quiet = quiet.into_inner();
         self.judge_rings(&about, judged, &centres);
+        self.opposites.extend(opposites.into_inner());
         self.on_chains(&mut flat);
         (flat, alias)
     }
@@ -2328,7 +2363,10 @@ impl<'a> Walk<'a> {
         }
         // each statement read again until nothing more is found unmade, against copies of what a
         // reading notes, so the reading that states the statements notes it once
-        let (normals, charts, joints, quiet) = Default::default();
+        let (normals, charts, joints, quiet, opposites) = Default::default();
+        // (whether what a sign turns has a direction is said by the reading that states them)
+        let (none, said) = Default::default();
+        let turned = super::opposites::Turned { directions: &none, read: &opposites, said: &said };
         // (a name two statements declare is left to be said so, E001: what the other makes stands)
         let mut twice = BTreeSet::new();
         let mut once = BTreeSet::new();
@@ -2355,6 +2393,7 @@ impl<'a> Walk<'a> {
                     arguments: &self.words.arguments, unresolved: &unresolved, normals: &normals,
                     charts: &charts, joints: &joints, quiet: &quiet, materials,
                     unmade: &unmade, hit: &hit, probed: Some(&probed), faces: &faces,
+                    turned: &turned,
                 };
                 let mut kind = st.kind.clone();
                 faces.clear();
@@ -2481,6 +2520,8 @@ impl<'a> Walk<'a> {
         }).or_else(|| self.datum_kind(abs))?;
         for field in rest {
             kind = match (kind, field.as_str()) {
+                // turned round, it is what it was (#1897)
+                (EntKind::Axis | EntKind::Line, crate::syntax::OPPOSITE) => kind,
                 (EntKind::Frame, "u" | "v" | NORMAL) => EntKind::Axis,
                 (k, f) if k.fields().iter().any(|(n, t)| {
                     *n == f && matches!(t, crate::model::Field::Child)
@@ -2493,20 +2534,23 @@ impl<'a> Walk<'a> {
 
     /// The names a line or an axis goes by that no statement of the walk declares: each formal
     /// typed one, whatever its call gives it, and the standard datums' own axes.
-    fn given_directions(&self) -> Vec<String> {
+    fn given_directions(&self) -> Vec<(String, EntKind)> {
         let direction = |k: EntKind| matches!(k, EntKind::Axis | EntKind::Line);
         let formals = self.instances.iter().flat_map(|i| {
             self.prog.components[i.comp].formals.iter()
-                .filter(|f| matches!(f.ty, Ty::Ent(k) if direction(k)))
-                .map(|f| format!("{}{}", i.prefix, f.name.text))
+                .filter_map(|f| match f.ty {
+                    Ty::Ent(k) if direction(k) => Some((format!("{}{}", i.prefix, f.name.text), k)),
+                    _ => None,
+                })
         });
         let datums = self.datums().into_iter().flat_map(|(comp, _)| &comp.body)
             .filter_map(|st| match &st.kind {
                 StmtKind::Decl(d) if direction(d.kind) =>
-                    Some(format!("std.{}", d.name.key().text)),
+                    Some((format!("std.{}", d.name.key().text), d.kind)),
                 _ => None,
             });
-        formals.chain(datums).collect()
+        let over = self.formals.iter().filter(|(_, k)| direction(*k)).cloned();
+        formals.chain(datums).chain(over).collect()
     }
 
     /// The kind of a standard datum (`std.origin`), which is declared after the document is walked,
@@ -2755,20 +2799,35 @@ impl<'a> Walk<'a> {
 
     /// Each ring's centre, resolved (`Rings::infos`), by the prefix its copies' names start
     /// with.
-    fn resolve_rings(&mut self, alias: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    fn resolve_rings(&mut self, alias: &BTreeMap<String, String>,
+                     directions: &BTreeMap<String, EntKind>,
+                     opposites: &RefCell<BTreeMap<String, super::Opposite>>,
+                     said: &BTreeSet<String>)
+        -> BTreeMap<String, String> {
         // each ring's centre, resolved where the block stands — outside every copy — and the
         // block, by the prefix its copies' names start with
         let mut about: BTreeMap<String, String> = BTreeMap::new();
         for (prefix, r, sc, n, span) in std::mem::take(&mut self.rings.written) {
-            let Some((abs, rest)) = self.look(alias).find(&r, &sc) else {
+            let Some((abs, mut rest)) = self.look(alias).find(&r, &sc) else {
                 let (code, why) = self.look(alias).missing(&r, &sc);
                 self.err(code, r.span, why);
                 continue;
             };
+            let signs = super::opposites::signs(&mut rest);
             let mut resolved = r.clone();
-            resolved.root = Name { text: abs, span: r.root.span };
-            resolved.path = rest.into_iter().map(|f| Seg::Field(Name::new(f))).collect();
+            resolved.root = Name { text: abs.clone(), span: r.root.span };
+            resolved.path = rest.iter().map(|f| Seg::Field(Name::new(f.as_str()))).collect();
+            // (its copies read the axis there is, whichever way it is turned about, #1897)
             about.insert(prefix.clone(), ref_text(&resolved));
+            if let Some(signs) = signs {
+                let turned = super::opposites::Turned { directions, read: opposites, said };
+                if let Err(why) = turned.round(&mut resolved, &abs, &rest, signs, &ref_text(&r)) {
+                    if let Some((code, why)) = why {
+                        self.err(code, r.span, why);
+                    }
+                    continue;
+                }
+            }
             let abs = ref_text(&resolved);
             let carried = self.carried_planes.keys().any(|k| abs.starts_with(k.as_str()))
                 .then(|| self.prog.span_text(r.span).map_or_else(|| ref_text(&r), str::to_string));
@@ -2794,7 +2853,9 @@ impl<'a> Walk<'a> {
                 continue;
             }
             let look = self.look(alias);
-            if let Some((abs, rest)) = look.find(r, sc) {
+            if let Some((abs, mut rest)) = look.find(r, sc) {
+                // (turned round, it is the axis there is that every copy reads, #1897)
+                rest.retain(|s| s != crate::syntax::OPPOSITE);
                 // a relation word's operand, written in an instance declared in the ring, that
                 // reads the datums of the frame the instance stands in — where the application
                 // declares nothing, so it relates and builds nothing on them (#566)

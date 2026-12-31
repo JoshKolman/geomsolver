@@ -46,6 +46,7 @@ mod steps;
 mod through;
 mod sheets;
 mod reflected;
+pub(crate) mod opposites;
 mod image;
 mod carried;
 mod valued;
@@ -70,6 +71,8 @@ pub use faces::{CurvePlace, CurveTouch, FaceAxis, FacePlane, LinkWanted, RoundLe
                 StationBeside, StationStart, Toward as AxisToward};
 pub use bound::Bound;
 pub use reflected::Reflected;
+pub use opposites::Opposite;
+pub(crate) use crate::vocab::OPPOSITE;
 
 pub(crate) use words::{among, faults as word_faults, file_number_names, texts_mut as written_texts};
 pub(crate) use interfaces::check as interface_faults;
@@ -491,6 +494,9 @@ pub struct Expansion {
     pub beside: Vec<(String, [String; 2])>,
     /// Every image point `b := a mirrored(D)` made ([0.238]) — see `Reflected`.
     pub reflected: Vec<Reflected>,
+    /// Every axis and line the drawing reads turned round (#1897), `-std.x`, by the key it is read
+    /// by (`keys::opposite`) — see `Opposite`.
+    pub opposites: BTreeMap<String, Opposite>,
     /// What every reference reading a member `normal` reads it of, absolute (`P.normal` gives
     /// `P`): the planes among them mint their normal as they are built
     /// (`Sketch::plane_normal`), and the rest are said to have none where they are read.
@@ -1155,6 +1161,8 @@ struct Walk<'a> {
     /// resolve references afterwards, so forward reference works — which spec P2 requires, since
     /// a body is a set and a set has no "before".
     names: BTreeSet<String>,
+    /// What a curve's body is written over, by kind: names no statement declares and no call gives.
+    formals: Vec<(String, crate::model::EntKind)>,
     /// Those of them that are also direction words (`down`), of every body walked into: known
     /// before its first statement is walked, which is asked of there (`names_here`).
     directions: BTreeSet<String>,
@@ -1276,6 +1284,8 @@ struct Walk<'a> {
     /// See `Expansion::reflected`, and each image point made by what it is the image of and the
     /// axis it is reflected along.
     reflected: Vec<Reflected>,
+    /// See `Expansion::opposites`.
+    opposites: BTreeMap<String, Opposite>,
     /// The prefix of each image an instance has by name (`reflected`), as `instances` has its own.
     reflected_groups: BTreeSet<String>,
     reflected_points: BTreeMap<(String, u8), String>,
@@ -1349,6 +1359,10 @@ struct Checks {
     /// in and what is to be said: judged once every name is known, since only then can a name for
     /// a point be told from one for nothing (`names_as_values`).
     named: Vec<(String, Ref, Scope, Diag)>,
+    /// Each definition and group's member that came to no number and is written as an axis or a
+    /// line turned round (`aft := -std.x`, #1897): its absolute name, an alias of that, what it
+    /// names, where, and what was found wrong of it as a number — said where it names nothing.
+    turned: Vec<(String, Ref, Scope, Diag)>,
     /// Those among them naming a path past a solid: see `Expansion::named_past`.
     past: Vec<NamedPast>,
     /// Each name a block or a set of faces runs over that names nothing, with its scope and why:
@@ -1716,8 +1730,14 @@ pub(crate) fn expand_component(prog: &Program, comp: &Component, units: Units,
             }
         }
     }
+    w.formals = comp.formals.iter().filter_map(|f| match f.ty {
+        Ty::Ent(k) => Some((f.name.text.clone(), k)),
+        _ => None,
+    }).collect();
     w.body(&comp.body, &scope, &mut vals, &[], 1);
-    w.finish()
+    let mut ex = w.finish();
+    ex.declare_opposites();
+    ex
 }
 
 impl<'a> Walk<'a> {
@@ -1754,6 +1774,7 @@ impl<'a> Walk<'a> {
             names: if !files.is_empty() {
                 declared(standard.unwrap()).map(|(n, _)| format!("std.{n}")).collect()
             } else { BTreeSet::new() }.into_iter().chain(given_names.iter().cloned()).collect(),
+            formals: Vec::new(),
             solid_names: given_names,
             said: BTreeMap::new(),
             directions: BTreeSet::new(),
@@ -1824,6 +1845,7 @@ impl<'a> Walk<'a> {
             twins: Vec::new(),
             carried_planes: BTreeMap::new(),
             reflected: Vec::new(),
+            opposites: BTreeMap::new(),
             reflected_groups: BTreeSet::new(),
             reflected_points: BTreeMap::new(),
             normals: BTreeSet::new(),
@@ -2092,6 +2114,7 @@ impl<'a> Walk<'a> {
             carried_planes: self.carried_planes,
             beside: self.beside,
             reflected: self.reflected,
+            opposites: self.opposites,
             normals: self.normals,
             charts: self.charts,
             joints: self.joints,

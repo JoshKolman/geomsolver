@@ -28,6 +28,10 @@ fn name(sk: &Sketch, e: EntRef) -> String {
             return format!("{}.{}", crate::syntax::entity_name(EntRef::frame(i)), super::NORMAL);
         }
     }
+    // an axis or a line turned round, by the sign it is read with (#1897)
+    if let Some(of) = sk.opposite_of(e) {
+        return format!("-{}", name(sk, of));
+    }
     crate::syntax::entity_name(e)
 }
 
@@ -89,6 +93,8 @@ pub fn to_program(sk: &Sketch) -> Program {
             EntKind::Frame => continue,
             // and a normal by a statement reading it, never declared
             EntKind::Axis if sk.normal_of(e.i()).is_some() => continue,
+            // nor one turned round, or a line so (#1897)
+            EntKind::Axis | EntKind::Line if sk.opposite_of(e).is_some() => continue,
             // a twin is said by its point's `in` (§6.7)
             EntKind::Point if twin_of(sk, e.i()).is_some() => continue,
             EntKind::Point => match sk.plane_of_origin(e.i()).or_else(|| spatial_origin(sk, e.i())) {

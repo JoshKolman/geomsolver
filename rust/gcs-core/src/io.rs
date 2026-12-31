@@ -438,6 +438,9 @@ pub fn to_json(sk: &Sketch) -> Json {
         if m.beside != stands_beside(m.copy.kind) {
             o.set("beside", Json::Bool(m.beside));
         }
+        if m.opposite {
+            o.set("opposite", Json::Bool(true));
+        }
         o
     }).collect();
     if !mirrors.is_empty() { doc.set("mirrors", Json::Arr(mirrors)); }
@@ -1028,19 +1031,29 @@ pub fn from_json(d: &Json) -> Result<Sketch, String> {
         };
         let (copy, rep) = (ent("copy")?, ent("rep")?);
         let negated = item.get("negated").map(Json::as_i64).unwrap_or(0);
+        let opposite = item.get("opposite").is_some_and(Json::as_bool);
         if copy.kind != rep.kind || copy == rep || !(0..64).contains(&negated)
             || sk.mirrored_params(copy).len() != sk.mirrored_params(rep).len()
+            || opposite && !matches!(copy.kind, EntKind::Axis | EntKind::Line)
         {
             return Err("an image is an entity of its representative's kind and numbers".into());
         }
         let datum = item.get("datum").is_some_and(Json::as_bool);
         let beside = item.get("beside").map_or(stands_beside(copy.kind), Json::as_bool);
-        sk.mirror(crate::model::Mirror { copy, rep, negated: negated as u8, datum, beside });
+        sk.mirror(crate::model::Mirror { copy, rep, negated: negated as u8, datum, beside,
+                                           opposite });
     }
-    // an image is of no image, and is its image once
-    let derived: Vec<&crate::model::Mirror> = sk.mirrors.iter().filter(|m| !m.datum).collect();
-    let images: BTreeSet<EntRef> = derived.iter().map(|m| m.copy).collect();
-    if images.len() != derived.len() || sk.mirrors.iter().any(|m| images.contains(&m.rep)) {
+    // an image is of no image, and is its image once — an opposite is of one, and has one, and is
+    // the opposite of no opposite (#1897)
+    let (opposites, figures): (Vec<&crate::model::Mirror>, Vec<_>) =
+        sk.mirrors.iter().partition(|m| m.opposite);
+    let derived: Vec<&crate::model::Mirror> = figures.into_iter().filter(|m| !m.datum).collect();
+    let copies = |ms: &[&crate::model::Mirror]| ms.iter().map(|m| m.copy).collect::<BTreeSet<_>>();
+    let (images, turned) = (copies(&derived), copies(&opposites));
+    if images.len() != derived.len() || turned.len() != opposites.len()
+        || !images.is_disjoint(&turned)
+        || sk.mirrors.iter().any(|m| !m.opposite && images.contains(&m.rep))
+        || opposites.iter().any(|m| turned.contains(&m.rep)) {
         return Err("an image is reflected once, from an entity that is not itself an image".into());
     }
     // every owner's rows, from the fields read: the one place a document's are made

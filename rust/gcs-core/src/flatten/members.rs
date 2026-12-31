@@ -72,7 +72,14 @@ fn may_name(text: &str) -> bool {
         depth -= (c == ']') as i32;
         out
     }).collect();
-    is_reference(&bare)
+    // (or an axis or a line turned round, `-std.x`, #1897)
+    let mut bare = bare.trim();
+    while let Some(of) = bare.strip_prefix('-') {
+        let of = of.trim_start();
+        let within = of.strip_prefix('(').and_then(|t| t.trim_end().strip_suffix(')'));
+        bare = within.unwrap_or(of).trim();
+    }
+    is_reference(bare)
 }
 
 /// **How much of a path into an instance of `comp` names one of its numbers** (`top` of

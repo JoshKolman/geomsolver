@@ -269,7 +269,13 @@ impl<'a> Walk<'a> {
                     Ok(v) => {
                         numbers.insert(name, v);
                     }
-                    Err(e) => self.err(Code::E103, field.span, format!("`{}`: {e}", label.text)),
+                    Err(e) => {
+                        let said = Diag::new(Code::E103, field.span, None,
+                                             format!("`{}`: {e}", label.text));
+                        if !self.turned_name(name, t, scope, said.clone()) {
+                            self.diagnostic(said);
+                        }
+                    }
                 },
                 InstVal::Ref(r) => {
                     let text = ref_text(r);

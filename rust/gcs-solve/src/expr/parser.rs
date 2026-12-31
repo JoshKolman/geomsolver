@@ -557,10 +557,25 @@ impl Parser<'_> {
                 if not {
                     self.next();
                 }
+                // (a face lies along an axis whichever way that runs, `a parallel -std.x`, #1897)
+                let mut open = 0;
+                while along.is_some() && *self.peek() == Tok::Op('-') {
+                    self.next();
+                    if *self.peek() == Tok::LParen {
+                        self.next();
+                        open += 1;
+                    }
+                }
                 let Tok::Ident(y) = self.peek().clone() else {
                     return Err(format!("expected a name after `{x} {w}` at {}", self.here()));
                 };
                 self.next();
+                for _ in 0..open {
+                    if *self.peek() != Tok::RParen {
+                        return Err(format!("expected `)` at {}", self.here()));
+                    }
+                    self.next();
+                }
                 return Ok(match along {
                     Some(along) => Cond::Along(along, x, y),
                     None if not => Cond::Not(Box::new(Cond::In(x, y))),
