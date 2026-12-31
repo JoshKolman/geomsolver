@@ -567,6 +567,13 @@ pieces, where its run is traced (a post out of a drum of two flush lengths, a le
 of two blocks: `round_lowering::a_round_on_a_curved_side_in_pieces_is_the_round_on_it_whole`).
 Stretches that are all of their run are it uncut (`assemble::creases`): a tooth space chamfered all
 round is one flat. Gate: `rounds_on_swept.rs`.
+**Two pieces meeting at a seam end in one plane, the crease's own** (#1874, `BodyFaces::run_cuts`): a
+traced edge's tangent is the crease's only to its fit, so where a run's edge at its end is none a
+section is carried along (`BodyFaces::carried`) and the crease goes on along one that is, a line's
+prism or a circle's ring ending square to it exactly, the stretch is cut square to that edge and not
+to its own. Cut to its own, a rib's foot filled along a first fillet's fitted face stood 1.35e-6 of a
+radian off the ring round the drum it goes on into, and a strip of the rib 4.036 nm wide lay between
+the two caps (`foot_fillets::a_foot_fillet_goes_on_from_a_fillets_face_onto_the_drum_in_one_plane`).
 
 **Rounds built exactly: the lowering table** (#194, #183 L7, `solid::lowering`): a region over a
 body's faces is recognised by its terms' shapes (`recognised`: two or three `FaceSide`s alike, an
