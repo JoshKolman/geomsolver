@@ -57,6 +57,15 @@ fn a_foot_ending_on_a_flush_face_is_refused_by_that_face() {
     }
 }
 
+/// The top's rounds all but meeting (3.9 of its half width of 4), what is left of the end is a hair of a
+/// face, and the crease comes to it along it: refused by that face too.
+#[test]
+fn a_foot_coming_along_a_flush_end_is_refused_by_that_face() {
+    let e = foot(&body([100.,40.],3.9),"rim -4 round").unwrap_err();
+    assert!(e.msg.contains("its crease comes there along `rib end`"),"{e}");
+    assert_eq!(e.phase,Some(PAST_END));
+}
+
 /// The end standing 2 proud of the barrel, or 10 inside it, the slope all but kept: rolled.
 #[test]
 fn a_foot_whose_ribs_end_stands_clear_or_is_buried_is_rolled() {

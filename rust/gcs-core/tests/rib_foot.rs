@@ -169,6 +169,18 @@ fn a_foot_round_a_flush_rib_names_the_ribs_end() {
     }
 }
 
+/// The rib's end standing 2 proud, a window through the rib under the foot's ball: the run is refused at
+/// its seam, and the end, which the ball clears, is not blamed.
+#[test]
+fn a_foot_refused_for_a_window_in_the_rib_does_not_blame_its_end() {
+    let window = "in std.front {\n  h := step(u: 60mm, v: 41mm) line -> step(v: 45mm) line -> step(u: 66mm) line ->\n    \
+        step(v: 41mm) line -> close\n}\nhole := solid(std.solids.Prism(face(h), from: -10mm, to: 10mm))\n";
+    let src = flush("u: 97mm, v: 42mm", TOP, "body.rib").replace("(union)", "(union, cut)")
+        .replace("rib union body\n", &format!("rib union body\n{window}hole cut body\n"));
+    let why = refusal(&src);
+    assert!(why.contains("no one section joins the run to the piece going on") && !why.contains("rib.end"), "{why}");
+}
+
 /// The same rib ending 2 proud of the barrel, and 10 inside it, builds as it did.
 #[test]
 fn a_foot_round_a_rib_ending_clear_of_flush_is_built() {

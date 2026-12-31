@@ -607,7 +607,8 @@ over the end face and comes back through it, so no section cuts the crease off, 
 have none at the seam either. Said are the end face, the most any of its edges stands off the side it
 stands on, and how far off a ball in their corner touches it. It is said only where both hold: the
 ball gone past the cut comes back to the kept side, no whole section having cleared it, nor a contact
-crossed a seam; and the face is lower than that touch. A face as low whose ball does clear it (a rib
+crossed a seam, or the crease comes to the face along it (a top rounded almost to a half circle, its
+end a hair of a face); and the face is lower than that touch. A face as low whose ball does clear it (a rib
 0.5 proud under a ball of 2) is rolled, and any other run a seam refuses is still told of the seam.
 Asked of a crease a face cuts off at both its ends, and only once the run is refused.
 
