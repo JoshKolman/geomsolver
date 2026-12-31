@@ -112,6 +112,7 @@ mod describe;
 mod developable;
 mod diagnose;
 mod differ;
+mod differential;
 mod draft;
 mod draft_corners;
 mod drafted_tools;

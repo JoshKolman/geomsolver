@@ -182,8 +182,10 @@ fn differ_from(
     if !ra.success {
         return None; // where a search that finds nothing ends is no drawing
     }
+    // (the claims about solids enter neither count, and an assembly's are gigabytes of bodies built)
     let free = |sk: &mut Sketch| {
-        let d = diagnose::diagnose(sk, Default::default());
+        let opts = diagnose::DiagnoseOptions { solid_claims: false, ..Default::default() };
+        let d = diagnose::diagnose(sk, opts);
         (d.dof, d.over.len())
     };
     let (fa, fb) = (free(&mut ka), free(&mut kb));
@@ -238,7 +240,8 @@ pub(crate) type Law = fn(&str, &Program, &Elaborated) -> Option<String>;
 
 /// The documents whose elaboration, solve or diagnosis takes seconds, held in the slow tier.
 pub(crate) const HEAVY: &[&str] = &[
-    "benchy/benchy.sv", "box_barge.sv", "conrod/rod.sv", "engine.sv",
+    "benchy/benchy.sv", "box_barge.sv", "conrod/rod.sv", "differential/differential.sv",
+    "engine.sv",
     "hub_motor/hub_motor.sv", "hydrostatics/centre_of_mass.sv", "hydrostatics/cylinder.sv",
     "hydrostatics/equilibrium.sv", "hydrostatics/heeled_wedge.sv", "hypoid_drive/drive.sv",
     "rates/front.sv",

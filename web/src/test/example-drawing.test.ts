@@ -73,6 +73,13 @@ test('menu examples open files or directories with one V-twin choice', async (t)
   for (const name of ['hypoid_drive/drive.sv', 'hypoid_drive/README.md', 'spiral_bevel/hypoid.sv']) {
     assert.ok(drive.files[name], name);
   }
+  // an assembly of modules of its own beside it, one of which imports the pair's steps
+  const differential = await remote.drawing('differential');
+  assert.equal(differential.source, 'differential/differential.sv');
+  for (const name of ['differential/dims.sv', 'differential/final_drive.sv', 'differential/housing.sv',
+    'differential/README.md', 'spiral_bevel/hypoid.sv']) {
+    assert.ok(differential.files[name], name);
+  }
   // a part bought in: the document and the exchange file its `use` reads the body from
   const given = await remote.drawing('given');
   assert.equal(given.source, 'given/bought_block.sv');
