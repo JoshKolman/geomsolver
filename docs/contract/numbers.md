@@ -321,7 +321,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   a dimension, a claim, a `when`, a call's argument, a seed, a parameter's interval, another
   value — is refused in words marked `values::UNWORKED`, which `Walk::diagnostic` does not say; a
   statement naming it where an entity stands is quiet too (`Checks::unworked`, #318).  The
-  innermost frame that defines a name answers for it, so a value worked out hides a failure
+  innermost frame that binds a name answers for it and for its members (#1865, language.md, **The
+  numbers in force are frames**), so a value worked out hides a failure
   further out and a failure a value.  **A number formal whose argument is no number is one**
   (#1854): said at the argument, it is no unknown of the drawing (`Walk::refuse_number`), the
   body is walked with it failed, for what else is wrong there, and a document with one is walked

@@ -2452,7 +2452,8 @@ impl<'a> Walk<'a> {
     /// outside it (`std.top`): the component to take it as a formal, and the formal it was for.
     fn unseen(&self, key: &str, r: &Ref, sc: &Scope, alias: &BTreeMap<String, String>)
         -> Option<String> {
-        if !sc.closed {
+        // (what the component itself calls so is not outside it, #1865)
+        if !sc.closed || sc.vals.hides(&format!("{}.", r.root.text)) {
             return None;
         }
         let open = Scope { closed: false, ..sc.clone() };

@@ -303,9 +303,13 @@ impl Walk<'_> {
             true => constants.clone(),
             false => Constants { module: comp.module, table: self.file_numbers(comp.module).0 },
         };
+        // as the walk of the body binds them (`walk_instance`, `body`)
+        let mut table = Vals::over_with(constants.table.clone(), given);
+        comp.formals.iter().for_each(|f| table.bind(&f.name.text));
+        bind_names(&comp.body, &mut table);
         let mut read = Read {
             key: format!("{prefix}{}.", inst.name.text),
-            table: Vals::over_with(constants.table.clone(), given),
+            table,
             defs: defined(comp),
             calls: calls(&comp.body),
             constants,

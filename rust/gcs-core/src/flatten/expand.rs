@@ -51,11 +51,13 @@ impl<'a> Walk<'a> {
         for st in body {
             let StmtKind::Group(g) = &st.kind else { continue };
             let name = &g.name.text;
+            // (a definition's names hide its file's numbers)
             let conflicts = body.iter().any(|other| match &other.kind {
                 StmtKind::Decl(d) => &d.name.key().text == name,
                 StmtKind::Param(p) => &p.name.text == name,
                 _ => false,
-            }) || vals.contains_key(name) || scope.groups.contains(name)
+            }) || if scope.closed { vals.has_inside(name) } else { vals.contains_key(name) }
+                || scope.groups.contains(name)
                 || self.aliases.iter().any(|(key, _, _)| key == &format!("{prefix}{name}"));
             if conflicts {
                 self.err(Code::E001, g.name.span, format!("`{name}` is declared twice"));
@@ -80,6 +82,8 @@ impl<'a> Walk<'a> {
                 self.err(Code::E001, label.span, format!("`{name}` is declared twice"));
             }
         }
+        // what the body names hides whatever is further out by its name, number or none (#1865)
+        bind_names(body, vals);
         // the instances whose datums it reads from outside (#548), before any is walked
         self.read_outside(body, scope);
         for st in body {
@@ -98,7 +102,7 @@ impl<'a> Walk<'a> {
         // first, so the file's own may read them under their modules' paths
         if depth == 0 {
             let uses: Vec<String> = self.prog.uses.iter().map(|u| u.name.clone()).collect();
-            for (k, v) in self.used_params(&uses) {
+            for (k, v) in self.used_params(&uses, body) {
                 vals.or_insert(k, v);
             }
             // and those it imports bare, by their own names (§14.4 [0.48])
@@ -1221,6 +1225,8 @@ impl<'a> Walk<'a> {
         let (constants, unknowns) = self.file_numbers(comp.module);
         let forbidden = Outside { around: scope.vals.clone(), file: self.file_vals.clone(), unknowns };
         let mut sub_vals = Vals::over_with(constants, sub_vals);
+        // (each formal hides the file's name, whatever it is given, #1865)
+        comp.formals.iter().for_each(|f| sub_vals.bind(&f.name.text));
         // and a number the call did not give, said at the call, is no unknown of the body (#1854)
         unread.into_iter().for_each(|f| sub_vals.fail(f));
         let given = std::rc::Rc::new(sub_vals.clone());
@@ -2173,6 +2179,8 @@ impl<'a> Walk<'a> {
             // each copy a frame of its own — its binder, then what its body defines — over the
             // numbers around the block, shared by every copy and never copied (#405)
             let mut sub = Vals::over(scope.vals.clone());
+            edges.iter().map(|(v, _)| *v).chain(items.map(|(v, _)| v))
+                .for_each(|v| sub.bind(&v.text));
             if let Some(i) = &b.binder {
                 sub.insert(i.text.clone(), Aff::num(k as f64));
             }
