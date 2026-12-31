@@ -952,10 +952,21 @@ a datum standing at its frame's place read as that frame (`views::frame_of`), so
 before the drawing is solved, its place as well as its turn, and a part seated in a seated part
 (a gearbox's rails at a table's points and headings in its base) once that part stands
 (`a_part_seated_in_another_frame_starts_where_its_seat_puts_it`,
-`parts_seated_in_a_seated_part_start_where_they_stand`). **What places the planes is solved a part
-at a time** (#61, `views::solve_apart`), a part what the free numbers tie together, and what is left
-free is read of each alone: in one search a part whose statements disagree at the seeds stalled the
-rest, or sent another plane to its second answer
+`parts_seated_in_a_seated_part_start_where_they_stand`). **What is said of one frame alone places it
+before what ties another to it is solved** (#1910): a frame a part's body holds along its own lines
+(`std.Turned`, a plane stated along a line) follows the part's seat, and is no part of the search
+that finds it — solved with it, the seat stopped part of the way or not by the order of the body's
+statements (`a_seated_part_starts_alike_whatever_the_order_of_its_statements`). Where the part's
+mate leaves it a freedom, the two are solved together from where the part stands by its mate and
+what rides on it follows, if every statement holds there (`views::ridden`,
+`a_part_mated_with_a_freedom_left_starts_alike_whatever_the_order_of_its_statements`). And **an
+axis is turned along a line and held there only once it is known which way the line runs**
+(`views::Placed::runs`): a point held in a frame moves with it, so a line between two such runs no
+known way until the frame stands (`a_part_holding_a_turned_frame_starts_where_its_seat_puts_it`,
+`parts_holding_turned_frames_start_where_they_stand_in_and_on_one_another`). **What places the
+planes is solved a part at a time** (#61, `views::solve_apart`), a part what the free numbers tie
+together, and what is left free is read of each alone: in one search a part whose statements
+disagree at the seeds stalled the rest, or sent another plane to its second answer
 (`a_plane_its_seeds_contradict_moves_no_other`). An axis nothing seeds, stated to run as another
 does, starts that way and not by its place among the axes (`entities::stated_directions`,
 `an_axis_starts_the_way_it_is_stated_to_run`); a plane's axes are solved with a normal that is
