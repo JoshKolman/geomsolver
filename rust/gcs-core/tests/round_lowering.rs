@@ -11,7 +11,7 @@ use gcs_core::solid::MaterialField;
 use std::f64::consts::PI;
 
 use crate::common::{close, ent, text::solved};
-use crate::common::rounds::{beside_cylinder, exported, kinds, refused, root_ring, square_run};
+use crate::common::rounds::{beside_cylinder, exported, exported_volume, kinds, refused, root_ring, square_run};
 use crate::common::rounds::meridian::{knob_neck, knob_rounded};
 
 /// A block 40 × 24 × 12 drawn on the front plane (x, z), its near face at y = 0, standing 12 deep.
@@ -1950,5 +1950,47 @@ fn a_rims_rounds_are_the_same_a_metre_and_ten_off() {
             let there = of(off, slope);
             assert!((there - here).abs() <= 1e-8 * here, "slope {slope}, {off} off: {there} against {here}");
         }
+    }
+}
+
+/// **A foot over a drum and the fillet that joins a boss to it** (#1872): a rib standing across a
+/// fillet of 6 made a stage earlier, so that its face is a fitted canal, rounded at its foot by 1, 2
+/// and 3. The foot is a ring's stretch round the drum and the crease's rolled piece on from it, cut
+/// at the section where they meet: the seam strayed a hair past the tolerance off the other's round,
+/// and was refused at 1 and 2 ("its search read more boxes than any search may"); and the two were
+/// cut in planes a millionth of a radian apart, which left faces 4 nm wide at 3 and a solid touching
+/// itself at 1. What the near side's foot adds is an integral worked out apart from the kernel: the
+/// ball's centre runs in the plane `4 + r` out, a distance `r` from the drum, the boss and the canal
+/// (each a distance itself), and its sections are summed along it, cut off at the rib's two ends.
+/// The foot all round is held to its field.
+#[test]
+fn a_foot_over_a_drum_and_the_fillet_beside_it_is_built() {
+    let doc = |foot: &str| format!("unit mm\nuse std\nuse std.solids (union)\nuse std.rounds (round)\n\
+        in std.front {{\n\
+        sec := step(v: 30mm) (n0 := line) -> step(u: 120mm) (side := line) -> step(v: 0mm) (n1 := line) -> \
+        step(u: 0mm) (ax := line) -> close\n\
+        web := step(u: 40mm, v: 10mm) (r4 := line) -> step(v: 55mm) (r0 := line) -> \
+        step(u: 110mm, v: 10mm) (top := line) -> close\n}}\n\
+        in std.top {{\n\
+        half := step(u: 60mm, v: -50mm) (d0 := line) -> step(v: 50mm) (barrel := line) -> \
+        step(u: 0mm) (d1 := line) -> step(v: -50mm) (ay := line) -> close\n}}\n\
+        drum := solid(std.solids.Revolution(face(half), about: std.y))\n\
+        nose := solid(std.solids.Revolution(face(sec), about: std.x))\n\
+        rib := solid(std.solids.Prism(face(web), from: -4mm, to: 4mm))\n\
+        body := solid(drum)\nnose union body\nbody.nose round(r: 6mm) body.drum\n\
+        part := solid(body)\nrib union part\n{foot}");
+    let of = |side: &str, r: f64| {
+        let src = doc(&format!("{side} round(r: {r:?}mm) part.body\n"));
+        // (no face of it thinner than the export's tolerance)
+        let volume = exported_volume(&src, "part");
+        (volume, src)
+    };
+    let sharp = exported_volume(&doc(""), "part");
+    for (r, near) in [(1.0, 8.0658), (2.0, 31.5357), (3.0, 69.5098)] {
+        let got = of("part.rib.near", r).0 - sharp;
+        assert!((got - near).abs() < 3e-5 * near, "{r}: the near side's foot is {got}, the integral {near}");
+        let (all, src) = of("part.rib", r);
+        assert!(all - sharp > 2.0 * near, "{r}: {all}");
+        close(agrees_with_field(&solved(&src), "part", 0.01), all);
     }
 }
