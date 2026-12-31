@@ -2062,6 +2062,7 @@ impl<'a> Walk<'a> {
         self.faces_of_copies(&alias);
         self.threads(&alias);
         self.drawn_incidences(&alias);
+        self.held_in_frames(&alias);
         self.names_as_values(&alias);
         let given: BTreeSet<String> = self.checks.paths.iter().map(|p| p.0.clone()).collect();
         let failed = self.check_aliases(&alias);

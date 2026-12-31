@@ -48,6 +48,7 @@ mod reflected;
 mod image;
 mod carried;
 mod valued;
+mod held_axes;
 mod handed;
 mod same;
 mod table;
@@ -72,7 +73,7 @@ pub use reflected::Reflected;
 pub(crate) use words::{among, faults as word_faults, file_number_names, texts_mut as written_texts};
 pub(crate) use interfaces::check as interface_faults;
 pub(crate) use keys::{swept_edge, control_of, is_of_a_set, frame_datum, frame_datums, frame_instance, image, image_datum, instance_frame,
-                      is_probe};
+                      held_said, is_probe};
 use crate::lowering::Lowered;
 
 pub(crate) use values::{bearing_read, is_reference, substitute_with, value_aff, value_read};
