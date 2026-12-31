@@ -353,7 +353,8 @@ Currently: **Stage 5 done, and Stage 7a/7b — solids**, in **one** implementati
   not there (`a_piece_that_holds_no_point_is_said`).  The check says in one note that it built
   none and that `--build` checks them (`report::none_built_text`; `notes` in `--json`), where the
   document has a solid, it solved, and nothing the run was asked built one
-  (`a_check_that_builds_no_solid_says_so`).  An object drawn from its field or its facet
+  (`a_check_that_builds_no_solid_says_so`) — asked of what is remembered alone, no round lowered
+  to say it (#1875, `held_still::that_no_solid_was_built_is_said_without_lowering_a_round`).  An object drawn from its field or its facet
   term, not its exact build — a round its gate refuses, a shell whose cavity no construction
   builds — is in the picture and said against it as not built, in the core's words
   (`EvaluatedSolid::unbuilt`, `report::unbuilt_text`, solids.md; #762), the exit unchanged —

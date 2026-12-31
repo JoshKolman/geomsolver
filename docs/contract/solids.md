@@ -244,7 +244,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   renderer and the dimensions need nothing else; the world outputs (`world_*`, `world_bounds` — the
   turned boundary's own tight box — `stl`, a glTF node through `oriented_mesh`, the ABI's
   `gcs_solid_mesh`/`gcs_solid_normals`) apply it, and a pick or a scene's edges turn the eye in
-  (`vector_to_local`).  `Sketch::built_solid` is the lookup without the build.
+  (`vector_to_local`).  `Sketch::built_solid` is the lookup without the build:
+  it reads the evaluations remembered and no operand's route, each saying whether it is its field's
+  (`SolidSlot::swept`), since `has_sweep` lowers every round to answer (#1875).
   `tests/rigid_solids.rs` is the gate: the V-twin stood round its crank reuses the disc's,
   cylinders' and pistons' evaluations, each equal to a fresh one where it stands (volume, faces,
   bounds and round features, its boundary on the fresh one's within the two sags), the plate the
