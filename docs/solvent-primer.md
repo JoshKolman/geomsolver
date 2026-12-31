@@ -1812,7 +1812,8 @@ condition of each face of the set `bores`, or of a solid (`part.faces`) or a pat
 any condition a set of faces asks (`radius`, `area`, `parallel`, `meets`, `in`). It is judged where the
 drawing solved. The CLI names the face that refutes it, counts the rest and says what it measures:
 `refuted by `part.drill.hole` (and 2 faces more), of 9 faces: radius(b) = 2.5 mm`; `--json` has them as
-`faceClaims`, and `--no-check` leaves them out, for they build the solid. The page judges them beside
+`faceClaims`. `--no-check` judges one whose faces elaborating the document has read already, and
+leaves and counts one that would build the solid (`faceClaimsUnjudged`). The page judges them beside
 the claims about solids, in its worker. A plane has no radius, so
 `claim every b in part.faces: radius(b) >= 3mm` is refuted by one: claim it of the holes,
 `bores := { a | a in part.faces; radius(a) > 0mm }`. Over an empty set it holds, and says so; over a

@@ -20,6 +20,7 @@ use crate::kernels::KERNELS;
 use crate::model::{EntKind, EntRef, Sketch};
 use crate::solve::SolveResult;
 use crate::witness::WitnessReport;
+use std::collections::BTreeSet;
 
 mod faces;
 mod parts;
@@ -2528,9 +2529,7 @@ pub fn solid_claims_unjudged_texts(sk: &Sketch) -> Vec<String> {
     let stated = sk.on_faces.iter().filter(|m| !m.claim).count();
     let claims = sk.solid_claims.len() + sk.on_faces.len() - stated;
     let mut said = Vec::new();
-    if claims > 0 {
-        let (s, them, holds) = if claims == 1 { ("", "it", "it holds") }
-            else { ("s", "them", "they hold") };
+    if let Some((s, them, holds)) = one_or_many(claims) {
         said.push(format!("{claims} claim{s} about solids not judged: no solid was built to judge \
                            {them}, so whether {holds} is not said"));
     }
@@ -2541,6 +2540,49 @@ pub fn solid_claims_unjudged_texts(sk: &Sketch) -> Vec<String> {
                            output that would carry it says so"));
     }
     said
+}
+
+/// **The claims over a set of faces a run left unjudged** (#1867), `n` of them: those
+/// `solventc --no-check` would have built a solid for (`program::faces_read`), or any where a run
+/// told to leave claims reached no pose to judge them at.  Said as those about solids are, and true
+/// as theirs is whatever else the run builds; `None` where none was left.
+pub fn face_claims_unjudged_text(n: usize) -> Option<String> {
+    let (s, them, holds) = one_or_many(n)?;
+    Some(format!("{n} claim{s} over a set of faces not judged: no solid was built to judge {them}, \
+                  so whether {holds} is not said"))
+}
+
+/// **The claims over the geometry a run with no diagnosis left** (`solventc --no-diagnose`, #1867),
+/// `n` of them (`geometry_claims`); `None` where there is none.
+pub fn geometry_claims_unjudged_text(n: usize) -> Option<String> {
+    let (s, _, holds) = one_or_many(n)?;
+    Some(format!("{n} claim{s} over the geometry not judged: no diagnosis was made, so whether \
+                  {holds} is not said"))
+}
+
+/// How `n` claims are spoken of, their plural, `them` and `they hold`; `None` of none.
+fn one_or_many(n: usize) -> Option<(&'static str, &'static str, &'static str)> {
+    match n {
+        0 => None,
+        1 => Some(("", "it", "it holds")),
+        _ => Some(("s", "them", "they hold")),
+    }
+}
+
+/// How many claims the document makes over its geometry, which the diagnosis judges
+/// (`diagnose::claims`): each statement once in each instance and copy, however many rows its word
+/// is, and a `claim { … }` block once.
+pub fn geometry_claims(sk: &Sketch, map: &crate::program::SourceMap) -> usize {
+    let (mut blocks, mut stated) = (BTreeSet::new(), BTreeSet::new());
+    let mut unplaced = 0;
+    for c in sk.constraints.iter().filter(|c| c.claim) {
+        match (c.witness, map.site_of_constraint(c.id)) {
+            (Some(w), _) => { blocks.insert(w); }
+            (None, Some(site)) => { stated.insert((site.stmt, &site.path)); }
+            (None, None) => unplaced += 1,
+        }
+    }
+    blocks.len() + stated.len() + unplaced
 }
 
 /// **A solid drawn, not built** (#762): what an output read from solid `i`'s evaluation (a
