@@ -90,9 +90,8 @@ fn two_solids_that_touch_have_nothing_in_common() {
     let mut wrong = vec![];
     for (name,pair) in pairs() {
         for (i,m) in poses(6).iter().enumerate() {
-            // (two spheres all but concentric are searched to a limit and refused, and a shaft leaning
-            // either way in its bore is into it)
-            let apart: &[f64] = if matches!(name,"ball in seat" | "leaning shaft") { &[0.] } else { &[0.,-1.,-4.,-SHARED] };
+            // (a shaft leaning either way in its bore is into it)
+            let apart: &[f64] = if name == "leaning shaft" { &[0.] } else { &[0.,-1.,-4.,-SHARED] };
             for &k in apart {
                 let (a,b) = sunk(&*pair,k,m);
                 match combined(&a,&b,Op::Common,0.) {

@@ -824,9 +824,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`Brep::placed`); the reading is the kernel's (`brep::bearing`, its contract's *A face bears on a
   face where the two share area*).  **Two surfaces are one to `clear::CONTACT`** of the larger
   solid's size, what an assembly's interference takes for contact, and what they share is read to
-  the kernel's own tolerance where they are one to that.  **What is not read never holds**: a body
-  with no exact build, a face nothing is left of, a pose that is no solution, two faces that may lie
-  on one surface the kernel has no reading of — undecided, and why.  A patch unread beside one that
+  the kernel's own tolerance where they are one to that: on a plane, a cylinder, a cone, a ball, a
+  ring, a wall swept along a curve and a spline's sheet (#1956).  **What is not read never holds**: a body
+  with no exact build, a face nothing is left of, a pose that is no solution, two faces neither known
+  to be one surface nor shown to stand apart — undecided, and why.  A patch unread beside one that
   touches leaves the area `at least`.  The claim is of the two faces and nothing else: material the
   solids share elsewhere is `clear`'s to say.  Not read over a sweep (`claims::unswept`).
   `tests/faces_touching.rs` is the gate.
@@ -921,13 +922,15 @@ placement carries inside the blank; CLI test readers zero the offset.
   is stated*), and that is the far end of the interval reported, its near end the gap between two
   points found.  **A common that holds something proves nothing by itself**: what refutes is a ball
   in both solids, its middle found in the common and its radius read there off each exact
-  boundary, and it is what is said, how deep and where.  A common refused, or with no such ball wider
+  boundary, and it is what is said, how deep and where.  A common refused is asked finer
+  (`boolean::common`, #1956), and one a strip of which is too thin to mesh is read by its other faces.
+  One refused still, or with no such ball wider
   than the kernel's tolerance, decides nothing, and the claim is then read finer, its verdict saying
   why it was not decided exactly.  A contact is not certified, there being no room to prove
   (`GeometricEvidence::touching`).  Nor is a depth said that is mostly what the facets stray: one they
   refute is read so too, but of two a motion carries, which are asked at every pose.  Two flat solids, whose facets are their surfaces, are read by their facets,
   to the rounding of placing them.  `clear(d)` of `d` over 0 is read as it was.  `contact_claims.rs`
-  is the gate: a plane, a cylinder, a cone, a line, a point; a micrometre and a thousandth of one
+  is the gate: a plane, a cylinder, a cone, a ball's seat, a line, a point; a micrometre and a thousandth of one
   over and under; a press at its depth; a contact a solve makes.
   **A claim that holds is proved too, or says what is not** (#61, [0.349],
   `diagnose::certified_solids`; asked by `DiagnoseOptions::certify`, as a theorem's margin is,

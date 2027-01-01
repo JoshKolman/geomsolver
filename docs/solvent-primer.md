@@ -1985,8 +1985,9 @@ this: a ring a millimetre off its shoulder is as clear of the shaft as one seate
 - Each face is read as its body is finished, past every cut and round, in however many pieces, and
   where a copy stands; either may be a set of faces. The claim is of the two faces alone: parts that
   share material elsewhere may still touch here (`clear` says whether they do).
-- It reads flat faces, a pin in a bore of its own radius, a cone in its seat and a ball in a seat of
-  its radius. Any other two that may lie on one surface are **undecided**, never held.
+- It reads flat faces, a pin in a bore of its own radius, a cone in its seat, a ball in a seat of its
+  radius, a ring in its groove, and a wall on another of the same curve, swept the same way. Two not
+  known to be one surface nor shown to stand apart are **undecided**, never held, and it says why.
 - It moves nothing, `claim` written or not: place the ring with `seats` or another word of
   `std.place`. A whole solid is E040 (name the face), as are two faces of one solid, and the claim
   within `claim over`. Between a free curve and a line `touches` is a constraint (1.10).

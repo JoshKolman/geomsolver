@@ -3584,9 +3584,11 @@ fn axis_of(s: &Surface,t: &Surface) -> Option<(V,V)> {
         _ => { let f = s.frame(); Some((f.o,f.z)) }
     }.or_else(|| match (s,t) {
         (Surface::Plane(p),Surface::Sphere(c,_)) => Some((c.o,p.z)),
+        // (two about one centre turn about every line through it, any of them the axis: read about none,
+        // a ball a hair less than its bore was searched for a meeting it has not, to the search's limit)
         (Surface::Sphere(c,_),Surface::Sphere(d,_)) => {
             let w = sub(d.o,c.o);
-            (norm(w) > 0.).then(|| (c.o,unit(w)))
+            Some((c.o,if norm(w) > 0. { unit(w) } else { c.z }))
         }
         (Surface::Sphere(c,_),Surface::Plane(p)) => Some((c.o,p.z)),
         _ => None,
