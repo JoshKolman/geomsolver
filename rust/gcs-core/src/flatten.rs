@@ -97,6 +97,11 @@ static NONE: BTreeSet<String> = BTreeSet::new();
 /// `wasm32-unknown-unknown` aborts rather than unwinding, so recursion is bounded here.
 pub const MAX_DEPTH: usize = 32;
 
+/// How many sets deep one may be defined over another, `b := { q | q in a }` over `a`, and `q in a
+/// or q in c` two (#1951).  A chain of sets is expanded in a loop, a round for each, so this bounds
+/// the work and no stack: each round passes over what those before it made.
+pub const MAX_SETS: usize = 2048;
+
 /// How many statements an expansion may produce.  `repeat 1000000` is a program somebody can
 /// write; running out of memory is not the answer it should get.
 pub const MAX_FLAT: usize = 200_000;
@@ -1458,6 +1463,8 @@ struct WordState {
     /// built on rather than related, which a ring's instance may not do with its frame's datums
     /// (#566).
     declaring: BTreeSet<String>,
+    /// How many applications were put under another's outer keys (`keys::rooted`).
+    rooted: usize,
 }
 
 /// The sets the walk made (§6.21) and how each is drawn (`Walk::sets`).
@@ -1504,6 +1511,12 @@ struct SetState<'a> {
     /// What a set refused leaves unmade: each solid swept over it, and what a family's call given
     /// what its body does not take would have made of its own (`Walk::miscalled`).
     unmade: BTreeSet<String>,
+    /// Whether the walk has stopped at `MAX_DEPTH` since this was cleared: what the use being
+    /// applied makes is cut short.
+    cut: bool,
+    /// The points no drawing places whose uses of sets were cut off at a limit, and the solids read
+    /// at them (`Walk::unplaced`).
+    unplaced: BTreeSet<String>,
 }
 
 /// A document statement whose `a meets b` read a solid not built where the drawing stands
@@ -1891,6 +1904,8 @@ impl<'a> Walk<'a> {
                 errors: 0, refused: BTreeSet::new(),
                 swept: BTreeMap::new(), unmade: BTreeSet::new(),
                 judged: false,
+                cut: false,
+                unplaced: BTreeSet::new(),
                 of_solids: BTreeSet::new(),
                 made_of: BTreeSet::new(),
             },

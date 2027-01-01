@@ -60,6 +60,26 @@ whose `when` does not hold, and a family's call of itself are no reading of the 
 set that reads the solid is the solid's ring (`solid::faces::reads_itself`).  A walk that follows one
 set to another by name may rely on this after `set_reads`, and not before.  Gate: `set_rings`.
 
+**A chain of sets with no ring builds** (#1951), however each is over the one before: another set, a
+side of one, a union, a boundary, an instance's, a family's handed it.  Its uses are expanded in a loop,
+a round for each set (two for an `or`), on no stack and in time about linear: the table of aliases is
+kept from one round to the next (`alias_table_on`), a statement that uses no set is read once, and an
+application deeper than `keys::ROOTED` is named under the outermost of its keys.  What bounds it is said
+as a limit, once, and the solid it leaves unmade is not called no region (`Walk::unplaced`):
+
+- `MAX_SETS` (2048) rounds, E103 "the sets this reads are more than 2048 deep": work, which only a chain
+  with an end reaches, a ring being said before and a family's call of itself ended below.
+- `MAX_FLAT` statements, E103 at the set, **counted before any is expanded** (`set_rings::wide`): each
+  set used twice by the next comes to twice as many at every one.  Said used or not, as a ring
+  is, and of the fewest it can come to, so none is refused whose use would build.
+- `MAX_DEPTH` (32) calls of families, or words, each in the last's body: those are expanded on the stack
+  and may have no end, so the count ends them, E103.  Distinct families each calling the next are bound
+  by it too.
+- `regions::MAX_WITHIN` (16) sets each left out of the next, or measured from, E040.
+
+A walk that follows sets or statements from one to another does it in a loop or stops at `MAX_DEPTH`.
+Gate: `set_chains`, on a stack of a megabyte, the wasm module's.
+
 **What is there and is of the wrong kind is said there too** (#1934, `flatten/set_kinds.rs`): `<= ring`
 with `ring` a circle, `<= 30deg` for a length, `along: std.front.nosuch`, `p parallel len`.  A name has one
 reading, what it is (`Says::what`: drawn and of a kind, a path past a kind to a part it has none of, a
@@ -195,7 +215,7 @@ a seed's step in space (`place_of`), `RevolvedSurface::reversed`/`meridian_loops
 reads `{ NAME |` after `:=` as a body, not a group) and `component Name(F) := { p | … }`
 (`Component::set`, an empty body: the instance *is* the set).  Making one makes nothing
 (`flatten::sets::Site`, `Walk::set_made`).  Uses are expanded once every name is known
-(`Walk::expand_sets`, rounds, E003 past `MAX_DEPTH`): `q coincident S` walks the body under the
+(`Walk::expand_sets`, a round for each set of a chain, below): `q coincident S` walks the body under the
 use's own prefix (`{use scope prefix}#{stmt}.0.`, path + `Instance(stmt)`), the bound name an
 alias of `q`; `l tangent S` declares the contact at the bound name (in space, seeded at `l`'s
 middle until it is started on the set, below), states it `coincident l`, walks the body, then walks it again with `Scope::twin` set —

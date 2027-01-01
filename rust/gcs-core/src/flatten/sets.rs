@@ -305,9 +305,11 @@ impl SetState<'_> {
     /// (`SourceMap::made_of`).  An instance that is itself a set is one.
     pub(super) fn made_with(&mut self, set: &str, by: &str) {
         let own = format!("{set}.");
-        for (k, _) in own.match_indices('.') {
+        // (those the two share stand first, and are long where sets are deep: #1951)
+        let shared = own.bytes().zip(by.bytes()).take_while(|(a, b)| a == b).count();
+        for (k, _) in own.match_indices('.').skip_while(|(k, _)| *k < shared) {
             let instance = &own[..=k];
-            if !by.starts_with(instance) && !self.made_of.contains(instance) {
+            if !self.made_of.contains(instance) {
                 self.made_of.insert(instance.to_string());
             }
         }
@@ -468,9 +470,10 @@ impl<'a> Walk<'a> {
     }
 
     /// Expand every use of a set, each where the walk met it, until none is left.  A use's
-    /// expansion may hold a use of another set (a set defined over one), so this runs in rounds;
-    /// one still standing after `MAX_DEPTH` of them is refused.  None goes round to itself
-    /// (`Walk::set_rings`).
+    /// expansion may hold a use of another set (a set defined over one), so this runs in rounds,
+    /// one for each set of a chain.  None goes round to itself (`Walk::set_rings`), and a family
+    /// that calls itself is ended by `MAX_DEPTH`, each call standing deeper than the one it is
+    /// read from: what reaches `MAX_SETS` is a longer chain than is read, and is said so.
     pub(super) fn expand_sets(&mut self) {
         self.register_ranging();
         if self.sets.made.is_empty() {
@@ -484,7 +487,11 @@ impl<'a> Walk<'a> {
 
     /// `expand_sets`' rounds, while every set made is made inside a use.
     fn expand_set_uses(&mut self) {
-        for round in 0..=MAX_DEPTH {
+        let mut table = super::resolve::Tabled::default();
+        // which of the walk's statements a round has read and left as they are: what one names is
+        // made by then, so no later round reads it otherwise (#1951)
+        let mut read: Vec<bool> = Vec::new();
+        for round in 0..=MAX_SETS {
             // no word a set is used by, no table to build: the last round is usually this
             let words = |st: &Stmt| match &st.kind {
                 StmtKind::Relation(r) => r.form.written()
@@ -492,60 +499,66 @@ impl<'a> Walk<'a> {
                 StmtKind::Measured(_) => true,
                 _ => false,
             };
-            if !self.out.iter().any(|(st, _, _)| words(st)) {
+            read.resize(self.out.len(), false);
+            if !self.out.iter().zip(&read).any(|((st, _, _), &read)| !read && words(st)) {
                 return;
             }
-            let alias = self.alias_table();
+            self.alias_table_on(&mut table);
+            let alias = &table.alias;
             let out = std::mem::take(&mut self.out);
             let mut next = super::emitted::Emitted::default();
             let mut any = false;
             // some points of sets ([0.212]): each binder a point the set's is read with
-            let refused = self.register_binders(&out, &alias);
+            let refused = self.register_binders(&out, alias);
             let mut rest = out.into_held();
+            let mut were = std::mem::take(&mut read).into_iter();
             while let Some(mut one) = rest.next() {
+                read.resize(next.len(), false);
+                let was = were.next() == Some(true);
                 // what uses a set is a relation or a measurement: any other statement is as it was
-                if !matches!(one.0.kind, StmtKind::Relation(_) | StmtKind::Measured(_)) {
+                if was || !matches!(one.0.kind, StmtKind::Relation(_) | StmtKind::Measured(_))
+                    // or uses a set whose body reads what is not there, said there (#1917)
+                    || self.uses_broken(&one.0.kind, &one.2, alias)
+                {
                     next.push_held(one);
-                    continue;
-                }
-                // of a set whose body reads what is not there, said there (#1917)
-                if self.uses_broken(&one.0.kind, &one.2, &alias) {
-                    next.push_held(one);
+                    read.push(true);
                     continue;
                 }
                 let (st, path, sc) = &mut *one;
-                if !self.binding(st, sc, &alias, &refused) {
+                if !self.binding(st, sc, alias, &refused) {
                     any = true;
                     continue;
                 }
                 // the notation of sets, read against what its operand is (#783)
-                if !self.notation(st, sc, &alias) {
+                if !self.notation(st, sc, alias) {
                     any = true;
                     continue;
                 }
                 let (st, path, sc) = (&*st, path.as_slice(), &*sc);
                 let errors = self.sets.errors;
                 // a set measured from, or where one ends (#183 F2, F7): a point of its own
-                if let Some(made) = self.measured_sets(st, path, sc, &alias) {
+                if let Some(made) = self.measured_sets(st, path, sc, alias) {
                     any = true;
                     next.extend(made);
                     continue;
                 }
                 // outside a set no bound of its own turns round (#737): a point of its own
-                if let Some(made) = self.complement(st, path, sc, &alias) {
+                if let Some(made) = self.complement(st, path, sc, alias) {
                     any = true;
                     next.extend(made);
                     continue;
                 }
-                let Some((rel, found)) = self.set_use(st, sc, &alias) else {
+                let Some((rel, found)) = self.set_use(st, sc, alias) else {
                     next.push_held(one);
+                    read.push(true);
                     continue;
                 };
                 any = true;
-                if round == MAX_DEPTH {
-                    let (_, abs) = &found[0];
-                    let m = format!("`{}` is defined in terms of itself", public_path(abs));
-                    self.once(Code::E003, st.span, m);
+                if round == MAX_SETS {
+                    let m = format!("the sets this reads are more than {MAX_SETS} deep, each \
+                                     defined over the next");
+                    self.once(Code::E103, st.span, m);
+                    self.unplaced(rel.form.written().expect("a set's use is written"), sc, alias);
                     continue;
                 }
                 let pair = found.len() == 2
@@ -567,25 +580,29 @@ impl<'a> Walk<'a> {
                 }
                 self.aside.held = next.len() + rest.len();
                 let su = self.set_use_of(st, rel, path, sc, found);
-                self.note_made_of(&su, &alias);
+                self.note_made_of(&su, alias);
                 // one set touched at a point: by a plane, the one thing that can be
                 let touch = !pair && su.w.word.text == "tangent" && !su.w.args.is_empty();
+                self.sets.cut = false;
                 if pair {
                     self.expand_pair(&su);
                 } else if reaches(su.w) {
                     // a distance from a set, or a side of one grown (F4)
-                    self.expand_reach(&su, &alias);
+                    self.expand_reach(&su, alias);
                 } else if touch {
                     self.expand_touch(&su);
-                } else if let Some(members) = self.shell_members(su.set().1, &alias) {
+                } else if let Some(members) = self.shell_members(su.set().1, alias) {
                     // the inside of a closed shell (#953): recorded, its body never applied
                     let abs = su.set().1.to_string();
-                    self.enclose(&su, members, &abs, &alias);
+                    self.enclose(&su, members, &abs, alias);
                 } else {
-                    self.expand_use(&su, &alias);
+                    self.expand_use(&su, alias);
+                }
+                if self.sets.cut {
+                    self.unplaced(su.w, sc, alias);
                 }
                 if self.sets.errors > errors {
-                    self.refuse_at(&st.kind, sc, &alias);
+                    self.refuse_at(&st.kind, sc, alias);
                 }
                 next.append(&mut self.out);
                 self.aside.held = 0;
@@ -609,6 +626,19 @@ impl<'a> Walk<'a> {
             .filter(|(abs, rest)| rest.is_empty() && self.sets.probes.contains(abs))
             .map(|(abs, _)| abs).collect();
         self.sets.refused.extend(points);
+    }
+
+    /// A use of a set cut off at a limit, said: the point it puts in the set, where no drawing
+    /// places it, is left unmade with the solid read at it (`Walk::unmade_by_refusal`), so nothing
+    /// says the solid is no region (#1951).
+    fn unplaced(&mut self, w: &Written, sc: &Scope, alias: &BTreeMap<String, String>) {
+        let points: Vec<String> = w.ops.iter().filter_map(|r| self.look(alias).raw(r, sc))
+            .filter(|(p, rest)| rest.is_empty() && self.sets.probes.contains(p))
+            .map(|(p, _)| p).collect();
+        for p in points {
+            self.sets.unplaced.extend(p.strip_suffix(keys::probe("").as_str()).map(String::from));
+            self.sets.unplaced.insert(p);
+        }
     }
 
     /// **The notation of sets, against a set** (#783): what a statement written in it says once its
@@ -1428,8 +1458,10 @@ impl<'a> Walk<'a> {
             return self.once(Code::E040, at, m);
         }
         let errors = self.sets.errors;
-        if let Some((other, outside)) = self.side_of_set(abs, alias, su.u.path) {
-            return self.reach_across(su, lowered, other, outside, alias);
+        if let Some((other, lowered)) = self.reach_across(abs, &lowered, su.u.path, alias) {
+            let rel = Relation { form: RelationForm::Written(lowered), ..su.u.rel.clone() };
+            let across = self.set_use_of(su.u.st, &rel, su.u.path, su.u.scope, vec![(k, other)]);
+            return self.expand_reach(&across, alias);
         }
         // what it is a side of was made here, and refused: a family that calls itself without
         // end is that, and not a set with no surface (#1952)
@@ -1562,22 +1594,26 @@ impl<'a> Walk<'a> {
 
     /// A distance from one side of another set, `{ q | q outside S }` or `{ q | q inside S }`
     /// (#209): from `S`'s surface, the sides turned round from its outside and as they are from
-    /// its inside — `lowered` the use, its side said as a bound.
+    /// its inside — and where `S` is one side of another in turn, from that one's, to the set that
+    /// is none, in a loop and not a call apiece (#1951).  That set and the use of it, from
+    /// `lowered`, the use its side said as a bound; `None` where `abs` is no side of another.
     fn reach_across(
         &mut self,
-        su: &SetUse,
-        mut lowered: Written,
-        other: String,
-        outside: bool,
+        abs: &str,
+        lowered: &Written,
+        path: &[PathStep],
         alias: &BTreeMap<String, String>,
-    ) {
-        if outside {
+    ) -> Option<(String, Written)> {
+        let (mut of, mut turned) = self.side_of_set(abs, alias, path)?;
+        while let Some((other, outside)) = self.side_of_set(&of, alias, path) {
+            of = other;
+            turned ^= outside;
+        }
+        let mut lowered = lowered.clone();
+        if turned {
             lowered.turn_side();
         }
-        let rel = Relation { form: RelationForm::Written(lowered), ..su.u.rel.clone() };
-        let found = vec![(su.set().0, other)];
-        let across = self.set_use_of(su.u.st, &rel, su.u.path, su.u.scope, found);
-        self.expand_reach(&across, alias)
+        Some((of, lowered))
     }
 
     /// A reach whose set's number is a **distance**, moved by the offset, or whose point is a

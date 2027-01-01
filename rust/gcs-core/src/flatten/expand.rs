@@ -44,6 +44,7 @@ impl<'a> Walk<'a> {
         if depth > MAX_DEPTH {
             if let Some(st) = body.first() {
                 self.once(Code::E103, st.span, format!("nested more than {MAX_DEPTH} deep"));
+                self.sets.cut = true;
             }
             return;
         }

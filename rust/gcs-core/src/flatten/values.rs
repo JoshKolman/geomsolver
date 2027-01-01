@@ -2091,7 +2091,9 @@ impl<'a> Walk<'a> {
                     let name = format!("{}.{member}", d.name);
                     if here.insert(name.clone()) {
                         if depth + 1 == MAX_DEPTH || name.split('.').count() > MAX_DEPTH {
-                            self.err(Code::E041, d.span, "group nesting is cyclic or too deep");
+                            self.err(Code::E041, d.span, format!("groups are more than \
+                                {MAX_DEPTH} deep here, each named by the next, or one is made of \
+                                itself"));
                             return false;
                         }
                         if pending.len() + extra.len() >= MAX_FLAT {

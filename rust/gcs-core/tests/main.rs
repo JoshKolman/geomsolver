@@ -376,6 +376,7 @@ mod sections;
 mod sector;
 mod seeds;
 mod seen_from_blocks;
+mod set_chains;
 mod set_picks;
 mod set_regions;
 mod set_mistakes;

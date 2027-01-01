@@ -137,7 +137,7 @@ builds a relation with nothing but its form.  Words: `WordDef::body` is `Vec<Stm
 declarations, and [0.222] equations of integrals, §9.12 — what an equation measures and is over
 read as entities and what its numbers read as numbers, `param_kinds`; a claimed use claims them
 and each carries the use's text as its `head`), applied synchronously in the walk's Relation arm (`Walk::apply_word`; numbers
-bound in the closure's `vals`, selector words substituted; `applying_words` for E003); sets:
+bound in the closure's `vals`, selector words substituted; `applying_words` for E003, and E103 past `MAX_DEPTH`); sets:
 `expand_use`.  A set may be written in place on the right of `coincident`/`tangent`/`distance(…)`
 (`P::inline_set_use`, hoisted by `P::hoist_in_place` as a statement under a key the source
 cannot write, `Chained::InPlace` naming the relation that holds it (#745), described by its

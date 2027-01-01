@@ -814,14 +814,21 @@ pub(super) fn ends_term(w: &crate::syntax::Written, point: EntRef, edge: EntRef,
     Ok((point.i(), RegionTerm::new(shape, cmp, TermNumber::stated(0.0))))
 }
 
+/// How deep a set may be one another leaves out or measures from, `{ q | q not in { r | r in a; r not
+/// in b } }` over a set of that kind in turn: a region is worked out through each, on the stack, and
+/// none is in terms of itself (`flatten::set_rings`).
+const MAX_WITHIN: usize = 16;
+
 /// The terms of the sets a region's terms (those stated of `probe`) measure from (#183 F2, F7),
 /// from the points their bodies were applied to, those points held (they stand for no place);
-/// `Err` for a set measured in terms of itself, `None` where what is wrong with one was said.
+/// `Err` for a set within another more than `MAX_WITHIN` deep, `None` where what is wrong with one
+/// was said.
 pub(super) fn fill_sets(sk: &mut Sketch, terms: &mut [crate::model::RegionTerm], probes: &Probes,
                         probe: usize, depth: usize) -> Result<(), Option<String>> {
     use crate::model::{RegionShape, Target};
-    if depth > 16 {
-        return Err(Some("a set measured from is measured in terms of itself".to_string()));
+    if depth > MAX_WITHIN {
+        return Err(Some(format!("sets are left out of one another, or measured from, more than \
+                            {MAX_WITHIN} deep here, each within the last")));
     }
     // a set's point held and its own terms filled, in turn
     type Terms = Vec<crate::model::RegionTerm>;

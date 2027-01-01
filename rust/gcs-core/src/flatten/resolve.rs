@@ -257,6 +257,18 @@ impl<'w, 'a> Lazy<'w, 'a> {
     }
 }
 
+/// The walk's table of aliases, kept from one reading to the next (`Walk::alias_table_on`).
+#[derive(Default)]
+pub(super) struct Tabled {
+    pub alias: BTreeMap<String, String>,
+    /// How many of `Walk::aliases` it has read.
+    read: usize,
+    /// Those of them that name nothing yet.
+    left: Vec<usize>,
+    /// The keys standing at no declared name, which one made later may move.
+    open: BTreeSet<String>,
+}
+
 /// A name and the field path left over, as one dotted name.
 pub(super) fn dotted(root: String, rest: Vec<String>) -> String {
     std::iter::once(root).chain(rest).collect::<Vec<_>>().join(".")
@@ -1558,6 +1570,57 @@ impl<'a> Walk<'a> {
         alias
     }
 
+    /// `kept`, what `alias_table` gave, brought up to the aliases and the names made since, both
+    /// only ever added to: those aliases read, with those that named nothing before, and followed
+    /// where they land with the ones a name or an alias made since may still move.  What a table
+    /// built afresh gives, at the cost of what is new: a round of sets' uses makes a few aliases,
+    /// and a table a round was the cost of a chain of sets, squared (#1951).
+    pub(super) fn alias_table_on(&self, kept: &mut Tabled) {
+        let alias = &mut kept.alias;
+        let mut open = std::mem::take(&mut kept.open);
+        for (j, (abs, r, sc)) in self.aliases.iter().enumerate().skip(kept.read) {
+            match self.reading(&*alias, r, sc) {
+                Some(to) => {
+                    alias.insert(abs.clone(), to);
+                    open.insert(abs.clone());
+                }
+                None => kept.left.push(j),
+            }
+        }
+        kept.read = self.aliases.len();
+        while !kept.left.is_empty() {
+            let before = kept.left.len();
+            kept.left.retain(|&j| {
+                let (abs, r, sc) = &self.aliases[j];
+                if alias.contains_key(abs) {
+                    return false;
+                }
+                let Some(to) = self.reading(&*alias, r, sc) else { return true };
+                alias.insert(abs.clone(), to);
+                open.insert(abs.clone());
+                false
+            });
+            if kept.left.len() == before {
+                break;
+            }
+        }
+        for _ in 0..MAX_DEPTH {
+            let mut moved = false;
+            for k in &open {
+                if let Some(next) = self.moved(&*alias, &alias[k]) {
+                    alias.insert(k.clone(), next);
+                    moved = true;
+                }
+            }
+            if !moved {
+                break;
+            }
+        }
+        // (one standing at a name declared is where it ends, `moved`)
+        open.retain(|k| !self.names.contains(&alias[k]));
+        kept.open = open;
+    }
+
     /// An alias's reference as the table's first pass reads it, through `alias`: the name it
     /// finds and the field path left over, as one name.
     fn reading(&self, alias: &dyn Aliases, r: &Ref, sc: &Scope) -> Option<String> {
@@ -2457,6 +2520,8 @@ impl<'a> Walk<'a> {
         // nor is a set of faces not made, its solid's faces not named (#993)
         let faces = super::queries::Read::of(&self.faces);
         unmade.extend(faces.unmade());
+        // nor is a solid over a set read deeper than one is, said where it was cut off (#1951)
+        unmade.extend(self.sets.unplaced.iter().cloned());
         if unmade.is_empty() && failed.is_empty() && self.sets.said.is_empty()
             && self.sets.broken.is_empty() && !self.standard.given.any_several()
             && !faces.waits_on(out.iter().map(|o| &o.0.kind)) {
