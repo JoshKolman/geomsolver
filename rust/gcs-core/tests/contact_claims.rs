@@ -383,3 +383,46 @@ fn a_spline_pressed_into_its_hub_is_not() {
     assert!((found[0].measured().unwrap() + deep).abs() < 1e-3 * deep, "{text}");
     assert!(found[0].measurement().unwrap().interval().unwrap().lower() <= -deep, "{text}");
 }
+
+/// **A seat cut as one solid, and a ball sunk aslant into it kept with it, cut from it or joined to it by a
+/// second statement, is built** (#1978): 1.2e-6 down and across, refused as two cells joined round an edge,
+/// for the circle the two balls meet in had no vertex on the seat's seam or its rim.  Each to its closed
+/// form: half a right angle off the vertical, the film is `δR²·π(1 + cos 45°)/2` and lies over three
+/// quarters of the hollow.
+#[test]
+fn a_ball_sunk_aslant_is_built_with_its_seat_by_a_second_statement() {
+    use crate::common::built;
+    use gcs_core::brep::props::{area, volume};
+    use std::f64::consts::PI;
+    let at = |p: [f64; 3]| format!("({:.12}mm, {:.12}mm, {:.12}mm)", p[0], p[1], p[2]);
+    let (hollow, slant) = (2.0 / 3.0 * PI * 512.0, 0.5f64.sqrt());
+    for way in [[0.0, -1.0, -1.0], [0.0, 1.0, -1.0], [1.0, 0.0, -1.0]] {
+        for deep in [1.2e-6, 4.8e-6] {
+            let d = way.map(|x: f64| x * deep * slant);
+            let film = deep * 64.0 * PI * (1.0 + slant) / 2.0;
+            for (said, want, over) in [
+                ("kept := solid(seat)\nball common kept\n", film, 0.75),
+                ("kept := solid({ q | q in seat; q in ball })\n", film, 0.75),
+                ("kept := solid(seat)\nball cut kept\n", 32000.0 - hollow - film, 0.75),
+                ("kept := solid(seat)\nball union kept\n", 32000.0 + hollow - film, 1.25),
+            ] {
+                let e = solved(&format!("{HEAD}use std.solids (common, union)\nuse std.sets\n{}\
+                    o := point hint({o})\nfix({o}) o\ne := point hint({c})\nfix({c}) e\n\
+                    ball := solid(std.sets.Ball(e, r: 8mm))\n\
+                    seat := solid({{ q | q in block; q not in std.sets.Ball(o, r: 8mm) }})\n{said}",
+                    polygon("block", "top", &[(-20., -20.), (20., -20.), (20., 20.), (-20., 20.)],
+                        "Prism(FACE, from: 0mm, to: 20mm)"),
+                    o = at([0.0, 0.0, 20.0]), c = at([d[0], d[1], 20.0 + d[2]])));
+                assert!(e.diags.is_empty(), "{d:?}: {:#?}", e.diags);
+                let b = built(&e, "kept").0.solid;
+                let v = volume(&b);
+                assert!((v - want).abs() < 1e-3 * film + 1e-11 * want, "{d:?} {said}: {v}, not {want}");
+                // (the moved ball's own face the larger of what the second statement leaves)
+                let half = 2.0 * PI * 64.0;
+                let most = b.faces().iter().filter(|f| f.surface.kind() == "sphere")
+                    .map(|f| area(&b, f)).fold(0.0, f64::max);
+                assert!((most - over * half).abs() < 1e-3, "{d:?} {said}: {most}, not {}", over * half);
+            }
+        }
+    }
+}

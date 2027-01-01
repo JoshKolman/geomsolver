@@ -1159,6 +1159,7 @@ across).
 ## An edge's crossing beside its end is the end only where the meeting passes the end
 
 **Gate:** `raster_moves::a_slide_crossing_the_last_ones_wall_beside_its_corner_is_cut`,
+`near_spheres::a_ball_sunk_sideways_has_its_seam_and_its_pole_at_every_depth`,
 `meeting::a_leaning_rim_is_cut_to_its_round_past_a_vertex_on_its_contact`.
 
 An edge lies in each of its own faces, so where it meets a surface it is on each one's meeting with
@@ -1169,7 +1170,17 @@ faces' meetings, and the end is off one of them, the crossing is the vertex** (#
 cylinders of one radius a degree apart cross 1e-3 from where the first leaves the stock's top, and the
 corner there stands 7e-7 off the second. Read at the corner, the crossing gave the edge a vertex the
 top's meeting took and the cylinder's own did not; that one ran on past the top and left a slit. A
-crossing within `clear` of the end is the end, as before: the two are one place to every phase after.
+crossing within `clear` of a corner is the corner: the two are one place to every phase after, and the
+meeting of the third face there takes the vertex.
+
+**Within `clear` too, the crossing is the vertex where nothing takes one at the end** (#1978): the end is off
+every one of the edge's faces' meetings, or no face comes to it but the edge's own. A hollow's seam crosses
+the ball sunk `k` tolerances aslant into it `k/√2` from the seam's foot at the rim, the rim crosses it as near,
+and the circle the two balls meet in passes that foot `k/2` away. Read at the foot, the circle had no vertex
+from 16 tolerances, where it leaves `on_curve`, to 90, where the crossing is `clear`: its piece was closed
+about the ball's pole with no seam and no edge there, its pcurve leaping a turn, or the cut was refused.
+Taken so at a corner as well, a plate's strips leaning 1e-5 did not unite in every order
+(`brep_coincident::strips_crossing_a_plates_true_edges_unite_in_every_order`).
 
 **Two faces that cross beside such an edge are ordered by where they stand at it**
 (`complex::crossed_beside`): the short edge between the corner and the crossing is one with the top's

@@ -1104,7 +1104,7 @@ fn healed(edges: &[WEdge],pool: &Pool,mut faces: Vec<Face>,mut history: Vec<Face
     result.set_history(history);
     outer_first(&mut result,&parted);
     // a loop through a pole of its surface, a meeting arriving there, closed along it (#797)
-    result.close_poles();
+    result.close_poles_to(pool.tol.length());
     // (the loose edges ending there measured again, their pcurves' ends seated on the pole's row)
     result.measure_merged_at_poles(&loose,pool.tol.length(),&mut standing);
     super::query::certify_shells(result.finish())
@@ -1669,7 +1669,7 @@ pub(crate) fn selection_by(complex: &Complex,keep: &dyn Fn(usize) -> bool,origin
     out.compacted();
     outer_first(&mut out,&parted);
     // a loop through a pole, a pole edge cut where a meeting reaches it, closed along it (#797)
-    out.close_poles();
+    out.close_poles_to(complex.tol.length());
     Ok(super::query::certify_shells(rejoined(out.finish())))
 }
 
@@ -2493,6 +2493,8 @@ impl<'a> Arrangement<'a> {
         }).collect();
         let (solids,boxes,located,near) = (&self.solids,&self.boxes,&self.located,self.near);
         let bounded = &bounded;
+        // (and the faces that come to each vertex: an edge's end is a corner where one not its own does)
+        let met_at: Sides<Vec<Vec<usize>>> = Sides::new(n,|s| solids[s].faces_at());
         // Lazily build the support hulls only where the known meetings
         // still require a search. Each cache expires with this arrangement.
         let edges: Sides<Vec<_>> = Sides::new(n,|s| solids[s].edges().iter().map(|_| std::sync::OnceLock::new()).collect());
@@ -2544,7 +2546,8 @@ impl<'a> Arrangement<'a> {
             };
             // (taken to its end at the arrangement's own tolerance, whatever the edge's: every other
             // edge crossing the same surfaces there is read at that, `at_its_ends`)
-            let meets = at_its_ends(meets,c,e.t,surface,by_face,fine);
+            let meets = at_its_ends(meets,c,e.t,surface,by_face,
+                e.v.map(|v| met_at[s][v.index()].iter().any(|h| !bounded[s][i].contains(h))),fine);
             // (where no meeting of the two is known, it is traced, and through where they touch)
             let meets = if known.is_some() { meets } else {
                 let own: Vec<&Surface> = bounded[s][i].iter().map(|&h| &solids[s].faces()[h].surface).collect();
@@ -4046,7 +4049,7 @@ impl<'a> Arrangement<'a> {
         }
         // (as the result's are: a piece round a ball's pole read 0.06 of 7 mm² short without, and a sound
         // cut was refused, CADGenBench 211 through its middle, no small body known to show it)
-        ed.close_poles();
+        ed.close_poles_to(tol);
         let laid = ed.finish();
         let mut ends: BTreeMap<u32,(usize,f64)> = BTreeMap::new();
         let (mut strips,mut uses) = (0.,0);
@@ -4549,6 +4552,13 @@ impl<'s,'a> Touches<'s,'a> {
 /// boundary, a slit in the other's (a ball-end mill's half cylinder crossing the last pass's 1e-3
 /// from where that leaves the stock's top).
 ///
+/// **Nor, within `clear` of it, where nothing takes a vertex at the end** (#1978): the end is off every
+/// one of those meetings, or it is no `corner`, no face coming to it but the edge's own, and off one of
+/// theirs. At a corner the meeting of the face that comes to it takes the vertex there, and the two are
+/// one place. At the foot of a hollow's seam nothing does: the seam crosses the ball sunk into the hollow
+/// beside the rim, and the rim beside the seam, and read at the seam's foot, which the circle the two
+/// balls meet in passes more than `ON_CURVE` off, that circle had no vertex on either.
+///
 /// **Nor is it the end where the edge has gone out of the surface between the two and back** (#1950): by
 /// more than the tolerance, however little, they are two crossings (`leaves`). A boss's seam leaning a
 /// hair off square to the edge its foot crosses leaves the wall that foot sweeps by 7.5e-7.
@@ -4558,12 +4568,16 @@ impl<'s,'a> Touches<'s,'a> {
 /// walls that cross there, each a point of its own. Taken to its end at eight times what it was
 /// measured at, that one alone was a touch at the corner, the meeting's curve passed the corner by,
 /// and the wall's strip was closed at its foot and open at its top.
-fn at_its_ends(meets: Meets,c: &Curve,t: [f64;2],surface: &Surface,by_face: &[Vec<Curve>],tol: Tol) -> Meets {
+fn at_its_ends(meets: Meets,c: &Curve,t: [f64;2],surface: &Surface,by_face: &[Vec<Curve>],corner: [bool;2],tol: Tol) -> Meets {
     let Meets::At(roots) = meets else { return meets };
     let reach = tol.on_curve();
     let on_each = |s: f64| {
         let p = c.point(s);
         by_face.iter().all(|cs| cs.iter().any(|g| g.passes(p,reach)))
+    };
+    let off_every = |s: f64| {
+        let p = c.point(s);
+        !by_face.iter().flatten().any(|g| g.passes(p,reach))
     };
     // (the surface's sign at the end, and as far past the crossing)
     let crosses = |end: f64,s: f64| {
@@ -4583,7 +4597,8 @@ fn at_its_ends(meets: Meets,c: &Curve,t: [f64;2],surface: &Surface,by_face: &[Ve
         let end = if s-t[0] <= t[1]-s { t[0] } else { t[1] };
         let (s,touch) = if s == end || !hugs(end,s) { (s,touch) }
             else if returns(end,s) { (s,false) }
-            else if distance(c.point(s),c.point(end)) > tol.clear() && !on_each(end) && on_each(s) && crosses(end,s) { (s,false) }
+            else if !on_each(end) && on_each(s) && crosses(end,s)
+                && (distance(c.point(s),c.point(end)) > tol.clear() || !corner[(end == t[1]) as usize] || off_every(end)) { (s,false) }
             else { (end,true) };
         if !out.iter().any(|r| r.0 == s) { out.push((s,touch)) }
     }

@@ -839,7 +839,8 @@ every vertex ours.
 
 ## A loop through a pole is closed along it
 
-**Gate:** `cone_points::two_cones_at_one_apex_touching_along_a_generator`; in the solver's suite
+**Gate:** `cone_points::two_cones_at_one_apex_touching_along_a_generator`,
+`near_spheres::a_sunk_ball_has_its_poles_whichever_way_it_lies`; in the solver's suite
 `brep::two_sectors_sharing_an_apex_meet_in_lines_and_mesh_closed`.
 
 **A loop through a pole is closed along it** (#797; brep-bench's singular/sectors-sharing-an-apex).
@@ -860,6 +861,27 @@ one laid — as a primitive's loop does. It mends the parameters alone: which us
 pole is the face's split as walked.
 `brep::two_sectors_sharing_an_apex_meet_in_lines_and_mesh_closed` (the common's volume and areas
 their closed forms by Gauss–Bonnet, its mesh closed) is the gate.
+
+**A Boolean closes to its own tolerance, and lays no edge shorter than an end's value is known to**
+(`Editor::close_poles_to`, #1978). A use ending within that tolerance of the pole is at it though its edge
+records no gap so small: a circle a tolerance beside a ball's pole was left with a corner there and no
+edge along it. And an end standing off the pole is at its value only to its coordinates' rounding over how
+far off it stands: a rim 3.9e-7 from one read 1.25e-9 past the seam it met, and a pole's edge that long,
+laid against the way its loop goes, left the face without a mesh.
+
+## A use is one curve in its face's parameters, leaping no period
+
+**Gate:** `near_spheres::a_rim_leaping_a_period_is_refused`.
+
+**A use is one curve in its face's parameters** (`Brep::check`'s `leap`, #1978). An inverse's pcurve is read
+on the branch nearest the line between its ends. An edge running the other way round from the one end to
+the other is on its face all along and leaps a period on the way, its loop closing round what the edge does
+not. So a ball's face held a pole its loop did not reach, its seam and the pole's edge missing, and was
+passed: its loop closed, every point of it on its edge, its edges used once each way. `check` reads each use
+between the eighths it is held to its edge at, halving where two stand more than half a period apart until no
+parameter is left between, and refuses a jump of a period there. At a pole, where an edge turns half a period
+at once and within its tolerance of one any part of it, there is nothing to refuse. What a file gives is read
+so by `sound`, which the same rule holds more closely ([step-read.md](step-read.md)).
 
 ## A loop of one use through a pole is closed along it
 
