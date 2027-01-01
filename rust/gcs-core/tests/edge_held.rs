@@ -240,3 +240,85 @@ fn a_wall_as_far_as_it_reaches_is_its_surface_and_not_what_is_behind_it() {
         }
     }
 }
+
+/// What balls of `r` rolled on a floor `z = 0` against the side `y = 4` of a rib from x = 10 to 50, its top
+/// sloping from 5 to 0.5 and rounded 2 there, leave under them from x = 10 to where the round comes down to
+/// the floor, by their definition: each ball's centre `r` up, and `r` off the side or, past their seam, the
+/// round; at each height of each section, out from the rib to the nearest ball.
+fn beside_a_sloping_round(r: f64) -> f64 {
+    let (half, rim, slope) = (4.0, 2.0, 4.5 / 40.0);
+    let (c, s) = (1.0 / f64::hypot(1.0, slope), slope / f64::hypot(1.0, slope));
+    // (how far past the seam, square to the top; and `y` at `d` from the round's axis)
+    let past = |x: f64, z: f64| (z - (5.0 - (x - 10.0) * slope) + rim / c) * c;
+    let out = |h: f64, d: f64, flat: f64| if h <= 0.0 { flat } else { half - rim + (d * d - h * h).max(0.0).sqrt() };
+    let stop = 10.0 + (5.0 - rim / c) / slope;
+    // before `from` every ball within reach touches the side
+    let from = stop - r / slope - 3.0 * r;
+    let step = r / 400.0;
+    let n = ((stop - from + 4.0 * r) / step) as usize;
+    let balls: Vec<(V, [f64; 2])> = (0..=n).map(|i| {
+        let x = from - 2.0 * r + step * i as f64;
+        let h = past(x, r);
+        let k = if h > 0.0 { h * r / (rim + r) } else { 0.0 };
+        ([x, out(h, rim + r, half + r), r], [x - k * s, r - k * c])
+    }).collect();
+    let (nx, nz) = (200, 200);
+    let section = |x: f64| -> f64 {
+        let i = balls.partition_point(|b| b.1[0] < x);
+        let (a, b) = (balls[i - 1].1, balls[i].1);
+        let high = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+        let near = &balls[balls.partition_point(|b| b.0[0] < x - r)..balls.partition_point(|b| b.0[0] < x + r)];
+        (0..nz).map(|j| {
+            let z = high * (j as f64 + 0.5) / nz as f64;
+            let ball = near.iter().filter_map(|(p, _)| {
+                let q = r * r - (x - p[0]).powi(2) - (z - r).powi(2);
+                (q > 0.0).then(|| p[1] - q.sqrt())
+            }).fold(f64::INFINITY, f64::min);
+            (ball - out(past(x, z), rim, half)).max(0.0)
+        }).sum::<f64>() * high / nz as f64
+    };
+    (from - 10.0) * r * r * (1.0 - PI / 4.0)
+        + (0..nx).map(|i| section(from + (stop - from) * (i as f64 + 0.5) / nx as f64)).sum::<f64>() * (stop - from) / nx as f64
+}
+
+/// **A side that goes on into the round of its top before the run ends leaves nothing bare** (#1957): where
+/// the top slopes down to the floor, the seam between the side and the top's round leans back over the run
+/// from the edge's own end, and the ball's touch crosses it short of that end.  The run carried straight on
+/// along the side's plane stood off the round past it: 0.044 and 0.178 mm² bare by 0.1 and 0.2 on a plate,
+/// 0.006 to 0.099 by 0.1 to 0.4 beside a rib half proud of a barrel.  What is added is what the balls leave:
+/// on the plate by `beside_a_sloping_round`, on the barrel by the same integral (numpy, rows doubled until
+/// it held to 3e-5).
+#[test]
+fn a_side_rounded_past_the_seam_of_its_tops_round_is_covered() {
+    let web = "step(v: 5mm) (r1 := line) -> step(u: 50mm, v: 0.5mm) (top := line)";
+    let plate = |rest: &str| on_a_plate(web, rest).replace("body := solid(base)", "rib.top round(r: 2mm) rib.near\nbody := solid(base)");
+    let bare = volume(&solved(&plate("")), "body");
+    for r in [0.1, 0.2, 0.3, 0.5, 1.0] {
+        let b = exact(&solved(&plate(&format!("body.rib.near round(r: {r}mm) body.base.floor"))), "body");
+        b.check(1e-4).unwrap();
+        assert!(bare_back(&b, [30.0, -4.0, 0.0], [0.0, -1.0, 0.0]) < 1e-9, "{r}");
+        let (got, want) = (props::volume(&b) - bare, beside_a_sloping_round(r));
+        assert!((got - want).abs() < 1e-4 * want, "{r}: {got}, {want}");
+    }
+    let barrel = |rest: &str| crate::rib_foot::flush("u: 100mm, v: 40.5mm", crate::rib_foot::TOP, "body.rib")
+        .replace("body.rib round(r: 2mm) body.nose\n", rest);
+    let bare = volume(&solved(&barrel("")), "body");
+    for (r, want) in [(0.1, 0.09682), (0.2, 0.38583), (0.3, 0.86482), (0.4, 1.53157), (1.0, 9.3473)] {
+        let b = exact(&solved(&barrel(&format!("body.rib.near round(r: {r}mm) body.nose\n"))), "body");
+        b.check(1e-4).unwrap();
+        assert!(bare_back(&b, [70.0, -4.0, 40.0], [0.0, -1.0, 0.0]) < 1e-9, "{r}");
+        let got = props::volume(&b) - bare;
+        // (the body is measured to some 1e-11 of its 713,346)
+        assert!((got - want).abs() < 2e-5 + 3e-5 * want, "{r}: {got}, {want}");
+    }
+}
+
+/// **A flat there is refused, and said by the seam** (#1957): no ball rolls it on over the round.
+#[test]
+fn a_flat_past_the_seam_of_its_tops_round_is_refused() {
+    let web = "step(v: 5mm) (r1 := line) -> step(u: 50mm, v: 0.5mm) (top := line)";
+    let src = on_a_plate(web, "body.rib.near chamfer(0.5mm) body.base.floor")
+        .replace("body := solid(base)", "rib.top round(r: 2mm) rib.near\nbody := solid(base)");
+    let why = refused(&solved(&src), "body");
+    assert!(why.contains("`rib.taken.round`, which `rib.near` goes on into smoothly across the seam at"), "{why}");
+}

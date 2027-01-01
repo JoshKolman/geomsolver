@@ -1736,6 +1736,18 @@ in the open past its face takes nothing. The kernel asks the same of what it rol
 (`Band::enters`, `smooth::on_body`, and of a fill's flat `fillet::fill_stands`). Not asked: a touch
 on a face the side goes on into past a seam (`Run`'s piece beyond it).
 
+**A carried fill stops at no seam it crosses, so it is carried over none that leaves its surface**
+(#1957, `piece::leaves`). `seams_beside` reads the seams that run beside an edge and lets off one that
+ends at the edge's own end, as the table's rule (the run going on into the next piece). That holds
+where the seam leaves the edge square. Where it leans back over the run (a rib's sloping top rounded
+into its side, the round coming down to the floor where the side's edge ends), the ball's touch crosses
+it short of the run's end, and a piece carried on along the side's plane stood off the round past it:
+0.025 mm² bare at 0.2 beside a rib half proud of a barrel, 0.18 on a plate, and within the gate's bar
+at its probes. `stood` reads such a seam as it reads an edge, parted exactly, and where the face beyond
+it is off the touch by more than the kernel's slack the run's own construction is refused; the ball is
+then rolled along the whole crease (`Rolls::Whole`), on over the round, and covers it. A flat has no
+such roll and is refused, by the seam and how far off it the flat meets the next face.
+
 Refused by it that was built, each with its back bare where it was measured on the solid: a band
 rounded over its seams' height, on a plate and on a disc; a rib whose rounded top's rounds bring its
 end down to the barrel, its end's foot at any radius; a vane's side at a toe under a slope, carried
@@ -1764,7 +1776,8 @@ no height (`Short::nothing`), for the kernel cuts such a run off by the face acr
 ball there by nothing; a chamfer's flat, which a face holds and no edge does; and what is listed in the
 kernel's contract — of the list above, a toe or a rounded end whose edge comes down before the ball is past it.
 
-**Gate:** `edge_held` (the document's rib, its volumes against an integral of what the balls leave), `overhangs`
+**Gate:** `edge_held` (the document's rib, its volumes against an integral of what the balls leave, and a
+side whose top's round comes down over the run), `overhangs`
 (the solids measured: `bare_back`, no face on the strip's plane looking the
 other way), `tapered_bands`, `rib_foot`, `sphere_rounds`, `flush_ends`,
 `round_lowering::a_round_a_slot_cuts_ends_on_the_slots_sides`; the kernel's `flats_on_faces`.

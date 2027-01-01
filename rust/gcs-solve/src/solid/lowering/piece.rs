@@ -488,7 +488,7 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
         };
         let made = piece(body, edge, fa, fb, within, section, &ends, spill, one, units, chains);
         if let Ok(ps) = &made {
-            let stands = if within { Ok(()) } else { stood(body, edge, ps, section, units) };
+            let stands = if within { Ok(()) } else { stood(body, edge, ps, section, spill, units) };
             let stands = stands.and_then(|()| match section {
                 Section::Round(r) => held(body, edge, &ends, ps, r, units),
                 Section::Flat { .. } => Ok(()),
@@ -510,7 +510,7 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
         let (fa, fb, section) = in_body_order(fa, fb, section);
         let whole = run_piece(body, span, fa, fb, within, section, &ends, &inner, spill, one);
         if let (false, Ok(p)) = (within, &whole) {
-            if let Some(ps) = or_rolled(stood(body, group[0], std::slice::from_ref(p), section, units))? { return Ok(ps) }
+            if let Some(ps) = or_rolled(stood(body, group[0], std::slice::from_ref(p), section, spill, units))? { return Ok(ps) }
         }
         for (k, &e) in edges.iter().enumerate() {
             if group.contains(&e) {
@@ -529,7 +529,7 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
             let span = body.segment(edge).expect("a straight edge");
             built[k] = run_piece(body, span, fa, fb, within, section, &ends, &[], spill, true).map(|p| vec![p]);
             if let (false, Ok(ps)) = (within, &built[k]) {
-                if let Some(ps) = or_rolled(stood(body, edge, ps, section, units))? { return Ok(ps) }
+                if let Some(ps) = or_rolled(stood(body, edge, ps, section, spill, units))? { return Ok(ps) }
             }
         }
     }
@@ -739,8 +739,8 @@ fn held(body: &crate::solid::faces::BodyFaces, edge: u32, ends: &Ends,
     Ok(())
 }
 
-/// What is said of a face too short for a section (`short_of`), and whether the edge it ends at comes
-/// down to nothing, onto the other face.
+/// What is said of a face too short for a section (`short_of`, `leaves`), and whether no edge of it
+/// holds the ball: the one it ends at comes down to nothing, onto the other face, or is a seam.
 struct Short {
     why: String,
     nothing: bool,
@@ -755,10 +755,15 @@ struct Short {
 /// a segment's, kept below its arc).  Nor is an edge the faces turn in at, the body beyond it, nor a
 /// seam.  Read exactly, not at stations: each edge parted where it crosses the touch's height off the
 /// other face and each face and plane the piece ends on (`query::curve_surface`), and each part read at
-/// its middle.  A round of a convex edge takes material off, and in the open past its face's edge it
+/// its middle.  **A seam the strip goes on across is no edge, and the piece stands on the face beyond it
+/// only where that face is still the piece's own surface** (#1957): where the seam leans back over the
+/// run from the edge's own end (a rib's sloping top rounded, its round coming down to the barrel where
+/// the side's edge ends), the touch crosses it short of the run's end, and the piece carried straight on
+/// would leave the strip past it bare (`leaves`): such a run is refused here, and rolled along the whole
+/// crease (`Rolls::Whole`).  A seam beside the edge, clear of its ends, is `spill`'s.  A round of a convex edge takes material off, and in the open past its face's edge it
 /// takes nothing, so none is asked of it.
-fn stood(body: &crate::solid::faces::BodyFaces, edge: u32, pieces: &[Piece], section: Section, units: crate::units::Units)
-    -> Result<(), Short> {
+fn stood(body: &crate::solid::faces::BodyFaces, edge: u32, pieces: &[Piece], section: Section, spill: &Spill,
+    units: crate::units::Units) -> Result<(), Short> {
     use crate::brep::{geom::{Offset, Surface}, query::{curve_surface, Meets}, topo::EdgeCurve};
     let &[fa, fb] = body.faces_of(edge) else { return Ok(()) };
     let (brep, mm, origin) = body.brep();
@@ -813,6 +818,11 @@ fn stood(body: &crate::solid::faces::BodyFaces, edge: u32, pieces: &[Piece], sec
             if body.side(f, touch).abs() > slack || high <= slack {
                 continue;
             }
+            // the touch in the section a point stands in
+            let touching = |p: V| match turn(p) {
+                None => add(touch, scale(run.along, dot(sub(p, run.origin), run.along))),
+                Some((g, t, _)) => crate::brep::geom::Rigid::turn(g.axis_origin, g.axis, t).point(touch),
+            };
             // whether a point of the face's edge lies in the strip, clear of its bounds
             let height = |p: V| body.side(other, p).abs();
             let holds = |p: V| {
@@ -827,8 +837,9 @@ fn stood(body: &crate::solid::faces::BodyFaces, edge: u32, pieces: &[Piece], sec
             for own in (0..brep.faces().len()).filter(|&g| body.same_surface(f, g)) {
                 for &e in body.face_edges(own) {
                     let Some(&g) = body.faces_of(e).iter().find(|&&g| g != own) else { continue };
-                    if body.edge_gap(e, mid) > far || body.same_surface(own, g) || body.seam(e)
-                        || body.convex(e) == Some(false) {
+                    let seam = body.seam(e);
+                    if body.edge_gap(e, mid) > far || body.same_surface(own, g) || !seam && body.convex(e) == Some(false)
+                        || seam && spill.get(&own).is_some_and(|s| s.iter().any(|&(x, _)| x == e)) {
                         continue;
                     }
                     let edge = &brep.edges()[e as usize];
@@ -846,6 +857,16 @@ fn stood(body: &crate::solid::faces::BodyFaces, edge: u32, pieces: &[Piece], sec
                     let p = |t: f64| body.back(curve.point(t));
                     for s in at.windows(2).filter(|s| s[1] > s[0]) {
                         if !holds(p(0.5 * (s[0] + s[1]))) {
+                            continue;
+                        }
+                        // (a seam: how far the face beyond it has left the touch, the most of it)
+                        if seam {
+                            let off = |t: f64| -body.side(g, touching(p(t))).abs();
+                            let (t, off) = lowest(off, [s[0], s[1]]);
+                            if -off > slack {
+                                let why = leaves(body, section, [f, g], -off, p(t), units);
+                                return Err(Short { why, nothing: true });
+                            }
                             continue;
                         }
                         // where the edge stands lowest there; and whether the strip goes on past the edge,
@@ -903,6 +924,21 @@ fn short_of(body: &crate::solid::faces::BodyFaces, section: Section, [f, g, othe
         Section::Flat { .. } => crate::brep::fillet::wider_than_face("its flat", &said(f), &said(g),
             &length(reaches), &said(other), at, &length(touched)),
     }
+}
+
+/// What a section is told whose face `f` goes on smoothly into `g` within its run (`stood`): how far off
+/// `g` it meets `f`'s surface in the section the seam crosses at `q`.
+fn leaves(body: &crate::solid::faces::BodyFaces, section: Section, [f, g]: [usize; 2], off: f64, q: V,
+    units: crate::units::Units) -> String {
+    let (own, next) = (face_said(body, f, "a face"), face_said(body, g, "a face"));
+    let length = |x: f64| crate::units::Dim::LENGTH.number_text(figured(x, 3), units);
+    let what = match section {
+        Section::Round(r) => format!("its ball, of radius {}, rolled against {own} touches", length(r)),
+        Section::Flat { .. } => format!("its flat, carried along {own}, meets"),
+    };
+    format!("{what} it {} off {next}, which {own} goes on into smoothly across the seam at {}: the seam leans back \
+        over the edge, so the section leaves {own} short of the edge's end, and what goes on along {own} there \
+        would stand off the body", length(off), super::point_said(q, units))
 }
 
 /// Whether some edge of face `f` stands as far as `h` (model units) off face `other`'s surface,
