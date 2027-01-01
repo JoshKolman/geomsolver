@@ -712,7 +712,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   join their number's run; `expr`'s functions, constants and measures are `builtin`.
 - **The notation of sets is drawn as its signs, and written as its words** (#783 P2): `in` as ∈,
   `not in` as ∉, `some` as ∃, and `every` as ∀ ([0.206]), over a set's points and over what runs
-  alike ([0.407], `every t: …`).  Which runs are signs is the core's (`syntax::ligatures`, FFI
+  alike ([0.408], `every t: …`).  Which runs are signs is the core's (`syntax::ligatures`, FFI
   `gcs_program_ligatures`, `core/program.ts::ligatures`), **standing on the colouring's scan**: `in`
   is one where it stands between two operands and is tinted a word (`p in S`, `t in (a, b)`,
   `repeat e in S`, `p := point in P`), so the block `in P { … }`, a label `in:`, a name and a word

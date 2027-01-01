@@ -882,7 +882,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   operand (W117, `program/solids/claims.rs`'s `solid_claim`), naming that frame and how to run
   frames together: their values written over one declared parameter, each solid drawn at its
   frame, the claim over the parameter.  **Whose view the roll is in is read off the solids it
-  names** (#1924, [0.407], `rolled`): the frame's own motion where one of them is placed under that,
+  names** (#1924, [0.408], `rolled`): the frame's own motion where one of them is placed under that,
   else that motion as the frame they are placed `seen_from:` sees it (`wankel.sv`, `arc_rotor
   at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.406.
   Only a solid it names: a copy placed at an instant inside a body it names is how a pattern is drawn

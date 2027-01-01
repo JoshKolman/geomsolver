@@ -327,7 +327,7 @@ body, grouped by that index (`print::claim_blocks`), and refuses a block's state
 (`write_stmt_to`).  What the diagnosis does with one is solver.md's; `tests/claim_witness.rs` is the
 gate.
 
-**`every`, the one "for all"** (#1924, [0.407]): `every t: BODY` and `every t in (a, b): BODY` hold
+**`every`, the one "for all"** (#1924, [0.408]): `every t: BODY` and `every t in (a, b): BODY` hold
 all along something that runs, `every q in path: BODY` of every point of a set or a curve, and
 `claim` before any of them judges it and drives nothing.
 - **What it runs over is read off the head, by its marks alone**: a bare name, or one `in` an

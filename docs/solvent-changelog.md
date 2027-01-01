@@ -4,7 +4,7 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.407] `every` is the one "for all".** What holds all along something that runs was written `over t
+**[0.408] `every` is the one "for all".** What holds all along something that runs was written `over t
 { … }`, and `claim over t { … }` where it is judged, beside `every q in path: …` for a curve's points
 (#1924). Each is `every` now:
 

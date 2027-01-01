@@ -1777,7 +1777,7 @@ solve, count or conflict set; the drawing is identical with it deleted. The diag
 - **consuming** — holds only where the solve landed (the CLI prints `claim independent:`).
 
 Use claims for what a figure was drawn to show (the altitudes concur; the traced path is straight).
-**`every` is the one "for all"** (0.407), and `claim` before it judges where it would drive. A bare
+**`every` is the one "for all"** (0.408), and `claim` before it judges where it would drive. A bare
 name, or one `in` an interval `(a, b)`, is something already in scope that runs: `every t: …`. A name
 `in` a curve, a solid or a set's faces is a new one: `every q in path: …`. After the `:` stands one
 statement, or a block of them, `every t: { …; … }`. (`over t { … }` and `claim over t { … }`, the
@@ -2024,7 +2024,7 @@ keeps the bound, else the solve fails with `a bound does not hold`. So leave som
 move: a rod unbound, a spline's inner points unplaced. The report gives the place nearest to breaking
 it, and says the curve was read at 240 places and closed on between them, *sampled and not proved*. One
 point of one curve to a statement; `every q in path: { …; … }` says each statement of its block of
-every point (0.407), which `some` does not take. Write it outside any `in P { … }` that is not the
+every point (0.408), which `some` does not take. Write it outside any `in P { … }` that is not the
 curve's own plane. `rust/examples/generation/level_stride.sv` keeps a leg's foot level so.
 
 **The same, claimed** (0.387): `claim` before it asks of the drawing there is and moves nothing.
