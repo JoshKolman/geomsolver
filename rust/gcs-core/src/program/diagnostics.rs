@@ -45,7 +45,8 @@ pub enum Code {
     /// type mismatch within an alias class
     E040,
     /// a cyclic definitional dependency: a value defined in terms of itself, a group nested in
-    /// itself, a body made of itself (§11), a scenario extending itself
+    /// itself, a body made of itself (§11), a scenario extending itself, sets that go
+    /// round (#1932)
     E041,
     /// a point given two planes (§6.7)
     E060,
@@ -325,3 +326,14 @@ crate::choice!(Code { E001, E002, E003, E004, E015, E020, E021, E022, E023, E031
     E107, E108, E109, E111, E112, W110, W112, W113, W114, W115, W116, W117, W118, W119, W120, W121, W122,
     W123, W124, W125, W201, W202, W203, W204, W205, W206, W207, W208, N080, N081 });
 crate::record!(Diag { code, span, stmt, message, cause });
+
+/// How a definition that goes round comes back to itself: `, through `b` and `c``, nothing where
+/// it names itself.
+pub(crate) fn through(others: &[String]) -> String {
+    let said: Vec<String> = others.iter().map(|n| format!("`{n}`")).collect();
+    match &said[..] {
+        [] => String::new(),
+        [one] => format!(", through {one}"),
+        [most @ .., last] => format!(", through {} and {last}", most.join(", ")),
+    }
+}

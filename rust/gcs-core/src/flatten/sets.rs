@@ -42,6 +42,8 @@ pub(super) struct Site {
     shape: BodyShape,
     /// The name the document defines it by, where a statement writes it (`ball := { p | … }`).
     written: Option<String>,
+    /// Where the document makes it: the set written out, or the call of a family.
+    at: Span,
 }
 
 /// What a set's body is, read once where the set is made (`Site::of`): every question a use asks
@@ -128,6 +130,11 @@ impl Site {
         self.written.as_deref()
     }
 
+    /// See the field.
+    pub(super) fn at(&self) -> Span {
+        self.at
+    }
+
     /// The scope its body reads names in.
     pub(super) fn scope(&self) -> &Scope {
         &self.scope
@@ -148,7 +155,8 @@ impl Site {
     /// A set whose body is already as a site holds it, its shape read.
     fn of(lit: SetLit, scope: Scope, depth: usize) -> Site {
         let shape = BodyShape::of(&lit);
-        Site { lit, scope, depth, shape, written: None }
+        let at = lit.span;
+        Site { lit, scope, depth, shape, written: None, at }
     }
 }
 
@@ -317,6 +325,9 @@ impl<'a> Walk<'a> {
         if let StmtKind::Set(set) = &made.st.kind {
             site.written = Some(set.name.text.clone());
         }
+        if let StmtKind::Instance(call) = &made.st.kind {
+            site.at = call.component.span;
+        }
         self.sets.made.insert(abs.clone(), site);
         if !abs.contains('#') {
             self.sets.by.insert(public_path(&abs), made.st.id);
@@ -450,7 +461,8 @@ impl<'a> Walk<'a> {
 
     /// Expand every use of a set, each where the walk met it, until none is left.  A use's
     /// expansion may hold a use of another set (a set defined over one), so this runs in rounds;
-    /// one still standing after `MAX_DEPTH` of them is a set defined in terms of itself.
+    /// one still standing after `MAX_DEPTH` of them is refused.  None goes round to itself
+    /// (`Walk::set_rings`).
     pub(super) fn expand_sets(&mut self) {
         self.register_ranging();
         if self.sets.made.is_empty() {
@@ -605,7 +617,8 @@ impl<'a> Walk<'a> {
         });
         let Some((k, abs)) = set else { return true };
         let region = self.sets.made[&abs].shape.region;
-        let name = public_path(&abs);
+        // one written in place by its text, never the key it is hoisted under (#1935)
+        let name = if abs.contains('#') { self.set_written(&w.ops[k]) } else { public_path(&abs) };
         let at = w.word.span;
         let no_inside = format!("`{name}` has no inside, so nothing is outside it: a point not in \
             a region is `p not in R` — the ball `std.sets.Ball(c, r)`, not the sphere");

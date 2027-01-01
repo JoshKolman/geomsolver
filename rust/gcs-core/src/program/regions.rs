@@ -52,6 +52,17 @@ pub(super) struct Bound {
     pub at: Option<(crate::ir::Statement, String)>,
 }
 
+/// Whether a region's bound measures the distance from an entity of kind `k`.
+pub(crate) fn measured_from(k: EntKind) -> bool {
+    matches!(k, EntKind::Point | EntKind::Line | EntKind::Axis | EntKind::Frame | EntKind::Face)
+}
+
+/// Why a region's bound measures no distance from an entity of kind `k`.
+pub(crate) fn not_measured_from(k: EntKind) -> String {
+    format!("a region's bound measures the distance from a point, a line, an axis, a plane, a face \
+             or a set, not {}", k.a())
+}
+
 /// The quantifier a constraint reads points of: `None` where it reads no point a `some` binds,
 /// or one alone (a binder's membership of its own set, a term of that point as any probe's).
 /// Refused where it reads anything beside one quantifier's set's point and what that binds.
@@ -192,6 +203,26 @@ pub(super) fn cone_axis(sk: &Sketch, c: &Constraint, probe: usize) -> Result<Ent
     Ok(axis)
 }
 
+/// **Why a surface or a curve is no solid's set** (#1935), said of `name`, the set that states it:
+/// no number is read as a bound unasked, so `q in std.sets.Sphere(c, r)` is on the sphere, and what
+/// is on one has no inside — said with the set that has, in the language's own words.
+fn bounds_nothing(kind: CKind, name: &str) -> String {
+    let (what, within) = match kind {
+        CKind::Distance | CKind::Distance3 =>
+            ("a sphere, the points at one distance from a point", "the ball within it is `std.sets.Ball(c, r)`"),
+        CKind::PointLineDistance | CKind::PointLine3 | CKind::PointAxisDistance =>
+            ("a cylinder's surface, the points at one distance from a line",
+             "the points within it are `std.sets.Cylinder(about, r)`"),
+        CKind::Angle3 => ("a cone's surface, the points at one angle from a line",
+                          "the points within it are `std.sets.Cone(about, half)`"),
+        CKind::Ordinate => ("a plane, the points at one ordinate",
+                            "the points behind it are `std.sets.HalfSpace(o, along, d)`"),
+        _ => ("a curve or a surface", "state a bound, `distance(<= d)`"),
+    };
+    let of = if name.is_empty() || name.contains('#') { "a solid's set".to_string() } else { format!("`{name}`") };
+    format!("{of} states {what}, which bounds nothing, and a solid is the inside of a set: {within}")
+}
+
 /// What a bound on a region solid's probe bounds (§6.21), read off the constraint's **kind** and
 /// never the set it came from: a distance from a point is a ball, from a line or an axis a cylinder, the
 /// angle from a line seen from its start a cone, an ordinate along a plane's normal a half-space.
@@ -202,9 +233,7 @@ pub(super) fn region_term(sk: &Sketch, c: &Constraint, probe: usize, grow: Optio
     // a set measured from holds its point's equalities as bounds too, `in: (d, d)`: the
     // flattener says so (#192), so one rule reads every probe
     let Some(b) = c.bound else {
-        return Err(format!(
-            "a region solid's set states `{kind}`, which bounds nothing: its body bounds numbers"
-        ));
+        return Err(bounds_nothing(c.kind, &name));
     };
     let at = c.kind.dimension_slot().expect("a bound is on a number");
     let lo = term_number(&c.args[at], sk, c.kind.dimension_kind())
@@ -545,13 +574,8 @@ pub(super) fn measured_term(
         }
         if let Target::Ent(e) = &to {
             // a drawn face measured from is its plane (#737), read once its face is built
-            if !matches!(e.kind, EntKind::Point | EntKind::Line | EntKind::Axis | EntKind::Frame
-                | EntKind::Face) {
-                return refuse(format!(
-                    "a region's bound measures the distance from a point, a line, an axis, a \
-                     plane, a face or a set, not {}",
-                    e.kind.a()
-                ));
+            if !measured_from(e.kind) {
+                return refuse(not_measured_from(e.kind));
             }
         }
         match of.iter_mut().find(|(e, _)| *e == to) {

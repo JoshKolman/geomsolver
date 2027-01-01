@@ -2491,9 +2491,10 @@ drawing; it means what its uses say:
   a call is E103.
 - Statements in one body are a conjunction (an intersection): `{ p | p in ball; p coincident
   std.front }` is the circle the front cuts from `ball`, and a point drawn in the front meets the
-  plane's statement by being there. `or` joins memberships in a body, a union: `{ p | p in a or p
-  in b }`; for a drawn point it is a choice of root, not a body, and refused. A culprit reads as
-  the use (`l tangent boundary(shaft)`), never the body's rows.
+  plane's statement by being there. A set defined in terms of itself, through others or not (`a`
+  what is not in `b`, `b` what is not in `a`), says nothing, and is E041. `or` joins memberships
+  in a body, a union: `{ p | p in a or p in b }`; for a drawn point it is a choice of root, not a
+  body, and refused. A culprit reads as the use (`l tangent boundary(shaft)`), never the body's rows.
 - A set's body is read in space wherever its point is drawn, so `side:` or `sense:` in one is an
   error.
 - **A set whose body is a circle's is the circle**: `k := { p | p coincident std.front; p
@@ -3061,6 +3062,10 @@ body's are (`body.bore.hole`).
   — `bored := solid(ring)`, `hole cut bored`, `part := solid(bored)`, `hub union part` — or cut a
   bore that leaves the hub's place.  A union that adds any material of its own the cuts leave (a
   boss bored through, standing proud of the plate) says nothing, nor one nothing cuts.
+- **A set written in the declaration is a body already made**: with `body := solid({ p | p in stock; p
+  not in bore })`, or `{ p | p in a; p in b }`, `boss union body` adds the boss to what the set makes, so
+  it fills the bore and stands outside `b`, whichever member is written first. What a statement says,
+  `bore cut body` or `b common body`, acts on the boss too.
 - **Draw what is added over the faces of what the body is made of**, not over the body's own: a set
   read from `low.near`, or from `bracket.faces` on a body a file gives, is joined with the other
   terms and cut like them. One read from `part.low.near` or `part.faces` acts on the body the others
