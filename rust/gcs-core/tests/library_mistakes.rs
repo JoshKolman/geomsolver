@@ -129,9 +129,32 @@ fn what_is_given_no_entity_is_that_alone() {
     let arm = "component Arm(a: point, t: Length) {\n  c := point hint((5mm, 1mm))\n  a distance(t, \
                along: v) c\n  a distance(1mm, along: u) c\n}\n";
     for (given, why) in [("p * 1mm", "E103 `a` wants an entity, and `p * 1mm` is a number"),
-                         ("nosuch", "E101 no such entity: `nosuch`"), ("ring.nosuch", PAST)] {
+                         ("nosuch", "E101 no such entity: `nosuch`"), ("ring.nosuch", PAST),
+                         ("ring", "E040 `ring` is a circle, and `a` of `Arm` is a point")] {
         told(&format!("{arm}k := trace(Arm({given}).c over t in (1mm, 4mm))"), &[(given, why)]);
     }
+}
+
+/// A circle for a point was said by each statement of the body, in the library's text.
+#[test]
+fn a_call_is_given_the_kind_its_body_asks_for() {
+    for (call, f, of, is) in [
+        ("std.Turned(ring, a)", "o", "std.Turned", "a point"),
+        ("std.rounds.Grown(ring, d: 2mm)", "B", "std.rounds.Grown", "a solid"),
+        ("Cc(ring, r: 2mm)", "c", "Cc", "a point"), ("Oo(ring, r: 2mm)", "c", "Oo", "a point"),
+        ("Bb(ring, r: 2mm)", "c", "Bb", "a point"),
+    ] {
+        own(&format!("hh := {call}"),
+            &[("ring", &format!("E040 `ring` is a circle, and `{f}` of `{of}` is {is}"))]);
+    }
+    // through a word the body uses, and a kind the body takes as well is taken
+    own("component Ww(c: point) { in std.front { z := point\n  z near(2mm) c } }\nhh := Ww(ring)",
+        &[("ring", "E040 `ring` is a circle, and `c` of `Ww` is a point")]);
+    told("component Ll(c: line) { in std.front { z := point hint((3mm, 0mm))\n  \
+          z coincident c } }\nhh := Ll(std.x)", &[]);
+    // what a `when` that does not hold would make of it is nothing
+    told("component Mm(c: point, r: Length) {\n  when r > 1mm { in std.front { z := point\n    \
+          z distance(r) c } }\n}\nhh := Mm(ring, r: 0mm)", &[]);
 }
 
 /// The definition's own mistake is said in the definition, whatever a call gives it.
@@ -191,6 +214,9 @@ fn two_mistakes_are_two() {
     own("bb := solid(std.solids.Prism(p * 1mm, from: 2deg, to: 5mm))",
         &[("p * 1mm", "E103 `section` wants an entity, and `p * 1mm` is a number"),
           ("from: 2deg", "E103 `from` is Length, and this is Angle")]);
+    own("hh := std.Turned(ring, p * 1mm)",
+        &[("ring", "E040 `ring` is a circle, and `o` of `std.Turned` is a point"),
+          ("p * 1mm", "E103 `t` wants an entity, and `p * 1mm` is a number")]);
     let none = "E101 no such entity: `nob`";
     let way = "E040 `along` is a direction — `u`, `v` or `n`, an axis or a line — not `nowhere`";
     told("in std.front { a distance(3deg) nob }",

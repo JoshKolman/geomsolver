@@ -15,8 +15,8 @@ use super::values::value_aff;
 use crate::constraints::{kind_matches, SpecKind};
 use crate::model::EntKind;
 use crate::program::{self, Code};
-use crate::syntax::{hidden, ref_text, Arg, Component, Instance, Kid, Lowered, Measured, Name, OpArg,
-                    Ref, Seg, Stmt, StmtKind, Ty, Written, OPPOSITE};
+use crate::syntax::{hidden, ref_text, Arg, Component, Formal, Instance, InstVal, Kid, Lowered,
+                    Measured, Name, OpArg, Ref, Seg, Stmt, StmtKind, Written, OPPOSITE};
 use crate::units::Dim;
 
 /// What a name in a set's body is.
@@ -177,40 +177,22 @@ impl Says<'_, '_, '_> {
         a.dim.require(dim, slot).err()
     }
 
-    /// `r`, given for the formal `f` of the library's set `comp`, `wants` the kind it is declared:
-    /// said where it is another, and the body relates nothing of that kind (#1952).  A kind the
-    /// body takes as well is taken: an axis for a line, a ball about a line.
-    pub(super) fn asked(&self, inst: &Instance, comp: &Component, (f, wants): (&str, EntKind),
-                        r: &Ref) {
-        let (Some(lit), What::Drawn(is)) = (&comp.set, self.what(r)) else { return };
-        if is == wants {
-            return;
-        }
-        // what a name in the body is, `Err` where it is a part `is` has none of
-        let kind = |r: &Ref| -> Result<Option<EntKind>, ()> {
-            let root = &r.root.text;
-            let declared = || comp.formals.iter().find(|x| x.name.text == *root)
-                .and_then(|x| match x.ty { Ty::Ent(k) => Some(k), _ => None });
-            let root = match *root == f {
-                true => Some(is),
-                false if *root == lit.bound.text => Some(EntKind::Point),
-                false => declared().or_else(|| drawn_in(&lit.body, root)),
-            };
-            let Some(root) = root else { return Ok(None) };
-            let rest: Option<Vec<String>> = r.path.iter().map(|s| match s {
-                Seg::Field(f) => Some(f.text.clone()),
+    /// What the call `inst` of `comp` gives for its formals that is the wrong kind of thing, each
+    /// said where it is given (`Walk::unsuited`, #1952, #1970).
+    pub(super) fn asked(&self, inst: &Instance, comp: &Component) {
+        let given: Vec<(&Formal, &Ref, EntKind)> = super::bindings::formals_of(comp, inst)
+            .into_iter().filter_map(|(f, a)| match (f, &a.value) {
+                (Some(f), InstVal::Ref(r)) => match self.what(r) {
+                    What::Drawn(k) => Some((f, r, k)),
+                    _ => None,
+                },
                 _ => None,
             }).collect();
-            let Some(rest) = rest else { return Ok(None) };
-            match past(root, &rest) {
-                Ok(k) => Ok(Some(k)),
-                Err((k, at)) if may_have(k, &rest[at]) => Ok(None),
-                Err(_) => Err(()),
-            }
-        };
-        if lit.body.iter().any(|st| refuses(&st.kind, &kind)) {
-            self.say(r.span, Code::E040, format!("`{}` is {}, and `{f}` of `{}` is {}", ref_text(r),
-                                                 is.a(), inst.component.text, wants.a()));
+        let kinds = given.iter().map(|(f, _, k)| (f.name.text.clone(), *k)).collect();
+        for (f, wants) in self.walk.unsuited(comp, &kinds, &Default::default()) {
+            let (_, r, is) = given.iter().find(|(x, ..)| x.name.text == f).expect("a given");
+            self.say(r.span, Code::E040,
+                     unsuited(&ref_text(r), *is, (&f, wants), &inst.component.text));
         }
     }
 
@@ -338,6 +320,12 @@ impl Says<'_, '_, '_> {
     }
 }
 
+/// Why `what`, a thing of the kind `is`, is not what the formal `f` of `comp` takes, which is
+/// declared a `wants`.
+pub(super) fn unsuited(what: &str, is: EntKind, (f, wants): (&str, EntKind), comp: &str) -> String {
+    format!("`{what}` is {}, and `{f}` of `{comp}` is {}", is.a(), wants.a())
+}
+
 /// The kind of what `body` declares by the name `root`.
 fn drawn_in(body: &[Stmt], root: &str) -> Option<EntKind> {
     body.iter().find_map(|st| match &st.kind {
@@ -346,9 +334,9 @@ fn drawn_in(body: &[Stmt], root: &str) -> Option<EntKind> {
     })
 }
 
-/// Whether the statement `k` of a set's body relates nothing of the kinds `kind` says its names
+/// Whether the statement `k` of a body relates nothing of the kinds `kind` says its names
 /// are, each settled as `Says::kinds` settles one.
-fn refuses(k: &StmtKind, kind: &dyn Fn(&Ref) -> Result<Option<EntKind>, ()>) -> bool {
+pub(super) fn refuses(k: &StmtKind, kind: &dyn Fn(&Ref) -> Result<Option<EntKind>, ()>) -> bool {
     match k {
         StmtKind::Relation(rel) => {
             let Some(w) = rel.form.written() else { return false };

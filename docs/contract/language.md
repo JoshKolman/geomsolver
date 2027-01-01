@@ -1352,7 +1352,11 @@ before ports 0.9 s to 0.4 s.
   library's and an author's own by one rule and no list of names.  A path past what is drawn
   (`ring.nosuch`) names nothing and is E101 at the argument, used or not (`Walk::past_drawn`); an
   entity formal given a number, or nothing, is `Checks::refused_formals`, as a number given what is
-  none is.  Each is then a name for
+  none is; a thing of a kind the body relates nothing of is E040 at it, "`ring` is a circle, and `o`
+  of `std.Turned` is a point" (`Walk::unsuited`, `flatten/asked.rs`: the body's statements settled
+  by the kinds of their operands, through the calls, words and sets in it).  A kind the body takes
+  as well is taken, whatever is declared; a `when` not known to hold is asked nothing; and a body
+  that relates nothing of what it *declares* is its own mistake, said in it.  Each is then a name for
   nothing (`check_aliases`): what the body makes of it, or hands on, is quiet, and what is wrong
   beside it is said.
   **A word's number is what its body reads it as** (`Walk::misgiven`): a parameter declares no type,

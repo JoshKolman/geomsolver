@@ -118,7 +118,8 @@ impl Walk<'_> {
                 broken.push(abs.clone());
             }
             // (a family of sets is called like any component, what it is given held to what its
-            // body asks of it, #1952: an author's own says so where it asks)
+            // body asks of it, #1952, and its own body read with nothing for what is refused)
+            let mut refused: Vec<String> = Vec::new();
             if let Some((call, sc)) = site.call().filter(|(c, _)| !self.of_library(c.span)) {
                 self.says_in(site.lit(), sc, BTreeSet::new(), alias, &none, &tables, |says| {
                     says.called(call);
@@ -126,13 +127,21 @@ impl Walk<'_> {
                         broken.push(abs.clone());
                         miscalled.insert(format!("{abs}."));
                     }
+                    refused.extend(says.refused(call).iter().map(|f| format!("{abs}.{f}")));
                     found.extend(says.found.take());
                 });
             }
             if !self.written_set(site) {
                 continue;
             }
-            self.says(site, alias, &none, &tables, |says| {
+            let trimmed = (!refused.is_empty()).then(|| {
+                let mut alias = alias.clone();
+                refused.iter().for_each(|key| {
+                    alias.remove(key);
+                });
+                alias
+            });
+            self.says(site, trimmed.as_ref().unwrap_or(alias), &none, &tables, |says| {
                 says.drawn.set(self.sets.lowered.contains_key(abs));
                 says.reads(&site.lit().body);
                 if says.quiet.get() || !says.found.borrow().is_empty() {
@@ -503,25 +512,30 @@ impl Says<'_, '_, '_> {
         let comp = &prog.components[k];
         for (formal, a) in super::bindings::formals_of(comp, inst) {
             if let (Some(f), InstVal::Ref(r)) = (formal, &a.value) {
-                self.actual(inst, comp, f, r);
+                self.actual(f, r);
             }
         }
+        self.asked(inst, comp);
     }
 
-    /// `r`, given by the call `inst` of `comp` for its formal `f`, which takes what is drawn: held
-    /// to being drawn, and, of the library's sets, to what the body asks of it, which is no text
-    /// of the author's to be told at (#1952).
-    fn actual(&self, inst: &crate::syntax::Instance, comp: &crate::syntax::Component,
-              f: &crate::syntax::Formal, r: &Ref) {
+    /// `r`, given by a call for its formal `f`, held to being drawn where that takes what is.
+    fn actual(&self, f: &crate::syntax::Formal, r: &Ref) {
         if !matches!(f.ty, Ty::Ent(_) | Ty::Set | Ty::Path) || self.drawn_thing(r) {
             return;
         }
         if let Some((code, why)) = self.past_drawn(&f.name.text, r) {
-            return self.say(r.span, code, why);
+            self.say(r.span, code, why);
         }
-        if let (Ty::Ent(wants), true) = (&f.ty, self.walk.of_library(comp.span)) {
-            self.asked(inst, comp, (&f.name.text, *wants), r);
-        }
+    }
+
+    /// The formals of the call `inst` whose argument something was said at.
+    fn refused(&self, inst: &crate::syntax::Instance) -> Vec<String> {
+        let prog = self.walk.prog;
+        let at: Vec<Span> = self.found.borrow().iter().map(|(at, ..)| *at).collect();
+        let comp = prog.resolve_component(&inst.component.text, self.sc.module).ok();
+        comp.into_iter().flat_map(|k| super::bindings::formals_of(&prog.components[k], inst))
+            .filter(|(_, a)| matches!(&a.value, InstVal::Ref(r) if at.contains(&r.span)))
+            .filter_map(|(f, _)| Some(f?.name.text.clone())).collect()
     }
 
     /// A call's numbers, and each argument that is for no formal of it.
@@ -544,7 +558,7 @@ impl Says<'_, '_, '_> {
                 }
                 InstVal::Expr(t) => t.clone(),
                 InstVal::Ref(r) => {
-                    self.actual(inst, comp, f, r);
+                    self.actual(f, r);
                     crate::syntax::ref_text(r)
                 }
                 _ => continue,
@@ -556,6 +570,7 @@ impl Says<'_, '_, '_> {
                 }
             }
         }
+        self.asked(inst, comp);
     }
 
     /// How many copies a `repeat` makes, or the condition of a `when`.

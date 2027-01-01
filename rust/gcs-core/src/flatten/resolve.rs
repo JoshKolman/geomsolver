@@ -2843,6 +2843,9 @@ impl<'a> Walk<'a> {
         let members: BTreeSet<String> = self.checks.group_fields.iter()
             .map(|(k, _)| k.clone()).collect();
         let (kinds, mut beyond) = (std::cell::OnceCell::new(), BTreeSet::new());
+        let calls: BTreeMap<String, usize> = self.instances.iter().enumerate()
+            .map(|(i, info)| (info.prefix.clone(), i)).collect();
+        let mut judged = BTreeMap::new();
         for (key, r, sc) in self.aliases.clone() {
             let raw = self.look(alias).raw(&r, &sc);
             // read past what an interface declares (§8.1 [0.84]), as the argument is written
@@ -2864,11 +2867,14 @@ impl<'a> Walk<'a> {
                         }
                         self.checks.voided.extend(groups.get(&key).cloned());
                         failed.insert(key);
-                    // nor does a path past what is drawn to a part it has not (`ring.nosuch`): said
-                    // where it is given, whether the body reads it or not (#1970)
+                    // nor does a path past what is drawn to a part it has not (`ring.nosuch`), and
+                    // what is the wrong kind of thing is nothing its call takes: said where it is
+                    // given, whether the body reads it or not (#1970)
                     } else if self.words.arguments.contains(&key) || members.contains(&key) {
                         let kinds = kinds.get_or_init(|| self.declared_kinds());
-                        let why = self.past_drawn(&key, &r, &sc, (&target, &rest), kinds, alias);
+                        let why = self.past_drawn(&key, &r, &sc, (&target, &rest), kinds, alias)
+                            .or_else(|| self.unsuited_at(&key, &r, kinds, alias, &calls,
+                                                         &mut judged));
                         if let Some((code, why)) = why {
                             self.once(code, r.span, why);
                             // (a group's member leaves the call unmade, as one for nothing does)
@@ -2915,6 +2921,49 @@ impl<'a> Walk<'a> {
             && !self.words.use_aliases.contains(*k)).cloned();
         self.checks.refused_formals.extend(calls);
         (failed, beyond)
+    }
+
+    /// Why `r`, given under `key` to a call, is the wrong kind of thing for the formal it is given
+    /// for (`Walk::unsuited`); `calls` each by its prefix, and `judged` what was found of each so
+    /// far.
+    fn unsuited_at(&self, key: &str, r: &Ref, kinds: &BTreeMap<String, EntKind>,
+                   alias: &BTreeMap<String, String>, calls: &BTreeMap<String, usize>,
+                   judged: &mut BTreeMap<String, BTreeMap<String, EntKind>>)
+        -> Option<(Code, String)> {
+        let at = key.rfind('.')? + 1;
+        let (prefix, formal) = key.split_at(at);
+        if self.words.use_aliases.contains(key) {
+            return None;
+        }
+        let drawn = |f: &str| alias.get(&format!("{prefix}{f}"))
+            .and_then(|abs| self.drawn_kind(abs, kinds));
+        let call = || calls.get(prefix).map(|i| &self.instances[*i]);
+        if !judged.contains_key(prefix) {
+            let found = call().map(|info| {
+                let comp = &self.prog.components[info.comp];
+                let given = comp.formals.iter()
+                    .filter_map(|f| Some((f.name.text.clone(), drawn(&f.name.text)?))).collect();
+                self.unsuited(comp, &given, &info.values).into_iter().collect()
+            });
+            judged.insert(prefix.to_string(), found.unwrap_or_default());
+        }
+        let wants = *judged[prefix].get(formal)?;
+        Some((Code::E040, super::set_kinds::unsuited(&ref_text(r), drawn(formal)?, (formal, wants),
+                                                 &call()?.component)))
+    }
+
+    /// The kind of what `abs` names, a thing drawn or a part of one.
+    fn drawn_kind(&self, abs: &str, kinds: &BTreeMap<String, EntKind>) -> Option<EntKind> {
+        if self.sets.made.contains_key(abs) {
+            return None;
+        }
+        let ends = std::iter::once(abs.len()).chain(abs.rmatch_indices('.').map(|(at, _)| at));
+        let (kind, end) = ends.filter_map(|end| {
+            let name = &abs[..end];
+            Some((kinds.get(name).copied().or_else(|| self.datum_kind(name))?, end))
+        }).next()?;
+        let rest: Vec<String> = abs[end..].split('.').skip(1).map(str::to_string).collect();
+        past(kind, &rest).ok()
     }
 
     /// Why `r`, which is found as far as `target` and no further than `rest` of it, names nothing:

@@ -221,6 +221,175 @@ impl Walk<'_> {
     }
 }
 
+/// The kinds a body's names are, as far as they are known, and the numbers a `when` of it reads.
+type Kinds = BTreeMap<String, EntKind>;
+
+impl Walk<'_> {
+    /// **Which formals of `comp` are `given` a kind of thing its body relates nothing of** (#1952,
+    /// #1970), and the kind each is declared: what its statements would be refused for, in the
+    /// body's words and each in turn, is the one argument's.  A kind the body takes as well is
+    /// taken, whatever the formal is declared: an axis for a line.  A body that takes what it
+    /// declares no better is its own mistake, and says so where it is written.
+    pub(super) fn unsuited(&self, comp: &crate::syntax::Component, given: &Kinds,
+                           vals: &BTreeMap<String, Aff>) -> Vec<(String, EntKind)> {
+        let mut kinds = declared(comp);
+        // (what is evaluated rather than drawn, a region reads as no statement does)
+        let drawn = |k: EntKind| matches!(k, EntKind::Point | EntKind::Line | EntKind::Circle
+            | EntKind::Arc | EntKind::Axis | EntKind::Frame | EntKind::Spline);
+        let other: Vec<(&String, EntKind, EntKind)> = given.iter().filter(|(_, is)| drawn(**is))
+            .filter_map(|(f, is)| Some((f, *is, *kinds.get(f)?)))
+            .filter(|(_, is, wants)| is != wants).collect();
+        if other.is_empty() || self.takes(comp, kinds.clone(), vals, 0).is_err() {
+            return Vec::new();
+        }
+        let mut wrong = Vec::new();
+        for (f, is, wants) in other {
+            kinds.insert(f.clone(), is);
+            if self.takes(comp, kinds.clone(), vals, 0).is_err() {
+                kinds.insert(f.clone(), wants);
+                wrong.push((f.clone(), wants));
+            }
+        }
+        wrong
+    }
+
+    /// The body of `comp` read over the kinds its formals are.
+    fn takes(&self, comp: &crate::syntax::Component, mut kinds: Kinds, vals: &BTreeMap<String, Aff>,
+             depth: usize) -> Result<(), Refused> {
+        if depth >= MAX_DEPTH {
+            return Ok(());
+        }
+        match &comp.set {
+            Some(lit) => {
+                kinds.insert(lit.bound.text.clone(), EntKind::Point);
+                self.relates(&lit.body, comp.module, kinds, vals, depth)
+            }
+            None => self.relates(&comp.body, comp.module, kinds, vals, depth),
+        }
+    }
+
+    fn relates(&self, body: &[Stmt], module: Option<usize>, mut kinds: Kinds,
+               vals: &BTreeMap<String, Aff>, depth: usize) -> Result<(), Refused> {
+        // what it declares is that, whatever is called so outside it
+        for st in body {
+            match &st.kind {
+                StmtKind::Decl(d) if d.carried.is_none() => {
+                    kinds.insert(d.name.key().text.clone(), d.kind);
+                }
+                k => if let Some(n) = k.bound_name() {
+                    kinds.remove(&n.text);
+                },
+            }
+        }
+        // what a name is, `Err` where it is a part its kind has none of
+        let kind = |r: &Ref| -> Result<Option<EntKind>, ()> {
+            let Some(&root) = kinds.get(&r.root.text) else { return Ok(None) };
+            let rest: Option<Vec<String>> = r.path.iter().map(|s| match s {
+                Seg::Field(f) => Some(f.text.clone()),
+                _ => None,
+            }).collect();
+            let Some(rest) = rest else { return Ok(None) };
+            match super::resolve::past(root, &rest) {
+                Ok(k) => Ok(Some(k)),
+                Err((k, at)) if super::set_kinds::may_have(k, &rest[at]) => Ok(None),
+                Err(_) => Err(()),
+            }
+        };
+        for st in body {
+            match &st.kind {
+                StmtKind::Relation(rel) => {
+                    let Some(w) = rel.form.written() else { continue };
+                    if builtin_word(&w.word.text, w.fixity) {
+                        if settled_by_kinds(w) && super::set_kinds::refuses(&st.kind, &kind) {
+                            return Err(Refused);
+                        }
+                        continue;
+                    }
+                    let Some(k) = self.prog.resolve_word(&w.word.text, w.fixity, module) else {
+                        continue;
+                    };
+                    let def = &self.prog.words[k];
+                    let mut inner = Kinds::new();
+                    for (o, r) in def.operands.iter().zip(&w.ops) {
+                        if let Some(k) = kind(r).map_err(|()| Refused)? {
+                            inner.insert(o.text.clone(), k);
+                        }
+                    }
+                    if depth < MAX_DEPTH {
+                        self.relates(&def.body, def.module, inner, &BTreeMap::new(), depth + 1)?;
+                    }
+                }
+                StmtKind::Instance(i) => {
+                    let Ok(c) = self.prog.resolve_component(&i.component.text, module) else {
+                        continue;
+                    };
+                    let comp = &self.prog.components[c];
+                    let own = declared(comp);
+                    let mut inner = own.clone();
+                    for (f, a) in bindings::formals_of(comp, i) {
+                        let (Some(f), crate::syntax::InstVal::Ref(r)) = (f, &a.value) else {
+                            continue;
+                        };
+                        if !own.contains_key(&f.name.text) {
+                            continue;
+                        }
+                        match kind(r).map_err(|()| Refused)? {
+                            Some(k) => inner.insert(f.name.text.clone(), k),
+                            None => inner.remove(&f.name.text),
+                        };
+                    }
+                    if inner.iter().any(|(f, k)| own[f] != *k) {
+                        self.takes(comp, inner, &BTreeMap::new(), depth + 1)?;
+                    }
+                }
+                StmtKind::Set(s) => {
+                    let mut inner = kinds.clone();
+                    inner.insert(s.lit.bound.text.clone(), EntKind::Point);
+                    self.relates(&s.lit.body, module, inner, vals, depth)?;
+                }
+                StmtKind::Block(b) => {
+                    // (a `when` not known to hold may be why another kind is given)
+                    let holds = || crate::expr::parse_face_condition_in(&b.count, self.units).ok()
+                        .and_then(|c| crate::expr::decide_in(&c, vals).ok()) == Some(true);
+                    if b.kind == BlockKind::When && !holds() {
+                        continue;
+                    }
+                    let mut inner = kinds.clone();
+                    for n in b.binder.iter().chain(b.items.iter().map(|i| &i.var))
+                        .chain(b.over.iter().flat_map(|o| o.walks()).map(|(n, _)| n)) {
+                        inner.remove(&n.text);
+                    }
+                    self.relates(&b.body, module, inner, vals, depth)?;
+                }
+                // (an integral's points range over what it is over, whatever that is)
+                StmtKind::Measured(m) if m.integrates() => {}
+                k => if super::set_kinds::refuses(k, &kind) {
+                    return Err(Refused);
+                },
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The kind each entity formal of `comp` is declared.
+fn declared(comp: &crate::syntax::Component) -> Kinds {
+    comp.formals.iter().filter_map(|f| match f.ty {
+        Ty::Ent(k) => Some((f.name.text.clone(), k)),
+        _ => None,
+    }).collect()
+}
+
+/// Whether what the relation `w` is, is said by the kinds of its operands alone: a sweep, a rate, a
+/// quantifier and a reading under a frame are settled by what stands about them.
+fn settled_by_kinds(w: &Written) -> bool {
+    w.rates.is_empty() && w.word.text != crate::syntax::MARKER && !w.args.iter().any(|a| match a {
+        OpArg::Over { .. } | OpArg::Within { .. } | OpArg::Some { .. } | OpArg::Through(_) => true,
+        OpArg::Named(n, _) => matches!(n.text.as_str(), "under" | "seen_from" | "sense"),
+        _ => false,
+    })
+}
+
 /// What the number a relation states is, and what it is called, where every meaning its word has
 /// over operands of any kind states the same: `distance` a length, whatever it is from.
 pub(super) fn states(w: &Written) -> Option<(Dim, &'static str)> {
