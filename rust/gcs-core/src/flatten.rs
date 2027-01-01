@@ -37,6 +37,7 @@ mod resolve;
 mod words;
 mod apply;
 mod sets;
+mod set_kinds;
 mod set_names;
 pub mod developable;
 mod faces;
@@ -1473,6 +1474,8 @@ struct SetState<'a> {
     /// The sets whose body reads a number, a word or a call that is not there, said so
     /// (`Walk::set_reads`): what uses one is quiet.
     broken: BTreeSet<String>,
+    /// Whether the names of each set's body were judged (`Walk::set_names`).
+    judged: bool,
 }
 
 /// A document statement whose `a meets b` read a solid not built where the drawing stands
@@ -1852,6 +1855,7 @@ impl<'a> Walk<'a> {
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(), said: BTreeSet::new(), broken: BTreeSet::new(),
+                judged: false,
                 of_solids: BTreeSet::new(),
                 made_of: BTreeSet::new(),
             },

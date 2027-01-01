@@ -52,6 +52,17 @@ pub(super) struct Bound {
     pub at: Option<(crate::ir::Statement, String)>,
 }
 
+/// Whether a region's bound measures the distance from an entity of kind `k`.
+pub(crate) fn measured_from(k: EntKind) -> bool {
+    matches!(k, EntKind::Point | EntKind::Line | EntKind::Axis | EntKind::Frame | EntKind::Face)
+}
+
+/// Why a region's bound measures no distance from an entity of kind `k`.
+pub(crate) fn not_measured_from(k: EntKind) -> String {
+    format!("a region's bound measures the distance from a point, a line, an axis, a plane, a face \
+             or a set, not {}", k.a())
+}
+
 /// The quantifier a constraint reads points of: `None` where it reads no point a `some` binds,
 /// or one alone (a binder's membership of its own set, a term of that point as any probe's).
 /// Refused where it reads anything beside one quantifier's set's point and what that binds.
@@ -545,13 +556,8 @@ pub(super) fn measured_term(
         }
         if let Target::Ent(e) = &to {
             // a drawn face measured from is its plane (#737), read once its face is built
-            if !matches!(e.kind, EntKind::Point | EntKind::Line | EntKind::Axis | EntKind::Frame
-                | EntKind::Face) {
-                return refuse(format!(
-                    "a region's bound measures the distance from a point, a line, an axis, a \
-                     plane, a face or a set, not {}",
-                    e.kind.a()
-                ));
+            if !measured_from(e.kind) {
+                return refuse(not_measured_from(e.kind));
             }
         }
         match of.iter_mut().find(|(e, _)| *e == to) {

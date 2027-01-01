@@ -14,6 +14,7 @@ mod faces;
 mod build;
 mod past;
 pub(super) use past::Past;
+pub(crate) use claims::in_no_set;
 pub(super) use claims::{solid_claims, stretch};
 use faces::{chain_face,validate_chain,build_face};
 pub(super) use faces::{arcs_looped, arcs_turned_in};
