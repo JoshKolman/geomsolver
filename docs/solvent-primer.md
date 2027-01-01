@@ -1937,7 +1937,8 @@ where it is false the claim is not made at all.
 Three claims relate two solids: `claim every q in bore: q in stock` (every point of `bore` in
 `stock`; `claim bore inside stock` through 0.205), `claim disc clear(2mm) cyl`, `claim head
 fits(0.15mm) trap`. `clear(d)` is at least `d`, so a gap between parallel planes or coaxial
-cylinders may be claimed at the very figure drawn. The report gives the measurement — or, of a
+cylinders may be claimed at the very figure drawn. `clear(0mm)` asks no room, only that the two share
+no material: two that touch hold it, and two that share a thousandth of a micrometre do not. The report gives the measurement — or, of a
 `clear` whose solids' boxes alone stand far enough apart, that bound: `holds, at least 19.9988 apart
 by their boxes`, nothing measured (claim more to have the distance) — and one within the faceting
 of any other round face is **undecided**. A `clear` that is, is first read again finer
@@ -2013,7 +2014,9 @@ material, how deep and between which faces, deepest first.
       deepest at (11.9619, 15.0007, 8.46147), between filled[1][0].round and head.far
 ```
 
-Two that touch are clear, where `a clear(0mm) b` asks that they stand apart. A pair with a press
+Two that touch are clear, as they are by `a clear(0mm) b`, which is stricter of a film of material:
+here one no thicker than a millionth of the larger solid, what a solve leaves between two faces it put
+together, is contact. A pair with a press
 claim of its own, `bush clear(-0.03mm) eye`, is held to that one. A drawing's or an instance's bodies are
 those no other solid is made of, so a body is not held clear of its own cutter or stock, nor of
 anything `construction`: mark so a part drawn at rest beside its placed copy (`arm_at := arm at

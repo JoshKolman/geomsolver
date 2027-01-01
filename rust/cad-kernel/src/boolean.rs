@@ -612,6 +612,12 @@ fn cut_at(s: &mut Editor,cuts: &BTreeMap<EdgeId,Vec<V>>,tol: Tol) -> Option<BTre
     Some(s.cut_edges(&at))
 }
 
+/// **How deep two solids whose common holds nothing may yet share material, in tolerances of the larger's
+/// size**: two faces nearer each other than an edge is taken for lying on a face (`tolerant::ON_CURVE`)
+/// are read as one, and what stands between them as nothing. Twice that, so what is said of two in
+/// contact does not rest on the last of it.
+pub const SHARED: f64 = 2.*super::tolerant::ON_CURVE;
+
 /// One step of the body rule: `solid` combined with `operand` by `op`, to a tolerance of the two's
 /// size (never under `floor`, mm), and checked. A node of a solid graph on either side is
 /// `graph::combined`'s (#1068 G3), which hands two B-reps here.
