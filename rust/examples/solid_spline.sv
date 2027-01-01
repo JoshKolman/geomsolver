@@ -23,9 +23,8 @@ in std.front {
   axle := point
   fix((12mm, 9mm)) axle
   bore := radius(4mm) circle(center: axle) hint(r: 4mm)
-  drill := solid(std.solids.Through(face(bore)))
   cam := solid(plate)
-  drill cut cam
+  std.solids.Through(bore) cut cam
 
   // The vase: its axis upright, a foot, a spline wall and a rim.
   foot := point

@@ -30,8 +30,7 @@ component Hole(body: solid, center: point, r: Length, offset: Length) {
   private ax := point hint((center.x + offset, center.y))
   ax right_of(d: offset) center
   rim := radius(r) circle(center: ax) hint(r: r)
-  private drill := solid(std.solids.Through(face(rim)))
-  drill cut body
+  std.solids.Through(rim) cut body
 }
 
 in std.front {
