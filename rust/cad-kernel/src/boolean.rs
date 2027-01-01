@@ -2972,6 +2972,12 @@ impl<'a> Arrangement<'a> {
                         if traced[..n].iter().any(|k| lies_on(&traced[n],k,&reach,self.tol.on_curve())) { traced.remove(n); } else { n += 1; }
                     }
                     self.shared.add_traced(ids[0],ids[1],traced[known.len()..].iter().cloned());
+                    // **a trace no longer than the tolerance is a point, and lays nothing** (#1950): two
+                    // faces meeting at a corner alone, a lemon's tip on the cone an edge's normals sweep,
+                    // are marched from that vertex back to it, 2e-14 on. Which way it runs is rounding, so
+                    // neither is it read against an edge for one that it is (`along_an_edge`)
+                    traced.retain(|c| !matches!(c,Curve::Traced(t)
+                        if t.pts.windows(2).map(|w| distance(w[0],w[1])).sum::<f64>() <= self.tol.length()));
                     // a traced meeting lying along an edge either face already has is that edge
                     // (#735 A2: "this meeting is that existing edge"), laid once, not twice
                     // a hair apart: two surfaces meeting along a circle both their caps end on;

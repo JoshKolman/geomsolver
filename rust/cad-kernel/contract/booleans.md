@@ -1327,6 +1327,12 @@ reach of a vertex is no bound, and a curve shorter than it stands within it of e
 the touch to the corner of the wall, 0.0065 along the wall's foot, one was taken for the wall's side,
 square to it.
 
+**A traced meeting no longer than the tolerance is a point, and lays no edge**: which way it runs is
+rounding. Gate `cone_points::a_lemons_tip_on_the_cone_an_edges_normals_sweep_is_a_point`. Two faces
+meeting at a corner alone are marched from that vertex back to it. Two balls with a lemon between them,
+cut by the wedge the normals along an edge of a Meissner body sweep, had such a meeting 2e-14 long,
+read against an edge by the two's rounding, and were refused, "two of its cells joined round an edge".
+
 **Not yet**: about `δ = 1.9e-4` of that boss the near touch is read as a stretch of its own 0.015 long
 (`meeting::marched`), and the body is refused, "two of its cells joined round an edge".
 
