@@ -696,7 +696,7 @@ right (`p1 -> p2` on a line, `start -> end` counter-clockwise on an arc).
   arc(sense: cw)` turns one way and then the other, and an anonymous link
   may stand in parentheses as a named one does, `(line(a, b)) -> round(r: 4mm) (line(b, c))`
   (0.219).
-- **A relation word of your own, or an imported one, stands where the language's do** (0.408):
+- **A relation word of your own, or an imported one, stands where the language's do** (0.409):
   `hz (l := line(a, b)) -> sq (k := line)` with `hz l := …` and `a sq b := …` defined in the file,
   `l -> turned(theta: 90deg) (k := line)` under `use std.place (turned)`. A word defined both ways
   goes with the link it stands before, as `vertical` does. `-> tangent` alone finds the corner by

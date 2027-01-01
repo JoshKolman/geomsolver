@@ -4,7 +4,7 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.408] A relation word stands in a chain.** A word a file defines or imports is written where a
+**[0.409] A relation word stands in a chain.** A word a file defines or imports is written where a
 word of the language's is, before a link, `hz (l := line(a, b)) -> (k := line)`, or at a joint, `l ->
 turned(theta: 90deg) (k := line)`, with its parameters (#1926). It was E001 at the word and then E103
 or E101 at a name beside it. A mistake in its use, a word not imported among them, is said at the
