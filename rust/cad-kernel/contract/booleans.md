@@ -82,7 +82,11 @@ before, the second was refused as a piece of the extrusion touching the extrusio
 either, and the third as one touching the bspline so. Two sheets swept straight along one way are one
 where they sweep one curve, however long each is (#1936, `one_sweep`): a spline's flank on its shaft
 and in its shorter hub, which were two nets, refused as coinciding to higher order (#717). Nothing is
-widened by it: the curves are compared as above, pole by pole, seen along the way they are swept.
+widened by it: the curves are compared as above, pole by pole, seen along the way they are swept. The
+surface standing for such a wall is as long as every length of it (`ssi::whole_wall`, #1979): a meeting is
+asked of it for them all, and a plane past the first length's end was found to meet none of them, so a
+sheet parted along its sweep left the part it met whole
+(`spline_walls::a_sheet_parted_along_its_sweep_parts_a_block_as_it_does_whole`).
 
 ## Two solids with nothing in common share nothing deeper than is stated
 
@@ -590,7 +594,8 @@ section's run in closed form; `a_split_heals_a_touch_out_of_each_cell`).
 `flush_names::rods_on_one_axis_share_their_wall`,
 `flush_names::faces_turned_to_one_another_are_none_or_both_s`,
 `flush_names::what_a_round_makes_names_no_face_it_is_laid_on`,
-`flush_names::a_meridians_booleans_name_a_shared_face_by_both`.
+`flush_names::a_meridians_booleans_name_a_shared_face_by_both`,
+`flush_names::a_tool_of_flush_members_is_one_prism_named_by_each`.
 
 Where two operands' faces lie on one surface, one piece stands for both: the first operand's, its
 surface and its sense (#1930). Which operand is first is the order a body's terms are written in, and the
@@ -612,6 +617,13 @@ name covers is then what its operand leaves on the result, in every order, on an
   sections are combined in the plane, a stretch on both boundaries is the edge of a face of both
   (`planar::boolean_shared`, `recipe::answering`), and is joined to the next only where that answers to the
   same names. Its faces and their names are those its solids' Booleans give.
+- **What a sweep's tool cuts answers to each name of the face that cut it** (#1979): the tool's sides are
+  read with every name (`Sectioned::face_of`, `Cutter::face_of`), and a sheet is named and placed by them
+  all. A prism of members flush over a part is one prism: a side is one strip however many faces it is in
+  (`read::once_a_side`), read along the prism whichever edge each face's loop starts from
+  (`Reader::lengths`), and its faces stacked along it (`Cutter::partings`) part the sheet a slide or a rack
+  cuts, each stretch by the names of the face there. A sheet traced by another motion is not parted so: it
+  goes by the names its stretch has all along (`FaceOrigin::in_common`).
 
 ## A given meeting is held to the tolerance where two meetings on a face are crossed, not to a trace's reach
 
