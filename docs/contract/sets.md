@@ -81,7 +81,11 @@ a inside b` between solids), `.surface`, `over` in `coincident`'s parentheses, `
 in the condition reader `not w in A`. **What needs the operand's kind** is read once it is known.
 In the flattener, before a round of set uses (`sets::notation`): a lowered `in` against a set whose
 body bounds no number is `coincident` (no number is read as a bound unasked — the one-number rule
-of **Regions** below stays for the internal `inside` a probe or a foot is applied with), a lowered
+of **Regions** below stays for the internal `inside` a probe or a foot is applied with) — so a body
+kept within a `std.sets.Sphere`, its surface alone, is **E040**, said once by the set's name as
+written and the set that has an inside, `std.sets.Ball`, never by a kind's (#1935,
+`regions::bounds_nothing`, `tests/region_solids.rs`,
+`a_surface_is_kept_with_no_body_and_is_refused_by_its_name`) — a lowered
 `not in` against one is **E040**, a `distance` with no `side:` against a region is the ordinary
 distance (`side: outside`, marked lowered) and against a set with no inside **E040**, and a
 `coincident` written against a set, its first operand no hidden key, is **E040** naming `in`;

@@ -1791,6 +1791,8 @@ fn region_or_row(
         match term {
             Ok(t) => cx.probes.terms.get_mut(&probe).expect("a probe's terms").push(t),
             Err(message) => {
+                // said once: with no term left its solid is not refused again for want of one
+                cx.probes.refused.insert(probe);
                 cx.diags.push(Diag::on(Code::E040, st, message))
             }
         }

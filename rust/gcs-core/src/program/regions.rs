@@ -192,6 +192,26 @@ pub(super) fn cone_axis(sk: &Sketch, c: &Constraint, probe: usize) -> Result<Ent
     Ok(axis)
 }
 
+/// **Why a surface or a curve is no solid's set** (#1935), said of `name`, the set that states it:
+/// no number is read as a bound unasked, so `q in std.sets.Sphere(c, r)` is on the sphere, and what
+/// is on one has no inside — said with the set that has, in the language's own words.
+fn bounds_nothing(kind: CKind, name: &str) -> String {
+    let (what, within) = match kind {
+        CKind::Distance | CKind::Distance3 =>
+            ("a sphere, the points at one distance from a point", "the ball within it is `std.sets.Ball(c, r)`"),
+        CKind::PointLineDistance | CKind::PointLine3 | CKind::PointAxisDistance =>
+            ("a cylinder's surface, the points at one distance from a line",
+             "the points within it are `std.sets.Cylinder(about, r)`"),
+        CKind::Angle3 => ("a cone's surface, the points at one angle from a line",
+                          "the points within it are `std.sets.Cone(about, half)`"),
+        CKind::Ordinate => ("a plane, the points at one ordinate",
+                            "the points behind it are `std.sets.HalfSpace(o, along, d)`"),
+        _ => ("a curve or a surface", "state a bound, `distance(<= d)`"),
+    };
+    let of = if name.is_empty() || name.contains('#') { "a solid's set".to_string() } else { format!("`{name}`") };
+    format!("{of} states {what}, which bounds nothing, and a solid is the inside of a set: {within}")
+}
+
 /// What a bound on a region solid's probe bounds (§6.21), read off the constraint's **kind** and
 /// never the set it came from: a distance from a point is a ball, from a line or an axis a cylinder, the
 /// angle from a line seen from its start a cone, an ordinate along a plane's normal a half-space.
@@ -202,9 +222,7 @@ pub(super) fn region_term(sk: &Sketch, c: &Constraint, probe: usize, grow: Optio
     // a set measured from holds its point's equalities as bounds too, `in: (d, d)`: the
     // flattener says so (#192), so one rule reads every probe
     let Some(b) = c.bound else {
-        return Err(format!(
-            "a region solid's set states `{kind}`, which bounds nothing: its body bounds numbers"
-        ));
+        return Err(bounds_nothing(c.kind, &name));
     };
     let at = c.kind.dimension_slot().expect("a bound is on a number");
     let lo = term_number(&c.args[at], sk, c.kind.dimension_kind())
