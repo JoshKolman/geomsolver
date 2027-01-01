@@ -221,6 +221,15 @@ fn a_nameless_union_with_no_end_is_refused() {
     let said = refused("Through(face(bore)) union plate\n");
     assert!(said[0].contains("the set written here is a prism through everything"), "{said:?}");
     assert!(said.iter().all(|m| !m.contains('#')), "{said:?}");
+    // in an instance as at the root, and two of them told apart
+    let text = format!("{PLATE}component Bored(b: solid, c: circle) {{\n  \
+        Through(face(c)) cut b\n  Prism(face(c), from: 1mm, to: 2mm) union b\n}}\nBored(plate, bore)\n");
+    let e = solved(&text);
+    let said: Vec<String> = gcs_core::program::solid_diagnostics(&e.sketch, &e.map, &prog_of(&text))
+        .into_iter().map(|d| d.message).collect();
+    assert!(said.iter().all(|m| !m.contains('#')), "{said:?}");
+    assert!(said.iter().any(|m| m.contains(
+        "the set written here lies wholly in what another set written in place cuts from `plate`")), "{said:?}");
 }
 
 /// A closed curve given to a `face` formal is, to a solid, the face it bounds, whether the set is

@@ -513,6 +513,8 @@ pub fn public_words(message: &str) -> String {
     };
     let mut out = String::with_capacity(message.len());
     let mut rest = message;
+    // the first set with no name the message tells of
+    let mut here: Option<String> = None;
     while let Some(at) = rest.find(word) {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
@@ -529,14 +531,17 @@ pub fn public_words(message: &str) -> String {
             false if said != token => said.to_string(),
             false => String::new(),
         };
-        // a set written in place, or one of a name's copies written so (`#s166[0]`)
-        let unnamed = said.strip_prefix("#s").or(said.strip_prefix("#i")).is_some_and(|t| match t.split_once('[') {
+        // a set written in place, or one of a name's copies written so (`#s166[0]`), at the root or
+        // in an instance (`h.#i103`)
+        let own = said.rsplit('.').next().unwrap_or(said);
+        let unnamed = own.strip_prefix("#s").or(own.strip_prefix("#i")).is_some_and(|t| match t.split_once('[') {
             Some((n, copy)) => is_number(n) && copy.strip_suffix(']').is_some_and(is_number),
             None => is_number(t),
         });
         if unnamed && out.ends_with('`') && rest[token.len()..].starts_with('`') {
             out.pop();
-            out.push_str("the set written here");
+            let first = here.get_or_insert_with(|| said.to_string());
+            out.push_str(if first == said { "the set written here" } else { "another set written in place" });
             rest = &rest[token.len() + 1..];
             continue;
         }

@@ -163,6 +163,8 @@ fn a_refusal_is_said_at_its_round_by_the_names_the_document_reads() {
     assert_eq!(public_words("part.one.#f0.s * #7.1.peg.#f12.s"), "part.one.s * peg[1].s");
     assert_eq!(public_words("`#s382` states 2 numbers"), "the set written here states 2 numbers");
     assert_eq!(public_words("`#s166[0]` states 2 numbers"), "the set written here states 2 numbers");
+    assert_eq!(public_words("`h.#s1` lies in `h.#i2`, `h.#s1` being a ball"),
+        "the set written here lies in another set written in place, the set written here being a ball");
     // faces a file gives, which no path reaches, are counted by the body they are of
     let faces = ["part.b.#given10", "part.b.#given6", "part.a.near", "part.b.#given6", "c.#given0"];
     assert_eq!(gcs_core::vocab::faces_quoted(&faces),

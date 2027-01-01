@@ -55,16 +55,18 @@ is a cut of its own and the rest, `{S}#rest`, is what is kept.
 **A set with no end is ended by the bodies it cuts** as by those it is kept in common with
 (`solid::defined::kept_endless`, `cutting`), so `rod cut plate` is `solid({ p | p in plate; p not in
 rod })`: the same surfaces, edges and corners in the STEP file, but for which edge one loop is
-counted from.  Never one some body has for material (`cutting`), which is refused by its name, as is a set in
-union whose every statement is `p not in` a solid (`taken_apart`).
+counted from.  Never one some body has for material (`cutting`), which is refused by its name, as
+is a set in union whose every statement is `p not in` a solid (`taken_apart`).
 **Written in place, a set is an operand** on either side of any word a file defines
 (`P::operand_in_place`, `in_place_end`: a set literal or a call to a component, hoisted `#s…`/`#i…`
 for the statement as an argument's is), so `Through(face(bore)) cut plate`; the lookahead
 (`defined_use_ahead`) wants the word and its other operand after it, which a call standing alone
 never has.  `B and S` and `B or S` take `S` whole the same way, and the printer writes each back
-where it stood.  **Its faces have no name**: a message calls one "a face of `plate`", and a document
-reading one names the set, `hole := Through(…)`, then `plate.hole.bore`.  No name is made up from
-where the set stands or what it calls: two `Through(…) cut plate` would be told apart by order.
+where it stood.  **It has no name, and nor have its faces**: a message calls it "the set written
+here", a second in the same message "another set written in place" (`vocab::public_words`), and a
+face of it "a face of `plate`", never the key; a document reading one names the set, `hole :=
+Through(…)`, then `plate.hole.bore`.  No name is made up from where the set stands or what it calls:
+two `Through(…) cut plate` would be told apart by order.
 `tests/body_sets.rs` is the gate.
 
 **A closed curve given to a `face` formal is, to a solid, the face it bounds** (#1923, [0.409],
