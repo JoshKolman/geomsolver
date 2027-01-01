@@ -95,8 +95,10 @@ no `Constraint` holds one** (#108), so a row met without its source — a grafte
 `flatten::word_faults` (closure E101, a reserved word or a builtin of the fixity E071 —
 `constraints::builtin_word` — names twice E001) is asked of
 every definition (`program/words.rs`) and blocks its expansion. A body is one relation or several
-with their declarations (#103); none is defined in a body. `horizontal`/`vertical` between points
-live in `rust/lib/std/place.sv`; the printer writes `level(v)` (`print::ordinate_text`).
+with their declarations (#103); none is defined in a body. `horizontal` and `vertical` live in
+`rust/lib/std/place.sv`, each twice: **one name, a line or two points, told by fixity** (words are
+keyed by spelling and fixity, and an import of the name brings both, #1926). The core has neither;
+the printer writes `level(v)` (`print::ordinate_text`).
 `tests/relation_words.rs` is the gate. E071 is a component defined twice in one file, the document's
 own included (a value twice is E001). `std.front` needs the document's own `use std` — a
 definition's body, its file's ([0.167]). A drawn callout drops a module path

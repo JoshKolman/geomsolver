@@ -9,7 +9,7 @@ use gcs_core::clear::{interference, CONTACT};
 use gcs_core::diagnose::{judge_solids, SolidOutcome, SolidVerdict};
 use gcs_core::report::solid_claim_text;
 
-const HEAD: &str = "unit mm\nuse std\nuse std.solids (cut, union)\n";
+const HEAD: &str = "unit mm\nuse std\nuse std.place (vertical)\nuse std.solids (cut, union)\n";
 
 fn verdicts(src: &str) -> Vec<SolidVerdict> {
     judge_solids(&solved(src).sketch)

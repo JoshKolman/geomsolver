@@ -54,7 +54,7 @@ fn same(a: &str, b: &str) {
 #[test]
 fn a_defined_word_stands_before_a_link() {
     let chain = |w: &str| format!(
-        "unit mm\nuse std\nhz l := l.p1 level(v) l.p2\nin std.front {{\n  a := fix((0, 0)) point\n  \
+        "unit mm\nuse std\nuse std.place (horizontal)\nhz l := l.p1 level(v) l.p2\nin std.front {{\n  a := fix((0, 0)) point\n  \
          {w} (l := line(a, hint((9, 1)))) -> (k := line) -> (n := line) -> close\n}}\n\
          length(10) l\n"
     );
@@ -116,7 +116,7 @@ fn a_defined_word_stands_at_a_joint() {
 #[test]
 fn an_imported_word_stands_either_way() {
     let src = |body: &str| format!(
-        "unit mm\nuse std\nuse std.place (turned)\nin std.front {{\n  a := fix((0, 0)) point\n  \
+        "unit mm\nuse std\nuse std.place (horizontal, vertical, turned)\nin std.front {{\n  a := fix((0, 0)) point\n  \
          {body}\n}}\nlength(10) l\n"
     );
     let e = read(&src("horizontal (l := line(a, hint((9, 1)))) -> turned(theta: 90deg) (k := line(p2: hint((9, 9))))"));
@@ -126,7 +126,7 @@ fn an_imported_word_stands_either_way() {
     let words = "hz l := l.p1 level(v) l.p2\na sq b := a perpendicular b\n\
                  dir l := l.p1 level(u) l.p2\na dir b := a parallel b\n";
     let of = |chain: &str| -> (Vec<String>, Elaborated) {
-        let text = format!("use std\nuse lib (hz, sq, dir)\nin std.front {{\n  \
+        let text = format!("use std\nuse std.place (horizontal, vertical)\nuse lib (hz, sq, dir)\nin std.front {{\n  \
                             (l := line(hint((0, 0)), hint((9, 1)))) -> {chain}\n}}\n");
         let (mut p, errs) = parse(&text);
         assert!(errs.is_empty(), "{errs:?}");

@@ -580,8 +580,8 @@ vertical (right := line(r1, r2)) -> tangent close
 ```
 CHAIN  ::= [NAME ":="] LINK (JOINT LINK)* ["->" INFIX* "close"]
 LINK   ::= PREFIX* (DECL | "(" [NAME ":="] DECL ")") | REF       // [0.219] "(" DECL ")" 
-PREFIX ::= a constraint name whose spec is one entity slot     // horizontal, vertical
-         | a relation word of one operand ["(" ARGS ")"]        // [0.408] §9.9
+PREFIX ::= a constraint name whose spec is one entity slot     // radius, length
+         | a relation word of one operand ["(" ARGS ")"]        // [0.408] §9.9: horizontal, vertical
          | "step" "(" STEPARG ("," STEPARG)* ")"                // [0.101] step(u: s, dv: b)
 STEPARG ::= ("u" | "v" | "du" | "dv") ":" EXPR | "from" ":" REF
 JOINT  ::= "->" INFIX* | INFIX+                                // [0.338] the marker once, before the words
@@ -3192,7 +3192,7 @@ fix((0, 0)) p1             l1 angle(30) l2
 fix(r == 25) c                      line1 tangent(side: left) circle1
 ```
 
-**The type system already has this shape.** Every constraint a person writes has 1 or 2 entity slots, always first in spec order: 1 for the prefix words (`horizontal`, `vertical`, `radius`, `length`, a cone's `angle`, `fix`), 2 for everything else, and 3 for symmetry alone — which the parentheses absorb exactly as proposed. So "two operands, the rest in parentheses" is a *description* of the library rather than a rule imposed on it.
+**The type system already has this shape.** Every constraint a person writes has 1 or 2 entity slots, always first in spec order: 1 for the prefix words (`radius`, `length`, a cone's `angle`, `fix`), 2 for everything else, and 3 for symmetry alone — which the parentheses absorb exactly as proposed. So "two operands, the rest in parentheses" is a *description* of the library rather than a rule imposed on it.
 
 What goes in the parentheses is a short list:
 
@@ -3210,7 +3210,7 @@ What goes in the parentheses is a short list:
 | `tangent` | infix | (line, circle); +`at:` for a tangency at a named end, **[0.312]** and `side:` beside it for the orientation, `ccw(l.p1, l.p2, c.center)` or `ccw(l.p2, l.p1, c.center)`, no equation; (circle, circle); (arc, line); (spline, line); (curve, line), §6.5 — **six**; **[0.79]** (spline, curve, circle, arc or line; line) +`at: m`, a point held on the first: the tangent there, one equation reading the place of `m`'s contact — three more, and `parallel`; a line and a spline or a curve either way round; **[0.49]** (line, set), a contact on the line in the set and the body's derivative along the line; **[0.51]** (set, set) with the point in the parentheses, `k1 tangent(at: M) k2`, one tangent space there (§6.21); **[0.90]** (envelope in space; line, axis or plane) +`at: m`, a line in its tangent plane or a plane touching it at a point held on it (§6.15.3); **[0.124]** (circle or arc; line) at a point of the round — `at: m`, or the arc's end a chain's joint names — where the line is not drawn in the round's plane: the line's direction in the round's plane and square to the radius there, two equations, so a straight between bends in two planes touches each (§6.9); **[0.192]** (plane; line, circle, arc or curve traced in space) +`at: m`, a point held on the second: the plane through `m` holding the path's tangent there — a line held whole, a round's tangent, a traced curve's rate (two rows each, `m` in the plane and the tangent); at a corner or an end the plane *supports* the path, between its one-sided tangents, which a panel's body reads (§6.21); `sense: same\|opposite`, how a second path runs through a plane a first touches, is read between the two in a sheet's body alone (**E040** of one plane and one path); a curve drawn in a view is **E040** |
 | `equal` | infix | (line, line) a length; (circle, circle) a radius |
 | `curvature` | infix | (spline, circle), (curve, circle); **[0.90]** (envelope in space, circle or arc) +`at: m`, the osculating circle of its section by the circle's plane (§6.15.3) |
-| `horizontal`, `vertical` | prefix | a line. **[0.48]** Between a pair of points they are the standard library's relation words (§9.9), `level(v)` and `level(u)`: `use std.place (horizontal, vertical)` |
+| `horizontal`, `vertical` | prefix, infix | the standard library's relation words (§9.9), **[0.408]** of a line as well as **[0.48]** of a pair of points: `level(v)` and `level(u)` between the line's ends, or the two. `use std.place (horizontal, vertical)` |
 | `level` | infix | **[0.46]** (p, p), the direction in the parentheses — an axis, a line, or the view's word; (p, plane) with `u`/`v`, from the plane's origin |
 | `angle` | infix | (line, line); **[0.27]** (line, line) with a second pair in the parentheses, `l1 angle(l3, l4) l2` (§9.4); **[0.42]** (axis, axis \| line), (line, axis), the unsigned angle in space; **[0.174]** any of these with `about: a`, the directed turn about axis `a` (§9.4) |
 | `radius` | prefix | a circle or an arc |
@@ -3223,7 +3223,7 @@ What goes in the parentheses is a short list:
 | `fix` | prefix | the gauge (§13): an entity, and its own numbers pinned whole or by member — `fix((0, 0)) p`, `fix(x == 0) p`, `fix(r == 25) c`, `fix(dir == (0, 0, 1)) t` **[0.34]** **[0.45]** |
 | `ccw` | call | three points, all in the parentheses (§9.6) |
 
-The collapses are where the saving is: **`coincident` is seventeen constraints, `distance` nine, `tangent` six** (in space included, and a set's uses besides, §6.21), and `horizontal`/`vertical` are two each with the **fixity** doing the work — a line prefixed, a pair of points infixed, the second **[0.46]** a `level` along the view's own axis. `angle` and `radius` keep their own words rather than folding into `distance`, because over two lines a length means a parallel distance and an angle means an angle, and nothing but the number's unit could separate them.
+The collapses are where the saving is: **`coincident` is seventeen constraints, `distance` nine, `tangent` six** (in space included, and a set's uses besides, §6.21). `horizontal` and `vertical` are none of them: **[0.408]** each is two relation words of the standard library, of a line and of a pair of points, over `level` (§9.9). `angle` and `radius` keep their own words rather than folding into `distance`, because over two lines a length means a parallel distance and an angle means an angle, and nothing but the number's unit could separate them.
 
 **Operand order carries meaning.** `arc tangent line` is a tangency at the arc's end; `line tangent circle` is the ordinary one. Each named itself before and the order was decoration; as an operator, which side the arc is written on picks the constraint.
 
@@ -3579,6 +3579,7 @@ claim over crank.theta in (0deg, 360deg) {
 
 ```
 a horizontal b := a level(v) b
+horizontal l := l.p1 level(v) l.p2
 flat l := l perpendicular t
 a above(d) b := b distance(d, along: v) a
 ```
@@ -3590,7 +3591,7 @@ A **relation word** is defined at the top level of a file — never inside a bod
 - **Parameters are numbers, selector words or entities** **[0.83]**, given **by label** where the word is written, as a call's numbers are (§4.1) — but **[0.152]** a word of **one** parameter may be given it bare, as a constraint word of the language takes its one number (`r above(7mm) q`, as `distance(80)`): a value given by position to a word of two or more is **E004** (`b offset(dx: 30, dy: 12) a` stays labelled, so nothing in order is ambiguous), one given a word of none, a label the word has not and a parameter left out are **E040**. Which a parameter is is how its body reads it: a name read in a dimension, a pin or a seed is a number (written in as the text it was given, read where the word is written); one standing where a selector's word does (`side: s`) is a word; and one standing where an entity does — an operand (`P.v parallel up`), an entity or a direction in a relation's parentheses (`level(s)`, `along: s`), a declaration's child — is an entity, given a reference read where the word is written and aliased in the body as an operand is (`up: std.z`; one that names nothing is **E101** at the argument, and one that is no name **E040**), or a direction word put where it stands (`s: up`) where no name there is spelt so. A name read as a number and as either of the others is **E040**. A parameter only passed whole to another word (`a level_with(e) b := a both(along: e) b`) is what that word reads it as.
 - **The body is closed** over its operands and parameters (§5): a reference or a name it reads that is neither — another entity, a value of the file, a datum — is **E101** at the definition. A word whose body states another defined word is that word's expansion in turn, resolved from the file the body is written in; a word reached again while it is being expanded is **E003**.
 - **An error inside the expansion is reported where the word is written**: every place in the body is the word's own place in the statement that writes it, and a dimension that is one of the word's parameters is the argument the statement gave it — so its callout shows that argument, and editing the callout edits it.
-- A word that is a word of the language's own — an element keyword, a trailing clause, a modifier, a body word, a word opening a statement — or a constraint word of the language **of the same fixity** is **E071**; so is a word defined twice in one file with one fixity. An infix word and a prefix word of one spelling are two words: `std`'s `a horizontal b` stands beside the language's `horizontal l` of a line.
+- A word that is a word of the language's own — an element keyword, a trailing clause, a modifier, a body word, a word opening a statement — or a constraint word of the language **of the same fixity** is **E071**; so is a word defined twice in one file with one fixity. An infix word and a prefix word of one spelling are two words, told apart by where the word stands: `std.place` defines `a horizontal b` of two points and **[0.408]** `horizontal l` of a line, and one import brings both (§14.4).
 - A word nothing defines where it is written is **E102**, naming the `use` that would import it where a module defines it.
 - **A use may be named** **[0.149]**: `rim := plate.c0 round(r: 3mm) plate.far` (and the prefix
   form, `rim := round(r: 1mm) dish.pocket`) is the use, what its body makes standing under the

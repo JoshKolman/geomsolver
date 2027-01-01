@@ -321,7 +321,7 @@ between its two; everything else — the number, a selector, a third entity — 
 the word:
 
 ```sv part
-horizontal line1
+horizontal line1                     // std.place's word: use std.place (horizontal) (1.9)
 radius(25) circle1
 length(6) line1
 fix((0, 0)) p1
@@ -348,7 +348,7 @@ whichever is written first (`l tangent g` is `g tangent l`).
 | `tangent` | infix | line–circle/arc (`at: p1`/`p2` for tangency at that end; `side:` the centre's side, alone or beside `at: p1`; a line and a round in space, or in two views, touch in the round's plane, `side:` looking down its normal, read off the drawing when unsaid); circle/arc–circle/arc (`external: true/false`; where they meet already, `at:` that point, or `at: start`/`end` of an arc written first); arc–line (`at: start`/`end`); spline or curve–line; any path–line `at:` a point a relation holds on the path (below); a line or set to a set (1.13); a plane to a line, circle, arc or curve traced in space `at:` a point held on it — the plane through the point holding the tangent, `T tangent(at: m) k` (1.14, *Developable panels*) |
 | `equal` | infix | two lines (length) or two circles/arcs (radius) |
 | `curvature` | infix | spline or curve and a circle/arc: the osculating circle there |
-| `horizontal`, `vertical` | prefix | a line. Between two points they are `std.place`'s words (1.9): `use std.place (horizontal)`, then `a horizontal b` |
+| `horizontal`, `vertical` | prefix, infix | a line, `horizontal l`, or two points, `a horizontal b`. Words of `std.place`, not of the language (1.9): `use std.place (horizontal, vertical)` reads each both ways |
 | `level(dir)` | infix | two points with the same ordinate along `dir` (an axis, a line, or `u`/`v`), so with no step between them that way: `level(v)` is one height, and `level(u)` one straight above the other; a point and a plane with `u`/`v`. `distance(0, along: …)` is the same row with a number of zero, a dimension |
 | `angle` | infix | two lines, directed (below); in space, an axis and a line or axis, unsigned — or, with `about: a`, directed about axis `a` (below). `l1 angle(l3, l4) l2` equates two angles |
 | `radius` | prefix | a circle or arc |
@@ -660,8 +660,9 @@ A chain writes a run of elements and the relations between them on one line.
 ```text
 CHAIN  ::= LINK (JOINT LINK)* ['->' INFIX* 'close']
 LINK   ::= PREFIX* DECL | REF
-PREFIX ::= a one-operand constraint word         horizontal, vertical, radius(..)
+PREFIX ::= a one-operand constraint word         radius(..), length(..)
          | a relation word of one operand, defined in the file or imported (1.9)
+                                                 horizontal, vertical
          | step(u: E, dv: E, from: P)            where a line's end stands (below)
 JOINT  ::= '->' INFIX*  |  INFIX+               the marker once, before the words
          | '->' ROUND                            a corner rounded (below)
@@ -1470,6 +1471,7 @@ worked case: a dimension module, a parts module and one module per part.
 
 ```sv
 a horizontal b := a level(v) b                   // std.place
+horizontal l := l.p1 level(v) l.p2               // std.place: the same word of a line
 a above(d) b := b distance(d, along: v) a        // r above(7) q: r stands 7 above q
 l1 flush(d) l2 := {                              // parallel, and d apart
   l1 parallel l2

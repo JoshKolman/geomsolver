@@ -10,6 +10,7 @@ type V = [f64; 3];
 const PLATE: &str = "\
 unit mm
 use std
+use std.place (horizontal, vertical)
 use std.solids (cut, union, common)
 in std.front {
 a := point

@@ -1179,7 +1179,7 @@ fn conflicts(
     }
     // Candidates = the structurally over-determined block (where a redundancy must live)
     // *together with* whatever is actually violated.  Not just the over-block: a consistent
-    // duplicate (two Horizontals on one line) makes an over-block with nothing to do with an
+    // duplicate (two levels of one line) makes an over-block with nothing to do with an
     // infeasibility elsewhere, and confining the search to it pins the blame on the harmless
     // pair — the real conflict is then in the constraints held fixed, so no candidate can be
     // satisfied and the first one tried wins.  Everything else stays fixed, so the result is

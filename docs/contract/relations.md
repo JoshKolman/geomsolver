@@ -133,7 +133,12 @@ came from.
   is a dimension whatever it comes to, a literal zero as much as a name for one or `(x0 + x1) / 2` (Solvent
   [0.188]: through 0.187 the literal was E040, naming the level, so a component placing a point
   by its ordinates had to branch on each being zero); `a horizontal b`
-  is `std.place`'s word for `level(v)` (`use std.place (horizontal)`, §9.9), and the printer
+  is `std.place`'s word for `level(v)`, and `horizontal l` for a level of the line's ends (`use
+  std.place (horizontal)`, §9.9; #1926).  **`Level` is the one kind of both**: its kernels are
+  `horizontal` and `vertical` in the view's `v` and `u`, and the constraint graph reads its
+  direction off the line that joins the two points where one is drawn (`cgraph::build`).
+  `midpoint` is not `coincident(t == 0.5)`: its row is twice as long, which moves the pose a
+  drawing with freedom left settles at, so it stays a kind.  The printer
   (`print::ordinate_text`) spells each case back.  `tests/ordinate.rs` is the gate.
 
 - **`distance` relates two things; `length` measures one** (#269, Solvent 0.90).  A path's
@@ -176,8 +181,7 @@ came from.
   place a slot is spelled, read by both printers, as `hint_of` is for the clause around it.
   **The shape is the library's**: every user-facing kind has one or two entity slots, always first
   in spec order, with `Symmetric` the single three-slot exception.  Several kinds share a word —
-  **`coincident` is twenty-one kinds, `distance` nine, `tangent` fifteen** (twins in space included; a set's uses besides) — and `horizontal`/`vertical` are
-  two each with the *fixity* doing the work.  **Over an envelope in space** (#283, [0.90]) a point
+  **`coincident` is twenty-one kinds, `distance` nine, `tangent` fifteen** (twins in space included; a set's uses besides).  **Over an envelope in space** (#283, [0.90]) a point
   is `coincident`, and at a point held there a line or an axis `tangent` or `perpendicular`, a
   plane `tangent` and a circle or arc `curvature` — each a `Rate` of the contact, its word
   `in_plane`, `normal`, `plane` or `curvature` (#365; `settle` reads which from the word and the
