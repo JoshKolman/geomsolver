@@ -448,7 +448,7 @@ impl Walk<'_> {
     /// operand `k` the face `{abs}.{rest}` itself and its other a line, an arc, a circle or a
     /// spline — whether it is one, so nothing more is to be read of it here.
     ///
-    /// Claimed, `claim every q in score: q in F` or `claim score in F`, it is a claim read off
+    /// Claimed, `claim score in F`, it is a claim read off
     /// the exact face (`model::OnFace`), and nothing is made of it.  Stated, it is that as well,
     /// and lays the curve in the plane the face lies on: a line by its ends, a spline by its
     /// control points, and a circle or an arc by its centre and the plane it is drawn in, each an

@@ -147,7 +147,7 @@ in std.top {
   long := line(p, r)
 }
 score in disc.far
-claim every k in long: k in disc.far
+claim long in disc.far
 `);
   const claims = doc.claims();
   assert.deepEqual(claims.map((c) => c.text), ['score in disc.far', 'claim long in disc.far']);
