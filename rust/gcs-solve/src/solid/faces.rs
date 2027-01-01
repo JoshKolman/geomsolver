@@ -334,6 +334,9 @@ pub enum Unread {
     Swept,
     /// A body that does not build where the drawing stands, and why (the stratum's refusal).
     Unbuilt(String),
+    /// A body a sweep cuts that a condition asked for and that does not build, and why (#1974): the
+    /// condition is refused, where one of a body the seeds do not build waits for the solve.
+    Uncut(String),
 }
 
 /// How near a face a point drawn is on it (`ListedFaces::through`), as a part of the body's
@@ -544,7 +547,10 @@ impl Layered {
         if !asked && layers.bodies.iter().any(|&b| super::cad::contains_sweep(sk, b)) {
             return Err(Unread::Swept);
         }
-        Layered::read(sk, layers, listed)
+        Layered::read(sk, layers, listed).map_err(|why| match why {
+            Unread::Unbuilt(w) if layers.bodies.iter().any(|&b| super::cad::contains_sweep(sk, b)) => Unread::Uncut(w),
+            why => why,
+        })
     }
 
     /// Layer `layer`'s reading (the top's, past it).

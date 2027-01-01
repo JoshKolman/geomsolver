@@ -189,11 +189,11 @@ fn a_condition_no_stage_can_read_is_refused_once() {
     let said = |slide: &str, more: &str| -> Vec<(Code, String)> {
         build(&gear(slide, &format!("{ONE}{more}"))).diags.into_iter().map(|d| (d.code, d.message)).collect()
     };
-    let big = "big := { a | a in body.faces; area(a) > 200mm^2 }\n";
-    let d = said("2mm", &format!("{big}body.tube.tube_in chamfer(d: 0.3mm) big"));
-    let refused: Vec<&String> = d.iter().filter(|(c, _)| *c == Code::E103).map(|(_, m)| m).collect();
-    let [m] = refused[..] else { panic!("{d:?}") };
-    assert!(m.starts_with("`area(a) > 200mm^2`: ") && m.contains("is not clear of it"), "{m}");
+    for cond in ["area(a) > 200mm^2", "a meets body.tube.tube_in", "tube0 in a", "a perpendicular std.z"] {
+        let d = said("2mm", &format!("big := {{ a | a in body.faces; {cond} }}\nbody.tube.tube_in chamfer(d: 0.3mm) big"));
+        let [(Code::E103, m)] = &d[..] else { panic!("{cond}: {d:?}") };
+        assert!(m.starts_with(&format!("`{cond}`: ")) && m.contains("is not clear of it"), "{m}");
+    }
     let d = said(ROLLS, "ringed := solid({ q | q in bar; q not in near })\nspace cut ringed\n\
         big := { a | a in ringed.faces; area(a) > 50mm^2 }\nnear := solid({ p | p in rod; p distance(<= 0.5mm) big })");
     let [(Code::E003, m)] = &d[..] else { panic!("{d:?}") };

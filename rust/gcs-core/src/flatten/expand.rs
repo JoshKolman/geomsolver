@@ -3246,7 +3246,7 @@ impl<'w, 'a> Asked<'w, 'a> {
         self.unread.set(true);
         let why = match self.walk.faces.given.get(solid).map(|g| &g.read) {
             // (the refusal is led by the body whose faces were read, named here already)
-            Some(Err(crate::solid::faces::Unread::Unbuilt(why))) => {
+            Some(Err(crate::solid::faces::Unread::Unbuilt(why) | crate::solid::faces::Unread::Uncut(why))) => {
                 format!(": {}", why.strip_prefix(&format!("`{solid}`'s faces: ")).unwrap_or(why))
             }
             _ => String::new(),
@@ -3399,13 +3399,18 @@ impl super::values::Names for Asked<'_, '_> {
         let read = |r| self.reads.borrow_mut().push(r);
         let layered = match &listed.read {
             Ok(layered) if !self.every.get() => layered,
+            // (a body a sweep cuts, asked for and not built, is refused at the condition, #1974)
+            Err(crate::solid::faces::Unread::Uncut(_)) if !self.library => {
+                return Some(Err(self.unnamed(solid)));
+            }
             // a boundary the seeds do not build says nothing of which faces meet (#994), and taken
             // to meet, every two and three of a body's faces would make a copy, a body of a few
             // dozen faces running to `MAX_FLAT`.  None meet: the statement is read again where
             // the drawing solves, as a face held along a direction is (#948), and where the body
             // is not built there either, it is not built, as built on that body
             // (`program::refused`)
-            Err(crate::solid::faces::Unread::Unbuilt(why)) if !self.every.get() => {
+            Err(crate::solid::faces::Unread::Unbuilt(why) | crate::solid::faces::Unread::Uncut(why))
+                if !self.every.get() => {
                 let unbuilt = (solid.to_string(), why.clone());
                 let mut said = self.unbuilt.borrow_mut();
                 if !said.contains(&unbuilt) {

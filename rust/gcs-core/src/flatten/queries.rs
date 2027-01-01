@@ -1242,7 +1242,7 @@ impl Walk<'_> {
         // read in the layer the set is, as its conditions are; and again where the drawing solves,
         // the solid not built where it stands now
         let several = given.is_some_and(|g| several(g, &faces, sc.prefix()));
-        if faces.len() > 1 && given.is_some_and(|g| matches!(&g.read, Err(Unread::Unbuilt(..)))) {
+        if faces.len() > 1 && given.is_some_and(|g| matches!(&g.read, Err(Unread::Unbuilt(..) | Unread::Uncut(..)))) {
             self.faces.unread.insert(q.at);
         }
         let made = Members { solid: list.solid, called: q.called.clone(), faces, places, several,

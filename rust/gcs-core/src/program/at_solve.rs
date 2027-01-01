@@ -433,7 +433,7 @@ pub fn faces_read(sk: &Sketch, map: &SourceMap, c: &crate::flatten::FacesClaimed
 /// Solid `e`'s faces where the drawing stands, in each of its layers.
 fn read_of(sk: &Sketch, e: EntRef) -> Result<Layered, String> {
     Layered::read(sk, &Layers::of(sk, e.i()), &face_paths(sk, e.i())).map_err(|why| match why {
-        crate::solid::faces::Unread::Unbuilt(why) => why,
+        crate::solid::faces::Unread::Unbuilt(why) | crate::solid::faces::Unread::Uncut(why) => why,
         crate::solid::faces::Unread::Swept => String::new(),
     })
 }
