@@ -564,7 +564,12 @@ impl BodyFaces {
     /// ate, but one that cannot be told.  None where some face of the operand is named, the others
     /// then truly gone (a corner's fan beside them carries no name, being no face of the cutter's).
     pub fn unnamed_over(&self, f: &FaceRef) -> Option<[String; 2]> {
-        f.path.paths().iter().flat_map(|path| (1..path.len()).rev().map(move |k| (path, &path[..k]))).find_map(|(path, prefix)| {
+        f.path.paths().iter().find_map(|path| self.unnamed_under(path))
+    }
+
+    /// `unnamed_over` of the one path `path`.
+    pub(crate) fn unnamed_under(&self, path: &[String]) -> Option<[String; 2]> {
+        (1..path.len()).rev().map(|k| &path[..k]).find_map(|prefix| {
             let mut lengths = self.paths.iter().chain(self.also.iter().flatten()).filter(|p| p.matches(prefix)).map(|p| p.segments().count()).peekable();
             lengths.peek()?;
             lengths.all(|n| n == prefix.len()).then(|| [path.join("."), prefix.join(".")])

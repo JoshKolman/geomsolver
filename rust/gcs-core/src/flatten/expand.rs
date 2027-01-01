@@ -3370,7 +3370,14 @@ impl super::values::Names for Asked<'_, '_> {
                 read(super::FaceRead::Fixed(false));
                 return Some(Ok(false));
             }
-            // a body a sweep cuts is its field's, read nowhere: its faces are taken to meet
+            // a body a sweep cuts is its field's, read nowhere here: its faces are taken to meet,
+            // and which do is read off the boundary its rounds are built on, to say of a statement
+            // over them that it selects no edge (W120, #1979)
+            Err(crate::solid::faces::Unread::Field) => {
+                read(super::FaceRead::Taken { solid: solid.to_string(), faces: [ra.to_string(), rb.to_string()],
+                    layer: listed.layers.layer(self.scope.prefix(), &[pa, pb]) });
+                return Some(Ok(true));
+            }
             _ => {
                 read(super::FaceRead::Fixed(true));
                 return Some(Ok(true));

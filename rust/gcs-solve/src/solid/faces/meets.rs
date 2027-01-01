@@ -106,6 +106,12 @@ impl ListedFaces {
         self.own(a).is_some_and(|x| x.is_empty())
     }
 
+    /// The operand face `a` is of, where the boundary has that operand's faces as one without names
+    /// of their own (#1979): nothing is made over a face that cannot be told from the others.
+    pub fn unnamed(&self, a: &str) -> Option<&str> {
+        self.unnamed.get(a).map(String::as_str)
+    }
+
     /// How faces `a` and `b` meet (`Meeting`); `None` where the boundary cannot say of either.
     pub fn meeting(&self, a: &str, b: &str) -> Option<Meeting> {
         let read = &self.read;

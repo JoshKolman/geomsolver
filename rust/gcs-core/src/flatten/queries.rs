@@ -654,7 +654,7 @@ impl Walk<'_> {
             s.asked = true;
             s.unsure |= decided.is_err() || reads.iter().any(|r| matches!(r, FaceRead::Fixed(_)));
             s.pairs.extend(reads.iter().filter_map(|r| match r {
-                FaceRead::Meets { solid, faces, layer, .. } => {
+                FaceRead::Meets { solid, faces, layer, .. } | FaceRead::Taken { solid, faces, layer } => {
                     Some((solid.clone(), faces.clone(), *layer))
                 }
                 _ => None,

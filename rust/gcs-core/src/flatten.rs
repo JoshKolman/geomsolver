@@ -860,6 +860,9 @@ pub enum FaceRead {
     Through(ThroughRead),
     Measured(MeasuredRead),
     Every(every::EveryRead),
+    /// Two faces of a body whose boundary is its field's (a sweep cuts it), taken to meet: no pose
+    /// changes it, and whether they do is read for W120 alone (#1979).
+    Taken { solid: String, faces: [String; 2], layer: usize },
     Fixed(bool),
 }
 
@@ -871,6 +874,7 @@ impl FaceRead {
             FaceRead::Through(ThroughRead { held, .. })
             | FaceRead::Measured(MeasuredRead { held, .. }) | FaceRead::Fixed(held) => *held,
             FaceRead::Every(e) => e.broke.is_none(),
+            FaceRead::Taken { .. } => true,
         }
     }
 }
@@ -2265,7 +2269,7 @@ crate::record!(ThroughRead { solid, face, layer, point, held });
 crate::record!(MeasuredRead { cond, faces, held });
 crate::record!(FaceAt { name, solid, face, layer });
 crate::choice!(FaceRead { Meets { solid, faces, layer, held }, Along(a0), Through(a0), Measured(a0),
-    Every(a0), Fixed(a0) });
+    Every(a0), Taken { solid, faces, layer }, Fixed(a0) });
 crate::record!(MeasuredClaim { text, span, prefix, prefixes, cond, env, over });
 crate::record!(Pruned { solid, face, faces, apart, at });
 crate::choice!(Truth { Is(a0), Read(a0, a1), And(a0, a1), Or(a0, a1), Not(a0) });

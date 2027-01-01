@@ -107,6 +107,13 @@ face, nor at a statement `read_again` said E080 at. `tests/face_names.rs`
 (`a_round_that_selects_no_edge_says_why`, `a_round_that_selects_an_edge_says_nothing_of_it`) is
 the gate.
 
+**So is one over what a sweep cuts** (#1979): its faces are read off the body as it is built, where a
+condition over them stays the field's (`ListedFaces::read_above`, `swept`; `FaceRead::Taken`, a pair
+taken to meet with the boundary not read, where it was recorded as settled and the statement never
+judged). Where the cut's faces carry no name of their own there (a planar subtraction's,
+`BodyFaces::unnamed_over`) the round is not made, and W120 says that (`ListedFaces::unnamed`). Gate:
+`flush_cutters::a_round_that_takes_nothing_of_a_cut_says_why`.
+
 **Each statement is judged by itself, in each instance of the body it is written in** (#1901,
 `flatten::Stated`, `Walk::judge_under`): never under the document's statement that instances the
 body, where one round that works hid every dead one beside it. A statement is a word's use, in a
