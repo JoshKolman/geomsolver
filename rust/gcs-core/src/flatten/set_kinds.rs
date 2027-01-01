@@ -9,7 +9,7 @@
 //! nothing: what those may be given is the use's to say.
 
 use super::opposites::undirected;
-use super::resolve::past;
+use super::resolve::{has_number, past};
 use super::set_names::Says;
 use super::values::value_aff;
 use crate::constraints::{kind_matches, SpecKind};
@@ -238,6 +238,18 @@ impl Says<'_, '_, '_> {
         true
     }
 
+    /// Why `r`, a path past what is drawn given for the formal `f`, names no part of it, as any
+    /// name for nothing is told (#1970).
+    pub(super) fn past_drawn(&self, f: &str, r: &Ref) -> Option<(Code, String)> {
+        match self.what(r) {
+            What::Past(k, n) if has_number(k, std::slice::from_ref(&n)) =>
+                Some((Code::E103, super::bindings::no_entity(f, &ref_text(r)))),
+            What::Past(k, f) if !may_have(k, &f) =>
+                Some(self.walk.look(self.alias).missing(r, self.sc)),
+            _ => None,
+        }
+    }
+
     /// `r`, given to a defined word for something drawn: said, where it is a number, or
     /// turned round and has no direction.
     pub(super) fn no_number_drawn(&self, r: &Ref) {
@@ -374,7 +386,7 @@ fn refuses(k: &StmtKind, kind: &dyn Fn(&Ref) -> Result<Option<EntKind>, ()>) -> 
 
 /// Whether a path past an entity of kind `k` may read `f` of it, which is no field of its
 /// declaration: a frame's datums and its joint's axis, the plane of a point.
-fn may_have(k: EntKind, f: &str) -> bool {
+pub(super) fn may_have(k: EntKind, f: &str) -> bool {
     match k {
         EntKind::Frame => matches!(f, "std" | "axis"),
         EntKind::Point => f == "plane",

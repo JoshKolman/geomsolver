@@ -516,6 +516,9 @@ impl Says<'_, '_, '_> {
         if !matches!(f.ty, Ty::Ent(_) | Ty::Set | Ty::Path) || self.drawn_thing(r) {
             return;
         }
+        if let Some((code, why)) = self.past_drawn(&f.name.text, r) {
+            return self.say(r.span, code, why);
+        }
         if let (Ty::Ent(wants), true) = (&f.ty, self.walk.of_library(comp.span)) {
             self.asked(inst, comp, (&f.name.text, *wants), r);
         }

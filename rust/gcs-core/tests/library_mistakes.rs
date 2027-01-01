@@ -71,6 +71,41 @@ fn own(doc: &str, says: &[(&str, &str)]) {
     told(&format!("{OWN}{doc}"), says);
 }
 
+const PAST: &str = "E101 no such entity: `ring.nosuch`";
+
+/// A path past what is drawn was said where the body read it, or nowhere.
+#[test]
+fn a_path_past_what_is_drawn_is_said_where_it_is_given() {
+    // (a line has no `u`, which `tangent(at:)` reads of a plane: no text of the author's)
+    told("cone := std.sets.Cone(pa, half: 30deg)\npa tangent(at: b) boundary(cone)",
+         &[("tangent(at: b)", "E040 a set is touched at a point by a plane, `P tangent(at: b) \
+                               boundary(cone)`, not by a line")]);
+    for call in ["std.sets.Ball(ring.nosuch, r: 3mm)", "std.Turned(ring.nosuch, a)",
+                 "Bb(ring.nosuch, r: 3mm)", "Cc(ring.nosuch, r: 3mm)", "Oo(ring.nosuch, r: 3mm)"] {
+        own(&format!("hh := {call}"), &[("ring.nosuch", PAST)]);
+    }
+    for set in ["std.sets.Ball(ring.nosuch, r: 3mm)", "Bb(ring.nosuch, r: 3mm)"] {
+        own(&format!("hh := {set}\nbb := solid(hh)"), &[("ring.nosuch", PAST)]);
+        own(&format!("hh := {{ q | q in {set} }}"), &[("ring.nosuch", PAST)]);
+        own(&format!("bb := solid({set})"), &[("ring.nosuch", PAST)]);
+    }
+    own("repeat 3 { hh := Cc(ring.nosuch, r: 3mm) }", &[("ring.nosuch", PAST)]);
+    own("in std.front { a horizontal ring.nosuch }", &[("ring.nosuch", PAST)]);
+    own("hh := std.sets.Ball(ring.center.nosuch, r: 3mm)",
+        &[("ring.center.nosuch", "E101 no such entity: `ring.center.nosuch`")]);
+    own("hh := std.sets.Ball(std.front.nosuch, r: 3mm)",
+        &[("std.front.nosuch", "E040 a plane has u, v, origin, not `nosuch`")]);
+    told("component G(g: group) { in std.front { z := point\n  z distance(2mm) g.c } }\n\
+          h := G({ c: ring.nosuch })", &[("ring.nosuch", PAST)]);
+    // and a number a thing has is no entity
+    for call in ["std.sets.Ball(ring.radius, r: 3mm)", "Bb(ring.radius, r: 3mm)",
+                 "Cc(ring.radius, r: 3mm)"] {
+        let f = if call.starts_with("std") { "center" } else { "c" };
+        own(&format!("hh := {call}"), &[("ring.radius",
+            &format!("E103 `{f}` wants an entity, and `ring.radius` is a number"))]);
+    }
+}
+
 /// A number given for what is drawn, or nothing given, is that alone.
 #[test]
 fn what_is_given_no_entity_is_that_alone() {
@@ -94,7 +129,7 @@ fn what_is_given_no_entity_is_that_alone() {
     let arm = "component Arm(a: point, t: Length) {\n  c := point hint((5mm, 1mm))\n  a distance(t, \
                along: v) c\n  a distance(1mm, along: u) c\n}\n";
     for (given, why) in [("p * 1mm", "E103 `a` wants an entity, and `p * 1mm` is a number"),
-                         ("nosuch", "E101 no such entity: `nosuch`")] {
+                         ("nosuch", "E101 no such entity: `nosuch`"), ("ring.nosuch", PAST)] {
         told(&format!("{arm}k := trace(Arm({given}).c over t in (1mm, 4mm))"), &[(given, why)]);
     }
 }
@@ -106,9 +141,9 @@ fn a_definitions_own_mistake_is_said_there() {
           hh := Dd(ring)",
          &[("distance(2mm)", "E040 `distance` does not relate a point to a circle")]);
     told("component Dd(c: point) { in std.front { z := point\n  z distance(2mm) c\n  w := point\n  \
-          z distance(2deg) w } }\nhh := Dd(nosuch)",
+          z distance(2deg) w } }\nhh := Dd(ring.nosuch)",
          &[("z distance(2deg) w", "E103 `2deg`: `d` is Length, and this is Angle"),
-           ("nosuch", "E101 no such entity: `nosuch`")]);
+           ("ring.nosuch", PAST)]);
     // a word's, once for the use that states it
     let says = said("q near(d) c := { q distance(d + 1mm + 1deg) c }\n\
                      in std.front { a near(2mm) b }");
@@ -151,6 +186,8 @@ fn two_mistakes_are_two() {
     let turned = "E103 `2deg`: `r` is Length, and this is Angle";
     own("nosuch round(r: 2deg) body.far",
         &[("nosuch", "E101 no such entity: `nosuch`"), ("2deg", turned)]);
+    own("hh := std.sets.Ball(ring.nosuch, r: 3deg)",
+        &[("ring.nosuch", PAST), ("r: 3deg", "E103 `r` is Length, and this is Angle")]);
     own("bb := solid(std.solids.Prism(p * 1mm, from: 2deg, to: 5mm))",
         &[("p * 1mm", "E103 `section` wants an entity, and `p * 1mm` is a number"),
           ("from: 2deg", "E103 `from` is Length, and this is Angle")]);

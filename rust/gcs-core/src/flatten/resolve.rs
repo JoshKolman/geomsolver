@@ -874,7 +874,7 @@ pub(super) fn past(mut kind: EntKind, rest: &[String]) -> Result<EntKind, (EntKi
 
 /// Whether `rest` past an entity of kind `kind` names a number it has: one it owns, or one a
 /// relation measures of it.
-fn has_number(kind: EntKind, rest: &[String]) -> bool {
+pub(super) fn has_number(kind: EntKind, rest: &[String]) -> bool {
     use EntKind as K;
     let owned = |f: &str| kind.members().contains(&f)
         || kind.fields().iter().any(|(n, t)| *n == f && matches!(t, crate::model::Field::Scalar));
@@ -2285,7 +2285,7 @@ impl<'a> Walk<'a> {
         }
         // and the readings at an instant the pending blocks walked since the first settling
         self.settle_readings();
-        let alias = self.alias_table();
+        let mut alias = self.alias_table();
         self.faces_of_copies(&alias);
         self.threads(&alias);
         self.drawn_incidences(&alias);
@@ -2293,7 +2293,11 @@ impl<'a> Walk<'a> {
         self.names_as_values(&alias);
         let unturned = self.turned_names(&alias);
         let given: BTreeSet<String> = self.checks.paths.iter().map(|p| p.0.clone()).collect();
-        let failed = self.check_aliases(&alias);
+        let (failed, past) = self.check_aliases(&alias);
+        // (what names no part of what is drawn stands for nothing, and is read as that, #1970)
+        past.iter().for_each(|key| {
+            alias.remove(key);
+        });
         self.missing_walks(&alias, &failed);
         self.set_names(&alias, &failed);
         self.check_bindings(&alias, &failed);
@@ -2824,7 +2828,9 @@ impl<'a> Walk<'a> {
     /// member is E101; one naming nothing, a path past a set of faces (`skin.r`, #1890) among them,
     /// is said at the operand — the names said so (or left to `conform`) are the ones returned,
     /// not said again where a body reads them.
-    fn check_aliases(&mut self, alias: &BTreeMap<String, String>) -> BTreeSet<String> {
+    /// Beside them, those past what is drawn (`past_drawn`).
+    fn check_aliases(&mut self, alias: &BTreeMap<String, String>)
+        -> (BTreeSet<String>, BTreeSet<String>) {
         // an operand a use wrote that names nothing is said there, once, and not again at every
         // place in the body that reads it (#103)
         // nor is a definition that did not work out, which was said where it is written, nor what a
@@ -2834,11 +2840,19 @@ impl<'a> Walk<'a> {
         // a group's or a set's argument, and the formal it is given for
         let groups: BTreeMap<String, String> = self.checks.groups.iter()
             .map(|(k, ..)| (k.clone(), k.trim_end_matches(keys::GIVEN).to_string())).collect();
+        let members: BTreeSet<String> = self.checks.group_fields.iter()
+            .map(|(k, _)| k.clone()).collect();
+        let (kinds, mut beyond) = (std::cell::OnceCell::new(), BTreeSet::new());
         for (key, r, sc) in self.aliases.clone() {
             let raw = self.look(alias).raw(&r, &sc);
             // read past what an interface declares (§8.1 [0.84]), as the argument is written
             let past = raw.as_ref().is_some_and(|(t, rest)| !rest.is_empty() && self.typed.contains_key(t));
             match self.found(raw) {
+                // (handed on, it is said where it was first given)
+                Some(_) if !beyond.is_empty() && read_through(&r, &sc, &beyond) => {
+                    failed.insert(key.clone());
+                    beyond.insert(key);
+                }
                 Some((target, rest)) => {
                     if let Some(member) = self.look(alias).private(&r, &sc, &target) {
                         self.once(Code::E101, r.span, format!("`{}` names private member `{member}`", ref_text(&r)));
@@ -2850,6 +2864,19 @@ impl<'a> Walk<'a> {
                         }
                         self.checks.voided.extend(groups.get(&key).cloned());
                         failed.insert(key);
+                    // nor does a path past what is drawn to a part it has not (`ring.nosuch`): said
+                    // where it is given, whether the body reads it or not (#1970)
+                    } else if self.words.arguments.contains(&key) || members.contains(&key) {
+                        let kinds = kinds.get_or_init(|| self.declared_kinds());
+                        let why = self.past_drawn(&key, &r, &sc, (&target, &rest), kinds, alias);
+                        if let Some((code, why)) = why {
+                            self.once(code, r.span, why);
+                            // (a group's member leaves the call unmade, as one for nothing does)
+                            let whole = keys::given_for(&key).filter(|_| members.contains(&key));
+                            self.checks.voided.extend(whole.map(str::to_string));
+                            failed.insert(key.clone());
+                            beyond.insert(key);
+                        }
                     }
                 }
                 // a member of what is not there, which was said of it (#317), or a definition that did
@@ -2887,7 +2914,35 @@ impl<'a> Walk<'a> {
         let calls = failed.iter().filter(|k| self.words.arguments.contains(*k)
             && !self.words.use_aliases.contains(*k)).cloned();
         self.checks.refused_formals.extend(calls);
-        failed
+        (failed, beyond)
+    }
+
+    /// Why `r`, which is found as far as `target` and no further than `rest` of it, names nothing:
+    /// that is drawn, and has no such part.  `None` where it may, or `rest` is a number it has and
+    /// what it is given for, `key`, may take one; and where no author wrote it: a plane's own `u`,
+    /// bound by `tangent(at:)`, is for the relation it was written for to refuse.
+    fn past_drawn(&self, key: &str, r: &Ref, sc: &Scope, (target, rest): (&str, &[String]),
+                  kinds: &BTreeMap<String, EntKind>, alias: &BTreeMap<String, String>)
+        -> Option<(Code, String)> {
+        let formal = key.rsplit('.').next().unwrap_or(key);
+        if rest.is_empty() || crate::syntax::hidden(formal) {
+            return None;
+        }
+        let kind = kinds.get(target).copied().or_else(|| self.datum_kind(target))?;
+        let (k, at) = past(kind, rest).err()?;
+        if rest[at] == crate::syntax::OPPOSITE || super::set_kinds::may_have(k, &rest[at]) {
+            return None;
+        }
+        if has_number(k, &rest[at..]) {
+            let words = &self.words;
+            let entity = words.arguments.contains(key) && !words.use_aliases.contains(key);
+            return entity.then(|| (Code::E103, bindings::no_entity(formal, &ref_text(r))));
+        }
+        Some(match k {
+            EntKind::Frame | EntKind::Axis =>
+                (Code::E040, crate::program::no_field(k, &rest[at])),
+            _ => self.look(alias).missing(r, sc),
+        })
     }
 
     /// The instances not made, each by its absolute name (`Checks::void`).
