@@ -2326,6 +2326,9 @@ Stacked parts are drawn so. Two planes lying on one another are warned
 (W113) where a relation reads points drawn in each; a mate on a part's `std` is not one.
 Parts mated round a ring (`a` on `b`, `b` on `c`, `c` on `a`) with none of them held are warned
 (W126): nothing says which stands still, so seat one on `std.origin`.
+So is a part that may be turned two ways as near, as one whose z runs along a line with its x only
+`perpendicular std.z`: a fixed rule takes one, the same in any order, and saying which way its x
+runs takes the other.
 `solventc --where P` lists `P.x`, `P.y`, `P.z` (where it stands) and `P.u`, `P.v`, `P.n`
 (and `P.normal`, where the document reads it).
 

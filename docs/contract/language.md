@@ -1053,11 +1053,35 @@ is the same, and the held part starts as it did
 is the same fault, and W126 names its parts
 (`a_ring_of_mates_through_points_placed_from_the_parts_is_said`). What a part draws that reads none
 of the numbers that place it, a bore's radius, is no reason to give its mates up
-(`what_is_drawn_in_a_part_does_not_keep_its_mates_from_placing_it`). *Not settled*: a part whose
-mates leave it a freedom they bend (a distance to a point, a z that leans with an x only square to
-an axis) ends at one of several answers by order, and so do two parts a point is placed from both
-of. **A frame said to run one way alone is carried
-round whole** by the least turn that does it (`views::carry`), and about that way to where another
+(`what_is_drawn_in_a_part_does_not_keep_its_mates_from_placing_it`). **A part its mates leave a
+freedom they bend goes the least way it may, and how it turns is weighed against how it moves by the
+size of the whole drawing** (#1976, `views::size`): each direction of an axis carries the weight the
+drawing had when the axis was made, so a part drawn to a distance from a point shared the way out
+between turning and moving by the order of the declarations. The size is read off the points the
+document seeds, with nothing placed, and is a weight only where a part's own directions are solved
+for (`a_part_drawn_to_a_distance_from_a_point_starts_alike_whatever_the_order`). **A direction said
+square to what it runs along is turned there, and not searched for**: it stands balanced, every way
+out as near, and rounding took one. A part one of whose axes runs where it is said to is turned
+about it to where the others are (`views::turn_to_said`), and one with no such axis the way that
+direction leans (`views::unbalance`), by the least turn that meets what is said. **Of two as near it
+takes the one that stands the way the frame leans, and the right-handed where that is between the
+two**, which no order, and no name, has a say in. A direction leans toward what it is said only to
+run along (a `parallel` of no sense), and toward the first axis of space that what it is said to be
+square to runs least along, as `views::lean` has it of any axis
+(`a_part_square_to_what_it_runs_along_is_turned_one_way_whatever_the_order`). That choice is
+warned of (W126, `views::unsaid`), at the part, unless another statement may tell the two apart
+(`views::settled_by_more`): one of its directions the two meet differently, or one against what is
+not placed yet, or a second place off its origin
+(`a_part_turned_one_of_two_ways_as_near_is_said_unless_the_document_says_which`). **Where two parts
+a point is placed from both of stand too far apart for it, the first stands and the point and the
+second come to it in one search** (`views::Order::Together`), tried last, where each put in turn
+meets no answer; where several are put on nothing none of them stands, and each moves as little as
+it may (`a_point_placed_from_two_parts_starts_alike_whatever_the_order`). The same holds of a part
+in a part, a mirrored instance and a point of a ring
+(`a_part_in_a_part_a_mirrored_one_and_a_rings_start_alike_whatever_the_order`). *Not settled*: the
+weight of a direction outside that search is still the drawing's when its axis was made, so an axis
+or a plane that is no part's, left a freedom, may start by the order of the declarations. **A frame
+said to run one way alone is carried round whole** by the least turn that does it (`views::carry`), and about that way to where another
 of its axes is said to run, its axes placed only together: one left at its seed could stand
 balanced against the one that had turned onto it
 (`a_part_said_to_run_one_way_alone_is_turned_the_least_it_takes`). And **an

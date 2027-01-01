@@ -1118,6 +1118,7 @@ fn place_planes(
     cx: &mut Elab<'_>, deferred: &[Deferred], held: &BTreeSet<u32>, mut settled: Range<usize>,
 ) {
     entities::stated_directions(&mut cx.sk);
+    cx.placing.pass();
     let place = |cx: &mut Elab<'_>| {
         let unseeded = entities::unseeded(&cx.sk, deferred);
         views::place(&mut cx.sk, cx.placing, &unseeded)
