@@ -1183,8 +1183,9 @@ the Booleans) and the lip's edges are held by the ball (`holds_ball`). A stretch
 end a face cuts off, the ball rolling on past it against the lip's curve run on (a line's or a
 conic's, which is itself past its edge's end) and from the edge's end to the canal's alone: a line
 that crosses the run again far from its edge holds nothing there; at an end where the run goes on, tangent or turning
-at a shallow crease, it is none, nor is one from end to end of the run, whose face holds the ball
-nowhere: a ball wider than its face there is refused as before. Before, benchy's hawse
+at a shallow crease, it is none, nor, of a convex edge's round, is one from end to end of the run,
+whose face holds the ball nowhere: a ball wider than its face there is refused as before. A fill's is
+the rule below. Before, benchy's hawse
 mouths' lips were rounded 0.003 for the ball to roll on.
 
 The gate's block `x ≤ 0`, `z ≥ 0` has a boss of radius 2 standing out of its wall along `x`, its
@@ -1202,6 +1203,61 @@ taken in silence. The second gate cuts the block off by a plane there, square an
 holds the round to the whole block's cut off by the same plane. Refused still: the run cut off
 0.5 short of the lip's lowest point, its sections past the end leaning too far to pass the vertex,
 and one ending within a hundredth of where the ball's touch reaches the lip.
+
+## A fill is held by the edge its face ends at, where the face is lower than the ball touches it
+
+**Gate:** `edge_held::a_ball_rolls_along_the_top_edge_of_a_wall_lower_than_it_touches`,
+`edge_held::a_ball_rolls_round_the_rim_of_a_boss_lower_than_it_touches`,
+`edge_held::a_ball_rolls_from_the_wall_onto_its_edge_where_the_wall_comes_down`,
+`edge_held::a_ball_rolls_along_an_edge_across_a_barrel`,
+`edge_held::a_ball_swings_round_the_corner_its_edge_comes_down_about`,
+`edge_held::a_ball_rests_on_the_rim_under_a_holes_mouth_and_not_over_it`,
+`edge_held::a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides`,
+`edge_held::a_convex_edge_under_a_wall_too_low_all_along_is_refused_still`.
+
+**A concave run's ball rests against a convex edge its face ends at, over as much of the run as the
+face is too low, from end to end where it is low all along** (#1931; `overrun`'s lip). Its centre lies
+on the other face's surface offset by the radius, the radius from the edge; its section is the arc from
+the edge to its touch on the other face, tangent there and to nothing at the edge. By the edge and the
+face that is:
+
+- a straight edge along a plane, or along a cylinder's or a cone's line it is parallel to: a cylinder
+  about the line the centre runs along, exactly (`ruled`, the strip closed by the edge's own line);
+- a circle about the axis both faces are turned about: a torus, exactly (`revolved`);
+- any other: the canal of the ball, fitted as every canal is, parted where the ball goes from the face
+  to the edge — there it touches the face *at* the edge, so the two canals meet on one arc, tangent, their
+  curvatures not the same — and where it goes from one edge to the next.
+
+**Which way is past the edge** is read of the face, which lies on the left of its edge (`way_in`), not
+of the run's corner: where the edge comes down round a corner (a rib's end between its top's rounds)
+the ball swings off the face's end, its centre and its section's corner past the edge while it touches it
+still. **The run is carried on by the ball the edge holds** until its whole section is past what cuts it
+off, as every run is; and where a section's arc leaves the edge behind the face's surface, it is cut off
+where it comes out of it (`Lip::out_of`), the strip on the face running to there. **The ball rests on
+the edge alone** (`Lip::rests`): one whose centre stands over the face beyond the edge would go into the
+material there, and is refused. **The face lies between the edge and the run** (`Lip::stands`): a hole's
+mouth in it holds the ball by the rim under it, and against the rim over it the fill would hang across
+the mouth, its back bare, 0.39 of it on a hole of 1.
+
+**The piece is bounded along the edge by the edge's own curve** (`Lip::along`, a line or a conic), not by
+the net's fit of it, and its contact with the face is given in stretches parted there: the fit weaves
+about the edge within its rounding, and a Boolean cut the edge at every crossing, into 240 pieces along
+one of 8. The guide's points are spaced by how far the held ball goes (`guide_by`), which swings far about a
+corner over a short way of the spine.
+
+**A face beyond the run's end that meets a side at a convex edge is no end of a ball's run** (`beyond_end`,
+its `ball`): the side ends at that edge with nothing beyond, and the ball is held by it. Past a rib's
+short end face stood its sloping top, which faces on past the end: taken for an end face it cut the round,
+rolled against the plane of the side, off at the top's own plane, 1.936 where the ball leaves 1.374. A flat
+is cut off by it as it was, and so is a ball past an end that holds no whole section of it, a cylinder
+or a sphere narrower than the ball: a slot's side past its round end (`edge_held::a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides`).
+
+Refused, as too low: a flat (a chamfer's leg stands on its face); an edge at which the face beyond turns
+so little that the ball would rest on it; an edge that ends where the section has not cleared the run's
+end, said so; two sides held at once.
+
+The gates measure the piece against an integral of what the balls leave, each ball's centre found from
+the edge's own point and not by the kernel: to 1e-11 of the body for the closed forms, 1e-5 for the canals.
 
 ## Straight edges rounded together are placed by surgery on the boundary, each corner closed by rule
 

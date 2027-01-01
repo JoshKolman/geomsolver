@@ -171,7 +171,7 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
                 // the material's angle is at an edge, two faces of one body meeting (#961)
                 let [ra, rb] = <[_; 2]>::try_from(crate::solid::faces::one_body(sk, &[a, b], read)
                     .map_err(named)?).ok().expect("two readings");
-                let edges = ra.body.edges_between(&ra.faces, &rb.faces);
+                let edges = ra.body.creases(&ra.faces, &rb.faces);
                 let body = ra.body.clone();
                 let (cmp, lo, hi) = (t.cmp, lo, t.hi.unwrap_or(lo));
                 reads_faces = true;
@@ -202,6 +202,14 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
                 reads_faces = true;
                 // a run that ends nowhere is cut off by nothing
                 let f = move |p: V| { let v = within(p); if v == f64::NEG_INFINITY { -GATE } else { v } };
+                out.push(signed(std::sync::Arc::new(f)));
+                continue;
+            }
+            RegionShape::Reach { ref edge } => {
+                let past = crate::solid::conditions::past_reach(sk, edge, read).map_err(named)?;
+                reads_faces = true;
+                // (short of every edge there, it is cut off by nothing)
+                let f = move |p: V| past(p).unwrap_or(-GATE);
                 out.push(signed(std::sync::Arc::new(f)));
                 continue;
             }
@@ -629,17 +637,18 @@ const GATE: f64 = 1e30;
 /// state one (#994): a ball's radius (`distance(p, centres) >= r`), a flat's longer leg (`distance(p,
 /// a)/lb + distance(p, b)/la <= 1`) — how far past a run's end the faces beyond a short end face
 /// reach it (`BodyFaces::end_faces`), as the lowering reads it by its section.
-fn section_size(sk: &Sketch, terms: &[RegionTerm]) -> Option<f64> {
+fn section_size(sk: &Sketch, terms: &[RegionTerm]) -> Option<crate::solid::faces::SectionSize> {
     use crate::model::Target;
+    use crate::solid::faces::SectionSize;
     terms.iter().filter_map(|t| {
         let RegionShape::Measured { of } = &t.shape else { return None };
         let lo = t.lo.read(sk)?;
         match (&of[..], t.cmp) {
-            ([(Target::Set { .. }, c)], Cmp::Ge) if *c > 0.0 => Some(lo / c),
+            ([(Target::Set { .. }, c)], Cmp::Ge) if *c > 0.0 => Some(SectionSize { size: lo / c, ball: true }),
             ([(Target::Face(_), kx), (Target::Face(_), ky)], Cmp::Le) if *kx > 0.0 && *ky > 0.0 => {
-                Some((lo / kx).max(lo / ky))
+                Some(SectionSize { size: (lo / kx).max(lo / ky), ball: false })
             }
             _ => None,
         }
-    }).reduce(f64::max)
+    }).reduce(|a, b| if b.size > a.size { b } else { a })
 }

@@ -379,6 +379,22 @@ fn swept_profile(n: &super::nurbs::Net,z: V) -> Option<super::nurbs::BSpline> {
     None
 }
 
+/// **Whether two sheets swept straight along one way sweep one curve** (#1936): a wall is then one
+/// surface however long each sheet of it is, as two extrusions of the curve are, where `one_net` reads
+/// two lengths of it as two nets. A spline's flank on its shaft and in its hub, each as long as its part.
+fn one_sweep(m: &super::nurbs::Net,n: &super::nurbs::Net,tol: Tol) -> bool {
+    let way = |n: &super::nurbs::Net| {
+        let last = |k: usize| n.poles[k].last().map_or([0.;3],|&p| p);
+        let way = if n.dv == 1 && n.poles[0].len() == 2 { sub(last(0),n.poles[0][0]) }
+            else if n.du == 1 && n.poles.len() == 2 { sub(n.poles[1][0],n.poles[0][0]) } else { return None };
+        (norm(way) > 0.).then(|| unit(way))
+    };
+    let Some(z) = way(m) else { return false };
+    let (Some(a),Some(b)) = (swept_profile(m,z),swept_profile(n,z)) else { return false };
+    let spline = |c| Curve::BSpline(std::sync::Arc::new(c));
+    same_curve(&spline(a),&spline(b),tol,&|p| sub(p,scale(z,dot(p,z))))
+}
+
 /// Two clamped splines of one degree over one domain, each with every knot of the other's inserted
 /// as often as the other has it (two knots a rounding apart read as one): the same curve has then
 /// the same poles. `None` where a knot would be inserted past its degree.
@@ -484,7 +500,7 @@ pub(crate) fn same_within(a: &Surface,b: &Surface,tol: Tol) -> bool {
         (Surface::Defined(_,ref x),Surface::Defined(_,ref y)) if let (Some(bx),Some(by)) = (x.of::<super::blend::Blend>(),y.of::<super::blend::Blend>()) =>
             x == y || one_screwed_circle(bx,by,tol),
         (Surface::Plane(p),Surface::BSpline(_,n)) | (Surface::BSpline(_,n),Surface::Plane(p)) => net_in_plane(&n,&p,tol),
-        (Surface::BSpline(_,m),Surface::BSpline(_,n)) => one_net(&m,&n,tol) || nets_in_one_plane(&m,&n,tol),
+        (Surface::BSpline(_,m),Surface::BSpline(_,n)) => one_net(&m,&n,tol) || one_sweep(&m,&n,tol) || nets_in_one_plane(&m,&n,tol),
         // (a sheet's offset is one with an offset of the same sheet, or of it run on, as far off
         // it: a wall and the end of a round's piece cut off at it)
         (Surface::Offset(_,m,d),Surface::Offset(_,n,e)) => (d-e).abs() <= tol.length() && one_net(&m,&n,tol) && one_off(&m,d,&n,e,tol),
@@ -3895,7 +3911,7 @@ pub(crate) fn trace_within(a: &Surface,b: &Surface,seeds: &[V],lo: V,hi: V,tol: 
 /// `trace`, ending where it comes `beside` a known meeting.
 pub(crate) fn trace_beside(a: &Surface,b: &Surface,seeds: &[V],beside: &mut dyn FnMut(V) -> bool,lo: V,hi: V,tol: Tol)
     -> Result<Vec<Curve>,Shallow> {
-    trace_landing(a,b,seeds,&mut Known {beside,land:&mut |_,_,_| None,interior:&[]},lo,hi,tol)
+    trace_landing(a,b,seeds,&mut Known {beside,land:&mut |_,_,_| None,held:&mut |_| None,interior:&[]},lo,hi,tol)
 }
 
 /// **Whether a march's step from `p` to `q`, going the way `t`, passes over spans of a sheet's net
@@ -3938,15 +3954,17 @@ fn detail_passed(a: &Surface,b: &Surface,p: V,q: V,t: V,leaving: bool) -> bool {
 /// seed traces nothing and a march ends, and how a march ended there is carried on to it — given the
 /// last point it landed, the points of the meeting from there to where it joins the known one (#880
 /// Q1b: a branch arriving at a touch along an edge, where the two surfaces part too slowly for a step
-/// to land, joins the edge where they pass through each other); `None` where it is not. And which of
-/// its seeds stand inside a face, where a search laid them and no edge crosses: no vertices, so none
-/// a touch is held at (#716).
-pub(crate) struct Known<'k> { pub beside: &'k mut dyn FnMut(V) -> bool,pub land: &'k mut dyn FnMut(V,V,bool) -> Option<Vec<V>>,pub interior: &'k [V] }
+/// to land, joins the edge where they pass through each other); `None` where it is not. Where a touch
+/// stands on an edge both surfaces hold and cross along, the point of that edge (`held`, #1933);
+/// `None` where it stands on none. And which of its seeds stand inside a face, where a search laid
+/// them and no edge crosses: no vertices, so none a touch is held at (#716).
+pub(crate) struct Known<'k> { pub beside: &'k mut dyn FnMut(V) -> bool,pub land: &'k mut dyn FnMut(V,V,bool) -> Option<Vec<V>>,
+    pub held: &'k mut dyn FnMut(&Touch) -> Option<V>,pub interior: &'k [V] }
 
 /// `trace_beside`, a march that ends beside a known meeting carried on to it where `known.land` says
 /// how.
 pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Known,lo: V,hi: V,tol: Tol) -> Result<Vec<Curve>,Shallow> {
-    let Known {beside,land,interior} = known;
+    let Known {beside,land,held,interior} = known;
     use super::geom::Traced;
     let across = |p: V| cross(a.gradient(p),b.gradient(p));
     let along = |t: V| { let n = norm(t); (n > SHALLOW).then(|| scale(t,1./n)) };
@@ -4310,7 +4328,19 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
                     }
                     let touched = touch_at(q).filter(|u| aligned(u,t));
                     let crossed = touched.as_ref().is_some_and(|u| dot(sub(q,u.at),t) > 0.);
-                    if beside(q) && !crossed { pts.push(q); break }
+                    if beside(q) && !crossed {
+                        // **a touch ahead on an edge the two cross along is where the march ends** (#1933):
+                        // there the meeting's other branch crosses that edge, and beside it the two stand
+                        // as near parallel as beside one they touch along, so a step landing short of the
+                        // touch read as beside a known meeting. Of the four marches arriving, one was
+                        // ended at the touch only where its last step chanced to cross it, and where none
+                        // did, a boss leaning square across a block's edge had its wall left uncut
+                        let ahead = touched.filter(|u| dot(sub(u.at,p),t) > 0.);
+                        if let Some((u,at)) = ahead.and_then(|u| held(&u).map(|at| (u,at))) {
+                            end_at_touch(&mut pts,&mut touches,Touch {at,..u},h0,tol);
+                        } else { pts.push(q) }
+                        break
+                    }
                     // **onto a vertex on a sheet's fold** (#1041): the sheet has no normal there to
                     // read a tangent by, and the two, standing farther apart a step before than two
                     // parallel within it may (`STEP_TURN`, as below), do not touch there
