@@ -579,9 +579,19 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`body := solid(slot)`, `plate common body`), where nothing is in union with the stock but what reads
   the body's faces.  **What nothing ends is refused** (`defined::unended`, E080 at its declaration): a
   tool applied to no body, or only to bodies of such tools, so two prisms through everything kept in
-  common are both refused, whichever is first.  A union with one is refused in every order, whatever
-  the union is kept within.  Both are asked before the drawing is solved, so a set a number still to be
+  common are both refused, whichever is first.  Both are asked before the drawing is solved, so a set a number still to be
   found sizes (a cylinder with a point stated on it) ends what nothing else does (`defined::Unsolved`).
+  **And what an `or` is kept within ends each of its members that has no end** (#1935).  `{ q | q in
+  slot or q in block; q in plate }` is `{ q | q in both or q in block; q in plate }`, `both := { q | q in
+  plate; q in slot }`: one set, so each such member is kept within the first solid the body is kept
+  within that has an end, as a body of its own pushed past the last solid under the body's name
+  (`trimmed`'s way), which ends it as it ends any tool kept with it and names its faces as they were
+  (`body.slot.e`).  So in every order of the `or` and of the set, and for what the statements keep
+  (`plate common body`).  An `or` with such a member that nothing with an end is kept with — alone, or a
+  solid of its own, `both := solid({ q | q in slot or q in block })`, whatever keeps that — is refused at
+  the member's declaration.  So is one kept with, or joined to, a plain set (`q in rod`, a cylinder):
+  that is no Boolean of solids, no exact construction is made of it, and the set made a solid (`rod :=
+  solid(…)`) is one.
   `tests/through_first.rs` is the gate.
 - **A refused solid is nothing, and names no solid** (#1911, `SolidDef::Empty`).  One the elaborator
   refuses once it is declared — a tool nothing ends, an empty body nothing joins, a solid made of

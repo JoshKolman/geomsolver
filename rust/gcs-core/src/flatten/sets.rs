@@ -617,7 +617,8 @@ impl<'a> Walk<'a> {
         });
         let Some((k, abs)) = set else { return true };
         let region = self.sets.made[&abs].shape.region;
-        let name = public_path(&abs);
+        // one written in place by its text, never the key it is hoisted under (#1935)
+        let name = if abs.contains('#') { self.set_written(&w.ops[k]) } else { public_path(&abs) };
         let at = w.word.span;
         let no_inside = format!("`{name}` has no inside, so nothing is outside it: a point not in \
             a region is `p not in R` — the ball `std.sets.Ball(c, r)`, not the sphere");
