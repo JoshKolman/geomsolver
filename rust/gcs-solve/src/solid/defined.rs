@@ -159,32 +159,62 @@ fn in_common(sk: &Sketch, i: usize) -> bool {
         SolidDef::Body { bound, .. } if bound.contains(&(i as u32))))
 }
 
-/// **A body whose stock has no end stands on one of the solids it is kept within that has**
-/// (#1911): `{ q | q in slot; q in plate }`, `slot` a prism through everything, is `{ q | q in
-/// plate; q in slot }`, one set however it is written, and `plate` ends `slot` in both.  A tool
-/// with no end is ended by the bodies it is applied to (`applied_to`), which a stock never is, so
-/// solid `i`'s stock and the first of `bound` with an end change places, which common material
-/// allows wherever nothing is in union with the stock but what reads the body's own faces, and so
-/// acts after both (`faces::stratum`).  Any other body is left as it is, and a stock no solid ends
-/// is refused.  One whose numbers the drawing is still to find (`Unsolved`) stands on what is known to
-/// have an end, and ends a stock known to have none.
+/// **A body kept within what has an end is ended by it, whichever of its members have none**
+/// (#1911, #1935).  A tool with no end is ended by the bodies it cuts or is kept with
+/// (`applied_to`), which neither a stock nor what is in union with one ever is, so solid `i` is
+/// written over as the same set, its stock and what is in union with it each with an end:
+///
+/// * `{ q | q in slot; q in plate }`, `slot` a prism through everything, is `{ q | q in plate; q in
+///   slot }`: the stock and the first of `bound` with an end change places, where nothing is in
+///   union with the stock but what reads the body's own faces, and so acts after both
+///   (`faces::stratum`).
+/// * `{ q | q in slot or q in block; q in plate }` is `{ q | q in both or q in block; q in plate }`,
+///   `both := { q | q in plate; q in slot }`: each member of the union with no end is kept within
+///   that first one, as a body of its own pushed past the last solid under the same name
+///   (`trimmed`), so its faces are named as they were.
+///
+/// Any other body is left as it is, and a member no solid ends is refused (`unended`).  One whose
+/// numbers the drawing is still to find (`Unsolved`) stands on what is known to have an end, and
+/// ends a member known to have none.
 pub fn stock_ended(sk: &mut Sketch, i: usize) {
     let Some(SolidDef::Body { stock, on, bound, .. }) = sk.solids.get(i).map(|s| &s.def) else { return };
     let ended = |s: u32, unsolved| has_end(sk, s, unsolved, &|t| through(sk, t));
-    if bound.is_empty() || ended(*stock, Unsolved::Open) {
+    let [on, _, late, _] = super::faces::stratum(sk, i, on.iter().copied(), []);
+    let united: Vec<u32> = std::iter::once(*stock).chain(on).collect();
+    if bound.is_empty() || united.iter().all(|&m| ended(m, Unsolved::Open)) {
         return;
     }
     let first = |unsolved| bound.iter().position(|&b| ended(b, unsolved));
-    let known = first(Unsolved::Open);
-    let Some(k) = known.or_else(|| first(Unsolved::Ended).filter(|_| !ended(*stock, Unsolved::Ended))) else { return };
-    let [on, ..] = super::faces::stratum(sk, i, on.iter().copied(), []);
-    if !on.is_empty() {
+    // what ends them, and which of them it ends
+    let (k, none) = match (first(Unsolved::Open), first(Unsolved::Ended)) {
+        (Some(k), _) => (k, Unsolved::Open),
+        (None, Some(k)) => (k, Unsolved::Ended),
+        (None, None) => return,
+    };
+    let endless: Vec<bool> = united.iter().map(|&m| !ended(m, none)).collect();
+    if !endless.contains(&true) {
         return;
     }
-    let SolidDef::Body { stock, bound, .. } = &mut sk.solids[i].def else { unreachable!("a body") };
-    // the rest of them stand as they were written
-    let ended = bound.remove(k);
-    bound.insert(0, std::mem::replace(stock, ended));
+    let by = bound[k];
+    if let [_] = united[..] {
+        let SolidDef::Body { stock, bound, .. } = &mut sk.solids[i].def else { unreachable!("a body") };
+        // the rest of them stand as they were written
+        bound.remove(k);
+        bound.insert(0, std::mem::replace(stock, by));
+        return;
+    }
+    let mut members: Vec<u32> = united.into_iter().zip(endless).map(|(m, endless)| {
+        if !endless {
+            return m;
+        }
+        let def = SolidDef::Body { stock: by, on: Vec::new(), through: Vec::new(), bound: vec![m] };
+        sk.solids.push(crate::model::SolidE { material: None, def, ..sk.solids[i].clone() });
+        sk.solids.len() as u32 - 1
+    }).collect();
+    let SolidDef::Body { stock, on, .. } = &mut sk.solids[i].def else { unreachable!("a body") };
+    *stock = members.remove(0);
+    members.extend(late);
+    *on = members;
 }
 
 /// **The tools through everything that nothing ends** (#737, #1911): a prism or a roll of no end
