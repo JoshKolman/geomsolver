@@ -146,7 +146,7 @@ fn a_drill_goes_through_a_late_term_beyond_the_rest_of_the_body() {
 fn a_roll_through_everything_cuts_beside_a_rolled_round() {
     let ball = "mo := point hint((48, 30, 0))\nmt := point hint((48, 30, 1))\nfix((48, 30, 0)) mo\n\
         fix((48, 30, 1)) mt\nmid := line(mo, mt)\nwheel := frame\nwheel turns(1) mid\n\
-        tc := point hint((38, 30, 20))\nfix((38, 30, 20)) tc\nball := std.sets.Sphere(tc, r: 3mm)\n\
+        tc := point hint((38, 30, 20))\nfix((38, 30, 20)) tc\nball := std.sets.Ball(tc, r: 3mm)\n\
         construction tool := solid(ball)\n\
         construction removal := solid({ p | some t: p in tool at(under: wheel) t })\n";
     let beside = "slab := solid(std.solids.Prism(face(loop), from: 22mm, to: 30mm))\n\

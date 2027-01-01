@@ -3184,7 +3184,9 @@ faces, so name it where something reads them: `hole := Through(bore)`, `hole cut
   p in shell or p in boss })`. A Boolean nested inside another's set, with no
   intermediate named, is read point by point.
 
-**A region is a solid**: `solid(R)`, `R` a set, is the points inside it.
+**A region is a solid**: `solid(R)`, `R` a set, is the points inside it. A surface has none:
+`solid(std.sets.Sphere(c, r: 5))` is **E040**, as `solid({ q | q in std.sets.Sphere(c, r: 5) })` is, and
+the ball is `solid(std.sets.Ball(c, r: 5))`.
 
 ```sv part
 use std.sets                        // std.sets.Ball, std.sets.Cylinder
@@ -3205,7 +3207,7 @@ share none it is read point by point: it shows and meshes like any solid, but an
 `std` along straight edges between planes, round circles where a plane meets a cylinder or a
 cone, and at corners of three square faces are built exactly (recognised by what their sets say,
 so a round written by hand is built too). Its numbers may be the drawing's: leave a radius unbound and say where
-the set's surface is (`heel := std.sets.Sphere(apex)`, `M distance(w / 2) { q | q not in heel }`), and
+the set's surface is (`heel := std.sets.Ball(apex)`, `M distance(w / 2) { q | q not in heel }`), and
 the solid reads the solved radius — how the hypoid's blank is sized (`spiral_bevel/hypoid.sv`'s
 `Blank`).
 

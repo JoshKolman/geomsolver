@@ -637,6 +637,10 @@ impl<'a> Walk<'a> {
                 *slot = faces;
             }
         }
+        // a set's boundary is a surface, and no solid's set however it is written (#1954)
+        if self.solid_of_a_boundary(&d2, &abs, scope) {
+            return;
+        }
         // a region solid's set, read once (nothing below changes what it names); and a solid of
         // a set that says a sweep is that sweep (#737, #744, `said`): a family's instance, read
         // where it was bound, or a set written by hand, read here — and then no region's; a turn
@@ -2492,9 +2496,10 @@ impl Walk<'_> {
 impl Walk<'_> {
     /// **A region as a solid** (§6.21): `blank := solid(R)`, its one operand a set, is the points
     /// inside it — the solid made `Sweep::Region` over a hidden point keyed `{solid}#probe`
-    /// (held, in space), and `probe inside R` stated beside it, so the set's body is applied to
-    /// the probe as any use applies it and the bounds it puts there are the solid's terms
-    /// (`constrain`).
+    /// (held, in space), and `probe in R` stated beside it, in the notation a document puts a point
+    /// in a set by (#1954) — so `solid(R)` and `solid({ q | q in R })` are one thing, the set's
+    /// body is applied to the probe as any use applies it, and the bounds it puts there are the
+    /// solid's terms (`constrain`).
     /// `None` for any other declaration.
     /// `set` is the solid's set (`region_set`).
     fn region_of(&mut self, d: &mut Decl, local: &str, set: Option<Ref>)
@@ -2509,7 +2514,11 @@ impl Walk<'_> {
         let probe = keys::probe(local);
         d.children.clear();
         d.sweep = Some(Sweep::Region { probe: Ref::new(&probe) });
-        Some((super::sets::probe(key, at), applied(&probe, set, "inside", at)))
+        let mut within = applied(&probe, set, "inside", at);
+        if let Some(w) = within.form.written_mut() {
+            w.lowered = crate::syntax::Lowered::Set;
+        }
+        Some((super::sets::probe(key, at), within))
     }
 
     /// **A set's envelope** (#283): `flank := envelope(S, under: m, …)`, its first operand a set,

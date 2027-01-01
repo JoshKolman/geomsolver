@@ -152,7 +152,7 @@ fn whatever_has_no_end_is_ended_by_the_member_that_has() {
             close(built(&solved(&text), "body"), want, &text);
         }
     }
-    let roll = "tc := point hint((8, 0, 0))\nfix((8, 0, 0)) tc\nball := std.sets.Sphere(tc, r: 2mm)\n\
+    let roll = "tc := point hint((8, 0, 0))\nfix((8, 0, 0)) tc\nball := std.sets.Ball(tc, r: 2mm)\n\
         mo := point hint((16, 0, 0))\nmt := point hint((16, 1, 0))\nfix((16, 0, 0)) mo\nfix((16, 1, 0)) mt\n\
         mid := line(mo, mt)\nm := frame\nm turns(1) mid\nconstruction tool := solid(ball)\n\
         construction removal := solid({ p | some t: p in tool at(under: m) t })\n";
@@ -242,7 +242,7 @@ fn an_or_is_ended_by_a_statement_and_ends_a_copy() {
         let text = format!("{DRAWN}{free}{BLOCK}{SLOT}{}", set(&terms));
         close(built(&solved(&text), "body"), want, &text);
     }
-    let roll = |t: &str| format!("tc := point hint((8, 0, 0))\nfix((8, 0, 0)) tc\nball := std.sets.Sphere(tc, r: 2mm)\n\
+    let roll = |t: &str| format!("tc := point hint((8, 0, 0))\nfix((8, 0, 0)) tc\nball := std.sets.Ball(tc, r: 2mm)\n\
         mo := point hint((16, 0, 0))\nmt := point hint((16, 1, 0))\nfix((16, 0, 0)) mo\nfix((16, 1, 0)) mt\n\
         mid := line(mo, mt)\nm := frame\nm turns(1) mid\nconstruction tool := solid(ball)\n\
         construction removal := solid({{ p | some t{t}: p in tool at(under: m) t }})\n\

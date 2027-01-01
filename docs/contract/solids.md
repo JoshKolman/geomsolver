@@ -117,7 +117,7 @@ the recorded rows under their old labels. Each
 member's blank is a region (`Blank`: the pitch cone, a `std.sets.Cone` about the member's axis, its
 half left unknown so it settles from the pose, grown by the addendum
 (`{ q | q distance(<= addendum) pitch }`) and its
-outside by the back depth (`distance(<= d, side: inside)`), `std.sets.Sphere`s about the apex the half face width either
+outside by the back depth (`distance(<= d, side: inside)`), `std.sets.Ball`s about the apex the half face width either
 side of M (`rim.p2 distance(w / 2, side: outside) toe`), sized by the solved layout — a region term
 reads an unknown, `model::TermNumber`; the end relief two `std.rounds.Chamfered` bounds in the same
 region, lowered as conics); its faces are `tip`, `heel`, `toe`, `back` (the sets its body uses),

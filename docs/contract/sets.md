@@ -158,8 +158,7 @@ body bounds no number is `coincident` (no number is read as a bound unasked — 
 of **Regions** below stays for the internal `inside` a probe or a foot is applied with) — so a body
 kept within a `std.sets.Sphere`, its surface alone, is **E040**, said once by the set's name as
 written and the set that has an inside, `std.sets.Ball`, never by a kind's (#1935,
-`regions::bounds_nothing`, `tests/region_solids.rs`,
-`a_surface_is_kept_with_no_body_and_is_refused_by_its_name`) — a lowered
+`regions::bounds_nothing`, and **A surface is no solid's set** below) — a lowered
 `not in` against one is **E040**, a `distance` with no `side:` against a region is the ordinary
 distance (`side: outside`, marked lowered) and against a set with no inside **E040**, and a
 `coincident` written against a set, its first operand no hidden key, is **E040** naming `in`;
@@ -371,9 +370,10 @@ derivatives (`placed` on).
 - *Two points on one curve*: what the body makes is solved for from the nearest place followed, the
   point held still (`on`, `two_places_on_one_curve_draw_it_once`).
 
-**An equality beside a bound is as written** ([0.287]): for a drawn point, `q in S` keeps `{ p | p
-distance(30mm) o; p in near }`'s equality; only a solid's probe has its one number bounded
-(`expand_use`'s `as_written`, `a_bound_beside_an_equality_ends_a_curve`).
+**An equality beside a bound is as written** ([0.287]): `q in S` keeps `{ p | p distance(30mm) o; p in
+near }`'s equality, for a drawn point and a solid's probe alike (`expand_use`'s `as_written`,
+`a_bound_beside_an_equality_ends_a_curve`) — and at a probe it is refused (**A surface is no solid's
+set**, below).
 
 **Differentiated at elaboration (#104):** `program::relations::constrain` registers one
 `model::Dual` per key (`Sketch::add_dual`: the point, `Toward::Line(l)` or `Chart`, `owned` =
@@ -458,8 +458,8 @@ contact's (relations.md).
 **A region is a solid (§6.9, 0.62, #145 F2/F3):** `blank := solid(R)`, R a set, is `SolidDef::Region
 { probe, terms }`. The flattener (`Walk::region_of`) rewrites `solid(R)`'s `Sweep::Body` over a set
 to `Sweep::Region { probe }`, declares the probe `{solid}#probe` (in space, held at a fixed
-irrational place; `Expansion::probes` → elaboration's `regions::Probes`) and states `probe inside
-R`; `constrain` takes every bound landing on a probe as a `RegionTerm` instead of a row
+irrational place; `Expansion::probes` → elaboration's `regions::Probes`) and states `probe in
+R`, marked as the notation is (`Written::lowered`); `constrain` takes every bound landing on a probe as a `RegionTerm` instead of a row
 (`regions::probe_of`, `region_term`: by kind — `Distance(3)` a ball, `PointLine(Distance|3)` a cylinder,
 `Angle3` from a line's start a cone, an `Ordinate` along a plane's `n` a half-space; numbers by
 `term_number`: stated, or affine in one unknown read when evaluated; an angle unknown read only
@@ -467,6 +467,20 @@ as unsigned, a cone's half, is kept within a half turn by `expr::sync_free`), an
 moves them into the solid and holds the probe. **A turn (`ccw`) of a probe is no term**: it
 is **E040** where it is written (`gauges::apply_gauge`), never a root chosen of the probe, which
 built the solid without it (#109, `a_turn_in_a_solids_set_is_refused_and_never_dropped`).
+**A surface is no solid's set** (#1954): `solid(S)` and `solid({ q | q in S })` are one thing, and no
+number of either is read as a bound the set does not state. So a set that states an equality — a
+sphere, a cylinder's wall, a cone's, a plane, of `std.sets`, of a family of the document's or written in
+place, beside a bound or not — is **E040** wherever a solid's point is put in it or out of it: alone, a
+member by `in`, `not in` or `or`, a tool, through a component, and `boundary(S)`. It is said once a set
+and probe, of the innermost set that states it, as it is written there, and with the set that has an
+inside of the document's own arguments (`std.sets.Ball(c, r: 5mm)`, `S` of its own boundary): the
+elaborator words it by the constraint's kind (`regions::surface_refused`) and the flattener tells it
+what was written (`flatten/surfaces.rs`, `Expansion::surfaces`), the formals alone (`std.sets.Ball(c,
+r)`) where the number is no one argument or the body makes what it measures from. An equality at the
+point a complement is read at is refused too, and not held as an interval (`Walk::complement`). Where a
+surface is meant it is one: `{ q | distance(q, s) <= 1mm }` is the shell
+about a sphere `s`.
+`a_surface_is_no_solids_set_however_it_is_written`, `the_set_a_surfaces_refusal_gives_is_the_solid`.
 `solid::region::meridian` folds the terms' (r, z)
 regions in a box by `brep::planar::boolean` (coaxial, bounded, nonempty, else refused where
 evaluated; coaxial to the fold's own tolerance, 1e-7 of the region's size, a plane's tilt too —

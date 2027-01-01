@@ -669,6 +669,9 @@ fn memberships(
             .collect(),
         refused: expansion.refused.iter().filter_map(|key| Some(cx.res.of.get(key)?.i()))
             .collect(),
+        surfaces: expansion.surfaces.iter()
+            .filter_map(|((key, set), told)| Some(((cx.res.of.get(key)?.i(), set.clone()), told.clone())))
+            .collect(),
         ..Default::default()
     };
     cx.ranging = super::ranging::bound(&cx.res, &expansion.ranging);
