@@ -49,12 +49,18 @@ pub fn built(e: &Elaborated, name: &str) -> f64 {
     v
 }
 
-/// `name` of `drawn`, the drill going through everything in it, as with the drill that has ends.
+/// The drill all that is within a cylinder, a set with no end that is no prism (#1968).
+const ENDLESS: &str = "drt := point hint((8, 8, 1))\nfix((8, 8, 1)) drt\ndrl := line(c, drt)\n\
+    construction drill := solid({ q | q in std.sets.Cylinder(drl, r: 3mm) })\n";
+
+/// `name` of `drawn`, the drill going through everything in it, as with the drill that has ends; and
+/// as with a cylinder that has none.
 pub fn as_with_ends(drawn: &str, name: &str) -> f64 {
     assert!(drawn.contains(THROUGH));
-    let [through, ended] =
-        [drawn.to_string(), drawn.replace(THROUGH, ENDED)].map(|s| built(&solved(&s), name));
+    let [through, ended, endless] =
+        [THROUGH, ENDED, ENDLESS].map(|drill| built(&solved(&drawn.replace(THROUGH, drill)), name));
     assert!((through - ended).abs() < 1e-7 * ended, "`{name}`: {through} against {ended}\n{drawn}");
+    assert!((endless - ended).abs() < 1e-7 * ended, "`{name}`: {endless} of a cylinder against {ended}\n{drawn}");
     through
 }
 

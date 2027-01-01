@@ -244,11 +244,17 @@ pub(crate) fn reflection(axis: u8) -> crate::envelope::Motion {
 /// itself** (#1953, `Holders`): `both := { q | q in slot or q in block }` cut from a body, or kept with
 /// one, is a use of `slot`.
 pub(crate) fn each_use(sk: &Sketch, tool: usize, mut each: impl FnMut(u32, &[Step])) {
+    each_use_as(sk, tool, |body, _, chain| each(body, chain));
+}
+
+/// `each_use`, and whether the tool cuts the body there or is kept in common with it.
+fn each_use_as(sk: &Sketch, tool: usize, mut each: impl FnMut(u32, bool, &[Step])) {
     let held = Holders::of(sk, tool);
     let mut chain = Vec::new();
     for (b, s) in sk.solids.iter().enumerate() {
         let SolidDef::Body { through, bound, .. } = &s.def else { continue };
-        for &c in through.iter().chain(bound) {
+        for (k, &c) in through.iter().chain(bound).enumerate() {
+            let cut = k < through.len();
             chain.clear();
             if sk.reads_reflected(c as usize, b) { chain.push(Step::Image(c)); }
             let mut at = c as usize;
@@ -257,11 +263,11 @@ pub(crate) fn each_use(sk: &Sketch, tool: usize, mut each: impl FnMut(u32, &[Ste
             for _ in 0..=sk.solids.len() {
                 // a member's sweep a union's distributes into is a use of the union's (#684 C)
                 if at == tool || super::distributed::union_of(sk, at) == tool {
-                    each(b as u32, &chain);
+                    each(b as u32, cut, &chain);
                     break;
                 }
                 if held.bodies.contains(&(at as u32)) {
-                    held.down(sk, at as u32, &mut chain, 0, &mut |chain| each(b as u32, chain));
+                    held.down(sk, at as u32, &mut chain, 0, &mut |chain| each(b as u32, cut, chain));
                     break;
                 }
                 let Some((source, put)) = sk.solids.get(at).and_then(|s| copied(&s.def))
@@ -431,6 +437,13 @@ pub fn applied_to(sk: &Sketch, tool: usize) -> Vec<u32> {
     bodies
 }
 
+/// Whether tool `tool` cuts body `body`, itself, by a copy or as material of another tool.
+fn cuts(sk: &Sketch, tool: usize, body: u32) -> bool {
+    let mut any = false;
+    each_use_as(sk, tool, |b, cut, _| any |= cut && b == body);
+    any
+}
+
 /// **Every use of tool `tool`** (`Use`), each with the pose its copies' placements put the tool
 /// at; a copy whose placement does not read is no use, as it builds nothing.  Each motion is read
 /// once however many copies it places.
@@ -459,10 +472,11 @@ pub fn uses(sk: &Sketch, tool: usize) -> Vec<Use> {
 /// stock and additions of the body.  A set kept with it (#953, #1870, `defined::kept_endless`) is
 /// ended by none of what the body's own late unions add (`faces::stratum`: the fill of a round of
 /// its faces), which goes on after the set has bounded it and is made of the body so
-/// bounded — read here, a rolled fill would be built before the body it is rolled on (#1869).
+/// bounded — read here, a rolled fill would be built before the body it is rolled on (#1869).  One that
+/// cuts the body goes through what they add, as a prism does (#1968).
 pub(crate) fn material_ending(sk: &Sketch, tool: usize, body: u32) -> Result<Vec<Stood>, String> {
     let mut walk = Materials { sk, tool: Some(tool as u32), clear: Default::default() };
-    let mut out = if let SolidDef::Region { .. } = sk.solids[tool].def {
+    let mut out = if matches!(sk.solids[tool].def, SolidDef::Region { .. }) && !cuts(sk, tool, body) {
         let SolidDef::Body { stock, on, .. } = &sk.solids[body as usize].def else { return Ok(Vec::new()) };
         let [on, ..] = super::faces::stratum(sk, body as usize, on.iter().copied(), []);
         walk.of(&std::iter::once(*stock).chain(on).collect::<Vec<_>>())?

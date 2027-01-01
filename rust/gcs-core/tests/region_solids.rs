@@ -401,15 +401,13 @@ fn a_set_of_no_end_holding_nothing_is_empty_and_with_no_body_is_refused() {
         let x = e.sketch.exact_solid(ent(&e, "part").i()).unwrap();
         assert!(x.brep.faces().is_empty(), "{terms}: {} faces", x.brep.faces().len());
     }
-    for set in ["q not in shaft", "q in shaft", "q not in ball", "q in sink", "q in ring or q in shaft"] {
+    for set in ["q not in shaft", "q in shaft", "q not in ball", "q in sink", "q in ring or q in shaft",
+                // outside a body too (#1968)
+                "q not in ring; q not in shaft", "q not in ring"] {
         let e = solved(&format!("{KEPT}part := solid({{ q | {set} }})\n"));
         let m = gcs_core::solid::validate(&e.sketch, ent(&e, "part").i()).expect_err(set);
         assert!(m.contains("no end"), "{set}: {m}");
     }
-    // outside a body too, which ends nothing
-    let e = solved(&format!("{KEPT}part := solid({{ q | q not in ring; q not in shaft }})\n"));
-    let m = e.sketch.exact_solid(ent(&e, "part").i()).map(|_| ()).expect_err("outside both");
-    assert!(m.contains("no end"), "{m}");
 }
 
 /// How far `(rho, z)`, off and along the axis from the apex, lies from the cone of half angle `half`

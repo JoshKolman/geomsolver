@@ -123,6 +123,10 @@ pub fn membership(sk: &mut Sketch, i: usize) -> bool {
 /// member said as a plain set is a region pushed; and an `or` with a member *outside* a solid, `q
 /// in a or q not in b`, is the outside of `b` less `a`, so it cuts that away and adds nothing.
 ///
+/// **A set outside solids and within none has no end** (#1968): its stock is the region its plain terms
+/// are, or one of no terms, all of space, ended as any tool with none is (`kept_endless`); and an `or`
+/// of plain sets alone that has none is a body of them alike.
+///
 /// **A section kept within plain sets that leave it an end short** (#1953) is the prism through
 /// everything kept in common with them, which ends where that does.
 ///
@@ -194,7 +198,9 @@ impl Said {
 fn laid_out(sk: &mut Sketch, i: usize, probe: u32, terms: &[RegionTerm]) -> Option<SolidDef> {
     let said = Said::of(terms)?;
     if !said.names_a_solid() {
-        return said.or.is_empty().then(|| plain(sk, i, probe, said.rest))?;
+        if said.or.is_empty() { return plain(sk, i, probe, said.rest) }
+        // an `or` of plain sets is the region it is read as, where that has an end (#1968)
+        if may_end(sk, terms) { return None }
     }
     let several = !said.or.is_empty();
     let (mut bound, mut cut, mut ors) = (said.within, said.cut, Vec::new());
@@ -229,10 +235,11 @@ fn laid_out(sk: &mut Sketch, i: usize, probe: u32, terms: &[RegionTerm]) -> Opti
     if !said.rest.is_empty() {
         // beside an `or`, and as the stock, what the region's own reading has no better of
         if (several || stock.is_none()) && !measured(sk, &said.rest) { return None }
-        // and what is cut from a set of no end is as it was read, a region
-        if stock.is_none() && open(sk, &said.rest) { return None }
         let def = plain(sk, i, probe, said.rest)?;
         kept = Some(pushed(sk, i, def));
+    } else if stock.is_none() {
+        // outside solids and within nothing: all of space less them (#1968)
+        kept = Some(pushed(sk, i, SolidDef::Region { probe, terms: Vec::new() }));
     }
     let stock = match stock {
         Some(s) => { bound.extend(kept); s }
@@ -251,6 +258,32 @@ fn part(sk: &mut Sketch, i: usize, probe: u32, terms: &[RegionTerm]) -> Option<u
     if Said::of(terms).is_some_and(|s| !s.names_a_solid()) && !measured(sk, terms) { return None }
     let def = match boolean(terms) { Some(def) => def, None => laid_out(sk, i, probe, terms)? };
     Some(pushed(sk, i, def))
+}
+
+/// Whether plain sets and `or`s of them, `terms`, have an end or may once the drawing is solved: they close
+/// a region, an `or` within a box where each of its members is.  `true` for a term read otherwise, whose own
+/// reading says so.
+fn may_end(sk: &Sketch, terms: &[RegionTerm]) -> bool {
+    fn ways(sk: &Sketch, terms: &[RegionTerm]) -> Option<Vec<Way>> {
+        let mut out = Vec::new();
+        for t in terms {
+            let RegionShape::Outside { set } = &t.shape else {
+                out.extend(sides_about(sk, t)?.iter().map(Side::way));
+                continue;
+            };
+            let (crate::model::Target::Set { terms: or, .. }, Cmp::Le) = (set.as_ref(), t.cmp) else { return None };
+            let mut every = true;
+            for u in or {
+                every &= Unsolved::Ended.closes(&ways(sk, &u.turned()?)?, &[]);
+            }
+            if every {
+                let axis = |k: usize, s: f64| (std::array::from_fn(|q| if q == k { s } else { 0.0 }), true);
+                out.extend((0..3).flat_map(|k| [axis(k, 1.0), axis(k, -1.0)]));
+            }
+        }
+        Some(out)
+    }
+    ways(sk, terms).is_none_or(|w| Unsolved::Ended.closes(&w, &[]))
 }
 
 /// What a set of `terms` that name no solid is made as: what an entry recognises it as, a section
@@ -305,17 +338,17 @@ fn pushed(sk: &mut Sketch, i: usize, def: SolidDef) -> u32 {
     sk.solids.len() as u32 - 1
 }
 
-/// **Whether region solid `i` is a set of half-spaces ended by a body** (#953, `trimmed`): every
-/// term an ordinate (`RegionShape::Plane`), and `i` in the set some body keeps in common with it,
-/// or cut from one and closed by none of its own terms (#1923) — bounded by that body's material,
-/// not by anything of its own, so read with no end (`region::general`) and built over that
+/// **Whether region solid `i` is a set of half-spaces ended by a body** (#953, `trimmed`; #1923, #1968):
+/// every term an ordinate (`RegionShape::Plane`), and `i` in the set some body keeps in common with it, or
+/// closed by none of its own terms and used as any other tool is (`kept_endless`) — bounded by that body's
+/// material, not by anything of its own, so read with no end (`region::general`) and built over that
 /// material's box (`bounded`, `Node::Half`).
 pub fn kept_half(sk: &Sketch, i: usize) -> bool {
     let Some(SolidDef::Region { terms, .. }) = sk.solids.get(i).map(|s| &s.def) else {
         return false;
     };
     !terms.is_empty() && terms.iter().all(|t| matches!(t.shape, RegionShape::Plane { .. }))
-        && (in_common(sk, i) || cutting(sk, i) && !super::region::closes(sk, terms))
+        && (in_common(sk, i) || open(sk, terms) && ended_elsewhere(sk, i))
 }
 
 /// Whether some body keeps solid `i` in common with it.
@@ -324,15 +357,31 @@ fn in_common(sk: &Sketch, i: usize) -> bool {
         SolidDef::Body { bound, .. } if bound.contains(&(i as u32))))
 }
 
-/// Whether solid `i` is material of a body that is cut from another or kept with it, or that plain sets
-/// close about it (#1953): ended as a prism through everything there is.  It is each body it is material
-/// of that is applied so, and not it to another: `rod cut b` ends nothing of `rod union plate` (#1923).
-fn held_about(sk: &Sketch, i: usize) -> bool {
-    let of = |s: &SolidE| matches!(&s.def,
-        SolidDef::Body { stock, on, .. } if *stock == i as u32 || on.contains(&(i as u32)));
-    let mut bodies = (0..sk.solids.len()).filter(|&b| of(&sk.solids[b])).peekable();
-    bodies.peek().is_some() && (bodies.all(|b| !super::applied_to(sk, b).is_empty())
-        || super::document::closed_about(sk, i))
+/// Whether something other than region solid `i`'s own terms ends it, as a prism through everything is
+/// ended: a body it is cut from or kept with, itself, by a copy (#1968) or as material of a tool so used,
+/// or plain sets that close about it (#1953).  **Where it is material of a body, or a copy of it is, that is
+/// each such body's use and not its own**: `rod cut b` ends nothing of `rod union plate`, which is refused
+/// (#1923).
+fn ended_elsewhere(sk: &Sketch, i: usize) -> bool {
+    let mut made = vec![i as u32];
+    let (mut at, mut bodies) = (0, Vec::new());
+    while let Some(&m) = made.get(at) {
+        at += 1;
+        for (b, s) in sk.solids.iter().enumerate() {
+            let b = b as u32;
+            match &s.def {
+                SolidDef::Body { stock, on, .. } if *stock == m || on.contains(&m) => bodies.push(b as usize),
+                def if super::document::copied(def).is_some_and(|(source, _)| source == m) && !made.contains(&b) =>
+                    made.push(b),
+                _ => {}
+            }
+        }
+    }
+    let used = |b: usize| !super::applied_to(sk, b).is_empty();
+    match bodies.is_empty() {
+        true => used(i),
+        false => bodies.into_iter().all(used) || super::document::closed_about(sk, i),
+    }
 }
 
 /// **A body kept within what has an end is ended by it, whichever of its members have none**
@@ -571,15 +620,15 @@ impl Ends<'_> {
                 }
                 SolidDef::Region { terms, .. } => match terms.iter().map(whole).collect::<Option<Vec<_>>>() {
                     // a Boolean of solids named whole, not yet read as the body it is (`membership`)
-                    Some(of) => of.iter().filter(|(_, c)| *c == Cmp::Le)
+                    Some(of) if !of.is_empty() => of.iter().filter(|(_, c)| *c == Cmp::Le)
                         .any(|&(s, _)| self.read(s, i, &about, met)),
-                    None if open(sk, terms) =>
+                    _ if open(sk, terms) =>
                         unsolved == Unsolved::Ended && terms.iter().any(|t| t.stood(sk).is_err())
                             || {
                                 about.extend(planes_of(sk, i).iter().map(Side::way));
                                 unsolved.closes(&about, &[])
                             },
-                    None => true,
+                    _ => true,
                 },
                 SolidDef::Empty => false,
                 _ => true,
@@ -732,38 +781,21 @@ pub(super) fn section_box(sk: &Sketch, i: usize) -> Option<[[f64; 2]; 3]> {
     box_of(&sides)
 }
 
-/// Whether some body has solid `i` cut from it, and none has it for material: a set with no end
-/// is refused in union with a body, whatever else is cut by it.
-fn cutting(sk: &Sketch, i: usize) -> bool {
-    let i = i as u32;
-    let mut cut = false;
-    for s in &sk.solids {
-        let SolidDef::Body { stock, on, through, .. } = &s.def else { continue };
-        if *stock == i || on.contains(&i) {
-            return false;
-        }
-        cut |= through.contains(&i);
-    }
-    cut
-}
-
-/// **Whether region solid `i` is ended by the bodies it is kept in common with or cut from, and
-/// by nothing of its own** (#953, #1870, #1923): a set of half-spaces (`kept_half`), or one of
-/// half-spaces, balls, cylinders and cones, a cone grown or shrunk too (#1896; a ball's and a
-/// cylinder's offset is its radius moved), within them or outside, that they do not close
-/// (`region::closes`) — a ring outside a cylinder, a rod of no length.  Read with no end
-/// (`region::general`) and built over those bodies' material (`bounded::kept`).  One its own
-/// terms close is the region it is, kept in common or cut as any solid is.  So is one that is
-/// material of a body so kept, or cut from another (#1953, `held_about`).
+/// **Whether region solid `i` is ended by the bodies it is used on, and by nothing of its own** (#953,
+/// #1870, #1923, #1968): a set of half-spaces (`kept_half`), or one of half-spaces, balls, cylinders and
+/// cones, a cone grown or shrunk too (#1896; a ball's and a cylinder's offset is its radius moved), within
+/// them or outside, that they do not close (`region::closes`) — a ring outside a cylinder, a rod of no
+/// length, all that is outside a ball.  Cut from a body, kept in common with one, or material of a body so
+/// used (`ended_elsewhere`), it is read with no end (`region::general`) and built over those bodies'
+/// material (`bounded::kept`).  One its own terms close is the region it is, used as any solid is.
 pub fn kept_endless(sk: &Sketch, i: usize) -> bool {
     let Some(SolidDef::Region { terms, .. }) = sk.solids.get(i).map(|s| &s.def) else {
         return false;
     };
-    // (the bodies asked first, which is a scan, and the terms' own closing once)
+    // (the terms' own closing, asked once, before who uses it, which is a scan of the drawing)
+    let half = || !terms.is_empty() && terms.iter().all(|t| matches!(t.shape, RegionShape::Plane { .. }));
     let common = in_common(sk, i);
-    let half = || !terms.is_empty()
-        && terms.iter().all(|t| matches!(t.shape, RegionShape::Plane { .. }));
-    common && half() || (common || cutting(sk, i) || held_about(sk, i)) && open(sk, terms)
+    common && half() || open(sk, terms) && (common || ended_elsewhere(sk, i))
 }
 
 /// **Whether region solid `i` is outside bodies and within nothing that ends it** (#1923): each
@@ -775,13 +807,13 @@ pub(crate) fn only_outside(sk: &Sketch, i: usize) -> bool {
     };
     let rest: Vec<RegionTerm> = terms.iter()
         .filter(|t| !matches!(whole(t), Some((_, Cmp::Ge)))).cloned().collect();
-    rest.len() < terms.len() && (rest.is_empty() || open(sk, &rest))
-        && !in_common(sk, i) && !cutting(sk, i) && !held_about(sk, i)
+    rest.len() < terms.len() && open(sk, &rest) && !in_common(sk, i) && !ended_elsewhere(sk, i)
 }
 
-/// Whether `terms` are half-spaces, balls, cylinders and cones that close no region.
+/// Whether `terms` are half-spaces, balls, cylinders and cones that close no region; none of them, and
+/// the region is all of space.
 fn open(sk: &Sketch, terms: &[RegionTerm]) -> bool {
-    !terms.is_empty() && terms.iter().all(|t| match t.shape {
+    terms.iter().all(|t| match t.shape {
         RegionShape::Plane { .. } | RegionShape::Cone { .. } => true,
         RegionShape::Ball { .. } | RegionShape::Cylinder { .. } => t.grow.is_none(),
         _ => false,

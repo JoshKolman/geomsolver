@@ -128,6 +128,7 @@ mod dragged_parts;
 mod drawing;
 mod drawn_mesh;
 mod endless_members;
+mod endless_tools;
 mod epicyclic;
 mod frame_cluster;
 mod part_units;

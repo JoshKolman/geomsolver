@@ -511,7 +511,10 @@ pub(super) fn solids(sk: &Sketch, map: &SourceMap, place: &Placing) -> Vec<Diag>
     let said: BTreeMap<Root, Span> = ids.iter().copied().zip(out.iter().map(|d| d.span)).collect();
     // one the elaborator refused was said as it did (#1911): what follows from it is said here
     let mut ids = ids.into_iter();
-    out.retain(|_| !matches!(ids.next(), Some(Root::Solid(i)) if matches!(sk.solids[i].def, SolidDef::Empty)));
+    // and two members of one set are its one statement's, refused in the same words once (#1968)
+    let mut heard: BTreeSet<(Span, String)> = BTreeSet::new();
+    out.retain(|d| !matches!(ids.next(), Some(Root::Solid(i)) if matches!(sk.solids[i].def, SolidDef::Empty))
+        && heard.insert((d.span, d.message.clone())));
     for (span, u) in unbuilt.into_iter().filter(|(span, _)| !at_root.contains(span)) {
         let named: Vec<String> = u.roots.iter().map(|r| {
             let (line, col) = crate::syntax::line_col(place.p.text(), said[r].lo);

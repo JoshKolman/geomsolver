@@ -53,10 +53,10 @@ report, export, cut list or picture.
 within each, so of a set kept in common, `{ p | p not in a; p not in b; … }`, each `p not in` a solid
 is a cut of its own and the rest, `{S}#rest`, is what is kept.
 **A set with no end is ended by the bodies it cuts** as by those it is kept in common with
-(`solid::defined::kept_endless`, `cutting`), so `rod cut plate` is `solid({ p | p in plate; p not in
+(`solid::defined::kept_endless`, `ended_elsewhere`), so `rod cut plate` is `solid({ p | p in plate; p not in
 rod })`: the same surfaces, edges and corners in the STEP file, but for which edge one loop is
 counted from.  One some body has for material is ended only as that body is, by what it is cut from
-or kept with (#1953, `held_about`), and by no other the set cuts: in union with a body that stands by
+or kept with (#1953, `ended_elsewhere`; of a copy of it too, #1968), and by no other the set cuts: in union with a body that stands by
 itself it is refused by its name, as is a set in union whose every statement is `p not in` a solid (`taken_apart`).  What a set is outside
 of ends nothing, so one is refused too where its other statements close nothing, in `union` or a solid
 by itself (`defined::only_outside`, asked where the region is read).
@@ -818,12 +818,40 @@ placement carries inside the blank; CLI test readers zero the offset.
   but the narrow one the other way.  What the region is outside of is taken away — from the rest
   it is within, or from `Endless::Space`, a block holding the material, where it is within
   nothing.  Exact by construction, and gated by nothing.  **A region its terms close is built as
-  it was**, by its meridian or its own common, and only then kept in common.  **One kept with no
+  it was**, by its meridian or its own common, and only then kept in common.  **One used on no
   body is refused** for having no end (E080): nothing else ends it.  A set of any other shape (a
   drawn face's) is still refused where nothing of its own closes it.  Through 0.400
   all but the half-spaces were refused, though the body bounded them.  `tests/region_solids.rs` is
   the gate (`a_body_kept_with_a_set_of_no_end_is_ended_by_its_own_material` and the three after
   it), each volume by hand, and the kernel's `tests/endless_sets.rs`.
+- **A solid whose material has no end cuts a body as it is kept with one, and is refused only where
+  what comes of it has none** (#1923, #1968, `solid::defined::kept_endless`).  `low := solid(low_half)`, then
+  `low cut body`, `q not in low`, or `low` beside a block in one tool: read with no end, and run past
+  the material of the bodies it is used on, each as far as its own size asks.  How far is the bodies'
+  and is never a number written here, and it shows in no result: no face of it, no corner or triangle,
+  and no point of the STEP file stands out past the body.
+  - **Which**: a region of half-spaces, balls, cylinders and cones, within them or outside, that its own
+    terms do not close; cut from a body, kept in common with one, a copy of either, or material of a tool
+    so used.  One its terms do close is the solid it always was.
+  - **All that is outside a solid** (`q not in block`, `block` a solid) is a body whose stock is a region
+    of no terms, all of space, with `block` cut from it (`defined::laid_out`).  Beside plain sets the
+    stock is the region they make.  And an `or` of plain sets alone that leaves a way out
+    (`defined::may_end`, by the ways they face, never by how far off they stand) is a body of them; one
+    that may have an end, or may once the solve has turned it, is the region it was.
+  - **One that cuts a body goes through what joins it late too**, a pad on its faces or a round's fill, as
+    a prism through everything does (`document::material_ending`); one kept in common with a body is ended
+    by the body's own stratum still, for the round goes on after it.
+  - **What ends it is part of its key** (`reads::uses_read`): its boundary is built again where a body it
+    cuts grows.
+  - **Refused, once, by the name of the solid left with no end** (E080, "`low` has no end: bound it all
+    round"): one alone; one in `union` with a body, by a statement or an `or` nothing keeps; one cut from
+    another, or kept with another; all that is outside a body, alone.  Two members of one set refused in
+    the same words say them once (`refused::solids`, `diagnose::standing_warnings`).
+
+  #1923 had a region cut the body it is written against, and nothing of the rest: a copy, a solid's
+  outside and an `or` were refused, or read by the field alone.  `tests/endless_tools.rs` is the
+  gate, each tool against its closed form and against the same one within a block written by hand;
+  `through_rounds::as_with_ends` holds an endless cylinder to the drill of every `through_*` test.
 - **A cone grown is ended by the body it is kept with too** (#1896, `bounded::cone_grown`).  The
   points at most `g` outside a cone of half `a` are, shrunk (`g < 0`), the cone alone whose apex
   stands `-g / sin a` along, and grown, the one whose apex stands `g / sin a` back rounded by the
