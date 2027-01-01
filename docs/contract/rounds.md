@@ -1713,8 +1713,7 @@ radius 2mm, is larger than `blade.vane.close1` can hold: `blade.vane.close1` end
 `blade.wedge.close2` 0.0001mm off `disc.close2` …, short of where the ball touches it, 2mm off",
 where it built pieces touching one another along a line in the air past the toe, or (rolled) named
 the vane's side. `holds_ball` says the same of a rolled ball in the same sentence, built once
-(`brep::fillet::larger_than_face`; an L's inside edge at 7.5: "`floor` ends at its edge with `end` 7
-off `wall` …, 7.5 off"). 
+(`brep::fillet::larger_than_face`).
 **A fill stands on the faces it lies along, all along its run** (#1915, `lowering::piece::stood`):
 the strip of each face between the crease and where the ball touches it (or the flat meets it), *as
 the piece's own ends cut it off*, holds no edge the face ends at with the open beyond it. Past such
@@ -1767,6 +1766,10 @@ ball's run (`fillet::beyond_end`, `SectionSize::ball`), and cuts a flat off as i
 of 0.4 was this too: its end's face stands at 64° to the barrel, so the ball's touch is higher than its
 radius, over the end's top edge, and the kernel held it there where the field did not ("disagrees with the
 field").
+
+Two edges hold it at once, one of either face, where both are nearer than it touches them: a low rib on a
+plate little wider than it (#1957, `edge_held::a_rib_low_on_a_narrow_plate_is_filleted_between_its_top_and_the_plates_edge`).
+The field reads each face as far as it reaches by itself, so a ball off both needed no rule of its own there.
 
 Each run is cut off at the faces it ends on, as every run is: at a rib's upright corner the end's fill and
 the side's stop at the two planes, and the ball is not turned about the corner.

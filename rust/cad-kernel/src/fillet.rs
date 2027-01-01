@@ -1441,7 +1441,10 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // run turns at, the next run is cut where the ball touches the faces, not the lip)
     let cut = [0,1].map(|j| ends.get(j).is_some_and(|e| !open[j] && !e.trim.cuts.is_empty() && !mitred.contains(&e.trim.vertex)));
     let (first_over,first_lips) = if beside.is_empty() { (Vec::new(),Vec::new()) }
-        else { overrun::overruns(b,&beside,&on_spine,r,tol,open,cut,concave) };
+        else {
+            let held = |l: &overrun::Lip,u: f64| overrun::against(b,&[l],[oa,ob],on_spine(u),spine.tangent(t0+span*u),r,concave,&toward);
+            overrun::overruns(b,&beside,&on_spine,&held,r,tol,open,cut,concave)
+        };
     let spills = !first_over.is_empty() || !first_lips.is_empty();
     if spills && ends.is_empty() {
         return Err(KernelError::failed(format!("the ball of {} runs across a seam round a loop that closes, which is not built yet",
@@ -1456,13 +1459,13 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     if let Some(d) = ruled.filter(|_| !spills || lip.is_some()) {
         // (a ball that would go into the face beyond the edge rolls against that: refused below by the
         // face that ends short of it, as where no lip holds it)
-        let held = lip.and_then(|l| Some((l,l.against(b,[oa,ob][1-l.k],on_spine(0.),d,r,concave,&|c| toward(1-l.k,c))?)));
+        let held = lip.and_then(|ls| { let ball = overrun::against(b,&ls,[oa,ob],on_spine(0.),d,r,concave,&toward)?; Some((ls,ball)) });
         let on = |u: f64,c: V| add(c,sub(spine.point(t0+span*u),spine.point(t0)));
-        let frame = |u: f64| held.map_or_else(|| on_spine(u),|(_,(c,ways))| (on(u,c),ways));
+        let frame = |u: f64| held.as_ref().map_or_else(|| on_spine(u),|&(_,(c,ways))| (on(u,c),ways));
         let mut sides_faces = sides_faces.clone();
-        if let Some((l,_)) = held { sides_faces[l.k].push(l.into); }
+        for l in held.iter().flat_map(|(ls,_)| ls) { sides_faces[l.k].push(l.into); }
         let reach = reach_of(&frame)?;
-        if let Some((l,_)) = held.filter(|_| concave) { stands_clear(b,&[l],&sides_faces,&ends,&frame,r,tol,&names())?; }
+        if let Some((ls,_)) = held.as_ref().filter(|_| concave) { stands_clear(b,ls,&sides_faces,&ends,&frame,r,tol,&names())?; }
         holds_ball(b,&uses,&sides_faces,&chain,&ends,&frame,&surfaces,sides,r,reach,tol,&names(),wedge)?;
         let ((c0,e),(c1,_)) = (frame(0.),frame(1.));
         let trims: Vec<Trim> = ends.into_iter().map(|x| x.trim).collect();
@@ -1478,12 +1481,17 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // **a fill's ball against a lip at an end, its run carried on until its own section is past what cuts
     // it off there** (#1931): held at the edge, its touches stand in no section of the ball on the faces —
     // at a corner the edge comes down round, its centre swings on past the corner while its contact stays
-    let swung = |l: &overrun::Lip,on: (V,[V;2]),way: V| -> Option<((V,[V;2]),bool)> {
-        let held = l.against(b,[oa,ob][1-l.k],on,way,r,concave,&|c| toward(1-l.k,c))?;
-        if !concave { return Some((held,false)) }
-        let q = add(held.0,scale(held.1[l.k],r));
-        if !l.stands(b,q,run_foot(b,&chain,q)) { return None }
-        l.out_of(&surfaces[l.k],sides[l.k],held,r)
+    // (against a lip on either side at once, each: #1957; and whether its arc leaves each off the lip)
+    let swung = |held: &[&overrun::Lip],on: (V,[V;2]),way: V| -> Option<((V,[V;2]),[bool;2])> {
+        let mut ball = overrun::against(b,held,[oa,ob],on,way,r,concave,&toward)?;
+        let mut off = [false;2];
+        if !concave { return Some((ball,off)) }
+        for l in held {
+            let q = add(ball.0,scale(ball.1[l.k],r));
+            if !l.stands(b,q,run_foot(b,&chain,q)) { return None }
+        }
+        for l in held { (ball,off[l.k]) = l.out_of(&surfaces[l.k],sides[l.k],ball,r)?; }
+        Some((ball,off))
     };
     let (mut t0,mut span) = (t0,span);
     // (the lips held to an end, each with where along the spine, on past that end)
@@ -1491,12 +1499,13 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
         .map(|l| (l,[if l.at[0] == 0. { f64::NEG_INFINITY } else { t0+span*l.at[0] },if l.at[1] == 1. { f64::INFINITY } else { t0+span*l.at[1] }]))
         .collect();
     for (j,end) in ends.iter().enumerate().filter(|_| concave) {
-        let Some(l) = first_lips.iter().find(|l| l.runs_to(j)) else { continue };
+        let held: Vec<&overrun::Lip> = first_lips.iter().filter(|l| l.runs_to(j)).collect();
+        let Some(&l) = held.first() else { continue };
         let faces_meet = super::geom::Traced::new(surfaces[0].clone(),surfaces[1].clone(),Vec::new(),false);
         let vertex = b.vertices()[end.trim.vertex as usize].p;
         let past = |t: f64| -> Option<bool> {
             let (c,way) = (spine.point(t),unit(spine.tangent(t)));
-            let ((c,e),_) = swung(l,(c,[toward(0,c),toward(1,c)]),way)?;
+            let ((c,e),_) = swung(&held,(c,[toward(0,c),toward(1,c)]),way)?;
             let n = unit(cross(e[0],e[1]));
             let n = if dot(n,way) < 0. { scale(n,-1.) } else { n };
             let corner = crossing_plane(&faces_meet,c,n,across(c,e,r));
@@ -1534,8 +1543,9 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // it swings far over a short way of the spine, farther the nearer it comes to leaving the edge)
     let goes = |t: f64| -> V {
         let c = spine.point(t);
-        to_end.iter().find(|(_,at)| at[0] < t && t < at[1])
-            .and_then(|(l,_)| swung(l,(c,[toward(0,c),toward(1,c)]),unit(spine.tangent(t)))).map_or(c,|((c,_),_)| c)
+        let held: Vec<&overrun::Lip> = to_end.iter().filter(|(_,at)| at[0] < t && t < at[1]).map(|&(l,_)| l).collect();
+        if held.is_empty() { return c }
+        swung(&held,(c,[toward(0,c),toward(1,c)]),unit(spine.tangent(t))).map_or(c,|((c,_),_)| c)
     };
     let guide = if to_end.is_empty() { smooth_guide(&spine,t0,span) } else { guide_by(&spine,t0,span,&goes) }.ok_or_else(|| KernelError::failed("the spine could not be read smoothly"))?;
     // the ball's centre at `u` and the directions to its contacts, each projected once however
@@ -1545,12 +1555,26 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // (where a contact runs across a seam, the ball there on the face beyond's offset, read again
     // along the guide; and where it runs against a lip, along the other side's offset to the ball
     // the lip holds)
-    let (over,mut lips) = if spills { overrun::overruns(b,&beside,&on_guide,r,tol,open,cut,concave) } else { (Vec::new(),Vec::new()) };
-    let at_lip = |l: &overrun::Lip,u: f64| { let u = u.clamp(0.,1.); swung(l,on_guide(u),guide.d2(u).1) };
+    let alone = |l: &overrun::Lip,u: f64| overrun::against(b,&[l],[oa,ob],on_guide(u),guide.d2(u).1,r,concave,&toward);
+    let (over,mut lips) = if spills { overrun::overruns(b,&beside,&on_guide,&alone,r,tol,open,cut,concave) } else { (Vec::new(),Vec::new()) };
+    // (the lips that hold the ball at `u`, one of a side)
+    let holding = |lips: &[overrun::Lip],u: f64| -> Vec<usize> {
+        (0..2).filter_map(|k| lips.iter().position(|l| l.k == k && l.holds(u))).collect()
+    };
+    let read_at = |lips: &[overrun::Lip],u: f64| {
+        let u = u.clamp(0.,1.);
+        let held: Vec<&overrun::Lip> = holding(lips,u).into_iter().map(|i| &lips[i]).collect();
+        swung(&held,on_guide(u),guide.d2(u).1)
+    };
     // (one some ball along it does not rest on alone holds none: refused below by the face that ends there)
     if concave {
-        lips.retain(|l| (0..=256).map(|i| i as f64/256.).filter(|&u| l.holds(u)).all(|u| at_lip(l,u).is_some()));
+        let lost: Vec<usize> = (0..=256).map(|i| i as f64/256.).filter(|&u| !holding(&lips,u).is_empty() && read_at(&lips,u).is_none())
+            .flat_map(|u| holding(&lips,u)).collect();
+        let mut i = 0;
+        lips.retain(|_| { i += 1; !lost.contains(&(i-1)) });
     }
+    let lips = lips;
+    let at_lips = |u: f64| read_at(&lips,u);
     let meetings: Vec<super::geom::Traced> = over.iter().map(|o| {
         let mut s = [oa.clone(),ob.clone()];
         s[o.k] = o.offset.clone();
@@ -1561,10 +1585,8 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
         if let Some(i) = over.iter().position(|o| o.holds(u)) {
             return over[i].frame(&meetings[i],guide.point(u.clamp(0.,1.)),&|c| toward(1-over[i].k,c))
         }
-        match lips.iter().find(|l| l.holds(u)) {
-            Some(l) => at_lip(l,u).map_or_else(|| on_guide(u),|(ball,_)| ball),
-            None => on_guide(u),
-        }
+        if !lips.iter().any(|l| l.holds(u)) { return on_guide(u) }
+        at_lips(u).map_or_else(|| on_guide(u),|(ball,_)| ball)
     };
     let frame_at = |u: f64| -> (V,[V;2]) {
         let u = u.clamp(0.,1.);
@@ -1631,7 +1653,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // and where a fill's ball goes from one of a lip's edges to the next, or its arc comes off the lip
     let mut rests: Vec<overrun::Rest> = Vec::new();
     for l in lips.iter().filter(|_| concave) {
-        let read = |u: f64| at_lip(l,u).map(|((c,_),off)| (c,off));
+        let read = |u: f64| at_lips(u).map(|((c,_),off)| (c,off[l.k]));
         let turns = l.turns(b,&read);
         rests.extend(l.along(b,&turns,&read,&|u| canal(u,l.k as f64)));
         breaks.extend(turns);
@@ -2839,15 +2861,19 @@ fn revolved(b: &Brep,m: &Meeting,onto: &super::geom::Traced,o: V,z: V,r: f64,tol
         (turn.point(c),e.map(|d| turn.vector(d)))
     };
     let beside = overrun::seams_beside(b,uses,sides_faces,chain,&[]);
-    let (over,lips) = if *concave { overrun::overruns(b,&beside,&turned(c,e),r,tol,[false;2],[true;2],true) }
+    let other = |k: usize,c: V| toward(c)[k];
+    let against = |ls: &[&overrun::Lip]| overrun::against(b,ls,[&onto.a,&onto.b],(c,e),n,r,true,&other);
+    let held = |l: &overrun::Lip,u: f64| against(&[l]).map(|(c,e)| turned(c,e)(u));
+    let (over,lips) = if *concave { overrun::overruns(b,&beside,&turned(c,e),&held,r,tol,[false;2],[true;2],true) }
         else { (Vec::new(),Vec::new()) };
     let rim = |c: &Curve| matches!(c,Curve::Circle(f,_) if norm(cross(unit(f.z),z)) < 1e-12 && norm(cross(sub(f.o,o),z)) <= tol);
     let lip = overrun::throughout(b,&lips,&rim).filter(|_| over.is_empty());
-    let held = lip.and_then(|l| Some((l,l.against(b,[&onto.a,&onto.b][1-l.k],(c,e),n,r,true,&|c| toward(c)[1-l.k])?)));
+    let held = lip.and_then(|ls| { let ball = against(&ls)?; Some((ls,ball)) });
     let mut sides_faces = sides_faces.clone();
-    let (c,e) = match held { Some((l,ball)) => { sides_faces[l.k].push(l.into); ball } None => (c,e) };
+    for l in held.iter().flat_map(|(ls,_)| ls) { sides_faces[l.k].push(l.into); }
+    let (c,e) = held.as_ref().map_or((c,e),|h| h.1);
     let sides_faces = &sides_faces;
-    if let Some((l,_)) = held { stands_clear(b,&[l],sides_faces,&[],&turned(c,e),r,tol,names)?; }
+    if let Some((ls,_)) = &held { stands_clear(b,ls,sides_faces,&[],&turned(c,e),r,tol,names)?; }
     let touch = e.map(|d| add(c,scale(d,r)));
     if (0..2).any(|k| surfaces[k].implicit(touch[k]).abs() > 1e3*tol) {
         return Err(KernelError::failed(format!("the ball between {names} rolls nowhere")));

@@ -322,3 +322,47 @@ fn a_flat_past_the_seam_of_its_tops_round_is_refused() {
     let why = refused(&solved(&src), "body");
     assert!(why.contains("`rib.taken.round`, which `rib.near` goes on into smoothly across the seam at"), "{why}");
 }
+
+/// **A low rib on a plate little wider than it** (#1957): its foot rests on the rib's top edge and the plate's
+/// side edge at once, built where either edge is nearer than the ball touches its face: under the arc
+/// between the two, from straight all along to a top coming down from over the ball's touch to a tenth of it, the
+/// ball going from the plate's edge and the rib's side onto both edges, and onto the rib's alone.
+#[test]
+fn a_rib_low_on_a_narrow_plate_is_filleted_between_its_top_and_the_plates_edge() {
+    let doc = |web: &str, a: f64, r: f64, rest: bool| {
+        let word = if rest { format!("body.rib.near round(r: {r}mm) body.base.floor") } else { String::new() };
+        on_a_plate(web, &word).replace("from: -20mm, to: 20mm", &format!("from: {}mm, to: {}mm", -4.0 - a, 4.0 + a))
+    };
+    let added = |web: &str, a: f64, r: f64| {
+        let b = exact(&solved(&doc(web, a, r, true)), "body");
+        b.check(1e-4).unwrap();
+        for y in [-4.0, 4.0] {
+            assert_eq!(bare_back(&b, [30.0, y, 0.05], [0.0, y / 4.0, 0.0]), 0.0, "{web} {a} {r}");
+        }
+        assert_eq!(bare_back(&b, [30.0, 0.0, 0.0], [0.0, 0.0, 1.0]), 0.0, "{web} {a} {r}");
+        props::volume(&b) - volume(&solved(&doc(web, a, r, false)), "body")
+    };
+    for (a, h, r) in [(0.5, 0.5, 1.0), (0.3, 0.6, 1.0), (0.5, 0.5, 3.0), (1.0, 0.25, 2.0)] {
+        let web = format!("step(v: {h}mm) (r1 := line) -> step(u: 50mm) (top := line)");
+        // (the triangle between the edges and the corner, less the arc's bulge into it)
+        let half = (0.5 * f64::hypot(a, h) / r).asin();
+        // (by the rib's edge alone where the ball it holds touches the plate within it)
+        let within = (r * r - (r - h).powi(2)).sqrt() <= a;
+        let want = 40.0 * if within { under(r, h) } else { 0.5 * a * h - r * r * (half - half.sin() * half.cos()) };
+        let got = added(&web, a, r);
+        assert!((got - want).abs() < 1e-6, "{a} {h} {r}: {got}, {want}");
+    }
+    // the centre over each x, from its distances to the side as far as it reaches and to the plate
+    let (a, slope) = (0.6, 1.5 / 40.0);
+    let off = |past: f64| (1.0 - past.max(0.0).powi(2)).max(0.0).sqrt();
+    let ball = |x: f64| -> V {
+        let top = 1.6 - slope * (x - 10.0);
+        let side = |d: f64| off((off(d - a) - top) / f64::hypot(1.0, slope));
+        let (mut lo, mut hi) = (0.0, 1.0);
+        for _ in 0..50 { let m = 0.5 * (lo + hi); if side(m) > m { lo = m } else { hi = m } }
+        [x, lo, off(lo - a)]
+    };
+    let got = added("step(v: 1.6mm) (r1 := line) -> step(u: 50mm, v: 0.1mm) (top := line)", a, 1.0);
+    let want = hung(1.0, [10.0, 50.0], &|x| ball(x)[1].min(a), &|_, _| 0.0, &ball);
+    assert!((got - want).abs() < 5e-5, "{got}, {want}");
+}

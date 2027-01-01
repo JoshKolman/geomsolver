@@ -174,6 +174,104 @@ fn a_ball_rolls_from_the_wall_onto_its_edge_where_the_wall_comes_down() {
     assert!((got-want).abs() < 1e-5,"scooped: {got}, {want}");
 }
 
+/// What lies under a ball resting on two edges, one `h` up the wall and one `a` out along the floor: the
+/// triangle between the edges and the corner, less the arc's bulge into it.
+fn between(a: f64,h: f64) -> f64 {
+    let half = (0.5*a.hypot(h)/R).asin();
+    0.5*a*h-R*R*(half-half.sin()*half.cos())
+}
+
+/// **Two edges hold the ball at once** (#1957): a wall `h` high on a ledge `a` wide, both nearer than the ball
+/// touches them, filled under the cylinder `R` from either edge; and where the ball the wall's edge holds
+/// stands near enough the wall to touch the ledge within it, by that edge alone, and the other way about.
+#[test]
+fn a_ball_rests_on_a_walls_top_and_its_ledges_edge_at_once() {
+    for (a,h,want) in [(0.5,0.5,between(0.5,0.5)),(0.3,0.6,between(0.3,0.6)),(0.95,0.8,between(0.95,0.8)),
+        (0.05,0.05,between(0.05,0.05)),(0.9,0.3,under(out(0.3))),(0.2,0.9,under(out(0.2)))] {
+        let floor = block([-4.,0.,-2.],[a,8.,0.]).unwrap();
+        let body = named(combined(&floor,&block([-4.,0.,-1.],[0.,8.,h]).unwrap(),Op::Union,0.).unwrap());
+        let (after,round) = filled(&body,[0.,4.,0.],Some(([0.,0.,0.],[1.,0.,0.])));
+        assert_eq!(bare_back(&after,[0.,0.,0.],[0.,0.,1.]),0.,"{a} {h}");
+        let got = volume(&after)-volume(&body);
+        assert!((got-8.*want).abs() < 1e-11*volume(&body),"{a} {h}: {got}, {}",8.*want);
+        assert!(round.piece.faces().iter().any(|f| matches!(f.surface,Surface::Cylinder(_,r) if (r-R).abs() < 1e-12)),"{a} {h}");
+    }
+}
+
+/// **And all the way round**: a boss `h` high on a flange `a` wider, its foot a torus resting on both rims.
+#[test]
+fn a_ball_rests_on_a_bosss_rim_and_its_flanges_at_once() {
+    let rule = gauss_legendre(24);
+    for (a,h) in [(0.5,0.5),(0.3,0.6),(0.7,0.4)] {
+        let flange = prism(&disc([0.,0.,-2.],[0.,0.,1.],3.+a),0.,2.).unwrap();
+        let boss = prism(&disc([0.,0.,-1.],[0.,0.,1.],3.),0.,1.+h).unwrap();
+        let body = named(combined(&flange,&boss,Op::Union,0.).unwrap());
+        let (after,round) = filled(&body,[3.,0.,0.],None);
+        // (the centre: out from the middle of the two edges, square to the line between them)
+        let (long,up) = (a.hypot(h),(R*R-0.25*(a*a+h*h)).sqrt());
+        let c = [0.5*a+up*h/long,0.5*h+up*a/long];
+        let want = TAU*composite(&rule,0.,a,8,&|x: f64| (3.+x)*(c[1]-(R*R-(x-c[0]).powi(2)).sqrt()));
+        let got = volume(&after)-volume(&body);
+        assert!((got-want).abs() < 1e-10*volume(&body),"{a} {h}: {got}, {want}");
+        assert!(round.piece.faces().iter().any(|f| matches!(f.surface,Surface::Torus(_,big,r) if (big-3.-c[0]).abs() < 1e-12 && (r-R).abs() < 1e-12)),"{a} {h}");
+    }
+}
+
+/// **From one edge to both to the other** (#1957): a wall coming up from 0.1 to 1.6 on a ledge 0.6 wide.  The
+/// ball rests on the wall's edge alone while that holds it within the ledge, then on the two, then on the
+/// ledge's edge and the wall, each given way to where the next ball touches what it rests on; and a wall and a
+/// ledge both narrowing, the two edges holding it from end to end.  Each ball's centre is found from
+/// its distances to the wall as far as it reaches and to the ledge, and the fill is what lies under them.
+#[test]
+fn a_ball_goes_from_one_edge_onto_two_and_onto_the_other() {
+    let long = 10.;
+    let side = |at: [[f64;2];4],o: &dyn Fn([f64;2]) -> V,n: V,far: f64| {
+        let edges = (0..4).map(|i| ProfileEdge::Line {a:o(at[i]),b:o(at[(i+1)%4])}).collect();
+        prism(&Profile {origin:o(at[0]),normal:n,loops:vec![edges],names:vec![]},0.,far).unwrap()
+    };
+    let rule = gauss_legendre(12);
+    for ([h0,h1],[a0,a1]) in [([0.1,1.6],[0.6,0.6]),([0.5,0.7],[0.7,0.4])] {
+        let wall = side([[0.,-1.],[long,-1.],[long,h1],[0.,h0]],&|[y,z]| [-4.,y,z],[1.,0.,0.],4.);
+        let ledge = side([[-4.,0.],[a0,0.],[a1,long],[-4.,long]],&|[x,y]| [x,y,-2.],[0.,0.,1.],2.);
+        let body = named(combined(&ledge,&wall,Op::Union,0.).unwrap());
+        let (after,_) = filled(&body,[0.,5.,0.],Some(([0.,0.,0.],[1.,0.,0.])));
+        assert_eq!(bare_back(&after,[0.,0.,0.],[0.,0.,1.]),0.);
+        // how far off a side's plane the centre stands, `t` up it at `y`: the radius, or held by its edge, the
+        // line `s0 + m y`, `e` past it
+        let off = |s0: f64,s1: f64| move |t: f64,y: f64| { let m = (s1-s0)/long; let e = ((t-s0-m*y)/(1.+m*m).sqrt()).max(0.); (R*R-e*e).max(0.).sqrt() };
+        let (wall,floor) = (off(h0,h1),off(a0,a1));
+        let centre = |y: f64| -> [f64;2] {
+            let f = |x: f64| wall(floor(x,y),y)-x;
+            let (mut lo,mut hi) = (0.,R);
+            for _ in 0..60 { let m = 0.5*(lo+hi); if f(m) > 0. { lo = m } else { hi = m } }
+            [lo,floor(lo,y)]
+        };
+        // the lowest point of any ball over (x, y), and how far out the fill goes there
+        let balls: Vec<(f64,[f64;2])> = (-400..=2400).map(|i| i as f64*long/2000.).map(|y| (y,centre(y))).collect();
+        let low = |x: f64,y: f64| -> f64 {
+            let f = |t: f64,c: [f64;2]| { let q = R*R-(x-c[0]).powi(2)-(y-t).powi(2); if q > 0. { c[1]-q.sqrt() } else { f64::INFINITY } };
+            let i = (1..balls.len()-1).filter(|&i| (balls[i].0-y).abs() < R)
+                .min_by(|&a,&b| f(balls[a].0,balls[a].1).total_cmp(&f(balls[b].0,balls[b].1))).unwrap();
+            let (mut lo,mut hi) = (balls[i-1].0,balls[i+1].0);
+            let g = (5f64.sqrt()-1.)/2.;
+            for _ in 0..40 { let (a,b) = (hi-g*(hi-lo),lo+g*(hi-lo)); if f(a,centre(a)) < f(b,centre(b)) { hi = b } else { lo = a } }
+            let t = 0.5*(lo+hi);
+            f(t,centre(t)).min(centre(y)[1]).max(0.)
+        };
+        let row = |y: f64| { let m = (a1-a0)/long;
+            composite(&rule,0.,centre(y)[0].min(a0+m*y).sqrt(),4,&|s: f64| 2.*s*low(s*s,y)) };
+        // (parted where the ball changes what it rests on: `h = 0.2`, where the wall's ball is 0.6 out, and
+        // where it stands `√(1 − 0.4²)` up)
+        let m = (h1-h0)/long;
+        let mut ys = vec![0.];
+        if a0 == a1 { ys.extend([0.2,(R*R-(R-a0).powi(2)).sqrt()].map(|h| (h-h0)/m)); }
+        ys.push(long);
+        let want: f64 = ys.windows(2).map(|w| composite(&rule,w[0],w[1],4,&row)).sum();
+        let got = volume(&after)-volume(&body);
+        assert!((got-want).abs() < 1e-5,"{h0} to {h1}: {got}, {want}");
+    }
+}
+
 /// **An end across a barrel** (#1931): a bar 8 wide whose end stands over a barrel of 40, its top edge
 /// 0.5 over the barrel's middle and 0.7 over it at the corners. A ball of 2 touches the barrel and that
 /// edge all along: its centre `(d, y, 40.5 + e)`, `y² + (40.5 + e)² = 42²` and `d² + e² = 4`.

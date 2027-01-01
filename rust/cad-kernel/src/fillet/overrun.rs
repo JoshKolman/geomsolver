@@ -143,9 +143,31 @@ fn way_out(b: &Brep,f: usize,edges: &[LipEdge],q: V) -> Option<V> {
 /// these, the run built as before and refused as it was — the ball larger than its face can hold,
 /// where the face ends short of its touch: one running to any other end of the canal, one across a
 /// convex edge's lip from end to end (a fill's is built, #1931), one leaving the edge's ends while
-/// across it, one on both sides at once, one onto a face too tightly curved to hold the ball, and one
-/// across a sharp edge the face beyond bends away from the ball at.
-pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2]),r: f64,tol: f64,open: [bool;2],
+/// across it, one on both sides at once (but a fill's against two lips), one onto a face too tightly
+/// curved to hold the ball, and one across a sharp edge the face beyond bends away from the ball at.
+///
+/// **Of a fill's ball past an edge on both sides at once, each lip's stretch is where the ball the other
+/// side's lip holds is past it** (#1957): held by a wall's edge the ball stands nearer the wall, and its
+/// touch on the floor with it, which may come back within a ledge's edge that the ball on the faces' own
+/// surfaces is past.  What is past both yet rests on the two (`Lip::between`). `held` is the ball at `u`
+/// against a lip of this alone, where there is one.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2]),held: &dyn Fn(&Lip,f64) -> Option<(V,[V;2])>,
+    r: f64,tol: f64,open: [bool;2],cut: [bool;2],concave: bool) -> (Vec<Overrun>,Vec<Lip>) {
+    let (out,lips) = read_over(b,beside,frame,r,tol,open,cut,concave);
+    let over = |x: &Lip,y: &Lip| x.k != y.k && x.at[0] < y.at[1] && y.at[0] < x.at[1];
+    if !concave || !lips.iter().any(|x| lips.iter().any(|y| over(x,y))) { return (out,lips) }
+    let lips = [0,1].into_iter().flat_map(|k| {
+        let of: Vec<&Beside> = beside.iter().filter(|x| x.k == k && !x.tangent).collect();
+        let on = |u: f64| lips.iter().find(|l| l.k != k && l.holds(u)).and_then(|l| held(l,u)).unwrap_or_else(|| frame(u));
+        read_over(b,of,&on,r,tol,open,cut,concave).1
+    }).collect();
+    (out,lips)
+}
+
+/// `overruns` of one ball's canal, each side's stretches read by themselves.
+#[allow(clippy::too_many_arguments)]
+fn read_over<'x>(b: &Brep,beside: impl IntoIterator<Item=&'x Beside>,frame: &dyn Fn(f64) -> (V,[V;2]),r: f64,tol: f64,open: [bool;2],
     cut: [bool;2],concave: bool) -> (Vec<Overrun>,Vec<Lip>) {
     let (mut out,mut lips): (Vec<Overrun>,Vec<Lip>) = (Vec::new(),Vec::new());
     for x in beside {
@@ -214,7 +236,7 @@ pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2
             let cross_at = |a: usize,z: usize| crate::util::roots::bracketed_root(|u| past(u),a as f64/N as f64,at[a].unwrap_or(0.),
                 z as f64/N as f64,at[z].unwrap_or(0.),1e-14);
             let span = [if start { 0. } else { cross_at(i-1,i) },if end { 1. } else { cross_at(j,j+1) }];
-            // (two edges holding a fill's ball at once, one on either side, are both left: below)
+            // (two edges holding a fill's ball at once, one on either side, are both read)
             let both = concave && !x.tangent;
             let taken = out.iter().map(|o| (o.k,o.at)).chain(lips.iter().filter(|_| !both).map(|l| (l.k,l.at)));
             if taken.into_iter().any(|(o,at)| o != k && at[0] < span[1] && span[0] < at[1]) { continue }
@@ -237,12 +259,6 @@ pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2
                 lips.push(Lip {k,on:f,into:g,edges:if on { x.edges.clone() } else { spans.clone() },at:span});
             }
         }
-    }
-    // a fill's ball past both faces' edges at once is held by neither as a lip reads it (the other side's
-    // own face): what is said is which face is too short
-    if concave {
-        let all: Vec<(usize,[f64;2])> = lips.iter().map(|l| (l.k,l.at)).collect();
-        lips.retain(|l| !all.iter().any(|&(k,at)| k != l.k && at[0] < l.at[1] && l.at[0] < at[1]));
     }
     out.sort_by(|x,y| x.at[0].total_cmp(&y.at[0]));
     (out,lips)
@@ -269,14 +285,26 @@ impl Overrun {
     }
 }
 
-/// **The one lip that holds the ball all along a run whose every section is one** (#1931), carried
-/// along a line or turned about an axis: `lips` a single one from end to end of edges each `along`
-/// the run (a line along the spine, a circle about the axis). The ball against it at any station is
-/// the ball at every other.
-pub(super) fn throughout<'l>(b: &Brep,lips: &'l [Lip],along: &dyn Fn(&Curve) -> bool) -> Option<&'l Lip> {
-    let [l] = lips else { return None };
-    let held = l.at == [0.,1.] && l.edges.iter().all(|x| matches!(&b.edges()[x.e].curve,EdgeCurve::Curve(c) if along(c)));
-    held.then_some(l)
+/// **The lips that hold the ball all along a run whose every section is one** (#1931), carried
+/// along a line or turned about an axis: `lips` a single one from end to end, or one on either side
+/// (#1957), of edges each `along` the run (a line along the spine, a circle about the axis). The ball
+/// against them at any station is the ball at every other. None where they are none, or hold it otherwise.
+pub(super) fn throughout<'l>(b: &Brep,lips: &'l [Lip],along: &dyn Fn(&Curve) -> bool) -> Option<Vec<&'l Lip>> {
+    let held = |l: &Lip| l.at == [0.,1.] && l.edges.iter().all(|x| matches!(&b.edges()[x.e].curve,EdgeCurve::Curve(c) if along(c)));
+    let apart = match lips { [_] => true,[x,y] => x.k != y.k,_ => false };
+    (apart && lips.iter().all(held)).then(|| lips.iter().collect())
+}
+
+/// **The ball against the lips `held`**, one on a side or one on either: `Lip::against`, or `Lip::between`
+/// the two. `offsets` the sides' offsets by its radius, `other` the way it touches side `k` on its surface.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn against(b: &Brep,held: &[&Lip],offsets: [&Surface;2],on: (V,[V;2]),along: V,r: f64,concave: bool,
+    other: &dyn Fn(usize,V) -> V) -> Option<(V,[V;2])> {
+    match held {
+        [l] => l.against(b,offsets[1-l.k],on,along,r,concave,&|c| other(1-l.k,c)),
+        [x,y] if x.k != y.k && concave => x.between(b,y,on.0,along,r),
+        _ => None,
+    }
 }
 
 impl Lip {
@@ -428,6 +456,29 @@ impl Lip {
         if concave && !self.rests(b,c) { return None }
         let mut w = [other(c);2];
         w[self.k] = unit(sub(q,c));
+        Some((c,w))
+    }
+
+    /// **The ball against this lip and the `other` side's at once** (#1957), resting on two edges and no
+    /// face: in the section square to the run (`along`) through `c0`, the centre of the ball on the sides'
+    /// own surfaces, past both edges, the centre `r` from each edge's curve, by Newton's steps from there.
+    /// None where no ball is that near both, or it would go into a face beyond either (`rests`).
+    fn between(&self,b: &Brep,other: &Lip,c0: V,along: V,r: f64) -> Option<(V,[V;2])> {
+        let along = unit(along);
+        let feet = |c: V| -> Option<[V;2]> { Some([foot(b,&self.edges,c,true)?.1,foot(b,&other.edges,c,true)?.1]) };
+        let mut c = c0;
+        for _ in 0..64 {
+            let d = feet(c)?.map(|q| sub(c,q));
+            let step = super::super::ssi::solve3([unit(d[0]),unit(d[1]),along],[r-norm(d[0]),r-norm(d[1]),dot(sub(c0,c),along)]);
+            if !step.iter().all(|x| x.is_finite()) || norm(step) > 4.*r { return None }
+            c = add(c,step);
+            if norm(step) <= 8.*f64::EPSILON*(r+norm(c)) { break }
+        }
+        let q = feet(c)?;
+        if q.iter().any(|&q| (distance(q,c)-r).abs() > 1e-9*r) || !self.rests(b,c) || !other.rests(b,c) { return None }
+        let mut w = [V::default();2];
+        w[self.k] = unit(sub(q[0],c));
+        w[other.k] = unit(sub(q[1],c));
         Some((c,w))
     }
 }

@@ -1211,6 +1211,9 @@ and one ending within a hundredth of where the ball's touch reaches the lip.
 `edge_held::a_ball_rolls_from_the_wall_onto_its_edge_where_the_wall_comes_down`,
 `edge_held::a_ball_rolls_along_an_edge_across_a_barrel`,
 `edge_held::a_ball_held_by_an_edge_across_a_barrel_is_rolled_past_its_end`,
+`edge_held::a_ball_rests_on_a_walls_top_and_its_ledges_edge_at_once`,
+`edge_held::a_ball_rests_on_a_bosss_rim_and_its_flanges_at_once`,
+`edge_held::a_ball_goes_from_one_edge_onto_two_and_onto_the_other`,
 `edge_held::a_ball_swings_round_the_corner_its_edge_comes_down_about`,
 `edge_held::a_ball_rests_on_the_rim_under_a_holes_mouth_and_not_over_it`,
 `edge_held::a_ball_held_by_a_ledge_stands_clear_of_a_wall_behind_it`,
@@ -1265,8 +1268,16 @@ ball is read by the strip, not the radius**: faces at an acute angle are touched
 than the radius is long, and a leaning wall's edge was not found at all where it stood more than a radius
 short of the touch (an end at 64° under a ball of 1).
 
+**Two edges hold it at once, one of either face** (#1957, `Lip::between`): a wall lower than the ball touches
+it on a ledge narrower than that. In each section the centre is the radius from both edges' curves and the
+ball touches neither face, so the section is the arc between the two: a cylinder where both run straight, a
+torus where both are rims about the faces' axis, and elsewhere a canal parted where the ball goes from one
+edge to two. **Where each edge is past is read of the ball the other holds, not of the ball on the two
+faces**: held by the wall's edge the ball stands nearer the wall, and may touch a ledge its own touch on the
+floor was past, which then holds it by its face (a wall 0.3 high on a ledge of 0.9, under a ball of 1).
+
 Refused, as too low: a flat (a chamfer's leg stands on its face); an edge at which the face beyond turns
-so little that the ball would rest on it; two sides held at once; and **an edge that comes down to the other
+so little that the ball would rest on it; and **an edge that comes down to the other
 face, or so near it that the ball comes off it before the run's end, said so**. The last ball such an edge
 holds alone is the one tangent to the face beyond it: on a slope of 5/6 down to a flat floor, where the edge
 is still 0.232 of the radius up. From there on to the run's end nothing of the two faces or the edge holds the ball, and
