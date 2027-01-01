@@ -2950,22 +2950,34 @@ body's are (`body.bore.hole`).
 **What a word cuts, joins or keeps is any set** (0.409), so a set used for nothing else needs no
 `solid(…)` round it:
 
-```sv part
+```sv
+unit mm
+use std
+use std.solids (cut, Prism, Through)
+in std.top {
+  o := fix((0, 0)) point
+  k := radius(20) circle(center: o) hint(r: 20)
+  c := fix((12, 0)) point
+  bore := radius(3) circle(center: c) hint(r: 3)
+}
+plate := solid(Prism(k, from: 0mm, to: 5mm))
+
 rod := { p | p distance(<= 2mm) std.z }
-rod cut plate
+rod cut plate             // the plate less the points of `rod`, which is no part
+Through(bore) cut plate   // and less a hole through it, its set written where it is used
 ```
 
-It is the plate less the points of `rod`, and `rod` is no part. A set with no end, as this one is,
-cuts a body or is kept in `common` with it, ended by the body; in `union` with one it is E080,
-`` `rod` has no end ``. A face it makes is called by the set (`plate.rod…`). The set may be written
-where it is used, a literal or a call: `{ p | p distance(<= 2mm) std.z } cut plate`,
-`Through(bore) cut plate`, `bore` a circle. Then it has no name and nor have its faces, so name it where
-something reads them: `hole := …`, `hole cut plate`, `plate.hole.bore`.
+A set with no end, as `rod` is, cuts a body or is kept in `common` with it, ended by the body; in
+`union` with one it is E080, `` `rod` has no end ``. A face it makes is called by the set
+(`plate.rod…`). One written where it is used, a literal or a call, has no name and nor have its
+faces, so name it where something reads them: `hole := Through(bore)`, `hole cut plate`, then
+`plate.hole.bore`.
 
 - **A swept solid takes features directly**: `bore cut stock` makes `stock` the body, keeping its
   face names. Write `body := solid(stock)` only when the bare sweep and the part both need names.
 - **A cutter through the body**: `std.solids.Through(hole) cut body`, `hole` a circle or a face; or
-  `pinhole := std.solids.Through(hole)`, then `pinhole cut body`, where its face is read. `Through` only makes the cutter; every body it is cut from bounds it.
+  `pinhole := std.solids.Through(hole)`, then `pinhole cut body`, where its face is read.
+  `Through` only makes the cutter; every body it is cut from bounds it.
 - **`tip common body`** keeps only what the body has in common with `tip`. Union comes first;
   `cut` and `common` commute.
 - **A union does not put back what a cut takes**, wherever it is written: `hub union part` below
