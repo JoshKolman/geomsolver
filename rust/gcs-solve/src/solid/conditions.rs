@@ -500,13 +500,14 @@ fn conditions(sk: &Sketch, t: &RegionTerm, read: &mut Read, sides_of: &Sides,
             let plain = RegionTerm { shape: RegionShape::Measured { of: vec![(Target::Face(face.clone()), c)] }, ..t.clone() };
             let Some(conds) = conditions(sk, &plain, read, sides_of, shell)? else { return Ok(None) };
             let rims = Rims::of(sk, edge, face, Some(off), read)?;
-            if rims.edges.is_empty() {
+            if rims.pieces.is_empty() {
                 return Ok(Some(conds));
             }
             let (rims, sign) = (Arc::new(rims), if t.cmp == Cmp::Ge { -c } else { c });
             Ok(Some(conds.into_iter().map(|cond| {
                 let (rims, own) = (rims.clone(), cond.f);
-                Cond { eq: false, convex: false, f: Arc::new(move |x| match rims.past(x) {
+                // (on the surface where the distance is nothing, and so on the rim past it)
+                Cond { eq: cond.eq, convex: false, f: Arc::new(move |x| match rims.past(x) {
                     Some((q, _)) => {
                         let w = sub(x, q);
                         let d = norm(w);
@@ -1294,13 +1295,21 @@ pub fn past_reach(sk: &Sketch, edge: &Target, read: &mut Read)
 /// nor where the run ends, which cuts a round off there (`BodyFaces::end_faces`).  Past one of them
 /// the face's surface goes on and no material does: a ball rolled along the edge outside the two faces
 /// is held by the rim there.  A rim cut off by a face the run ends on is read on past it, as the run
-/// is, the kernel's own reading of a lip (`brep::fillet::rim_foot`).
+/// is, the kernel's own reading of a lip (`brep::fillet::rim_foot`) — along that piece of the face alone:
+/// a slot through a gusset leaves two, and the tall one's top is no rim of the other.
 struct Rims {
     body: Arc<BodyFaces>,
     chain: Vec<usize>,
-    edges: Vec<(usize, [bool; 2])>,
-    /// The chain's edges where the run ends: past one, the rims are read on.
-    ending: std::collections::BTreeSet<u32>,
+    /// The chain's pieces that have a rim.
+    pieces: Vec<RimPiece>,
+}
+
+/// One connected piece of the chain (`Rims`): its faces, its rims, each with the ends it is read on past
+/// (`brep::fillet::rim_runs_on`), and its edges where the run ends, past which its rims are read on.
+struct RimPiece {
+    faces: Vec<usize>,
+    rims: Vec<(usize, [bool; 2])>,
+    ending: Vec<u32>,
 }
 
 impl Rims {
@@ -1342,34 +1351,42 @@ impl Rims {
             at.into_iter().any(|q| body.nearest_edge(&crease, body.back(q))
                 .is_some_and(|(_, _, d)| d * mm <= 2.0 * touch + apart))
         });
-        let (mut edges, mut ending) = (Vec::new(), std::collections::BTreeSet::new());
-        for &f in &chain {
-            for &e in body.face_edges(f) {
-                let Some(&g) = body.faces_of(e).iter().find(|&&g| g != f) else { continue };
-                if ends.contains(&g) {
-                    ending.insert(e);
-                } else if !crease.contains(&e) && !both.contains(&g) && !body.seam(e) && !body.same_surface(f, g)
-                    && body.convex(e) == Some(true) && near(e) {
-                    edges.push((e as usize, crate::brep::fillet::rim_runs_on(b, e as usize, &ends)));
+        let mut pieces: Vec<RimPiece> = Vec::new();
+        for &start in &chain {
+            if pieces.iter().any(|piece| piece.faces.contains(&start)) { continue }
+            let faces = body.connected(start, &chain);
+            let (mut rims, mut ending) = (Vec::new(), Vec::new());
+            for &f in &faces {
+                for &e in body.face_edges(f) {
+                    let Some(&g) = body.faces_of(e).iter().find(|&&g| g != f) else { continue };
+                    if ends.contains(&g) {
+                        ending.push(e);
+                    } else if !crease.contains(&e) && !both.contains(&g) && !body.seam(e) && !body.same_surface(f, g)
+                        && body.convex(e) == Some(true) && near(e) {
+                        rims.push((e as usize, crate::brep::fillet::rim_runs_on(b, e as usize, &ends)));
+                    }
                 }
             }
+            pieces.push(RimPiece { faces, rims, ending });
         }
-        Ok(Rims { body, chain, edges, ending })
+        pieces.retain(|piece| !piece.rims.is_empty());
+        Ok(Rims { body, chain, pieces })
     }
 
     /// Where `p` stands past a rim, the patches' nearest point to it on one or on an edge the run ends at:
     /// the rim's point nearest it, and the way past the rim from the face there.
     fn past(&self, p: V) -> Option<(V, V)> {
         let (b, mm, origin) = self.body.brep();
-        if self.edges.is_empty() {
+        if self.pieces.is_empty() {
             return None;
         }
-        let f = self.body.nearest_face(&self.chain, p, &[])?;
+        let f = if let [f] = self.chain[..] { f } else { self.body.nearest_face(&self.chain, p, &[])? };
+        let piece = self.pieces.iter().find(|piece| piece.faces.contains(&f))?;
         let (e, _, _) = self.body.carried_past(f, p).0?;
-        if !self.ending.contains(&e) && !self.edges.iter().any(|&(r, _)| r == e as usize) {
+        if !piece.ending.contains(&e) && !piece.rims.iter().any(|&(r, _)| r == e as usize) {
             return None;
         }
-        let (e, q, tangent) = crate::brep::fillet::rim_foot(b, &self.edges, scale(sub(p, origin), mm))?;
+        let (e, q, tangent) = crate::brep::fillet::rim_foot(b, &piece.rims, scale(sub(p, origin), mm))?;
         let of = self.body.faces_of(e as u32);
         let f = *of.iter().find(|f| self.chain.contains(f))?;
         let g = *of.iter().find(|&&g| g != f)?;

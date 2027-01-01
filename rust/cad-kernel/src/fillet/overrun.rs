@@ -96,9 +96,9 @@ pub(super) fn seams_beside(b: &Brep,uses: &[Vec<(usize,usize,usize)>],sides_face
 
 /// **The point of `edges` (of `b`) nearest `p`**: each edge's curve's foot, held to the edge's
 /// span — or on past an end it is cut off at with the run (`LipEdge`) — and the curve's tangent
-/// there: none where the foot of every one falls off it, unless `held`.
-pub(super) fn foot(b: &Brep,edges: &[LipEdge],p: V,held: bool) -> Option<(V,V)> {
-    edges.iter().filter_map(|&LipEdge {e,on}| {
+/// there, and which of them: none where the foot of every one falls off it, unless `held`.
+pub(super) fn foot(b: &Brep,edges: &[LipEdge],p: V,held: bool) -> Option<(usize,V,V)> {
+    edges.iter().enumerate().filter_map(|(i,&LipEdge {e,on})| {
         let ed = &b.edges()[e];
         let EdgeCurve::Curve(gc) = &ed.curve else { return None };
         let mut s = gc.inverse(p);
@@ -111,8 +111,8 @@ pub(super) fn foot(b: &Brep,edges: &[LipEdge],p: V,held: bool) -> Option<(V,V)> 
                 s = s.clamp(ed.t[0],ed.t[1]);
             }
         }
-        Some((gc.point(s),gc.tangent(s)))
-    }).min_by(|x,y| distance(x.0,p).total_cmp(&distance(y.0,p)))
+        Some((i,gc.point(s),gc.tangent(s)))
+    }).min_by(|x,y| distance(x.1,p).total_cmp(&distance(y.1,p)))
 }
 
 /// The way out of face `f` across the one of `edges` that `q` is on, or on past: none where it bounds
@@ -163,7 +163,7 @@ pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2
         let reading = |u: f64| -> Option<(V,V,V)> {
             let (c,w) = frame(u);
             let p = add(c,scale(w[k],r));
-            let (q,tangent) = foot(b,&spans,p,false).or_else(|| if run_on(u) { foot(b,&x.edges,p,false) } else { None })?;
+            let (_,q,tangent) = foot(b,&spans,p,false).or_else(|| if run_on(u) { foot(b,&x.edges,p,false) } else { None })?;
             if distance(p,q) >= r { return None }
             let way = unit(cross(b.faces()[f].surface.gradient(q),tangent));
             // (a fill's by the face itself, which lies on the left of its edge: a ball swinging off the
@@ -273,18 +273,17 @@ pub(super) fn throughout<'l>(b: &Brep,lips: &'l [Lip],along: &dyn Fn(&Curve) -> 
 impl Lip {
     /// Which of the lip's edges holds the point of it nearest `p` (`foot`).
     fn nearest(&self,b: &Brep,p: V) -> Option<usize> {
-        let off = |x: &LipEdge| foot(b,std::slice::from_ref(x),p,true).map_or(f64::INFINITY,|(q,_)| distance(q,p));
-        (0..self.edges.len()).min_by(|&i,&j| off(&self.edges[i]).total_cmp(&off(&self.edges[j])))
+        foot(b,&self.edges,p,true).map(|(i,..)| i)
     }
 
     /// Where the ball about `c` touches the lip.
-    pub(super) fn touch(&self,b: &Brep,c: V) -> Option<V> { foot(b,&self.edges,c,true).map(|(q,_)| q) }
+    pub(super) fn touch(&self,b: &Brep,c: V) -> Option<V> { foot(b,&self.edges,c,true).map(|(_,q,_)| q) }
 
     /// **Whether the ball rests on the lip alone** (#1931), not on the face beyond it: about `c`, held
     /// at `q`, it stands off that face where its centre lies no way from the edge over it — the way
     /// into the face from its edge, square to it. One that did would go into the material there.
     fn rests(&self,b: &Brep,c: V) -> bool {
-        let Some((q,tangent)) = foot(b,&self.edges,c,true) else { return false };
+        let Some((_,q,tangent)) = foot(b,&self.edges,c,true) else { return false };
         let [f,g] = [self.on,self.into].map(|f| unit(b.faces()[f].outward_gradient(q)));
         let into = cross(g,unit(tangent));
         let into = if dot(into,f) > 0. { scale(into,-1.) } else { into };
@@ -320,11 +319,7 @@ impl Lip {
         let angle = if matches!(wall,Surface::Plane(_)) { guess } else {
             let behind = (1..=40).map(|i| turn/(1u64<<i) as f64).find(|&a| off(a) < 0.);
             // (none as far as rounding reads: it is at the lip still)
-            behind.map_or(0.,|mut lo| {
-                let mut hi = turn;
-                for _ in 0..80 { let m = 0.5*(lo+hi); if off(m) < 0. { lo = m } else { hi = m } }
-                0.5*(lo+hi)
-            })
+            behind.map_or(0.,|lo| crate::util::roots::bracketed_root(|a| Some(off(a)),lo,off(lo),turn,off(turn),4.*f64::EPSILON))
         };
         let mut w = w;
         w[self.k] = at(angle);
@@ -385,6 +380,9 @@ impl Lip {
         (self.at[0] == 0. || self.at[0] < u) && (self.at[1] == 1. || u < self.at[1])
     }
 
+    /// Whether the stretch runs to end `j` of the canal.
+    pub(super) fn runs_to(&self,j: usize) -> bool { self.at[j] == [0.,1.][j] }
+
     /// **The ball against the lip** (of `b`), on its stretch: from the ball `on` rolled on the sides'
     /// own faces, its centre `c0` and the ways to its contacts, along the section square to the run
     /// there (`along`) on the other side's offset (`offset`) toward the lip, to where it stands the
@@ -402,7 +400,7 @@ impl Lip {
         let d = crate::util::space::normalised(cross(along,offset.gradient(c0))).unwrap_or(w0[self.k]);
         let d = if dot(d,w0[self.k]) < 0. { scale(d,-1.) } else { d };
         let centre = |l: f64| if l == 0. { c0 } else { path.project(add(c0,scale(d,l))) };
-        let off = |l: f64| { let c = centre(l); foot(b,&self.edges,c,true).map(|(q,_)| distance(q,c)-r) };
+        let off = |l: f64| { let c = centre(l); foot(b,&self.edges,c,true).map(|(_,q,_)| distance(q,c)-r) };
         const STEPS: usize = 16;
         let mut last = (0.,off(0.));
         let mut bracket = None;
@@ -417,7 +415,7 @@ impl Lip {
         let (a,fa,z,fz) = bracket?;
         let l = crate::util::roots::bracketed_root(off,a,fa,z,fz,4.*f64::EPSILON*r);
         let c = centre(l);
-        let (q,_) = foot(b,&self.edges,c,true)?;
+        let (_,q,_) = foot(b,&self.edges,c,true)?;
         if concave && !self.rests(b,c) { return None }
         let mut w = [other(c);2];
         w[self.k] = unit(sub(q,c));

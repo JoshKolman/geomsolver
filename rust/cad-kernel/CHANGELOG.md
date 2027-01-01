@@ -33,7 +33,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   over as much of the run as that is so, or all of it: a cylinder where the edge runs straight along the
   other face, a torus where it is a rim about the faces' axis, a canal elsewhere. It was refused as larger
   than the face can hold; and along a wall whose top slopes down to a short end it was built, cut off at
-  the plane of that top. `fillet::beyond_end` takes whether the section is a ball's (#1931).
+  the plane of that top. A ball so held that would stand in another wall behind the edge is refused, that
+  wall named. `fillet::beyond_end` takes whether the section is a ball's (#1931).
 
 - `Brep::proved_bounds`: a box the whole boundary is proved to lie in, or none where that is not
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a

@@ -2,8 +2,9 @@
 //! the ball rests on the edge the face ends at, and the fill stops there.  Each solid is built exactly, the
 //! gate holding it to its field, and measured against what its balls leave, found without the program.
 use crate::common::rounds::{exact, refused, volume};
-use crate::common::text::solved;
+use crate::common::{ent, text::solved};
 use gcs_core::brep::{geom::V, props, topo::Brep};
+use gcs_core::solid::MaterialField;
 use std::f64::consts::{PI, TAU};
 
 const HEAD: &str = "unit mm\nuse std\nuse std.solids (union, cut)\nuse std.rounds (round, chamfer)\n";
@@ -173,4 +174,69 @@ fn a_flat_wider_than_its_face_is_refused_still() {
     let web = "step(v: 0.5mm) (r1 := line) -> step(u: 50mm) (top := line)";
     let why = refused(&solved(&on_a_plate(web, "body.rib.near chamfer(1mm) body.base.floor")), "body");
     assert!(why.contains("its flat is wider than `rib.near` can hold"), "{why}");
+}
+
+/// **A gusset coming down to nothing, cut in two by a slot**: the tall piece's top does not hold the ball
+/// beside the other piece, whose own top the run ends on.  Each piece's foot is the same gusset's with the
+/// other piece away.
+#[test]
+fn a_rim_holds_no_ball_along_the_piece_of_a_wall_it_does_not_bound() {
+    let web = "step(v: 5mm) (r1 := line) -> step(u: 50mm, v: 0mm) (top := line)";
+    let src = |from: f64, to: f64, rest: &str| on_a_plate(web, &format!(
+        "in std.front {{\n  s := step(u: {from}mm, v: 0mm) (s0 := line) -> step(u: {to}mm) (s1 := line) ->\n    \
+           step(v: 9mm) (s2 := line) -> step(u: {from}mm) (s3 := line) -> close\n}}\n\
+         slot := solid(std.solids.Prism(face(s), from: -6mm, to: 6mm))\nslot cut body\n{rest}"))
+        .replace("(top := line) ->\n    step(v: 0mm) (end := line) -> close", "(top := line) -> close");
+    for r in [1.0, 2.0] {
+        let round = format!("body.rib.near round(r: {r}mm) body.base.floor");
+        let foot = |from: f64, to: f64| volume(&solved(&src(from, to, &round)), "body") - volume(&solved(&src(from, to, "")), "body");
+        let (both, tall, low) = (foot(28.0, 31.0), foot(28.0, 51.0), foot(9.0, 31.0));
+        assert!((both - tall - low).abs() < 1e-6, "{r}: {both}, {tall} and {low}");
+    }
+}
+
+/// **A ledge before a taller wall**, nearer behind it than the ball the ledge's edge holds: the ball would
+/// stand in that wall, and is refused; set back farther than the ball comes, it is built.
+#[test]
+fn a_ball_held_by_a_ledge_stands_clear_of_the_wall_behind_it() {
+    let src = |h: f64, back: f64, rest: &str| {
+        let u = 4.0 - back;
+        format!("{HEAD}in std.front {{\n  \
+              sec := step(u: 0mm, v: -5mm) (b0 := line) -> step(u: 20mm) (b1 := line) ->\n    \
+                step(v: 0mm) (floor := line) -> step(u: 4mm) (fl := line) -> step(v: {h}mm) (low := line) ->\n    \
+                step(u: {u}mm) (ledge := line) -> step(v: 6mm) (up := line) -> step(u: 0mm) (top := line) -> close\n}}\n\
+            body := solid(std.solids.Prism(face(sec), from: -10mm, to: 10mm))\n{rest}\n")
+    };
+    let round = "body.low round(r: 1mm) body.fl";
+    for (h, back) in [(0.1, 0.3), (0.5, 0.1)] {
+        let why = refused(&solved(&src(h, back, round)), "body");
+        assert!(why.contains("than `low` can hold"), "{h} {back}: {why}");
+    }
+    for (h, back) in [(0.1, 0.6), (0.5, 0.2)] {
+        let got = volume(&solved(&src(h, back, round)), "body") - volume(&solved(&src(h, back, "")), "body");
+        assert!((got - 20.0 * under(1.0, h)).abs() < 1e-6, "{h} {back}: {got}");
+    }
+}
+
+/// **The points on a wall as far as it reaches are on it**, not behind it: a tube about the line of them a
+/// millimetre over the floor is a tube, its volume the one about the whole surface's.
+#[test]
+fn a_wall_as_far_as_it_reaches_is_its_surface_and_not_what_is_behind_it() {
+    let web = "step(v: 2mm) (r1 := line) -> step(u: 50mm) (top := line)";
+    let tube = |on: &str| solved(&on_a_plate(web, &format!("component Tube(a: face, b: face) := {{ p |\n  \
+          crease := {{ q | q in a; q in b }}\n  \
+          wall := {{ q | q in boundary(a.smooth); q in crease.reach }}\n  \
+          at := {{ c | {on}; c distance(1mm) boundary(b.side); c not in b.side; c in crease.ends }}\n  \
+          distance(p, at) <= 0.6mm\n}}\n\
+        tube := solid(Tube(body.rib.near, body.base.floor))")));
+    for on in ["distance(c, wall) <= 0mm", "c distance(<= 0mm) boundary(a.smooth)"] {
+        let e = tube(on);
+        let field = MaterialField::read(&e.sketch, ent(&e, "tube").i(), 1e-10).unwrap();
+        let held = |y: f64, z: f64| field.value([30.0, y, z]) < 0.0;
+        let side = if held(4.0, 1.0) { 1.0 } else { -1.0 };
+        assert!(held(side * 4.0, 1.0) && held(side * 4.5, 1.0) && held(side * 3.5, 1.0), "{on}");
+        for (y, z) in [(3.3, 1.0), (2.0, 1.0), (0.0, 1.0), (4.7, 1.0), (4.0, 1.7)] {
+            assert!(!held(side * y, z), "{on}: {y} {z}");
+        }
+    }
 }

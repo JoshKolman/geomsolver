@@ -475,6 +475,12 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
     // None where that edge comes down to the other face at the run's end, a wall of no height: the face
     // across it is then what the kernel ends the run on, and no edge holds the ball there)
     let edge_held = match section { Section::Round(r) if !within && rolls == Rolls::Each => Some(r), _ => None };
+    let or_rolled = |stands: Result<(), Short>| -> Result<Option<Vec<Piece>>, String> {
+        match (stands, edge_held) {
+            (Err(x), Some(r)) if !x.nothing => Ok(Some(rolling(r))),
+            (stands, _) => stands.map(|()| None).map_err(|x| x.why),
+        }
+    };
     let mut built = Vec::new();
     for &edge in &edges {
         let Some((fa, fb)) = ordered(edge) else {
@@ -487,10 +493,7 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
                 Section::Round(r) => held(body, edge, &ends, ps, r, units),
                 Section::Flat { .. } => Ok(()),
             });
-            match (stands, edge_held) {
-                (Err(x), Some(r)) if !x.nothing => return Ok(rolling(r)),
-                (stands, _) => stands.map_err(|x| x.why)?,
-            }
+            if let Some(ps) = or_rolled(stands)? { return Ok(ps) }
         }
         built.push(made);
     }
@@ -507,10 +510,7 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
         let (fa, fb, section) = in_body_order(fa, fb, section);
         let whole = run_piece(body, span, fa, fb, within, section, &ends, &inner, spill, one);
         if let (false, Ok(p)) = (within, &whole) {
-            match (stood(body, group[0], std::slice::from_ref(p), section, units), edge_held) {
-                (Err(x), Some(r)) if !x.nothing => return Ok(rolling(r)),
-                (stands, _) => stands.map_err(|x| x.why)?,
-            }
+            if let Some(ps) = or_rolled(stood(body, group[0], std::slice::from_ref(p), section, units))? { return Ok(ps) }
         }
         for (k, &e) in edges.iter().enumerate() {
             if group.contains(&e) {
@@ -529,10 +529,7 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
             let span = body.segment(edge).expect("a straight edge");
             built[k] = run_piece(body, span, fa, fb, within, section, &ends, &[], spill, true).map(|p| vec![p]);
             if let (false, Ok(ps)) = (within, &built[k]) {
-                match (stood(body, edge, ps, section, units), edge_held) {
-                    (Err(x), Some(r)) if !x.nothing => return Ok(rolling(r)),
-                    (stands, _) => stands.map_err(|x| x.why)?,
-                }
+                if let Some(ps) = or_rolled(stood(body, edge, ps, section, units))? { return Ok(ps) }
             }
         }
     }
