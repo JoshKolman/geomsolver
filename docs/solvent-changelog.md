@@ -4,6 +4,20 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.406] A stated radius is its own seed.** A circle whose radius is stated, `radius(25) k`, started at
+radius 1 unless `hint(r: 25)` said the number again, and where the drawing had a freedom left it landed
+elsewhere (#1925). `radius(E)` starts the radius at `E` where no `hint(r: …)` is written, `E` read as a
+seed is. A written hint wins. A bound or a claim seeds nothing, but for what a `claim { … }` block
+states of a circle of its own. An arc whose centre and start are both placed starts through them as
+before, and at the radius stated where either is not. A solve writes no `hint(r: …)` beside a radius
+stated, one over an unknown now included, whose own seed records it. The 144 seeds of the examples
+and the library that repeated their radius are taken out, by `scripts/stated_radius_seeds.py`. Every
+example lands where it did but `sized_conrod.sv`, whose web is driven to a deflection read over a mesh
+of the start: the rod's arcs start through their hinted places, and it comes to 6.588 mm where it was
+6.590, within the reading's own error. Found by it: a part mated a quarter turn from where it is
+seeded (`u.std.x parallel std.y`) never solved where nothing else was left to move it, and now starts
+leant toward what it is mated to.
+
 **[0.405] A bound is written one way, whether it drives or is claimed.** `claim a distance(<= 40mm)
 c` was E040 and told to be rewritten `claim distance(a, c) <= 40mm`, so a requirement changed its
 words when it changed its use. `claim` now goes before any bound: an interval, an ordinate, a word
