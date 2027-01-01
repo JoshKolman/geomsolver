@@ -218,7 +218,7 @@ fn nodes(sk: &Sketch, si: usize, recipe: &Recipe, origin: [f64; 3],
         } else if own {
             (shared || body).then(|| sk.exact_preimage(i))
         } else {
-            (shared || mirrored || body).then(|| sk.exact_solid(i))
+            (shared || mirrored || body).then(|| sk.exact_part(i))
         };
         leaf.and_then(Result::ok)
     };
@@ -363,6 +363,6 @@ pub(crate) fn swept(sk: &Sketch, si: usize) -> Result<Exact, String> {
         return Ok((*x).clone());
     }
     let say = crate::brep::sweep::Say { stage: &|_: &str| {}, mark: &|_| {} };
-    let built = crate::brep::export::exact(sk, si, None, None, &say).map_err(|r| r.message)?;
+    let built = crate::brep::export::exact_part(sk, si, None, None, &say).map_err(|r| r.message)?;
     Ok(named(built.solid, mm, [0.0; 3], BTreeSet::new()))
 }

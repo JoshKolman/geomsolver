@@ -382,6 +382,17 @@ fn unended(sk: &mut Sketch, body: &[&Stmt], diags: &mut Vec<Diag>) {
             s.def = SolidDef::Empty;
         }
     }
+    // and a copy or a body made of one that something ends, where nothing ends that (#1966)
+    for (i, why) in crate::solid::endless::unended(sk) {
+        let name = sk.solids[i].name.clone();
+        if !said.insert(name.clone()) {
+            continue;
+        }
+        diags.push(Diag::new(Code::E080, declared_at(body, &name), None, why));
+        for s in sk.solids.iter_mut().filter(|s| s.name == name) {
+            s.def = SolidDef::Empty;
+        }
+    }
 }
 
 /// `text`, one statement on one line, with each whole name `from` in it written `to` — `None`

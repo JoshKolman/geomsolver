@@ -307,6 +307,10 @@ pub(crate) fn evaluate(
     b: usize,
     unit: f64,
 ) -> Verdict {
+    // (nor are the boxes of a tool with no end where it goes, #1966)
+    if let Some(why) = [a, b].into_iter().find_map(|i| solid::endless::why(sk, i)) {
+        return Verdict::failed(why);
+    }
     match boxes::apart(sk, requirement, a, b, unit) {
         Some(evidence) => Verdict { evidence: Ok(evidence) },
         None => measured(sk, requirement, a, b, unit, true),

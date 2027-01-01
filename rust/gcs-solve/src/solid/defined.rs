@@ -488,7 +488,7 @@ fn unended_as(sk: &Sketch, unsolved: Unsolved) -> Vec<usize> {
 }
 
 /// Whether solid `i` is a prism or a roll through everything, whose end is its bodies'.
-fn through(sk: &Sketch, i: usize) -> bool {
+pub(super) fn through(sk: &Sketch, i: usize) -> bool {
     matches!(sk.solids[i].def, SolidDef::Through { .. } | SolidDef::Swept { roll: Roll::Through, .. })
 }
 
@@ -517,17 +517,17 @@ impl Unsolved {
 /// close (`open`), `unsolved` one they are not yet known to.  A body has one where anything it is kept
 /// within has, or all it is made of — `every`; or any of it, where what is asked is whether there is
 /// material to end a tool by.  What reads a body's own faces ends nothing, being made of the body.
-struct Ends<'a> {
-    sk: &'a Sketch,
-    unsolved: Unsolved,
-    none: &'a dyn Fn(usize) -> bool,
-    every: bool,
+pub(super) struct Ends<'a> {
+    pub sk: &'a Sketch,
+    pub unsolved: Unsolved,
+    pub none: &'a dyn Fn(usize) -> bool,
+    pub every: bool,
 }
 
 impl Ends<'_> {
     /// Whether solid `i` has one within half-spaces whose normals are `about`, kept there by a body it
     /// is part of: a prism through everything between two across it has, and they no solid's.
-    fn at(&self, i: u32, about: &[Way]) -> bool {
+    pub(super) fn at(&self, i: u32, about: &[Way]) -> bool {
         self.within(i, about.to_vec(), &mut BTreeMap::new())
     }
 
@@ -780,7 +780,7 @@ pub(crate) fn only_outside(sk: &Sketch, i: usize) -> bool {
 }
 
 /// Whether `terms` are half-spaces, balls, cylinders and cones that close no region.
-fn open(sk: &Sketch, terms: &[RegionTerm]) -> bool {
+pub(super) fn open(sk: &Sketch, terms: &[RegionTerm]) -> bool {
     !terms.is_empty() && terms.iter().all(|t| match t.shape {
         RegionShape::Plane { .. } | RegionShape::Cone { .. } => true,
         RegionShape::Ball { .. } | RegionShape::Cylinder { .. } => t.grow.is_none(),

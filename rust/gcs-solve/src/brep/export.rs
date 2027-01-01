@@ -73,10 +73,17 @@ pub fn exported(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,
 
 /// Solid `body` of the sketch built by this kernel. A body with swept cuts is admitted to the
 /// generating-sweep class first (`admission` where the host made it, else here). A body built with
-/// no face is refused as empty (`emptied`), however it was built, so no file is written of it.
+/// no face is refused as empty (`emptied`), however it was built, so no file is written of it.  Nor is
+/// one of a tool with no end, or of what is made of one (#1966, `solid::endless`).
 #[inline]
 pub fn exact(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tolerance: Option<Tolerance>,say: &Say) -> Result<Exact,ExportRefusal> {
     if !crate::solid::EVALUATES { return Err(ExportRefusal::at(Stage::Blank,crate::solid::UNEVALUATED)) }
+    crate::solid::endless::held(sk,body).at(Stage::Blank)?;
+    exact_part(sk,body,admitted,tolerance,say)
+}
+
+/// `exact` of a solid as a part of another: a tool with no end, ended by what it cuts.
+pub(crate) fn exact_part(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tolerance: Option<Tolerance>,say: &Say) -> Result<Exact,ExportRefusal> {
     let _holding = sk.caches.held.open();
     let built = build(sk,body,admitted,tolerance,say)?;
     if built.solid.faces().is_empty() {
@@ -95,7 +102,7 @@ fn build(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,toleran
     // (#619): its volume the body's, its pattern and the turn its agreement folds by moved with it
     if let Some((inner,pose)) = cad::placed_swept(sk,body).at(Stage::Blank)? {
         let m = super::sweep::sector::placed(pose,cad::millimetres(sk));
-        let built = exact(sk,inner,admitted,tolerance,say)?;
+        let built = exact_part(sk,inner,admitted,tolerance,say)?;
         let name = sk.solid_name(body);
         (say.stage)(&format!("`{name}` is `{}` {}",sk.solid_name(inner),if m.reflects() { "reflected" } else { "moved" }));
         return built.placed(&m,&name)
@@ -180,7 +187,7 @@ fn static_part(sk: &Sketch,body: usize,say: &Say) -> Result<Exact,ExportRefusal>
     // (a sweep of its own stands on its tool as a body, and is what `Sketch::exact_solid` asks here for)
     let built = !cad::contains_sweep(sk,body) && (on_bodies(sk,body) || mirrored_within(sk,body));
     let solid = if built {
-        let x = sk.exact_solid(body).at(Stage::Blank)?;
+        let x = sk.exact_part(body).at(Stage::Blank)?;
         x.halved(&super::geom::Rigid {t:x.origin.map(|k| k*x.mm),..super::geom::Rigid::identity()})
     } else {
         cad::built(sk,body,cad::RecipeOf {static_only:true,..Default::default()},|recipe| {
@@ -308,7 +315,7 @@ fn compose(sk: &Sketch,body: usize,tolerance: Option<Tolerance>,say: &Say) -> Re
     let started = crate::clock::Instant::now();
     let mut blanks = Vec::new();
     let (built,emptied) = combine(sk,body,&mut |o,over| if cad::contains_sweep(sk,o) {
-        let x = exact(sk,o,None,tolerance,say)?;
+        let x = exact_part(sk,o,None,tolerance,say)?;
         blanks.extend(x.blanks);
         Ok(x.solid)
     } else { built_static(sk,body,o,over) })?;
