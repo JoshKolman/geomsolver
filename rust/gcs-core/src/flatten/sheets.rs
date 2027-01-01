@@ -502,7 +502,7 @@ impl Walk<'_> {
             }).collect();
         for (st, _, sc) in self.out.iter() {
             let StmtKind::Relation(r) = &st.kind else { continue };
-            let Some(w) = r.form.written().filter(|w| !r.claim && w.word.text == "coincident"
+            let Some(w) = r.form.written().filter(|w| !r.claim && w.contact()
                 && w.ops.len() == 2 && w.args.is_empty()) else { continue };
             let Some(rail) = self.named_in_full(alias, &w.ops[1], sc) else { continue };
             let column = rail.rsplit_once(".r").and_then(|(sheet, j)|

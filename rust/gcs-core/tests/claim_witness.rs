@@ -23,8 +23,8 @@ component Run(view: plane, a: circle, b: circle, up: Scalar) {{
     s := point hint((a.center.x, a.center.y + up * a.r))
     e := point hint((b.center.x, b.center.y + up * b.r))
     span := line(s, e)
-    s coincident a
-    e coincident b
+    s in a
+    e in b
     span tangent(at: p1) a
     span tangent(at: p2) b
   }}
@@ -50,9 +50,9 @@ const WITNESSED: &str = "\
 in std.front {
   claim {
     x := point
-    x coincident upper.span
-    x coincident lower.span
-    x coincident centres
+    x in upper.span
+    x in lower.span
+    x in centres
   }
 }
 ";
@@ -63,9 +63,9 @@ in std.front {
   when rb != 20mm {
     claim {
       x := point
-      x coincident upper.span
-      x coincident lower.span
-      x coincident centres
+      x in upper.span
+      x in lower.span
+      x in centres
     }
   }
 }
@@ -75,9 +75,9 @@ in std.front {
 const LOOSE: &str = "\
 in std.front {
   x := point hint((-96, 0))
-  x coincident upper.span
-  x coincident lower.span
-  x coincident centres
+  x in upper.span
+  x in lower.span
+  x in centres
 }
 ";
 
@@ -176,7 +176,7 @@ in std.front {
   c := point hint((4, 0))
   claim {
     w := point hint((1, 1))
-    w coincident rail
+    w in rail
     w coincident c
   }
 }
@@ -242,13 +242,13 @@ in std.front {
   rail := line(a, b)
   claim {
     w := point hint((3, 1))
-    w coincident rail
+    w in rail
   }
   claim {
     p := point hint((2, 1))
     q := point hint((6, 2))
     l := line(p, q)
-    a coincident l
+    a in l
     l parallel rail
   }
 }

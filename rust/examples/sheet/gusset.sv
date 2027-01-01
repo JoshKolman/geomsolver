@@ -23,8 +23,8 @@ in std.top {
   std.top.origin distance(-20mm, along: std.top.v) p1
   a := point hint((0, -20))
   b := point hint((0, 20))
-  a coincident front
-  b coincident back
+  a in front
+  b in back
   std.top.origin level(std.top.u) a
   fold := vertical line(a, b)
   // where along the bend the gusset is

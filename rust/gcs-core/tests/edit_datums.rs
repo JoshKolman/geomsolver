@@ -87,26 +87,26 @@ fn a_plane_dropped_on_nothing_is_free_and_set_off_the_one_being_drawn_on() {
 #[test]
 fn a_plane_through_a_point_and_square_to_a_ray() {
     let (text, e) = drop(EntKind::Frame, &["c"], Some("std.top"));
-    assert!(text.contains("v0 coincident c\n"), "{text}");
+    assert!(text.contains("c in v0\n"), "{text}");
     assert!(on_plane(&e, "v0", point(&e, "c")));
     // square to an axis, said outright
     let (text, e) = drop(EntKind::Frame, &["s", "t"], None);
-    assert!(text.contains("v0 coincident s\nt perpendicular v0\n"), "{text}");
+    assert!(text.contains("s in v0\nt perpendicular v0\n"), "{text}");
     assert!(on_plane(&e, "v0", point(&e, "s")) && along(plane(&e, "v0").0, [0.0, 1.0, 0.0]));
     // square to a drawn line, by standing square to both the plane's own axes
     let (text, e) = drop(EntKind::Frame, &["s", "ab"], None);
-    assert!(text.contains("v0 coincident s\nab perpendicular v0.u\nab perpendicular v0.v\n"), "{text}");
+    assert!(text.contains("s in v0\nab perpendicular v0.u\nab perpendicular v0.v\n"), "{text}");
     assert!(on_plane(&e, "v0", point(&e, "s")) && along(plane(&e, "v0").0, [1.0, 0.0, 0.0]));
 }
 
 #[test]
 fn a_plane_holds_two_rays_or_three_points() {
     let (text, e) = drop(EntKind::Frame, &["ab", "t"], None);
-    assert!(text.contains("ab coincident v0\nt coincident v0\n"), "{text}");
+    assert!(text.contains("ab in v0\nt in v0\n"), "{text}");
     assert!(along(plane(&e, "v0").0, [0.0, 0.0, 1.0]));
     assert!(on_plane(&e, "v0", point(&e, "b")));
     let (text, e) = drop(EntKind::Frame, &["a", "b", "s"], None);
-    assert!(text.contains("v0 coincident a\nv0 coincident b\nv0 coincident s\n"), "{text}");
+    assert!(text.contains("a in v0\nb in v0\ns in v0\n"), "{text}");
     for p in ["a", "b", "s"] {
         assert!(on_plane(&e, "v0", point(&e, p)), "{p}");
     }
@@ -474,14 +474,14 @@ fn an_axis_dropped_on_nothing_or_a_point_stands_square_to_the_plane_drawn_on() {
     assert!(text.contains("x0 := axis hint(dir: (0, -1, 0), origin: ("), "{text}");
     assert!(along(axis(&e, "x0").0, [0.0, 1.0, 0.0]));
     let (text, e) = drop(EntKind::Axis, &["c"], Some("std.front"));
-    assert!(text.contains("c coincident x0\n"), "{text}");
+    assert!(text.contains("c in x0\n"), "{text}");
     assert!(on_axis(&e, "x0", point(&e, "c")) && along(axis(&e, "x0").0, [0.0, 1.0, 0.0]));
 }
 
 #[test]
 fn an_axis_through_two_points_or_along_a_line() {
     let (text, e) = drop(EntKind::Axis, &["a", "c"], None);
-    assert!(text.contains("x0 := axis hint(dir: (0.6, 0, 0.8))\na coincident x0\nc coincident x0\n"),
+    assert!(text.contains("x0 := axis hint(dir: (0.6, 0, 0.8))\na in x0\nc in x0\n"),
         "{text}");
     assert!(on_axis(&e, "x0", point(&e, "a")) && on_axis(&e, "x0", point(&e, "c")));
     let (text, e) = drop(EntKind::Axis, &["ab"], None);
@@ -492,13 +492,13 @@ fn an_axis_through_two_points_or_along_a_line() {
 #[test]
 fn an_axis_from_planes_is_a_normal_or_where_two_meet() {
     let (text, e) = drop(EntKind::Axis, &["s", "std.top"], None);
-    assert!(text.contains("s coincident x0\nx0 perpendicular std.top\n"), "{text}");
+    assert!(text.contains("s in x0\nx0 perpendicular std.top\n"), "{text}");
     assert!(on_axis(&e, "x0", point(&e, "s")) && along(axis(&e, "x0").0, [0.0, 0.0, 1.0]));
     let (text, e) = drop(EntKind::Axis, &["std.top"], None);
-    assert!(text.contains("x0 perpendicular std.top\nstd.top.origin coincident x0\n"), "{text}");
+    assert!(text.contains("x0 perpendicular std.top\nstd.top.origin in x0\n"), "{text}");
     assert!(on_axis(&e, "x0", [0.0, 0.0, 0.0]));
     let (text, e) = drop(EntKind::Axis, &["std.front", "std.side"], None);
-    assert!(text.contains("x0 coincident std.front\nx0 coincident std.side\n"), "{text}");
+    assert!(text.contains("x0 in std.front\nx0 in std.side\n"), "{text}");
     let (d, _) = axis(&e, "x0");
     assert!(along(d, [0.0, 0.0, 1.0]) && on_axis(&e, "x0", [0.0, 0.0, 7.0]), "{d:?}");
 }
@@ -522,7 +522,7 @@ fn dragging_a_point_carries_a_plane_held_to_it() {
     let src = "use std\np0 := point hint((0.235, 0.18)) in std.front\n\
         l0 := line(std.front.origin, p0) in std.front\n\
         v0 := plane(u: hint(dir: (-0.608, 0, 0.794)), v: hint(dir: (0, -1, 0))) \
-        hint(origin: (0.235, 0, 0.18))\np0 coincident v0\nl0 perpendicular v0.u\n\
+        hint(origin: (0.235, 0, 0.18))\np0 in v0\nl0 perpendicular v0.u\n\
         l0 perpendicular v0.v\n";
     let mut e = build(src);
     assert!(solve::solve(&mut e.sketch, Default::default()).success);

@@ -1,4 +1,4 @@
-//! **A line of no length holds no point and mirrors no pair** (#495): `p coincident l` was the
+//! **A line of no length holds no point and mirrors no pair** (#495): `p in l` was the
 //! cross `(b − a) × (p − a)`, and `symmetric` the cross and the dot of the line's `b − a` with
 //! the pair's midpoint and join, which all held for every point once the line's ends met, and
 //! whose gradients shrank with the line.  A solve then came to its root by shrinking the line
@@ -18,7 +18,7 @@ use crate::common::{ent, read};
 
 /// A line through two points 6 apart, and the one they are mirrored in, its ends otherwise free and
 /// seeded where `{a}` and `{b}` say.
-const THROUGH: &str = "p coincident l\n  q coincident l";
+const THROUGH: &str = "p in l\n  q in l";
 const MIRROR: &str = "p symmetry(l) q";
 
 fn seeded(src: &str, a: (f64, f64), b: (f64, f64)) -> Elaborated {
@@ -58,7 +58,7 @@ fn a_scattered_line_reaches_its_points_and_its_mirror() {
 #[test]
 fn a_line_held_at_a_point_holds_nothing() {
     for (stmt, kind) in [
-        ("p coincident l", CKind::PointOnLine),
+        ("p in l", CKind::PointOnLine),
         ("p symmetry(l) q", CKind::Symmetric),
     ] {
         let src = format!("unit mm\nuse std\nin std.front {{\n  p := point\n  q := point\n  \

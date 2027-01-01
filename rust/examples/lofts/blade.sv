@@ -24,8 +24,8 @@ component Blade(g: line, up: axis, port: line, starboard: line, prof: face, from
   st := std.stations.On(g, up: up, s: s)
   l := point in st.n
   r := point in st.n
-  l coincident port
-  r coincident starboard
+  l in port
+  r in starboard
   sec := prof mapped(from -> l, to -> r) in st.n
 }
 

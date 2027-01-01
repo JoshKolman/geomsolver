@@ -30,7 +30,7 @@ component Cell(orbit: circle, datum: line, arm: Length, side: Length, u: Angle) 
   pen := point hint((80.0, 61.4))
   mid := point hint((65.2, 50.0))
   swing := line(datum.p2, b)
-  b coincident orbit                         // the crank pin on its circle...
+  b in orbit                                 // the crank pin on its circle...
   datum angle(u) swing               // ...posed at bearing u; directed, so this side up
   oc := line(datum.p1, c)
   od := line(datum.p1, d)
@@ -47,7 +47,7 @@ component Cell(orbit: circle, datum: line, arm: Length, side: Length, u: Angle) 
   ccw(b, datum.p1, d)
 }
 
-// The fixed frame: the datum the crank angle is read from, and the orbit.  `o coincident orbit` is
+// The fixed frame: the datum the crank angle is read from, and the orbit.  `o in orbit` is
 // the theorem's whole hypothesis — the pin's circle passes through the centre of inversion — and
 // it places `q` too, so no dimension between the pivots is ever stated.
 in std.front {
@@ -58,7 +58,7 @@ in std.front {
 
   horizontal datum
   radius(crank) orbit
-  o coincident orbit
+  o in orbit
   fix((0, 0)) o
 
   // the machine itself, its crank at `t`
@@ -75,8 +75,8 @@ path := trace(cell.pen over t)
 in std.front {
   g1 := point hint((80, 51))
   g2 := point hint((80, 114))
-  g1 coincident(t == 65) path
-  g2 coincident(t == 110) path
+  g1 in(t == 65) path
+  g2 in(t == 110) path
   rail := line(g1, g2)
 
   claim vertical rail

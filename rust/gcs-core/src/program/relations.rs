@@ -72,7 +72,7 @@ pub(crate) fn settle(
         Fixity::Infix => {
             let (a, b) = (kinds.first().copied().flatten(), kinds.get(1).copied().flatten());
             let (Some(a), Some(b)) = (a, b) else {
-                return Err((w.word.span, format!("`{word}` needs to know what its operands are")));
+                return Err((w.word.span, format!("`{}` needs to know what its operands are", w.spelled())));
             };
             // **a symmetric word reads either way round**: `P coincident p` is `p coincident P`,
             // and `t perpendicular P` and `P perpendicular t` are one statement — the operands are
@@ -145,7 +145,7 @@ pub(crate) fn settle(
                 };
                 return Err((w.word.span, format!(
                     "a line touches a curve in space at a point of it, which nothing here names: \
-                     hold one on the curve and say the tangent there, `m coincident {curve}` and \
+                     hold one on the curve and say the tangent there, `m in {curve}` and \
                      `{curve} tangent(at: m) {line}` — `m` the line's end, where the line leaves \
                      the curve"
                 )));
@@ -160,7 +160,7 @@ pub(crate) fn settle(
                     which a circle cannot be: carry it by two pairs, the similarity".to_string()));
             }
             crate::constraints::infix_op(word, a, b, &sel).ok_or_else(|| {
-                (w.word.span, format!("`{word}` does not relate {} to {}", a.a(), b.a()))
+                (w.word.span, format!("`{}` does not relate {} to {}", w.spelled(), a.a(), b.a()))
             })?
         }
         // only a gauge word is written as a call, and those were settled above
@@ -372,7 +372,83 @@ pub(super) fn constrain(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u3
             c.elsewhere = true;
         }
     }
+    if let Some(within) = id.and_then(|_| within_arc(cx, r)) {
+        constrain(cx, &within, st);
+    }
     id
+}
+
+/// Why nothing is outside a line, a curve or a plane, said of `p not in l`.
+const NO_INSIDE: &str = "a line, a circle, an arc, a curve, an axis and a plane have no inside, so \
+    no point is outside one: a point off it is a distance from it, `p distance(>= 1mm) l`, and off \
+    the disc of a circle one from its centre";
+
+/// What the notation's `in` relates (`member_of`).
+pub(super) enum Member {
+    /// Something drawn with no inside, read still as a region's side.
+    Drawn,
+    /// Two like things, or what nothing is outside of.
+    Refused(String),
+    /// A set, a solid, a face, or a contact already.
+    Other,
+}
+
+/// What `w`, written `p in X` or `p not in X`, puts its first operand in, where that is an entity.
+/// A frame that is no plane is a set neither way, and its own reader says so.
+pub(super) fn member_of(sk: &Sketch, res: &Resolver, w: &crate::syntax::Written) -> Member {
+    let [a, b] = w.ops.as_slice() else { return Member::Other };
+    let (Some(x), Some(y)) = (res.entity(sk, a), res.entity(sk, b)) else {
+        return Member::Other;
+    };
+    let word = w.word.text.as_str();
+    // (the point a set is read at is no point of the source's)
+    let own = |r: &Ref| !r.root.text.contains('#');
+    if matches!(word, "inside" | "coincident") && own(a) && own(b) {
+        if let Some(m) = w.like_things(x.kind, y.kind) {
+            return Member::Refused(m);
+        }
+    }
+    if x.kind.holds_points() && y.kind == EntKind::Point {
+        return Member::Refused(format!("{} is in no point: say the point is in it, `{} in {}`",
+            x.kind.a(), crate::syntax::ref_text(b), crate::syntax::ref_text(a)));
+    }
+    let drawn = y.kind != EntKind::Frame && y.kind.holds_points() || y.kind == EntKind::Frame && sk.frames[y.i()].planar();
+    match word {
+        "inside" if drawn => Member::Drawn,
+        // as a set's body holds it (`Written::lower_side`)
+        "coincident" if drawn && w.side().is_some_and(|(c, _)| c == crate::syntax::Cmp::Le) =>
+            Member::Drawn,
+        "outside" if drawn => Member::Refused(NO_INSIDE.to_string()),
+        _ => Member::Other,
+    }
+}
+
+/// **An arc is the arc, and no more of its circle** (#1922): `p in w` puts `p` on the circle and
+/// bounds its place on it, as `p in(t in (0, 1)) w` does — this is the bound, stated after the
+/// contact.  None where the statement says the place itself, where it states a derivative, or at
+/// a point no row places.
+fn within_arc(cx: &Elab<'_>, r: &Relation) -> Option<Relation> {
+    use crate::syntax::{Arg, Name, OpArg, RelationForm};
+    let w = r.form.written().filter(|w| w.lowered == crate::syntax::Lowered::Set)?;
+    if !matches!(w.word.text.as_str(), "inside" | "coincident") || r.along.is_some()
+        || !(w.args.is_empty() || w.side().is_some()) || !w.rates.is_empty() {
+        return None;
+    }
+    let [p, on] = w.ops.as_slice() else { return None };
+    let p = cx.res.entity(&cx.sk, p).filter(|p| p.kind == EntKind::Point)?;
+    cx.res.entity(&cx.sk, on).filter(|w| w.kind == EntKind::Arc)?;
+    if cx.probes.holds(p.i()) {
+        return None;
+    }
+    let at = w.word.span;
+    let marker = Name { text: crate::syntax::WITHIN.into(), span: at };
+    let mut within = w.clone();
+    within.word.text = "coincident".into();
+    within.args = vec![OpArg::Dim("0".into(), at),
+                       OpArg::Bound { cmp: crate::syntax::Cmp::In, span: at,
+                                      hi: Some(("1".into(), at)), grow: None },
+                       OpArg::Named(marker, Arg::Word("t".into()))];
+    Some(Relation { form: RelationForm::Written(within), ..r.clone() })
 }
 
 /// `constrain`, but for what it came to recorded against the set's use that stated it.
@@ -417,13 +493,38 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
                 let r = Relation { form: crate::syntax::RelationForm::Written(on), ..r.clone() };
                 return settled(cx, &r, st);
             }
-            Shape::PlaneSide => {
-                let m = "a point in a plane is `p coincident P`; behind its normal, `p \
-                         distance(<= 0mm, along: n) P`, and before it `(>= 0mm, …)`";
-                cx.diags.push(Diag::on(Code::E040, st, m.to_string()));
+            _ => {}
+        }
+        // **and against what is drawn** (#1922): `p in l` is on the line, on the circle, on the
+        // arc and no more of its circle, in the plane — said here where only a name's own kind
+        // tells it (a formal's, a path's)
+        match member_of(&cx.sk, &cx.res, w) {
+            Member::Drawn => {
+                let mut on = w.clone();
+                on.word.text = "coincident".to_string();
+                on.args.clear();
+                let r = Relation { form: crate::syntax::RelationForm::Written(on), ..r.clone() };
+                return settled(cx, &r, st);
+            }
+            Member::Refused(m) => {
+                say_once(&mut cx.diags, w.word.span, st.id, m);
                 return None;
             }
-            _ => {}
+            Member::Other => {}
+        }
+    }
+    // **and `p coincident l`, which that is written for** (#1922): told here of a name whose kind
+    // only its own declaration says
+    if let Some(w) = r.form.written().filter(|w| w.lowered == crate::syntax::Lowered::Like) {
+        let kind = |o: &crate::syntax::Ref| cx.res.entity(&cx.sk, o)
+            .filter(|e| e.kind != EntKind::Frame || cx.sk.frames[e.i()].planar()).map(|e| e.kind);
+        let kinds = match w.ops.as_slice() {
+            [a, b] => kind(a).zip(kind(b)),
+            _ => None,
+        };
+        if let Some(m) = kinds.and_then(|(a, b)| w.retired(a, b)) {
+            say_once(&mut cx.diags, w.word.span, st.id, m);
+            return None;
         }
     }
     if face_or_ends(cx, r, st, &shape) {
@@ -1920,7 +2021,7 @@ pub(super) fn tangents_at(sk: &Sketch, map: &SourceMap, diags: &mut Vec<Diag>) {
             site.stmt,
             format!(
                 "the {what} at {m} is taken where a contact holds {m} on {g}, and none does: \
-                 state `{} coincident {}`",
+                 state `{} in {}`",
                 m.trim_matches('`'),
                 g.trim_matches('`')
             ),
@@ -2142,7 +2243,7 @@ fn ordinate_operands(
         (Some(pl), Some(t)) if t.of_plane() => {
             if level && t == Toward::PlaneN {
                 return Err((st.span, "a point level with a plane's origin along its normal is on \
-                    the plane: `p coincident P`".to_string()));
+                    the plane: `p in P`".to_string()));
             }
             let Some(p) = sk.frames[pl].chart.as_ref() else {
                 return Err((at_key, "a frame with no axes of its own is measured along none: \
@@ -2349,7 +2450,7 @@ fn beside_an_arc(cx: &mut Elab<'_>, args: &[Option<Arg>], st: &Stmt) -> bool {
     cx.diags.push(Diag::within(Code::E040, span, st.id, "this is a curve of the sheet between an \
         arc and another edge, its weights read off the arc's angle, and no relation reads such a \
         curve yet: state it of the two edges, or of a point on one of the sheet's rails \
-        (`q coincident skin.r0`)".to_string()));
+        (`q in skin.r0`)".to_string()));
     true
 }
 

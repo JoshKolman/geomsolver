@@ -109,7 +109,7 @@ pub fn to_program(sk: &Sketch) -> Program {
         p.push(StmtKind::Decl(lift_decl(sk, EntRef::frame(f))));
     }
     // and a plane written over a drawn line says so with the axis it gave it: `r parallel l`,
-    // and `p coincident r` for the end it stands on (`Chart::along`).  Where both of a plane's
+    // and `p in r` for the end it stands on (`Chart::along`).  Where both of a plane's
     // axes stand on one point, the plane stands there by its own rows once read back.
     let along: Vec<crate::constraints::Constraint> = (0..sk.frames.len() as u32)
         .flat_map(|f| sk.rows_of(crate::model::Owner::Frame(f)))
@@ -119,10 +119,10 @@ pub fn to_program(sk: &Sketch) -> Program {
     // contact and the set's rows at it, and says nothing of the tangency
     let stated: Vec<&Constraint> = sk.user_constraints().into_iter()
         .filter(|c| c.along.is_none() && !c.kind.of_source()).collect();
-    // a contact whose place is bounded is one statement with its bound, `p coincident(t in (0,
-    // 1)) k`, which says both (#109)
+    // a contact whose place is bounded is one statement with its bound, `p in(t in (0, 1))
+    // k`, which says both (#109)
     let said = |i: usize| stated.get(i + 1).is_some_and(|b| b.kind.places()
-        && stated[i].kind.operator().is_some_and(|(w, _)| w == "coincident")
+        && stated[i].kind.operator().is_some_and(|(w, _)| matches!(w, "coincident" | "in"))
         && !stated[i].kind.places() && stated[i].entities() == b.entities()
         && stated[i].free.is_none());
     let whole = (0..stated.len()).filter(|&i| !said(i)).map(|i| stated[i]);
@@ -641,7 +641,7 @@ pub(crate) fn lift_relation(sk: &Sketch, c: &Constraint) -> Relation {
             args: std::iter::once(within).chain(place).collect(),
             span: Span::default(),
             rates: Vec::new(),
-            lowered: crate::syntax::Lowered::No,
+            lowered: crate::syntax::Lowered::Set,
         });
         return Relation { claim: c.claim, witness, ..Relation::of(form) };
     }

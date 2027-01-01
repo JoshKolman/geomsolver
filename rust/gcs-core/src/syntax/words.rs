@@ -402,13 +402,20 @@ pub(super) fn defined_word_at(toks: &[(Tok, Span)], i: usize) -> Option<(Fixity,
     Some((fixity, word))
 }
 
+/// Whether the keyword `w` may open a chain's link in parentheses: an element's, and not `face` or
+/// `solid`, which are evaluated and no chain threads.  `Through(face(bore)) cut plate` is a set's
+/// call over a face (#1923), not the word `Through` before a link (#1926).
+fn links(w: &str) -> bool {
+    EntKind::parse(w).is_some_and(|k| !matches!(k, EntKind::Face | EntKind::Solid))
+}
+
 /// `(name := line …)` — a chain link named where it stands.  The kind keyword after `:=` is what
 /// tells one from an operator's own parentheses holding a named dimension, `distance(w := 60)`.
 pub(super) fn named_link_at(toks: &[(Tok, Span)], j: usize) -> bool {
     matches!(
         (toks.get(j), toks.get(j + 1), toks.get(j + 2), word_at(toks, j + 3)),
         (Some((Tok::P('('), _)), Some((Tok::Ident(_), _)), Some((Tok::Define, _)), Some(w))
-            if EntKind::parse(w).is_some()
+            if links(w)
     )
 }
 
@@ -418,7 +425,7 @@ pub(super) fn named_link_at(toks: &[(Tok, Span)], j: usize) -> bool {
 pub(super) fn anonymous_link_at(toks: &[(Tok, Span)], j: usize) -> bool {
     matches!(
         (toks.get(j), word_at(toks, j + 1), toks.get(j + 2)),
-        (Some((Tok::P('('), _)), Some(w), Some((Tok::P('('), _))) if EntKind::parse(w).is_some()
+        (Some((Tok::P('('), _)), Some(w), Some((Tok::P('('), _))) if links(w)
     )
 }
 

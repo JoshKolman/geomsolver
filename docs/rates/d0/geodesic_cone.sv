@@ -23,7 +23,7 @@ component Geodesic(o: point, ax: axis, half: Angle, s: Length) {
   tl := line(p, q)
   nl := line(p, w)
   gen angle(half) ax                         // p on the cone
-  w coincident ax
+  w in ax
   nl perpendicular gen                       // nl: the cone's normal at p
   length(10mm) tl
   tl perpendicular nl                        // tl touches the cone

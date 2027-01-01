@@ -71,7 +71,7 @@ component Lobe(c: point, ref: line, phi: Angle, dn: Length) {
 component Valve(seat: point, ax: line, lift: Length, head: Length) {
   // the follower face: on the axis and square to it, `rb + lift` short of the cam's centre
   fc := point hint((ax.p2.x - (rb + lift) * (ax.p2.x - ax.p1.x) / stem, ax.p2.y - (rb + lift) * (ax.p2.y - ax.p1.y) / stem))
-  fc coincident ax
+  fc in ax
   ax.p2 distance(rb + lift) fc
   f1 := point hint((ax.p2.x - rbucket, ax.p2.y - rb))
   f2 := point hint((ax.p2.x + rbucket, ax.p2.y - rb))
@@ -91,7 +91,7 @@ component Valve(seat: point, ax: line, lift: Length, head: Length) {
   f2 distance(dbucket) b2
   // the stem, `stem` down the axis to the head, which the lobe lifts off its seat or does not
   hc := point hint(at: seat)
-  hc coincident ax
+  hc in ax
   hc distance(stem) fc
   st := line(hc, fc)
   h1 := point hint((seat.x - head / 2, seat.y))
@@ -141,7 +141,7 @@ component Poppet(v: group) {
   m3 distance(neck, side: left) v.hd
   m4 distance(rstem, side: left) v.ax
   m4 distance(stem - crown, side: left) v.hd
-  m5 coincident v.ax
+  m5 in v.ax
   m5 distance(stem - crown, side: left) v.hd
   valve := solid(std.solids.Revolution(face(v.hc, v.h1, m1, m2, m3, m4, m5, -> close), about: v.ax))
   // the bucket, down the axis from its face `v.flat`
@@ -156,7 +156,7 @@ component Poppet(v: group) {
   c1 distance(dbucket, side: right) v.flat
   c2 distance(rbucket - skirt, side: left) v.ax
   c2 distance(crown, side: right) v.flat
-  c3 coincident v.ax
+  c3 in v.ax
   c3 distance(crown, side: right) v.flat
   bucket := solid(std.solids.Revolution(face(v.fc, v.f1, v.b1, c1, c2, c3, -> close), about: v.ax))
 }
@@ -189,7 +189,7 @@ component Bore(ax: line, head: Length) {
   t6 := point hint(at: ax.p2, toward: ax.p1, by: sqrt(rthroat ^ 2 + (reach + 1mm) ^ 2) / reach,
                    turn: -atan2(rthroat, reach + 1mm))
   t7 := point hint(at: ax.p2, toward: ax.p1, by: (reach + 1mm) / reach)
-  t0 coincident ax
+  t0 in ax
   t0 distance(bucket_top, side: left) cx
   t1 distance(rbore, side: left) ax
   t1 distance(bucket_top, side: left) cx
@@ -203,7 +203,7 @@ component Bore(ax: line, head: Length) {
   t5 distance(reach - throat, side: left) cx
   t6 distance(rthroat, side: left) ax
   t6 distance(reach + 1mm, side: left) cx
-  t7 coincident ax
+  t7 in ax
   t7 distance(reach + 1mm, side: left) cx
   cutter := solid(std.solids.Revolution(face(t0, t1, t2, t3, t4, t5, t6, t7, -> close), about: ax))
 }

@@ -43,10 +43,10 @@ component Flank(base: circle, root: circle, tip: circle,
   lo := point hint((0, 0))
   hi := point hint((0, 0))
 
-  lo coincident e hint(t: u0)
-  hi coincident e hint(t: u1)
-  lo coincident root
-  hi coincident tip
+  lo in e hint(t: u0)
+  hi in e hint(t: u1)
+  lo in root
+  hi in tip
 }
 
 component Tooth(base: circle, root: circle, tip: circle,

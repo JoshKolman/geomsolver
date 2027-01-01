@@ -1,6 +1,6 @@
 //! **"For all" is one word** (#1924): `every t: …` all along something that runs, `every q in path:
 //! …` of every point of a set or a curve, and `claim` before either judges it and moves nothing.
-//! `over t { … }`, as the first was written through 0.406, is refused naming it.  What each says is
+//! `over t { … }`, as the first was written through 0.407, is refused naming it.  What each says is
 //! held elsewhere (`limits`, `claimed_bounds`, `claim`, `ranged_bounds`, `claims_along`); here, that
 //! it is said the one way.
 
@@ -13,12 +13,12 @@ use crate::common::{parse, read, refused};
 
 /// A crank of 10 turned by `t` about `a`, its rod of 25 to a slider on a rail to `e`, 60 off: the
 /// crank's pin `b` is from 50 to 70 of `e`, and the rod's every point from 25 to 50 of it at `t =
-/// 0`, where it lies along the rail.
-const CRANK: &str = "unit mm\nuse std\nparam t: Angle over (0deg, 360deg)\nin std.front {\n  \
+/// 0`, where it lies along the rail.  `bar` is the rod between its ends.
+const CRANK: &str = "unit mm\nuse std\nuse std.sets\nparam t: Angle over (0deg, 360deg)\nin std.front {\n  \
                      a := point\n  e := point\n  b := point hint((10, 0))\n  s := point hint((35, \
                      0))\n  fix((0, 0)) a\n  fix((60, 0)) e\n  rail := line(a, e)\n  crank := \
                      line(a, b)\n  rod := line(b, s)\n  length(10) crank\n  length(25) rod\n  s \
-                     coincident rail\n  rail angle(t) crank\n}\n";
+                     in rail\n  rail angle(t) crank\n}\nbar := std.sets.Segment(rod.p1, rod.p2)\n";
 
 fn run(statement: &str) -> (Elaborated, gcs_core::diagnose::Diagnosis) {
     let mut e = read(&format!("{CRANK}{statement}\n"));
@@ -107,14 +107,14 @@ fn a_block_of_a_curves_points_is_a_quantifier_of_each_statement() {
         out
     };
     for claim in ["", "claim "] {
-        let apart = rod(&format!("{claim}every q in rod: q distance(<= 60mm) e\n\
-                                  {claim}every q in rod: q distance(>= 20mm) e"));
+        let apart = rod(&format!("{claim}every q in bar: q distance(<= 60mm) e\n\
+                                  {claim}every q in bar: q distance(>= 20mm) e"));
         for block in ["{ q distance(<= 60mm) e; q distance(>= 20mm) e }",
                       "{\n  q distance(<= 60mm) e\n\n  q distance(>= 20mm) e // within\n}"] {
-            assert_eq!(rod(&format!("{claim}every q in rod: {block}")), apart, "{claim}{block}");
+            assert_eq!(rod(&format!("{claim}every q in bar: {block}")), apart, "{claim}{block}");
         }
     }
-    let (_, d) = run("claim every q in rod: { q distance(<= 60mm) e; q distance(<= 30mm) e }");
+    let (_, d) = run("claim every q in bar: { q distance(<= 60mm) e; q distance(<= 30mm) e }");
     let came: Vec<_> = d.claims_along.iter().map(|j| j.outcome.clone()).collect();
     assert_eq!(came, [Outcome::Holds, Outcome::Broken], "each is judged by itself");
 }
@@ -123,12 +123,12 @@ fn a_block_of_a_curves_points_is_a_quantifier_of_each_statement() {
 #[test]
 fn a_refusal_says_what_is_wanted() {
     for (s, wants, at) in [
-        ("every q in rod: distance(q, e) <= 80mm", "`every q in path: q distance(<= 2mm) l`", "distance"),
-        ("claim every q in rod: distance(q, e) <= 80mm", "`every q in path: q distance(<= 2mm) l`",
+        ("every q in bar: distance(q, e) <= 80mm", "`every q in path: q distance(<= 2mm) l`", "distance"),
+        ("claim every q in bar: distance(q, e) <= 80mm", "`every q in path: q distance(<= 2mm) l`",
          "distance"),
-        ("some q in rod: { q distance(<= 80mm) e }", "take one statement", "{"),
+        ("some q in bar: { q distance(<= 80mm) e }", "take one statement", "{"),
         ("claim every f in S.faces: { area(f) >= 1mm^2 }", "join two with `and`", "{"),
-        ("every q in rod: every r in rail: q distance(<= 80mm) e", "one quantifier at a time", "every"),
+        ("every q in bar: every r in bar: q distance(<= 80mm) e", "one quantifier at a time", "every"),
         ("s := { p | every t: p in rod }", "a set of points asks none of them", "every"),
         ("every t { b distance(<= 80mm) e }", "`every t: …`", "t"),
     ] {
@@ -145,7 +145,7 @@ fn a_refusal_says_what_is_wanted() {
 /// `in` a curve is new, and so may not be the parameter's.
 #[test]
 fn whose_name_it_is_is_read_off_the_head() {
-    let said = told_off("every t in rod: t distance(<= 80mm) e");
+    let said = told_off("every t in bar: t distance(<= 80mm) e");
     assert!(said[0].0.contains("takes a name of its own"), "{said:?}");
 }
 
@@ -169,7 +169,7 @@ fn a_statement_over_what_runs_is_written_back() {
 fn every_is_one_sign_and_its_name_the_parameters() {
     let src = "param t: Angle over (0deg, 90deg)\nevery t: a distance(>= 3mm) b\n\
                claim every leg.reach in (1mm, 2mm): { a distance(>= 3mm) b }\n\
-               every q in rod: q distance(<= 2mm) e\n";
+               every q in bar: q distance(<= 2mm) e\n";
     let signs: Vec<_> = gcs_core::syntax::ligatures(src).into_iter()
         .filter(|(_, s)| &src[s.lo as usize..s.hi as usize] == "every").map(|(l, _)| l.glyph()).collect();
     assert_eq!(signs, ["∀"; 3]);
@@ -237,9 +237,9 @@ fn a_claim_runs_the_roll_as_its_solids_are_placed() {
 #[test]
 fn a_deletion_or_a_new_number_leaves_the_rest_as_it_read() {
     for (s, left) in [
-        ("every q in rod: {\n  q distance(<= 80mm) e\n  q distance(>= 20mm) e\n}\n",
-         "every q in rod: {\n    q distance(>= 20mm) e\n}\n"),
-        ("every q in rod: { q distance(<= 80mm) e }", "every q in rod: { }"),
+        ("every q in bar: {\n  q distance(<= 80mm) e\n  q distance(>= 20mm) e\n}\n",
+         "every q in bar: {\n    q distance(>= 20mm) e\n}\n"),
+        ("every q in bar: { q distance(<= 80mm) e }", "every q in bar: { }"),
     ] {
         let src = format!("{CRANK}{s}\n");
         let e = read(&src);

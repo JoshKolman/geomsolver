@@ -86,7 +86,7 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
   in pin.end.plane {
     // the small end rides the bore axis one rod length from the pin
     sm := point hint((pin.end.x, pin.end.y + L))
-    sm coincident bore
+    sm in bore
     pin.end distance(L) sm
     cl := line(pin.end, sm)
     bigbore := circle(center: pin.end)
@@ -118,10 +118,10 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     sbr := point hint(at: pin.end, toward: cbr, by: eB / (eB + rf))
     ssl := point hint((sm.x - 10.9mm, sm.y - 11.7mm))
     ssr := point hint((sm.x + 10.9mm, sm.y - 11.7mm))
-    sbl coincident rayBL
-    sbr coincident rayBR
-    ssl coincident raySL
-    ssr coincident raySR
+    sbl in rayBL
+    sbr in rayBR
+    ssl in raySL
+    ssr in raySR
     ebl := point hint((pin.end.x - hB, cbl.y))
     ebr := point hint((pin.end.x + hB, cbr.y))
     esl := point hint((sm.x - hS, sm.y - 16mm))
@@ -151,7 +151,7 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     parting := line(pl0, pl1)
     pin.end midpoint parting
     parting perpendicular cl
-    pl0 coincident eyeB
+    pl0 in eyeB
     bl0 := point hint((pin.end.x - bolt, pin.end.y - capd))
     bl1 := point hint((pin.end.x - bolt, pin.end.y + rodd))
     br0 := point hint((pin.end.x + bolt, pin.end.y - capd))
@@ -172,8 +172,8 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     construction cap1 := point hint((pin.end.x + eB + 6mm, pin.end.y))
     construction cap2 := point hint((pin.end.x + eB + 6mm, pin.end.y - eB - 12mm))
     construction cap3 := point hint((pin.end.x - eB - 6mm, pin.end.y - eB - 12mm))
-    cap0 coincident(t == -6mm / (2 * eB)) parting
-    cap1 coincident(t == 1 + 6mm / (2 * eB)) parting
+    cap0 in(t == -6mm / (2 * eB)) parting
+    cap1 in(t == 1 + 6mm / (2 * eB)) parting
     cap2 distance(eB + 12mm, side: right) parting
     cap3 distance(eB + 12mm, side: right) parting
     cap1 level(parting) cap2
@@ -211,10 +211,10 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     or1 := point hint((sm.x + oil, sm.y - rS))
     oil_l := line(ol0, ol1)
     oil_r := line(or0, or1)
-    ol0 coincident bigbore
-    or0 coincident bigbore
-    ol1 coincident smallbore
-    or1 coincident smallbore
+    ol0 in bigbore
+    or0 in bigbore
+    ol1 in smallbore
+    or1 in smallbore
     ol0 distance(oil, side: left) cl
     ol1 distance(oil, side: left) cl
     or0 distance(oil, side: right) cl
@@ -226,8 +226,8 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     construction oe1 := point hint((sm.x - oil, sm.y - rS + 1mm))
     pin.end distance(rB - 1mm, along: cl) oc0
     sm distance(1mm - rS, along: cl) oc1
-    oc0 coincident cl
-    oc1 coincident cl
+    oc0 in cl
+    oc1 in cl
     oc0 level(cl) oe0
     oc1 level(cl) oe1
     oe0 distance(oil, side: left) cl

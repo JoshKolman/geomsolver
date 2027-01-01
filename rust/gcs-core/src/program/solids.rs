@@ -286,6 +286,9 @@ fn body_rule(
                     &format!("this makes of it, `part := solid({given})`, {then}"))));
             }
             Ok((a, b)) => stated.push((*st, r.word, r.span, a, b)),
+            // (a name nothing bears, said where the walk read it, is not said again)
+            Err((Code::E101, span, _))
+                if diags.iter().any(|d| d.code == Code::E101 && d.span == span) => {}
             Err((code, span, m)) => diags.push(Diag::within(code, span, st.id, m)),
         }
     }

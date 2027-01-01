@@ -1725,6 +1725,42 @@ fn asked_by(n: &str, asked: &dyn Fn(&str) -> bool) -> bool {
     asked(n) || (n.contains('#') && asked(&crate::program::public_path(n)))
 }
 
+/// **How far past the ends of a line a point in it stands** ([0.411]): a line is the infinite line
+/// (`p in l`), and keeps the two points it is drawn between, so a point past them is said so where
+/// its place is asked for.  One line for each line `asked` is stated in and is off the piece of.
+pub fn past_ends(sk: &Sketch, map: &crate::program::SourceMap, asked: &str) -> Vec<String> {
+    use crate::{expr, space};
+    let called = |e: EntRef| map.names.get(&e).into_iter().flatten()
+        .any(|n| n == asked || crate::program::public_path(n) == asked);
+    let mut out = BTreeSet::new();
+    for c in &sk.constraints {
+        if c.claim || !matches!(c.kind, CKind::PointOnLine | CKind::PointOnLine3
+            | CKind::PointAlongLine | CKind::PointAlongLine3) {
+            continue;
+        }
+        let ents = c.entities();
+        let of = |k: EntKind| ents.iter().copied().find(|e| e.kind == k);
+        let (Some(p), Some(l)) = (of(EntKind::Point), of(EntKind::Line)) else { continue };
+        let Some(line) = map.name_of(l).filter(|_| called(p)) else { continue };
+        let [a, b] = sk.line_ends(l.i());
+        let at = |i: usize| sk.world_point(i);
+        let run = space::distance(at(a), at(b));
+        let t = space::dot(space::sub(at(p.i()), at(a)), space::sub(at(b), at(a))) / (run * run);
+        let (end, past) = if t < 0.0 { (a, -t * run) } else { (b, (t - 1.0) * run) };
+        // (an end, to the figures a length is read to, is in the piece; a line of no length has none)
+        if !(past > 1e-6 * run) {
+            continue;
+        }
+        let line = crate::program::public_path(line);
+        let end = map.name_of(EntRef::new(EntKind::Point, end))
+            .map_or_else(|| if t < 0.0 { "p1".into() } else { "p2".into() },
+                         |n| crate::program::public_path(n));
+        out.insert(format!("{asked} is {} past {end}, an end of `{line}`: it is in the line, and not \
+                            in the piece drawn", expr::reading(SpecKind::Length, past)));
+    }
+    out.into_iter().collect()
+}
+
 /// **What `asked` names, where the document names nothing there**: nothing, or — an index short of
 /// a nested copy's ([0.322]) — the copies it could have meant.
 pub fn nothing_named(map: &crate::program::SourceMap, asked: &str) -> String {

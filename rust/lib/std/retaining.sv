@@ -145,8 +145,8 @@ component RetainingRing(r_in: Length, r_out: Length, t: Length, gap: Angle, r_ey
     b_out := point
     construction end_a := line(o, a_out)
     construction end_b := line(o, b_out)
-    a_in coincident end_a
-    b_in coincident end_b
+    a_in in end_a
+    b_in in end_b
     back angle(-gap / 2) end_a
     back angle(gap / 2) end_b
     outer := arc(center: o, start: b_out, end: a_out)

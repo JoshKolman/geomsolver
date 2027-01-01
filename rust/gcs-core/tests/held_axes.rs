@@ -83,7 +83,7 @@ b seats(turn: 0deg, up: std.x, east: std.z) std.origin
 #[test]
 fn a_seated_pin_keeps_its_cross_hole() {
     for hole in ["hole := fix(dir == (0, 1, 0), origin == (0mm, 0mm, 5mm)) axis",
-                 "hole := fix(dir == (0, 1, 0)) axis\n  p coincident hole"] {
+                 "hole := fix(dir == (0, 1, 0)) axis\n  p in hole"] {
         let e = pin(hole);
         let volume = |n: &str| props::volume(&built(&e, n).0.solid);
         let (a, b) = (volume("a.body"), volume("b.body"));
@@ -110,7 +110,7 @@ fn an_axis_held_whole_moves_with_its_part() {
 fn a_direction_held_alone_is_the_frames() {
     let e = placed("  p := fix((3mm, 4mm, 5mm)) point
   t := fix(dir == (0, -3, 4)) axis
-  p coincident t");
+  p in t");
     moves(&e, "t");
 }
 

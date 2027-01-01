@@ -38,7 +38,7 @@ component Geodesic(o: point, top: point, half: Angle, s: Length) {
   nl := line(p, w)
   bl := line(p, m)
   gen angle(half) ax                         // p on the cone
-  w coincident ax
+  w in ax
   nl perpendicular gen                       // nl: the cone's normal at p
   length(10mm) tl
   tl perpendicular nl                        // tl touches the cone
@@ -70,7 +70,7 @@ zl := line(o, top)
 path := trace(Started(o, top, ya, half: half, r0: r0, s: 0mm).g.p over s in (-60mm, 60mm))
 
 h := point hint((7, 24, 43))
-h coincident path
+h in path
 o distance(r0 * 1.25 * cos(half), along: zl) h   // held where ρ = 50: at s = 30
 h2 := point hint((0, 30, 50))
 th := line(h, h2)

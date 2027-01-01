@@ -21,7 +21,7 @@ const CROSS: &str = "unit mm\nuse std\nin std.front {\n  a := point\n  b := poin
                      fix((0, 0)) a\n  fix((4, 0)) b\n  ca := circle(center: a)\n  \
                      cb := circle(center: b)\n  radius(3mm) ca\n  radius(2mm) cb\n  \
                      s := point hint((2.4, 1.2))\n  e := point hint((2.8, 1.6))\n  \
-                     run := line(s, e)\n  s coincident ca\n  e coincident cb\n  \
+                     run := line(s, e)\n  s in ca\n  e in cb\n  \
                      run tangent(at: p1) ca\n  run tangent(at: p2) cb\n}\n";
 
 /// Where the run's ends are drawn.
@@ -60,7 +60,7 @@ fn a_run_held_where_its_circles_cross_is_not_solved() {
                 fix((0, 0)) a\n  fix((6, 0)) b\n  ca := circle(center: a)\n  \
                 cb := circle(center: b)\n  radius(5mm) ca\n  radius(5mm) cb\n  \
                 s := point\n  e := point\n  fix((3, 4)) s\n  fix((3, 4)) e\n  \
-                run := line(s, e)\n  s coincident ca\n  e coincident cb\n  \
+                run := line(s, e)\n  s in ca\n  e in cb\n  \
                 run tangent(at: p1) ca\n  run tangent(at: p2) cb\n}\n";
     let mut e = read(held);
     let r = solve(&mut e.sketch, SolveOpts::default());

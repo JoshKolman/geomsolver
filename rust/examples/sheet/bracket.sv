@@ -28,10 +28,10 @@ component Bracket(across: Length, high: Length, deep: Length, bent: Int = 1) {
     b := point hint((28, 20))
     c := point hint((-28, 20))
     d := point hint((-28, -20))
-    a coincident front
-    b coincident back
-    c coincident back
-    d coincident front
+    a in front
+    b in back
+    c in back
+    d in front
     right_fold := vertical line(a, b)
     left_fold := vertical line(c, d)
   }

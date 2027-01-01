@@ -132,8 +132,8 @@ component Span(k1: circle, k2: circle, side: Scalar) {
 a := point hint(at: k1, bearing: atan2(k2.center.y - k1.center.y, k2.center.x - k1.center.x) + side * 90deg)
 b := point hint(at: k2, bearing: atan2(k2.center.y - k1.center.y, k2.center.x - k1.center.x) + side * 90deg)
 s := line(a, b)
-a coincident k1
-b coincident k2
+a in k1
+b in k2
 s tangent k1
 s tangent k2
 }
@@ -587,16 +587,16 @@ fn every_line_station_solves_over_the_one_library() {
 fn a_point_stated_on_a_path_starts_there() {
     let src = "use std\nin std.front {\n\
                a := point\nfix((10, 0)) a\nb := point\nfix((0, 10)) b\nc := point\nfix((0, 0)) c\n\
-               far := point\nlast := line(c, far)\ntwice := point\ntwice coincident(t == 0.5) last\n\
-               l := line(a, b)\non := point\non coincident(t == 0.25) l\n\
-               far coincident(t == 0.5) l\n\
-               k := arc(center: c, start: a, end: b)\nround := point\nround coincident(t == 0.25) k\n\
+               far := point\nlast := line(c, far)\ntwice := point\ntwice in(t == 0.5) last\n\
+               l := line(a, b)\non := point\non in(t == 0.25) l\n\
+               far in(t == 0.5) l\n\
+               k := arc(center: c, start: a, end: b)\nround := point\nround in(t == 0.25) k\n\
                w := arc(center: c, start: b, end: a, sense: cw)\nback := point\n\
-               back coincident(t == 0.25) w\n\
+               back in(t == 0.25) w\n\
                d := point\nfix((20, 0)) d\ns := spline(c, a, b, d)\nmid := point\n\
-               mid coincident(t == 0.5) s\nany := point\nany coincident l\n\
-               part := point\npart coincident(t in (0.25, 0.75)) l\n\
-               bend := point\nbend coincident(t in (0.25, 0.75)) k\n}\n";
+               mid in(t == 0.5) s\nany := point\nany in l\n\
+               part := point\npart in(t in (0.25, 0.75)) l\n\
+               bend := point\nbend in(t in (0.25, 0.75)) k\n}\n";
     let e = read(src);
     let near = |name: &str, x: f64, y: f64| {
         let p = xy(&e, name);
@@ -681,7 +681,7 @@ fn a_stated_radius_starts_there() {
         let (one, two) = if radius_first { (radius, "") } else { ("", radius) };
         let e = read(&format!("unit mm\nuse std\nin std.front {{\na := fix((0, 0)) point\n\
             b := point hint((40, 0))\n{one}{circle}p := point hint((20, 5))\nl := line(a, p)\n\
-            {two}l tangent k\np coincident k\na distance(60) b\n}}\n"));
+            {two}l tangent k\np in k\na distance(60) b\n}}\n"));
         assert_eq!(e.sketch.radius_value(e.map.ent_named("k").unwrap()), 25.0);
         let mut sk = e.sketch.clone();
         assert!(gcs_core::solve::solve(&mut sk, Default::default()).success);

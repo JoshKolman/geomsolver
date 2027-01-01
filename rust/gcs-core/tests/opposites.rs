@@ -21,7 +21,7 @@ const HEAD: &str = "unit mm\nuse std\nuse std.solids\nuse std.sets\nuse std.plac
 fn both(src: &str, of: &str) -> [Elaborated; 2] {
     let signed = solved(&format!("{HEAD}{}", src.replace('~', &format!("-{of}"))));
     let on = if of == "std.x" { "std.origin" } else { "foot" };
-    let long = format!("{HEAD}{}op := axis\nop parallel(sense: opposite) {of}\n{on} coincident op\n",
+    let long = format!("{HEAD}{}op := axis\nop parallel(sense: opposite) {of}\n{on} in op\n",
                        src.replace('~', "op"));
     [signed, solved(&long)]
 }
@@ -86,7 +86,7 @@ fn it_is_read_where_the_issue_asks_for_it() {
                 b distance(3mm, along: ~) a\nb distance(4mm, along: std.y) a\n\
                 b distance(5mm, along: std.z) a\n", "std.x", &["a"]);
     let e = solved(&format!("{HEAD}b := fix((0mm, 2mm, 0mm)) point\naft := -std.x\n\
-                             a := point hint((1, 1, 1))\na coincident aft\n\
+                             a := point hint((1, 1, 1))\na in aft\n\
                              std.origin distance(3mm, along: aft) a\n"));
     assert!(norm(sub(points(&e, &["a"])[0], [-3.0, 0.0, 0.0])) < 1e-9);
 
@@ -107,7 +107,7 @@ fn it_adds_no_unknown_and_no_equation() {
     let (plain, _) = with("std.x", "");
     let (signed, e) = with("-std.x", "");
     let (long, _) = with("op", "op := axis\nop parallel(sense: opposite) std.x\n\
-                                std.origin coincident op\n");
+                                std.origin in op\n");
     assert_eq!(signed, plain);
     assert_eq!((long.0 - signed.0, long.1 - signed.1), (9, 9), "{long:?}");
     let opposites: Vec<_> = e.sketch.mirrors.iter().filter(|m| m.opposite).collect();
@@ -120,15 +120,15 @@ fn it_adds_no_unknown_and_no_equation() {
 #[test]
 fn of_a_line_a_drawn_axis_a_frames_and_a_normal() {
     let drawn = "foot := fix((1mm, 2mm, 3mm)) point\ntip := fix((4mm, 6mm, 3mm)) point\n\
-        l := line(foot, tip)\nax := axis\nax parallel(sense: same) l\nfoot coincident ax\n\
+        l := line(foot, tip)\nax := axis\nax parallel(sense: same) l\nfoot in ax\n\
         f := frame\nfix(origin == (1mm, 2mm, 3mm)) f\nfix(dir == (0, 0, 1)) f.u\n\
         fix(dir == (1, 0, 0)) f.v\n";
     for of in ["l", "ax", "f.u", "f.v", "f.normal"] {
-        one_figure(&format!("{drawn}q := point hint((3, 3, 3))\nq coincident ~\n\
+        one_figure(&format!("{drawn}q := point hint((3, 3, 3))\nq in ~\n\
                              foot distance(2mm, along: ~) q\n"), of, &["q"]);
         let e = solved(&format!("{HEAD}{drawn}t := axis\nt parallel(sense: same) -{of}\n\
-                                 foot coincident t\ns := axis\ns parallel(sense: same) {of}\n\
-                                 foot coincident s\n"));
+                                 foot in t\ns := axis\ns parallel(sense: same) {of}\n\
+                                 foot in s\n"));
         let way = |n: &str| dir(&e.sketch, at_path(&e, n));
         assert!((dot(way("t"), way("s")) + 1.0).abs() < 1e-9, "-{of} runs {:?}", way("t"));
     }
@@ -150,7 +150,7 @@ fn of_a_line_a_drawn_axis_a_frames_and_a_normal() {
 fn two_signs_are_none() {
     let at = |way: &str| {
         let e = solved(&format!("{HEAD}aft := -std.x\na := point hint((1, 1, 1))\n\
-                                 a coincident {way}\nstd.origin distance(3mm, along: {way}) a\n"));
+                                 a in {way}\nstd.origin distance(3mm, along: {way}) a\n"));
         points(&e, &["a"])[0][0]
     };
     for (way, x) in [("std.x", 3.0), ("- std.x", -3.0), ("-(std.x)", -3.0), ("-(-std.x)", 3.0),
@@ -166,12 +166,12 @@ fn two_signs_are_none() {
 #[test]
 fn through_formals_instances_and_modules() {
     let off = "component Off(o: point, way: axis, seg: line, d: Length) {\n\
-        e := point hint((1, 2, 3))\no distance(d, along: way) e\ne coincident way\n\
-        back := -way\nh := point hint((1, 2, 3))\no distance(d, along: back) h\nh coincident -way\n\
-        i := point hint((1, 2, 3))\no distance(d, along: -seg) i\ni coincident seg\n}\n";
+        e := point hint((1, 2, 3))\no distance(d, along: way) e\ne in way\n\
+        back := -way\nh := point hint((1, 2, 3))\no distance(d, along: back) h\nh in -way\n\
+        i := point hint((1, 2, 3))\no distance(d, along: -seg) i\ni in seg\n}\n";
     let calls = "tip := fix((0mm, 5mm, 0mm)) point\nl := line(std.origin, tip)\n\
         a := Off(std.origin, -std.x, seg: -l, d: 3mm)\nb := Off(std.origin, a.back, -a.way, d: 4mm)\n\
-        s := point hint((1, 2, 3))\nstd.origin distance(2mm, along: -a.back) s\ns coincident -a.back\n";
+        s := point hint((1, 2, 3))\nstd.origin distance(2mm, along: -a.back) s\ns in -a.back\n";
     let want = |e: &Elaborated, on: &str| {
         let at = points(e, &["a.e", "a.h", "a.i", "b.e", "b.h", "b.i", "s"]);
         let is = [[-3.0, 0.0, 0.0], [3.0, 0.0, 0.0], [0.0, 3.0, 0.0], [4.0, 0.0, 0.0],
@@ -194,10 +194,10 @@ fn through_formals_instances_and_modules() {
 #[test]
 fn in_sets_conditions_lists_groups_and_rings() {
     let e = solved(&format!("{HEAD}repeat h in [-std.x, std.y, -std.z] as i {{\n\
-        e := point hint((1, 2, 3))\nstd.origin distance(3mm + i * 1mm, along: h) e\ne coincident h\n\
-        f := point hint((1, 2, 3))\nstd.origin distance(3mm, along: -h) f\nf coincident h\n}}\n\
+        e := point hint((1, 2, 3))\nstd.origin distance(3mm + i * 1mm, along: h) e\ne in h\n\
+        f := point hint((1, 2, 3))\nstd.origin distance(3mm, along: -h) f\nf in h\n}}\n\
         g := {{ax: -std.y, n: -3}}\ns := point hint((1, 2, 3))\n\
-        std.origin distance(-g.n * 1mm, along: g.ax) s\ns coincident g.ax\n"));
+        std.origin distance(-g.n * 1mm, along: g.ax) s\ns in g.ax\n"));
     for (n, q) in [("e[0]", [-3.0, 0.0, 0.0]), ("e[1]", [0.0, 4.0, 0.0]), ("e[2]", [0.0, 0.0, -5.0]),
                    ("f[0]", [3.0, 0.0, 0.0]), ("f[2]", [0.0, 0.0, 3.0]), ("s", [0.0, -3.0, 0.0])] {
         let p = points(&e, &[n])[0];
@@ -239,11 +239,11 @@ fn in_sets_conditions_lists_groups_and_rings() {
 fn under_a_mirrored_placement() {
     let part = "component Arm() {\nax := fix(dir == (0.6, 0.8, 0), origin == (1mm, 0mm, 2mm)) axis\n\
         back := -ax\nroot := fix((1mm, 0mm, 2mm)) point\nq := point hint((1, 1, 1))\n\
-        q coincident back\nroot distance(5mm, along: back) q\nl := line(root, q)\n}\n";
+        q in back\nroot distance(5mm, along: back) q\nl := line(root, q)\n}\n";
     let e = solved(&format!("{HEAD}{part}a := Arm()\nb := Arm() mirrored(front)\n\
-        r := point hint((1, 1, 1))\nr coincident -b.ax\nb.root distance(5mm, along: -b.ax) r\n\
-        s := point hint((1, 1, 1))\ns coincident b.back\nb.root distance(5mm, along: b.back) s\n\
-        t := axis\nt parallel(sense: same) -b.l\nb.root coincident t\n"));
+        r := point hint((1, 1, 1))\nr in -b.ax\nb.root distance(5mm, along: -b.ax) r\n\
+        s := point hint((1, 1, 1))\ns in b.back\nb.root distance(5mm, along: b.back) s\n\
+        t := axis\nt parallel(sense: same) -b.l\nb.root in t\n"));
     let at = points(&e, &["a.q", "r", "s"]);
     assert!(norm(sub(at[0], [-2.0, -4.0, 2.0])) < 1e-7, "{at:?}");
     for p in &at[1..] {
@@ -307,11 +307,11 @@ fn a_revolution_about_it_turns_the_other_way() {
 #[test]
 fn a_name_that_is_a_number_here_and_an_axis_there() {
     let e = solved(&format!("{HEAD}component Along(w: axis, d: Length) {{\n\
-        p := point hint((1, 1, 1))\np coincident -w\nstd.origin distance(d, along: -w) p\n}}\n\
+        p := point hint((1, 1, 1))\np in -w\nstd.origin distance(d, along: -w) p\n}}\n\
         component By(w: Length) {{\nn := -w\nm := {{x: -w}}\np := point hint((1, 1, 1))\n\
-        p coincident std.x\nstd.origin distance(-n - 2 * m.x + -w, along: std.x) p\n}}\n\
+        p in std.x\nstd.origin distance(-n - 2 * m.x + -w, along: std.x) p\n}}\n\
         w := 7mm\nneg := -w\na := Along(-std.x, d: w)\nb := By(w: -neg)\nc := Along(w: std.x, d: -w)\n\
-        repeat i in [-w, 2mm] {{\nq := point hint((1, 1, 1))\nq coincident std.x\n\
+        repeat i in [-w, 2mm] {{\nq := point hint((1, 1, 1))\nq in std.x\n\
         std.origin distance(i, along: std.x) q\n}}\n"));
     for (n, x) in [("a.p", 7.0), ("b.p", 14.0), ("c.p", 7.0), ("q[0]", -7.0), ("q[1]", 2.0)] {
         let p = points(&e, &[n])[0];
@@ -329,7 +329,7 @@ fn a_curves_body_reads_it() {
             p := point hint((t, 1))\no distance(t, along: {along}) p\np distance(2) l\n}}\n\
             in std.front {{\no := fix((0, 0)) point\nx := fix((10, 0)) point\nl := line(o, x)\n\
             q := point hint(({seed}, 2))\n}}\nf := trace(Run(o, l).p over t in (0, 9))\n\
-            q coincident f\no distance(3) q\n"));
+            q in f\no distance(3) q\n"));
         let sk = crate::common::solved(&e);
         sk.point_xy(at_path(&e, "q").i())
     };
@@ -350,7 +350,7 @@ fn before_what_has_no_direction_it_is_refused() {
     for of in ["p", "c", "std.top", "std.origin", "c.center"] {
         let said = format!("`-{of}` turns `{of}` round, which is neither an axis nor a line");
         for doc in [format!("g := {{ax: -{of}}}\n"),
-                    format!("repeat h in [-{of}, std.x] {{\nq := point\nq coincident h\n}}\n"),
+                    format!("repeat h in [-{of}, std.x] {{\nq := point\nq in h\n}}\n"),
                     format!("std.origin distance(3mm, along: -{of}) p\n"),
                     format!("t := axis\nt parallel(sense: same) -{of}\n"),
                     format!("back := -{of}\n"),
@@ -370,7 +370,7 @@ fn before_what_has_no_direction_it_is_refused() {
 /// A drawing lifted back to source says it with its sign, and through its JSON keeps it.
 #[test]
 fn it_is_lifted_and_kept() {
-    let e = solved(&format!("{HEAD}a := point hint((1, 1, 1))\na coincident -std.x\n\
+    let e = solved(&format!("{HEAD}a := point hint((1, 1, 1))\na in -std.x\n\
                              std.origin distance(3mm, along: -std.x) a\n"));
     let back = gcs_core::io::from_json(&gcs_core::io::to_json(&e.sketch)).unwrap();
     assert_eq!(back.mirrors, e.sketch.mirrors);

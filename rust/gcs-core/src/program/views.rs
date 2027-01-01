@@ -587,14 +587,14 @@ impl Placed {
     /// (`images`) of a point that is.  A point held in a frame moves with the frame, so held it
     /// says nothing until the frame stands (#1910).
     fn runs(&self, sk: &Sketch, l: usize, images: &BTreeMap<usize, usize>) -> bool {
-        let ends = [sk.lines[l].p1 as usize, sk.lines[l].p2 as usize];
+        let ends = [sk.lines[l].p1 as usize, sk.lines[l].p2 as usize]
+            .map(|p| images.get(&p).copied().unwrap_or(p));
         let [a, b] = ends.map(|p| frame_of(sk, p));
         let turned = |f: usize| sk.frames[f].chart.as_ref()
             .is_some_and(|c| self.axes[c.u as usize] && self.axes[c.v as usize]);
         a == b && a.is_some_and(turned)
-            || ends.into_iter().map(|p| images.get(&p).copied().unwrap_or(p))
-                .all(|p| frame_of(sk, p)
-                    .map_or_else(|| sk.point_held(p), |f| self.planes[f]))
+            || ends.into_iter().zip([a, b])
+                .all(|(p, f)| f.map_or_else(|| sk.point_held(p), |f| self.planes[f]))
     }
 }
 

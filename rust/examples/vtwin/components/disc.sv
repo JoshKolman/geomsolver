@@ -38,7 +38,7 @@ component Disc(f: group) {
     se := point hint((0mm, -rdisc))
     ssa := line(f.axes.origin, se)
     reference := line(f.axes.origin, pin)
-    se coincident rim
+    se in rim
     ssa perpendicular reference
     ccw(pin, f.axes.origin, se)
     screw_axes := std.Turned(f.axes.origin, se)

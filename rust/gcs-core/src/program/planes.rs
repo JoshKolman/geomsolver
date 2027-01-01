@@ -406,7 +406,7 @@ pub(super) fn incidences(
         }
         let Some(w) = r.form.written() else { continue };
         if r.claim || r.initially || r.reads_rate() || r.along.is_some()
-            || !matches!(w.word.text.as_str(), "coincident" | "tangent")
+            || !(w.contact() || w.word.text == "tangent")
             || w.ops.len() != 2 || w.bound().is_some()
         {
             continue;

@@ -793,7 +793,7 @@ test('redundancy the matching cannot see is counted and named as implied', () =>
     // `P3` is the concurrency point: `altitudes.sv` writes the three feet *in* the lines they
     // slide along (`line alt_a(A, hint((15, 5)))`), so those points are minted with the
     // lines and come after it
-    'P3 coincident L3', 'P3 coincident L4', 'P3 coincident L5',
+    'P3 in L3', 'P3 in L4', 'P3 in L5',
   ]);
   assert.ok([...d.entityState.values()].every((s) => s !== 'over'));
 });
@@ -2135,7 +2135,7 @@ test('an ellipse is a curve of the library, and a point solves onto its rim', ()
   const d = Document.read(
     'use std\nuse std.solids\nuse std.shapes\n'
     + 'in std.front {\no := point\nfix((10, 5)) o\np := point hint((11, 9))\n}\n'
-    + 'e := trace(std.shapes.Ellipse(o, a: 8, b: 3, tilt: 0deg).p over u in (0, 360))\np coincident e hint(t: 80)\n');
+    + 'e := trace(std.shapes.Ellipse(o, a: 8, b: 3, tilt: 0deg).p over u in (0, 360))\np in e hint(t: 80)\n');
   assert.ok(d.ok, JSON.stringify(d.diagnostics));
   const sk = d.sketch;
   assert.equal(sk.curves.length, 1);
@@ -2398,8 +2398,8 @@ test('a datum is dropped by name through the edit API, and refused with the caus
   const e = d.addDatum('axis', ['a', 'c'], undefined, 'hinge');
   assert.equal(e.refused, null);
   assert.deepEqual(e.names, ['hinge']);
-  assert.ok(e.text.includes('hinge := axis hint(dir: (0.6, 0, 0.8))\na coincident hinge\n'
-                            + 'c coincident hinge'), e.text);
+  assert.ok(e.text.includes('hinge := axis hint(dir: (0.6, 0, 0.8))\na in hinge\n'
+                            + 'c in hinge'), e.text);
   const next = Document.read(e.text);
   assert.ok(next.ok, JSON.stringify(next.diagnostics));
   assert.ok(next.entity('hinge') instanceof Axis, 'an axis has a proxy, found by its name');

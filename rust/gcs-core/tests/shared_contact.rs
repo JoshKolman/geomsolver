@@ -56,10 +56,10 @@ l := line(a, b)
 p := point hint((20, 20))
 ";
     let mut shared = build(&format!(
-        "{INVOLUTE}param s: Angle hint(50)\nin std.front {{\n{line}p coincident(t == s) inv\ninv tangent(t == s) l\n}}\n"
+        "{INVOLUTE}param s: Angle hint(50)\nin std.front {{\n{line}p in(t == s) inv\ninv tangent(t == s) l\n}}\n"
     ));
     let mut apart =
-        build(&format!("{INVOLUTE}in std.front {{\n{line}p coincident inv hint(t: 50)\ninv tangent l hint(t: 50)\n}}\n"));
+        build(&format!("{INVOLUTE}in std.front {{\n{line}p in inv hint(t: 50)\ninv tangent l hint(t: 50)\n}}\n"));
     assert_eq!(owners(&shared, "s"), 2);
     assert!(apart.sketch.free_vars.is_empty());
     let r = solve(&mut shared.sketch, SolveOpts::default());
@@ -116,18 +116,18 @@ fn a_place_is_shared_along_one_curve_only() {
     let src = format!(
         "{INVOLUTE}inv2 := trace(Involute(base, phase: 90).p over u in (10, 90))\nparam s: Angle hint(50)\n\
          in std.front {{\np := point hint((20, 20))\nq := point hint((-20, 20))\n\
-         p coincident(t == s) inv\nq coincident(t == s) inv2\n}}\n"
+         p in(t == s) inv\nq in(t == s) inv2\n}}\n"
     );
     let said = errors(&src);
     assert!(said.iter().any(|m| m.contains("cannot share it")), "{said:?}");
     let src = format!(
         "{INVOLUTE}param s: Angle hint(50)\nin std.front {{\np := point hint((20, 20))\n\
-         p coincident(t == s) inv hint(t: 50)\n}}\n"
+         p in(t == s) inv hint(t: 50)\n}}\n"
     );
     let said = errors(&src);
     assert!(said.iter().any(|m| m.contains("seeded where it is declared")), "{said:?}");
     // and undeclared, the name is no unknown at all
-    let said = errors(&format!("{INVOLUTE}in std.front {{\np := point hint((20, 20))\np coincident(t == s) inv\n}}\n"));
+    let said = errors(&format!("{INVOLUTE}in std.front {{\np := point hint((20, 20))\np in(t == s) inv\n}}\n"));
     assert!(said.iter().any(|m| m.contains("`s` is not defined")), "{said:?}");
 }
 
@@ -138,7 +138,7 @@ fn a_pin_to_a_number_still_pins() {
     let said = errors("use std\nparam s: Length\nin std.front {\np := point\nfix(x == s) p\n}\n");
     assert!(said.iter().any(|m| m.contains("pinned to an unknown")), "{said:?}");
     let mut e = build(&format!(
-        "{INVOLUTE}w := 30\nin std.front {{\np := point hint((20, 20))\np coincident(t == w) inv\n}}\n"
+        "{INVOLUTE}w := 30\nin std.front {{\np := point hint((20, 20))\np in(t == w) inv\n}}\n"
     ));
     assert!(e.sketch.free_vars.is_empty());
     assert!(solve(&mut e.sketch, SolveOpts::default()).success);
@@ -156,9 +156,9 @@ fn a_place_is_a_number_the_dimensions_read() {
     let src = |place: &str, size: &str| format!(
         "use std\nparam s: Scalar hint(0.2)\nin std.front {{\na := point\nfix((0mm, 0mm)) a\n\
          b := point\nfix((40mm, 0mm)) b\ng := line(a, b)\nm := point hint((8mm, 0mm))\n{place}\n\
-         c := circle(m) hint(r: 4mm)\n{size}\nk := point hint((12mm, 9mm))\nk coincident c\n\
+         c := circle(m) hint(r: 4mm)\n{size}\nk := point hint((12mm, 9mm))\nk in c\n\
          a distance(20mm, along: u) m\n}}\n");
-    let (place, size) = ("m coincident(t == s) g", "radius(24mm - 12mm * s) c");
+    let (place, size) = ("m in(t == s) g", "radius(24mm - 12mm * s) c");
     let one = |sk: &gcs_core::model::Sketch, how: &str| {
         let p = *sk.free_vars.get("s").unwrap_or_else(|| panic!("{how}: no `s`"));
         assert_eq!(sk.free_number("s"), Some(p), "{how}: a number is read of it");
@@ -194,7 +194,7 @@ fn a_place_is_a_number_the_dimensions_read() {
         }
     }
     let src = format!(
-        "{INVOLUTE}param s: Length hint(50)\nin std.front {{\np := point hint((20, 20))\np coincident(t == s) inv\n\
+        "{INVOLUTE}param s: Length hint(50)\nin std.front {{\np := point hint((20, 20))\np in(t == s) inv\n\
          q := point hint((5, 5))\nq distance(s) o\n}}\n"
     );
     let said = errors(&src);
@@ -205,7 +205,7 @@ fn a_place_is_a_number_the_dimensions_read() {
 /// unknown, as one a dimension reads is: no freedom of the definition's own (E108).
 #[test]
 fn a_formal_that_is_a_place_may_be_left_unknown() {
-    let e = build("use std\ncomponent At(g: line, s: Scalar) {\n  m := point\n  m coincident(t == s) g\n}\n\
+    let e = build("use std\ncomponent At(g: line, s: Scalar) {\n  m := point\n  m in(t == s) g\n}\n\
         in std.front {\n  a := point\n  fix((0mm, 0mm)) a\n  b := point\n  fix((40mm, 0mm)) b\n  \
         g := line(a, b)\n  q := At(g, s: hint(0.5))\n}\n");
     assert!(e.errors().next().is_none());
@@ -230,7 +230,7 @@ l := line(q, p)
 }
 param s: Scalar hint(0.4)
 in std.front {
-p coincident(t == s) spl
+p in(t == s) spl
 spl tangent(t == s) l
 }
 ";
@@ -261,8 +261,8 @@ spl tangent(t == s) l
 /// distance from the base's centre.
 fn tied(second: &str) -> String {
     format!("{INVOLUTE}param s: Angle hint(40)\nin std.front {{\np := point hint((20, 20))\n\
-             q := point hint((10, 30))\np coincident(t == s) inv\n\
-             q coincident(t == {second}) inv\no distance(25) p\n}}\n")
+             q := point hint((10, 30))\np in(t == s) inv\n\
+             q in(t == {second}) inv\no distance(25) p\n}}\n")
 }
 
 /// The involute's roll at a distance `d` from the centre of its base of radius 20:
@@ -298,7 +298,7 @@ fn a_place_is_a_number_beyond_another() {
 /// through it.
 #[test]
 fn a_tied_place_alone_finds_the_unknown() {
-    let src = tied("s + 30deg").replace("p coincident(t == s) inv\n", "")
+    let src = tied("s + 30deg").replace("p in(t == s) inv\n", "")
         .replace("o distance(25) p", "o distance(30) q\nfix((1, 1)) p");
     let mut e = build(&src);
     assert!(solve(&mut e.sketch, SolveOpts::default()).success);
@@ -339,8 +339,8 @@ q := point hint((25, 15))
 }
 param s: Scalar hint(0.4)
 in std.front {
-p coincident(t == s) spl
-q coincident(t == 2 * s - 0.1) spl
+p in(t == s) spl
+q in(t == 2 * s - 0.1) spl
 a distance(20) p
 }
 ");
@@ -390,12 +390,12 @@ fix((0, 0)) a
 fix((100, 0)) b
 l := line(a, b)
 p := point hint((25, 0))
-p coincident(t == s) l
+p in(t == s) l
 fix((0, 50)) c
 fix((40, 50)) d
 m := line(c, d)
 q := point hint((10, 50))
-q coincident(t == s) m
+q in(t == s) m
 }
 ";
     let mut e = build(src);

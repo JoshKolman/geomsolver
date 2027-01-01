@@ -31,7 +31,7 @@ in std.front {
 t := axis hint(dir: (0.87, 0, 0.5))
 t perpendicular std.y
 side := plane(u: t, v: std.y)
-side.origin coincident std.front     // on std.y already, as its axes pass through it
+side.origin in std.front             // on std.y already, as its axes pass through it
 in side {
   pax := line(hint((0, 10)), hint((60, 12)))
   pax.p1 level(u) side

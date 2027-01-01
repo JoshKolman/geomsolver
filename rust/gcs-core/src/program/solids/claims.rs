@@ -119,7 +119,10 @@ fn solid_claim(
     };
     // a point inside a plane is a bound, and a point against a solid's faces or where an edge
     // ends a region's term, not a claim about solids (§9.6, #183, `constrain`'s one reading)
-    if !matches!(crate::program::relations::shape(sk, res, w), crate::program::relations::Shape::Other) {
+    // — nor is one in something drawn, or a membership that one reading refused (#1922)
+    use crate::program::relations::{member_of, shape, Member, Shape};
+    let drawn = w.lowered.any() && !matches!(member_of(sk, res, w), Member::Other);
+    if drawn || !matches!(shape(sk, res, w), Shape::Other) {
         if let Some(over) = over {
             unswept(sk, st, &format!("this `{}`", w.spelled()), over, diags);
         }
@@ -129,6 +132,7 @@ fn solid_claim(
         among(sk, res, st, at, &w.ops, over, map, diags);
         return;
     }
+    let told: Vec<u32> = diags.iter().filter(|d| d.code == Code::E101).map(|d| d.span.lo).collect();
     let mut say = |code: Code, span: Span, m: String| {
         diags.push(Diag::within(
             code,
@@ -157,11 +161,10 @@ fn solid_claim(
         match res.lookup(o) {
             Some(e) if e.kind == EntKind::Solid => ends.push(e.idx),
             Some(e) => {
-                // `p in x`, `x` no set, written in the notation of sets (#783): a point on an
-                // entity is `coincident` with it
+                // `p in x`, `x` nothing with points of its own to be one of (#783)
                 let m = if w.lowered.any() {
-                    format!("`{}` relates a point to a set, a face or a solid, and `{}` is {}: a \
-                             point on it is `coincident`", w.spelled(),
+                    format!("`{}` relates a point to a set, a face or a solid, and `{}` is {}",
+                            w.spelled(),
                             crate::syntax::bound_name(&o.root.text).unwrap_or(&o.root.text),
                             e.kind.a())
                 } else {
@@ -172,6 +175,10 @@ fn solid_claim(
                 return;
             }
             None => {
+                // said where the walk read the name, it is not said again
+                if told.contains(&o.span.lo) {
+                    return;
+                }
                 say(
                     Code::E101,
                     o.span,
@@ -290,7 +297,7 @@ fn among(sk: &mut Sketch, res: &Resolver, st: &Stmt, at: &Stmt, ops: &[crate::sy
     if let Some(s) = over.filter(|s| !s.is_declared()) {
         diags.push(Diag::within(Code::E040, st.span, st.id, format!(
             "that no two solids share material is judged along a parameter the drawing declares, \
-             `param t: Angle over (a, b)`, and `{0}` is none: claim over one{1}, or claim each \
+             `param t: Angle over (a, b)`, and `{0}` is none: claim along one{1}, or claim each \
              pair along `{0}`, `a clear(0mm) b`", s.name(),
             s.motion().map_or(String::new(), |m| format!(", the frame's value stated by it (`{}`)",
                                                          tied(sk, Some(m), s.name()))))));
@@ -404,8 +411,10 @@ fn on_face(sk: &mut Sketch, res: &Resolver, st: &Stmt, r: &crate::ir::Relation,
     if !is_a_face(sk, &face, on, st, diags) {
         return true;
     }
-    let name = map.name_of(curve).cloned().unwrap_or_else(|| crate::model::entity_name(curve));
-    let name = super::super::public_path(&name);
+    let name = map.set_of.get(&curve).cloned().unwrap_or_else(|| {
+        let name = map.name_of(curve).cloned();
+        super::super::public_path(&name.unwrap_or_else(|| crate::model::entity_name(curve)))
+    });
     sk.on_faces.push(OnFace { curve, name, face, claim: r.claim, stmt: st.id.0 });
     map.record(st, Made::Gauge);
     true

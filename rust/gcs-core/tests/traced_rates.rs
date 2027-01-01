@@ -193,7 +193,7 @@ plot := trace(Plot(o, datum, A: 50mm, s: 0mm).q over s in (-100mm, 100mm))
 fn contacts_on_a_rate_curve_hold_its_closed_forms() {
     let src = format!("{CLOTHOID}in std.front {{
 m := point hint((55, 15))
-m coincident(t == 60mm) spiral
+m in(t == 60mm) spiral
 b := point hint((70, 25))
 l := line(m, b)
 spiral tangent(at: m) l
@@ -245,7 +245,7 @@ in std.front {
   fix((0mm, 0mm)) a
   fix((100mm, 0mm)) b
   hang := Chain(a, c: hint(30mm), v: hint(-75mm), s: 0mm)
-  b coincident(t == 150mm) chain
+  b in(t == 150mm) chain
 }
 chain := trace(hang.p over s in (0mm, 150mm))
 ";
@@ -296,7 +296,7 @@ component Geodesic(o: point, top: point, half: Angle, s: Length) {
   nl := line(p, w)
   bl := line(p, m)
   gen angle(half) ax
-  w coincident ax
+  w in ax
   nl perpendicular gen
   length(10mm) tl
   tl perpendicular nl
@@ -351,7 +351,7 @@ pub(crate) fn geodesic(s: f64) -> [f64; 3] {
 fn a_geodesic_on_a_cone_unrolls_straight() {
     let src = format!("{GEODESIC}\
 h := point hint((7, 24, 43))
-h coincident path
+h in path
 o distance(43.30127018922194mm, along: zl) h
 h2 := point hint((0, 30, 50))
 tl := line(h, h2)
@@ -441,7 +441,7 @@ fn helix(s: f64) -> [f64; 3] {
 fn a_point_a_motion_carries_is_a_row_of_a_rate_body() {
     let src = format!("{HELIX}\
 h := point hint((1, 19, 31))
-h coincident helix
+h in helix
 o distance(20mm, along: za) h
 ");
     let e = build(&src);
@@ -609,7 +609,7 @@ use std
 component Towed(g: path, a: Length, u: Scalar) {
   p := point hint((0, 30))
   q := point
-  q coincident(t == u) g
+  q in(t == u) g
   bar := line(p, q)
   length(a) bar
   rate(p over u) parallel bar
@@ -727,7 +727,7 @@ fn a_tow_moves_with_the_run_it_is_written_over() {
     let on = |n: &str| format!("t_{n} := trace(Towed({n}, a: 30mm, u: 0).p over u in (0, 1))
 in std.front {{
   m_{n} := point
-  m_{n} coincident(t == 0.7) t_{n}
+  m_{n} in(t == 0.7) t_{n}
   z_{n} := point hint((60, 60))
   l_{n} := line(m_{n}, z_{n})
   t_{n} tangent(at: m_{n}) l_{n}

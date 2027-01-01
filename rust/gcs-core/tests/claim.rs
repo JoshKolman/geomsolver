@@ -112,10 +112,10 @@ in std.front {
 o := point hint((0, 0))
 k := circle(center: o) hint(r: 20)
 p := point hint((20, 0))
-claim p coincident k
+claim p in k
 q := point hint((25, 8))
 s := spline(o, p, q, o, p, q, o)
-claim q coincident s
+claim q in s
 }
 ";
     let (prog, errs) = crate::common::parse(src);
@@ -239,7 +239,7 @@ o := point
 p := point hint((20, 0))
 q := point hint((25, 8))
 s := spline(o, p, q, o, p, q, o)
-q coincident s
+q in s
 fix((0, 0)) o
 }
 ",

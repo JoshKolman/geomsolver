@@ -17,7 +17,7 @@ s := point hint((10, 0))
 e := point hint((1, 9))
 //// here
 }
-//// c coincident chord                    // c at (0, 0), from either side: DOF 0, well
+//// c in chord                    // c at (0, 0), from either side: DOF 0, well
 use std
 in std.front {
 c := point hint((1, 3))
@@ -141,8 +141,8 @@ construction e1 := line(std.origin, p4)
 construction e2 := line(std.origin, p3)
 e1 angle(magnet_arc / 2) mc
 mc angle(magnet_arc / 2) e2
-p1 coincident e1
-p2 coincident e2
+p1 in e1
+p2 in e2
 std.origin distance(>= 0, along: mc) p1
 std.origin distance(>= 0, along: mc) p2
 inner := arc(center: std.origin, start: p1, end: p2) hint(r: Rm)
@@ -239,7 +239,7 @@ fix((0, 0)) a
 fix((100, 0)) b
 //// here
 }
-//// x coincident upper.span
+//// x in upper.span
 use std
 component Run(y: Length, z: Length) {
   span := line(hint((0, y)), hint((80, z)))
@@ -276,32 +276,38 @@ in std.front {
   rod := line(b, s)
   length(r) crank
   length(l) rod
-  s coincident rail
+  s in rail
   rail angle(t) crank
 }
 //// every q in path: q distance(<= 4mm) g      // the whole path within 4 of the line g
 use std
+use std.sets
 in std.front {
 o := fix((0, 0)) point
 g := line(o, hint((30, 0)))
 fix((30, 0)) g.p2
-path := line(hint((0, 6)), hint((20, -3)))
-length(>= 15mm) path
+a := point hint((0, 6))
+b := point hint((20, -3))
+a distance(>= 15mm) b
+path := std.sets.Segment(a, b)
 ground := point hint((0, -1))
 peg := fix((25, 2)) point
 }
 //// claim every q in path: q distance(<= 60mm) g
 use std
+use std.sets
 in std.front {
 o := fix((0, 0)) point
 g := line(o, hint((30, 0)))
 fix((30, 0)) g.p2
-path := line(hint((0, 6)), hint((20, -3)))
-length(>= 15mm) path
+a := point hint((0, 6))
+b := point hint((20, -3))
+a distance(>= 15mm) b
+path := std.sets.Segment(a, b)
 peg := fix((25, 2)) point
 }
 //// here
-//// joint coincident(t in (0, 1)) line(c_one, c_other)      // turning opposite ways
+//// joint in(t in (0, 1)) line(c_one, c_other)      // turning opposite ways
 //// each
 use std
 in std.front {
@@ -996,16 +1002,16 @@ toward := point hint((30, 48, -30))
 fix((30mm, rg, -30mm)) toward
 across := line(M, toward)
 C := point hint((28, 48, -28))
-C coincident across
+C in across
 M distance(cutter_radius) C
 normal_plane := plane(u: across, v: std.y)
 top := point hint((27, 58, -27))
-top coincident normal_plane
+top in normal_plane
 C distance(10mm) top
 mill_ax := line(C, top)
 mill_ax angle(tilt) std.y
 apex := point hint((35, -60, -35))
-apex coincident mill_ax
+apex in mill_ax
 spine := line(apex, C)
 n := point hint((7, 58, -7))
 normal := line(M, n)
@@ -1181,8 +1187,8 @@ cam spins(1) o
 in std.front {
   lo := point hint((17, 0))
   hi := point hint((23, 0))
-  lo coincident stem
-  hi coincident stem
+  lo in stem
+  hi in stem
   sleeve := arc(center: r0, start: lo, end: hi)
   axle := line(lo, hi)
 }
@@ -1287,7 +1293,7 @@ fix((0, 40, 0)) e0
 e0 distance(30) e1
 l := line(e0, e1)
 param v: Length
-//// R coincident(lag == 0.07) bearing                     // the phase the gear lags 0.07° at
+//// R in(lag == 0.07) bearing                     // the phase the gear lags 0.07° at
 unit mm
 use std
 use std.sets
@@ -1322,22 +1328,22 @@ toward := point hint((30, 48, -30))
 fix((30mm, rg, -30mm)) toward
 across := line(M, toward)
 C := point hint((28, 48, -28))
-C coincident across
+C in across
 M distance(cutter_radius) C
 normal_plane := plane(u: across, v: std.y)
 top := point hint((27, 58, -27))
-top coincident normal_plane
+top in normal_plane
 C distance(10mm) top
 mill_ax := line(C, top)
 mill_ax angle(tilt) std.y
 apex := point hint((35, -96, -35))
-apex coincident mill_ax
+apex in mill_ax
 spine := line(apex, C)
 flank := std.sets.Cone(spine, half: pressure - tilt)
 M in boundary(flank)
 generator := line(M, apex)
 cut_apex := point hint((44, -132, -44))
-cut_apex coincident(t == grown) generator
+cut_apex in(t == grown) generator
 cut_top := point hint((44, -122, -44))
 cut_spine := line(cut_apex, cut_top)
 cut_spine parallel spine
@@ -1384,22 +1390,22 @@ toward := point hint((30, 48, -30))
 fix((30mm, rg, -30mm)) toward
 across := line(M, toward)
 C := point hint((28, 48, -28))
-C coincident across
+C in across
 M distance(cutter_radius) C
 normal_plane := plane(u: across, v: std.y)
 top := point hint((27, 58, -27))
-top coincident normal_plane
+top in normal_plane
 C distance(10mm) top
 mill_ax := line(C, top)
 mill_ax angle(tilt) std.y
 apex := point hint((35, -96, -35))
-apex coincident mill_ax
+apex in mill_ax
 spine := line(apex, C)
 flank := std.sets.Cone(spine, half: pressure - tilt)
 M in boundary(flank)
 generator := line(M, apex)
 cut_apex := point hint((44, -132, -44))
-cut_apex coincident(t == grown) generator
+cut_apex in(t == grown) generator
 cut_top := point hint((44, -122, -44))
 cut_spine := line(cut_apex, cut_top)
 cut_spine parallel spine
@@ -1412,7 +1418,7 @@ pinion_flank := envelope(boundary(cutter) over t in (-40deg, 40deg), under: cutt
 Q := point hint((0, 48, 0))
 bearing := meshing(pinion_flank, boundary(flank) over t in (-15deg, 15deg), under: gear_turn,
                    seen_from: pinion_turn)
-Q coincident bearing
+Q in bearing
 //// lengthwise := line(M, L)                              // the face mill's circle at M
 use std
 use std.sets
@@ -1439,7 +1445,7 @@ top := point hint((27, 58, -27))
 fix((27.6679mm, 57.9619mm, -27.6679mm)) top
 mill_ax := line(C, top)
 apex := point hint((35, -60, -35))
-apex coincident mill_ax
+apex in mill_ax
 spine := line(apex, C)
 flank := std.sets.Cone(spine, half: 15deg)
 M in boundary(flank)
@@ -1476,10 +1482,10 @@ in std.top {
   b := point hint((28, 20))
   c := point hint((-28, 20))
   d := point hint((-28, -20))
-  a coincident front
-  b coincident back
-  c coincident back
-  d coincident front
+  a in front
+  b in back
+  c in back
+  d in front
   right_fold := vertical line(a, b)
   left_fold := vertical line(c, d)
 }
@@ -1532,10 +1538,10 @@ in std.top {
   b0 := point hint((20, 52))
   a1 := point hint((0, 35))
   b1 := point hint((20, 35))
-  a0 coincident back
-  b0 coincident rim
-  a1 coincident back
-  b1 coincident rim
+  a0 in back
+  b0 in rim
+  a1 in back
+  b1 in rim
   p0 distance(52mm, along: v) a0
   p0 distance(35mm, along: v) a1
   first := horizontal line(a0, b0)

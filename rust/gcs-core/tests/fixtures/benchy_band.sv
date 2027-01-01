@@ -55,7 +55,7 @@ starboard := port mirrored(front)
 param v: Scalar over (0, 1)
 lv := plane
 lv aligned std.top
-lv.origin coincident(t == v) port.r0
+lv.origin in(t == v) port.r0
 in lv {
   a := port at v
   b := starboard at v
@@ -126,8 +126,8 @@ in std.top {
   // each side's arcs tangent where they meet: the point on the line between their centres
   construction sbm := line(bc, mc)
   construction pbm := line(bp, mp)
-  w2 coincident sbm
-  w4 coincident pbm
+  w2 in sbm
+  w4 in pbm
 }
 side_prism := solid(std.solids.Prism(band_side, from: -20mm, to: 20mm))
 plan_prism := solid(std.solids.Prism(plan, from: 8mm, to: 32mm))
@@ -335,7 +335,7 @@ construction bow_axis := line(bow_t.origin, bow_b.origin)
 param w: Scalar over (0, 1)
 lw := plane
 lw aligned bow_t
-lw.origin coincident(t == w) bow_axis
+lw.origin in(t == w) bow_axis
 in lw {
   c := bw at w
   g := face(c, -> close)

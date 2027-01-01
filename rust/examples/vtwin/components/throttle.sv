@@ -36,10 +36,10 @@ component Throttle(c: point, ref: line, phi: Angle) {
     e1 := point hint((c.x - dhole / 2 * cos(phi) - hd * sin(phi), c.y + dhole / 2 * sin(phi) - hd * cos(phi)))
     e2 := point hint((c.x + dhole / 2 * cos(phi) + hd * sin(phi), c.y - dhole / 2 * sin(phi) + hd * cos(phi)))
     e3 := point hint((c.x + dhole / 2 * cos(phi) - hd * sin(phi), c.y - dhole / 2 * sin(phi) - hd * cos(phi)))
-    e0 coincident barrel
-    e1 coincident barrel
-    e2 coincident barrel
-    e3 coincident barrel
+    e0 in barrel
+    e1 in barrel
+    e2 in barrel
+    e3 in barrel
     e0 distance(dhole / 2, side: left) lever
     e1 distance(dhole / 2, side: left) lever
     e2 distance(dhole / 2, side: right) lever

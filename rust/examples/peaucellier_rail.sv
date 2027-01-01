@@ -11,7 +11,7 @@ arm := 100       // the long arms, o–c and o–d
 side := 60       // the four sides of the kite, b–c–pen–d
 crank := 40      // the crank q–b, and the orbit its pin rides
 
-// The fixed frame.  `o coincident orbit` is the theorem's whole hypothesis — the pin's
+// The fixed frame.  `o in orbit` is the theorem's whole hypothesis — the pin's
 // circle passes through the centre of inversion — and it places `q` too, so no dimension between
 // the pivots is ever stated.
 in std.front {
@@ -22,7 +22,7 @@ in std.front {
 
   horizontal datum
   radius(crank) orbit
-  o coincident orbit
+  o in orbit
   fix((0, 0)) o
 
   // the machine itself, at one pose; the crank is the one freedom left
@@ -32,7 +32,7 @@ in std.front {
   pen := point hint((80.0, 61.4))
 
   swing := line(q, b)
-  b coincident orbit
+  b in orbit
 
   oc := line(o, c)
   od := line(o, d)

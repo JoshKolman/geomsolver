@@ -238,8 +238,8 @@ component EngineBlock() {
       wr1 := point hint((ax.p.x + D / 2, ax.p.y + deck - wall))
       wall_l := line(wl0, wl1)
       wall_r := line(wr0, wr1)
-      wl0 coincident dl
-      wr0 coincident dl
+      wl0 in dl
+      wr0 in dl
       ax.p distance(-D / 2, along: u) wl0
       ax.p distance(D / 2, along: u) wr0
       ax.p distance(-D / 2, along: u) wl1

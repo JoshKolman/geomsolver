@@ -13,7 +13,7 @@ use crate::common::read;
 
 /// `body` drawn on the front page, with `L` declared and its least stated.
 fn doc(params: &str, body: &str) -> String {
-    format!("unit mm\nuse std\nuse std.place (horizontal, vertical)\nparam L: Length hint(30)\nleast L\n{params}\nin std.front {{\n{body}\n}}\n")
+    format!("unit mm\nuse std\nuse std.sets\nuse std.place (horizontal, vertical)\nparam L: Length hint(30)\nleast L\n{params}\nin std.front {{\n{body}\n}}\n")
 }
 
 fn drawn(text: &str) -> Sketch {
@@ -85,7 +85,7 @@ fn a_greatest_value_is_no_least() {
         q := point
         fix((-30, 0)) q
         p := point hint((20, 0))
-        p coincident k
+        p in k
         l := line(q, p)
         length(L) l"));
     assert!((of(&sk, "L") - 10.0).abs() < 1e-9);
@@ -195,7 +195,7 @@ fn a_bound_may_read_it() {
         fix((30, 10)) c
         k := line(a, c)
         b := point hint((20, 4))
-        b coincident k
+        b in k
         a distance(<= L) b
         b distance(<= L) c";
     let half = 1000f64.sqrt() / 2.0;
@@ -267,7 +267,7 @@ fn a_signed_number_goes_on_below_nothing() {
         o := point
         fix((0, 0)) o
         p := point hint((3, 28))
-        p coincident k
+        p in k
         o distance(L, along: v) p"));
     assert!((of(&sk, "L") + 10.0).abs() < 1e-9, "{}", of(&sk, "L"));
 }
@@ -284,7 +284,7 @@ const TWO: &str = "
         horizontal g
         length(60) g
         p := point hint((30, 0))
-        p coincident g
+        p in g
         l := line(a, p)
         length(L) l";
 
@@ -297,7 +297,7 @@ fn two_share_no_freedom() {
     assert!(said.contains("least L") && said.contains("least M"), "{said}");
     // two that share none are each met
     let (sk, d) = solved(&doc(second, &format!(
-        "{TWO}\n q := point hint((40, 0))\n q coincident g\n m := line(q, b)\n length(M) m")));
+        "{TWO}\n q := point hint((40, 0))\n q in g\n m := line(q, b)\n length(M) m")));
     assert!((of(&sk, "L") - 20.0).abs() < 1e-9 && (of(&sk, "M") - 20.0).abs() < 1e-9);
     assert_eq!(d.dof, 0);
 }
@@ -313,7 +313,7 @@ fn a_drag_keeps_it() {
         fix((60, 0)) g1
         g := line(g0, g1)
         p := point hint((30, 0))
-        p coincident g
+        p in g
         a := point hint((10, 20))
         a distance(>= 15) g
         l := line(a, p)
@@ -422,7 +422,7 @@ fn in_space() {
         c := fix((0, 30, 40)) point\nd := fix((50, 30, 10)) point\n\
         l := line(a, b)\nm := line(c, d)\n\
         p := point hint((20, 5, 5))\nq := point hint((25, 25, 25))\n\
-        p coincident l\nq coincident m\nr := line(p, q)\nlength(L) r\n");
+        p in l\nq in m\nr := line(p, q)\nlength(L) r\n");
     assert!((of(&sk, "L") - 30.0).abs() < 1e-9, "{}", of(&sk, "L"));
     assert_eq!((d.dof, &d.leasts[0].verdict), (0, &Verdict::Least));
 }
@@ -549,7 +549,7 @@ fn a_radius_passed_through_nothing_is_no_negative_one() {
         c := point hint((5, 0))
         c distance(0, along: v) o
         k := circle(center: c) hint(r: 5)
-        p coincident k
+        p in k
         c distance(L) far"));
     assert!((of(&sk, "L") - 5.0).abs() < 1e-9);
     let r = sk.params[sk.circles[0].radius as usize].value;
@@ -567,7 +567,7 @@ fn a_radius_is_not_taken_past_nothing() {
         small := circle(center: b) hint(r: 22)
         big tangent(external: true) small
         w := point hint((40, 12))
-        w coincident small
+        w in small
         far := fix((31, 40)) point
         w distance(L) far"));
     assert!(matches!(v, Verdict::Shrinks(_)), "{v:?}");
@@ -626,7 +626,7 @@ fn a_band_that_closes_is_exactly_nothing() {
         fix(x == -30) c
         fix(x == 30) e
         g := line(c, e)
-        every q in k: q distance(<= L) g"));
+        every q in std.sets.Segment(k.p1, k.p2): q distance(<= L) g"));
     assert_eq!(v, Verdict::Nothing);
     assert!(said.contains("exactly nothing"), "{said}");
 }

@@ -181,14 +181,15 @@ came from.
   place a slot is spelled, read by both printers, as `hint_of` is for the clause around it.
   **The shape is the library's**: every user-facing kind has one or two entity slots, always first
   in spec order, with `Symmetric` the single three-slot exception.  Several kinds share a word —
-  **`coincident` is twenty-one kinds, `distance` nine, `tangent` fifteen** (twins in space included; a set's uses besides).  **Over an envelope in space** (#283, [0.90]) a point
-  is `coincident`, and at a point held there a line or an axis `tangent` or `perpendicular`, a
+  **`in` is twenty-three kinds, `coincident` eight, `distance` nine, `tangent` fifteen** (twins in space included; a set's uses besides).
+  **Over an envelope in space** (#283, [0.90]) a point
+  is `in` it, and at a point held there a line or an axis `tangent` or `perpendicular`, a
   plane `tangent` and a circle or arc `curvature` — each a `Rate` of the contact, its word
   `in_plane`, `normal`, `plane` or `curvature` (#365; `settle` reads which from the word and the
   operands): the parser reads `at:` after `perpendicular` and `curvature` as a point, as after
   `tangent` (`op_args`), and `settle` names the envelope first whatever was written first
   (`curve_last`, the symmetric swap).  **On a meshing** (#283, [0.94]) a point is
-  `coincident` (`PointOnMeshing`), its phase and lag slots pinned by `t ==` and `lag ==`; at a
+  `in` it (`PointOnMeshing`), its phase and lag slots pinned by `t ==` and `lag ==`; at a
   point held there (#345, [0.112]) a line or an axis is `perpendicular` (the common normal) or
   `tangent` (the path of contact, the point's rate along the phase) — a `Rate`, `normal` or
   `tangent` (#365) — `(Meshing, Line | Axis)` with `at:` a point, the meshing named first whatever
@@ -450,7 +451,7 @@ came from.
   leaves both declared slots, each now an implicit child — `A.p2`, `B.p1` — and the round states
   the arc over them (centre implicit, `Decl::round` naming the lines and the corner), `radius`,
   `k tangent(at: A.p2) A` and `… B` (`TangentCircleAt`, the point named, so no `at: start|end`
-  depends on which way it turns) and the corner `coincident` both lines; every statement
+  depends on which way it turns) and the corner `in` both lines; every statement
   `Chained::Link`, the round's span, deleted only with its line.  A named chain walks the arc
   between its lines (`chain_links`); `-> round(…) close` rounds the closing corner; an open
   joint's round is `OpenJoint::round`, which welds nothing (`Walk::weld`) and is E040 in a
@@ -513,7 +514,7 @@ came from.
   states `k tangent(at: A.end) A`, between two rounds **`TangentCirclesAt`** (`infix_op`'s round
   pair with `at:` a point — the centres and the point on one line, one regular row, degree 1,
   where `TangentCircleCircle` is a double root once both pass through it; `at:` naming an end
-  stays refused), and the corner `coincident` the arc, `PointOnCircle`.  `program::names` counts
+  stays refused), and the corner `in` the arc, `PointOnCircle`.  `program::names` counts
   a round's arc, and `geometry` builds it, after every other arc, since an arc it rounds mints the
   end it names (a `ring`'s next copy's too).  `program::rounds` reads an arc side through the
   corner (`RoundSide::Arc`, its radius the centre's distance from a corner written, seeded so), and
@@ -583,7 +584,7 @@ rows each, `m` in the plane and the tangent), a curve traced in space a `Rate` o
 the word `holds` beside a `PointOnPlane` made by the same statement (`program::relations`, after
 `traced_contact` turns a curve's `plane` into `holds`); a curve drawn in a view is E040, and so is
 `sense:` (`Written::assemble` says why: it is read between two paths in a sheet's body). `p
-coincident(t in (a, b)) l` is parsed as `OpArg::Within` and split by the flattener
+in(t in (a, b)) l` is parsed as `OpArg::Within` and split by the flattener
 (`Walk::within`) into the incidence and a `coincident` carrying the low end and an `in:` bound,
 marked with `syntax::WITHIN` (a selector no source can spell, so a bound written
 `coincident(in: (a, b))` is never read as one), which `settle` reads as `LineFraction`: a bound, so a branch choice outside a

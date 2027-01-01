@@ -142,7 +142,7 @@ crate::record!(Ref { root, path, span });
 crate::choice!(Seg { Field(a0), Index(a0), Member(a0), Faces(a0, a1), Opposite });
 crate::choice!(Member { Ends, Surface, Body, Smooth });
 crate::record!(Branch { key, value });
-crate::choice!(Lowered { No, Set, Side, Every });
+crate::choice!(Lowered { No, Set, Side, Like, Every });
 crate::record!(Measurement { measure, args, at, along, span });
 crate::record!(Use { name, span, names });
 crate::record!(Item { kind, span });

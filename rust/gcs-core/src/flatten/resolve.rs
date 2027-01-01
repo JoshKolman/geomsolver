@@ -2199,7 +2199,7 @@ impl<'a> Walk<'a> {
                 // what a `path` formal was given, named by the formal in its component's body
                 let on = |r: &Ref| r.path.is_empty()
                     && given.contains(&format!("{}{}", sc.prefix(), r.root.text));
-                if r.form.written().is_some_and(|w| w.word.text == "coincident"
+                if r.form.written().is_some_and(|w| w.contact()
                     && w.ops.iter().any(on)) {
                     self.on_paths.insert((st.id, path.clone()));
                 }
@@ -2545,7 +2545,7 @@ impl<'a> Walk<'a> {
             kind = match (kind, field.as_str()) {
                 // turned round, it is what it was (#1897)
                 (EntKind::Axis | EntKind::Line, crate::syntax::OPPOSITE) => kind,
-                (EntKind::Frame, "u" | "v" | NORMAL) => EntKind::Axis,
+                (EntKind::Frame, "u" | "v" | "axis" | NORMAL) => EntKind::Axis,
                 (k, f) if k.fields().iter().any(|(n, t)| {
                     *n == f && matches!(t, crate::model::Field::Child)
                 }) => EntKind::Point,

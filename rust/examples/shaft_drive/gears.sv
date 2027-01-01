@@ -102,8 +102,8 @@ component Helical(N: Int, mn: Length, alpha: Angle, beta: Angle, hand: Scalar, w
     normal.origin distance(rp + 2 * mn, along: u) t3
     rack := (tip := line(t0, t1)) -> round(r: 0.25 * mn) (right := line(t1, t2)) ->
             (back := line(t2, t3)) -> (left := line(t3, t0)) -> round(r: 0.25 * mn) close
-    pr coincident right
-    pl coincident left
+    pr in right
+    pl in left
     radial angle(alpha) right
     radial angle(180deg - alpha) left
   }

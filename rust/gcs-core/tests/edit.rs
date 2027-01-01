@@ -1044,7 +1044,7 @@ fn claimed_and_soft_radius_dimensions_keep_pose_hints() {
 fn a_radius_over_an_unknown_is_recorded_by_the_unknown() {
     let of = |seed: &str| format!("unit mm\nuse std\ntwo := 2mm\nparam n: Length{seed}\nin std.front {{\n\
         o := fix((0, 0)) point\np := fix((13, 0)) point\nc := circle(center: o)\n\
-        radius(2 * n + 1mm) c\np coincident c\n}}\n");
+        radius(2 * n + 1mm) c\np in c\n}}\n");
     for seed in ["", " hint(4)"] {
         let mut e = elaborate(&prog_of(&of(seed)));
         assert!(e.ok(), "{:?}", e.diags);
@@ -1287,7 +1287,7 @@ component Pair(c: point, r: Length) {
   inner := Ring(c, r: r)
 }
 component Round(center: point, on: plane, r: Length) := { p |
-  p coincident on
+  p in on
   p distance(r) center
 }
 a := Ring(o, r: 10mm)

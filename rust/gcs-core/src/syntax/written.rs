@@ -3,8 +3,9 @@
 //! it may be (§9.6) — kept through resolution for printing and source edits, and assembled into a
 //! kind's arguments in spec order (`Written::assemble`).
 
-use super::{num, Arg, Cmp, Name, Ref, Seg, Span};
+use super::{num, ref_text, Arg, Cmp, Name, Ref, Seg, Span};
 use crate::constraints::{CKind, Fixity};
+use crate::model::EntKind;
 
 /// One written operator argument: a selector, entity, owned slot, or dimension.
 #[derive(Clone, Debug)]
@@ -109,6 +110,9 @@ pub enum Lowered {
     /// `p in a.side`, `p not in a.side`: the side of a face its material is on, the `.side` taken
     /// off — where `p in a` is the face itself
     Side,
+    /// `p coincident q`, or `p @ q`, as the source wrote it: between two like things, and refused
+    /// of a point and what it is in (#1922, `Written::retired`)
+    Like,
     /// `every q in a: q in b`, claimed (#783 P3): one solid within another, the solid claim word
     /// `inside` it is lowered to — a claim, and no membership the notation's other readers read
     Every,
@@ -238,6 +242,14 @@ impl Written {
         self.args = vec![OpArg::Bound { cmp, span: self.word.span, hi: None, grow: None }];
     }
 
+    /// Whether it says what a contact does by its words alone (#1922): `coincident`, or `p in X`
+    /// not yet known to be of something drawn (`Walk::memberships`) — what a reader of what stands
+    /// on a rail, a path or an axis asks, its own operand telling the rest.
+    pub fn contact(&self) -> bool {
+        self.word.text == "coincident"
+            || self.lowered == Lowered::Set && self.word.text == "inside" && self.args.is_empty()
+    }
+
     /// Which side of its second operand's surface it puts its point on (§9.6, §6.21), read in
     /// `lower_side`'s one form: the bound on the signed distance from the surface toward its
     /// outside, and that distance where one is written (`-(d)` for `side: inside`).  `None` for a
@@ -345,6 +357,51 @@ impl Written {
         }
     }
 
+    /// Why `self`, written `coincident`, is `in` (#1922), `a` and `b` what its operands are: a point
+    /// and something drawn it is in, a line or an axis and a plane, a plane and a point.  `None`
+    /// between two like things, and of a relation the source did not write so.
+    pub fn retired(&self, a: EntKind, b: EntKind) -> Option<String> {
+        use EntKind as K;
+        let line = |k: K| matches!(k, K::Line | K::Axis);
+        // (an operand the flattener made is a statement's own rewritten, and no point of its)
+        if self.lowered != Lowered::Like || self.ops.len() != 2
+            || self.ops.iter().any(|o| o.root.text.contains('#')) {
+            return None;
+        }
+        let (p, x, what) = match (a, b) {
+            (K::Point, K::Frame) => (0, 1, "a point is in a plane"),
+            (K::Frame, K::Point) => (1, 0, "a point is in a plane"),
+            (K::Point, x) if x.holds_points() => (0, 1, "a point is in what is drawn"),
+            (x, K::Point) if x.holds_points() => (1, 0, "a point is in what is drawn"),
+            (a, K::Frame) if line(a) => (0, 1, "a line is in a plane"),
+            _ => return None,
+        };
+        let args = if self.args.is_empty() { "" } else { "(…)" };
+        let (p, x) = (ref_text(&self.ops[p]), ref_text(&self.ops[x]));
+        let circle = match (a == K::Arc || b == K::Arc) && self.args.is_empty() {
+            true => format!(" — which is the arc alone: the circle it is of is drawn as one, `k := \
+                             circle(center: {x}.center)` with `k equal {x}`, and is `{p} in k`"),
+            false => String::new(),
+        };
+        Some(format!("`coincident` is between two like things, two points or two lines or axes: \
+                      {what}, `{p} in{args} {x}`{circle}"))
+    }
+
+    /// Why `self`, written `in`, is `coincident` (#1922), `a` and `b` what its operands are: two
+    /// points, or two lines or axes.
+    pub fn like_things(&self, a: EntKind, b: EntKind) -> Option<String> {
+        use EntKind as K;
+        let line = |k: K| matches!(k, K::Line | K::Axis);
+        let two = match (a, b) {
+            (K::Point, K::Point) => "two points are one point",
+            (a, b) if line(a) && line(b) => "two lines are on one line",
+            _ => return None,
+        };
+        let [a, b] = self.ops.as_slice() else { return None };
+        Some(format!("{two} by `{} coincident {}`: `in` puts a point in a set, a line or a curve, \
+                      and a line in a plane", ref_text(a), ref_text(b)))
+    }
+
     /// One selector by name — what `constraints::infix_op` reads to tell `distance … along: u`
     /// from a plain one, and a tangency at a named end from the bare pair.
     pub fn sel(&self, name: &str) -> Option<String> {
@@ -404,7 +461,7 @@ impl Written {
         // written and not about what it came to.
         for (key, _) in self.slots() {
             if !spec.iter().any(|(n, k)| k.is_param() && *n == Self::slot_of(kind, &key.text)) {
-                let word = &self.word.text;
+                let word = self.spelled();
                 let m = format!("`{word}` has no slot `{}` to seed", key.text);
                 return Err((key.span, m));
             }
@@ -421,7 +478,7 @@ impl Written {
                 return Err((key.span, m));
             }
             if !spec.iter().any(|(n, _)| *n == key.text) {
-                let word = &self.word.text;
+                let word = self.spelled();
                 // two directions in space turn neither way, but about an axis they do (#558)
                 let m = match (kind, key.text.as_str()) {
                     (CKind::Angle3, "sense") => "two directions in space turn neither way, so \
@@ -464,10 +521,10 @@ impl Written {
         if let Some((_, at)) = self.dim().filter(|_| {
             kind.dimension_slot().is_none() && kind.roll_slot().is_none()
         }) {
-            let word = &self.word.text;
+            let word = self.spelled();
             let instead = match word.as_str() {
-                "coincident" => ": a contact's place is its `t`, `p coincident(t == 0.5) l`, or \
-                    bounded, `p coincident(t in (0, 1)) l`",
+                "coincident" | "in" => ": a contact's place is its `t`, `p in(t == 0.5) l`, or \
+                    bounded, `p in(t in (0, 1)) l`",
                 _ => "",
             };
             return Err((at, format!("`{word}` states no number{instead}")));
@@ -593,7 +650,7 @@ impl Written {
                     *n == slot && !(tie(arg) && seed(b) || seed(arg) && tie(b))
                 });
                 if let Some(&(_, _, was_whole)) = before {
-                    let word = &self.word.text;
+                    let word = self.spelled();
                     let m = if whole && was_whole {
                         format!("`{word}` is given its place twice: a point is one vector")
                     } else {

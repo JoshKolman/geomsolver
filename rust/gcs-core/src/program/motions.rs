@@ -78,7 +78,7 @@ pub(super) fn motions(sk: &mut Sketch, res: &mut Resolver, map: &SourceMap, body
                     }
                 }
                 // the joint's words hold its axis the way the line it is held to runs (#535)
-                "coincident" | "parallel" if w.ops.len() == 2 && w.args.iter().all(|a| {
+                _ if (w.contact() || w.word.text == "parallel") && w.ops.len() == 2 && w.args.iter().all(|a| {
                     matches!(a, OpArg::Named(k, _) if k.text == "sense")
                 }) => {
                     let (a, b) = (ent(&w.ops[0]), ent(&w.ops[1]));
@@ -88,7 +88,7 @@ pub(super) fn motions(sk: &mut Sketch, res: &mut Resolver, map: &SourceMap, body
                         (_, Some(b)) if b == axis => res.chain(sk, &w.ops[0]),
                         _ => None,
                     };
-                    if let ("coincident", Some((links, closed))) = (w.word.text.as_str(), chain) {
+                    if let (true, Some((links, closed))) = (w.contact(), chain) {
                         let rail = Rail { links, chain: true, closed, reversed: false };
                         held.guide = Some((rail, st.id));
                         continue;
@@ -100,7 +100,7 @@ pub(super) fn motions(sk: &mut Sketch, res: &mut Resolver, map: &SourceMap, body
                     };
                     let path = matches!(other.kind, EntKind::Arc | EntKind::Spline | EntKind::Curve)
                         || super::relations::traced_curve(sk, other);
-                    match (w.word.text.as_str(), other.kind) {
+                    match (if w.contact() { "coincident" } else { "parallel" }, other.kind) {
                         // an axis held along a path: the frame rides along it (#398 C)
                         ("coincident", _) if path => {
                             held.guide = Some((Rail::one(other), st.id));

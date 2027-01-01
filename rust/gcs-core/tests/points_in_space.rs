@@ -57,7 +57,7 @@ fn a_face_over_a_point_in_space_is_refused() {
 fn planes_stacked_by_a_distance_stand_apart_along_their_normal() {
     let mut e = read("use std\nunit mm\na := plane(u: std.x, v: std.z)\nb := plane hint(origin: (0, -10, 0))\n\
         b.u parallel std.x\nb.v parallel std.z\na distance(12) b\nn := axis hint(dir: (0, -1, 0))\n\
-        n perpendicular a\nn coincident a.origin\nn coincident b.origin\n");
+        n perpendicular a\na.origin in n\nb.origin in n\n");
     let d = diagnose(&mut e.sketch, DiagnoseOptions::default());
     assert_eq!(d.dof, 0, "{}", gcs_core::diagnose::summary(&d));
     assert!(solve(&mut e.sketch, Default::default()).success);

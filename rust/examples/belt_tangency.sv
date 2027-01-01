@@ -32,8 +32,8 @@ in std.front {
   q := point hint((50, 10))
   belt := line(p, q)
 
-  p coincident k1
-  q coincident k2
+  p in k1
+  q in k2
   belt tangent(side: right) k1
   belt tangent(side: right) k2
 

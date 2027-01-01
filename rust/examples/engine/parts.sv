@@ -17,8 +17,8 @@ component Span(k1: circle, k2: circle, side: Scalar) {
   a := point hint(at: k1, bearing: atan2(k2.center.y - k1.center.y, k2.center.x - k1.center.x) + side * 90deg)
   b := point hint(at: k2, bearing: atan2(k2.center.y - k1.center.y, k2.center.x - k1.center.x) + side * 90deg)
   s := line(a, b)
-  a coincident k1
-  b coincident k2
+  a in k1
+  b in k2
   s tangent(at: p1) k1
   s tangent(at: p2) k2
   when side > 0 {

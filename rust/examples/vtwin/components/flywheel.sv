@@ -24,7 +24,7 @@ component Flywheel(f: group) {
     radius(dhub / 2) bore
     se := point hint((0mm, -rfw))
     ssa := line(f.axes.origin, se)
-    se coincident rim
+    se in rim
     ssa perpendicular f.axes.u
     se distance(>= 0, along: v) f.axes.origin   // square to `u`, on its right
     screw_axes := std.Turned(f.axes.origin, se)

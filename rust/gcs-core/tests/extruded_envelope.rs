@@ -67,7 +67,7 @@ fix(dir == (1, 0, 0)) cut.u
 fix(dir == (0, 1, 0)) cut.v
 p := point in cut hint((20, {along}))
 fix(y == {along}) p
-p coincident flank
+p in flank
 ", rack())
 }
 

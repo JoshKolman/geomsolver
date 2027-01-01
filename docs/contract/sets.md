@@ -10,7 +10,7 @@ came from.
 centre or a line and one number (`std.sets.Sphere(c, r)`, `std.sets.Cylinder(about, r)`,
 `std.sets.Cone(about, half)`, apex at the line's start; the line is `.about`, since `axis` is an
 element's word a body cannot name bare), nothing drawn, no entity kind, kernel or `CKind` of their
-own.  A point on one is `p coincident S`, a line touching one `l tangent S` (below); two touching at
+own.  A point on one is `p in S`, a line touching one `l tangent S` (below); two touching at
 a point with one tangent plane is `k1 tangent(at: m) k2` (below, #104; `std.TangentCones` is
 retired, #265), a set grown by `d` is `{ q | q distance(<= d) S }` (F4, below; `std.sets.Offset`
 retired, [0.205]) and `k
@@ -88,16 +88,50 @@ distance (`side: outside`, marked lowered) and against a set with no inside **E0
 `expand_reach` refuses `side:` written on a distance from a set that is no recognised sheet. In
 the elaborator (`program/relations.rs::constrain`): a lowered `in` against one face of a solid (a
 `Shape::Face` with a path, no `.surface`, no `.smooth`) is `coincident`, on the face, and `not in`
-it **E040**; a lowered `in` against a plane is **E040** naming `coincident` and the plane's side as
+it **E040**; a lowered `not in` against a plane is **E040** naming the plane's side as
 an ordinate. An envelope's or a meshing's operand may be `boundary(S)` (`flatten::expand`'s
 `set_operand`, the probe applied to `S.surface`). The printer prints the notation back
 (`syntax::print::notation_text`, and `write_ref` a surface as `boundary(…)`), so a statement the
 app writes parses to what it read; a sketch on a face writes `in boundary(F.side)`.
 `tests/notation.rs` is the gate.
 
+**One word for membership** (#1922, [0.411]): `p in X` for every `X` a point is in — a line, an axis, a
+circle, an arc, a spline, a curve and a plane besides a set, a face and a solid — and `l in P`, a line
+or an axis in a plane.  A name is one set after `in`, `every` and `some` alike: a line the infinite
+line, an arc the arc alone, a circle the whole circle, and the piece between two points
+`std.sets.Segment(a, b)`.  `coincident` is between two like things, two points or two lines or axes.
+  - **Which a lowered `in` is** is read where the operand's kind is known: `Walk::memberships`
+    (`flatten/sets.rs`), before a round of set uses, of a name declared or reached by a path
+    (`EntKind::holds_points`), and `relations::member_of` of the rest, once it is an entity.  From
+    there the statement is the one contact it always was, its internal word `coincident`, and the
+    kinds a point and its holder make are spelled `in` (`CKind::operator`), so a report, the lift and
+    an edit (`edit/datums.rs`: `a in v0`) write it.
+  - **A face of a solid by its path** is one there, in a set's body: `q in block.near` is on the
+    face, bounded by its edges, as `q in a` is of a formal `a: face`, and `q in block.near.side` on
+    the side its material is on.  `q not in block.near` is E040 naming `.side`,
+    and so is a solid whose own points are put on a face (`solids::build::region`)
+    (`region_faces::a_reach_from_an_edge_is_a_capsule`).
+  - **The parentheses go with the word**: `t ==`, `t in (a, b)`, `lag ==`, `about:`.  A reading at a
+    roll (`X coincident(under: m, t == τ) x`) is between two points and stays.
+  - **An arc's bound**: `p in w` with nothing in its parentheses states the contact and
+    `ArcFraction` in `(0, 1)` (`relations::within_arc`).  `p in(about: ax) w` is on what the whole
+    circle sweeps.  A claim of such a pair is one claim with one verdict (`diagnose/claims.rs`,
+    `placed`).
+  - **Refused, once each, naming what to write** (`Written::retired`, E040): `coincident` or `@`
+    between a point and what it is in, or a line or axis and a plane, either way round.  The notation
+    marks the source's own word `Lowered::Like`, so what the flattener writes for itself is never
+    judged.  And `p in q`, `l1 in l2`, `P in p`, `p not in l` (no inside), and `every q in l`, `some q
+    in l` of a line, naming the segment (`ranging::runs_on`).  `claim every q in l: q in F` of a
+    face is one of them (`faces::curve_on_face`): asked of `std.sets.Segment(a, b)`, or a name for
+    it, the line that set draws is what the face is read along (`Walk::pieces`,
+    `Site::segment`) and called as the set is; `claim l in F` is of the piece drawn.
+  - **A line keeps its ends** for what reads the piece drawn (a length, a chain, a face), so a point
+    past them is said where its place is asked (`report::past_ends`, `--where p`).
+`tests/point_in.rs` is the gate.
+
 **A set is an envelope's operand** (#283, [0.90]): `flank := envelope(S, under: m, …)` over a set
 is applied to a hidden point keyed `{flank}#probe` (`Walk::envelope_of`, beside `region_of`, both
-through `set_operand`), `probe coincident S` stated with it; the planar pass skips it, and
+through `set_operand`), `probe in S` stated with it; the planar pass skips it, and
 `program::envelopes` reads what the body states at the probe as the surface (a cone, a cylinder) —
 never a row (`analytic.md`).
 
@@ -137,7 +171,7 @@ a seed's step in space (`place_of`), `RevolvedSurface::reversed`/`meridian_loops
 reads `{ NAME |` after `:=` as a body, not a group) and `component Name(F) := { p | … }`
 (`Component::set`, an empty body: the instance *is* the set).  Making one makes nothing
 (`flatten::sets::Site`, `Walk::set_made`).  Uses are expanded once every name is known
-(`Walk::expand_sets`, rounds, E003 past `MAX_DEPTH`): `q coincident S` walks the body under the
+(`Walk::expand_sets`, rounds, E003 past `MAX_DEPTH`): `q in S` walks the body under the
 use's own prefix (`{use scope prefix}#{stmt}.0.`, path + `Instance(stmt)`), the bound name an
 alias of `q`; `l tangent S` declares the contact at the bound name (in space, seeded at `l`'s
 middle until it is started on the set, below), states it `coincident l`, walks the body, then walks it again with `Scope::twin` set —
@@ -325,14 +359,14 @@ about a line drawn in a view is both generators; a region term's cone apex is co
 pose's `sense:`, so a lifted program keeps the root.
 
 **A bounded set** (#109, 0.285): a `ccw` in a body bounds where on the set its point is — an
-arc, `{ p | p coincident c; ccw(b, a, p) }` — applied with the body to a point put in the set and to a
+arc, `{ p | p in c; ccw(b, a, p) }` — applied with the body to a point put in the set and to a
 tangency's contact, held as any stated orientation is ([solver.md](solver.md)) and stated of no derivative.  It
 makes the set no region (`BodyShape::region`), so an arc may be touched; beside a number it is a
 condition of its own (`BodyShape::turns`), so `not in` the two is E040.  A side of another set beside
 one number is two conditions as well, `{ q | q in one; q distance(<= 5mm) b }` (`region_body`): a solid
 reads its outside as the complement and a drawn point's is E040, and neither turns the number alone.
 `tests/bounded_sets.rs`, `offsets::outside_sides_and_bounds_is_where_any_one_fails`.
-A contact's place bounded in a body, `p coincident(t in (0, 1)) k`, is one too, its bound the
+A contact's place bounded in a body, `p in(t in (0, 1)) k`, is one too, its bound the
 contact's (relations.md).
 
 **A region is a solid (§6.9, 0.62, #145 F2/F3):** `blank := solid(R)`, R a set, is `SolidDef::Region
@@ -527,7 +561,7 @@ t` a declared parameter's, and no `over` at all the whole roll, `Sweep::Rolled`,
 θ`), is cut from or kept in common with (`solid::uses`); cut from none it is E080 at its
 declaration; `solid({ p | p coincident(over s) Station(…).f })` a face family and `solid({ p | p
 coincident(over s) sec })` a face of the drawing over a declared parameter.  The developables'
-`coincident(t in (0, 1))` (a contact's place on a curve, [developables.md](developables.md)) is
+`in(t in (0, 1))` (a contact's place on a curve, [developables.md](developables.md)) is
 another clause, unchanged.  `tests/solids_as_sets.rs` is the gate.
 
 **Of a drawn curve's points** ([0.350], #74): `every q in path: B` and `some q in path: B` as
@@ -542,6 +576,10 @@ Claimed ([0.387], #1669), `claim every q in path: B`, it is the same lowering wi
 set: `notation::every` sends it there where what follows the `:` is no membership of `q`'s (`q in b`
 is containment, `inside`), and `notation::claimed` reads `claim` of the statement a word opens or
 stands in, never of the one before it.  `tests/claims_along.rs` is the gate.
+A `q` over a set that is a stretch of one curve between that curve's own ends (`std.sets.Segment`)
+ranges over that curve, and the set is what is said ([0.411]): the line its body draws is reported by
+the set as the author wrote it (`ranging::between_its_ends`), its bounds are `q`'s range and no rows, and it
+is not noted as undrawn.  A set whose own bounds cut its curve elsewhere is **E040**.
 **A block after it** ([0.408], #1924), `every q in path: { A; B }`, stated or claimed, is a quantifier
 of each statement in it (`notation::each`): the head is written again before each, so each is
 its own row, its own line of the report and its own statement to edit.  Containment takes
@@ -664,7 +702,7 @@ A region reading faces may have no support (`RegionField` with `None`): a cut ne
 
 **The distance from a set** (#183 F2) and **where an edge ends** (F7): a set a measurement names,
 or `p inside S.ends`, gets a hidden point of its own (`sets::measured_sets`: key
-`{prefix}#{stmt}.m{k}`, a probe, `inner coincident S` applied under a prefix of its own so two
+`{prefix}#{stmt}.m{k}`, a probe, `inner in S` applied under a prefix of its own so two
 sets of one statement bind apart); the measurement then names that point, elaborated as
 `Target::Set { probe, terms }` (`regions::ends_term`: `RegionShape::Ends`), the terms filled
 and the point held when the solid is built (`regions::fill_sets`). Read by
@@ -1112,7 +1150,7 @@ a rounded enclosure, a cup, a turned can, two bosses square and round, walls lea
 **`P tangent(at: m) S`, a plane tangent to a set (#145, #148, 0.56):** `sets::expand_touch`
 applies the body at `m` and walks it `Pass::Made` then `Pass::Along` toward `P.u` and `P.v`
 (`model::Toward::Axis`: the axis's `d` columns fed where a line's ends go, `dual_kernel`
-unchanged), plus `m coincident P`, dropped in `relations::constrain` where `m` is drawn in `P`.
+unchanged), plus `m in P`, dropped in `relations::constrain` where `m` is drawn in `P`.
 **No shape in Rust:** where the drawing already says what the body says along `P` (a cone's apex
 drawn on it, a cylinder's axis parallel to it), the two derivatives are dependent, and the
 diagnosis finds it by rank — a derivative row counts as a relation, and a plane touch's own
@@ -1168,7 +1206,7 @@ painted. A non-plane or no `at:`, E040; a labelled reference fills its slot
   level(M) e.p1 }` over a hidden axis `M` square to the edge, parallel to the plane.  `f0#plane`
   is a name the source cannot write, bound by the elaborator to the plane the face's edges are
   drawn in before the constraints (`planes::face_planes`, `Expansion::face_planes`, which seeds
-  `M` too).  **A revolution's side** (#373, [0.266]) is `{ p | p coincident(about: ax) e }`, the
+  `M` too).  **A revolution's side** (#373, [0.266]) is `{ p | p in(about: ax) e }`, the
   edge turned about the solid's own `about:`: `PointOnTurnedLine` (a cone, a cylinder, a plane) and
   `PointOnTurnedRound` (a torus, a sphere where the centre is on the axis), one row each in space,
   the point's distance from the profile read in the half plane through it and the axis, so it is
@@ -1184,7 +1222,7 @@ painted. A non-plane or no `at:`, E040; a labelled reference fills its slot
   normal, `+` over ordinates above the face's plane; which way along the plane it leans is the
   material's side of the edge, where `M` starts out (`solid::material_side`). Either side of the
   plane it is two planes, refused. **A prism's side over a circle or an arc** (#162, [0.317],
-  `Walk::round_side`) is `{ p | p coincident(about: M) L }`, the cylinder a revolution's straight
+  `Walk::round_side`) is `{ p | p in(about: M) L }`, the cylinder a revolution's straight
   edge sweeps: `M` a hidden axis through the centre along the face's normal, `L` a hidden line
   parallel to it from the arc's start, or from a hidden point of the circle level with its centre.
   No unknown of a use moves either, so the set is every use's, a plane touches it and a claim reads
@@ -1196,12 +1234,12 @@ painted. A non-plane or no `at:`, E040; a labelled reference fills its slot
   its plane, or about an
   axis** (#373, #737, [0.280], `Walk::along_curve`) is read at a place of the use's own, a hidden
   point `C` on the curve and a line `L` from it along the direction swept: `p coincident L`, or
-  turned, `p level(L) C` and `p coincident(about: ax) L`. So it too is one use's
+  turned, `p level(L) C` and `p in(about: ax) L`. So it too is one use's
   (`Carrier::Station`), and a claim is refused as a family's side's is, below.  **A plane touches
   it**
   (#162, [0.356], `Walk::tangent_line`) at a point said to be on it: `v tangent(at: p)` finds the
   place `C` that `p in boundary(S)` made, in whichever order the two are written, draws the curve's
-  tangent line `T` there, and touches what `T` sweeps, `{ q | q coincident(about: ax) T }` or,
+  tangent line `T` there, and touches what `T` sweeps, `{ q | q in(about: ax) T }` or,
   square to the
   plane, `{ q | q level(M) C }` with `M` square to `T` and the normal.  Two surfaces swept alike by
   curves touching at `C` touch all along what `C` sweeps, so the rows are an ordinary set's
@@ -1224,7 +1262,7 @@ painted. A non-plane or no `at:`, E040; a labelled reference fills its slot
   as is a claim, which cannot add the unknown.  **A plane touches it** (#1576, [0.364],
   `Walk::swept_side`) at a point said to be on it, `v tangent(at: p)` and `p in boundary(S)` in either
   order, and both are then read of the *surface* the edge sweeps: `trace(q over (s, t))`, `q` a hidden
-  point `q coincident(t == t) e` on the station the family itself holds drawn, `s` its running number
+  point `q in(t == t) e` on the station the family itself holds drawn, `s` its running number
   and `t` a place along the edge (round a circle, the turn of a hidden radius, `t` a turn).  It is a
   followed trace over two numbers ([parameters.md](parameters.md)), lowered and carried from the drawn
   station's pose as one over a parameter is, so its derivative is the surface's and the two rows are
@@ -1333,7 +1371,7 @@ A member that is neither is refused where the shell is used. Built by `solid::en
 **Outside a set, and Booleans as sets** (#737 P3, [0.199]): `p outside S`, `S` a set no one bound
 of which turns round in place (a conjunction, an interval, several numbers: `region_body` refuses
 it), is outside the set as its own point says it — `sets::complement` gives `S` a hidden point,
-keyed `#{stmt}.c` (`keys::outside`), applies `inner coincident S` there under a prefix of its own,
+keyed `#{stmt}.c` (`keys::outside`), applies `inner in S` there under a prefix of its own,
 and rewrites the statement `p outside inner`, which `relations::shape` names `Shape::Outside` and
 `face_or_ends` reads (`relations::outside_term`) at a region solid's point as
 `RegionShape::Outside { set: Target::Set { probe: inner } }`, filled when the

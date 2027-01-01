@@ -1,6 +1,6 @@
 //! **A point on a curve drawn in a plane is in that plane** (#249, #243 L½): a spline or a traced
 //! curve has no contact in space, so a point standing in space said `coincident` to one drawn in
-//! `P` is drawn in `P` — membership, as `p coincident P` is (§6.21's one rule, `tests/membership`)
+//! `P` is drawn in `P` — membership, as `p in P` is (§6.21's one rule, `tests/membership`)
 //! — and the statement is the 2D contact.  A line said `tangent` to one has its free ends drawn
 //! there.  A point a statement keeps in space is refused with what keeps it.
 use gcs_core::constraints::CKind;
@@ -67,7 +67,7 @@ fn near(p: [f64; 3], q: [f64; 3]) -> bool {
 #[test]
 fn a_point_in_space_on_a_spline_is_drawn_in_its_plane() {
     for view in ["std.top", "std.side"] {
-        let e = read(&format!("{}m := point hint((12mm, 22mm))\nm coincident(t == 0.5) g\n",
+        let e = read(&format!("{}m := point hint((12mm, 22mm))\nm in(t == 0.5) g\n",
             guide(view)));
         let plane = plane_of(&e, "k0");
         assert!(plane.is_some());
@@ -83,8 +83,8 @@ fn a_point_in_space_on_a_spline_is_drawn_in_its_plane() {
 /// plane it is put on and whichever is said first (P2, #141): the other holds it by a row.
 #[test]
 fn a_curve_draws_its_point_whatever_plane_it_is_also_on() {
-    let on_curve = "m coincident g";
-    for (a, b) in [(on_curve, "m coincident std.front"), ("m coincident std.front", on_curve)] {
+    let on_curve = "m in g";
+    for (a, b) in [(on_curve, "m in std.front"), ("m in std.front", on_curve)] {
         let e = read(&format!("{}m := point hint((0mm, 1mm))\n{a}\n{b}\n", guide("std.side")));
         assert_eq!(plane_of(&e, "m"), plane_of(&e, "k0"), "{a}; {b}");
         let mut got = kinds(&e);
@@ -97,7 +97,7 @@ fn a_curve_draws_its_point_whatever_plane_it_is_also_on() {
         assert!(m[1].abs() < 1e-8, "{a}; {b}: {m:?}");
     }
     // its own plane beside it states nothing more
-    for (a, b) in [(on_curve, "m coincident std.side"), ("m coincident std.side", on_curve)] {
+    for (a, b) in [(on_curve, "m in std.side"), ("m in std.side", on_curve)] {
         let e = read(&format!("{}m := point hint((0mm, 1mm))\n{a}\n{b}\n", guide("std.side")));
         assert_eq!(kinds(&e), vec![CKind::PointOnSpline], "{a}; {b}");
     }
@@ -111,7 +111,7 @@ fn a_point_in_space_on_a_traced_curve_is_drawn_in_its_plane() {
     let u = (1.2f64 * 1.2 - 1.0).sqrt().to_degrees();
     for view in ["std.top", "std.side"] {
         let e = read(&format!(
-            "{}m := point\nm coincident e hint(t: 40deg)\nm distance(12mm) o\n",
+            "{}m := point\nm in e hint(t: 40deg)\nm distance(12mm) o\n",
             involute(view)
         ));
         let plane = plane_of(&e, "o");
@@ -130,7 +130,7 @@ fn a_line_in_space_tangent_to_a_spline_is_drawn_in_its_plane() {
     // pinned at the contact's place, and at the point the contact holds (#251)
     for tangent in ["g tangent(t == 0.5) tl", "g tangent(at: m) tl"] {
         let e = read(&format!(
-            "{}m := point\nm coincident(t == 0.5) g\nq := point\ntl := line(m, q)\n\
+            "{}m := point\nm in(t == 0.5) g\nq := point\ntl := line(m, q)\n\
              {tangent}\nm distance(10mm) q\n",
             guide("std.top")
         ));
@@ -161,11 +161,11 @@ fn a_line_in_space_tangent_to_a_spline_is_drawn_in_its_plane() {
 /// space, and the refusal says what keeps it there.
 #[test]
 fn a_point_kept_in_space_is_refused_on_a_curve_with_the_cause() {
-    let src = format!("{}m := point hint((12mm, 22mm, 5mm))\nm coincident g\n", guide("std.top"));
-    refused(&src, "E062", "its seed has a `z`", "m coincident g");
-    let src = format!("{}m := point\nfix((1mm, 2mm, 3mm)) m\nm coincident e\n",
+    let src = format!("{}m := point hint((12mm, 22mm, 5mm))\nm in g\n", guide("std.top"));
+    refused(&src, "E062", "its seed has a `z`", "m in g");
+    let src = format!("{}m := point\nfix((1mm, 2mm, 3mm)) m\nm in e\n",
         involute("std.top"));
-    refused(&src, "E062", "a `fix` holds it there", "m coincident e");
+    refused(&src, "E062", "a `fix` holds it there", "m in e");
     // said once: the relation is not read again to say it has no meaning in space
     let (prog, _, _) = gcs_core::library::parse_linked(&src);
     let e = gcs_core::program::elaborate(&prog);

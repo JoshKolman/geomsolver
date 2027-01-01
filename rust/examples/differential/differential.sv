@@ -27,13 +27,13 @@ use dims (drive, bevel, spider_teeth, spider_back, side, washer, pin_d, case,
 // -- the axes -------------------------------------------------------------------------------------
 right := axis
 right parallel(sense: opposite) std.y
-std.origin coincident right
+std.origin in right
 aft := axis
 aft parallel(sense: opposite) std.x
-std.origin coincident aft
+std.origin in aft
 down := axis
 down parallel(sense: opposite) std.z
-std.origin coincident down
+std.origin in down
 
 // A point of the car, `x` forward, `y` left and `z` up.
 component At(x: Length, y: Length, z: Length) {
@@ -48,7 +48,7 @@ crossing := At(x: 0mm, y: yc, z: 0mm)
 // The pair is placed by what it does: its frame's origin on the axle, its ring gear's axis along
 // it, its pinion's level and running forward, the pinion's mean point in the car's upright plane.
 construction pair := FinalDrive(drive)
-pair.std.origin coincident std.y
+pair.std.origin in std.y
 pair.ring.ax parallel(sense: same) right
 pair.pinion.ax perpendicular std.z
 pair.pinion.ax.p1 distance(>= 0mm, along: std.x) pair.pinion.ax.p2

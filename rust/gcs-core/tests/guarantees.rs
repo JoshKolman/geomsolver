@@ -702,13 +702,13 @@ fn a_statement_may_stand_above_what_it_reads() {
         // an axis called by a direction word, given to a word that takes either
         "use std\nuse std.place (seats)\ncomponent B() {\n  p := point\n  \
          p coincident std.origin\n}\ne := point\nfix((1, 2, 3)) e\ndown := axis\n\
-         down parallel(sense: opposite) std.z\nstd.origin coincident down\ng := B()\n\
+         down parallel(sense: opposite) std.z\nstd.origin in down\ng := B()\n\
          g seats(turn: 180deg, up: down, east: std.x) e\n".to_string(),
         // a face family written as a set, over the paths it runs along, its body turned over too
         "unit mm\nuse std\nuse std.stations\ncomponent Ring(g: path, rail: path, s: Scalar) {\n  \
          st := std.stations.On(g, up: std.y, s: s)\n  rim := point in st.n, std.front\n  \
-         rim coincident rail\n  in st.n {\n    k := circle(center: st.n.origin)\n    \
-         rim coincident k\n  }\n  f := face(k)\n}\nin std.front {\n  base := point\n  \
+         rim in rail\n  in st.n {\n    k := circle(center: st.n.origin)\n    \
+         rim in k\n  }\n  f := face(k)\n}\nin std.front {\n  base := point\n  \
          top := point\n  fix((0mm, 0mm)) base\n  fix((0mm, 90mm)) top\n  \
          mid := line(base, top)\n  r0 := point\n  r1 := point\n  fix((30mm, 0mm)) r0\n  \
          fix((20mm, 90mm)) r1\n  rims := line(r0, r1)\n}\nparam s: Scalar over (0, 1)\n\

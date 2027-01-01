@@ -531,6 +531,9 @@ pub struct Expansion {
     /// **Every point of a curve, or some** (#74): each point a drawn curve's quantifier binds, by
     /// absolute key, whether it is `every`, and where its curve is written.
     pub ranging: BTreeMap<String, (bool, Span, crate::syntax::StmtId)>,
+    /// Each line whose piece a claim puts on a face (#1922), by absolute key, and
+    /// what the source calls the piece: `std.sets.Segment(a, b)`.
+    pub pieces: BTreeMap<String, String>,
     /// The solids a block runs over the faces of, whose faces were not given (#183 F4): the
     /// elaborator names them once it has built the solids, and expands again.
     pub face_repeats: BTreeSet<String>,
@@ -1440,6 +1443,9 @@ struct WordState {
     /// application's bound variables.  A ring's representative is judged by the argument as
     /// written (E021), and not again where a body reads the name (#226).
     arguments: BTreeSet<String>,
+    /// The statements a word's body places a point of its own by, claimed with the word's use until
+    /// what the point is in is known (`Walk::memberships`): each by its statement and its scope.
+    placing: BTreeSet<(crate::syntax::StmtId, String)>,
     /// The applications whose body declares something, by prefix: an operand read there may be
     /// built on rather than related, which a ring's instance may not do with its frame's datums
     /// (#566).
@@ -1462,6 +1468,8 @@ struct SetState<'a> {
     binders: BTreeMap<String, (String, String)>,
     /// Each point bound along a drawn curve — see `Expansion::ranging`.
     ranging: BTreeMap<String, (bool, Span, crate::syntax::StmtId)>,
+    /// Each line whose piece a claim puts on a face — see `Expansion::pieces`.
+    pieces: BTreeMap<String, String>,
     /// Each band of a recognised sheet at a probe (#645) — see `Expansion::sheets`.
     sheets: Vec<developable::SheetInfo>,
     shells: Vec<developable::EnclosedInfo>,
@@ -1857,6 +1865,7 @@ impl<'a> Walk<'a> {
                 probes: Vec::new(),
                 binders: BTreeMap::new(),
                 ranging: BTreeMap::new(),
+                pieces: BTreeMap::new(),
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(), said: BTreeSet::new(), broken: BTreeSet::new(),
@@ -2076,6 +2085,7 @@ impl<'a> Walk<'a> {
         // a solid swept from a curve is swept from its face, before a block reads its faces
         self.bounded_faces();
         self.expand_pending();
+        self.memberships();
         self.expand_fits();
         self.expand_sheets();
         // what each reading at an instant reads, once every name is known (#391 S2): a solid's
@@ -2161,6 +2171,7 @@ impl<'a> Walk<'a> {
             probes: self.sets.probes,
             binders: self.sets.binders,
             ranging: self.sets.ranging,
+            pieces: self.sets.pieces,
             sheets: self.sets.sheets,
             shells: self.sets.shells,
             sets: self.sets.by,

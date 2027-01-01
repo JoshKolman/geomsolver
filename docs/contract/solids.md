@@ -1035,7 +1035,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   frame, the claim over the parameter.  **Whose view the roll is in is read off the solids it
   names** (#1924, [0.408], `rolled`): the frame's own motion where one of them is placed under that,
   else that motion as the frame they are placed `seen_from:` sees it (`wankel.sv`, `arc_rotor
-  at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.406.
+  at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.407.
   Only a solid it names: a copy placed at an instant inside a body it names is how a pattern is drawn
   (`hypoid_drive`'s spokes) and stands still because it
   is drawn still.  `solid_claim.rs`'s `a_claim_over_one_frame_says_what_it_leaves_standing` (a
@@ -1643,7 +1643,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   is the gate: `solid_loft`, `solid_elbow`, `solid_bend` and `solid_twist` at their closed forms off
   the B-rep to 1e-9, their walls by name and kind, `std.stations.On` agreeing with each kind's word.
 - **A guide in space** (#363 S1, [0.122]): a curve traced in space is a `path`, so a station
-  stands on it by `m coincident(t == s) g`, `g tangent(at: m) tl` and a plane square to `tl`
+  stands on it by `m in(t == s) g`, `g tangent(at: m) tl` and a plane square to `tl`
   turned by `Minimal`'s rate from a home square to `up` — the frame integrated, as along
   `std.stations.OnHelix` — which is `std.stations.On` itself since [0.123] (S2: a frame holding `v`
   along `up` at every station leaned its plane off square to a twisted tangent, silently).  `On`

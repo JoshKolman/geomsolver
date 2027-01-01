@@ -1485,8 +1485,8 @@ a := point hint(y: 1mm)
 b := point hint(y: 1mm)
 c := point
 fix((0mm, 3mm)) c
-a coincident k hint(t: -1)
-b coincident k hint(t: 1)
+a in k hint(t: -1)
+b in k hint(t: 1)
 fix(x == -1mm) a
 fix(x == 1mm) b
 }
@@ -1532,7 +1532,7 @@ component Hyperbola(near: point, far: point, a: Length, u: Angle) {
   ray := line(far, q)
   far distance(2 * a) q
   foci angle(u) ray
-  p coincident ray
+  p in ray
   line(p, q) equal line(p, near)
 }
 in std.front {
@@ -1547,8 +1547,8 @@ in std.front {
   line(o, near) equal line(o, corner)
   low := point hint((5.66, -6))
   high := point hint((5.66, 6))
-  low coincident k hint(t: -25)
-  high coincident k hint(t: 25)
+  low in k hint(t: -25)
+  high in k hint(t: 25)
   fix(y == -6mm) low
   fix(y == 6mm) high
   foot := point hint((0, -6))

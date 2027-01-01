@@ -34,9 +34,9 @@ fn circles_touch_from_outside_whatever_their_radii_start_at() {
         let h = 0.05 * 1.15f64.powi(i);
         let e = build(&format!("{HEAD}k := circle(center: a) hint(r: {h:.4})
 j := circle(center: c) hint(r: {h:.4})
-b coincident k
+b in k
 k tangent j
-q coincident j
+q in j
 horizontal line(b, c)
 "));
         let mut sk = e.sketch.clone();
@@ -109,7 +109,7 @@ fn a_tangency_that_names_no_side_is_met_on_the_one_it_starts_on() {
 #[test]
 fn a_radius_whose_sign_no_row_reads_is_turned() {
     let e = build(&format!("{HEAD}k := circle(center: a)
-b coincident k
+b in k
 in std.front {{
   o := fix((30mm, 0mm)) point
   s := fix((34mm, 3mm)) point
@@ -140,7 +140,7 @@ fn a_circle_that_only_touches_on_the_other_side_is_said() {
     let doc = |side: &str, x: f64| format!(
         "unit mm\nuse std\nin std.front {{\n a := fix((0,0)) point\n b := fix((3mm,-5mm)) point\n \
          b2 := fix((3mm,9mm)) point\n w := line(b, b2)\n q := fix((0mm,3mm)) point\n \
-         c := point hint(({x},3))\n k := circle(center: c)\n a coincident k\n \
+         c := point hint(({x},3))\n k := circle(center: c)\n a in k\n \
          w tangent{side} k\n c level(u) q\n}}\n");
     for x in [6.0, 1.0] {
         let mut e = crate::common::build(&doc("(side: right)", x));

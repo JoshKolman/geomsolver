@@ -1348,7 +1348,15 @@ fn notation_text(w: &Written) -> Option<String> {
     });
     let frames = frames_text(frame("under"), frame("seen_from"));
     if over.is_none() && frames.is_empty() {
-        return None;
+        if word != "coincident" {
+            return None;
+        }
+        // where on it, or what turns it (#1922): `p in(t == 0.4) l`, its seeds after it
+        let (parts, hints) = written_parts(&w.args, false);
+        let hint = hint_of(&hints);
+        let args = if parts.is_empty() { String::new() } else { format!("({})", parts.join(", ")) };
+        let tail = if hint.is_empty() { hint } else { format!(" {hint}") };
+        return Some(format!("{point} in{args} {set}{tail}"));
     }
     let (var, ends) = match over {
         Some((key, ends)) => {

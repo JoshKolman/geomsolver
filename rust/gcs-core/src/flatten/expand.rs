@@ -1695,11 +1695,13 @@ impl<'a> Walk<'a> {
         let k = w.args.iter().position(|a| matches!(a, crate::syntax::OpArg::Within { .. }))?;
         let crate::syntax::OpArg::Within { key, cmp, lo, hi } = w.args.remove(k) else { return None };
         if key.text != "t" || w.word.text != "coincident" {
-            let m = format!("an interval is of a contact's place, `p coincident(t in (0, 1)) \
+            let m = format!("an interval is of a contact's place, `p in(t in (0, 1)) \
                              line(m, n)`: `{}` is no contact's `t`", key.text);
             self.err(Code::E040, key.span, m);
             return None;
         }
+        // the contact, whose place the bound beside it says: of an arc, no other (#1922)
+        w.lowered = crate::syntax::Lowered::No;
         Some((key, cmp, lo, hi))
     }
 
@@ -2463,7 +2465,7 @@ impl Walk<'_> {
             }
             let Some(w) = r.form.written() else { continue };
             let [rp, rq] = &w.ops[..] else { continue };
-            if w.word.text != "coincident" || !w.args.is_empty() {
+            if !w.contact() || !w.args.is_empty() {
                 continue;
             }
             // the point first: `P coincident p` puts the plane through the point, by a row

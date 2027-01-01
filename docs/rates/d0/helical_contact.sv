@@ -34,14 +34,14 @@ centres := (rb1 + rb2) / cos(alpha)
 component Contact(P: plane, pinion: frame, gear: frame, home: line, phi: Angle,
                   sigma: Scalar) {
   x := point
-  x coincident P                                           // the surface of action
+  x in P                                                   // the surface of action
   initially {
-    x coincident(t == sigma) home                          // the Cauchy data
+    x in(t == sigma) home                                  // the Cauchy data
   }
   k := point
   nl := line(x, k)
   length(10mm) nl
-  k coincident P                                           // the normal lies in P...
+  k in P                                                   // the normal lies in P...
   nl perpendicular rate(x over sigma)                      // ...square to the line: (2)
   rate(x over phi, seen_from: pinion) perpendicular nl     // (3)
   rate(x over phi) perpendicular rate(x over sigma)        // the gauge
@@ -69,7 +69,7 @@ std.Turn(gear, about: shaft2, ratio: -rb1 / rb2)     // the mesh: `gear` seen fr
 P := plane hint(origin: (8, 18, 0))
 P.v parallel std.z
 P.u perpendicular std.z
-P.origin coincident std.top
+P.origin in std.top
 spoke := line(c1, P.origin)
 spoke perpendicular P.u
 length(rb1) spoke
