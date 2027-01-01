@@ -90,6 +90,8 @@ impl Walk<'_> {
     /// number, relation word, call and direction in it, said once where it is written, and the set
     /// broken (`SetState::broken`).  Before any use of it is expanded.
     pub(super) fn set_reads(&mut self, alias: &BTreeMap<String, String>) {
+        // first whether any goes round to itself (#1932), which no reader of one may follow
+        self.set_rings(alias);
         if self.sym.is_some() || self.sets.made.is_empty() {
             return;
         }

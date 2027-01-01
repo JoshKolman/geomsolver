@@ -1,7 +1,7 @@
 # Sets and regions
 
 Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you touch
-`flatten/sets.rs`, `set_trace.rs`, `program/set_uses.rs`, `solid/region.rs`, `solid/faces.rs`, a set in `std.sets`, or a drawn face read
+`flatten/sets.rs`, `flatten/set_rings.rs`, `set_trace.rs`, `program/set_uses.rs`, `solid/region.rs`, `solid/faces.rs`, a set in `std.sets`, or a drawn face read
 as a set (`RegionShape::Section`, an `over` in a relation's parentheses). An issue number (#n)
 or a spec version ([0.n], see the [language changelog](../solvent-changelog.md)) says where a rule
 came from.
@@ -47,6 +47,19 @@ see, wait for a use.  An index (`rows[0].bore`) is not read.  The set is then **
 reading a number that did not work out where it is defined is broken alike, with nothing said of it.
 Gate: `names::what_a_set_reads_that_is_not_there_is_said_used_or_not`,
 `imported_groups::a_renamed_groups_member_is_judged_in_a_set`.
+
+**Sets make no ring** (#1932, `flatten/set_rings.rs`): `a := { q | q not in b }` beside `b := { q | q
+not in a }` says nothing of any point, and a walk that follows a set to those it is made of would go
+round for ever (`reach_across` did, out of stack).  So it is asked once, first thing of
+`Walk::set_reads`, and no walk guards itself: each set's body is read for the sets it names, in
+place, past a block, through a call or a defined word as what that reads of what it is given, and a
+set that comes back to itself is **E041** in the words a number that does is, at a set of the
+document's where the ring has one, naming the others: "`a` is defined in terms of itself, through
+`b`".  Once a ring, used or not, and once for all the instances of a component.  Every set in a ring
+or over one is broken, as above, so what uses it is quiet.  What is read past a set (`a.r`), a block
+whose `when` does not hold, and a family's call of itself are no reading of the set.  A solid over a
+set that reads the solid is the solid's ring (`solid::faces::reads_itself`).  A walk that follows one
+set to another by name may rely on this after `set_reads`, and not before.  Gate: `set_rings`.
 
 **The notation of sets** (#783, [0.205]): the parser lowers it, token by token, to the forms the
 rest of this file reads (`syntax/notation.rs`, run on every text `parse_at` reads, a module's

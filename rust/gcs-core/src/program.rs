@@ -58,6 +58,7 @@ mod witnessed;
 mod words;
 mod traced;
 
+pub(crate) use diagnostics::through;
 pub use diagnostics::{Code, Diag, Severity};
 pub use refused::{refusal_cause, refusal_site, with_free, Free};
 pub use cutters::cutters;

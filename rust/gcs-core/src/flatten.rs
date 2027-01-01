@@ -38,6 +38,7 @@ mod words;
 mod apply;
 mod sets;
 mod set_names;
+mod set_rings;
 pub mod developable;
 mod faces;
 mod interfaces;
@@ -1471,7 +1472,8 @@ struct SetState<'a> {
     /// Where a set's body names what is nothing, said so (`Walk::set_names`).
     said: BTreeSet<Span>,
     /// The sets whose body reads a number, a word or a call that is not there, said so
-    /// (`Walk::set_reads`): what uses one is quiet.
+    /// (`Walk::set_reads`), or that are in a ring of sets or read one (`Walk::set_rings`): what
+    /// uses one is quiet.
     broken: BTreeSet<String>,
 }
 
