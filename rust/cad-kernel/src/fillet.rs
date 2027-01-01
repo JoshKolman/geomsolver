@@ -1454,15 +1454,15 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     let along = |d: V| move |c: &Curve| matches!(c,Curve::Line {d: way,..} if norm(cross(unit(*way),unit(d))) < 1e-12);
     let lip = ruled.and_then(|d| overrun::throughout(b,&first_lips,&along(d))).filter(|_| first_over.is_empty());
     if let Some(d) = ruled.filter(|_| !spills || lip.is_some()) {
-        let held = lip.and_then(|l| l.against(b,[oa,ob][1-l.k],on_spine(0.),d,r,concave,&|c| toward(1-l.k,c)));
         // (a ball that would go into the face beyond the edge rolls against that: refused below by the
         // face that ends short of it, as where no lip holds it)
-        let lip = lip.filter(|_| held.is_some());
+        let held = lip.and_then(|l| Some((l,l.against(b,[oa,ob][1-l.k],on_spine(0.),d,r,concave,&|c| toward(1-l.k,c))?)));
         let on = |u: f64,c: V| add(c,sub(spine.point(t0+span*u),spine.point(t0)));
-        let frame = |u: f64| held.map_or_else(|| on_spine(u),|(c,ways)| (on(u,c),ways));
+        let frame = |u: f64| held.map_or_else(|| on_spine(u),|(_,(c,ways))| (on(u,c),ways));
         let mut sides_faces = sides_faces.clone();
-        if let Some(l) = lip { sides_faces[l.k].push(l.into); }
+        if let Some((l,_)) = held { sides_faces[l.k].push(l.into); }
         let reach = reach_of(&frame)?;
+        if let Some((l,_)) = held.filter(|_| concave) { stands_clear(b,&[l],&sides_faces,&ends,&frame,r,tol,&names())?; }
         holds_ball(b,&uses,&sides_faces,&chain,&ends,&frame,&surfaces,sides,r,reach,tol,&names(),wedge)?;
         let ((c0,e),(c1,_)) = (frame(0.),frame(1.));
         let trims: Vec<Trim> = ends.into_iter().map(|x| x.trim).collect();
@@ -1487,11 +1487,11 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     };
     let (mut t0,mut span) = (t0,span);
     // (the lips held to an end, each with where along the spine, on past that end)
-    let to_end: Vec<(&overrun::Lip,[f64;2])> = first_lips.iter().filter(|l| concave && (0..ends.len()).any(|j| l.at[j] == [0.,1.][j]))
+    let to_end: Vec<(&overrun::Lip,[f64;2])> = first_lips.iter().filter(|l| concave && (0..ends.len()).any(|j| l.runs_to(j)))
         .map(|l| (l,[if l.at[0] == 0. { f64::NEG_INFINITY } else { t0+span*l.at[0] },if l.at[1] == 1. { f64::INFINITY } else { t0+span*l.at[1] }]))
         .collect();
     for (j,end) in ends.iter().enumerate().filter(|_| concave) {
-        let Some(l) = first_lips.iter().find(|l| l.at[j] == [0.,1.][j]) else { continue };
+        let Some(l) = first_lips.iter().find(|l| l.runs_to(j)) else { continue };
         let faces_meet = super::geom::Traced::new(surfaces[0].clone(),surfaces[1].clone(),Vec::new(),false);
         let vertex = b.vertices()[end.trim.vertex as usize].p;
         let past = |t: f64| -> Option<bool> {
@@ -1577,7 +1577,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     let reach = reach_of(&frame_at)?;
     // (held at an edge, the faces' own corner stands farther off than where its arc's tangents cross)
     let reach = if concave && !lips.is_empty() {
-        (0..=256).map(|i| { let c = frame_at(i as f64/256.).0; distance(c,run_foot(b,&chain,c)) }).fold(reach,f64::max)
+        reach.max(knife_reach(b,&chain,&frame_at,r,&names())?)
     } else { reach };
     // (read uncached: the band's probes are no stations the fit asks for; a face a contact runs
     // onto across a seam one of its side's)
@@ -1585,6 +1585,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     for o in &over { held[o.k].push(o.into); }
     // (and a lip's face beyond, which the ball touches only at the lip)
     for l in &lips { held[l.k].push(l.into); }
+    if concave { stands_clear(b,&lips.iter().collect::<Vec<_>>(),&held,&ends,&frame_at,r,tol,&names())?; }
     holds_ball(b,&uses,&held,&chain,&ends,&frame_of,&surfaces,sides,r,reach,tol,&names(),wedge)?;
     // fitted to a tenth of the boundary's own tolerance however loosely `tol` reads it
     // (`canal_fitted`), and refused past the bar asked, no worse than a ten-millionth of the
@@ -2846,6 +2847,7 @@ fn revolved(b: &Brep,m: &Meeting,onto: &super::geom::Traced,o: V,z: V,r: f64,tol
     let mut sides_faces = sides_faces.clone();
     let (c,e) = match held { Some((l,ball)) => { sides_faces[l.k].push(l.into); ball } None => (c,e) };
     let sides_faces = &sides_faces;
+    if let Some((l,_)) = held { stands_clear(b,&[l],sides_faces,&[],&turned(c,e),r,tol,names)?; }
     let touch = e.map(|d| add(c,scale(d,r)));
     if (0..2).any(|k| surfaces[k].implicit(touch[k]).abs() > 1e3*tol) {
         return Err(KernelError::failed(format!("the ball between {names} rolls nowhere")));
@@ -3044,6 +3046,36 @@ fn held_by(b: &Brep,names: &str,on: [(usize,&Surface);2],c: V,r: f64,tol: f64) -
     let Some((f,_)) = on.into_iter().find(|&(_,s)| within_reach(s,c,r,tol)) else { return Ok(()) };
     Err(KernelError::failed(format!("the ball of {names}, of radius {}, is larger than `{}` can hold",crate::util::json::fmt_g(r,6),b.faces()[f].name))
         .of(About::Face(f)))
+}
+
+/// **Whether a fill's ball held by a lip stands clear of the rest of the body** (#1931): of every face
+/// but the sides' own and the one beyond the lip (`sides_faces`, `Lip::rests`) and those the run ends on
+/// (`ends`), each of the balls `lips` hold no nearer than its radius. Held by an edge the ball stands nearer
+/// the wall than one that touches its face, over whatever lies behind the edge: a taller wall set back
+/// from a ledge by less than that would have the ball in it. What lies past an end's cut is cut off.
+#[allow(clippy::too_many_arguments)]
+fn stands_clear(b: &Brep,lips: &[&overrun::Lip],sides_faces: &[Vec<usize>;2],ends: &[Stop],frame_at: &dyn Fn(f64) -> (V,[V;2]),
+    r: f64,tol: f64,names: &str) -> Result<(),KernelError> {
+    if lips.is_empty() { return Ok(()) }
+    let located = Located::new(b,tol);
+    let mut feet = Default::default();
+    let touched: std::collections::BTreeSet<usize> = sides_faces.iter().flatten()
+        .chain(ends.iter().flat_map(|s| &s.faces)).copied().collect();
+    let cut_off = |p: V| ends.iter().flat_map(|s| &s.trim.cuts).any(|c| c.kept(p) < tol);
+    let n = Band::STATIONS;
+    for u in (0..=n).map(|i| i as f64/n as f64) {
+        let Some(lip) = lips.iter().find(|l| l.holds(u)) else { continue };
+        let c = frame_at(u).0;
+        if cut_off(c) { continue }
+        for f in (0..b.faces().len()).filter(|f| !touched.contains(f) && located.face_gap(*f,c) < r) {
+            let Some((d,at)) = located.face_foot(f,c,&mut feet) else { continue };
+            if d >= r-on_bar(tol) || cut_off(at) { continue }
+            let [on,into] = [lip.on,f].map(|f| b.faces()[f].name.joined());
+            return Err(KernelError::failed(format!("the ball of {names}, of radius {}, is larger than `{on}` can hold: \
+                held by its edge it would stand in `{into}` behind it",crate::util::json::fmt_g(r,6))).at(Witness::Point(at)).of(About::Face(lip.on)))
+        }
+    }
+    Ok(())
 }
 
 /// `holds_ball` of a ball whose radius at `u` is `radius(u)`, `r` the most it is.
@@ -4090,8 +4122,8 @@ fn way_in(b: &Brep,e: usize,q: V,f: usize) -> Option<V> {
 /// curve is read on past (`rim_runs_on`), the one nearest `p`, its point nearest `p` and the curve's
 /// tangent there.  The roll's own reading of a lip (`overrun`), for the field to read the ball by.
 pub fn rim_foot(b: &Brep,rims: &[(usize,[bool;2])],p: V) -> Option<(usize,V,V)> {
-    rims.iter().filter_map(|&(e,on)| overrun::foot(b,&[overrun::LipEdge {e,on}],p,true).map(|(q,t)| (e,q,t)))
-        .min_by(|x,y| distance(x.1,p).total_cmp(&distance(y.1,p)))
+    let edges: Vec<overrun::LipEdge> = rims.iter().map(|&(e,on)| overrun::LipEdge {e,on}).collect();
+    overrun::foot(b,&edges,p,true).map(|(i,q,t)| (edges[i].e,q,t))
 }
 
 /// At which of its ends the roll reads the curve of edge `e`, a wall's rim, on past it: where a face of

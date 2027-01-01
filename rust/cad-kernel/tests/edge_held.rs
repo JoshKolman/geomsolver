@@ -356,3 +356,24 @@ fn a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides() {
         }
     }
 }
+
+/// **A ledge before a taller wall**: held by the ledge's edge, the ball's centre stands `out(h)` off it and
+/// so `out(h)+back` off the wall set `back` behind it; built where that is no less than the ball, and
+/// refused by that wall's name where it would stand in it — straight, and turned about an axis.
+#[test]
+fn a_ball_held_by_a_ledge_stands_clear_of_a_wall_behind_it() {
+    let h = 0.1;
+    for (back,clear) in [(0.3,false),(1.-out(h)-1e-3,false),(1.-out(h)+1e-3,true),(0.8,true)] {
+        let wall = [[-4.,-2.],[6.,-2.],[6.,0.],[0.,0.],[0.,h],[-back,h],[-back,6.],[-4.,6.]];
+        let straight = named(bar(&wall,0.,8.));
+        let p = |i: usize| [6.+wall[i%8][0],0.,wall[i%8][1]];
+        let edges = (0..8).map(|i| ProfileEdge::Line {a:p(i),b:p(i+1)}).collect();
+        let turned = named(revolve(&Profile {origin:p(0),normal:[0.,-1.,0.],loops:vec![edges],names:vec![]},
+            [0.;3],[0.,0.,1.],TAU).unwrap());
+        for (body,at) in [(straight,[0.,4.,0.]),(turned,[6.,0.,0.])] {
+            if clear { filled(&body,at,None); continue }
+            let why = roll(&body,at,R,tolerance(body.size())).unwrap_err().to_string();
+            assert!(why.contains("held by its edge it would stand in"),"{back}: {why}");
+        }
+    }
+}

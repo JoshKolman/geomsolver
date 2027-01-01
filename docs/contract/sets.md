@@ -704,7 +704,11 @@ it bounds: `wall := { q | q in boundary(a.smooth); q in crease.reach }`, and `c 
 rim the distance from the rim: the same ball at the rim itself, where the two meet with one gradient. A rim
 cut off by a face the run ends on is read on past it, as the run is carried on, by the kernel's own reading of
 the edge that holds its rolled ball (`brep::fillet::rim_foot`), so the field and the exact build hold the ball by
-one rule; and a distance reads the rims within twice the ball's touch of the edge alone, so a wall tall enough is
+one rule — a rim of that connected piece of the face alone (`RimPiece`): a slot through a gusset leaves two, and
+the tall one's top read on over the other held a ball there that the kernel's does not
+(`edge_held::a_rim_holds_no_ball_along_the_piece_of_a_wall_it_does_not_bound`). Where the distance is nothing the
+set is on the surface, and past a rim on the rim, and never what is behind them
+(`edge_held::a_wall_as_far_as_it_reaches_is_its_surface_and_not_what_is_behind_it`). A distance reads the rims within twice the ball's touch of the edge alone, so a wall tall enough is
 what it was, bit for bit. `p in S.reach` of a solid's own point is that bound by itself.
 `edge_held` is the gate.
 

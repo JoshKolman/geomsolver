@@ -1212,6 +1212,7 @@ and one ending within a hundredth of where the ball's touch reaches the lip.
 `edge_held::a_ball_rolls_along_an_edge_across_a_barrel`,
 `edge_held::a_ball_swings_round_the_corner_its_edge_comes_down_about`,
 `edge_held::a_ball_rests_on_the_rim_under_a_holes_mouth_and_not_over_it`,
+`edge_held::a_ball_held_by_a_ledge_stands_clear_of_a_wall_behind_it`,
 `edge_held::a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides`,
 `edge_held::a_convex_edge_under_a_wall_too_low_all_along_is_refused_still`.
 
@@ -1235,7 +1236,10 @@ still. **The run is carried on by the ball the edge holds** until its whole sect
 off, as every run is; and where a section's arc leaves the edge behind the face's surface, it is cut off
 where it comes out of it (`Lip::out_of`), the strip on the face running to there. **The ball rests on
 the edge alone** (`Lip::rests`): one whose centre stands over the face beyond the edge would go into the
-material there, and is refused. **The face lies between the edge and the run** (`Lip::stands`): a hole's
+material there, and is refused. **And it stands clear of the rest of the body** (`stands_clear`): held by an
+edge its centre is nearer the wall than a ball's that touches the face, over whatever is behind the edge, and a
+taller wall set back from a ledge by less than the ball needs is refused by that wall's name
+(`edge_held::a_ball_held_by_a_ledge_stands_clear_of_a_wall_behind_it`). **The face lies between the edge and the run** (`Lip::stands`): a hole's
 mouth in it holds the ball by the rim under it, and against the rim over it the fill would hang across
 the mouth, its back bare, 0.39 of it on a hole of 1.
 
