@@ -319,8 +319,12 @@ fn write_stmt(out: &mut String, k: &StmtKind) {
         StmtKind::SolidRel(r) => {
             let (or, not) = r.word.joined();
             write_ref(out, &r.body);
-            out.push_str(if or { " or" } else { " and" });
-            out.push_str(if not { " { p | p not in " } else { " { p | p in " });
+            out.push_str(if or { " or " } else { " and " });
+            // a set written in place is the contribution itself, not one more round it
+            if !not && r.what.path.is_empty() && r.what.root.text.starts_with("#s") {
+                return write_ref(out, &r.what);
+            }
+            out.push_str(if not { "{ p | p not in " } else { "{ p | p in " });
             write_ref(out, &r.what);
             out.push_str(" }");
         }

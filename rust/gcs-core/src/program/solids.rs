@@ -348,13 +348,18 @@ fn body_rule(
     // it is declared
     for i in crate::solid::defined::unended(sk) {
         let name = sk.solids[i].name.clone();
+        // (a set written in place has no name to write the cut by)
+        let cut = match crate::vocab::said_path(&name) {
+            Some(name) => format!(" (`{name} cut body`)"),
+            None => String::new(),
+        };
         let why = match sk.solids[i].def {
             SolidDef::Through { .. } => format!(
                 "`{name}` is a prism through everything, which only the bodies it is cut from \
-                 bound: cut it from one (`{name} cut body`), or bound it by two ordinates"),
+                 bound: cut it from one{cut}, or bound it by two ordinates"),
             _ => format!(
                 "`{name}` is what a body occupies under a motion at any roll, which only the \
-                 bodies it is cut from bound: cut it from one (`{name} cut body`), or bound the \
+                 bodies it is cut from bound: cut it from one{cut}, or bound the \
                  roll, `some t in (a, b)`"),
         };
         diags.push(Diag::new(Code::E080, declared_at(body, &name), None, why));

@@ -141,16 +141,17 @@ pub fn trimmed(sk: &mut Sketch, i: usize) -> bool {
     true
 }
 
-/// **Whether region solid `i` is a set of half-spaces kept in common with a body** (#953,
-/// `trimmed`): every term an ordinate (`RegionShape::Plane`), and `i` in the set some body keeps
-/// in common with it — bounded by that body's material, not by anything of its own, so read with
-/// no end (`region::general`) and built over that material's box (`bounded`, `Node::Half`).
+/// **Whether region solid `i` is a set of half-spaces ended by a body** (#953, `trimmed`): every
+/// term an ordinate (`RegionShape::Plane`), and `i` in the set some body keeps in common with it,
+/// or cut from one and closed by none of its own terms (#1923) — bounded by that body's material,
+/// not by anything of its own, so read with no end (`region::general`) and built over that
+/// material's box (`bounded`, `Node::Half`).
 pub fn kept_half(sk: &Sketch, i: usize) -> bool {
     let Some(SolidDef::Region { terms, .. }) = sk.solids.get(i).map(|s| &s.def) else {
         return false;
     };
     !terms.is_empty() && terms.iter().all(|t| matches!(t.shape, RegionShape::Plane { .. }))
-        && in_common(sk, i)
+        && (in_common(sk, i) || cutting(sk, i) && !super::region::closes(sk, terms))
 }
 
 /// Whether some body keeps solid `i` in common with it.
@@ -249,18 +250,39 @@ fn has_end(sk: &Sketch, i: u32, unsolved: Unsolved, none: &dyn Fn(usize) -> bool
     false
 }
 
-/// **Whether region solid `i` is ended by the body it is kept in common with, and by nothing of
-/// its own** (#953, #1870): a set of half-spaces (`kept_half`), or one of half-spaces, balls,
-/// cylinders and cones, a cone grown or shrunk too (#1896; a ball's and a cylinder's offset is its
-/// radius moved), within them or outside, that they do not close (`region::closes`) — a
-/// ring outside a cylinder.  Read with no end (`region::general`) and built over that body's
-/// material (`bounded::kept`).  One its own terms close is the region it is, kept in common as
-/// any solid is.
+/// Whether some body has solid `i` cut from it, and none has it for material: a set with no end
+/// is refused in union with a body, whatever else is cut by it.
+fn cutting(sk: &Sketch, i: usize) -> bool {
+    let i = i as u32;
+    let mut cut = false;
+    for s in &sk.solids {
+        let SolidDef::Body { stock, on, through, .. } = &s.def else { continue };
+        if *stock == i || on.contains(&i) {
+            return false;
+        }
+        cut |= through.contains(&i);
+    }
+    cut
+}
+
+/// **Whether region solid `i` is ended by the bodies it is kept in common with or cut from, and
+/// by nothing of its own** (#953, #1870, #1923): a set of half-spaces (`kept_half`), or one of
+/// half-spaces, balls, cylinders and cones, a cone grown or shrunk too (#1896; a ball's and a
+/// cylinder's offset is its radius moved), within them or outside, that they do not close
+/// (`region::closes`) — a ring outside a cylinder, a rod of no length.  Read with no end
+/// (`region::general`) and built over those bodies' material (`bounded::kept`).  One its own
+/// terms close is the region it is, kept in common or cut as any solid is.
 pub fn kept_endless(sk: &Sketch, i: usize) -> bool {
+    kept_half(sk, i) || endless(sk, i) && (in_common(sk, i) || cutting(sk, i))
+}
+
+/// Whether region solid `i` is a set of half-spaces, balls, cylinders and cones, within them or
+/// outside, that has no end of its own (`region::closes`).
+pub fn endless(sk: &Sketch, i: usize) -> bool {
     let Some(SolidDef::Region { terms, .. }) = sk.solids.get(i).map(|s| &s.def) else {
         return false;
     };
-    kept_half(sk, i) || in_common(sk, i) && open(sk, terms)
+    open(sk, terms)
 }
 
 /// Whether `terms` are half-spaces, balls, cylinders and cones that close no region.

@@ -151,6 +151,18 @@ pub(super) fn probe(solid: &str) -> String {
 
 const PROBE: &str = "#probe";
 
+/// The solid of a set a body is made with (`tools`): `{set}#tool`, which a face of it is not
+/// called by (`vocab::public_path`).
+pub(super) fn tool(set: &str) -> String {
+    format!("{set}{}", crate::vocab::TOOL)
+}
+
+/// What is left of a set a body is kept in common with once the solids it is outside of are cut
+/// from the body (`Walk::taken_apart`): `{set}#rest`, called by the set's name as its solid is.
+pub(super) fn rest(set: &str) -> String {
+    format!("{set}{}", crate::vocab::REST)
+}
+
 /// What the `k`th name a solid's set says is known by where the solid stands in another scope
 /// than the set (`Walk::said_elsewhere`): `{solid}#name{k}`.
 pub(super) fn said_name(solid: &str, k: usize) -> String {
@@ -200,6 +212,12 @@ pub(super) fn carried_from(leg: &str) -> String {
 /// reads it (#243 L8): `{face}#run{k}`.
 pub(super) fn run(face: &str, k: usize) -> String {
     format!("{face}#run{k}")
+}
+
+/// The face a closed curve bounds, where a solid is swept from the curve (`bounded`): called by the
+/// curve's name (`vocab::public_path`).
+pub(super) fn bounded(curve: &str) -> String {
+    format!("{curve}{}", crate::vocab::BOUNDED)
 }
 
 /// A face written in place in a solid's statement, by the solid's name: `{solid}#face`.

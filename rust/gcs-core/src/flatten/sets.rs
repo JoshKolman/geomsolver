@@ -145,6 +145,15 @@ impl Site {
         self
     }
 
+    /// This set but for the statements `not` picks by index, or `None` where nothing left bounds
+    /// its point.
+    pub(super) fn without(&self, not: impl Fn(usize) -> bool) -> Option<Site> {
+        let mut lit = self.lit.clone();
+        lit.body = lit.body.into_iter().enumerate().filter(|(k, _)| !not(*k)).map(|(_, st)| st).collect();
+        let left = Site { written: self.written.clone(), ..Site::of(lit, self.scope.clone(), self.depth) };
+        left.shape.region.then_some(left)
+    }
+
     /// A set whose body is already as a site holds it, its shape read.
     fn of(lit: SetLit, scope: Scope, depth: usize) -> Site {
         let shape = BodyShape::of(&lit);
@@ -475,6 +484,7 @@ impl<'a> Walk<'a> {
             if !self.out.iter().any(|(st, _, _)| words(st)) {
                 return;
             }
+            self.bounded_faces();
             let alias = self.alias_table();
             let out = std::mem::take(&mut self.out);
             let mut next = super::emitted::Emitted::default();
@@ -731,6 +741,9 @@ impl<'a> Walk<'a> {
                             if self.sets.of_solids.contains(&owner) {
                                 self.sets.of_solids.insert(abs.clone());
                             }
+                            if self.sets.measured.contains(&owner) {
+                                self.sets.measured.insert(abs.clone());
+                            }
                             self.sets.binders.insert(abs, (group.clone(), owner.clone()));
                         }
                     }
@@ -820,6 +833,9 @@ impl<'a> Walk<'a> {
         self.sets.probes.push(key.clone());
         if self.sets.of_solids.contains(&point) {
             self.sets.of_solids.insert(key.clone());
+        }
+        if self.sets.measured.contains(&point) {
+            self.sets.measured.insert(key.clone());
         }
         let at = st.span;
         let mut out = Vec::new();
@@ -913,6 +929,7 @@ impl<'a> Walk<'a> {
         if sets.is_empty() {
             return None;
         }
+        let in_solid = !self.faced.is_empty() && self.in_solid(st, sc, alias);
         let mut out = Vec::new();
         let mut named: BTreeMap<String, String> = BTreeMap::new();
         // the statement as written, which an application's stamp does not hide: two statements
@@ -922,6 +939,9 @@ impl<'a> Walk<'a> {
             let local = keys::measured(id, k);
             let key = format!("{}{local}", sc.prefix());
             self.names.insert(key.clone());
+            if in_solid {
+                self.sets.measured.insert(key.clone());
+            }
             self.sets.probes.push(key.clone());
             let at = st.span;
             let point = probe(key, Span::at(at.lo as usize));
@@ -980,6 +1000,20 @@ impl<'a> Walk<'a> {
         }
         out.push((st, path.to_vec(), sc.clone()));
         Some(out)
+    }
+
+    /// Whether `st` states a term of a solid's set: it reads the solid's point, or one a
+    /// measurement there reads another set at.
+    pub(super) fn in_solid(&self, st: &Stmt, sc: &Scope, alias: &dyn super::resolve::Aliases) -> bool {
+        let reads = |r: &Ref| self.look(alias).raw(r, sc).is_some_and(|(abs, rest)| {
+            rest.is_empty() && (self.sets.of_solids.contains(&abs) || self.sets.measured.contains(&abs))
+        });
+        match &st.kind {
+            StmtKind::Relation(r) => r.form.written().is_some_and(|w| w.ops.iter().any(reads)),
+            StmtKind::Measured(m) => m.lhs.measures().into_iter().chain(m.rhs.measures())
+                .flat_map(|x| x.refs()).any(reads),
+            _ => false,
+        }
     }
 
     /// **A set's surface** (#183): the set made beside `abs` whose body is `abs`'s with each bound

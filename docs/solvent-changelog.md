@@ -4,6 +4,27 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.410] A body word takes a set.** The three words of `std.solids` were defined over a set, `x cut
+B := B and { p | p not in x }`, and only a solid could be `x`. A set the document names may be now:
+`rod := { p | p distance(<= 2mm) std.z }`, then `rod cut plate` or `plate and { p | p not in rod }`,
+which were E040 at the word's own body and then E101 (#1923). The solid is the one `solid({ p | p in
+plate; p not in rod })` builds. The definitions in `std.solids` are unchanged.
+
+A set with no end may cut a body or be kept in `common` with it, and each body ends it. That holds
+of a solid of one too: `r := solid(rod)`, then `r cut plate`, was E080. In `union` with a body a set
+with no end is refused by its name, E080. The set is no part, so no report or export lists it, and a
+face it makes is called by the set, `plate.hole.bore`.
+
+A word a file defines takes a set **written in place** on either side: `Through(face(bore)) cut
+plate`, `{ p | p distance(<= 2mm) std.z } cut plate`.  `B and S` and `B or S` take any set `S`, where
+one membership of a solid was all they read.  A set written in place has no name, so neither has a
+face of it: a message calls it "a face of `plate`", and naming the set names it.
+
+A closed curve given where a set asks for a `face` is the face it bounds, to a solid: `bore` a
+circle, `Through(bore) cut plate` and `solid(Through(bore))` are what they are of `face(bore)`, which
+were E080, "a swept solid is written over a face, and this is a circle".  So a hole is one line, or
+two where its faces are read: `hole := Through(bore)`, `hole cut plate`, then `plate.hole.bore`.
+
 **[0.409] A relation word stands in a chain.** A word a file defines or imports is written where a
 word of the language's is, before a link, `hz (l := line(a, b)) -> (k := line)`, or at a joint, `l ->
 turned(theta: 90deg) (k := line)`, with its parameters (#1926). It was E001 at the word and then E103
