@@ -1103,7 +1103,11 @@ fn place_planes(
     cx: &mut Elab<'_>, deferred: &[Deferred], held: &BTreeSet<u32>, mut settled: Range<usize>,
 ) {
     entities::stated_directions(&mut cx.sk);
-    let mut placed = views::place(&mut cx.sk, cx.placing);
+    let place = |cx: &mut Elab<'_>| {
+        let unseeded = entities::unseeded(&cx.sk, deferred);
+        views::place(&mut cx.sk, cx.placing, &unseeded)
+    };
+    let mut placed = place(cx);
     // each point a motion carries to a stated roll where the motion carries it, from the planes
     // placed, and the planes drawn over such points placed again — a carried frame's over its
     // carried frame's in turn (#366)
@@ -1114,7 +1118,7 @@ fn place_planes(
             break;
         }
         views::relift(&mut cx.sk);
-        placed = views::place(&mut cx.sk, cx.placing);
+        placed = place(cx);
     }
     if crosses_views(&cx.sk, &cx.res, deferred) {
         for _ in 0..4 {
@@ -1132,7 +1136,7 @@ fn place_planes(
             if !moved {
                 break;
             }
-            placed = views::place(&mut cx.sk, cx.placing);
+            placed = place(cx);
         }
     }
     // a point drawn in planes that never meet is on none of them at once (§6.7): judged of the
