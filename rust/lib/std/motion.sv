@@ -32,7 +32,7 @@ f screws(advance) l := {
 // `f spins(ratio) o`: `f` turns about the point `o` in the view it is drawn in, `ratio` radians a
 // radian of the roll — about the axis through `o` square to that view.
 f spins(ratio) o := {
-  o coincident f.axis
+  o in f.axis
   f.axis parallel(sense: same) o.plane.normal
   fix(ratio == ratio, advance == 0mm) f
 }

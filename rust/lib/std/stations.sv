@@ -245,13 +245,13 @@ component AlongFrenet(g: path, home: Scalar = 0) {
 // section: a chain of lines, one a link a pair of neighbouring sections (the ruled loft, a family
 // running the chains in step), or a spline through them (`spline(through: …)`, the smooth one).
 // The section's corners stand where their rails meet the plane, each `point in st.n` and
-// `coincident` its rail.  `u` runs from the first rail's place toward the second's and `v`
+// `in` its rail.  `u` runs from the first rail's place toward the second's and `v`
 // toward the third's, so the plane faces the way its rails are handed in.
 //
 //   component Quad(ra: path, rb: path, rc: path, rd: path, s: Scalar) {
 //     st := std.stations.Across(ra, rb, rc, s: s)
 //     a := point in st.n
-//     a coincident ra
+//     a in ra
 //     …
 //     f := face(a, b, c, d, -> close)
 //   }
@@ -286,7 +286,7 @@ component Ruled(a: face, b: face, s: Scalar) {
   cycle (ea, eb) in (a, b) {
     private construction skin := spline(ea, eb)
     q := point in st.n
-    q coincident skin.r0
+    q in skin.r0
     in st.n {
       side := skin at s
     }

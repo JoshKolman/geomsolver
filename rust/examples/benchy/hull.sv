@@ -345,7 +345,7 @@ component Hull() {
   arch.u parallel(sense: same) low_reach
   arch.v parallel(sense: same) std.y
   stem := point hint((30.8, 0, 25.76))
-  stem coincident form.starboard.r11
+  stem in form.starboard.r11
   stem in arch
   in arch {
     b_over := fix(x == -takes_over) point hint((-0.3, 15.3))

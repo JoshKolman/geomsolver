@@ -92,7 +92,7 @@ flip_c in flip
 
 // The pinion's mean point at the hub, on the shaft's axis.
 hub_foot := pair.pinion_member.foot at(under: flip) 180deg
-claim hub_foot coincident pair.pinion_member.ax
+claim hub_foot in pair.pinion_member.ax
 
 // Each member is made one part with a web filling its core: the points deeper inside its pitch
 // cone than its blank's back, in a band along its axis about the foot of its mean point (as
@@ -301,7 +301,7 @@ shaft_j := {host: shaft}
 hub_j := {host: hub}
 rear := axis
 rear parallel(sense: opposite) pair.pinion_member.ax
-pair.pinion_member.foot coincident rear
+pair.pinion_member.foot in rear
 
 right_st := std.ports.Station(bb_line, std.origin, d: case_right + end_wall / 2, toward: drive_side,
   east: std.x, host: shell)

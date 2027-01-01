@@ -42,7 +42,7 @@ component Sphere(center: point, r: Length) := { p | p distance(r) center }
 //   k on_sphere(view: std.side) ball
 k on_sphere(view) s := {
   q := point hint(at: k, bearing: 0deg) in view
-  q coincident k
+  q in k
   k.center horizontal q
   n := axis
   n perpendicular view

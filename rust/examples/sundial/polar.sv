@@ -65,7 +65,7 @@ sky := sun.EquinoxSun(A, style, east, noon_sun, r: 40mm)
 repeat 11 as i {
   s := point in std.top hint((0, 0))
   n := point in std.top hint((0, 120))
-  s coincident plate.ab
+  s in plate.ab
   n in plate.cd
   hour := line(s, n)
   construction drop_s := line(A, s)

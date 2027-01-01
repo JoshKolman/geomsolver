@@ -187,7 +187,7 @@ generating-system evidence and the outstanding engagement checks.
 Step 2 of #283 brings envelopes in space into the solve. The envelope of a cone or a cylinder set
 (`std.sets.Cone`, `std.sets.ConeThrough` with its lean stated, `std.sets.Cylinder`), or of a
 revolution's side, under a frame's turn about a line, a screw, or one frame seen from another
-(`seen_from:`), is no longer only read after the solve: a point is held to it (`M coincident
+(`seen_from:`), is no longer only read after the solve: a point is held to it (`M in
 flank`), and at that point a line along its normal (`perpendicular(at: M)`), a line or a plane
 touching it (`tangent(at: M)`) and the circle osculating its section by a plane (`curvature(at:
 M)`). The source's geometry, its number where that is unknown and the motion's axes are columns of
@@ -253,7 +253,7 @@ second with the gear, the observer (`seen_from:`) and the frame read (`under:`).
 envelope in space or a source standing still (a formed gear's cone). At each phase of the pinion it
 finds the turn of the gear at which the two share a point and a normal: the gear's **lag** behind
 the ratio is the transmission error. A point held to it owns the phase and the lag, both pinnable
-(`Q coincident(t == 0deg, lag == 0) contact`), so a stated transmission error is a row of the
+(`Q in(t == 0deg, lag == 0) contact`), so a stated transmission error is a row of the
 drawing. After the solve the contact is traced over the phase into the transmission error, the path
 of contact and the bearing on each flank; `solventc` reports it (the specification's §6.15.4).
 

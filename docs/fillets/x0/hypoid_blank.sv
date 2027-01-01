@@ -16,14 +16,14 @@ component MemberBlank(generator: line, cone: line, ax: line, view: plane, design
   span := blank.sphere.FaceSpan(generator, width: design.face_width) in view
   toe := std.Sphere(generator.p1, r: hint(design.cone_distance))
   heel := std.Sphere(generator.p1, r: hint(design.cone_distance))
-  span.toe coincident toe
-  span.heel coincident heel
+  span.toe in toe
+  span.heel in heel
   private far := point hint(at: ax.p2)
   far in ax
   ax.p1 distance(normal_module, along: ax) far
   private about := line(ax.p1, far)
   pitch := std.Cone(about)
-  generator.p2 coincident pitch
+  generator.p2 in pitch
   tip := std.Offset(pitch, d: design.addendum * normal_module)
   region := { p |
     p in tip
