@@ -8,6 +8,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `boolean::SHARED`: how deep, in tolerances, two solids whose common holds nothing may yet share
+  material. What a verdict that two solids are disjoint may state (#1936).
 - `recipe::Endless::ConeGrown`: a cone grown by a length, the points within it of the cone, bounded by
   the material it is kept with: a cone further back, rounded by the ball about the first apex, one
   section turned once (#1896).

@@ -86,6 +86,7 @@ mod components;
 mod composed_rounds;
 mod computed_point;
 mod conrod;
+mod contact_claims;
 mod contact_trace;
 mod continuation;
 mod coordinates;

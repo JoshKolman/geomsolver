@@ -81,6 +81,20 @@ by its curve with a knot put in, and by a sheet swept up it, is the two solids' 
 before, the second was refused as a piece of the extrusion touching the extrusion along no face of
 either, and the third as one touching the bspline so.
 
+## Two solids with nothing in common share nothing deeper than is stated
+
+**Gate:** `empty_common::two_solids_whose_common_is_empty_share_nothing_deeper_than_is_stated`,
+`empty_common::two_solids_that_touch_have_nothing_in_common`.
+
+**A common with no face says the two share nothing deeper than `boolean::SHARED` tolerances of the
+larger's size** (#1936), however they touch: over a plane, a cylinder, a cone or a sphere, along a
+line, at a point, on an edge or a corner. Two faces nearer each other than an edge is taken for lying
+on a face (`tolerant::ON_CURVE`, 8) are read as one, and a film between them as nothing; `SHARED` is
+twice that. Measured over nineteen kinds of contact in twelve poses at sixteen depths, no common was
+empty at 9 tolerances or deeper: one is a film of the two's depth there, or refused by name. And two
+that only touch have nothing in common, no sliver of the rounding of placing them. A caller that
+says of two solids that they are disjoint says it to this.
+
 ## A tube all but tangent to another at a seam is on it
 
 **Gate:** `brep_lobes::a_boss_or_a_bore_on_a_lobe_of_its_own_radius_builds`; in the solver's suite
