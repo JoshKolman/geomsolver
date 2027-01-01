@@ -235,9 +235,9 @@ fn offset_made(b: &Brep,by: &Offset,names: &Names) -> Built {
     Ok(out)
 }
 
-/// The box about the sources of `u`, where they stand; a refusal of one not built calls it `what`.
+/// The box about the sources of `u`, where they stand, and its reach; a refusal of one not built calls it `what`.
 fn sources_box(u: &Use,built: &BTreeMap<i64,Brep>,what: &str) -> Result<super::geom::Box3,KernelError> {
-    let mut bounds = EMPTY;
+    let mut bounds = u.reach.unwrap_or(EMPTY);
     for s in &u.sources {
         widen(&mut bounds,built.get(s).ok_or_else(|| KernelError::failed(format!("recipe: {what} not built before it")))?.bounds());
     }

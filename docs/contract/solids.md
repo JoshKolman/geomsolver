@@ -587,12 +587,34 @@ placement carries inside the blank; CLI test readers zero the offset.
   within that has an end, as a body of its own pushed past the last solid under the body's name
   (`trimmed`'s way), which ends it as it ends any tool kept with it and names its faces as they were
   (`body.slot.e`).  So in every order of the `or` and of the set, and for what the statements keep
-  (`plate common body`).  An `or` with such a member that nothing with an end is kept with — alone, or a
-  solid of its own, `both := solid({ q | q in slot or q in block })`, whatever keeps that — is refused at
-  the member's declaration.  So is one kept with, or joined to, a plain set (`q in rod`, a cylinder):
-  that is no Boolean of solids, no exact construction is made of it, and the set made a solid (`rod :=
-  solid(…)`) is one.
-  `tests/through_first.rs` is the gate.
+  (`plate common body`).  `tests/through_first.rs` is the gate.
+- **A member with no end is ended by whatever its set is kept within that has one, a plain set too**
+  (#1953).  Four readings make it so, each of the whole set and none of the order it is written in:
+  - **A set that names a solid whole is a body of solids**, however many `or`s and terms that read no
+    face it has (`defined::trimmed`): the first `or` its stock and what is in union with it, every other
+    a body pushed and kept in common with it, its plain terms one region so kept (`low`, a ball), a plain
+    set that is a member of an `or` a region pushed.  An `or` with a member outside a solid, `q in a
+    or q not in b`, is outside `b` less `a`, so it is cut and adds nothing.  A set that reads a face, and
+    one of plain sets alone, stay the region they are.
+  - **Plain sets with no end of their own end what they close about** (`document::closings`): two
+    half-spaces across a prism through everything, a cylinder lying across it.  The prism's four sides,
+    each where its section is, and the planes about every plain set the bodies it is material of are
+    kept within leave a box (`polytope_box`), and the prism is run past that, the recipe's `Use::reach`.
+    No length stands in for none: where they leave a way out there is no box.  The box is read of the solved
+    drawing; whether there will be one, of the directions alone, before it.  Another prism's section is
+    no plain set: two prisms through everything still end neither.
+  - **A prism its own set ends one way**, `half := solid({ q | q in Through(sec); q in bot })`, is the
+    prism kept in common with `bot`, and is ended the other way as the prism is.
+  - **A body whose material has no end is a tool with none** (`document::Holders`): `both := solid({ q | q in
+    slot or q in block })` is ended by what it is cut from or kept in common with, itself or by a
+    copy, and so are its members (`each_use`).  A body has an end where anything it is kept within has,
+    or *all* it is made of (`defined::Ends`).
+
+  **What nothing ends is refused once, at the member** (E080), or at the solid whose own set is a prism
+  ended one way, and no warning of the diagnosis says it again of what is made over it or ended by it.
+  What a mirrored instance made is ended, read from outside it, where that reads it: the reflection is a
+  step of the use as a placement is (`each_use`'s `Step::Image`).  `tests/endless_members.rs` is the gate,
+  each volume its closed form in every order; the kernel's is `a_box_ends_a_set_as_material_does`.
 - **A body's own set is made first, and what is in `union` with it is added to that** (#1929,
   `Sketch::join_body`).  `boss union body`, `body := solid({ q | q in a; q in b })`, is
   `(a ∩ b) ∪ boss`.  The set is the declaration's, whole where it is written, and a statement elsewhere
