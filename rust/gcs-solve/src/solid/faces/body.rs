@@ -1144,7 +1144,6 @@ impl BodyFaces {
         let at_end = |g: usize| self.edges[g].iter().any(|&x| self.loc.b.edges()[x as usize].v.iter().any(|w| ends.contains(w)));
         // (a face the rim is to standing between: the point past its surface one way, the patch
         // going off the rim — from the foot back to the rim's nearest point — the other)
-        let edge = &self.loc.b.edges()[e as usize];
         let to_rim = |e: u32, foot: V| {
             let on_rim = self.loc.b.edges()[e as usize].point(self.loc.nearest(e, foot).0, self.loc.b.vertices());
             sub(self.back(on_rim), self.back(foot))
