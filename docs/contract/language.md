@@ -958,8 +958,29 @@ before what ties another to it is solved** (#1910): a frame a part's body holds 
 that finds it — solved with it, the seat stopped part of the way or not by the order of the body's
 statements (`a_seated_part_starts_alike_whatever_the_order_of_its_statements`). Where the part's
 mate leaves it a freedom, the two are solved together from where the part stands by its mate and
-what rides on it follows, if every statement holds there (`views::ridden`,
-`a_part_mated_with_a_freedom_left_starts_alike_whatever_the_order_of_its_statements`). And **an
+what rides on it follows, if every statement holds there (`views::stood`,
+`a_part_mated_with_a_freedom_left_starts_alike_whatever_the_order_of_its_statements`). **Of parts
+mated only to one another, the one put on no other stands still** (#1937, `views::stood`): a
+statement puts its first operand on the rest (`a coincident b`, `a parallel b`), but where it
+measures from one to another it puts the second on the first (`a angle(t, about: n) b`, an ordinate,
+`level`), told by the statement and never by the word it came from (`views::puts`). So a thing put
+on nothing stands where it is seeded, and what is put on it is solved after it, outwards: solved in
+one search they shared out the move between them by the order of the rows
+(`two_parts_mated_only_to_each_other_start_alike_whatever_the_order_of_their_statements`). A number
+such a solve moved by its rounding alone keeps its seed (`views::unmoved`): a zero left a few ulps
+off makes one block of a chain the diagnosis reads a link at a time
+(`a_turning_chain_is_read_a_link_at_a_time`). Where two
+are each put on the other, a statement of where one is put outranks one of which way it is turned
+(`a_part_is_put_on_what_its_mate_puts_it_on_and_that_one_stands`); a thing put on two that cannot
+both stand stands itself, and they come to it
+(`parts_mated_in_a_tree_start_alike_from_the_one_that_stands`). *Not settled*: a ring of parts each
+put on the next by its place says of none that it stands, and is solved together, so where it starts
+follows the order of its statements still; and parts mated through a station the drawing places (a
+point `raised` from one of them) keep their seeds. **A frame said to run one way alone is carried
+round whole** by the least turn that does it (`views::carry`), and about that way to where another
+of its axes is said to run, its axes placed only together: one left at its seed could stand
+balanced against the one that had turned onto it
+(`a_part_said_to_run_one_way_alone_is_turned_the_least_it_takes`). And **an
 axis is turned along a line and held there only once it is known which way the line runs**
 (`views::Placed::runs`): a point held in a frame moves with it, so a line between two such runs no
 known way until the frame stands (`a_part_holding_a_turned_frame_starts_where_its_seat_puts_it`,
