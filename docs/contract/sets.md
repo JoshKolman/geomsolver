@@ -64,18 +64,35 @@ set to another by name may rely on this after `set_reads`, and not before.  Gate
 side of one, a union, a boundary, an instance's, a family's handed it.  Its uses are expanded in a loop,
 a round for each set (two for an `or`), on no stack and in time about linear: the table of aliases is
 kept from one round to the next (`alias_table_on`), a statement that uses no set is read once, and an
-application deeper than `keys::ROOTED` is named under the outermost of its keys.  What bounds it is said
-as a limit, once, and the solid it leaves unmade is not called no region (`Walk::unplaced`):
+application deeper than `keys::ROOTED` is named under the outermost of its keys.  A chain of distinct
+families, each calling the next, is read as far (#1971): each call is made in the loop, its body read for
+rings in one too (`set_rings::Reading`), and what a set made in a use reads was read with the set used, so
+it is not read again.  A relation holds no more of the sets it came through than name it
+(`Worded::THROUGH`).  What bounds a chain is said as a limit, once, at the document's own line and never at
+a library's (`Walk::documents_own`), and the solid it leaves unmade is not called no region
+(`Walk::unplaced`):
 
 - `MAX_SETS` (2048) rounds, E103 "the sets this reads are more than 2048 deep": work, which only a chain
   with an end reaches, a ring being said before and a family's call of itself ended below.
 - `MAX_FLAT` statements, E103 at the set, **counted before any is expanded** (`set_rings::wide`): each
   set used twice by the next comes to twice as many at every one.  Said used or not, as a ring
   is, and of the fewest it can come to, so none is refused whose use would build.
-- `MAX_DEPTH` (32) calls of families, or words, each in the last's body: those are expanded on the stack
-  and may have no end, so the count ends them, E103.  Distinct families each calling the next are bound
-  by it too.
-- `regions::MAX_WITHIN` (16) sets each left out of the next, or measured from, E040.
+- `MAX_DEPTH` (32) times a family or a word is met again within itself (`sets::Within`), E103 "this is
+  defined over itself, and nothing ends it by then": it may have no end, so the count ends it, and one that
+  ends sooner is read.  One that calls itself twice comes to more than `MAX_FLAT` and is refused as that.
+- `MAX_DEPTH` words, or components, each applied in the last's body, E103: those are walked on the stack.
+- `regions::MAX_WITHIN` (64) sets each left out of the next, or measured from, E040: a region is worked out
+  through each on the stack, in about 3 KB each.  The work is as their number, the box of a set left out
+  being read once for the set and for what leaves it out in turn (`solid/region/general.rs`, `Boxes`).
+
+**No nesting a document may have runs out of a megabyte of stack** (#1971), the wasm module's.  What
+recurses by nesting (`Walk::body` and what it calls that walks a body again) holds only what it needs while
+the next level is walked: whatever else a level works out is worked out in a function of its own that is
+never inlined (`body_opened`, `instance_opened`, `word_opened`), and what it hands back is boxed.  A new
+step in one of those bodies goes in such a function too.
+
+**Groups that name one another** (`values::nested_members`) are read with each name's members followed once
+they are known, in time as the names there are, and are refused past `MAX_FLAT` of them, E103.
 
 A walk that follows sets or statements from one to another does it in a loop or stops at `MAX_DEPTH`.
 Gate: `set_chains`, on a stack of a megabyte, the wasm module's.

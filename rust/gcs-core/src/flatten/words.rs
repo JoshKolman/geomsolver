@@ -545,6 +545,15 @@ pub(super) fn word_args(
     Ok((values, bounds))
 }
 
+/// What a word's body is walked with (`Walk::word_opened`): what `Walk::apply` is given.
+struct Opened {
+    app: super::apply::Application,
+    body: Vec<Stmt>,
+    dims: BTreeMap<String, Span>,
+    walks: [super::apply::Pass; 1],
+    worded: Worded,
+}
+
 impl<'a> Walk<'a> {
     /// **A statement written with a word a file defines, applied** — `true` where the statement
     /// is such a use, whatever became of it; `false` for a relation in the language's own words.
@@ -561,19 +570,33 @@ impl<'a> Walk<'a> {
             Some(w) if !builtin_word(&w.word.text, w.fixity) => w,
             _ => return false,
         };
+        let u = Use { st, rel, path, scope, at: used.word.span };
+        if let Some(opened) = self.word_opened(&u, used) {
+            let Opened { app, body, dims, walks, worded } = *opened;
+            self.apply(&u, app, body, &dims, &walks, worded, depth);
+            self.words.applying.pop();
+        }
+        true
+    }
+
+    /// What the body of the word `used` is walked with for its use `u`, the word one being
+    /// applied: `None` where it cannot be, said.  Never inlined (`Walk::body_opened`).
+    #[inline(never)]
+    fn word_opened(&mut self, u: &Use, used: &Written) -> Option<Box<Opened>> {
+        let scope = u.scope;
         // a word reached again inside its own application is defined in terms of itself, said
         // where the outermost use is written
         let outer = self.words.applying.first().map_or(used.word.span, |(_, s)| *s);
         let Some(k) = self.prog.resolve_word(&used.word.text, used.fixity, scope.module) else {
             let m = self.no_word(used, scope.module);
             self.once(Code::E102, used.word.span, m);
-            return true;
+            return None;
         };
         let applying = &self.words.applying;
         if applying.iter().any(|(j, _)| *j == k) {
             let m = format!("`{}` is defined in terms of itself", used.word.text);
             self.once(Code::E003, outer, m);
-            return true;
+            return None;
         }
         // each is applied within the last, on the stack (#1951)
         if applying.len() >= MAX_DEPTH {
@@ -581,9 +604,9 @@ impl<'a> Walk<'a> {
                              the next: `{}` is past that", used.word.text);
             self.once(Code::E103, outer, m);
             self.sets.cut = true;
-            return true;
+            return None;
         }
-        let Some(kinds) = self.word_kinds(k) else { return true };
+        let Some(kinds) = self.word_kinds(k) else { return None };
         let def = &self.prog.words[k];
         // a number given as a bound (`claim mass(<= 2kg) arm`, §6.25): its number bound as the
         // parameter, and the body's comparisons with it turned into that bound
@@ -591,7 +614,7 @@ impl<'a> Walk<'a> {
             Ok(given) => given,
             Err((code, at, m)) => {
                 self.once(code, at, m);
-                return true;
+                return None;
             }
         };
         // the numbers, bound as the body's own, worked out where the statement is written; the
@@ -631,7 +654,7 @@ impl<'a> Walk<'a> {
                     }
                     None => {
                         self.once(Code::E103, *span, format!("`{text}`: {e}"));
-                        return true;
+                        return None;
                     }
                 },
                 None if kind == Param::Word
@@ -649,7 +672,7 @@ impl<'a> Walk<'a> {
                             def.word.text
                         );
                         self.once(Code::E040, *span, m);
-                        return true;
+                        return None;
                     }
                 },
             }
@@ -708,7 +731,7 @@ impl<'a> Walk<'a> {
         }
         if let Err(m) = bound_through(&mut body, &bounds, &def.word.text) {
             self.once(Code::E040, used.word.span, m);
-            return true;
+            return None;
         }
         // each operand's interface, where the head types it ([0.217]); the numbers it declares,
         // read where the use is written and bound as the body's own under the operand's name
@@ -732,13 +755,12 @@ impl<'a> Walk<'a> {
         let forbidden = super::Outside { unknowns, ..Default::default() };
         let closure = Scope { closed: true, module: def.module, vals: Rc::new(given), forbidden,
                               ..Scope::default() };
-        let u = Use { st, rel, path, scope, at };
-        let app = self.begin(&u, &closure);
+        let app = self.begin(u, &closure);
         for ((operand, given), shape) in def.operands.iter().zip(&used.ops).zip(shapes) {
             // typed by an interface ([0.217]): held to it as a call is to a typed formal, and the
             // body reads only what the interface declares
             let Some((shape, actual)) = shape else {
-                self.bind_to_use(&app, &operand.text, given.clone(), &u);
+                self.bind_to_use(&app, &operand.text, given.clone(), u);
                 continue;
             };
             let key = format!("{}{}", app.prefix(), operand.text);
@@ -747,9 +769,9 @@ impl<'a> Walk<'a> {
             self.bind_typed(shape, &key, given, u.scope, given.span, crate::syntax::Ty::Group, actual);
         }
         for (name, given) in entities {
-            self.bind_to_use(&app, name, given, &u);
+            self.bind_to_use(&app, name, given, u);
         }
-        let walks = [self.inherited_twin(&app, &u).into()];
+        let walks = [self.inherited_twin(&app, u).into()];
         let worded = Worded {
             word: used.word.text.clone(),
             ops: used.ops.clone(),
@@ -760,9 +782,7 @@ impl<'a> Walk<'a> {
             span: at,
         };
         self.words.applying.push((k, outer));
-        self.apply(&u, app, body, &dims, &walks, worded, depth);
-        self.words.applying.pop();
-        true
+        Some(Box::new(Opened { app, body, dims, walks, worded }))
     }
 
     /// Whether `name` is something declared or bound where `scope` reads it — a formal called

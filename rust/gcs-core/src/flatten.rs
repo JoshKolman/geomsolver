@@ -1483,6 +1483,25 @@ struct WordState {
     rooted: usize,
 }
 
+/// The points no drawing places, in the order made, and the same to be asked of: every use of a set
+/// asks whether its point is one, and a union has one for each member (#1971).
+#[derive(Default)]
+struct Probes {
+    made: Vec<String>,
+    known: BTreeSet<String>,
+}
+
+impl Probes {
+    fn push(&mut self, key: String) {
+        self.known.insert(key.clone());
+        self.made.push(key);
+    }
+
+    fn contains(&self, key: &str) -> bool {
+        self.known.contains(key)
+    }
+}
+
 /// The sets the walk made (§6.21) and how each is drawn (`Walk::sets`).
 struct SetState<'a> {
     /// Every set the walk made, by absolute name — see `sets::Site`.
@@ -1494,7 +1513,7 @@ struct SetState<'a> {
     /// Whether the uses of sets are being applied, so a set made now is made inside one.
     applying: bool,
     /// Every region solid's probe — see `Expansion::probes`.
-    probes: Vec<String>,
+    probes: Probes,
     /// Each point a `some` binds, its quantifier and its set's point — see `Expansion::binders`.
     binders: BTreeMap<String, (String, String)>,
     /// Each point bound along a drawn curve — see `Expansion::ranging`.
@@ -1514,6 +1533,8 @@ struct SetState<'a> {
     measured: BTreeSet<String>,
     /// See `SourceMap::made_of`.
     made_of: BTreeSet<String>,
+    /// The last set `made_with` noted, and how much of its name it shared with what it was for.
+    noted: (String, usize),
     /// Where a set's body names what is nothing, said so (`Walk::set_names`).
     said: BTreeSet<Span>,
     /// The sets whose body reads a number, a word or a call that is not there, said so
@@ -1536,9 +1557,13 @@ struct SetState<'a> {
     /// What a set refused leaves unmade: each solid swept over it, and what a family's call given
     /// what its body does not take would have made of its own (`Walk::miscalled`).
     unmade: BTreeSet<String>,
-    /// Whether the walk has stopped at `MAX_DEPTH` since this was cleared: what the use being
-    /// applied makes is cut short.
+    /// Whether the walk has stopped at a limit since this was cleared: what the use being applied
+    /// makes is cut short.
     cut: bool,
+    /// Where each set made in a definition was (`sets::Within`), and that of the set whose body is
+    /// being expanded.
+    within: Vec<sets::Within>,
+    using: Option<usize>,
     /// The points no drawing places whose uses of sets were cut off at a limit, and the solids read
     /// at them (`Walk::unplaced`).
     unplaced: BTreeSet<String>,
@@ -1922,7 +1947,7 @@ impl<'a> Walk<'a> {
                 lowered: BTreeMap::new(),
                 unlowered: &NONE,
                 applying: false,
-                probes: Vec::new(),
+                probes: Probes::default(),
                 binders: BTreeMap::new(),
                 ranging: BTreeMap::new(),
                 pieces: BTreeMap::new(),
@@ -1934,10 +1959,13 @@ impl<'a> Walk<'a> {
                 judged: false,
                 told: 0,
                 cut: false,
+                within: Vec::new(),
+                using: None,
                 unplaced: BTreeSet::new(),
                 of_solids: BTreeSet::new(),
                 measured: BTreeSet::new(),
                 made_of: BTreeSet::new(),
+                noted: (String::new(), 0),
             },
             developing: Vec::new(),
             developed: Vec::new(),
@@ -2237,7 +2265,7 @@ impl<'a> Walk<'a> {
             joints: self.joints,
             quiet: self.quiet,
             misplaced,
-            probes: self.sets.probes,
+            probes: self.sets.probes.made,
             surfaces: self.sets.surfaces,
             refused: self.sets.refused,
             binders: self.sets.binders,
