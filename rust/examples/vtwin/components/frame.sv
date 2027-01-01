@@ -19,17 +19,17 @@ component FrameBank(o: point, ref: line, alpha: Angle) {
   ax := line(o, piv)
   o distance(H) piv
   ref angle(-alpha) ax
-  bolt := circle(center: piv) hint(r: studclr / 2)
+  bolt := circle(center: piv)
   radius(studclr / 2) bolt
   ip := components.parts.At(piv, dx: a * sin(alpha - beta), dy: a * cos(alpha - beta))
   ep := components.parts.At(piv, dx: a * sin(alpha + beta), dy: a * cos(alpha + beta))
-  intake := circle(center: ip.p) hint(r: dport / 2)
-  exhaust := circle(center: ep.p) hint(r: dport / 2)
+  intake := circle(center: ip.p)
+  exhaust := circle(center: ep.p)
   radius(dport / 2) intake
   radius(dport / 2) exhaust
   s0 := point hint((piv.x + a * sin(alpha + swing + 6deg), piv.y + a * cos(alpha + swing + 6deg)))
   s1 := point hint((piv.x + a * sin(alpha - swing - 6deg), piv.y + a * cos(alpha - swing - 6deg)))
-  sweep := arc(center: piv, start: s0, end: s1) hint(r: a)
+  sweep := arc(center: piv, start: s0, end: s1)
   radius(a) sweep
   s0 distance(a * sin(swing + 6deg), side: right) ax
   s1 distance(a * sin(swing + 6deg), side: left) ax
@@ -68,15 +68,15 @@ component FrameBlank(o: point) {
   claim p3.p distance(fch, along: u) p2.p
   claim p2.p distance(fch, along: v) p3.p
   // the shaft's hole, and the bearings' pocket behind
-  sh := circle(center: o) hint(r: shafthole / 2)
+  sh := circle(center: o)
   radius(shafthole / 2) sh
-  bp := circle(center: o) hint(r: rbrg)
+  bp := circle(center: o)
   radius(rbrg) bp
   claim radius(shafthole / 2) sh
   claim radius(rbrg) bp
 
   ft := components.parts.Box(o, x0: -fx, y0: fy0, x1: fx, y1: fy0 + footh)
-  bcirc := circle(center: o) hint(r: rbrg + 3mm)
+  bcirc := circle(center: o)
   radius(rbrg + 3mm) bcirc
 
   stock := solid(std.solids.Prism(face(bottom, edge_r, cham_r, topline, cham_l, edge_l), from: zb, to: zf))
@@ -124,8 +124,8 @@ component IntakeManifold(o: point, port_r: line, port_l: line) {
   ci1 := point hint((o.x + (port_r.p2.x - o.x) * kin, o.y + (port_r.p2.y - o.y) * kin))
   co0 := point hint((o.x + (port_l.p2.x - o.x) * kout, o.y + (port_l.p2.y - o.y) * kout))
   co1 := point hint((o.x + (port_r.p2.x - o.x) * kout, o.y + (port_r.p2.y - o.y) * kout))
-  ch_in := arc(center: o, start: ci1, end: ci0) hint(r: rman - wch / 2)
-  ch_out := arc(center: o, start: co1, end: co0) hint(r: rman + wch / 2)
+  ch_in := arc(center: o, start: ci1, end: ci0)
+  ch_out := arc(center: o, start: co1, end: co0)
   radius(rman - wch / 2) ch_in
   radius(rman + wch / 2) ch_out
   ci0 coincident port_l
@@ -175,7 +175,7 @@ component FrameInlet(o: point) {
   claim cplh.a distance(cplin, along: v) cplh.d
   claim passage.a distance(wch) passage.b
   tb := components.parts.At(o, dx: 0mm, dy: Ty)
-  tbore := circle(center: tb.p) hint(r: barbore / 2)
+  tbore := circle(center: tb.p)
   radius(barbore / 2) tbore
   claim o distance(Ty, along: v) tb.p
   claim radius(barbore / 2) tbore

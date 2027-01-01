@@ -89,9 +89,9 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     sm coincident bore
     pin.end distance(L) sm
     cl := line(pin.end, sm)
-    bigbore := circle(center: pin.end) hint(r: rB)
+    bigbore := circle(center: pin.end)
     radius(rB) bigbore
-    smallbore := circle(center: sm) hint(r: rS)
+    smallbore := circle(center: sm)
     radius(rS) smallbore
 
     // the shank's two flanks, each filleted into both eyes.  A fillet is an arc whose centre
@@ -128,10 +128,10 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     esr := point hint((sm.x + hS, sm.y - 16mm))
     flank_l := line(ebl, esl)
     flank_r := line(ebr, esr)
-    fbl := arc(center: cbl, start: sbl, end: ebl) hint(r: rf)
-    fbr := arc(center: cbr, start: ebr, end: sbr) hint(r: rf)
-    fsl := arc(center: csl, start: esl, end: ssl) hint(r: rf)
-    fsr := arc(center: csr, start: ssr, end: esr) hint(r: rf)
+    fbl := arc(center: cbl, start: sbl, end: ebl)
+    fbr := arc(center: cbr, start: ebr, end: sbr)
+    fsl := arc(center: csl, start: esl, end: ssl)
+    fsr := arc(center: csr, start: ssr, end: esr)
     radius(rf) fbl
     radius(rf) fbr
     radius(rf) fsl
@@ -140,8 +140,8 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     flank_l tangent(at: p2) fsl
     flank_r tangent(at: p1) fbr
     flank_r tangent(at: p2) fsr
-    eyeB := arc(center: pin.end, start: sbl, end: sbr) hint(r: eB)
-    eyeS := arc(center: sm, start: ssr, end: ssl) hint(r: eS)
+    eyeB := arc(center: pin.end, start: sbl, end: sbr)
+    eyeS := arc(center: sm, start: ssr, end: ssl)
     radius(eB) eyeB
     radius(eS) eyeS
 
@@ -233,7 +233,7 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     oe0 distance(oil, side: left) cl
     oe1 distance(oil, side: left) cl
     // the bush pressed into the small end, the piston pin's bore through it
-    construction pin_bore := circle(center: sm) hint(r: rpin)
+    construction pin_bore := circle(center: sm)
     radius(rpin) pin_bore
 
     // a pocket's outline, each side of the web: a flange's thickness inside the flanks, as far
@@ -248,8 +248,8 @@ component ConRod(pin: CrankPin, bore: line, wt: Length = 5mm) {
     kq2 distance(ft, side: left) flank_r
     kq3 distance(ft, side: right) flank_l
     kq4 distance(ft, side: right) flank_l
-    pocket_b := arc(center: pin.end, start: kq1, end: kq4) hint(r: eB + ft)
-    pocket_t := arc(center: sm, start: kq3, end: kq2) hint(r: eS + ft)
+    pocket_b := arc(center: pin.end, start: kq1, end: kq4)
+    pocket_t := arc(center: sm, start: kq3, end: kq2)
     radius(eB + ft) pocket_b
     radius(eS + ft) pocket_t
 

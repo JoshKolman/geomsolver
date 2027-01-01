@@ -637,6 +637,7 @@ fn geometry(cx: &mut Elab<'_>, flat: &Flat<'_>) -> Vec<Deferred> {
         // and what is read turned round of its kind (#1897)
         opposites::made(sk, res, map, kind, &flat.expansion.opposites);
     }
+    entities::stated_radii(sk, res, &flat.stating, &mut deferred);
     deferred
 }
 

@@ -1021,9 +1021,8 @@ fn dimensioned_radius_is_omitted_when_recording_an_unnamed_center() {
 }
 
 #[test]
-fn free_claimed_and_soft_radius_dimensions_keep_pose_hints() {
-    for (relation, soft) in [("param unknown: Length\nradius(unknown) c", false),
-                             ("claim radius(12) c", false), ("radius(12) c", true)] {
+fn claimed_and_soft_radius_dimensions_keep_pose_hints() {
+    for (relation, soft) in [("claim radius(12) c", false), ("radius(12) c", true)] {
         let e = elaborate(&prog_of(&format!(
             "use std\nin std.front {{\no := point hint((0, 0))\nc := circle(center: o)\n}}\n{relation}")));
         assert!(e.ok(), "{:?}", e.diags);
@@ -1034,6 +1033,30 @@ fn free_claimed_and_soft_radius_dimensions_keep_pose_hints() {
         let out = edit::commit_seeds(&e, &moved, &e.program);
         assert!(out.text.contains("hint(r: 12.5)"), "{}", out.text);
     }
+}
+
+/// A radius stated over an unknown starts at what the unknown's own seed makes it, so the unknown
+/// is what is written back (#1925), and the text starts where the drawing stood.  One over an
+/// unknown whose seed is an expression, which no solve writes over, is recorded itself.
+#[test]
+fn a_radius_over_an_unknown_is_recorded_by_the_unknown() {
+    let of = |seed: &str| format!("unit mm\nuse std\ntwo := 2mm\nparam n: Length{seed}\nin std.front {{\n\
+        o := fix((0, 0)) point\np := fix((13, 0)) point\nc := circle(center: o)\n\
+        radius(2 * n + 1mm) c\np coincident c\n}}\n");
+    for seed in ["", " hint(4)"] {
+        let mut e = elaborate(&prog_of(&of(seed)));
+        assert!(e.ok(), "{:?}", e.diags);
+        assert!(solve(&mut e.sketch, Default::default()).success);
+        let out = edit::commit_seeds(&e, &e.sketch, &e.program);
+        assert!(!out.text.contains("hint(r:"), "{}", out.text);
+        let back = elaborate(&prog_of(&out.text));
+        assert!((back.sketch.radius_value(EntRef::circle(0)) - 13.0).abs() < 1e-8, "{}", out.text);
+    }
+    let mut e = elaborate(&prog_of(&of(" hint(2 * two)")));
+    assert!(solve(&mut e.sketch, Default::default()).success);
+    let out = edit::commit_seeds(&e, &e.sketch, &e.program);
+    assert!(out.text.contains("n: Length hint(2 * two)"), "{}", out.text);
+    assert!(out.text.contains("hint(r: "), "{}", out.text);
 }
 
 #[test]

@@ -77,7 +77,7 @@ component Axle(f: Datums, to: point) {
   in to.plane {
     outlet := point
     outlet below(d: exit_at) to
-    exit_c := circle(center: outlet) hint(r: exit_d / 2)
+    exit_c := circle(center: outlet)
     radius(exit_d / 2) exit_c
     exit := solid(std.solids.Prism(face(exit_c), from: 0mm, to: hub_r + 1mm))
   }

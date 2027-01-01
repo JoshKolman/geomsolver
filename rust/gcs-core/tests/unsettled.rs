@@ -18,6 +18,7 @@ use crate::common::{at, read};
 
 /// The belt: two runs tangent to both circles, `upper` and `lower`, with `rb` the second radius;
 /// `meet` the point stated on both runs and claimed on the line of centres, seeded at that `x`.
+/// The circles start a millimetre round, off the radii stated, so the runs are found with them.
 pub(crate) fn belt(rb: f64, meet: Option<f64>) -> String {
     let mut src = format!(
         "unit mm\nuse std\n\
@@ -34,7 +35,7 @@ pub(crate) fn belt(rb: f64, meet: Option<f64>) -> String {
          }}\n\
          in std.front {{\n\
            a := point\nb := point\nfix((0, 0)) a\nfix((120, 0)) b\n\
-           ca := circle(center: a)\ncb := circle(center: b)\n\
+           ca := circle(center: a) hint(r: 1mm)\ncb := circle(center: b) hint(r: 1mm)\n\
            radius(20mm) ca\nradius({rb}mm) cb\n\
            centres := line(a, b)\n\
          }}\n\

@@ -17,7 +17,7 @@ in std.front {
   o := point
   q := point hint((crank, 0))
   datum := line(o, q)
-  orbit := circle(center: q) hint(r: crank)
+  orbit := circle(center: q)
 
   horizontal datum
   radius(crank) orbit

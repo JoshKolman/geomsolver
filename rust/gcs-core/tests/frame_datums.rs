@@ -994,6 +994,20 @@ fn a_part_seated_in_another_frame_starts_where_its_seat_puts_it() {
     }
 }
 
+/// **A part mated a quarter turn from where it is seeded starts turned**: `parallel` is at rest
+/// at a right angle, and nothing else in the document moves the part off it.
+#[test]
+fn a_part_mated_a_quarter_turn_from_its_seed_starts_turned() {
+    for (x, z, want) in [("std.y", "std.z", [0.0, 1.0, 0.0]), ("std.z", "std.y", [0.0, 0.0, 1.0])] {
+        let src = format!("{READS}p := Post(len: 40mm)\np.std.origin coincident std.origin\n\
+                           p.std.z parallel {z}\np.std.x parallel {x}\n");
+        let mut e = starts_where_it_solves(&src);
+        assert_eq!(diagnose(&mut e.sketch, DiagnoseOptions::default()).dof, 0);
+        let f = e.sketch.basis(crate::common::ent(&e, "p#frame").i());
+        assert!(near(f.u, want), "{f:?}");
+    }
+}
+
 #[test]
 fn parts_seated_in_a_seated_part_start_where_they_stand() {
     // the gearbox's rails (#764): each at a point and a heading a table gives in its base's own

@@ -20,7 +20,7 @@ component Throttle(c: point, ref: line, phi: Angle) {
   hd := sqrt(rbar^2 - (dhole / 2)^2)
 
   in c.plane {
-    barrel := circle(center: c) hint(r: rbar)
+    barrel := circle(center: c)
     radius(rbar) barrel
     tip := point hint((c.x + lev * sin(phi), c.y + lev * cos(phi)))
     lever := line(c, tip)
@@ -28,7 +28,7 @@ component Throttle(c: point, ref: line, phi: Angle) {
     ref angle(-phi) lever
     knob := circle(center: tip) hint(r: 2.5mm)
     radius(2.5) knob
-    hub := circle(center: c) hint(r: hubr)
+    hub := circle(center: c)
     radius(hubr) hub
     claim lever angle(phi) ref
     // the cross-hole: two chords of the barrel, half a hole either side of the lever's line

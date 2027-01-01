@@ -73,7 +73,9 @@ the radius a guess.
 
 **Seeds** go in the trailing clause, whole or by member, keys in any order:
 `p := point hint((0, 0))`, `a := arc(center: c, start: s, end: e) hint(r: 5)`. An omitted
-coordinate is 0; an omitted radius is computed from the geometry, never 0. A point with no clause
+coordinate is 0. An omitted radius starts at the one stated, `radius(E) c` (an arc whose centre and
+start are both placed starts through them instead), so `hint(r: E)` beside it only says `E` twice; with
+none stated it is computed from the geometry, never 0. A point with no clause
 starts off the origin and apart from other unseeded points (one held at a number's place on a traced
 curve, or `coords(du: …, dv: …)` from its own plane, starts there), and a solve writes the pose it reached back as its clause. A point its constraints place without a choice (a midpoint, where two lines
 cross) needs no seed at all.
@@ -3018,7 +3020,7 @@ Add to the 60 × 40 plate, inside its `in std.front` block:
 o := point hint((30, 20))
 a distance(30, along: u) o
 a distance(20, along: v) o
-hole := circle(center: o) hint(r: 5)
+hole := circle(center: o)
 radius(5) hole
 hole_f := face(hole)
 
@@ -5020,7 +5022,7 @@ in std.front {
   o := point hint((30, 10))
 
   horizontal (run := line(a, b)) -> tangent
-  (fillet := arc(center: o) hint(r: 10)) -> tangent
+  (fillet := arc(center: o)) -> tangent
   vertical (rise := line(c, d))
 
   radius(10) fillet

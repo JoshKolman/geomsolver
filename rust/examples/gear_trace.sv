@@ -89,9 +89,9 @@ component Gear(N: Int, m: Length, phi: Angle, ded: Scalar) {
   u1 := sqrt((Rt / Rb) ^ 2 - 1) * 1rad
 
   center := point
-  base := circle(center: center) hint(r: Rb)
-  root := circle(center: center) hint(r: Rr)
-  tip := circle(center: center) hint(r: Rt)
+  base := circle(center: center)
+  root := circle(center: center)
+  tip := circle(center: center)
 
   radius(Rb) base
   radius(Rr) root

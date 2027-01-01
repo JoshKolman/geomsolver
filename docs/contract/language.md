@@ -963,8 +963,15 @@ what rides on it follows, if every statement holds there (`views::ridden`,
 axis is turned along a line and held there only once it is known which way the line runs**
 (`views::Placed::runs`): a point held in a frame moves with it, so a line between two such runs no
 known way until the frame stands (`a_part_holding_a_turned_frame_starts_where_its_seat_puts_it`,
-`parts_holding_turned_frames_start_where_they_stand_in_and_on_one_another`). **What places the
-planes is solved a part at a time** (#61, `views::solve_apart`), a part what the free numbers tie
+`parts_holding_turned_frames_start_where_they_stand_in_and_on_one_another`). **An axis seeded
+square to what it is stated to run along leans toward it**, where that is held or placed (`views::lean`): an unsensed
+`parallel` reads the sine of the angle, at rest at a right angle, and a part mated a quarter turn
+from its seed stood there unsolved unless some other row moved it
+(`a_part_mated_a_quarter_turn_from_its_seed_starts_turned`). Leant to an axis not placed yet, a
+plane of `benchy.sv` started turned to that one's seed. A valued frame's axes are placed once the
+points it carries stand (`Placed::carried`), so a part mated in its block is seeded there too
+(`called_in_valued_frames::a_call_mated_to_the_datums_in_the_block_is_carried`).
+**What places the planes is solved a part at a time** (#61, `views::solve_apart`), a part what the free numbers tie
 together, and what is left free is read of each alone: in one search a part whose statements
 disagree at the seeds stalled the rest, or sent another plane to its second answer
 (`a_plane_its_seeds_contradict_moves_no_other`). An axis nothing seeds, stated to run as another
@@ -1225,8 +1232,9 @@ before ports 0.9 s to 0.4 s.
   `twist_drill::the_wheels_round_keeps_its_centre_whatever_its_radius`.
 - **Every seed is written in one `hint(…)` clause, and nothing else is** (Solvent §4.3, §6.4): `p :=
   point hint((0, 0))`, `c := circle(center: o) hint(r: 25)`, `point_on_spline(p, s) hint(t:
-  0.4)`.  Keys in any order, an omitted coordinate is 0 — an omitted *radius* is computed from the
-  geometry (`UNSEEDED_RADIUS` where it gives none; 0 is stationary for on-circle rows); the clause
+  0.4)`.  Keys in any order, an omitted coordinate is 0 — an omitted *radius* is the one stated, or
+  computed from the geometry (next rule; `UNSEEDED_RADIUS` where neither gives one; 0 is stationary
+  for on-circle rows); the clause
   sits in the trailer loop beside `knots`, `class`.  **The brackets after the name are what the
   thing is made of; the `hint(…)` is where the solve begins.**  §4.3's rule is lexical: *a number
   inside a `hint(…)` is a seed, and every other number is not*.  The four retired spellings (`at (0,
@@ -1242,6 +1250,24 @@ before ports 0.9 s to 0.4 s.
   the number, not that the number is seed-class** — so a **callout placement keeps its bare `at`**:
   inert, but nothing in the solve path writes one (`callout::drag`/`callout::reset` are a person
   acting).
+- **A radius nothing seeds, stated, starts there** ([0.407], #1925: `radius(E) c`;
+  `entities::stated_radii`, held on `Deferred::Radius`).  Read once everything is built and **before
+  any relation is settled**: a tangency's side and a place along a circle are read off the radius.
+  `E` over the numbers known and the seeds its unknowns are declared with (`stated_length`); one over
+  an unknown nothing seeds says nothing, since `expr::evaluate` starts that unknown from the pose.
+  Only an equation seeds: no bound, no claim, but a `claim { … }` block's of a circle of its own.  A
+  written `hint(r: …)` wins, and of two equations the first.
+  **An arc drawn through places starts through them** (`entities::start_radius`), and at the radius
+  stated only where its centre or its start is one nothing seeds, or both are one place.  The stated
+  one always winning was tried: an arc whose hinted ends fit its radius to 0.01 mm was then off its
+  own start, and `benchy.sv`, whose faces are named at the seeds, could not build its rail's round.
+  A traced body's circle starts so at every instant (`curves::Lowering::bare_radii`).
+  `commit_seeds` writes no radius so stated (`seeds::dimensioned_radii`): one over an unknown only
+  where the unknown's own seed is recorded.  The circles and arcs of a corner round are seeded from
+  their corner (`rounds`).  `scripts/stated_radius_seeds.py` takes the seeds that repeat a radius out
+  of a document.  Gates: `seeds::a_stated_radius_starts_there` and the tests after it,
+  `trace::a_blocks_circle_starts_at_the_radius_it_states`,
+  `edit::a_radius_over_an_unknown_is_recorded_by_the_unknown`.
 - **A seed may read geometry, and reads its seed** (Solvent §6.4).  `hint((k.center.x + k.r,
   pin.y))`, `hint(at: k, bearing: b)`, on the sheet and in a child slot. The flattener settles a seed
   text over scope parameters; failing that, a text naming a dotted scalar is kept (`settle_seed`,
@@ -1257,7 +1283,7 @@ before ports 0.9 s to 0.4 s.
   `toward:` (`AtRef::{toward, along, by, turn}`, `entities::place_of`), not coordinate arithmetic. A
   place in another view is read in space and projected into the seeded point's (`seed_in`), so
   `program::build` settles seeds a second time after `solve_planes` when one crosses
-  (`crosses_views`), and only then.  An unwritten arc radius settles with them (`Deferred::Radius`).
+  (`crosses_views`), and only then.  An unwritten radius settles with them (`Deferred::Radius`).
   A traced point refuses a step.  Components are closed over their arguments: only their own
   parameters and formals are available.  An entity argument naming nothing is said at the
   argument (`check_aliases`; `unseen` names the component that cannot see it and the formal it

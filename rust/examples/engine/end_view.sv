@@ -55,10 +55,10 @@ idl_dy := 150mm
 component Pulley(o: point, n: Int, bore: Length, up: Scalar, flanged: Int) {
   rp := n * tpitch / (2 * pi)
   in o.plane {
-    tip := circle(center: o) hint(r: rp - pld)
-    pitch := circle(center: o) hint(r: rp)
-    root := circle(center: o) hint(r: rp - pld - bh)
-    hole := circle(center: o) hint(r: bore)
+    tip := circle(center: o)
+    pitch := circle(center: o)
+    root := circle(center: o)
+    hole := circle(center: o)
     radius(rp - pld) tip
     radius(rp) pitch
     radius(rp - pld - bh) root
@@ -116,7 +116,7 @@ component Pulley(o: point, n: Int, bore: Length, up: Scalar, flanged: Int) {
   // pulley, they would be a Boolean of its generated sheets, which costs more than the teeth
   when flanged == 1 {
     in o.plane {
-      rim := circle(center: o) hint(r: rp - pld + bt + 2mm)
+      rim := circle(center: o)
       radius(rp - pld + bt + 2mm) rim
     }
     construction near := solid(std.solids.Prism(face(rim), from: xp0, to: xp0 + wf))
@@ -145,9 +145,9 @@ component Drive(o: point, cam_i: point, cam_e: point) {
   // the tensioner's roller, outside the slack run, pressing it in
   idl := engine.parts.At(o, dx: idl_dx, dy: idl_dy) in o.plane
   in o.plane {
-    roller := circle(center: idl.p) hint(r: ridl)
+    roller := circle(center: idl.p)
     radius(ridl) roller
-    pin := circle(center: idl.p) hint(r: 6mm)
+    pin := circle(center: idl.p)
     radius(6mm) pin
     // the inside, round the drive counter-clockwise: off the roller (the other way round it,
     // the belt's back on it) up to the intake cam, over to the exhaust cam, down to the crank,
@@ -159,11 +159,11 @@ component Drive(o: point, cam_i: point, cam_e: point) {
     wi := arc(center: idl.p, start: ib, end: ia) hint(r: ridl + bt)
     radius(ridl + bt) wi
     (sk := line(ib, hint((cam_i.x + rk, cam_i.y - 3mm)))) ->
-      tangent radius(rk) (wk := arc(center: cam_i) hint(r: rk)) ->
+      tangent radius(rk) (wk := arc(center: cam_i)) ->
       tangent (st := line(hint((cam_i.x, cam_i.y + rk)), hint((cam_e.x, cam_e.y + rk)))) ->
-      tangent radius(rk) (we := arc(center: cam_e) hint(r: rk)) ->
+      tangent radius(rk) (we := arc(center: cam_e)) ->
       tangent (se := line(hint((cam_e.x - rk, cam_e.y - 3mm)), hint((o.x - ri, o.y + 3mm)))) ->
-      tangent radius(ri) (wc := arc(center: o) hint(r: ri)) ->
+      tangent radius(ri) (wc := arc(center: o)) ->
       tangent (si := line(hint((o.x + ri, o.y + 3mm)), ia))
     wi tangent(at: start) sk
     wi tangent(at: end) si
@@ -173,13 +173,13 @@ component Drive(o: point, cam_i: point, cam_e: point) {
     vi := arc(center: idl.p, start: bb, end: ba) hint(r: ridl)
     radius(ridl) vi
     (bk := line(bb, hint((cam_i.x + rk + bt, cam_i.y - 3mm)))) ->
-      tangent radius(rk + bt) (vk := arc(center: cam_i) hint(r: rk + bt)) ->
+      tangent radius(rk + bt) (vk := arc(center: cam_i)) ->
       tangent (bm := line(hint((cam_i.x, cam_i.y + rk + bt)),
                           hint((cam_e.x, cam_e.y + rk + bt)))) ->
-      tangent radius(rk + bt) (ve := arc(center: cam_e) hint(r: rk + bt)) ->
+      tangent radius(rk + bt) (ve := arc(center: cam_e)) ->
       tangent (be := line(hint((cam_e.x - rk - bt, cam_e.y - 3mm)),
                           hint((o.x - ri - bt, o.y + 3mm)))) ->
-      tangent radius(ri + bt) (vc := arc(center: o) hint(r: ri + bt)) ->
+      tangent radius(ri + bt) (vc := arc(center: o)) ->
       tangent (bi := line(hint((o.x + ri + bt, o.y + 3mm)), ba))
     vi tangent(at: start) bk
     vi tangent(at: end) bi

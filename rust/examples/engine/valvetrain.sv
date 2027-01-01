@@ -47,8 +47,8 @@ component Lobe(c: point, ref: line, phi: Angle, dn: Length) {
   bl := point hint(at: c, toward: n, by: rb / dn, turn: 90deg - lean)
   nr := point hint(at: n, toward: c, by: -rn / dn, turn: lean - 90deg)
   nl := point hint(at: n, toward: c, by: -rn / dn, turn: 90deg - lean)
-  base := arc(center: c, start: bl, end: br) hint(r: rb)
-  nose := arc(center: n, start: nr, end: nl) hint(r: rn)
+  base := arc(center: c, start: bl, end: br)
+  nose := arc(center: n, start: nr, end: nl)
   radius(rb) base
   radius(rn) nose
   fr := line(br, nr)

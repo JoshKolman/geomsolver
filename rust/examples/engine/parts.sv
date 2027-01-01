@@ -107,9 +107,9 @@ component Piston(small: point, pin: Int) {
   e6 := line(skirt_l.p2, g3b_r.p2)
   // seen along it, the pin's end through the skirt: the tube and its bore
   when pin == 1 {
-    k := circle(center: small) hint(r: rpin)
+    k := circle(center: small)
     radius(rpin) k
-    kb := circle(center: small) hint(r: rpi)
+    kb := circle(center: small)
     radius(rpi) kb
   }
   hidden := Inside(small, end_on: pin)

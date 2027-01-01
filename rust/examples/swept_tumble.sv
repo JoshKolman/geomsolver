@@ -22,7 +22,7 @@ in std.front {
   private tc := point hint((3mm + ring, 2))
   tc distance(ring, along: u) ta
   tc distance(2mm, along: v) std.front
-  private section_c := circle(center: tc) hint(r: tube)
+  private section_c := circle(center: tc)
   radius(tube) section_c
   construction torus := solid(std.solids.Revolution(face(section_c), about: taxis))
 

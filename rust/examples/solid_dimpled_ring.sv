@@ -20,7 +20,7 @@ in std.front {
   fix((0, 1)) spindle.p2
   tube := point hint((ring_r, 0mm))
   tube right_of(d: ring_r) std.origin
-  section := circle(center: tube) hint(r: tube_r)
+  section := circle(center: tube)
   radius(tube_r) section
 }
 ring := solid(std.solids.Revolution(face(section), about: spindle))
@@ -39,7 +39,7 @@ in beside {
   diameter := line(near, far)
   c midpoint diameter
   horizontal diameter
-  meridian := arc(center: c, start: far, end: near) hint(r: ball_r)
+  meridian := arc(center: c, start: far, end: near)
   radius(ball_r) meridian
   ball := solid(std.solids.Revolution(face(meridian, diameter), about: diameter))
 }

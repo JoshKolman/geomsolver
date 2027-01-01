@@ -551,8 +551,14 @@ impl Placed {
         let mut newly = false;
         // a line drawn over a normal runs as the frame the last round placed turns it
         sk.seed_normals();
+        // a point a motion carries to a stated roll stands where the point it carries does, so a
+        // valued frame's axes stand once its rest does (`Sketch::seed_carried` puts it there)
+        let images: BTreeMap<usize, usize> = sk.constraints.iter()
+            .filter(|c| c.kind == CKind::CarriedPoint && c.states_rows() && c.stated_roll())
+            .map(|c| (c.args[0].ent().i(), c.args[1].ent().i()))
+            .collect();
         for &(r, l) in along {
-            if !self.axes[r] && self.runs(sk, l) && sk.turn_axis_along(r, l) {
+            if !self.axes[r] && self.runs(sk, l, &images) && sk.turn_axis_along(r, l) {
                 self.axes[r] = true;
                 newly = true;
             }
@@ -577,16 +583,18 @@ impl Placed {
     }
 
     /// Whether it is known which way line `l` runs: its ends drawn in one frame turned as it will
-    /// stand, or each where it will be — held in space, or drawn in a frame placed.  A point held
-    /// in a frame moves with the frame, so held it says nothing until the frame stands (#1910).
-    fn runs(&self, sk: &Sketch, l: usize) -> bool {
+    /// stand, or each where it will be — held in space, or drawn in a frame placed, or the image
+    /// (`images`) of a point that is.  A point held in a frame moves with the frame, so held it
+    /// says nothing until the frame stands (#1910).
+    fn runs(&self, sk: &Sketch, l: usize, images: &BTreeMap<usize, usize>) -> bool {
         let ends = [sk.lines[l].p1 as usize, sk.lines[l].p2 as usize];
         let [a, b] = ends.map(|p| frame_of(sk, p));
         let turned = |f: usize| sk.frames[f].chart.as_ref()
             .is_some_and(|c| self.axes[c.u as usize] && self.axes[c.v as usize]);
         a == b && a.is_some_and(turned)
-            || ends.into_iter().zip([a, b])
-                .all(|(p, f)| f.map_or_else(|| sk.point_held(p), |f| self.planes[f]))
+            || ends.into_iter().map(|p| images.get(&p).copied().unwrap_or(p))
+                .all(|p| frame_of(sk, p)
+                    .map_or_else(|| sk.point_held(p), |f| self.planes[f]))
     }
 }
 
@@ -920,6 +928,7 @@ fn solve_apart(part: &mut Sketch) -> (BTreeSet<u32>, bool) {
         for &q in own {
             part.params[q as usize].fixed = false;
         }
+        lean(part);
         holds &= crate::solve::solve(part, crate::solve::SolveOpts::default()).success;
         let moves: BTreeSet<u32> =
             crate::diagnose::movable(part, crate::diagnose::NUMERIC_MAX).into_iter().collect();
@@ -929,6 +938,51 @@ fn solve_apart(part: &mut Sketch) -> (BTreeSet<u32>, bool) {
         under.retain(|q| !own.contains(q) || moves.contains(q));
     }
     (under, holds)
+}
+
+/// **An axis seeded square to what it is stated to run along leans toward it**, where that is held
+/// or stands already: an unsensed `parallel` reads the sine of the angle between the two, whose
+/// slope is nil at a right angle, so a part mated a quarter turn from where it is seeded would stay
+/// there, its rows at rest and not holding.  Which way it turns no statement says: toward what it
+/// is to run along.
+fn lean(part: &mut Sketch) {
+    use crate::space::{add, dot, normalised, scale, sub};
+    /// The cosine under which two directions are square, and how far one is leant to the other.
+    const SQUARE: f64 = 1e-6;
+    const LEAN: f64 = 0.1;
+    let free = |sk: &Sketch, e: EntRef| match e.kind {
+        EntKind::Axis => sk.axes[e.i()].d.iter().any(|&q| !sk.params[q as usize].fixed),
+        _ => false,
+    };
+    let along = |sk: &Sketch, e: EntRef| match e.kind {
+        EntKind::Axis => normalised(sk.axes[e.i()].d.map(|q| sk.params[q as usize].value)),
+        EntKind::Line => {
+            let l = &sk.lines[e.i()];
+            normalised(sub(sk.lifted(l.p2 as usize), sk.lifted(l.p1 as usize)))
+        }
+        _ => None,
+    };
+    let runs: Vec<[EntRef; 2]> = part.constraints.iter()
+        .filter(|c| c.acts() && c.kind == CKind::Parallel3 && c.side().is_none())
+        .map(|c| [c.args[0].ent(), c.args[1].ent()]).collect();
+    for [a, b] in runs {
+        let (e, to) = match (free(part, a), free(part, b)) {
+            (true, false) => (a, b),
+            (false, true) => (b, a),
+            _ => continue,
+        };
+        let (Some(d), Some(to)) = (along(part, e), along(part, to)) else { continue };
+        if dot(d, to).abs() >= SQUARE {
+            continue;
+        }
+        let Some(d) = normalised(add(d, scale(to, LEAN))) else { continue };
+        for (q, v) in part.axes[e.i()].d.into_iter().zip(d) {
+            let q = &mut part.params[q as usize];
+            if !q.fixed {
+                q.value = v;
+            }
+        }
+    }
 }
 
 /// **Each plane whose normal a round solved against its axes' `u × v` turned over** (#629): a

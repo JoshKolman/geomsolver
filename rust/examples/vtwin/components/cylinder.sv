@@ -50,9 +50,9 @@ component Cylinder(fw: Length) {
     hx := point hint((head_u, 0mm))
 
     // The air port and pivot shank enter through the plate-side face.
-    port := circle(center: pt) hint(r: dport / 2)
+    port := circle(center: pt)
     radius(dport / 2) port
-    shank := circle(center: std.up.origin) hint(r: trapfit / 2)
+    shank := circle(center: std.up.origin)
     radius(trapfit / 2) shank
 
     // The bolt head slides in from the left; the slot holds it against the face wall.
