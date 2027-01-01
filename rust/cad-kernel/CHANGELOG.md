@@ -35,6 +35,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   than the face can hold; and along a wall whose top slopes down to a short end it was built, cut off at
   the plane of that top. A ball so held that would stand in another wall behind the edge is refused, that
   wall named. `fillet::beyond_end` takes whether the section is a ball's (#1931).
+- A ball such an edge holds may leave it past the run's end and go back onto the face, which is as high
+  there as the ball touches it; and the edge of a leaning face holds a ball that would touch that face
+  more than its own radius farther up. Both were refused as larger than the face can hold (#1957).
 
 - `Brep::proved_bounds`: a box the whole boundary is proved to lie in, or none where that is not
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a

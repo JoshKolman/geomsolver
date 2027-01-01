@@ -151,7 +151,10 @@ pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2
     for x in beside {
         let (k,f,g) = (x.k,x.f,x.g);
         // the contact at `u`, its foot on the edge and the way past it along the face: none where
-        // that foot falls off the edge's ends or the contact stands a ball's width or more from it
+        // that foot falls off the edge's ends or the contact stands a ball's width or more from it —
+        // for a fill's against a lip, as far as the contact is from the section's corner where that is
+        // more: between faces at an acute angle the ball touches each farther up than its radius, and
+        // an edge low on a leaning wall is farther than that down from the touch (#1957)
         // (its foot on an edge run on past its end, only where it falls on none of them)
         let spans: Vec<LipEdge> = x.edges.iter().map(|l| LipEdge {on:[false;2],..*l}).collect();
         let surface = &b.faces()[g].surface;
@@ -164,12 +167,13 @@ pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2
             let (c,w) = frame(u);
             let p = add(c,scale(w[k],r));
             let (_,q,tangent) = foot(b,&spans,p,false).or_else(|| if run_on(u) { foot(b,&x.edges,p,false) } else { None })?;
-            if distance(p,q) >= r { return None }
+            let corner = across(c,w,r);
+            let near = if concave && !x.tangent { r.max(distance(p,corner)) } else { r };
+            if distance(p,q) >= near { return None }
             let way = unit(cross(b.faces()[f].surface.gradient(q),tangent));
             // (a fill's by the face itself, which lies on the left of its edge: a ball swinging off the
             // face's end round an edge that comes down there has its section's corner past the edge too)
             if concave && !x.tangent { return Some((p,q,way_out(b,f,&x.edges,q)?)) }
-            let corner = across(c,w,r);
             Some((p,q,if dot(way,sub(corner,q)) > 0. { scale(way,-1.) } else { way }))
         };
         // how far the contact at `u` stands past the edge
@@ -199,7 +203,11 @@ pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2
             };
             let (first,last) = if x.tangent { (0,N) } else { (i,j) };
             let from = (first..=last).find(|&m| !past_end(m));
-            let to_end = |m: usize| (first == 0 && from.is_none_or(|a| m < a)) || (last == N && (m..=last).all(past_end));
+            // (a fill's stretch against a lip may leave the edge's end and come back onto the face's surface
+            // before the canal's: the wall is as high there as the ball touches it, and run on past the
+            // run's end with its edge, #1957)
+            let to_end = |m: usize| if concave && !x.tangent { (0..=m).all(past_end) || (m..=N).all(past_end) }
+                else { (first == 0 && from.is_none_or(|a| m < a)) || (last == N && (m..=last).all(past_end)) };
             if (x.tangent && from.is_none()) || (i..=j).any(|m| past_end(m) && !to_end(m)) { continue }
             if (!start && at[i-1].is_none()) || (!end && at[j+1].is_none()) { continue }
             if (i..=j).filter_map(|x| at[x]).fold(0.,f64::max) <= 10.*tol { continue }
@@ -225,7 +233,8 @@ pub(super) fn overruns(b: &Brep,beside: &[Beside],frame: &dyn Fn(f64) -> (V,[V;2
                     if concave { n > 0.01 } else { n < -0.01 }
                 });
                 if !read[i..=j].iter().all(bends) { continue }
-                lips.push(Lip {k,on:f,into:g,edges:if start || end { x.edges.clone() } else { spans.clone() },at:span});
+                let on = start || end || concave && (i..=j).any(past_end);
+                lips.push(Lip {k,on:f,into:g,edges:if on { x.edges.clone() } else { spans.clone() },at:span});
             }
         }
     }

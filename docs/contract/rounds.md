@@ -1774,7 +1774,10 @@ the side's stop at the two planes, and the ball is not turned about the corner.
 Refused still, as it was: a face whose edge comes down to the other face itself at the run's end, a wall of
 no height (`Short::nothing`), for the kernel cuts such a run off by the face across that edge and holds the
 ball there by nothing; a chamfer's flat, which a face holds and no edge does; and what is listed in the
-kernel's contract — of the list above, a toe or a rounded end whose edge comes down before the ball is past it.
+kernel's contract — of the list above, a toe or a rounded end whose edge comes down before the ball is past it:
+both are one thing (#1957), the last ball an edge holds alone being tangent to the face beyond it, short of the
+run's end, where what goes on is the next edge's round and a run cut off at its end would stand bare over the
+face beyond. An edge that lets go past the run's end is built, the ball going back onto the face's surface run on.
 
 **Gate:** `edge_held` (the document's rib, its volumes against an integral of what the balls leave, and a
 side whose top's round comes down over the run), `overhangs`

@@ -217,6 +217,53 @@ fn a_ball_rolls_along_an_edge_across_a_barrel() {
     assert!((got-want).abs() < 1e-5,"{got}, {want}");
 }
 
+/// **An end leaning over a barrel, and one a hair lower at its corners than the ball touches it** (#1957): a
+/// bar 8 wide over a barrel of 40, its end from `foot` on the axis up to an edge 0.5 over the barrel's middle
+/// and 0.7005 over it at the corners, cut off at the bar's sides.  The edge holds a ball of 0.705 to just past
+/// those corners, where it would touch the end's plane again before its own section has left the run; and
+/// against an end at 64° a ball of 1 or 2 touches it more than its own radius above the edge.  Each ball's
+/// centre is on the cylinder `r` off the barrel, and `r` from the edge or, where it touches the end under
+/// that, from the end; the fill is read along rows of `x` from the end out to the nearest ball.
+#[test]
+fn a_ball_held_by_an_edge_across_a_barrel_is_rolled_past_its_end() {
+    let barrel = prism(&disc([0.,0.,0.],[1.,0.,0.],40.),0.,60.).unwrap();
+    let rule = gauss_legendre(16);
+    let (top,h) = (30.,40.5);
+    for (lean,r) in [(0.,0.702),(0.,0.705),(0.,0.75),(20.,0.6),(20.,1.),(20.,2.),(-10.,1.)] {
+        // (the end through (top, h), `lean` back at the axis; the bar's polygon from well inside the barrel)
+        let foot = |z: f64| top-lean*(h-z)/h;
+        let wall = bar(&[[5.,10.],[foot(10.),10.],[top,h],[5.,h]],-4.,8.);
+        let body = named(combined(&barrel,&wall,Op::Union,0.).unwrap());
+        let tol = tolerance(body.size());
+        let round = roll(&body,[foot(40.),0.,40.],r,tol).unwrap_or_else(|e| panic!("{lean} {r}: {e}"));
+        let after = combined(&body,&round.piece,Op::Union,0.).unwrap();
+        after.check(10.*tol).unwrap();
+        let long = h.hypot(lean);
+        let (up,out) = ([lean/long,h/long],[h/long,-lean/long]);
+        assert_eq!(bare_back(&after,[top,0.,h],[out[0],0.,out[1]]),0.,"{lean} {r}");
+        let centre = |y: f64| {
+            let z = ((40.+r).powi(2)-y*y).sqrt();
+            let x = top+(r-(z-h)*out[1])/out[0];
+            (if (x-top)*up[0]+(z-h)*up[1] > 0. { top+(r*r-(z-h).powi(2)).sqrt() } else { x },z)
+        };
+        let near = |y: f64,z: f64| -> f64 {
+            let f = |t: f64| { let (d,k) = centre(t); let s = r*r-(y-t).powi(2)-(z-k).powi(2); if s > 0. { d-s.sqrt() } else { d-s } };
+            const N: usize = 80;
+            let at = |i: usize| y-r+2.*r*i as f64/N as f64;
+            let i = (0..=N).min_by(|&a,&b| f(at(a)).total_cmp(&f(at(b)))).unwrap();
+            let (mut lo,mut hi) = (at(i.saturating_sub(1)),at((i+1).min(N)));
+            let g = (5f64.sqrt()-1.)/2.;
+            for _ in 0..60 { let (a,b) = (hi-g*(hi-lo),lo+g*(hi-lo)); if f(a) < f(b) { hi = b } else { lo = a } }
+            f(0.5*(lo+hi)).min(f(at(i)))-foot(z)
+        };
+        let row = |y: f64| { let foot = (1600.-y*y).sqrt();
+            composite(&rule,0.,(h-foot).sqrt(),4,&|s: f64| 2.*s*near(y,foot+s*s).max(0.)) };
+        let want = 2.*composite(&rule,0.,4.,4,&row);
+        let got = volume(&after)-volume(&body);
+        assert!((got-want).abs() < 1e-5,"{lean} {r}: {got}, {want}");
+    }
+}
+
 /// **Round a corner the edge comes down about** (#1931, the issue's rib): a bar 8 wide standing on a
 /// cone coming down from 30 to 20 over 40, its top's edges rounded by 2, its end 2.5 over the cone in the
 /// middle and 0.86 at its corners, filled by a ball of 2. In the middle the ball touches the end; nearer
