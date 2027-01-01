@@ -520,6 +520,9 @@ pub struct Expansion {
     /// **Every point of a curve, or some** (#74): each point a drawn curve's quantifier binds, by
     /// absolute key, whether it is `every`, and where its curve is written.
     pub ranging: BTreeMap<String, (bool, Span, crate::syntax::StmtId)>,
+    /// Each line whose piece a claim puts on a face (#1922), by absolute key, and
+    /// what the source calls the piece: `std.sets.Segment(a, b)`.
+    pub pieces: BTreeMap<String, String>,
     /// The solids a block runs over the faces of, whose faces were not given (#183 F4): the
     /// elaborator names them once it has built the solids, and expands again.
     pub face_repeats: BTreeSet<String>,
@@ -1434,6 +1437,8 @@ struct SetState<'a> {
     binders: BTreeMap<String, (String, String)>,
     /// Each point bound along a drawn curve — see `Expansion::ranging`.
     ranging: BTreeMap<String, (bool, Span, crate::syntax::StmtId)>,
+    /// Each line whose piece a claim puts on a face — see `Expansion::pieces`.
+    pieces: BTreeMap<String, String>,
     /// Each band of a recognised sheet at a probe (#645) — see `Expansion::sheets`.
     sheets: Vec<developable::SheetInfo>,
     shells: Vec<developable::EnclosedInfo>,
@@ -1814,6 +1819,7 @@ impl<'a> Walk<'a> {
                 probes: Vec::new(),
                 binders: BTreeMap::new(),
                 ranging: BTreeMap::new(),
+                pieces: BTreeMap::new(),
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(), said: BTreeSet::new(),
@@ -2104,6 +2110,7 @@ impl<'a> Walk<'a> {
             probes: self.sets.probes,
             binders: self.sets.binders,
             ranging: self.sets.ranging,
+            pieces: self.sets.pieces,
             sheets: self.sets.sheets,
             shells: self.sets.shells,
             sets: self.sets.by,

@@ -718,7 +718,8 @@ impl Lowering<'_> {
         let parsed = (|| {
             let q = word(t, i + 1)?;
             (word(t, i + 2) == Some("in")).then_some(())?;
-            let a1 = past_ref(t, i + 3)?;
+            // (a piece of a line written in place, `std.sets.Segment(a, b)`, #1922)
+            let a1 = operand_end(t, i + 3)?;
             punct(t, a1, ':').then_some(())?;
             (word(t, a1 + 1) == Some(q) && word(t, a1 + 2) == Some("in")).then_some(())?;
             let b1 = past_ref(t, a1 + 3)?;

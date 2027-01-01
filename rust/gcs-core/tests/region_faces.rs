@@ -49,13 +49,26 @@ fn the_points_near_a_face_are_its_patch_grown() {
     assert!((got - want).abs() < 2e-3 * want, "{got} against {want}");
 }
 
+/// **A face by its path is the face** (#1922), as a formal `a: face` is: on it, in a set measured
+/// from; no volume, in a solid's own; and nothing is outside it.
+#[test]
+fn a_face_by_its_path_is_the_face_and_not_its_side() {
+    let ball = "c := point hint((20, 0, 12))\nball := std.sets.Ball(c, r: 5)\n";
+    for (set, why, at) in [
+        ("s := solid({ p | p in ball; p in block.near })", "`p in F.side`", "s := solid({ p | p in ball; p in block.near })"),
+        ("t := { q | q not in block.near }\ns := solid({ p | p in ball; p in t })", "`q not in block.near.side`", "not in"),
+    ] {
+        crate::common::refused(&format!("{BLOCK}{ball}{set}\n"), "E040", why, at);
+    }
+}
+
 /// A ball about a point of the near face: within its side, half the ball; within 2 of its whole
 /// surface, the ball's slice `π (4r² − 16/3)`; and both a face and its surface name the same
 /// plane, though the ball reaches past the patch.
 #[test]
 fn a_face_has_a_side_and_a_surface() {
     let e = solved(&format!("{BLOCK}c := point hint((20, 0, 12))\nball := std.sets.Ball(c, r: 5)\n\
-                             half := {{ p | p in ball; p in block.near }}\n\
+                             half := {{ p | p in ball; p in block.near.side }}\n\
                              slice := {{ p | p in ball; p distance(<= 2mm) boundary(block.near.side) }}\n\
                              sh := solid(half)\nss := solid(slice)\n"));
     let (lo, hi) = block_box(&e);
@@ -98,7 +111,7 @@ fn the_material_angle_at_an_edge_says_which_way_it_turns() {
 /// side holds nowhere.
 #[test]
 fn a_face_path_naming_no_face_holds_nowhere() {
-    let e = read(&format!("{BLOCK}nowhere := {{ p | p in block.top }}\nsn := solid(nowhere)\n"));
+    let e = read(&format!("{BLOCK}nowhere := {{ p | p in block.top.side }}\nsn := solid(nowhere)\n"));
     let field = MaterialField::read(&e.sketch, ent(&e, "sn").i(), 1e-10).unwrap();
     assert!(field.side([20.0, 6.0, 12.0]) > 0.0 && field.side([0.0; 3]) > 0.0);
 }
@@ -124,9 +137,9 @@ fn a_reach_from_an_edge_is_a_capsule() {
 /// grown (Steiner): `abc + 2(ab + bc + ca)r + πr²(a + b + c) + 4πr³/3`.
 #[test]
 fn a_clearance_is_a_set_grown() {
-    let e = solved(&format!("{BLOCK}held := {{ c | c in block.near; c in block.far; \
-                             c in block.south; c in block.north; c in block.east; \
-                             c in block.west }}\n\
+    let e = solved(&format!("{BLOCK}held := {{ c | c in block.near.side; c in block.far.side; \
+                             c in block.south.side; c in block.north.side; c in block.east.side; \
+                             c in block.west.side }}\n\
                              clear := {{ p | distance(p, held) <= 1mm }}\ns := solid(clear)\n"));
     let (lo, hi) = block_box(&e);
     let field = MaterialField::read(&e.sketch, ent(&e, "s").i(), 1e-10).unwrap();

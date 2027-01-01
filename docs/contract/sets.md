@@ -93,6 +93,11 @@ line, an arc the arc alone, a circle the whole circle, and the piece between two
     there the statement is the one contact it always was, its internal word `coincident`, and the
     kinds a point and its holder make are spelled `in` (`CKind::operator`), so a report, the lift and
     an edit (`edit/datums.rs`: `a in v0`) write it.
+  - **A face of a solid by its path** is one there, in a set's body: `q in block.near` is on the
+    face, bounded by its edges, as `q in a` is of a formal `a: face`, and `q in block.near.side` on
+    the side its material is on.  `q not in block.near` is E040 naming `.side`,
+    and so is a solid whose own points are put on a face (`solids::build::region`)
+    (`region_faces::a_reach_from_an_edge_is_a_capsule`).
   - **The parentheses go with the word**: `t ==`, `t in (a, b)`, `lag ==`, `about:`.  A reading at a
     roll (`X coincident(under: m, t == τ) x`) is between two points and stays.
   - **An arc's bound**: `p in w` with nothing in its parentheses states the contact and
@@ -103,7 +108,10 @@ line, an arc the arc alone, a circle the whole circle, and the piece between two
     between a point and what it is in, or a line or axis and a plane, either way round.  The notation
     marks the source's own word `Lowered::Like`, so what the flattener writes for itself is never
     judged.  And `p in q`, `l1 in l2`, `P in p`, `p not in l` (no inside), and `every q in l`, `some q
-    in l` of a line, naming the segment (`ranging::runs_on`).
+    in l` of a line, naming the segment (`ranging::runs_on`).  `claim every q in l: q in F` of a
+    face is one of them (`faces::curve_on_face`): asked of `std.sets.Segment(a, b)`, or a name for
+    it, the line that set draws is what the face is read along (`Walk::pieces`,
+    `Site::segment`) and called as the set is; `claim l in F` is of the piece drawn.
   - **A line keeps its ends** for what reads the piece drawn (a length, a chain, a face), so a point
     past them is said where its place is asked (`report::past_ends`, `--where p`).
 `tests/point_in.rs` is the gate.

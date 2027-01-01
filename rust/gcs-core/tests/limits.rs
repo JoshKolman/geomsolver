@@ -16,7 +16,7 @@ use crate::common::{build, parse};
 /// and `l0` long, then `extra`.
 fn slider(r: &str, l: &str, r0: f64, l0: f64, extra: &str) -> String {
     let far = r0 + l0;
-    format!("unit mm\nuse std\nparam t: Angle over (0deg, 360deg)\n{r}\n{l}\n\
+    format!("unit mm\nuse std\nuse std.sets\nparam t: Angle over (0deg, 360deg)\n{r}\n{l}\n\
         in std.front {{\n  a := point\n  e := point\n  b := point hint(({r0}, 0))\n  \
         s := point hint(({far}, 0))\n  fix((0, 0)) a\n  fix((60, 0)) e\n  rail := line(a, e)\n  \
         crank := line(a, b)\n  rod := line(b, s)\n  length(r) crank\n  length(l) rod\n  \

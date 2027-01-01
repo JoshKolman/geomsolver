@@ -271,25 +271,31 @@ in std.front {
   s in rail
   rail angle(t) crank
 }
-//// every q in std.sets.Segment(path.p1, path.p2): q distance(<= 4mm) g      // the whole path within 4 of the line g
+//// every q in path: q distance(<= 4mm) g      // the whole path within 4 of the line g
 use std
+use std.sets
 in std.front {
 o := fix((0, 0)) point
 g := line(o, hint((30, 0)))
 fix((30, 0)) g.p2
-path := line(hint((0, 6)), hint((20, -3)))
-length(>= 15mm) path
+a := point hint((0, 6))
+b := point hint((20, -3))
+a distance(>= 15mm) b
+path := std.sets.Segment(a, b)
 ground := point hint((0, -1))
 peg := fix((25, 2)) point
 }
-//// claim every q in std.sets.Segment(path.p1, path.p2): q distance(<= 60mm) g
+//// claim every q in path: q distance(<= 60mm) g
 use std
+use std.sets
 in std.front {
 o := fix((0, 0)) point
 g := line(o, hint((30, 0)))
 fix((30, 0)) g.p2
-path := line(hint((0, 6)), hint((20, -3)))
-length(>= 15mm) path
+a := point hint((0, 6))
+b := point hint((20, -3))
+a distance(>= 15mm) b
+path := std.sets.Segment(a, b)
 peg := fix((25, 2)) point
 }
 //// here

@@ -818,7 +818,7 @@ fn a_fraction_past_an_end_runs_on_a_line_and_is_refused_on_an_arc() {
             "E040", "a circle has no start or end, so no fraction of its turn", "t");
     refused("use std\nin std.front {\n  c := point\n  r := circle(center: c) hint(r: 5)\n  \
              w := point\n  r in(t == 0.5) w\n}\n",
-            "E040", "a circle has no start or end, so no fraction of its turn", "t");
+            "E040", "a circle is in no point: say the point is in it, `w in r`", "in(t == 0.5)");
 }
 
 /// **`distance` relates two things; `length` measures one** (#269): the prefix `distance` on a

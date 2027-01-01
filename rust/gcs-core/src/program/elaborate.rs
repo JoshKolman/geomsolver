@@ -654,6 +654,11 @@ fn memberships(
         ..Default::default()
     };
     cx.ranging = super::ranging::bound(&cx.res, &expansion.ranging);
+    for (key, said) in &expansion.pieces {
+        if let Some(&line) = cx.res.of.get(key) {
+            cx.map.set_of.insert(line, said.clone());
+        }
+    }
     // the points `some` binds ([0.212]), each with its quantifier and the set's point it reads
     let mut groups: BTreeMap<&str, usize> = BTreeMap::new();
     for (key, (group, owner)) in &expansion.binders {

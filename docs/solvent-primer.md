@@ -1931,8 +1931,8 @@ nearest — or, overlapping, the deepest of their common material:
     deepest at (20, 0, 15), between bore.k and stock.far
 ```
 
-`claim every q in score: q in body.far` (or `claim score in body.far`) says the same of a drawn
-curve and one face of a solid, flat or round: judged on the exact face, and where it is refuted, the
+`claim score in body.far` (or `claim every q in std.sets.Segment(a, b): q in body.far`, of a
+segment, an arc, a circle or a spline) says the same of a drawn curve and one face of a solid, flat or round: judged on the exact face, and where it is refuted, the
 place it leaves the face and the edge it crosses (*Sketching on a face*). It moves nothing and
 is written to no file; without `claim`, `score in body.far` does both.
 
@@ -3501,7 +3501,7 @@ face itself, named bare, its edges and holes counted:
 
 ```sv part
 score in plate.body.far                       // a mark on the part: it goes with it
-claim every q in score: q in plate.body.far   // checked, and nothing more
+claim score in plate.body.far                 // checked, and nothing more
 ```
 
 The first lays a drawn line, arc, circle or spline in the flat face's plane, adding nothing where the
@@ -3521,7 +3521,7 @@ A component that repeats its scores, itself repeated, has them by two indices
 sides of a face given by corners are its straight runs in order, `body.close0`, `body.close1`, … —
 name the edges and the sides have your names. A set of faces on one surface is a face here:
 `wall := { a | a in body.faces; p in a }`, `score in wall`. On one of several surfaces a curve is
-claimed, `claim every q in score: q in flats`, and not stated (0.340). On a body a file gives a line is claimed so
+claimed, `claim score in flats`, and not stated (0.340). On a body a file gives a line is claimed so
 and not yet stated.
 
 A line drawn or held in another plane beside the face is E040, saying how far off; draw it in a view on the

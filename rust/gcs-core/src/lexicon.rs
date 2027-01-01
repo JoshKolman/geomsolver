@@ -423,7 +423,11 @@ fn builtin(word: &str, group: &str, fixity: Fixity) -> Option<Entry> {
     let shapes: Vec<Shape> = kinds.iter().map(|&k| shape(k, word)).collect();
     let operands = if fixity == Fixity::Infix { 2 } else { 1 };
     // the operands named as the word's first sense names them: `p distance q`, `l1 angle l2`
-    let named = |j: usize| shapes[0].ents.get(j).map_or(if j == 0 { "a" } else { "b" }, |x| x.0);
+    // (what a point is in is of every kind, and no one sense's `line`)
+    let named = |j: usize| match (word, j) {
+        ("in", 1) => "q",
+        _ => shapes[0].ents.get(j).map_or(if j == 0 { "a" } else { "b" }, |x| x.0),
+    };
     match fixity {
         Fixity::Infix => e.slots.push(Slot { kinds: left, ..Slot::new(named(0), Role::Left) }),
         Fixity::Prefix => e.slots.push(Slot { kinds: left, ..Slot::new(named(0), Role::Operand) }),

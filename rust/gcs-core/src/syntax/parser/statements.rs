@@ -1448,6 +1448,12 @@ impl<'a> P<'a> {
             || along(self.i) || (self.peek_word("claim") && along(self.i + 1)) {
             return self.points(next_id, out);
         }
+        // every point of a piece of a line on a face, the piece written in place (#1922)
+        let k = self.i + usize::from(self.peek_word("claim"));
+        if self.past_call(k).is_some_and(|j| self.word_at(j) == Some("inside")
+            && self.lowered_word(self.t[j].1) == crate::syntax::Lowered::Every) {
+            return self.piece_on_face(next_id, out);
+        }
         if self.inline_set_ahead() {
             return self.inline_set_use(next_id, out);
         }
@@ -2226,9 +2232,20 @@ impl<'a> P<'a> {
             let mut var = self.ident()?;
             let mut word = self.ident()?;
             // of a drawn curve's points (#74): the word the notation marked it by, and a key of its
-            // own, so another statement may bind the same name
+            // own, so another statement may bind the same name; and a membership of the point's is
+            // a set's `some`, read in a solid's own and refused here by the elaborator
             let in_place = self.set_ahead() || self.call_at(self.i).is_some();
-            if word.text == "along" {
+            let member = || {
+                let end = match self.set_ahead() {
+                    true => words::matching(&self.t, self.i).map(|c| c + 1),
+                    false => self.past_call(self.i),
+                };
+                let on = end.and_then(|j| self.past_ref(j + 1));
+                matches!(on.and_then(|j| self.word_at(j)), Some("inside" | "coincident"))
+            };
+            if word.text == "along" && in_place && !every && member() {
+                word.text = "inside".to_string();
+            } else if word.text == "along" {
                 use crate::syntax::Binds;
                 by = if every { Binds::Every } else { Binds::Some };
                 word.text = "coincident".to_string();
@@ -2363,6 +2380,24 @@ impl<'a> P<'a> {
         let span = Span::new(lo, self.prev_hi());
         let id = self.mint_stmt(next_id, span)?;
         out.extend(right.hosted(id));
+        out.push(Stmt { id, kind: StmtKind::Relation(rel), span, chained: Chained::No });
+        Some(())
+    }
+
+    /// `claim every q in std.sets.Segment(a, b): q in body.far`, lowered by the notation to the
+    /// piece `inside` the face: the piece its own statement, as a set used in place is.
+    fn piece_on_face(&mut self, next_id: &mut u32, out: &mut Vec<Stmt>) -> Option<()> {
+        let claimed = self.eat_word("claim");
+        let lo = self.here().lo as usize;
+        let left = self.hoist_in_place(next_id)?;
+        let word = self.ident()?;
+        let ops = vec![left.by.clone(), self.refr()?];
+        let infix = crate::constraints::Fixity::Infix;
+        let mut rel = self.relation_tail(word, infix, ops, Vec::new(), lo)?;
+        rel.claim = claimed;
+        let span = Span::new(lo, self.prev_hi());
+        let id = self.mint_stmt(next_id, span)?;
+        out.extend(left.hosted(id));
         out.push(Stmt { id, kind: StmtKind::Relation(rel), span, chained: Chained::No });
         Some(())
     }

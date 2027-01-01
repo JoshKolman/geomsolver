@@ -28,7 +28,16 @@ A reading along `std.sets.Segment(a, b)`, or along a set named, is reported by t
 the line the set draws inside as `L1`, added two lines about the segment's own ends and said the set was
 not drawn. A set whose own bounds cut its curve elsewhere is E040 under `every` and `some`; those bounds
 were stated of the drawing. `some q in std.sets.Segment(a, b): …` of a drawing is read written in place, as
-`every` was; it was refused unless the set was named. `solventc --where p` says how far past an end of a line `p` stands.
+`every` was; it was refused unless the set was named.
+
+`claim every q in std.sets.Segment(a, b): q in body.far` claims a segment on a face, and `every q in l: q
+in body.far` of a line names it; `claim l in body.far`, of the piece drawn, is as it was. In a set, `q in
+block.near`, a face reached by its path, is on the face, as `q coincident block.near` was and as `q in a`
+is of a formal `a: face`; it was read as `q in block.near.side`, the side its material is on, which the
+specification and the primer gave the longer spelling to. `q not in block.near` is E040 naming `.side`, and so
+is a solid whose own points are put on a face.
+
+`solventc --where p` says how far past an end of a line `p` stands.
 
 `scripts/membership_in_notation.py` rewrites a document, a page or a Rust file's strings.
 

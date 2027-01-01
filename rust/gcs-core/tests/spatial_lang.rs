@@ -485,7 +485,7 @@ fn a_relation_to_what_a_seated_part_draws_is_still_said() {
     let seat = "bar seats(turn: 0deg, up: std.z, east: std.x) pin\n";
     for (mates, what) in [
         ("q distance(40mm) pin\nq distance(30mm) bar.k\n", "`bar.std.front` lies on `std.front`"),
-        ("q coincident bar.c\n", "`bar.std.front` lies on `std.front`"),
+        ("q in bar.c\n", "`bar.std.front` lies on `std.front`"),
         ("other.std.z parallel(sense: same) std.z\nother.std.x parallel(sense: same) std.x\n\
           other.k coincident bar.k\n", "`other.std.front` lies on `bar.std.front`"),
     ] {

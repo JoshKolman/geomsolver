@@ -302,7 +302,7 @@ fn an_images_planar_entities_hold_its_preimages_numbers() {
 fn a_relation_outside_reads_the_image() {
     // a point of the parent's held to a corner of the mirrored plate stands at the corner's image
     let src = doc(PLATE, "left := Plate(w: 30mm, d: 20mm, h: 5mm) mirrored(side)\n\
-                          in std.front {\n  q := point hint((-20, 5))\n  q in left.c\n}\n");
+                          in std.front {\n  q := point hint((-20, 5))\n  q coincident left.c\n}\n");
     let (e, sk) = solved(&src);
     let q = crate::common::at_path(&e, "q");
     let c = crate::common::at_path(&e, "left.c");

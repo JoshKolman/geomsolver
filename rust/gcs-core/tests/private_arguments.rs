@@ -39,7 +39,7 @@ component TipTyped(q: Held) {
 component Tips(q: group) {
   repeat h in q {
     in std.top { p := point hint((1mm, 2mm)) }
-    p in h
+    p coincident h
   }
 }
 component On(q: point) {

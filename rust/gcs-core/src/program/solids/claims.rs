@@ -317,8 +317,10 @@ fn on_face(sk: &mut Sketch, res: &Resolver, st: &Stmt, r: &crate::ir::Relation,
             crate::vocab::here(&there))));
         return true;
     }
-    let name = map.name_of(curve).cloned().unwrap_or_else(|| crate::model::entity_name(curve));
-    let name = super::super::public_path(&name);
+    let name = map.set_of.get(&curve).cloned().unwrap_or_else(|| {
+        let name = map.name_of(curve).cloned();
+        super::super::public_path(&name.unwrap_or_else(|| crate::model::entity_name(curve)))
+    });
     sk.on_faces.push(OnFace { curve, name, face, claim: r.claim, stmt: st.id.0 });
     map.record(st, Made::Gauge);
     true

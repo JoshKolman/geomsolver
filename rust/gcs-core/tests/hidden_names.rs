@@ -172,7 +172,7 @@ r := Row(z: 1mm)\n", "c") {
     makes("ends", "OUTER := [1mm, 2mm, 3mm]
 component Row(ends: group) { in std.top { repeat e in ends {
   p := point
-  p in e
+  p coincident e
 } } }
 in std.top {
   a := fix((4mm, 4mm)) point

@@ -865,7 +865,7 @@ fn no_diagnose_says_what_it_leaves_unjudged() {
         // the output that would carry the line judges it, and is refused
         (format!("{drawn}{off}"), &flat, 1, [0, 1]),
         // claimed, not stated, it is a claim, which no output reads
-        (format!("{drawn}claim every q in std.sets.Segment(score.p1, score.p2): q in disc.far\n"), &["--no-diagnose"], 0, [1, 0]),
+        (format!("{drawn}claim score in disc.far\n"), &["--no-diagnose"], 0, [1, 0]),
         (format!("{drawn}{refuted}{off}"), &["--no-diagnose"], 0, [1, 1]),
         (drawn.to_string(), &["--no-diagnose"], 0, [0, 0]),
         (drawn.to_string(), &["--no-check", "--no-diagnose"], 0, [0, 0]),
@@ -1054,7 +1054,7 @@ fn a_mark_off_its_face_fails_the_run_and_one_on_the_stock_is_said() {
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("`score` is stated to lie on `disc.far`"), "{}", text(&out.stderr));
     assert!(!step.exists());
-    let claimed = run(&[&written("claimed.sv", "30", "claim every q in std.sets.Segment(score.p1, score.p2): q in disc.far")]);
+    let claimed = run(&[&written("claimed.sv", "30", "claim score in disc.far")]);
     assert_eq!(claimed.status.code(), Some(0));
     assert!(text(&claimed.stdout).contains("claim score in disc.far — refuted: "));
     let stock = written("stock.sv", "5", "score in disc.far\npart := solid(disc)\nin std.top {\n  \

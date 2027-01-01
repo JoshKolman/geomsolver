@@ -60,14 +60,15 @@ fn a_point_is_in_what_is_drawn() {
 #[test]
 fn a_name_known_late_is_read_as_what_it_is() {
     let on = "component Rail(o: point) {\n  e := point hint((30, 5))\n  f := point hint((-5, 30))\n  \
-              l := line(o, e)\n  w := arc(center: o, start: e, end: f)\n  length(30mm) l\n}\n";
+              l := line(o, e)\n  w := arc(center: o, start: e, end: f)\n  length(30mm) l\n  o level(v) e\n  o level(u) f\n}\n";
     let base = dof(&page(&format!("{on}r := Rail(a) in std.front")));
     assert_eq!(dof(&page(&format!("{on}r := Rail(a) in std.front\np in r.l"))), base - 1);
     assert_eq!(dof(&page(&format!("{on}r := Rail(a) in std.front\np in r.w"))), base - 1);
     let rides = "component Rides(g: path) {\n  m := point hint((5, 5))\n  m in g\n}\n";
     for (g, kind) in [("l", CKind::PointOnLine), ("w", CKind::PointOnCircle),
                       ("s", CKind::PointOnSpline)] {
-        let e = read(&page(&format!("{rides}r := Rides({g}) in std.front")));
+        // (its point runs on along what it is given, which the promise refuses and this reads past)
+        let e = crate::common::read_past_promise(&page(&format!("{rides}r := Rides({g}) in std.front")));
         assert!(e.sketch.user_constraints().iter().any(|c| c.kind == kind), "{g}");
     }
     for g in ["l", "k", "w", "s"] {
@@ -148,7 +149,7 @@ fn a_point_and_what_holds_it_are_not_coincident() {
         ("p coincident l", "`p in l`"), ("l coincident p", "`p in l`"), ("p @ l", "`p in l`"),
         ("p coincident k", "`p in k`"), ("p coincident P", "`p in P`"),
         ("P coincident p", "`p in P`"), ("l coincident P", "`l in P`"),
-        ("p coincident(t == 0.25) l", "`p in l`"), ("claim p coincident l", "`p in l`"),
+        ("p coincident(t == 0.25) l", "`p in(…) l`"), ("claim p coincident l", "`p in l`"),
         ("p coincident w", "k equal w"),
     ] {
         let (prog, _, _) = gcs_core::library::parse_linked(&page(line));

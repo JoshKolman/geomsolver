@@ -131,6 +131,26 @@ impl Site {
         &self.scope
     }
 
+    /// The line whose piece the set is, and the points it is between, where it is one:
+    /// `std.sets.Segment`'s body, whose line is drawn beside it.  Whether those are the line's own
+    /// ends is its reader's to ask, who knows what each names.
+    pub(super) fn segment(&self) -> Option<[&Ref; 3]> {
+        let says: Vec<&Written> = self.lit.body.iter().map(written_of).collect::<Option<_>>()?;
+        let bound = self.lit.bound.text.as_str();
+        let line = says.iter().find(|w| w.contact() && w.ops.len() == 2
+            && ref_text(&w.ops[0]) == bound && w.bound().is_none()).map(|w| &w.ops[1])?;
+        // a bound of the point from an end, along the line, at nothing
+        let from = |cmp: Cmp| says.iter().find(|w| {
+            w.word.text == "distance" && w.ops.len() == 2 && ref_text(&w.ops[1]) == bound
+                && matches!(w.bound(), Some((c, None)) if c == cmp)
+                && w.args.iter().any(|a| matches!(a, crate::syntax::OpArg::Named(n,
+                    crate::syntax::Arg::Ref(r)) if n.text == "along" && ref_text(r) == ref_text(line)))
+                && w.dim().is_some_and(|(n, _)| matches!(crate::expr::bare(n).trim(), "0" | "0mm"))
+        }).map(|w| &w.ops[0]);
+        let ends = [from(Cmp::Ge)?, from(Cmp::Le)?];
+        (says.len() == 3).then_some([line, ends[0], ends[1]])
+    }
+
     /// A set made other than by a statement the walk met: a face of a solid (`faces`).
     pub(super) fn new(lit: SetLit, scope: Scope, depth: usize) -> Site {
         Site::of(lowered(lit), scope, depth)
@@ -492,11 +512,14 @@ impl<'a> Walk<'a> {
                 _ => false,
             };
         let like = |w: &Written| w.lowered == crate::syntax::Lowered::Like && w.ops.len() == 2;
+        // `p not in S`, as it was written or as a set's body holds it
+        let beyond = |w: &Written| w.lowered == crate::syntax::Lowered::Set && w.ops.len() == 2
+            && matches!(w.side(), Some((Cmp::Ge, None)));
         self.named_side();
         // the operands whose kinds tell it
         let told_by = |w: &Written| match () {
             _ if member(w) => w.ops.clone(),
-            _ if like(w) => w.ops.clone(),
+            _ if like(w) || beyond(w) => w.ops.clone(),
             _ => Vec::new(),
         };
         fn asked(st: &Stmt, told_by: &dyn Fn(&Written) -> Vec<Ref>, out: &mut Vec<Ref>) {
@@ -547,6 +570,14 @@ impl<'a> Walk<'a> {
                 _ => None,
             }).collect();
         use crate::model::EntKind as K;
+        // **a face of a solid reached by its path** is the face, bounded by its edges, as a formal
+        // declared `face` is: a set's point is on it, and `F.side` is the side its material is on
+        let faces: BTreeSet<(String, String)> = found.iter().filter(|(_, (abs, rest))| {
+            let solid = kinds.get(abs.as_str()).is_some_and(|k| k.0 == K::Solid)
+                || self.standard.given.gives(abs);
+            solid && !rest.is_empty() && !rest.iter().any(|m| Member::of(m).is_some()
+                || matches!(m.as_str(), "faces" | "edges" | "sharp"))
+        }).map(|(key, _)| key.clone()).collect();
         let known: BTreeMap<(String, String), K> = found.into_iter().filter_map(|(key, (abs, rest))| {
             if untold.contains(abs.as_str()) {
                 return None;
@@ -560,7 +591,7 @@ impl<'a> Walk<'a> {
             let bare = rest.is_empty() && own.is_some_and(|o| o.1);
             kind.filter(|_| !bare).map(|k| (key, k))
         }).collect();
-        if known.is_empty() {
+        if known.is_empty() && faces.is_empty() {
             return;
         }
         let mut refused: Vec<(Span, String)> = Vec::new();
@@ -584,7 +615,16 @@ impl<'a> Walk<'a> {
                     }
                 }
             }
-            if member(w) && kind(&w.ops[1]).is_some_and(K::holds_points) {
+            let face = |r: &Ref| faces.contains(&(prefix.to_string(), ref_text(r)));
+            if bound.is_some() && beyond(w) && face(&w.ops[1]) {
+                refused.push((w.word.span, format!("a face has no inside, so no point is outside it: \
+                    off the side its material is on is `{} not in {}.side`", ref_text(&w.ops[0]),
+                    public_path(&ref_text(&w.ops[1])))));
+                w.lowered = crate::syntax::Lowered::Side;
+                return false;
+            }
+            if member(w) && (kind(&w.ops[1]).is_some_and(K::holds_points)
+                || bound.is_some() && face(&w.ops[1])) {
                 w.word.text = "coincident".to_string();
                 w.args.clear();
                 return true;
@@ -909,9 +949,11 @@ impl<'a> Walk<'a> {
             let group = format!("{}#{}", sc.prefix(), sc.pred.written.unwrap_or(st.id).0);
             for (var, domain) in w.binders() {
                 // **a line is the infinite line** (#1922), no set a solid is made of the points of
-                let on = self.look(alias).raw(domain, sc)
-                    .and_then(|(abs, rest)| self.part_kind(&abs, &rest));
-                if on == Some(crate::model::EntKind::Line) {
+                let line = self.look(alias).raw(domain, sc)
+                    .is_some_and(|(abs, rest)| rest.is_empty() && out.iter().any(|(st, ..)| matches!(
+                        &st.kind, StmtKind::Decl(d) if d.kind == crate::model::EntKind::Line
+                            && d.name.key().text == abs)));
+                if line {
                     let l = ref_text(domain);
                     let m = format!("`{l}` is the whole of a line, which runs on both ways: `some \
                         {} in std.sets.Segment(a, b)` is the piece of it between two points, \
@@ -1719,7 +1761,7 @@ impl<'a> Walk<'a> {
     }
 
     /// A set as the statement wrote it: its name, or — written in place — its text, on one line.
-    fn set_written(&self, r: &Ref) -> String {
+    pub(super) fn set_written(&self, r: &Ref) -> String {
         match self.prog.span_text(r.span).filter(|_| r.root.text.starts_with('#')) {
             Some(text) => text.split_whitespace().collect::<Vec<_>>().join(" "),
             None => ref_text(r),

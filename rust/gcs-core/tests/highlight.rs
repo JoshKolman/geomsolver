@@ -99,7 +99,7 @@ g := Gear(N: 30, m: 3)  // one wheel
 #[test]
 fn a_seed_and_a_claim_are_told_apart() {
     let src = "lo in e hint(t: 3)\ns in(t == 4) k\nw := 100";
-    assert_eq!(tint_of(src, "in e"), Some(Tint::Relation));
+    assert_eq!(tint_of(src, "in e"), Some(Tint::Word));
     assert_eq!(tint_of(src, "hint("), Some(Tint::Word));
     assert_eq!(tint_of(src, "t: 3"), Some(Tint::Label));
     assert_eq!(tint_of(src, "3)"), Some(Tint::Seed));
@@ -151,7 +151,7 @@ fn a_curve_is_coloured() {
     assert_eq!(tint_of(src, "w :="), Some(Tint::Def));
     assert_eq!(tint_of(src, "over"), Some(Tint::Word));
     assert_eq!(tint_of(src, "in ("), Some(Tint::Word));
-    assert_eq!(tint_of(src, "coincident c"), Some(Tint::Relation));
+    assert_eq!(tint_of(src, "in c"), Some(Tint::Word));
 }
 
 /// The reference document, coloured.  A cheap guard that the rules above reach the real thing:
