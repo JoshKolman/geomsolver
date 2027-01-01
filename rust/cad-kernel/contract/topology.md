@@ -1080,6 +1080,32 @@ than ten times its size is measured moved to its middle (`props::volume`). Gates
 `step_read::the_value_a_use_arrives_at_a_pole_along_weighs_nothing`,
 `a_spindle_torus_reads_to_its_closed_form`.
 
+## A face whose boundary passes beside a pole is integrated as one that reaches it
+
+**Gate:** `pole_measures::a_ball_halved_beside_its_poles_measures_half_a_ball`,
+`pole_measures::a_ball_halved_beside_its_poles_has_its_moments`,
+`pole_measures::a_cut_past_one_pole_of_a_ball_measures_its_cap`,
+`pole_measures::an_ellipsoid_halved_beside_its_poles_measures_half_of_it`,
+`pole_measures::a_turned_spline_halved_beside_its_poles_measures_its_half`,
+`pole_measures::a_cone_halved_beside_its_tip_measures_its_half`,
+`pole_measures::a_horn_torus_halved_beside_its_middle_measures_its_half`; in the solver's suite
+`beside_poles::a_halved_balls_claims_are_judged_by_its_true_measures`.
+
+**A face whose boundary passes beside a pole is integrated as one that reaches it** (#1977,
+`props::beside_pole`): on a surface turned about an axis (a sphere, a cone, a horn or a spindle
+torus, a turned curve, or one's image under an affine map) whose face's edges come nearer the axis
+anywhere than a thousandth of the farthest they reach from it (`BESIDE_POLE`), `G` is gathered along
+`u`, whether or not a degenerate edge is laid there. A curve passing a pole `d` off turns half round
+it in `u` in some `d` of its length. Gathered along `v`, `G` at the pole is as large as the face and
+that turn is a term of the integral; the two readings `settled` compares can both step over it and
+agree, and no number of halvings finds what neither has seen. Gathered along `u`, `G` is nought there
+and the turn weighs nothing, seen or not. How near the edges come is read in space and between
+samples, not off their feet, and each is cut where it passes nearest.
+
+**What a pole collapses on such a surface is `u`**, never read off which way its degenerate edge runs
+farther: one laid between two uses that arrive a hair apart, each a few billionths off the pole, ran
+twice as far along `v`.
+
 ## A solid whose faces do not quite meet measures one volume
 
 **Gate:** `far_from_origin::a_solid_whose_faces_part_measures_one_volume`,
