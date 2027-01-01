@@ -283,3 +283,105 @@ fn a_smooth_chain_is_the_same_by_either_name() {
         assert_eq!(faces.smooth(&named("rod.rim")), faces.smooth(&named("bar.rim")));
     }
 }
+
+/// **A gear's blank**, `blank` of its members, all turned about one axis: `tube` and `bar` (from 0 to 5 and
+/// from −2 to 3) and `third` (from −1 to 4), each from 3 to 9.8 off it; `rod`, `tube` with no bore; `low`
+/// and `deep`, bores of 3 up to 2 and to 1.  One tooth space is cut in it by a rack rolling on it, which a
+/// body's blank is built by its meridian for, its members' sections combined in the plane (#1958).
+fn geared(blank: &str, more: &str) -> Elaborated {
+    let (mut sections, mut solids) = (String::new(), String::new());
+    for (n, r0, r1, z0, z1) in [("tube", 3.0, 9.8, 0.0, 5.0), ("bar", 3.0, 9.8, -2.0, 3.0), ("third", 3.0, 9.8, -1.0, 4.0),
+                                ("rod", 0.0, 9.8, 0.0, 5.0), ("low", 0.0, 3.0, -9.0, 2.0), ("deep", 0.0, 3.0, -9.0, 1.0)] {
+        let corners = [(r0, z0), (r1, z0), (r1, z1), (r0, z1)];
+        corners.iter().enumerate().for_each(|(k, (r, z))| sections += &format!("  {n}{k} := point\n  fix(({r}, {z})) {n}{k}\n"));
+        ["lo", "out", "hi", "in"].iter().enumerate()
+            .for_each(|(k, side)| sections += &format!("  {n}_{side} := line({n}{k}, {n}{})\n", (k + 1) % 4));
+        solids += &format!("construction {n} := solid(std.solids.Revolution(face({n}_lo, {n}_out, {n}_hi, {n}_in), about: axle))\n");
+    }
+    let e = solved(&format!("unit mm\nuse std\nuse std.solids\nuse std.solids (cut)\nuse std.rounds (round, chamfer)\n\
+        use std.place (right_of, above)\nuse std.motion (spins, slides)\nin std.top {{\n  o := point\n  o coincident std.top.origin\n  \
+        s0 := point\n  s1 := point\n  s0 right_of(d: 9mm) o\n  s1 above(d: 10mm) s0\n  construction pitch := line(s0, s1)\n  \
+        t0 := point\n  t1 := point\n  t2 := point\n  t3 := point\n  fix((8, -0.42)) t0\n  fix((8, 0.42)) t1\n  \
+        fix((11, 1.51)) t2\n  fix((11, -1.51)) t3\n  tip := line(t0, t1)\n  right := line(t1, t2)\n  back := line(t2, t3)\n  \
+        left := line(t3, t0)\n}}\nin std.front {{\n  ax0 := point\n  ax1 := point\n  fix((0, 0)) ax0\n  fix((0, 1)) ax1\n  \
+        construction axle := line(ax0, ax1)\n{sections}}}\n{solids}\
+        construction tooth := solid(std.solids.Prism(face(tip, right, back, left), from: -20mm, to: 20mm))\n\
+        turn := frame\nturn spins(1) o\nfeed := frame\nfeed slides(2 * pi * 9mm) pitch\n\
+        construction space := solid({{ p | some t: p in tooth at(under: feed, seen_from: turn) t }})\n\
+        body := solid({{ q | {blank} }})\nspace cut body\n{more}\n"));
+    let said = solid_diagnostics(&e.sketch, &e.map, &e.program);
+    assert!(e.diags.is_empty() && said.is_empty(), "{blank}, {more}: {:?} {said:?}", e.diags);
+    // (a round laid on it is the built blank's, and no part of its meridian)
+    if more.is_empty() {
+        let recipe = gcs_core::solid::cad::recipe_static(&e.sketch, solid_named(&e, "body")).unwrap().recipe;
+        recipe.meridian([1.0, 0.0, 0.0]).unwrap_or_else(|why| panic!("{blank}: not by its meridian: {why}"));
+    }
+    e
+}
+
+/// The area of each face of `body` by each of its names, but for the tooth space's, as `--where` reads it:
+/// of its exact build.
+fn named_areas(e: &Elaborated) -> Vec<(String, f64)> {
+    gcs_core::brep::export::supply_exact_where(&e.sketch, &|i| e.sketch.solids[i].name == "body");
+    gcs_core::report::positions_where(&e.sketch, &e.map, &|n: &str| n.starts_with("body")).iter()
+        .filter_map(|(k, v)| Some((k.strip_prefix("body.")?.strip_suffix(".area")?.to_string(), *v)))
+        .filter(|(k, _)| !k.starts_with("space")).collect()
+}
+
+/// **A gear's blank says a shared face by each of its names** (#1958), in every order of its members: kept in
+/// common, two and three, joined, flush over a part, and cut.  The bore is in closed form, and the walls the
+/// tooth space reaches one answer in every order.
+#[test]
+fn a_gears_blank_names_a_shared_face_by_each() {
+    let bore = |z: f64| 6.0 * PI * z;
+    let cases: [(&[&str], &[(&str, f64)]); 4] = [
+        (&["q in tube; q in bar", "q in bar; q in tube"], &[("tube.tube_in", bore(3.0)), ("bar.bar_in", bore(3.0))]),
+        (&["q in tube; q in bar; q in third", "q in third; q in bar; q in tube", "q in bar; q in third; q in tube"],
+         &[("tube.tube_in", bore(3.0)), ("bar.bar_in", bore(3.0)), ("third.third_in", bore(3.0))]),
+        (&["q in tube or q in bar", "q in bar or q in tube"], &[("tube.tube_in", bore(5.0)), ("bar.bar_in", bore(5.0))]),
+        (&["q in rod; q not in low; q not in deep", "q in rod; q not in deep; q not in low"],
+         &[("low.low_out", bore(2.0)), ("deep.deep_out", bore(1.0))]),
+    ];
+    for (orders, want) in cases {
+        let read: Vec<Vec<(String, f64)>> = orders.iter().map(|b| named_areas(&geared(b, ""))).collect();
+        for (of, by) in orders.iter().zip(&read) {
+            for (n, a) in want {
+                close(by.iter().find(|(k, _)| k == n).unwrap_or_else(|| panic!("{of}: no `{n}`: {by:?}")).1, *a);
+            }
+            assert_eq!(by.len(), read[0].len(), "{of}: {by:?}, and {:?}", read[0]);
+            for ((k, a), (l, b)) in by.iter().zip(&read[0]) {
+                assert!(k == l && (a - b).abs() < 1e-6, "{of}: `{k}` is {a}, and `{l}` {b}");
+            }
+        }
+    }
+}
+
+/// **What reads a gear's shared face by a name reads it by either** (#1958): the bore `tube` and `bar` share,
+/// chamfered and rounded at its lower end, and the points near it.  Through 0.407 a word given the
+/// second member's name took nothing, and said nothing.
+#[test]
+fn a_gears_shared_face_is_read_by_either_name() {
+    let (r, d) = (3.0, 0.3);
+    let mut near = None;
+    let volume = |e: &Elaborated, name: &str| gcs_core::brep::props::volume(&rounds::exported(e, name));
+    for blank in ["q in tube; q in bar", "q in bar; q in tube"] {
+        let whole = volume(&geared(blank, ""), "body");
+        let chamfered = 2.0 * PI * (r + d / 3.0) * d * d / 2.0;
+        let rounded = 2.0 * PI * (r + inset(d)) * square_run(d);
+        for face in ["body.tube.tube_in", "body.bar.bar_in"] {
+            for (word, taken) in [(format!("chamfer(d: {d}mm)"), chamfered), (format!("round(r: {d}mm)"), rounded)] {
+                let e = geared(blank, &format!("{face} {word} body.tube.tube_lo"));
+                let got = whole - volume(&e, "body");
+                assert!((got - taken).abs() < 1e-6, "{blank}: {face} {word} took {got}, not {taken}");
+            }
+            // the points of the rod within half a millimetre of it, its field's mesh and so to that mesh's
+            // sag: the ring about it, and past its upper end half a disc turned about the axis.  By either
+            // name they are one set, in either order
+            let e = geared(blank, &format!("near := solid({{ p | p in rod; p distance(<= 0.5mm) {face} }})"));
+            let got = e.sketch.evaluated_solid(solid_named(&e, "near"), gcs_core::solid::ApproximationPolicy::Report).unwrap().volume();
+            let want = PI * (3.5f64.powi(2) - 2.5f64.powi(2)) * 3.0 + 2.0 * PI * r * PI * 0.25 / 2.0;
+            assert!((got / want - 1.0).abs() < 1e-2, "{blank}: near {face} is {got}, not {want}");
+            assert!((got - *near.get_or_insert(got)).abs() < 1e-9, "{blank}: near {face} is {got}, and {near:?} by another");
+        }
+    }
+}

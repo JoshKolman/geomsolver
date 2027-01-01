@@ -111,6 +111,68 @@ fn a_little_shared_is_refuted_with_how_deep_and_where() {
     }
 }
 
+/// A ball of 8 in a block's top hollowed by that ball about `(0, 0, 20)`, its own middle `d` off it,
+/// and what is said of `claims` of the two.
+fn seated(d: [f64; 3], r: f64, claims: &str) -> Vec<SolidVerdict> {
+    let at = |p: [f64; 3]| format!("({:.12}mm, {:.12}mm, {:.12}mm)", p[0], p[1], p[2]);
+    let (o, e) = (at([0.0, 0.0, 20.0]), at([d[0], d[1], 20.0 + d[2]]));
+    let e = solved(&format!("{HEAD}use std.sets\n{}o := point hint({o})\nfix({o}) o\n\
+        e := point hint({e})\nfix({e}) e\nball := solid(std.sets.Ball(e, r: {r:.12}mm))\n\
+        seat := solid({{ q | q in block; q not in std.sets.Ball(o, r: 8mm) }})\n{claims}",
+        polygon("block", "top", &[(-20., -20.), (20., -20.), (20., 20.), (-20., 20.)],
+            "Prism(FACE, from: 0mm, to: 20mm)")));
+    assert!(e.diags.is_empty(), "{d:?}: {:#?}", e.diags);
+    judge_solids(&e.sketch)
+}
+
+const SEATED: &str = "claim ball clear(0mm) seat\n";
+
+fn refuted_at(v: &SolidVerdict, d: f64) {
+    let text = solid_claim_text(v);
+    assert_eq!(v.holds(), Some(false), "{d}: {text}");
+    let deep = -v.measured().unwrap();
+    assert!(deep <= d * 1.001 + 1e-9 && deep >= 0.6 * d, "{deep} of {d}: {text}");
+    let n = v.nearest().unwrap();
+    assert!(n.deepest && n.at_a == n.at_b, "{n:?}");
+}
+
+/// **A ball a millionth of a millimetre into the seat its own size made is refuted with its depth and
+/// place** (#1956), the issue's document.  The two spheres' meeting was searched for and the claim
+/// said to be neither.
+#[test]
+fn a_ball_a_hair_into_its_seat_is_refuted() {
+    refuted_at(&seated([0.0, 0.0, -1e-6], 8.0, SEATED)[0], 1e-6);
+}
+
+/// So is one sunk aslant, past the seat's rim: a side of what they share is too thin to mesh.
+#[test]
+fn a_ball_sunk_aslant_into_its_seat_is_refuted() {
+    refuted_at(&seated([0.5f64.sqrt() * 1e-6, 0.0, -0.5f64.sqrt() * 1e-6], 8.0, SEATED)[0], 1e-6);
+}
+
+/// Every way it is sunk, either way round, and grown by as much about one centre; and centred, or
+/// raised, it is clear.
+#[test]
+#[cfg_attr(not(feature = "slow"), ignore = "slow tier, 190 s")]
+fn a_ball_in_its_seat_is_decided_whichever_way_it_is_sunk() {
+    let both = format!("{SEATED}claim seat clear(0mm) ball\n");
+    for d in [[0.0; 3], [0.0, 0.0, 1e-6], [0.0, 0.0, 1e-3]] {
+        for v in seated(d, 8.0, &both) {
+            assert_eq!(v.holds(), Some(true), "{d:?}: {}", solid_claim_text(&v));
+        }
+    }
+    for way in [[0., 0., -1.], [1., 0., 0.], [0.6, 0., -0.8], [0.309, -0.927, 0.206]] {
+        for d in [1e-6, 1e-5, 1e-3] {
+            for v in seated(way.map(|x: f64| x * d), 8.0, &both) {
+                refuted_at(&v, d);
+            }
+        }
+    }
+    for v in seated([0.0; 3], 8.0 + 1e-6, &both) {
+        refuted_at(&v, 1e-6);
+    }
+}
+
 /// A gap as small holds.
 #[test]
 fn a_little_room_is_clear() {

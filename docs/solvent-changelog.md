@@ -4,6 +4,41 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.409] What is said of one instance is said of it alone, and a bound compares like with like.** A solid
+joined to, cut from or kept with one instance's from outside its component changed every other instance's
+too, or was lost, with nothing said (#1948). In a set, `distance(q, o) <= 30deg` was a ball of 30 mm and is
+E103: the two sides of a bound on what is measured are one dimension. **So a plain number beside a
+measurement, `distance(q, o) + 3 <= 40mm`, is an error**, and `3mm` is written; one that is a whole side
+reads as before. A library's set given what its body does not take is E040 at the argument, used or not, and
+limits on a number in a set are E103, used or not. A mistake in a traced body has its own code, where every
+one was E103. What follows from a set refused is not said again (#1952).
+
+A chain of sets with no ring is read: over 31 sets deep it was refused as defined in terms of itself
+(E003). What limit there is, 2048 deep, is said as one, E103, and so is a set that comes to more than
+200,000 statements (#1951).
+
+A member of a set with no end of its own is ended by sets of points too, where they close about it, and a
+solid of its own with no end by what it is cut from or kept with. Both were E080 (#1953).
+
+Parts mated through a point placed from one of them start and solve alike, whatever the order of their
+statements, and a ring of mates that closes through such points is warned of (W126). A point placed from
+two parts at once still keeps to their order (#1955).
+
+A gear's blank names a face two of its members share by each of them, in any order, as any other body does. A
+round, a chamfer or a set given the second's name took nothing, and said nothing (#1958).
+
+A round over a low face may be held by the edges of both faces at once, and on past the end of its run where
+the edge lets its ball go there. Both were E080 (#1957). One whose ball would stand in another wall behind
+the edge was built, and is E080, naming the wall. `distance(c, wall) <= 0mm` of a set bounded by `S.reach` is
+the surface, where it was all that is behind it (#1931).
+
+`clear(0mm)` of a ball a hair into a seat of its own radius is decided, and `touches` reads a ring in its
+groove and a wall on another of the same curve (#1956).
+
+A body shrunk over an acute inside edge, as the foot of a leaning boss, is built: its distance took the
+wrong sign there and the build was refused (#1949). So is one grown whose boss leans a hair off square to
+the edge it crosses, or whose face only just meets a blend (#1950).
+
 **[0.408] A relation word stands in a chain.** A word a file defines or imports is written where a
 word of the language's is, before a link, `hz (l := line(a, b)) -> (k := line)`, or at a joint, `l ->
 turned(theta: 90deg) (k := line)`, with its parameters (#1926). It was E001 at the word and then E103

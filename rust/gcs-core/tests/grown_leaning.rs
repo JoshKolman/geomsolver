@@ -22,10 +22,10 @@ const R: f64 = 4.0;
 
 /// The cylinder about the axis from `foot` toward `to`, between `span` along it from `foot`.
 #[derive(Clone, Copy)]
-struct Leaning { foot: V, to: V, span: [f64; 2] }
+pub(crate) struct Leaning { pub(crate) foot: V, pub(crate) to: V, pub(crate) span: [f64; 2] }
 
 impl Leaning {
-    fn boss(foot: V, to: V) -> Leaning { Leaning { foot, to, span: [0.0, 40.0] } }
+    pub(crate) fn boss(foot: V, to: V) -> Leaning { Leaning { foot, to, span: [0.0, 40.0] } }
 
     /// How far along the axis, and how far off it.
     fn at(&self, p: V) -> (f64, f64) {
@@ -37,7 +37,7 @@ impl Leaning {
     fn along(&self) -> V { let a = sub(self.to, self.foot); scale(a, 1.0 / norm(a)) }
 
     /// The signed distance from it, positive outside.
-    fn distance(&self, p: V) -> f64 {
+    pub(crate) fn distance(&self, p: V) -> f64 {
         let (s, r) = self.at(p);
         convex([r - R, (self.span[0] - s).max(s - self.span[1])])
     }
@@ -50,7 +50,7 @@ impl Leaning {
 
 /// The document of the block, with `set` about the line `px` from `pa` toward `pb`, kept between
 /// `span` along it, united with it (`union`) or cut from it (`cut`), and grown by `d`.
-fn document(pa: V, pb: V, set: &str, [lo, hi]: [f64; 2], verb: &str, d: f64) -> Elaborated {
+pub(crate) fn document(pa: V, pb: V, set: &str, [lo, hi]: [f64; 2], verb: &str, d: f64) -> Elaborated {
     let say = |p: V| format!("({}, {}, {})", p[0], p[1], p[2]);
     let (a, b) = (say(pa), say(pb));
     solved(&format!("unit mm\nuse std\nuse std.solids (cut, union)\nuse std.sets\nuse std.rounds\n\
@@ -70,7 +70,7 @@ fn convex<const N: usize>(x: [f64; N]) -> f64 {
 }
 
 /// The signed distance from the block.
-fn block(p: V) -> f64 { convex([0, 1, 2].map(|k| (-p[k]).max(p[k] - SIZE[k]))) }
+pub(crate) fn block(p: V) -> f64 { convex([0, 1, 2].map(|k| (-p[k]).max(p[k] - SIZE[k]))) }
 
 /// The least distance of `p` from the points `at` gives over the box `over`: the best of a grid,
 /// then grids closing about it, `at` none where its point is no part of the boundary.
@@ -102,7 +102,7 @@ fn least<const N: usize>(p: V, over: [[f64; 2]; N], first: usize, at: &dyn Fn([f
 /// The distance of `p` from the boundary of the block with `c` united or (`cut`) taken out: the
 /// least from its patches — the block's sides outside `c`, `c`'s wall and ends outside the block
 /// (inside it, cut) — and from the curves where `c`'s wall meets each side.
-fn searched(p: V, c: &Leaning, cut: bool) -> f64 {
+pub(crate) fn searched(p: V, c: &Leaning, cut: bool) -> f64 {
     let a = c.along();
     let e1 = { let x = cross(a, [0.0, 1.0, 0.0]); scale(x, 1.0 / norm(x)) };
     let e2 = cross(a, e1);
@@ -299,6 +299,63 @@ fn a_block_with_a_boss_leaning_square_across_its_edge_is_grown_and_shrunk() {
     });
 }
 
+/// Bosses shrunk over the acute side of their foot (#1949), where the edge is as near as the wall
+/// run on into the block and the block's top run on under the boss: the issue's by 1 and by a
+/// little more, one a millimetre farther in, and two leaning farther.
+#[test]
+fn a_boss_is_shrunk_over_the_acute_side_of_its_foot() {
+    for (foot, to, d) in [([20.0, -1.0, 10.0], [20.0, 2.0, 30.0], -1.0), ([20.0, -1.0, 10.0], [20.0, 2.0, 30.0], -1.01),
+                          ([20.0, 0.0, 10.0], [20.0, 3.0, 30.0], -1.0), ([20.0, 10.0, 10.0], [26.0, 14.0, 30.0], -1.0),
+                          ([20.0, 10.0, 10.0], [24.0, 10.0, 30.0], -2.0)] {
+        let c = Leaning::boss(foot, to);
+        held(&c, "union", d, 60, &|q| {
+            let v = block(q).min(c.distance(q));
+            if v > 0.0 { v } else { -searched(q, &c, false) }
+        });
+    }
+}
+
+/// Two of them meshed from their fields alone, as the page meshes them: read on the wrong side in
+/// the acute wedge under the foot, each had a pocket of nothing there and no mesh closed.
+#[test]
+fn a_boss_shrunk_over_its_foot_is_meshed_from_its_field() {
+    for (to, d) in [([26.0, 14.0, 30.0], -1.0), ([24.0, 10.0, 30.0], -2.0)] {
+        let e = Leaning::boss([20.0, 10.0, 10.0], to).grown("union", d);
+        let s = ent(&e, "big.body").i();
+        let mesh = gcs_core::solid::FieldMesher::new(&e.sketch, s).unwrap().finish().unwrap_or_else(|why| panic!("{to:?}: {why}"));
+        let mut uses = std::collections::BTreeMap::new();
+        let mut six = 0.0;
+        for t in &mesh.triangles {
+            for k in 0..3 { *uses.entry((t[k], t[(k + 1) % 3])).or_insert(0) += 1 }
+            let [a, b, c] = t.map(|v| mesh.vertices[v as usize]);
+            six += dot(a, cross(b, c));
+        }
+        assert!(uses.iter().all(|(&(a, b), &n)| n == 1 && uses.get(&(b, a)) == Some(&1)), "{to:?}: not closed");
+        let want = volume(&e.sketch.exact_solid(s).unwrap().brep);
+        assert!((six / 6.0 - want).abs() <= 2e-3 * want, "{to:?}: {} against {want}", six / 6.0);
+    }
+}
+
+/// Bosses leaning a hair off square to the edge they cross, either way (#1950).
+#[test]
+fn a_block_with_a_boss_leaning_nearly_square_across_its_edge_is_grown() {
+    for to in [[19.88, -1.26, 30.0], [20.12, -1.26, 30.0]] {
+        let c = Leaning::boss([20.0, 0.8, 10.0], to);
+        held(&c, "union", 2.0, 400, &|q| block(q).min(c.distance(q)));
+    }
+}
+
+/// A boss whose end's plane passes a corner of the wall its foot sweeps, a corner the unions before have
+/// cut off that wall's face (#1950).
+#[test]
+fn a_block_with_a_boss_whose_plane_passes_a_cut_corner_is_grown() {
+    for (foot, to, d) in [([20.0, -1.22, 10.0], [14.97, 4.72, 30.0], 3.0),
+                          ([20.0, -2.0, 10.0], [17.0, 4.0, 30.0], 3.0)] {
+        let c = Leaning::boss(foot, to);
+        held(&c, "union", d, 400, &|q| block(q).min(c.distance(q)));
+    }
+}
+
 /// The boss a cone makes about the upright line through (20, 10): its apex at the height `apex`,
 /// opening up it (`up` 1) or down it (-1) by `half` degrees, kept between `span` from the apex.
 #[derive(Clone, Copy)]
@@ -428,5 +485,27 @@ fn a_tapered_boss_is_shrunk_and_a_tapered_hole_grown_and_shrunk() {
             let within = block(q) < 0.0 && hole.distance(q) > 0.0;
             if within { -hole.searched(q, true) } else { hole.searched(q, true) }
         });
+    }
+}
+
+/// **How far a cone's face is, read on its own nappe** (#1949): over the tip of a wide boss its
+/// wall's other nappe is the nearer, and no part of the boss.  The wall is a frustum's, whose
+/// nearest point is its generator's in the point's own plane.
+#[test]
+fn a_cones_face_is_as_far_as_its_own_nappe_is() {
+    let c = Tapered { apex: 30.0, up: -1.0, half: 40.0, span: [1.0, 11.0] };
+    let body = crate::body_sides::inside(&c.grown("union", -0.5)).body;
+    let walls: Vec<usize> = (0..body.brep().0.faces().len()).filter(|&f| body.cone(f).is_some()).collect();
+    assert!(!walls.is_empty());
+    let mut rng = Rng::new(1949);
+    for _ in 0..400 {
+        let (x, turn, h) = (rng.uniform(0.0, 14.0), rng.uniform(0.0, 2.0 * PI), rng.uniform(0.0, 8.0));
+        let p = [20.0 + x * turn.cos(), 10.0 + x * turn.sin(), c.apex + h];
+        // (the generator from the boss's top to the block's, at 1 and 10 under the apex)
+        let (w, t) = ([x - c.slope(), -h - 1.0], [9.0 * c.slope(), 9.0]);
+        let s = ((w[0] * t[0] + w[1] * t[1]) / (t[0] * t[0] + t[1] * t[1])).clamp(0.0, 1.0);
+        let want = (w[0] - s * t[0]).hypot(w[1] - s * t[1]);
+        let got = body.nearest_distance(&walls, p);
+        assert!((got - want).abs() <= 1e-9 * (1.0 + want), "{got} at {p:?}, not {want}");
     }
 }

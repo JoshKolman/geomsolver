@@ -1210,8 +1210,13 @@ and one ending within a hundredth of where the ball's touch reaches the lip.
 `edge_held::a_ball_rolls_round_the_rim_of_a_boss_lower_than_it_touches`,
 `edge_held::a_ball_rolls_from_the_wall_onto_its_edge_where_the_wall_comes_down`,
 `edge_held::a_ball_rolls_along_an_edge_across_a_barrel`,
+`edge_held::a_ball_held_by_an_edge_across_a_barrel_is_rolled_past_its_end`,
+`edge_held::a_ball_rests_on_a_walls_top_and_its_ledges_edge_at_once`,
+`edge_held::a_ball_rests_on_a_bosss_rim_and_its_flanges_at_once`,
+`edge_held::a_ball_goes_from_one_edge_onto_two_and_onto_the_other`,
 `edge_held::a_ball_swings_round_the_corner_its_edge_comes_down_about`,
 `edge_held::a_ball_rests_on_the_rim_under_a_holes_mouth_and_not_over_it`,
+`edge_held::a_ball_held_by_a_ledge_stands_clear_of_a_wall_behind_it`,
 `edge_held::a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides`,
 `edge_held::a_convex_edge_under_a_wall_too_low_all_along_is_refused_still`.
 
@@ -1235,7 +1240,10 @@ still. **The run is carried on by the ball the edge holds** until its whole sect
 off, as every run is; and where a section's arc leaves the edge behind the face's surface, it is cut off
 where it comes out of it (`Lip::out_of`), the strip on the face running to there. **The ball rests on
 the edge alone** (`Lip::rests`): one whose centre stands over the face beyond the edge would go into the
-material there, and is refused. **The face lies between the edge and the run** (`Lip::stands`): a hole's
+material there, and is refused. **And it stands clear of the rest of the body** (`stands_clear`): held by an
+edge its centre is nearer the wall than a ball's that touches the face, over whatever is behind the edge, and a
+taller wall set back from a ledge by less than the ball needs is refused by that wall's name
+(`edge_held::a_ball_held_by_a_ledge_stands_clear_of_a_wall_behind_it`). **The face lies between the edge and the run** (`Lip::stands`): a hole's
 mouth in it holds the ball by the rim under it, and against the rim over it the fill would hang across
 the mouth, its back bare, 0.39 of it on a hole of 1.
 
@@ -1252,9 +1260,29 @@ rolled against the plane of the side, off at the top's own plane, 1.936 where th
 is cut off by it as it was, and so is a ball past an end that holds no whole section of it, a cylinder
 or a sphere narrower than the ball: a slot's side past its round end (`edge_held::a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides`).
 
+**The edge may let the ball go past the run's end, and before its section is clear of it** (#1957). There
+the face is as high, run on, as the ball touches it: the ball goes back onto the face's surface and is rolled
+on by it, parted where the edge lets go. A square end 0.7005 over a barrel at its corners held no ball of
+0.705, which its edge holds to 4.08 out where the run ends at 4. **And how far below its touch an edge holds a
+ball is read by the strip, not the radius**: faces at an acute angle are touched farther from their corner
+than the radius is long, and a leaning wall's edge was not found at all where it stood more than a radius
+short of the touch (an end at 64° under a ball of 1).
+
+**Two edges hold it at once, one of either face** (#1957, `Lip::between`): a wall lower than the ball touches
+it on a ledge narrower than that. In each section the centre is the radius from both edges' curves and the
+ball touches neither face, so the section is the arc between the two: a cylinder where both run straight, a
+torus where both are rims about the faces' axis, and elsewhere a canal parted where the ball goes from one
+edge to two. **Where each edge is past is read of the ball the other holds, not of the ball on the two
+faces**: held by the wall's edge the ball stands nearer the wall, and may touch a ledge its own touch on the
+floor was past, which then holds it by its face (a wall 0.3 high on a ledge of 0.9, under a ball of 1).
+
 Refused, as too low: a flat (a chamfer's leg stands on its face); an edge at which the face beyond turns
-so little that the ball would rest on it; an edge that ends where the section has not cleared the run's
-end, said so; two sides held at once.
+so little that the ball would rest on it; and **an edge that comes down to the other
+face, or so near it that the ball comes off it before the run's end, said so**. The last ball such an edge
+holds alone is the one tangent to the face beyond it: on a slope of 5/6 down to a flat floor, where the edge
+is still 0.232 of the radius up. From there on to the run's end nothing of the two faces or the edge holds the ball, and
+a fill cut off at the run's end would stand over the face beyond with its back bare. What goes on there is the
+next edge's round, by the same ball.
 
 The gates measure the piece against an integral of what the balls leave, each ball's centre found from
 the edge's own point and not by the kernel: to 1e-11 of the body for the closed forms, 1e-5 for the canals.
