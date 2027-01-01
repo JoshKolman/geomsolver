@@ -465,6 +465,7 @@ only two faces of different members, which alone can lie flush, need it.  Any ot
 again on what was built, as on any body.  One build answers every set, claim and file
 (`brep::export::made`), held to the 10 µm a file is ([generating.md](generating.md)).  A body that does
 not build is refused once, E103 at the condition, which it names, with the kernel's reason.  Gate:
+`swept_conditions::a_set_reads_each_condition`,
 `swept_conditions::a_chamfer_takes_a_set_chosen_by_a_condition`,
 `swept_conditions::a_body_is_built_once_and_only_where_it_is_asked_of`,
 `swept_conditions::a_condition_no_stage_can_read_is_refused_once`.  **A body

@@ -42,6 +42,7 @@ fn gear(slide: &str, cuts: &str) -> String {
 /// The rack rolling on the pitch circle.
 const ROLLS: &str = "2 * pi * 9mm";
 const ONE: &str = "space cut body\n";
+const THREE: &str = "repeat 3 as i {\n  construction indexed := space at(under: turn) i * 120deg\n  indexed cut body\n}\n";
 
 /// The gear with `cuts`, solved, nothing said of it.
 fn drawn(cuts: &str) -> Elaborated {
@@ -85,6 +86,37 @@ fn counted<T>(work: impl FnOnce() -> T) -> (T, usize) {
     let heard = Rc::new(Builds::default());
     let made = progress::listen(heard.clone(), work);
     (made, heard.0.get())
+}
+
+/// **Each condition, in a set**, written after the cuts and before them, one tooth space cut and three:
+/// the faces it holds, counted by a claim that holds of each.  A space leaves three faces, and parts the
+/// rim where there are more.
+#[test]
+fn a_set_reads_each_condition() {
+    for (cut, n) in [(ONE, 1), (THREE, 3)] {
+        let sets = [
+            // the two ends; the bore; a tooth space's floor, 2.24 each
+            ("big", "a in body.faces; area(a) > 200mm^2", "area(b) > 200mm^2", 2),
+            ("bore", "a in body.faces; radius(a) == 3mm", "b == body.tube.tube_in", 1),
+            ("floors", "a in body.faces; area(a) < 3mm^2", "area(b) > 2mm^2", n),
+            ("beside", "a in body.faces; a meets body.tube.tube_in", "area(b) > 200mm^2", 2),
+            ("flat", "a in body.tube.faces; a perpendicular std.z", "b == body.tube.tube_lo", 1),
+            ("under", "a in body.faces; tube0 in a; not (area(a) > 200mm^2)", "b == body.tube.tube_in", 1),
+            ("widest", "a in body.faces; every b in body.faces: area(b) <= area(a)", "area(b) > 200mm^2", 2),
+            // the faces both members have: the bore and the rim
+            ("both", "a in body.tube.faces; a in body.bar.faces", "b meets body.tube.tube_lo", 2),
+            ("one", "a in body.tube.faces; a not in body.bar.faces", "b == body.tube.tube_lo", 1),
+            ("named", "a in body.bar.faces; a != body.tube.tube_in; a != body.tube.tube_out", "b == body.bar.bar_hi", 1),
+        ];
+        let text: String = sets.iter().map(|(name, set, held, _)|
+            format!("{name} := {{ a | {set} }}\nclaim every b in {name}.faces: {held}\n")).collect();
+        for (k, doc) in [format!("{cut}{text}"), format!("{text}{cut}")].iter().enumerate() {
+            let e = drawn(doc);
+            for ((j, said), (name, .., of)) in judged(&e).iter().zip(&sets) {
+                assert!(j.holds == Ok(true) && j.of == *of, "{name}, {n} cut, order {k}: {said}");
+            }
+        }
+    }
 }
 
 /// **A round and a chamfer take such a set**: the bore's ends, both and one, each the closed form.
@@ -166,4 +198,19 @@ fn a_condition_no_stage_can_read_is_refused_once() {
         big := { a | a in ringed.faces; area(a) > 50mm^2 }\nnear := solid({ p | p in rod; p distance(<= 0.5mm) big })");
     let [(Code::E003, m)] = &d[..] else { panic!("{d:?}") };
     assert!(m.contains("`ringed` is made with it"), "{m}");
+}
+
+/// **A region's set takes them too**: what is within half a millimetre of the faces an area chooses,
+/// by a distance from the set and by `some` point of it, is what is within that of the same faces named.
+#[test]
+fn a_region_takes_a_set_chosen_by_a_condition() {
+    let near = |set: &str, says: &str| {
+        let e = drawn(&format!("{ONE}ends := {{ a | a in body.faces; {set} }}\nconstruction near := solid({{ p | p in rod; {says} }})"));
+        format!("{:?}", e.sketch.solids[solid_named(&e, "near")].def)
+    };
+    for says in ["p distance(<= 0.5mm) ends", "some q in ends: p distance(<= 0.5mm) q"] {
+        let named = near("a == body.tube.tube_lo or a == body.bar.bar_hi", says);
+        assert!(named.contains("tube_lo") && named.contains("bar_hi") && !named.contains("tube_in"), "{named}");
+        assert_eq!(near("area(a) > 200mm^2", says), named, "{says}");
+    }
 }
