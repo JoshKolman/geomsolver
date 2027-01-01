@@ -947,8 +947,15 @@ a datum standing at its frame's place read as that frame (`views::frame_of`), so
 before the drawing is solved, its place as well as its turn, and a part seated in a seated part
 (a gearbox's rails at a table's points and headings in its base) once that part stands
 (`a_part_seated_in_another_frame_starts_where_its_seat_puts_it`,
-`parts_seated_in_a_seated_part_start_where_they_stand`). **What places the planes is solved a part
-at a time** (#61, `views::solve_apart`), a part what the free numbers tie together, and what is left
+`parts_seated_in_a_seated_part_start_where_they_stand`). **An axis seeded square to what it is
+stated to run along leans toward it**, where that is held or placed (`views::lean`): an unsensed
+`parallel` reads the sine of the angle, at rest at a right angle, and a part mated a quarter turn
+from its seed stood there unsolved unless some other row moved it
+(`a_part_mated_a_quarter_turn_from_its_seed_starts_turned`). Leant to an axis not placed yet, a
+plane of `benchy.sv` started turned to that one's seed. A valued frame's axes are placed once the
+points it carries stand (`Placed::carried`), so a part mated in its block is seeded there too
+(`called_in_valued_frames::a_call_mated_to_the_datums_in_the_block_is_carried`).
+**What places the planes is solved a part at a time** (#61, `views::solve_apart`), a part what the free numbers tie together, and what is left
 free is read of each alone: in one search a part whose statements disagree at the seeds stalled the
 rest, or sent another plane to its second answer
 (`a_plane_its_seeds_contradict_moves_no_other`). An axis nothing seeds, stated to run as another
