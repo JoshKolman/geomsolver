@@ -66,7 +66,10 @@ pub(crate) fn shape<'a>(lit: &'a SetLit) -> Option<Shape<'a>> {
         let StmtKind::Relation(r) = &st.kind else { return None };
         let w = r.form.written()?;
         let plain = !r.claim && r.word.is_none() && r.along.is_none();
-        if !plain || w.word.text != word || w.ops.len() != 2 {
+        // `p in P`, `P` a plane the text does not say is one (`f.plane`): the elaborator judges it
+        let member = word == "coincident" && w.word.text == "inside"
+            && w.lowered == crate::syntax::Lowered::Set;
+        if !plain || (w.word.text != word && !member) || w.ops.len() != 2 {
             return None;
         }
         let is = |r: &Ref| r.path.is_empty() && r.root.text == bound;

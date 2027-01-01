@@ -110,7 +110,7 @@ fn a_claim_the_boxes_do_not_settle_is_measured() {
     // a sweep says where the two come nearest, so each of its poses is measured
     let swept = "use std.motion (turns)\nparam t: Angle over (0deg, 90deg)\n\
                  swing := frame\nswing turns(1) std.z\nfix(value == t) swing\n\
-                 e := d1.body at swing\nclaim over t { d0.body clear(1mm) e }\n";
+                 e := d1.body at swing\nclaim every t: d0.body clear(1mm) e\n";
     let v = measured(swept);
     assert_eq!(v.holds(), Some(true));
     assert!(v.poses().iter().all(|p| p.evaluation().unwrap().measurement().interval().is_some()));

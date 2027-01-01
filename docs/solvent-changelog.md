@@ -4,6 +4,111 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.413] One word for membership: `p in X`, `X` anything a point is in.** A point was `coincident`
+with a line, a circle, an arc, a curve, an axis or a plane and `in` a set, a face or a solid, so a
+name was a set of points after one word and not after the other (#1922). `in` now takes all of them,
+and a line or an axis in a plane, `l in P`. `coincident` is between two like things: two points, two
+lines or axes. What stood in its parentheses of a point and a curve goes with the word:
+`p in(t == 0.25) l`, `p in(t in (0, 0.5)) k`, `p in(about: ax) l`, `q in s hint(t: 0.4)`.
+
+Each name is one set, the same after `in`, `every` and `some`. A line is the infinite line; the piece
+between two points is `std.sets.Segment(a, b)`. A circle is the whole circle and **an arc only the arc**:
+`p in w` holds `p` to the arc as `p coincident(t in (0, 1)) w` did, where `p coincident w` held it to the
+whole circle. A point meant on the rest of it is put in the circle, drawn: `k := circle(center:
+w.center)`, `k equal w`, `p in k`. `claim p in w` is one claim, which a point on the circle and off the
+arc refutes; the contact and the bound of `claim p in(t in (a, b)) w` are one claim too, and were two. In a `claim { … }` block a witness may be in an arc, or in a stretch of a
+line or a curve, and no other bound. A traced component's point in an arc is E103 naming the circle:
+its rows are equations, and it was on the whole circle.
+
+Refused, each naming what to write (E040): `p coincident l` and the rest of a point and what it is in,
+either way round, and `l coincident P`; `p in q` of two points and `l1 in l2`, which are `coincident`;
+`P in p`; `p not in l`, a line having no inside; `every q in l` and `some q in l`, `l` a line, naming the
+segment. With `P coincident p`, plane first, goes the way to hold a plane on a point drawn in another
+by a row: `p in P` draws the point in `P` too. Where the two planes stand as one and either is free to
+turn, the point is in both wherever they come to stand; that was E061.
+
+A reading along `std.sets.Segment(a, b)`, or along a set named, is reported by that name. It spoke of
+the line the set draws inside as `L1`, added two lines about the segment's own ends and said the set was
+not drawn. A set whose own bounds cut its curve elsewhere is E040 under `every` and `some`; those bounds
+were stated of the drawing. `some q in std.sets.Segment(a, b): …` of a drawing is read written in place, as
+`every` was; it was refused unless the set was named.
+
+`claim every q in std.sets.Segment(a, b): q in body.far` claims a segment on a face, and `every q in l: q
+in body.far` of a line names it; `claim l in body.far`, of the piece drawn, is as it was. In a set, `q in
+block.near`, a face reached by its path, is on the face, as `q coincident block.near` was and as `q in a`
+is of a formal `a: face`; it was read as `q in block.near.side`, the side its material is on, which the
+specification and the primer gave the longer spelling to. `q not in block.near` is E040 naming `.side`, and so
+is a solid whose own points are put on a face.
+
+`solventc --where p` says how far past an end of a line `p` stands.
+
+`scripts/membership_in_notation.py` rewrites a document, a page or a Rust file's strings.
+
+**[0.412] A body word takes a set.** The three words of `std.solids` were defined over a set, `x cut
+B := B and { p | p not in x }`, and only a solid could be `x`. A set the document names may be now:
+`rod := { p | p distance(<= 2mm) std.z }`, then `rod cut plate` or `plate and { p | p not in rod }`,
+which were E040 at the word's own body and then E101 (#1923). The solid is the one `solid({ p | p in
+plate; p not in rod })` builds. The definitions in `std.solids` are unchanged.
+
+A set with no end may cut a body or be kept in `common` with it, and each body ends it. That holds
+of a solid of one too: `r := solid(rod)`, then `r cut plate`, was E080. In `union` with a body a set
+with no end is refused by its name, E080, whatever bodies it is outside of. The set is no part, so no report or export lists it, and a
+face it makes is called by the set, `plate.hole.bore`.
+
+A word a file defines takes a set **written in place** on either side: `Through(face(bore)) cut
+plate`, `{ p | p distance(<= 2mm) std.z } cut plate`.  `B and S` and `B or S` take any set `S`, where
+one membership of a solid was all they read.  A set written in place has no name, so neither has a
+face of it: a message calls it "a face of `plate`", and naming the set names it.
+
+A closed curve given where a set asks for a `face` is the face it bounds, to a solid: `bore` a
+circle, `Through(bore) cut plate` and `solid(Through(bore))` are what they are of `face(bore)`, which
+were E080, "a swept solid is written over a face, and this is a circle".  So a hole is one line, or
+two where its faces are read: `hole := Through(bore)`, `hole cut plate`, then `plate.hole.bore`.
+
+**[0.411] `every` is the one "for all".** What holds all along something that runs was written `over t
+{ … }`, and `claim over t { … }` where it is judged, beside `every q in path: …` for a curve's points
+(#1924). Each is `every` now:
+
+| through 0.410 | now |
+|---|---|
+| `over t { A; B }` | `every t: { A; B }` |
+| `over t { A }` | `every t: A` |
+| `claim over t { … }` | `claim every t: …` |
+| `claim over t in (a, b) { … }` | `claim every t in (a, b): …` |
+
+What each states, drives and reports is what it was, but for the word in the report. `over` at the head
+of a statement is E001 naming `every`; `param t: Angle over (a, b)`, `trace(m over t)` and
+`envelope(… over t in (a, b))` stand.
+
+*Whose name it is.* A bare name, or a name `in` an interval written `(a, b)`, is a thing in scope that
+runs: a declared parameter or, claimed, an unknown or a frame's roll. A name `in` anything else is a
+new one, a point or a face of it. `some t: …` and `some q in A: …` were told apart so already.
+
+*`seen_from` is gone from the quantifier*, E001. `wankel.sv` said it twice, of the rotor (`arc_rotor
+at(seen_from: counter) 0deg`) and again of the claim (`claim over spin seen_from counter in …`), and
+the two had to agree. It says which frame a solid is read in and nothing of what runs, so it stands
+where the solid is placed, and the claim runs the roll as the solids it names are placed. A claim over
+`spin` that named such a solid and left the second out read it standing still, with a W117; it turns.
+
+*A block goes after any `every`*, `every q in path: { A; B }` too, stated or claimed, and says each of
+its statements of every point. Not after `every b in S.faces:`, a condition, which `and` joins; nor
+after `some`, whose block would say that one same point does all of it, which nothing here reads.
+Comparisons of a curve's points are still not read, and say which bound to write.
+
+**[0.410] A stated radius is its own seed.** A circle whose radius is stated, `radius(25) k`, started at
+radius 1 unless `hint(r: 25)` said the number again, and where the drawing had a freedom left it landed
+elsewhere (#1925). `radius(E)` starts the radius at `E` where no `hint(r: …)` is written, `E` read as a
+seed is. A written hint wins. A bound or a claim seeds nothing, but for what a `claim { … }` block
+states of a circle of its own. An arc whose centre and start are both placed starts through them as
+before, and at the radius stated where either is not. A solve writes no `hint(r: …)` beside a radius
+stated, one over an unknown now included, whose own seed records it. The 144 seeds of the examples
+and the library that repeated their radius are taken out, by `scripts/stated_radius_seeds.py`. Every
+example lands where it did but `sized_conrod.sv`, whose web is driven to a deflection read over a mesh
+of the start: the rod's arcs start through their hinted places, and it comes to 6.588 mm where it was
+6.590, within the reading's own error. Found by it: a part mated a quarter turn from where it is
+seeded (`u.std.x parallel std.y`) never solved where nothing else was left to move it, and now starts
+leant toward what it is mated to.
+
 **[0.409] What is said of one instance is said of it alone, and a bound compares like with like.** A solid
 joined to, cut from or kept with one instance's from outside its component changed every other instance's
 too, or was lost, with nothing said (#1948). In a set, `distance(q, o) <= 30deg` was a ball of 30 mm and is

@@ -88,7 +88,7 @@ pub struct Bound {
     pub hi: Option<f64>,
 }
 
-/// **The stretch of a declared parameter a bound is a limit all along** (§9.6, #74): `over t { m
+/// **The stretch of a declared parameter a bound is a limit all along** (§9.6, #74): `every t: { m
 /// distance(>= 3mm) g }`, over the parameter's own interval or the part of it written.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stretch {

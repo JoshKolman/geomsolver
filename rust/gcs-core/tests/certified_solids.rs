@@ -640,7 +640,7 @@ o := point
 p := point hint((30, 1))
 q := point hint((50, 1))
 fix((0, 0)) o
-o coincident turn
+o in turn
 p distance(30) o
 l := line(o, p)
 horizontal l

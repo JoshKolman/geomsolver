@@ -27,7 +27,7 @@ in std.top {
   lower := circle(center: c1)
   radius(r1) lower
   s := point hint((50, 0))                        // the seam, on the lower rim
-  s coincident lower
+  s in lower
   c1 level(v) s                                  // on the x axis
 }
 up := plane

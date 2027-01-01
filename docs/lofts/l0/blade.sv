@@ -11,8 +11,8 @@ component Blade(g: line, up: axis, plan: plane, port: line, starboard: line, t: 
   st := std.stations.On(g, up: up, s: s)
   l := point in st.n, plan
   r := point in st.n, plan
-  l coincident port
-  r coincident starboard
+  l in port
+  r in starboard
   in st.n {
     a := point
     b := point

@@ -88,7 +88,8 @@ fn keys_said(e: &program::Elaborated) -> Vec<String> {
         let name = sk.solid_name(i);
         let faces: Vec<String> = solid::faces::face_paths(sk, i).iter()
             .map(|f| vocab::face_said(&format!("{name}.{}", f.text()))).collect();
-        std::iter::once(name).chain(faces)
+        // (a set written in place has no name, and is told as one)
+        std::iter::once(vocab::public_words(&format!("`{name}`"))).chain(faces)
     });
     let words = e.diags.iter().map(|d| d.message.clone());
     let mut out: Vec<String> = numbers.chain(rows).chain(solids).chain(words)

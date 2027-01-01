@@ -67,7 +67,7 @@ pub use scenarios::{Line, Stated};
 pub use measures::MeasureStated;
 pub use claimed::{judge_measured, length, measure_of, MeasuredJudged};
 pub(crate) use regions::{measured_from, not_measured_from};
-pub(crate) use solids::{in_no_set, never_extended};
+pub(crate) use solids::never_extended;
 
 /// The line a front end says `solid_diagnostics` under when the solve did not settle (#571).  A
 /// failed solve stops anywhere, and a profile straddling its axis there blames a statement
@@ -242,7 +242,7 @@ pub(crate) use lift::{
 };
 pub(crate) use planes::{drawn_plane, plane_of_entity, plane_of_entity_by};
 pub(crate) use relations::{along_a_plane, an_instance, no_direction, settle, written_zero, wrong_kind,
-                           IN_A_PLANE};
+                           NO_INSIDE};
 pub(crate) use words::defines;
 pub(crate) use resolve::{no_field, NORMAL};
 use std::collections::{BTreeMap, BTreeSet};

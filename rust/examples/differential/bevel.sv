@@ -84,7 +84,7 @@ component Section(g: line, crown: line, at: Length, k: Scalar, c: CrownTooth) {
   n := plane(u: hint(dir: crown), v: hint(dir: std.y))
   n.u parallel(sense: same) crown
   n.v parallel(sense: same) std.y
-  n.origin coincident g
+  n.origin in g
   g.p1 distance(at, along: g) n.origin
   in n {
     a := point

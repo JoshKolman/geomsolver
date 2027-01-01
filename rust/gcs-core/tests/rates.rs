@@ -247,7 +247,7 @@ fn a_frame_that_cannot_turn_is_not_integrated() {
     let e = with("
 component Stood(g: line, up: axis, s: Scalar) {
   m := point
-  m coincident(t == s) g
+  m in(t == s) g
   n := plane(u: hint(dir: up, turn: -90deg, about: g), v: hint(dir: up))
   n.origin coincident m
   n.u perpendicular g
@@ -355,7 +355,7 @@ loose := solid({{ p | some s: p in Loose(curvy, std.z).k at s }})
     let home = format!("{RATES}
 component Homely(g: spline, up: axis, s: Scalar) {{
   m := point
-  m coincident(t == s) g
+  m in(t == s) g
   q := point hint(at: m, along: g, by: 0.1)
   tl := line(m, q)
   g tangent(at: m) tl

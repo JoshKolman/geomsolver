@@ -313,7 +313,7 @@ fn a_frame_the_drawing_moves_refuses_what_it_cannot_mean() {
     // the solve holds no relation to a profile read off the march
     let s = said("in std.front {\n  roller := circle(center: m)\n  radius(3mm) roller\n}\n\
         profile := envelope(roller over t, under: coupler.axes)\n\
-        in std.front {\n  p := point hint((30, 20))\n  p coincident profile\n}\n");
+        in std.front {\n  p := point hint((30, 20))\n  p in profile\n}\n");
     assert!(s.len() == 1 && s[0].contains("reads no march"), "{s:?}");
     // a reading over an interval of the roll that names no parameter finds the frame at rest
     let s = said("q := solid({ p | some r in (0deg, 90deg): p in ball at(under: coupler.axes) r })\n");
@@ -471,7 +471,7 @@ fn body(e: &Elaborated) -> usize {
 #[test]
 fn a_point_held_to_a_trace_in_space_is_the_closed_forms() {
     use gcs_core::traced::{reading, Need};
-    let e = solved(&(rssr() + "y := point hint((10, 10, 20))\ny coincident(t == 200deg) path\n"));
+    let e = solved(&(rssr() + "y := point hint((10, 10, 20))\ny in(t == 200deg) path\n"));
     let i = body(&e);
     let mut near = None;
     let mut at200 = [0.0; 3];
@@ -514,7 +514,7 @@ fn a_coupler_solves_through_a_trace_in_space() {
     let want = coupler_at_90();
     let src = rssr().replace("param t: Angle", "param l: Length hint(54)\nparam t: Angle")
         .replace(&format!("b distance({L2}) c"), "b distance(l) c");
-    let src = src + &format!("y := point hint(({}, {}, {}))\ny coincident(t == 90deg) path\n\
+    let src = src + &format!("y := point hint(({}, {}, {}))\ny in(t == 90deg) path\n\
                               fix(z == {}) y\n", want[0], want[1], want[2], want[2]);
     let mut e = solved(&src);
     let l = e.sketch.params[e.sketch.free_vars["l"] as usize].value;
@@ -542,7 +542,7 @@ fn a_trace_in_space_crosses_a_plane() {
     let e = solved(&(rssr() + &format!(
         "level := plane\nfix(origin == (0, 0, {})) level\nfix(dir == (1, 0, 0)) level.u\n\
          fix(dir == (0, 1, 0)) level.v\nin level {{\n  z := point hint(({}, {}))\n}}\n\
-         z coincident path\n", at[2], at[0] + 1.0, at[1] + 1.0)));
+         z in path\n", at[2], at[0] + 1.0, at[1] + 1.0)));
     let z = e.map.ent_named("z").unwrap().i();
     assert!(gcs_core::space::distance(e.sketch.lifted(z), at) < 1e-7, "{:?}", e.sketch.lifted(z));
 }
@@ -550,7 +550,7 @@ fn a_trace_in_space_crosses_a_plane() {
 /// A line tangent to the trace where a point is held on it runs along the closed form's rate.
 #[test]
 fn a_line_is_tangent_to_a_trace_in_space() {
-    let e = solved(&(rssr() + "y := point hint((10, 10, 20))\ny coincident(t == 90deg) path\n\
+    let e = solved(&(rssr() + "y := point hint((10, 10, 20))\ny in(t == 90deg) path\n\
         z := point hint((12, 12, 22))\nw := line(y, z)\nlength(5) w\npath tangent(at: y) w\n"));
     let at = |n: &str| e.sketch.lifted(e.map.ent_named(n).unwrap().i());
     let along = gcs_core::space::sub(at("z"), at("y"));
@@ -569,7 +569,7 @@ fn a_line_is_tangent_to_a_trace_in_space() {
 #[test]
 fn a_trace_in_space_that_leaves_its_point_free_is_refused() {
     let src = rssr().replace(&format!("b distance({L2}) c\n"), "")
-        + "y := point hint((10, 10, 20))\ny coincident(t == 90deg) path\n";
+        + "y := point hint((10, 10, 20))\ny in(t == 90deg) path\n";
     let (_, said) = crate::common::lenient::read(&src);
     assert!(said.iter().any(|m| m.starts_with("E061") && m.contains("free")), "{said:?}");
 }
@@ -696,7 +696,7 @@ fn a_length_and_an_instant_solve_through_a_carried_point() {
 #[test]
 fn what_hangs_on_a_traced_point_is_no_part_of_its_trace() {
     let e = solved(&four_bar("path := trace(m over t)\nin std.front {\n  y := point hint((14, 15))\n\
-        }\ny coincident(t == 90deg) path\n"));
+        }\ny in(t == 90deg) path\n"));
     assert!(gcs_core::space::distance(place(&e, "y"), midpoint(90.0)) < 1e-8);
     crate::common::fd_jacobian(&e.sketch, 1e-5);
 }
@@ -923,7 +923,7 @@ fn a_profile_is_generated_under_a_wheel_on_a_coupler() {
     }
     // which the solve holds nothing to
     let said = crate::common::lenient::read(&wheeled(&format!("{}in std.front {{\n  p := point \
-        hint((30, 20))\n  p coincident profile\n}}\n", extra("spinner")))).1;
+        hint((30, 20))\n  p in profile\n}}\n", extra("spinner")))).1;
     assert!(said.len() == 1 && said[0].contains("reads no march"), "{said:?}");
 }
 
@@ -935,7 +935,7 @@ fn what_the_solve_holds_under_a_wheel_on_a_coupler_is_refused() {
     let said = |tail: &str| crate::common::lenient::read(&wheeled(&format!(
         "wall := surface(ball, meridian)\n{tail}"))).1;
     let s = said("skin := envelope(wall over t, under: wheel)\nP := point hint((30, 3, 20))\n\
-        P coincident skin\n");
+        P in skin\n");
     assert!(s.len() == 1 && s[0].starts_with("E080") && s[0].contains("`coupler.axes`")
         && s[0].contains("reads no march"), "{s:?}");
     let s = said("contact := meshing(wall, wall over t, under: wheel)\n");
@@ -986,7 +986,7 @@ fn a_place_past_where_a_motion_in_space_stops_is_said() {
         ground angle(t) crank\n}}\n\
         e := point hint((40, 20, 0))\nfix((40, 20, 0)) e\n\
         m := point hint((35, 10, 12))\nm midpoint line(c, e)\npath := trace(m over t)\n\
-        y := point hint((35, 10, 12))\ny coincident(t == {at}deg) path\n");
+        y := point hint((35, 10, 12))\ny in(t == {at}deg) path\n");
     solved(&doc(87.62));
     let mut e = crate::common::read(&doc(87.65));
     let r = gcs_core::solve::solve(&mut e.sketch, Default::default());

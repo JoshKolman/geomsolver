@@ -641,7 +641,7 @@ fn what_a_word_cannot_run_over_is_said_at_its_use() {
     let set = "is a set of points, and the word it is given to runs over faces or edges";
     for (define, given, what) in [
         ("ball := { a | a distance(<= 5mm) std.origin }\n", "ball", set),
-        ("off := { a | a not in part.block.r }\n", "off", set),
+        ("off := { a | a not in part.block.r.side }\n", "off", set),
         ("component S(f: face) := { p | p in f }\ns := S(part.block.r)\n", "s", set),
         ("", "std.origin", "has no faces nor edges, and the word it is given to runs over them"),
     ] {
@@ -1079,8 +1079,9 @@ fn what_a_set_is_given_of_the_wrong_kind_is_said_used_or_not() {
     let unrelated = |word: &str, what: &str| format!("E040 `{word}` does not relate {what}");
     let drawn = |t: &str, n: &str| format!("E103 `{t}`: `{n}` is drawn, not a number: a drawn thing \
         is compared with another by `==` or `!=`, or put among faces by `in`");
-    let inside = |n: &str, what: &str| format!("E040 `in` relates a point to a set, a face or a \
-        solid, and `{n}` is {what}: a point on it is `coincident`");
+    let no_inside = "E040 a line, a circle, an arc, a curve, an axis and a plane have no inside, so \
+        no point is outside one: a point off it is a distance from it, `p distance(>= 1mm) l`, and \
+        off the disc of a circle one from its centre".to_string();
     let instance = "E040 `c1` is an instance of a component, which is no point, set or solid itself: \
         name what is meant in it, `c1.NAME`".to_string();
     let turned = |n: &str| format!("E040 `-{n}` turns `{n}` round, which is neither an axis nor a \
@@ -1149,10 +1150,10 @@ fn what_a_set_is_given_of_the_wrong_kind_is_said_used_or_not() {
         // for a set
         ("p in len", "len", none("len")),
         ("p in c1", "c1", instance.clone()),
-        ("p in ring", "ring", inside("ring", "a circle")),
-        ("p in std.origin", "std.origin", inside("std.origin", "a point")),
-        ("p in std.front", "in", "E040 a point in a plane is `p coincident P`; behind \
-            its normal, `p distance(<= 0mm, along: n) P`, and before it `(>= 0mm, …)`".into()),
+        ("p in std.origin", "std.origin", "E040 two points are one point by `p coincident \
+            std.origin`: `in` puts a point in a set, a line or a curve, and a line in a plane".into()),
+        ("p not in ring", "ring", no_inside.clone()),
+        ("p not in std.front", "std.front", no_inside),
         // given to a call and to a defined word
         ("p in std.sets.Ball(len, r: 3mm)", "len", none("len")),
         ("p in std.sets.Ball(std.origin, r: ring)", "r: ring", "E103 `r`: `ring` is not a number \
@@ -1204,7 +1205,7 @@ fn a_set_given_what_it_asks_for_says_nothing() {
         "t := { p | p distance(<= 5mm, along: ax) o; p distance(<= 5mm, along: -std.x) o }\n\
          o := point in std.top\nax := line(std.origin, o)",
         "t := { p | p distance(<= 5mm, along: std.front.u) std.origin; p distance(<= 5mm, along: n) \
-            std.front; p coincident std.front }",
+            std.front; p in std.front }",
         "component C(g: group) { t := { p | p distance(<= g.w, along: g.l) g.o } }\n\
          C({ w: 3mm, l: r, o: std.origin })",
         "t := { p | x := point in std.top; x coincident std.origin; p distance(<= 3mm) x; \

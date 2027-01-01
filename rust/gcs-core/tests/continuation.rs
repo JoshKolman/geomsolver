@@ -89,7 +89,7 @@ fn a_slider_cranks_slider_is_its_closed_form() {
     let src = format!("unit mm\nuse std\nparam t: Angle over (-90deg, 270deg)\n\
         in std.front {{\n  a := point\n  e := point\n  b := point hint((0, -{r}))\n  \
         s := point hint(({l}, 0))\n  fix((0, 0)) a\n  fix((100, 0)) e\n  rail := line(a, e)\n  \
-        a distance({r}) b\n  b distance({l}) s\n  s coincident rail\n  \
+        a distance({r}) b\n  b distance({l}) s\n  s in rail\n  \
         rail angle(t) line(a, b)\n}}\n");
     let e = solved(&src);
     let f = follow(&e.sketch, "t").expect("followed");
@@ -229,8 +229,8 @@ fn a_statement_the_others_imply_is_left_out_of_the_march() {
 /// of two rows over the point's three numbers and the axes' places, each needed and one row past
 /// them (#850).
 const TWICE: &str = "x0 := point\nfix((0, 0, 50)) x0\nax := axis hint(dir: (1, 0, 0))\n\
-    ax parallel std.x\nx0 coincident ax\nay := axis hint(dir: (0, 1, 0))\nay parallel std.y\n\
-    x0 coincident ay\no := point hint((1, 1, 50))\no coincident ax\no coincident ay\n";
+    ax parallel std.x\nx0 in ax\nay := axis hint(dir: (0, 1, 0))\nay parallel std.y\n\
+    x0 in ay\no := point hint((1, 1, 50))\no in ax\no in ay\n";
 
 /// **A row said twice across statements none of which can go is named, and left where it stands
 /// by the march** (#850).  No statement of `TWICE` is implied whole, so none is left out (#591)
@@ -253,7 +253,7 @@ fn a_row_said_twice_is_named_and_set_aside_by_the_march() {
                                               &|r| e.map.name_of(r).cloned()))
         .collect();
     assert_eq!(d.n_said_twice, 1);
-    for s in ["x0 coincident ax", "x0 coincident ay", "o coincident ax", "o coincident ay"] {
+    for s in ["x0 in ax", "x0 in ay", "o in ax", "o in ay"] {
         assert!(said.iter().any(|t| t == s), "{s} in {said:?}");
     }
     assert!(gcs_core::diagnose::summary(&d).contains("1 equation(s) said twice across"),
@@ -419,7 +419,7 @@ fn a_trace_over_a_parameter_prints_back_and_refuses_what_it_cannot_mean() {
     // fixed, but only at its distance (#398 A)
     let loose = bar.replace("fix((40, 0)) d", "a distance(40) d");
     refused(&format!("{loose}coupler := trace(m over t)\nin std.front {{\n  q := point\n  \
-        q coincident coupler\n}}\n"),
+        q in coupler\n}}\n"),
         "is traced as `t` runs, and the solve cannot hold to it: the rows that move with `t` \
          leave 1 of the numbers they place free");
     // a name no parameter, with no interval of its own
@@ -431,7 +431,7 @@ fn a_trace_over_a_parameter_prints_back_and_refuses_what_it_cannot_mean() {
     // held to, a point in space that is only at its distance from what moves: traced in space, a
     // curve only where what moves places it (#398 F)
     refused(&format!("{bar}s := point hint((1, 2, 3))\ns distance(3) m\nk := trace(s over t)\n\
-        q := point hint((1, 2, 3))\nq coincident k\n"),
+        q := point hint((1, 2, 3))\nq in k\n"),
             "is traced as `t` runs, and the solve cannot hold to it: the rows that move with `t` \
              leave 2 of the numbers they place free");
 }
@@ -547,9 +547,9 @@ in std.top {{
 }}
 p1 := solid(std.solids.Prism(face(k1), from: 0mm, to: 5mm))
 p2 := solid(std.solids.Prism(face(k2), from: 0mm, to: 5mm))
-claim over t {{ p1 clear(1mm) p2 }}
-claim over t {{ distance(b, d) >= 20mm }}
-over t {{ b distance(>= 10mm) d }}
+claim every t: p1 clear(1mm) p2
+claim every t: distance(b, d) >= 20mm
+every t: b distance(>= 10mm) d
 ")
 }
 

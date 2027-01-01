@@ -15,8 +15,8 @@ use super::values::value_aff;
 use crate::constraints::{kind_matches, SpecKind};
 use crate::model::EntKind;
 use crate::program::{self, Code};
-use crate::syntax::{hidden, ref_text, Arg, Component, Instance, Kid, Lowered, Measured, Name, OpArg,
-                    Ref, Seg, Stmt, StmtKind, Ty, Written, OPPOSITE};
+use crate::syntax::{hidden, ref_text, Arg, Cmp, Component, Instance, Kid, Lowered, Measured, Name,
+                    OpArg, Ref, Seg, Stmt, StmtKind, Ty, Written, OPPOSITE};
 use crate::units::Dim;
 
 /// What a name in a set's body is.
@@ -183,7 +183,8 @@ impl Says<'_, '_, '_> {
     pub(super) fn asked(&self, inst: &Instance, comp: &Component, (f, wants): (&str, EntKind),
                         r: &Ref) {
         let (Some(lit), What::Drawn(is)) = (&comp.set, self.what(r)) else { return };
-        if is == wants {
+        // (a closed curve given for a face is read as the one it bounds, `Walk::bounded_faces`)
+        if is == wants || wants == EntKind::Face && matches!(is, EntKind::Circle | EntKind::Curve) {
             return;
         }
         // what a name in the body is, `Err` where it is a part `is` has none of
@@ -246,19 +247,19 @@ impl Says<'_, '_, '_> {
         }
     }
 
-    /// `p in x`, each of whose operands is drawn: a plane, or what is no set.
+    /// `p in x`, each of whose operands is drawn: of a point, which nothing is in, and `p not in x`
+    /// of a line, a curve or a plane, which nothing is outside (#1922).
     fn membership(&self, w: &Written, kinds: &[EntKind]) {
-        use EntKind as K;
         let [_, is] = kinds else { return };
         if w.lowered != Lowered::Set || w.ops[0].root.text != self.lit.bound.text {
             return;
         }
         let on = &w.ops[1];
-        match is {
-            K::Frame => self.say(w.span, Code::E040, program::IN_A_PLANE.to_string()),
-            K::Point | K::Line | K::Circle | K::Arc | K::Axis | K::Spline =>
-                self.say(on.span, Code::E040, program::in_no_set(w, &ref_text(on), *is)),
-            _ => {}
+        let outside = w.word.text == "outside" || matches!(w.side(), Some((Cmp::Ge, None)));
+        if let Some(why) = w.like_things(EntKind::Point, *is) {
+            self.say(on.span, Code::E040, why);
+        } else if outside && is.holds_points() {
+            self.say(on.span, Code::E040, program::NO_INSIDE.to_string());
         }
     }
 
@@ -350,9 +351,10 @@ fn refuses(k: &StmtKind, kind: &dyn Fn(&Ref) -> Result<Option<EntKind>, ()>) -> 
             };
             let Some(kinds) = kinds else { return along };
             if w.lowered.any() {
-                use EntKind as K;
-                return along || matches!(kinds[..], [_, K::Point | K::Line | K::Circle | K::Arc
-                                                    | K::Axis | K::Spline | K::Frame]);
+                // (nothing is in a point, and nothing outside what is drawn: `Says::membership`)
+                let beyond = w.lowered == Lowered::Side || w.member() == Some(Cmp::Ge);
+                return along || matches!(kinds[..], [_, is] if is == EntKind::Point
+                                                            || beyond && is.holds_points());
             }
             let of = |r: &Ref| kind(r).ok().flatten();
             let plain = w.rates.is_empty() && !kinds.contains(&EntKind::Face);

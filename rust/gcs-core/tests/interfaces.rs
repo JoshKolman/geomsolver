@@ -133,7 +133,7 @@ in std.front {{
     let handed = format!("component Pin(p: point) {{ }}\n{}", doc("Pin(gear.hidden)"));
     said(&handed, Code::E101, &["`gear.hidden`"]);
     // a field of a declared member is the member's own
-    let e = build(&doc("C coincident gear.generator\ngear.generator.p2 distance(4mm) C"));
+    let e = build(&doc("C in gear.generator\ngear.generator.p2 distance(4mm) C"));
     assert!(e.ok(), "{:?}", e.diags);
 }
 
@@ -312,7 +312,7 @@ interface Layout { origin: point, ax: line, size: Size }
 
 component Bar(layout: Layout) {
   tip := point hint(at: layout.ax.p2)
-  tip coincident layout.ax
+  tip in layout.ax
   layout.origin distance(layout.size.length) tip
 }
 in std.front {

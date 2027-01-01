@@ -33,11 +33,11 @@ component Developable(a: path, b: path) := { p |
   m := point
   n := point
   T := plane
-  m coincident a
-  n coincident b
+  m in a
+  n in b
   T tangent(at: m) a                        // one plane touches a at m ...
   T tangent(at: n, sense: same) b           // ... and b at n, b running through it the way a does
-  p coincident(t in (0, 1)) line(m, n)      // ... and p is on the ruling between them
+  p in(t in (0, 1)) line(m, n)              // ... and p is on the ruling between them
 }
 
 // The panel `S` laid flat: its layer `d` along the normal of `S` (a `Developable`) laid in the
@@ -59,8 +59,8 @@ component Development(S: set, s: point, d: Length, u: Scalar) {
   private m := point in space               // the ruling of `S` through `s` ...
   private n := point in space
   private T := plane
-  m coincident S.a
-  n coincident S.b
+  m in S.a
+  n in S.b
   T tangent(at: m) S.a
   T tangent(at: n, sense: same) S.b
   private mo := point in space              // ... moved `d` along `T`'s normal: the layer

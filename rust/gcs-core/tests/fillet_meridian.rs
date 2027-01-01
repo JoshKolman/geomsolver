@@ -405,7 +405,7 @@ fn the_crown_tip_rounding_is_the_words() {
     let close = text.rfind('}').unwrap();
     let more = "  in std.front {\n\
                     c1 := point hint((6.5, 2.5))\n    c2 := point hint((-0.5, 2.5))\n\
-                    c1 coincident outer\n    c1 coincident tip\n    c2 coincident tip\n    c2 coincident inner\n\
+                    c1 in outer\n    c1 in tip\n    c2 in tip\n    c2 in inner\n\
                     (sb := line(bi, bo)) -> (so := line(bo, c1)) -> (st := line(c1, c2)) -> (si := line(c2, bi)) -> close\n\
                     sharp := face(sb, so, st, si)\n  }\n\
                   tooth := solid(std.solids.Prism(sharp, from: -1mm, to: 1mm))\n\

@@ -38,7 +38,7 @@ in std.front {
   f1 := point hint((29.4, 5.4))
   radial := line(o1, p0)
   flank := line(f0, f1)
-  f0 coincident pitch_line
+  f0 in pitch_line
   f0 distance(10) f1
   radial angle(alpha) flank
 }
@@ -63,5 +63,5 @@ in std.front {
   mate curvature(t == 0) osc
   base2 := circle(center: o2) hint(r: 28.2)
   radius(r2 * cos(alpha)) base2
-  claim k coincident base2
+  claim k in base2
 }

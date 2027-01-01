@@ -27,7 +27,7 @@ in std.top {
   base := circle(center: c)
   radius(r) base
   s := point hint((40, 0))                        // the seam, on the base at x = 40
-  s coincident base
+  s in base
   c level(v) s
 }
 cut := plane                                      // the mitre's plane, tilted β about y

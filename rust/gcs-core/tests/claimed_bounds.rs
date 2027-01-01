@@ -164,17 +164,17 @@ fn over(claims: &str) -> (Elaborated, Diagnosis, Vec<String>) {
     (e, d, texts)
 }
 
-/// **`claim over t { … }` takes the bounds `over t { … }` holds**, reads them as those are read, and
+/// **`claim every t: …` takes the bounds `every t: …` holds**, reads them as those are read, and
 /// is no limit: nothing is moved to meet it.
 #[test]
 fn a_bound_is_claimed_all_along_a_parameter() {
-    let (_, d, said) = over("claim over t { tip distance(>= 0.5) ground }\n\
-                             claim over t { tip distance(>= 2mm) ground }\n\
-                             claim over t in (0deg, 90deg) { tip distance(>= 2mm) ground }");
+    let (_, d, said) = over("claim every t: tip distance(>= 0.5) ground\n\
+                             claim every t: tip distance(>= 2mm) ground\n\
+                             claim every t in (0deg, 90deg): tip distance(>= 2mm) ground");
     assert!(d.limits.is_empty() && d.claims_over.len() == 3, "{said:?}");
     assert_eq!(d.claims_violated, [d.claims_over[1].id]);
     assert!(d.claims_theorem.is_empty() && d.claims_consuming.is_empty(), "read, and not proved");
-    assert!(said[0].starts_with("claim over t: tip distance(>= 0.5) ground — holds, its least room \
+    assert!(said[0].starts_with("claim every t: tip distance(>= 0.5) ground — holds, its least room \
                                  at t = 270"), "{said:?}");
     assert!(said[1].contains("refuted at t = 270") && said[1].ends_with("it reads 1mm, 1mm past its \
                               edge"), "{said:?}");
@@ -185,13 +185,13 @@ fn a_bound_is_claimed_all_along_a_parameter() {
 #[test]
 fn a_swept_claims_body_mixes_bounds_and_measurements() {
     let (e, d, _) = over("x off(d) y := x distance(>= d) y\n\
-                          claim over t { tip off(2mm) ground; distance(tip, ground) >= 2mm }");
+                          claim every t: { tip off(2mm) ground; distance(tip, ground) >= 2mm }");
     assert_eq!((d.claims_over.len(), e.measured_claims.len()), (1, 1));
     let j = gcs_core::program::judge_measured(&e.sketch, &e.map, &e.measured_claims[0]);
     assert_eq!((j.holds, d.claims_over[0].holds()), (Ok(false), false), "the two agree");
     // written out, it is a claim still
     let text = gcs_core::program::dumps(&e.sketch);
-    assert!(text.contains("claim over t in (") && !text.contains("\nover t"), "{text}");
+    assert!(text.contains("claim every t in (") && !text.contains("\nevery t"), "{text}");
 }
 
 /// What a limit moves is left alone by one claimed beside it.
@@ -208,12 +208,12 @@ fn a_claimed_limit_moves_no_number() {
         (e.sketch.params[e.sketch.free_number("h").unwrap() as usize].value, d)
     };
     let was = free("").0;
-    let (h, d) = free("claim over t { a distance(>= 5mm, along: v) tip }");
+    let (h, d) = free("claim every t: a distance(>= 5mm, along: v) tip");
     assert_eq!(h, was);
     // as a claim of the measurement is, it has no answer where a free number may run with `t`
     assert!(d.claims_over[0].places.is_err() && d.claims_violated.is_empty());
-    let (h, d) = free("over t { a distance(>= 5mm, along: v) tip }\n\
-                       claim over t { a distance(>= 5mm, along: v) tip }");
+    let (h, d) = free("every t: a distance(>= 5mm, along: v) tip\n\
+                       claim every t: a distance(>= 5mm, along: v) tip");
     assert!((h - 15.0).abs() < 1e-4 && d.claims_violated.is_empty(), "{h}");
 }
 
@@ -222,7 +222,7 @@ fn a_claimed_limit_moves_no_number() {
 #[test]
 fn a_size_at_its_bound_is_held_along_a_parameter() {
     let rim = |bound: &str| over(&format!("in std.front {{ k := circle(center: o) hint(r: 8) }}\n\
-                                           radius({bound}) k\nclaim over t {{ radius(<= 6) k }}"));
+                                           radius({bound}) k\nclaim every t: radius(<= 6) k"));
     let (_, d, said) = rim("<= 5");
     assert!(d.claims_over[0].places.is_ok() && d.claims_violated.is_empty(), "{said:?}");
     let (_, d, said) = rim("<= 9");

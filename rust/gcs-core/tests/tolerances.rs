@@ -600,7 +600,7 @@ fn a_bound_claimed_says_as_drawn_only() {
         a := fix((0, 0)) point\nb := point hint((20, 0))\nl := horizontal line(a, b)\n\
         a distance(20mm{tol}) b\nc := point hint((3, 1))\na distance(3mm) c\nm := line(a, c)\n}}\nl angle(t) m\n{last}");
     for tol in ["", " +/- 0.1mm"] {
-        let mut e = solved(&src(tol, "claim a distance(<= 40mm) b\nclaim over t { b distance(>= 19mm) c }\n"));
+        let mut e = solved(&src(tol, "claim a distance(<= 40mm) b\nclaim every t: b distance(>= 19mm) c\n"));
         let d = gcs_core::diagnose::diagnose(&mut e.sketch, Default::default());
         assert_eq!((d.claims_theorem.len(), d.claims_over.len()), (1, 1));
         let said = report::claims_over_texts(&e.sketch, &d, &|_| "claim b distance(>= 19mm) c".to_string());
@@ -608,7 +608,7 @@ fn a_bound_claimed_says_as_drawn_only() {
         assert_eq!(said[0].contains(report::DRAWN_ONLY), !tol.is_empty(), "{said:?}");
         assert_eq!(report::diagnosis_json(&e.sketch, &d).get("claimsAsDrawnOnly").is_some(), !tol.is_empty());
     }
-    for claim in ["claim a distance(<= 40mm +/- 0.1mm) b\n", "claim over t { b distance(>= 1mm +/- 0.1mm) c }\n"] {
+    for claim in ["claim a distance(<= 40mm +/- 0.1mm) b\n", "claim every t: b distance(>= 1mm +/- 0.1mm) c\n"] {
         refused(&src("", claim), "which has limits");
     }
 }
@@ -624,7 +624,7 @@ in std.front {{
   arm := line(o, p)
   o distance(r) p
   base angle(t) arm
-}}\nclaim over t {{ distance(o, p) >= 1mm }}\n");
+}}\nclaim every t: distance(o, p) >= 1mm\n");
     for tol in ["", " +/- 0.1mm"] {
         let said = lines(&src(tol));
         assert!(!said.is_empty());

@@ -23,14 +23,14 @@ base1 := asin(sin(delta1) * cos(alpha))
 component Contact(P: plane, pinion: frame, gear: frame, home: line, phi: Angle,
                   sigma: Scalar) {
   x := point
-  x coincident P
+  x in P
   initially {
-    x coincident(t == sigma) home
+    x in(t == sigma) home
   }
   k := point
   nl := line(x, k)
   length(10mm) nl
-  k coincident P
+  k in P
   nl perpendicular rate(x over sigma)
   rate(x over phi, seen_from: pinion) perpendicular nl
   rate(x over phi) perpendicular rate(x over sigma)

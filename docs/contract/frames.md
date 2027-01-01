@@ -141,7 +141,7 @@ it gets a `seen_from:`'s.
   turned alike.  In the block of a frame **with** a value it is refused, as a point is ([0.348],
   `a_block_that_has_a_value_refuses_a_solid_at_no_roll`).
 - **A point read `under:` a frame** is read from the world in a block as outside one, and
-  `reciprocal`, `Screw` and `claim over` make nothing there: each names its observer
+  `reciprocal`, `Screw` and `claim every` make nothing there: each names its observer
   (`a_point_read_under_a_frame_in_a_block_is_the_worlds`).
 
 `tests/seen_from_blocks.rs` holds each kind to the same reading written `seen_from:`, pose for pose

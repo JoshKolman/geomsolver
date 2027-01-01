@@ -92,6 +92,13 @@ impl EntKind {
         article(self.as_str())
     }
 
+    /// Whether an entity of this kind, drawn, is a set of points a point can be in (#1922): a
+    /// line, an axis and a plane, a round and a curve — a frame where it is a plane.
+    pub fn holds_points(self) -> bool {
+        use EntKind::{Axis, Envelope, Frame, Meshing, Traced};
+        self.runs_along() || matches!(self, Axis | Frame | Envelope | Meshing | Traced)
+    }
+
     /// Whether a point runs along an entity of this kind (#251): what a `path` is.
     pub fn runs_along(self) -> bool {
         use EntKind::{Arc, Circle, Curve, Line, Spline};

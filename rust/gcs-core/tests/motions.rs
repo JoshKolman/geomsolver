@@ -175,7 +175,7 @@ fn motion_component_formals_preserve_private_dependencies() {
 #[test]
 fn motions_reject_wrong_units_missing_references_and_retired_spellings() {
     for (tail,want) in [
-        ("bad := frame\no coincident bad.axis\nbad.axis parallel std.front.normal\n\
+        ("bad := frame\no in bad.axis\nbad.axis parallel std.front.normal\n\
           fix(ratio == 1,advance == 2mm) bad","has no advance"),
         ("bad := frame\nbad turns(1) missing","missing"),
         ("bad := frame\nbad turns(2mm) ax","ratio"),

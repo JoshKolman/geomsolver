@@ -23,8 +23,8 @@ component Run(view: plane, a: circle, b: circle, up: Scalar) {{
     s := point hint((a.center.x, a.center.y + up * a.r))
     e := point hint((b.center.x, b.center.y + up * b.r))
     span := line(s, e)
-    s coincident a
-    e coincident b
+    s in a
+    e in b
     span tangent(at: p1) a
     span tangent(at: p2) b
   }}
@@ -50,9 +50,9 @@ const WITNESSED: &str = "\
 in std.front {
   claim {
     x := point
-    x coincident upper.span
-    x coincident lower.span
-    x coincident centres
+    x in upper.span
+    x in lower.span
+    x in centres
   }
 }
 ";
@@ -63,9 +63,9 @@ in std.front {
   when rb != 20mm {
     claim {
       x := point
-      x coincident upper.span
-      x coincident lower.span
-      x coincident centres
+      x in upper.span
+      x in lower.span
+      x in centres
     }
   }
 }
@@ -75,9 +75,9 @@ in std.front {
 const LOOSE: &str = "\
 in std.front {
   x := point hint((-96, 0))
-  x coincident upper.span
-  x coincident lower.span
-  x coincident centres
+  x in upper.span
+  x in lower.span
+  x in centres
 }
 ";
 
@@ -176,7 +176,7 @@ in std.front {
   c := point hint((4, 0))
   claim {
     w := point hint((1, 1))
-    w coincident rail
+    w in rail
     w coincident c
   }
 }
@@ -242,13 +242,13 @@ in std.front {
   rail := line(a, b)
   claim {
     w := point hint((3, 1))
-    w coincident rail
+    w in rail
   }
   claim {
     p := point hint((2, 1))
     q := point hint((6, 2))
     l := line(p, q)
-    a coincident l
+    a in l
     l parallel rail
   }
 }
@@ -264,4 +264,30 @@ in std.front {
         w
     };
     assert_eq!(blocks(&again), blocks(&sk), "{text}");
+}
+
+/// A quarter of a circle of 4 about `a`, from `b` to `c`, and a block's witness in it.
+fn quarter(block: &str) -> Diagnosis {
+    judged(&format!("unit mm\nuse std\nin std.top {{\na := fix((0mm, 0mm)) point\n\
+        b := fix((4mm, 0mm)) point\nc := fix((0mm, 4mm)) point\nw := arc(a, b, c)\n\
+        claim {{ m := point hint((2mm, 3mm)); {block} }}\n}}\n")).2
+}
+
+/// **A block's witness is in an arc as any point is** (#1922): on its circle and between its ends,
+/// one claim with the rest of the block and said once.  One in a stretch of it likewise.
+#[test]
+fn a_witness_is_in_an_arc_between_its_ends() {
+    for (block, holds) in [
+        ("m in w; m distance(3mm) b", true),
+        ("m in w; m distance(4mm) a", true),
+        // on the circle, and past the arc's end
+        ("m in w; m distance(7mm) b", false),
+        ("m in(t in (0.4, 0.6)) w; m distance(3mm) b", true),
+        ("m in(t in (0.1, 0.3)) w; m distance(3mm) b", false),
+    ] {
+        let d = quarter(block);
+        let (held, refuted) = (d.claims_theorem.len(), d.claims_violated.len());
+        assert_eq!((held, refuted), if holds { (2, 0) } else { (0, 2) }, "{block}");
+        assert!(d.claims_consuming.is_empty(), "{block}");
+    }
 }

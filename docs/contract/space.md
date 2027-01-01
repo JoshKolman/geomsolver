@@ -49,7 +49,7 @@ from `std.origin`, and `plane(u: std.x, v: std.y)` over a seated part's own fram
 their unknowns; a plane already held where its axes meet (`origins_on_axes`), or standing where a
 frame does (`plane_at`), keeps what it has.  **An axis the document holds through a point
 stands on it too** (#850, `entities::stood_on_points`, once the relations are stated): `x
-coincident a`, written and acting, puts `x` among the points `meeting` reads `a` standing on, so
+in a`, written and acting, puts `x` among the points `meeting` reads `a` standing on, so
 `plane(u: a, v: b)` over axes held through one point — or one held through `std.origin` and the
 other `std.x` — stands there: the primer's "a plane is two axes through its origin" written over
 axes held through a held point counts as the seven relations for its seven numbers do, not one
@@ -58,7 +58,7 @@ a point the document makes one with another stands where it does (#904 B4): afte
 std.side.origin` a line from `l0` stands on the datum as it does after `fix((0, 0)) l0`, however
 many such statements away (`a_plane_over_a_line_from_a_point_made_one_with_a_datum_stands_there`).
 The lift writes both rows (`r parallel l`, `p
-coincident r`).
+in r`).
 A **plane** is `P := plane(u: r1, v: r2)` (`PlaneE { u, v, o, origin }`): right u, out u × v, up
 out × u; it owns `o` (three unknowns); members `P.u`, `P.v`, `P.origin` (a point drawn in P held at
 (0, 0)), and `P.normal` (below). **Its axes pass through its origin** (0.43, #84): its two
@@ -73,7 +73,7 @@ out mints a free axis (`P.u`/`P.v`, `build_plane`): `p := plane` is 7 DOF.
 `views::origins_on_axes` (right after the `fix` pass) holds `o` where two wholly held axes
 meet, so std's planes add no row; held axes that miss or run alike, or a plane held off its held
 axes, are E067. A plane standing off another takes its own axes (held, or `parallel`): with
-shared axes it would sit on them. `P.origin coincident p`, `P coincident p`, `P distance(d) Q`
+shared axes it would sit on them. `P.origin coincident p`, `p in P`, `P distance(d) Q`
 (one row along P's normal); `P parallel Q` (`PlaneParallel`, normals alike either way, two
 rows; no plane–plane angle yet); `fix(origin == (x, y, z)) P`. A plane's child slot takes a seed,
 `plane(u: hint(dir: (x, y, z)))` (`KidSeed` carries x, y, z; a point's refuses z), and
@@ -83,7 +83,7 @@ rows; no plane–plane angle yet); `fix(origin == (x, y, z)) P`. A plane's child
 `views::place` where it reads what that places, `crosses_views`); never written back. The loft
 station `std.stations.On` seeds `n` so (drafted in `docs/lofts/l0/stations/lofts.sv`);
 `tests/seeds.rs` is the gate.
-An origin already on one axis is placed in fewer rows than three (`P.origin coincident
+An origin already on one axis is placed in fewer rows than three (`P.origin in
 std.front`), or the structural count sees a redundancy. W113 warns of two planes lying on one
 another, said where the document holds the later one (`refused::Placing`, #904 A13): a plane a
 module's definition declares at the instance that drew it, and a frame's own datum (`std.front`
@@ -229,7 +229,12 @@ solve leaves it, `views::degenerate`'s twin row, #252): its rows, `Owner::Twin` 
 derived again by `hold_twins` and by every copy), the twin on the point's plane and `Project`, and
 the point on the twin's plane — left out where a stated row holds it there, or a line the plane is
 built along (`Chart::along`, `Sketch::built_through`) ends at the point or has it stated on it, a
-dependency the structural count cannot see (#88). The crown's normal section N is square so. A point is read where its reader
+dependency the structural count cannot see (#88). **Two planes that stand as one, either free to move,
+hold the point as one place** (`Sketch::one_plane`, [0.413]): they meet on no line, so its twin is
+coincident with it in space, which holds however they come to turn — a plane dropped on the view
+through a point of it (`edit::add_datum`, `a in v0`). Two held so are parallel, E061, and so are two a
+solve turns parallel from where they met. Gates: `two_planes.rs`,
+`edit_datums.rs::a_plane_through_points_of_the_plane_drawn_on_is_dropped_on_it`. The crown's normal section N is square so. A point is read where its reader
 is drawn: `planes::memberships` puts a twin in a drawn element's slot (`Sketch::twin_in`,
 `replace_point`), `reading::read_twins` in a relation's before `in_space`. A twin goes by its
 point's name (`SourceMap::twin_of`, read by `name_of`/`writable_name`; never filed in `names`, so
@@ -237,21 +242,21 @@ point's name (`SourceMap::twin_of`, read by `name_of`/`writable_name`; never fil
 (`drawing/render.rs`). JSON `"twins"`, `graft`,
 `lift` (prints `in P, G`, never a twin) and `edit::remove` (keeps the other planes) carry it.
 
-**Said as a relation** (0.74, #211, #145 F11): `gear.M coincident q`, point first, of a point
+**Said as a relation** (0.74, #211, #145 F11): `gear.M in q`, of a point
 its own `in` or an `in` block draws in a plane, is the same twin. `Walk::drawn_incidences`, at the
 head of `resolve` so the memberships read first know it, makes the statement the twin's
 declaration (`Walk::twin`, shared with `twins_of`), std's datums read from `StandardDatums`
-(`Walk::datums`). The row stays for `q coincident gear.M` (the plane through the point: what
-`edit::add_datum` writes, the plane perhaps lying on the point's own, where a twin is E061), a
+(`Walk::datums`). The plane named first, `q coincident gear.M`, kept the row
+through 0.412 and is refused now. The row stays for a
 point only its instance's `in` puts in a view (in space to its component:
 `two_planes.rs::a_point_its_instance_puts_in_a_view_keeps_the_row`), a claim, a derivative, a set's application, a ring's statement, the point's own
 plane and a line's minted end (`l.p1`); a point in space is `planes::incidences`'. `project`
 never reads a twin (`relations::constrain`): it relates two planes, each operand in its own, so
-`m coincident P; O project m` still elaborates.
+`m in P; O project m` still elaborates.
 `tests/two_planes.rs` is the gate.
 
 **Membership is one rule (§6.7, §6.21, 0.54, #105):** a plane is a set and `in` membership of
-it. `q coincident P` (or `l coincident P`, its ends) of a point standing in space is lowered to
+it. `q in P` (or `l in P`, its ends) of a point standing in space is lowered to
 `PointE.plane` (`planes::incidences`, after `memberships`; the statement
 then states nothing, `drawn` in `program.rs`), the rows `in P` makes. Kept in space, a row:
 a point with a `Deferred::Height` seed, held by a `fix`, a dual's point (`along.point`), a
@@ -263,7 +268,7 @@ thing that places a point and is not in the list fails on the first document to 
 gathered before one draws a point, a point two of them put on two planes is drawn in neither and
 each stays its row, and one on a curve drawn in a plane is drawn there whatever planes it is put
 on, before or after (`tests/membership.rs`, `the_order_of_two_planes_says_nothing`;
-`tests/curve_membership.rs`, `a_curve_draws_its_point_whatever_plane_it_is_also_on`). **A point on a curve drawn in a plane is in it** (#249): `m coincident g` (pins
+`tests/curve_membership.rs`, `a_curve_draws_its_point_whatever_plane_it_is_also_on`). **A point on a curve drawn in a plane is in it** (#249): `m in g` (pins
 allowed), `g` a spline or a traced curve (`planes::drawn_plane`, not an extrusion) drawn in `P` — a planar
 envelope too, built after this and read off its declaration's tool (`planes::generated_from`, #243,
 [0.240]) — draws a
@@ -287,15 +292,15 @@ statement stays the 2D contact. A
 kept point is E062 naming what keeps it (`kept`'s cause), its statement returned apart from the
 lowered ones and skipped; a circle or an arc keeps `PointOnCircle3`. `tests/curve_membership.rs`. **A set whose body is a circle's is the circle**, the one entry so far of
 **`lowering.rs`**, the table of what a set may be drawn as (#140): `lowering::shape` reads `{ p
-| p coincident X; p distance(r) Y }` (the flattener's and `edit::set_dimension`'s one reader),
+| p in X; p distance(r) Y }` (the flattener's and `edit::set_dimension`'s one reader),
 and `lower_circle` (in `set_made`, outside applications) emits `circle(center: Y)` under the
 set's name (its statement's) and `radius(r)` on it (`Radius::at`: the body's number, or the
-family call's argument); a use the element answers (`Form::answers`: plain `coincident`) stays
+family call's argument); a use the element answers (`Form::answers`: plain `in`) stays
 as written against it (`set_use`), `tangent` uses read the body. The elaborator judges each (`Expansion::lowered`,
 `lowering::refused`: `X` a plane, `Y` drawn in it, after `incidences`) and one that is none is
 walked again as a set (`elaborate` loops over `elaborate_in`, `flatten::expand_with`'s
 `unlowered`). The judgment cannot precede the expansion — `Y` may be drawn by another set's use
-(`o coincident on`) — so a pass ends at it, before any constraint; a refusal is final.
+(`o in on`) — so a pass ends at it, before any constraint; a refusal is final.
 Lowering is a representation, never a meaning: the solutions are the same either way.
 `tests/membership.rs` is the gate.
 

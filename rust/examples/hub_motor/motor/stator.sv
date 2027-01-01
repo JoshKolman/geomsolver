@@ -82,9 +82,9 @@ component Stator(f: Datums) {
     ring slots about f.o {
       slot := Slot()
     }
-    tips := circle(center: f.o) hint(r: Rs)
+    tips := circle(center: f.o)
     radius(Rs) tips
-    bore := circle(center: f.o) hint(r: Rb)
+    bore := circle(center: f.o)
     radius(Rb) bore
     stack := solid(std.solids.Prism(face(tips, holes: bore), from: -L / 2, to: L / 2))
   }
@@ -98,9 +98,9 @@ component Stator(f: Datums) {
   // end turns' either side of it, wherever the iron is not: the band less the lamination is a
   // coil side in every slot, and the end turns either side.
   in f.o.plane {
-    band_o := circle(center: f.o) hint(r: Rc)
+    band_o := circle(center: f.o)
     radius(Rc) band_o
-    band_i := circle(center: f.o) hint(r: end_turn_in)
+    band_i := circle(center: f.o)
     radius(end_turn_in) band_i
     windings := solid(std.solids.Prism(face(band_o, holes: band_i), from: -L / 2 - overhang, to: L / 2 + overhang))
   }

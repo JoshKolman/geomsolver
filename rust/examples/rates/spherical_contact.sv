@@ -31,7 +31,7 @@ component Contact(O: point, N: line, pitch: line, pinion: frame, delta: Angle, a
   x := point hint((sigma * cos(delta), 0, sigma * sin(delta)))
   O level(N) x                                         // in the plane of action
   initially {
-    x coincident pitch                                 // the Cauchy data: the pitch line
+    x in pitch                                         // the Cauchy data: the pitch line
     O distance(sigma) x
   }
   k := point hint((sigma * cos(delta) - 10mm * sin(alpha) * sin(delta), 10mm * cos(alpha),

@@ -43,10 +43,10 @@ in std.front {
   P3 := point hint((b, s))
   P4 := point hint((0, b))
 
-  P1 coincident bottom
-  P2 coincident right
-  P3 coincident top
-  P4 coincident left
+  P1 in bottom
+  P2 in right
+  P3 in top
+  P4 in left
 
   // the legs, each stated by the name it is drawn under
   O distance(a) P1
