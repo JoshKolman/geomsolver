@@ -37,6 +37,7 @@ mod block_order;
 mod block_solve;
 mod block_structure;
 mod booleans;
+mod body_sides;
 mod body_words;
 mod bore;
 mod bosses_on_seams;

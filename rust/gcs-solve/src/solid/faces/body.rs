@@ -62,6 +62,33 @@ pub enum EndBy {
     Square { at: V, out: V },
 }
 
+/// How far a normal summed about an edge or a corner must lean from square to a point's offset from
+/// it before it says which side the point is on (`BodyFaces::outside_at`), as the cosine between
+/// them: nearer, the two sides of a knife's edge, the solid beside the corner is asked.
+const SQUARE: f64 = 1e-3;
+
+/// What is read of a face's patch from a point (`BodyFaces::patch_reading`).
+#[derive(Clone, Copy)]
+struct Patch {
+    /// How far the patch is (model units).
+    d: f64,
+    /// The point's foot on the face's surface (millimetres), and where that is on the face.
+    foot: V,
+    place: Place,
+    /// Where the foot is off the face: its edge nearest the point, and the place along it.
+    edge: Option<(u32, f64)>,
+}
+
+/// **The side some faces of a body are read by from a point** (`BodyFaces::nearest_side`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct NearSide {
+    /// The face whose surface's side it is.
+    pub face: usize,
+    /// At an edge or a corner none of whose faces' surfaces has the point on the side it is on: the
+    /// signed distance from there (model units) and its gradient, read in the surface's place.
+    pub edge: Option<(f64, V)>,
+}
+
 /// A number no other `BodyFaces` has.
 fn next_id() -> u64 {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -95,6 +122,10 @@ pub struct BodyFaces {
     edges: Vec<Vec<u32>>,
     /// The faces each edge bounds.
     bounding: Vec<Vec<usize>>,
+    /// The faces standing at each vertex, in their order, and the way out there (`way_out`), read
+    /// once it is asked.
+    standing: Vec<Vec<usize>>,
+    ways_out: Vec<std::sync::OnceLock<Option<V>>>,
     /// A box holding every face (millimetres, about `origin`): its low corner and its high.
     reach: (V, V),
     /// Each face's shell, and how many: the faces reached from it across their edges numbered
@@ -236,6 +267,17 @@ impl BodyFaces {
                 bounding[e as usize].push(fi);
             }
         }
+        let mut standing = vec![Vec::new(); loc.b.vertices().len()];
+        for (e, by) in loc.b.edges().iter().zip(&bounding) {
+            for v in e.v {
+                standing[v.raw() as usize].extend(by);
+            }
+        }
+        for at in &mut standing {
+            at.sort_unstable();
+            at.dedup();
+        }
+        let ways_out = vec![std::sync::OnceLock::new(); standing.len()];
         let mut reach = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
         for fi in 0..loc.b.faces().len() {
             let (lo, hi) = loc.face_box(fi);
@@ -254,7 +296,7 @@ impl BodyFaces {
         let caps = vec![false; loc.b.faces().len()];
         let also = vec![Vec::new(); loc.b.faces().len()];
         let mut faces = BodyFaces { loc, mm, origin, paths, also, whole: Default::default(), caps, convex: Vec::new(), size, edges, bounding,
-            reach, shells, seams: Vec::new(), chains: Vec::new(), surfaces: Default::default(),
+            standing, ways_out, reach, shells, seams: Vec::new(), chains: Vec::new(), surfaces: Default::default(),
             areas: Vec::new(), radii: Vec::new(), rims: Vec::new(), nappes: Vec::new(),
             named: Default::default(), stratum: None, id: next_id() };
         faces.seamed();
@@ -423,7 +465,7 @@ impl BodyFaces {
         let reach: Vec<f64> = (0..n).map(|fi| self.loc.face_gap(fi, q) - tol).collect();
         let foot = |fi: usize| {
             let f = &b.faces()[fi];
-            let at = self.nappe_foot(fi, q).unwrap_or_else(|| f.surface.point(f.surface.inverse(q)));
+            let at = f.surface.point(self.foot_parameters(fi, q));
             (distance(q, at), at)
         };
         // a distance reached: the nearest box's face, or where its foot is off it, its edges'
@@ -622,20 +664,21 @@ impl BodyFaces {
 
     /// The distance from face `fi`'s patch (model units): its surface's foot where that is on
     /// the face, else the nearest point of its edges.
-    pub fn patch_distance(&self, fi: usize, p: V) -> f64 { self.patch_reading(fi, p).0 }
+    pub fn patch_distance(&self, fi: usize, p: V) -> f64 { self.patch_reading(fi, p).d }
 
     /// `patch_distance`, with the foot it was read from and where that lies on the face
-    /// (`foot_of`), so a caller asking more of the face nearest reads its foot once.
-    fn patch_reading(&self, fi: usize, p: V) -> (f64, V, Place) {
+    /// (`foot_of`), or the edge it was read from, so a caller asking more of the face nearest reads
+    /// each once.
+    fn patch_reading(&self, fi: usize, p: V) -> Patch {
         let q = self.q(p);
         let (foot, place) = self.foot_of(fi, q);
         if place != Place::Out {
-            return (distance(q, foot) / self.mm, foot, place);
+            return Patch { d: distance(q, foot) / self.mm, foot, place, edge: None };
         }
         // (a distance no number is read as none, as a fold of the least reads it)
-        let d = self.nearest_of_edges(&self.edges[fi], q).map(|(_, (_, d))| d)
-            .filter(|d| !d.is_nan()).map_or(f64::INFINITY, |d| d / self.mm);
-        (d, foot, place)
+        let near = self.nearest_of_edges(&self.edges[fi], q).filter(|(_, (_, d))| !d.is_nan());
+        let d = near.map_or(f64::INFINITY, |(_, (_, d))| d / self.mm);
+        Patch { d, foot, place, edge: near.map(|(e, (t, _))| (e, t)) }
     }
 
     /// **Face `fi`'s side past its cone's apex** (millimetres, a unit gradient), where its surface
@@ -674,28 +717,31 @@ impl BodyFaces {
         })
     }
 
-    /// **The point nearest `q` (millimetres) of the nappe face `fi` lies on** (#1933), where its
-    /// surface is a cone and the face is held to the one nappe (`one_nappe`); `None` of any other.
-    /// Every point of a surface its distance from `q` is least at, short of an edge, is a foot of
+    /// Where on face `fi`'s surface its point nearest `q` (millimetres) is, in its parameters: of a
+    /// cone held to one nappe, that nappe's (`nappe_foot`).
+    fn foot_parameters(&self, fi: usize, q: V) -> [f64; 2] {
+        self.nappe_foot(fi, q).unwrap_or_else(|| self.loc.b.faces()[fi].surface.inverse(q))
+    }
+
+    /// **The parameters of the point nearest `q` (millimetres) of the nappe face `fi` lies on**
+    /// (#1933), where its surface is a cone and the face is held to the one nappe (`one_nappe`);
+    /// `None` of any other.  Every point of a surface its distance from `q` is least at, short of an edge, is a foot of
     /// its normal, so lies on a generator in `q`'s own plane through the axis: the one on `q`'s side
     /// of it, or the one across. The one across is never the least, its normal from `q` crossing the
     /// axis first, where the nappe's centre of curvature is. So the nearest is the foot on the one
     /// generator where that stands on the nappe, and where it has run on past the axis the nappe's
     /// own end, its apex. `Surface::inverse` reads both nappes, and beside a tapered boss, past its
     /// apex's level, gives the other's.
-    fn nappe_foot(&self, fi: usize, q: V) -> Option<V> {
+    fn nappe_foot(&self, fi: usize, q: V) -> Option<[f64; 2]> {
         if !self.one_nappe(fi) {
             return None;
         }
-        if self.past_apex(fi, q).is_some() {
-            return crate::brep::ssi::cone_apex_of(&self.loc.b.faces()[fi].surface).map(|c| c.2);
-        }
-        let surface = &self.loc.b.faces()[fi].surface;
-        let crate::brep::geom::Surface::Cone(f, r, a) = *surface else { return None };
+        let crate::brep::geom::Surface::Cone(f, r, a) = self.loc.b.faces()[fi].surface else { return None };
         let [x, y, z] = f.local(q);
         let u = if x == 0.0 && y == 0.0 { 0.0 } else { y.datan2(x) };
         let (sa, ca) = a.dsin_cos();
-        Some(surface.point([u, (x.dhypot(y) - r) * sa + z * ca]))
+        let along = if self.past_apex(fi, q).is_some() { -r / sa } else { (x.dhypot(y) - r) * sa + z * ca };
+        Some([u, along])
     }
 
     /// The foot of `q` (millimetres) on face `fi`'s surface, and where it lies on the face: a
@@ -711,7 +757,7 @@ impl BodyFaces {
             }
         }
         let f = &self.loc.b.faces()[fi];
-        let uv = f.surface.inverse(q);
+        let uv = self.foot_parameters(fi, q);
         let foot = f.surface.point(uv);
         let mut place = self.loc.face_place(fi, foot);
         // a foot on the patch's rim that is no foot — its surface's parameters ending there, the
@@ -761,14 +807,14 @@ impl BodyFaces {
         self.nearest_patch_read(faces, p).map(|(d, fi, _)| (d, fi))
     }
 
-    /// `nearest_patch`, with the nearest face's foot and its place (`patch_reading`).
-    fn nearest_patch_read(&self, faces: &[usize], p: V) -> Option<(f64, usize, (V, Place))> {
+    /// `nearest_patch`, with what was read of the nearest face's patch (`patch_reading`).
+    fn nearest_patch_read(&self, faces: &[usize], p: V) -> Option<(f64, usize, Patch)> {
         let q = self.q(p);
         let gap = |k: usize| (self.loc.patch_gap(faces[k], q) - self.loc.tol.length()) / self.mm;
         let boxed = q.iter().all(|x| x.is_finite());
         let read = |k: usize| {
-            let (d, foot, place) = self.patch_reading(faces[k], p);
-            ((foot, place), d)
+            let patch = self.patch_reading(faces[k], p);
+            (patch, patch.d)
         };
         nearest_by_gap(faces.len(), boxed.then_some(&gap), read).map(|(k, at, d)| (d, faces[k], at))
     }
@@ -1233,9 +1279,18 @@ impl BodyFaces {
     /// (#243).  A point in the plane of a face the
     /// rim is to that the set holds its point outside of or within (`held`, `true` outside) reads as
     /// one just past that face or just within it, as the set holds it: the gate's probes of a
-    /// fill's leg, or of a round's on a band's side, lie on it.  `None` where `fs` is empty.
+    /// fill's leg, or of a round's on a band's side, lie on it.  Where the nearest patch is as near
+    /// as others, at an edge or a corner all of whose faces are of `fs`, the one of them on the side
+    /// the point is on (`side_at`, #1949).  `None` where `fs` is empty.
     pub fn nearest_face(&self, fs: &[usize], p: V, held: &[(usize, bool)]) -> Option<usize> {
-        let (_, fi, (foot, place)) = self.nearest_patch_read(fs, p)?;
+        self.nearest_side(fs, p, held).map(|n| n.face)
+    }
+
+    /// `nearest_face`, and what is read in its surface's place where that is on the other side
+    /// (`side_at`).
+    pub(crate) fn nearest_side(&self, fs: &[usize], p: V, held: &[(usize, bool)]) -> Option<NearSide> {
+        let (_, fi, Patch { foot, place, edge, .. }) = self.nearest_patch_read(fs, p)?;
+        let of = |face: usize| Some(NearSide { face, edge: None });
         let rim = |e: &u32| self.faces_of(*e).iter().any(|g| !fs.contains(g));
         // the point's foot on the face's surface as the nearest patch read it, and the edge
         // nearest it where it lies off the face (`off_face`) or on its boundary (#994)
@@ -1249,8 +1304,8 @@ impl BodyFaces {
                 (self.side(c, p).abs() <= self.past(p)).then_some((c, if beyond { 1.0 } else { -1.0 }))
             }));
             return match on {
-                Some((c, way)) => self.nearest_face(fs, add(p, scale(self.normal(c, p), way * 2.0 * self.past(p))), &[]),
-                None => Some(fi),
+                Some((c, way)) => self.nearest_side(fs, add(p, scale(self.normal(c, p), way * 2.0 * self.past(p))), &[]),
+                None => edge.and_then(|(e, t)| self.side_at(fs, e, t, p)).or_else(|| of(fi)),
             };
         };
         // (a face going on from the rim's ends: one bounding an edge at either)
@@ -1317,7 +1372,101 @@ impl BodyFaces {
                 Some(x) => past && runs_on(g, x),
             } && round(g))
             .map(|g| (self.side(g, p).abs(), g)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, g)| g);
-        Some(on(false).or_else(|| on(true)).unwrap_or(fi))
+        of(on(false).or_else(|| on(true)).unwrap_or(fi))
+    }
+
+    /// **The side faces `fs` are read by from a point `p` nearest them at an edge or a corner**
+    /// (#1949): the nearest point a place `t` along edge `e`, or that edge's end.  Each face there is
+    /// as near as the others, and one alone need not have `p` on the side it is on: in the acute
+    /// gap between a leaning boss and its block, `p` in the material under the edge is out past the
+    /// boss's wall run on into the block.  The faces there say it together (`outside_at`), and the
+    /// one read is the one farthest to that side: about a convex edge outside any is outside, about
+    /// a concave one inside any is inside, and the side runs on without a step into where one face
+    /// alone is nearest.  Where every surface there has curved away past `p` (two rods side by side
+    /// on a block, from deeper under their valley than they are thick), it is the distance itself.
+    /// `None` where a face there is none of `fs` (their rim), or one face alone has the edge.
+    fn side_at(&self, fs: &[usize], e: u32, t: f64, p: V) -> Option<NearSide> {
+        let edge = &self.loc.b.edges()[e as usize];
+        let end = if matches!(edge.curve, EdgeCurve::Degenerate) || t <= edge.t[0] { Some(edge.v[0].raw()) }
+            else if t >= edge.t[1] { Some(edge.v[1].raw()) } else { None };
+        let there = end.map_or(self.faces_of(e), |v| &self.standing[v as usize][..]);
+        if there.len() < 2 || there.iter().any(|f| !fs.contains(f)) {
+            return None;
+        }
+        let at = match end {
+            Some(v) => self.loc.b.vertices()[v as usize].p,
+            None => edge.point(t, self.loc.b.vertices()),
+        };
+        let off = sub(self.q(p), at);
+        let way = if self.outside_at(there, end, at, off)? { 1.0 } else { -1.0 };
+        let (side, face) = there.iter().map(|&f| (way * self.side(f, p), f))
+            .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))?;
+        let d = norm(off);
+        let edge = (side <= 0.0 && d > 0.0).then(|| (way * d / self.mm, scale(off, way / d)));
+        Some(NearSide { face, edge })
+    }
+
+    /// **Whether a point is outside the material, its nearest point of some faces being `at`**
+    /// (millimetres), `off` from there to it: a point of an edge faces `there` meet along, or the
+    /// vertex `end` they meet at.  By the sum of their outward normals, each weighed by its face's
+    /// angle there (Bærentzen and Aanæs; a half turn each along an edge), outside where `off` leans
+    /// along it.  Where that is no direction or `off` is square to it, by where the solid is just off
+    /// `at` toward the point.  `None` where neither says.
+    fn outside_at(&self, there: &[usize], end: Option<u32>, at: V, off: V) -> Option<bool> {
+        let out = match end {
+            Some(v) => *self.ways_out[v as usize].get_or_init(|| self.way_out(v)),
+            None => Some(there.iter().fold([0.0; 3], |sum, &f| add(sum, self.outward(f, at)))),
+        };
+        let d = norm(off);
+        if let Some(out) = out {
+            let lean = dot(off, out);
+            if lean.abs() > SQUARE * d * norm(out) {
+                return Some(lean > 0.0);
+            }
+        }
+        let step = 1e-5 * self.size.max(1.0);
+        match self.loc.solid_place(add(at, scale(off, (step / d).min(1.0)))) {
+            Place::In => Some(false),
+            Place::Out => Some(true),
+            Place::On => None,
+        }
+    }
+
+    /// **The way out at vertex `v`**: the outward normals of the faces there, each by the angle the
+    /// face fills about it, added.  `None` where a face has no normal or no angle there: a cone's
+    /// apex, an edge that leaves no way, a cusp.
+    fn way_out(&self, v: u32) -> Option<V> {
+        let b = &self.loc.b;
+        let at = b.vertices()[v as usize].p;
+        // the way a use of an edge runs at its start, or its end
+        let run = |c: &crate::brep::topo::Coedge, start: bool| {
+            let e = &b.edges()[c.edge.index()];
+            let EdgeCurve::Curve(curve) = &e.curve else { return None };
+            let d = curve.tangent(e.t[usize::from(start == c.reversed)]);
+            let n = norm(d);
+            (n > 0.0).then(|| scale(d, if c.reversed { -1.0 } else { 1.0 } / n))
+        };
+        let mut sum = [0.0; 3];
+        for &fi in &self.standing[v as usize] {
+            let face = &b.faces()[fi];
+            let out = face.outward(at)?;
+            for l in &face.loops {
+                for (k, c) in l.iter().enumerate() {
+                    let ends = b.edges()[c.edge.index()].v;
+                    if ends[usize::from(!c.reversed)].raw() != v {
+                        continue;
+                    }
+                    // (the face to the left of its loops: from the use leaving round to the one come by)
+                    let (ahead, back) = (run(&l[(k + 1) % l.len()], true)?, scale(run(c, false)?, -1.0));
+                    let (sin, cos) = (dot(out, cross(ahead, back)), dot(ahead, back));
+                    if sin.abs() < TANGENT && cos > 0.0 {
+                        return None;
+                    }
+                    sum = add(sum, scale(out, sin.datan2(cos).rem_euclid(2.0 * PI)));
+                }
+            }
+        }
+        Some(sum)
     }
 
     /// The vertices three groups of faces share: where a face of each meets, with the faces of
@@ -2428,17 +2577,19 @@ pub fn not_one_body(sk: &Sketch, a: usize, b: usize) -> String {
 }
 
 impl Reading {
-    /// The signed distance from the surface of the face whose patch is nearest `p`.
+    /// The signed distance from the surface of the face whose patch is nearest `p`, on the side `p`
+    /// is on where several are as near (`BodyFaces::side_at`).
     pub fn side(&self, p: V) -> f64 {
-        self.nearest(p).map_or(f64::INFINITY, |fi| self.body.side(fi, p))
+        let Some(n) = self.nearest(p) else { return f64::INFINITY };
+        n.edge.map_or_else(|| self.body.side(n.face, p), |(side, _)| side)
     }
-    /// The face whose patch is nearest `p` (one face is, measuring nothing).
+    /// The side of the face whose patch is nearest `p` (one face is, measuring nothing).
     /// Of a name in pieces whose chains lie apart, in the chain of the named piece nearest `p`.
-    fn nearest(&self, p: V) -> Option<usize> {
-        if let [fi] = self.faces[..] {
-            return Some(fi);
+    fn nearest(&self, p: V) -> Option<NearSide> {
+        if let [face] = self.faces[..] {
+            return Some(NearSide { face, edge: None });
         }
-        let near = |fs: &[usize]| self.body.nearest_face(fs, p, &self.held);
+        let near = |fs: &[usize]| self.body.nearest_side(fs, p, &self.held);
         if !self.chains.is_empty() {
             let (_, chain) = self.body.nearest_named(p, &self.chains, |c| &c.0[..])?;
             return near(chain);
@@ -2483,7 +2634,8 @@ impl Reading {
 
     /// The side of the face whose patch is nearest `p`, and its gradient.
     pub fn side_grad(&self, p: V) -> (f64, V) {
-        self.nearest(p).map_or((f64::INFINITY, [0.0, 0.0, 1.0]), |fi| self.body.side_grad(fi, p))
+        let Some(n) = self.nearest(p) else { return (f64::INFINITY, [0.0, 0.0, 1.0]) };
+        n.edge.unwrap_or_else(|| self.body.side_grad(n.face, p))
     }
 
     /// The surfaces the faces lie on, each by the first face on it (the same way out), and which of

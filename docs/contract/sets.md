@@ -1157,6 +1157,27 @@ it or across; the one across is never the nearest, its normal having crossed the
 nappe's centre of curvature is, on its way to `q`.  So it is the foot on the one generator, or, that
 foot past the apex, the apex.  A face whose radius comes to less than nothing anywhere in its box, so
 that it may reach both nappes, is refused as before.
+**A face held to one nappe is read on it wherever its patch is** (#1949, `BodyFaces::foot_parameters`): the
+patch's distance too, which over a wide tip was the other nappe's foot, off the patch, and so the
+nearest edge's (`grown_leaning::a_cones_face_is_as_far_as_its_own_nappe_is`).
+**The side faces are read by where the nearest point is an edge or a corner is the one all the faces
+there give together** (#1949, `BodyFaces::side_at`, `Reading::side`): `p inside B` reads every face of
+`B` by the nearest, and there each is as near.  Read by the first of them, a point of the block under
+the acute foot of a boss leaning across its edge was out past the block's side, 1.15 in, and the boss
+shrunk was refused by that one probe in 800; its field had a pocket of nothing there, and no mesh of
+it closed.  Which side the point is on is said by the sum of the faces' outward normals at the edge's
+nearest point, and at a corner by that sum with each weighed by its face's angle there (Bærentzen and
+Aanæs), or, where they add to no direction (a cusp, a cone's tip), by where the solid is just off the
+corner toward the point.  The face read is the one farthest to that side: outside any of them is
+outside a convex edge, inside any is inside a concave one, and the side has no step where one face
+alone becomes the nearest.  Where every surface there has curved away past the point (under the valley
+between two rods, deeper than they are thick) the side is the distance from the edge.  An edge or a
+corner one of whose faces is none of those read is their rim, and read as `BodyFaces::nearest_face`
+reads a rim (#994).  `tests/body_sides.rs` is the gate: uprights concave and convex, acute, square and
+obtuse, tangent seams, a cusp, corners where both kinds of edge meet, a notch's corner, and the leaning
+boss's ellipse, each against a distance worked out apart from the boundary, whichever order the faces
+are asked in; `grown_leaning::a_boss_is_shrunk_over_the_acute_side_of_its_foot` and
+`a_boss_shrunk_over_its_foot_is_meshed_from_its_field` the bodies built and meshed.
 Refused by name, the field's: the reach of only some of a body's faces, a body a term of which
 reads its faces (a round), and what the kernel's offset refuses, in its words.  The native host
 refuses an `offset` node by name.  `tests/grown.rs` is the gate (a block, a post, a hex bar and a
