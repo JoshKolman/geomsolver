@@ -457,8 +457,15 @@ fn rolled_in_turn(b: &Brep,edges: &[usize],r: f64,tol: f64) -> Result<Brep,Kerne
     let mut solid = b.clone();
     for at in middles {
         let round = super::fillet::roll(&solid,at,r,super::geom::tolerance(solid.size()))?;
-        // Keep the requested tolerance when joining the fitted piece to the authored rims.
-        solid = combined(&solid,&round.piece,if round.concave { Op::Union } else { Op::Cut },tol)?;
+        let op = if round.concave { Op::Union } else { Op::Cut };
+        // At the solid's own tolerance first: a coarse `tol` would make one of the round's contacts, or
+        // of fine detail beside it. Refused, at `tol`, which joins the fitted piece to authored rims
+        // loose to it (#1861); the first refusal is the one said.
+        solid = match combined(&solid,&round.piece,op,0.) {
+            Err(why) if why.kind != crate::Kind::Stopped => combined(&solid,&round.piece,op,tol)
+                .map_err(|e| if e.kind == crate::Kind::Stopped { e } else { why })?,
+            made => made?,
+        };
     }
     Ok(solid)
 }
