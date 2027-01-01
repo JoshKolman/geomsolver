@@ -166,6 +166,11 @@ impl<'a> P<'a> {
         if !block && !claim && self.compared_ahead() && self.measures_ahead() {
             return self.measured().map(StmtKind::Measured);
         }
+        // `Through(bore) cut plate`, `{ p | … } cut plate` ([0.409]): a word a file defines, its
+        // first operand a set written in place
+        if !block && self.defined_use_ahead() {
+            return self.relation().map(StmtKind::Relation);
+        }
         let Some(Tok::Ident(w)) = self.peek().cloned() else {
             self.fail("a statement starts with a word");
             return None;
@@ -457,23 +462,26 @@ impl<'a> P<'a> {
         None
     }
 
-    /// `B and { p | p not in x }`, `B and { p | p in x }`, `B or { p | p in x }` (#783 P3): more
-    /// of the open body `B`'s set, said where `B` is not declared — a conjunct (`and`), what is
-    /// cut from it or what it keeps in common, or a disjunct (`or`), what is in union with it.
-    /// The body is the points of its stock or of anything in union with it, and of every
-    /// conjunct: `(stock ∪ unions) ∖ cuts ∩ commons`, a formula, never an order of statements.
-    /// One membership of a solid is read in the set for now; it is the body rule's term
-    /// (`SolidRel`), which the printer writes back as the primitive.
+    /// **More of the open body `B`'s set, said where `B` is not declared** (#783 P3): `B and S`, a
+    /// conjunct, `B or S`, a disjunct, `S` any set written in place ([0.409]).  The body is the
+    /// points of its stock or of anything in union with it, and of every conjunct: `(stock ∪
+    /// unions) ∖ cuts ∩ commons`, a formula, never an order of statements.  Each is the body
+    /// rule's term (`SolidRel`), which the printer writes back as the primitive: `B and { p | p
+    /// not in x }` takes `x` away and `{ p | p in x }` keeps or joins it, `x` a name or a set
+    /// written in place in turn, and any other `S` is itself what is kept or joined.
     fn joined(&mut self, next_id: &mut u32) -> Option<StmtKind> {
         let lo = self.here().lo as usize;
         let body = self.refr()?;
         let or = self.word_at(self.i) == Some("or");
         self.i += 1;
+        let open = self.i;
         let lit = self.set_lit(next_id)?;
-        // the membership, lowered by the notation (`syntax::notation`): `p in x` is `p inside x`
-        let member = match lit.body.as_slice() {
-            [Stmt { kind: StmtKind::Relation(r), .. }] => r.form.written().filter(|w| {
-                w.lowered == crate::syntax::Lowered::Set
+        let past = self.i;
+        // the one membership, lowered by the notation (`syntax::notation`): `p in x` is `p inside x`
+        let mut own = lit.body.iter().filter(|st| !matches!(st.chained, Chained::InPlace(_)));
+        let member = match (own.next(), own.next()) {
+            (Some(Stmt { kind: StmtKind::Relation(r), .. }), None) => r.form.written().filter(|w| {
+                w.lowered == crate::syntax::Lowered::Set && w.args.is_empty()
                     && matches!(w.ops.as_slice(), [p, _] if p.path.is_empty()
                                 && p.root.text == lit.bound.text)
             }),
@@ -487,11 +495,22 @@ impl<'a> P<'a> {
             };
             BodyWord::of_joined(or, not).map(|word| (word, w.ops[1].clone()))
         });
-        let Some((word, what)) = read else {
-            self.fail_at(lit.span, "more of a body's set is one membership of a solid: `B and { \
-                p | p not in x }` (what `x cut B` is), `B and { p | p in x }` (`x common B`), or \
-                `B or { p | p in x }` (`x union B`)");
-            return None;
+        let (word, what) = match read {
+            // a named one, or a set written in place in the membership: hoisted for this statement
+            Some((word, what)) => {
+                if what.root.text.starts_with('#') {
+                    let at = (open..past).find(|&k| self.t[k].1.lo == what.root.span.lo)?;
+                    self.in_place.push(at);
+                }
+                (word, what)
+            }
+            // any other set, whole: what the body keeps in common, or has in union
+            None => {
+                self.in_place.push(open);
+                let root = Name { text: format!("#s{}", lit.span.lo), span: lit.span };
+                let word = if or { BodyWord::Union } else { BodyWord::Common };
+                (word, Ref { span: root.span, root, path: Vec::new() })
+            }
         };
         self.end_of_stmt();
         Some(StmtKind::SolidRel(SolidRel { word, what, body, span: Span::new(lo, self.prev_hi()) }))

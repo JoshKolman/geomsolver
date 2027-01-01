@@ -57,11 +57,12 @@ impl Walk<'_> {
     /// not in b; … }`): what is within several statements is within each, so each membership out of
     /// a solid is that solid cut from the body, a term of its own, and the rest of the statements
     /// are the set kept in common, if any are left — a set outside solids alone being no solid.
+    /// Such a one has no end, and no body it is joined to ends it: in `union` it is refused.
     fn taken_apart(&mut self) {
         for i in 0..self.out.len() {
             let (st, path, sc) = &self.out[i];
             let StmtKind::SolidRel(r) = &st.kind else { continue };
-            if r.word != BodyWord::Common {
+            if r.word == BodyWord::Cut {
                 continue;
             }
             let alias = super::resolve::Lazy::new(self);
@@ -87,6 +88,16 @@ impl Walk<'_> {
             }
             let rest = keys::rest(&set);
             let left = site.without(|k| out.iter().any(|(j, _)| *j == k));
+            if r.word == BodyWord::Union {
+                if left.is_none() {
+                    let why = format!("`{}` has no end: bound it all round (a ball, two planes, …)",
+                                      crate::vocab::public_path(&set));
+                    let at = st.span;
+                    drop(alias);
+                    self.once(crate::program::Code::E080, at, why);
+                }
+                continue;
+            }
             let named = |name: &str, at: crate::syntax::Span| Ref {
                 root: Name { text: name.to_string(), span: at }, path: Vec::new(), span: at };
             let mut terms: Vec<SolidRel> = out.iter().map(|(_, x)| SolidRel {

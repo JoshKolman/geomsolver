@@ -139,6 +139,10 @@ fn a_union_with_no_end_is_refused_by_name() {
         let said = refused(&format!("{ROD}{rest}"));
         assert!(said[0].starts_with("E080:rod union plate: `rod` has no end"), "{said:?}");
     }
+    // outside a solid, or several, is all of space but what they fill
+    let said = refused("post := solid(Prism(face(bore), from: 1mm, to: 9mm))\n\
+        away := { p | p not in post }\naway union plate\n");
+    assert!(said.iter().any(|m| m.contains("`away` has no end")), "{said:?}");
 }
 
 /// Set in a component, a repeat and a word a file defines: each use's own, ended by its body.
@@ -154,4 +158,67 @@ fn a_set_cuts_where_it_is_written() {
     let mut said = faces(&e, "plate");
     said.retain(|f| f.starts_with("plate.r["));
     assert!(!said.is_empty(), "{:?}", faces(&e, "plate"));
+}
+
+/// A set is written in place on either side of a word, a call or a literal: the solid is the one
+/// its name builds, no part, and a face of it is the body's, its set having no name.
+#[test]
+fn a_set_written_in_place_cuts_a_body() {
+    let named = drawn("c := face(bore)\nhole := Through(c)\nhole cut plate\n");
+    let solid = drawn("hole := solid(Through(face(bore)))\nhole cut plate\n");
+    assert_eq!(faces(&named, "plate"), faces(&solid, "plate"));
+    assert!(faces(&named, "plate").contains(&"plate.hole.bore".to_string()));
+    assert_eq!(step(&named, "plate"), step(&solid, "plate"));
+    for rest in ["Through(face(bore)) cut plate\n", "plate and { p | p not in Through(face(bore)) }\n"] {
+        let e = drawn(rest);
+        assert_eq!(step(&e, "plate"), step(&solid, "plate"), "{rest}");
+        let tool = |f: &String| f == "a face of `plate`";
+        let (of_it, own): (Vec<_>, Vec<_>) = faces(&e, "plate").into_iter().partition(tool);
+        assert_eq!((of_it.len(), own), (3, ["plate.far", "plate.k", "plate.near"].map(String::from).to_vec()));
+        assert_eq!(gcs_core::model::objects(&e.sketch).len(), 1, "{rest}");
+    }
+    let rod = drawn(&format!("{ROD}rod cut plate\n"));
+    for rest in ["{ p | p distance(<= 2mm) std.z } cut plate\n",
+                 "plate and { p | p not in { q | q distance(<= 2mm) std.z } }\n"] {
+        assert_eq!(step(&drawn(rest), "plate"), step(&rod, "plate"), "{rest}");
+    }
+    // the set over both, kept in common, is the set case 2 writes, to the byte
+    let whole = drawn(&format!("{ROD}part := solid({{ p | p in plate; p not in rod }})\n"));
+    let kept = drawn("plate and { p | p distance(>= 2mm) std.z }\n");
+    assert_eq!(step(&kept, "plate"), step(&whole, "part"));
+}
+
+/// Each of two sets written in place is its own, and one a file's word is given is a set too.
+#[test]
+fn a_word_of_a_file_takes_a_set_written_in_place() {
+    let e = drawn("Prism(face(bore), from: 0mm, to: 2mm) cut plate\n\
+        Prism(face(bore), from: 4mm, to: 9mm) union plate\n");
+    assert!((volume(&e, "plate") - (PI * 125.0 - PI * 8.0 + PI * 16.0)).abs() < 1e-9);
+    let e = solved(&format!("{}Through(face(bore)) bored plate\n",
+        PLATE.replacen("in std.top", "h bored B := B and { p | p not in h }\nin std.top", 1)));
+    assert!((volume(&e, "plate") - PI * 21.0 * 5.0).abs() < 1e-9);
+}
+
+/// The printer writes a set in place back where it stood, and what it writes is read the same.
+#[test]
+fn a_set_written_in_place_is_printed_as_written() {
+    for line in ["Through(face(bore)) cut plate", "{ p | p distance(<= 2mm) std.z } cut plate",
+                 "plate and { p | p not in Through(face(bore)) }",
+                 "plate and { p | p distance(>= 2mm) std.z }",
+                 "plate or { p | p distance(<= 6mm) std.origin }"] {
+        let mut prog = prog_of(&format!("{PLATE}{line}\n"));
+        let text = gcs_core::syntax::render_flat(&mut prog).unwrap().to_string();
+        assert!(text.lines().any(|l| l == line), "`{line}`:\n{text}");
+        assert!(!text.contains('#'), "{text}");
+    }
+}
+
+/// A union with a set of no end is refused, a set of no name called what it is.
+#[test]
+fn a_nameless_union_with_no_end_is_refused() {
+    let said = refused("{ p | p distance(<= 2mm) std.z } union plate\n");
+    assert!(said[0].contains("the set written here has no end"), "{said:?}");
+    let said = refused("Through(face(bore)) union plate\n");
+    assert!(said[0].contains("the set written here is a prism through everything"), "{said:?}");
+    assert!(said.iter().all(|m| !m.contains('#')), "{said:?}");
 }

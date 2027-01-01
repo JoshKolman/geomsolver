@@ -2938,7 +2938,7 @@ bore cut body
 a formula over sets, not an order of steps. **The words are defined over the primitive** (0.206): a
 body's set may be said where the body is not declared, a disjunct of its stock or a conjunct —
 `body or { p | p in boss }` is `boss union body`, `body and { p | p not in bore }` `bore cut body`
-and `body and { p | p in tip }` `tip common body` — each one membership of a solid. So
+and `body and { p | p in tip }` `tip common body`. So
 `std.solids` defines `x cut B := B and { p | p not in x }`, and a component may say more of a body
 it was handed the same way. The same Boolean written as a set builds as the same
 body: `solid({ p | p in stock; p not in bore })` is `body` above to the byte, and
@@ -2956,7 +2956,10 @@ rod cut plate
 
 It is the plate less the points of `rod`, and `rod` is no part. A set with no end, as this one is,
 cuts a body or is kept in `common` with it, ended by the body; in `union` with one it is E080,
-`` `rod` has no end ``. A face it makes is called by the set (`plate.rod…`).
+`` `rod` has no end ``. A face it makes is called by the set (`plate.rod…`). The set may be written
+where it is used, a literal or a call: `{ p | p distance(<= 2mm) std.z } cut plate`,
+`Through(face(bore)) cut plate`. Then it has no name and nor have its faces, so name it where
+something reads them: `hole := …`, `hole cut plate`, `plate.hole.bore`.
 
 - **A swept solid takes features directly**: `bore cut stock` makes `stock` the body, keeping its
   face names. Write `body := solid(stock)` only when the bare sweep and the part both need names.

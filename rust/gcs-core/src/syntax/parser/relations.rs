@@ -42,7 +42,10 @@ impl<'a> P<'a> {
                 (word, Fixity::Prefix, vec![r], args)
             }
             _ => {
-                let left = self.operand(0, &mut rates)?;
+                let left = match self.defined_use_ahead() {
+                    true => self.operand_in_place()?,
+                    false => self.operand(0, &mut rates)?,
+                };
                 let Some(Tok::Ident(w)) = self.peek().cloned() else {
                     self.fail("a statement relates two things with a word between them");
                     return None;
@@ -63,7 +66,11 @@ impl<'a> P<'a> {
                     (word, Fixity::Infix, vec![left], args)
                 } else {
                     self.retired_within(&word.text)?;
-                    let right = self.operand(1, &mut rates)?;
+                    // a word a file defines takes a set written in place on either side
+                    let right = match !is_operator(&word.text) && self.in_place_end(self.i).is_some() {
+                        true => self.operand_in_place()?,
+                        false => self.operand(1, &mut rates)?,
+                    };
                     let mut args = args;
                     self.coincident_at(&word.text, &mut args)?;
                     (word, Fixity::Infix, vec![left, right], args)
@@ -124,12 +131,7 @@ impl<'a> P<'a> {
         // a set of faces written in place (#993), `round(r: 1mm) { a | a in part.faces; … }`: its
         // own statement, hoisted with the sets an argument writes (`statements::in_place_args`)
         if words::faces_at(&self.t, self.i).is_some() {
-            let lo = self.here().lo as usize;
-            let close = words::matching(&self.t, self.i)?;
-            self.in_place.push(self.i);
-            self.i = close + 1;
-            let root = Name { text: format!("#s{lo}"), span: Span::new(lo, self.prev_hi()) };
-            return Some(Ref { span: root.span, root, path: Vec::new() });
+            return self.operand_in_place();
         }
         if !self.rate_ahead() {
             return self.refr();
@@ -148,6 +150,59 @@ impl<'a> P<'a> {
         r.span = Span::new(lo, self.prev_hi());
         rates.push(crate::syntax::RateOf { op: k, over, slot: false });
         Some(r)
+    }
+
+    /// **An operand written in place**, at the token here (`in_place_end`): a set literal, or a
+    /// call to a component, read as the key it is hoisted under once the statement holding it is
+    /// minted (`statements::in_place_args`).
+    fn operand_in_place(&mut self) -> Option<Ref> {
+        let lo = self.here().lo as usize;
+        let key = if self.peek() == Some(&Tok::P('{')) { "s" } else { "i" };
+        let end = self.in_place_end(self.i)?;
+        self.in_place.push(self.i);
+        self.i = end;
+        let root = Name { text: format!("#{key}{lo}"), span: Span::new(lo, self.prev_hi()) };
+        Some(Ref { span: root.span, root, path: Vec::new() })
+    }
+
+    /// The token past a set written in place at `i` — a set literal, or a call to a component —
+    /// and `None` where none stands there.
+    pub(super) fn in_place_end(&self, i: usize) -> Option<usize> {
+        if words::set_at(&self.t, i).is_some() {
+            return Some(words::matching(&self.t, i)? + 1);
+        }
+        let dotted = self.call_at(i)?;
+        let own = |w: &str| is_operator(w) || crate::syntax::reserved_word(w) || w == "rate"
+            || w == "hint";
+        if !dotted && self.word_at(i).is_none_or(own) {
+            return None;
+        }
+        let open = (i..self.t.len()).find(|&k| self.t[k].0 == Tok::P('('))?;
+        Some(words::matching(&self.t, open)? + 1)
+    }
+
+    /// **A defined word whose first operand is a set written in place** ([0.409], §9.9):
+    /// `Through(bore) cut plate`, `{ p | … } cut plate` — the operand, a word that is neither an
+    /// operator of the language nor one its grammar keeps, and its other operand, which a
+    /// component's call standing alone never has after it.
+    pub(super) fn defined_use_ahead(&self) -> bool {
+        self.in_place_end(self.i).is_some_and(|j| self.defined_infix_at(j))
+    }
+
+    /// Whether a word a file defines stands at `j`, between the operand before it and one after.
+    pub(super) fn defined_infix_at(&self, j: usize) -> bool {
+        if self.word_at(j).is_none_or(|w| is_operator(w) || crate::syntax::reserved_word(w)) {
+            return false;
+        }
+        let right = words::past_args(&self.t, j);
+        let Some(end) = self.in_place_end(right).or_else(|| self.past_ref(right)) else {
+            return false;
+        };
+        match self.t.get(end).map(|(t, _)| t) {
+            None | Some(Tok::Nl) | Some(Tok::P('}')) => true,
+            Some(Tok::Ident(w)) => w == "class" || w == "at" || w == "hint",
+            _ => false,
+        }
     }
 
     /// Everything a relation statement may carry after its operands.

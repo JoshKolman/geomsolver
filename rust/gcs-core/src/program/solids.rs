@@ -345,13 +345,18 @@ fn body_rule(
     for i in 0..sk.solids.len() {
         let name = sk.solids[i].name.clone();
         let unbounded = || crate::solid::applied_to(sk, i).is_empty();
+        // (a set written in place has no name to write the cut by)
+        let cut = match crate::vocab::said_path(&name) {
+            Some(name) => format!(" (`{name} cut body`)"),
+            None => String::new(),
+        };
         let why = match sk.solids[i].def {
             SolidDef::Through { .. } if unbounded() => format!(
                 "`{name}` is a prism through everything, which only the bodies it is cut from \
-                 bound: cut it from one (`{name} cut body`), or bound it by two ordinates"),
+                 bound: cut it from one{cut}, or bound it by two ordinates"),
             SolidDef::Swept { roll: crate::model::Roll::Through, .. } if unbounded() => format!(
                 "`{name}` is what a body occupies under a motion at any roll, which only the \
-                 bodies it is cut from bound: cut it from one (`{name} cut body`), or bound the \
+                 bodies it is cut from bound: cut it from one{cut}, or bound the \
                  roll, `some t in (a, b)`"),
             _ => continue,
         };

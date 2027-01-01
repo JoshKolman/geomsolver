@@ -16,9 +16,10 @@ a swept solid may only be `cut`. `coincident` between two solids is refused.
 
 **The body words are words of `std.solids`, over a primitive** (#783 P3, [0.206]): `B or { p | p in
 x }` adds a disjunct to the body `B`'s stock and `B and { p | p not in x }` / `B and { p | p in x
-}` a conjunct, said where `B` is not declared; the parser reads one membership of a solid in the
-set (`P::joined`, the notation's `inside`/`outside` it was lowered to, `BodyWord::of_joined`) into
-the body rule's term, `SolidRel`, and refuses any other set naming the three forms; the lookahead
+}` a conjunct, said where `B` is not declared; the parser reads the one membership the
+set states (`P::joined`, the notation's `inside`/`outside` it was lowered to, `BodyWord::of_joined`) into
+the body rule's term, `SolidRel`, and any other set as itself kept in common, or in union
+([0.409], below; through 0.408 refused naming the three forms); the lookahead
 is `words::joined_at`, which the notation asks too.  `std.solids` defines `x cut B := B and { p |
 p not in x }`, `x union B` and `x common B` over it (`rust/lib/std/solids.sv`), so `bore cut body` is a word applied
 (`flatten::words`), its statement identity the use's, reaching the same `SolidRel`, and everything
@@ -54,7 +55,16 @@ is a cut of its own and the rest, `{S}#rest`, is what is kept.
 **A set with no end is ended by the bodies it cuts** as by those it is kept in common with
 (`solid::defined::kept_endless`, `cutting`), so `rod cut plate` is `solid({ p | p in plate; p not in
 rod })`: the same surfaces, edges and corners in the STEP file, but for which edge one loop is
-counted from.  Never one some body has for material (`cutting`), which is refused by its name.
+counted from.  Never one some body has for material (`cutting`), which is refused by its name, as is a set in
+union whose every statement is `p not in` a solid (`taken_apart`).
+**Written in place, a set is an operand** on either side of any word a file defines
+(`P::operand_in_place`, `in_place_end`: a set literal or a call to a component, hoisted `#s…`/`#i…`
+for the statement as an argument's is), so `Through(face(bore)) cut plate`; the lookahead
+(`defined_use_ahead`) wants the word and its other operand after it, which a call standing alone
+never has.  `B and S` and `B or S` take `S` whole the same way, and the printer writes each back
+where it stood.  **Its faces have no name**: a message calls one "a face of `plate`", and a document
+reading one names the set, `hole := Through(…)`, then `plate.hole.bore`.  No name is made up from
+where the set stands or what it calls: two `Through(…) cut plate` would be told apart by order.
 `tests/body_sets.rs` is the gate.
 
 **A body is read by its own name** (#1892, `program/solids/past.rs`): `bore cut part.block`,

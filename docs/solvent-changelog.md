@@ -15,6 +15,11 @@ of a solid of one too: `r := solid(rod)`, then `r cut plate`, was E080. In `unio
 with no end is refused by its name, E080. The set is no part, so no report or export lists it, and a
 face it makes is called by the set, `plate.hole.bore`.
 
+A word a file defines takes a set **written in place** on either side: `Through(face(bore)) cut
+plate`, `{ p | p distance(<= 2mm) std.z } cut plate`.  `B and S` and `B or S` take any set `S`, where
+one membership of a solid was all they read.  A set written in place has no name, so neither has a
+face of it: a message calls it "a face of `plate`", and naming the set names it.
+
 **[0.405] A bound is written one way, whether it drives or is claimed.** `claim a distance(<= 40mm)
 c` was E040 and told to be rewritten `claim distance(a, c) <= 40mm`, so a requirement changed its
 words when it changed its use. `claim` now goes before any bound: an interval, an ordinate, a word
