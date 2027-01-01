@@ -32,13 +32,17 @@ use crate::syntax::{
 };
 
 /// Where a set stands: its literal, the scope its body reads names in (an instance's, with its
-/// formals bound, for a family's), how deep the walk was there, and what its body is (`shape`).
+/// formals bound, for a family's), which definitions it was made in, and what its body is (`shape`).
 /// A use's expansion stands where the use does, at the use's path.
 #[derive(Clone)]
 pub(super) struct Site {
     lit: SetLit,
     scope: Scope,
-    depth: usize,
+    /// The use it was made in and the definitions within that, where there are any
+    /// (`SetState::within`).
+    within: Option<usize>,
+    /// Whether it was made in expanding a use of another set.
+    in_a_use: bool,
     shape: BodyShape,
     /// The name the document defines it by, where a statement writes it (`ball := { p | … }`).
     written: Option<String>,
@@ -137,6 +141,11 @@ impl Site {
         self.at
     }
 
+    /// See the field.
+    pub(super) fn in_a_use(&self) -> bool {
+        self.in_a_use
+    }
+
     /// The scope its body reads names in.
     pub(super) fn scope(&self) -> &Scope {
         &self.scope
@@ -148,8 +157,8 @@ impl Site {
     }
 
     /// A set made other than by a statement the walk met: a face of a solid (`faces`).
-    pub(super) fn new(lit: SetLit, scope: Scope, depth: usize) -> Site {
-        Site::of(lowered(lit), scope, depth)
+    pub(super) fn new(lit: SetLit, scope: Scope) -> Site {
+        Site::of(lowered(lit), scope, None)
     }
 
     /// This set, written `spelled`, its point also placing a station drawn beside it (`faces`,
@@ -160,10 +169,10 @@ impl Site {
     }
 
     /// A set whose body is already as a site holds it, its shape read.
-    fn of(lit: SetLit, scope: Scope, depth: usize) -> Site {
+    fn of(lit: SetLit, scope: Scope, within: Option<usize>) -> Site {
         let shape = BodyShape::of(&lit);
         let at = lit.span;
-        Site { lit, scope, depth, shape, written: None, at, call: None }
+        Site { lit, scope, within, in_a_use: false, shape, written: None, at, call: None }
     }
 }
 
@@ -243,6 +252,28 @@ impl SetUse<'_> {
     }
 }
 
+/// A definition a set is made through: a component, a family of sets one, or a relation word.
+#[derive(Clone, Copy, PartialEq)]
+enum Definition {
+    Component(usize),
+    Word(usize),
+}
+
+/// **Where the walk made a set** (#1971): each use of a set expands its body, and a set made in
+/// that by a family's call, or in an instance or a word there, is within the definitions it came
+/// through and those the set used was within.  One of them met again is a definition over itself,
+/// which may have no end, and is counted; definitions each over the next are as many as are
+/// written, and end.
+pub(super) struct Within {
+    /// What the set whose body was being expanded was within.
+    of: Option<usize>,
+    through: Vec<Definition>,
+    /// How many times a definition was met again, this far in.
+    again: usize,
+    /// The call, or the set written out.
+    at: Span,
+}
+
 /// The point a set's use reads the set's body at, for the refusals the uses share
 /// (`Walk::refused`): each says what the use is, as the statement spells it.
 enum Placed<'s> {
@@ -282,8 +313,8 @@ impl Placed<'_> {
 /// A reach read off its set (`Walk::expand_reach`), for the way it is applied: the body measured
 /// from — the set's, or its one bound's surface — and the statement in it holding the number
 /// its surface is at, the bound on the signed distance toward the outside (`None` an equation),
-/// the distance as written and as read, whether the offset grows the set, the scope and depth
-/// the set stands at, how the use reads and the set as written.
+/// the distance as written and as read, whether the offset grows the set, the scope the set
+/// stands in, how the use reads and the set as written.
 struct Reached {
     lit: SetLit,
     i: usize,
@@ -294,7 +325,8 @@ struct Reached {
     through: Vec<Aff>,
     grows: bool,
     closure: Scope,
-    depth: usize,
+    /// See `Site::within`.
+    within: Option<usize>,
     worded: Worded,
     set: String,
 }
@@ -317,6 +349,60 @@ impl SetState<'_> {
 }
 
 impl<'a> Walk<'a> {
+    /// A set's body, applied for its use `u`: what that makes is within what the set is
+    /// (`Within`).  Every use is expanded from the walk's own loop (`expand_set_uses`), so each
+    /// body begins a walk, however long the chain of sets it is in.
+    fn apply_set(&mut self, u: &Use, within: Option<usize>, app: Application, body: Vec<Stmt>,
+                 walks: &[Pass], worded: Worded) {
+        let using = std::mem::replace(&mut self.sets.using, within);
+        self.apply(u, app, body, &BTreeMap::new(), walks, worded, 0);
+        self.sets.using = using;
+    }
+
+    /// Where the set `made` makes is made (`Within`), the component or the words being walked with
+    /// those its use is in: `None` for one in no definition.
+    fn made_within(&mut self, made: &Made) -> Option<usize> {
+        let of = self.sets.using;
+        let number = |c: &Component| self.prog.components.iter().position(|k| std::ptr::eq(k, c));
+        let through: Vec<Definition> = self.instantiating.iter().filter_map(|(c, _)| number(c))
+            .map(Definition::Component)
+            .chain(self.words.applying.iter().map(|(k, _)| Definition::Word(*k))).collect();
+        if through.is_empty() {
+            return of;
+        }
+        let mut around = std::iter::successors(of, |&k| self.sets.within[k].of);
+        let met = around.any(|k| self.sets.within[k].through.iter().any(|d| through.contains(d)));
+        let again = of.map_or(0, |k| self.sets.within[k].again) + usize::from(met);
+        let at = match &made.st.kind {
+            StmtKind::Instance(call) => call.component.span,
+            _ => made.st.span,
+        };
+        self.sets.within.push(Within { of, through, again, at });
+        Some(self.sets.within.len() - 1)
+    }
+
+    /// Whether the set `abs` is within a definition over itself deeper than is read
+    /// (`without_end`).
+    fn ends_nowhere(&mut self, abs: &str) -> bool {
+        let site = &self.sets.made[abs];
+        let (within, at) = (site.within, site.lit.body.first().map_or(site.at, |st| st.span));
+        self.without_end(within, at)
+    }
+
+    /// Whether what is `within` came through one definition more than `MAX_DEPTH` times, each
+    /// within the last: said once, at `at` or at the nearest call around it that is the
+    /// document's.  Nothing it makes is made.
+    fn without_end(&mut self, within: Option<usize>, at: Span) -> bool {
+        let Some(k) = within.filter(|&k| self.sets.within[k].again > MAX_DEPTH) else { return false };
+        let mut around = std::iter::successors(Some(k), |&k| self.sets.within[k].of)
+            .map(|k| self.sets.within[k].at);
+        let at = std::iter::once(at).chain(&mut around).find(|&at| self.prog.owns(at)).unwrap_or(at);
+        self.once(Code::E103, at, format!("nested more than {MAX_DEPTH} deep: this is defined over \
+            itself, and nothing ends it by then"));
+        self.sets.cut = true;
+        true
+    }
+
     /// A set, made where the walk met it (§6.21) — and where its body is an element's, the
     /// element (`lowering`).
     pub(super) fn set_made(
@@ -324,13 +410,14 @@ impl<'a> Walk<'a> {
         abs: String,
         lit: &SetLit,
         scope: &Scope,
-        depth: usize,
         made: Made,
     ) {
         // (what is asked of a face and stated of a point is said of the text, `lying_points`)
         let mut read = lit.clone();
         read.body.retain(|st| lit.lies(st).is_none());
-        let mut site = Site::new(read, scope.clone(), depth);
+        let mut site = Site::new(read, scope.clone());
+        site.within = self.made_within(&made);
+        site.in_a_use = self.sets.applying;
         if let StmtKind::Set(set) = &made.st.kind {
             site.written = Some(set.name.text.clone());
         }
@@ -537,15 +624,14 @@ impl<'a> Walk<'a> {
                 let (st, path, sc) = (&*st, path.as_slice(), &*sc);
                 let errors = self.sets.errors;
                 // a set measured from, or where one ends (#183 F2, F7): a point of its own
-                if let Some(made) = self.measured_sets(st, path, sc, alias) {
+                // — or outside a set no bound of its own turns round (#737)
+                let aside = self.measured_sets(st, path, sc, alias);
+                if let Some(made) = aside.or_else(|| self.complement(st, path, sc, alias)) {
                     any = true;
-                    next.extend(made);
-                    continue;
-                }
-                // outside a set no bound of its own turns round (#737): a point of its own
-                if let Some(made) = self.complement(st, path, sc, alias) {
-                    any = true;
-                    next.extend(made);
+                    match round {
+                        MAX_SETS => self.too_deep(st, path, sc, alias),
+                        _ => next.extend(made),
+                    }
                     continue;
                 }
                 let Some((rel, found)) = self.set_use(st, sc, alias) else {
@@ -555,10 +641,7 @@ impl<'a> Walk<'a> {
                 };
                 any = true;
                 if round == MAX_SETS {
-                    let m = format!("the sets this reads are more than {MAX_SETS} deep, each \
-                                     defined over the next");
-                    self.once(Code::E103, st.span, m);
-                    self.unplaced(rel.form.written().expect("a set's use is written"), sc, alias);
+                    self.too_deep(st, path, sc, alias);
                     continue;
                 }
                 let pair = found.len() == 2
@@ -584,7 +667,9 @@ impl<'a> Walk<'a> {
                 // one set touched at a point: by a plane, the one thing that can be
                 let touch = !pair && su.w.word.text == "tangent" && !su.w.args.is_empty();
                 self.sets.cut = false;
-                if pair {
+                if su.found.iter().any(|(_, abs)| self.ends_nowhere(abs)) {
+                    // said, and nothing of it made
+                } else if pair {
                     self.expand_pair(&su);
                 } else if reaches(su.w) {
                     // a distance from a set, or a side of one grown (F4)
@@ -626,6 +711,17 @@ impl<'a> Walk<'a> {
             .filter(|(abs, rest)| rest.is_empty() && self.sets.probes.contains(abs))
             .map(|(abs, _)| abs).collect();
         self.sets.refused.extend(points);
+    }
+
+    /// The use of a set `st`, met in the last round there is, said at the document's statement.
+    fn too_deep(&mut self, st: &Stmt, path: &[PathStep], sc: &Scope,
+                alias: &BTreeMap<String, String>) {
+        let m = format!("the sets this reads are more than {MAX_SETS} deep, each defined over the \
+                         next");
+        self.once(Code::E103, self.documents_own(st.span, path), m);
+        if let StmtKind::Relation(r) = &st.kind {
+            self.unplaced(r.form.written().expect("a set's use is written"), sc, alias);
+        }
     }
 
     /// A use of a set cut off at a limit, said: the point it puts in the set, where no drawing
@@ -1073,7 +1169,7 @@ impl<'a> Walk<'a> {
                     w.equality();
                 }
             }
-            let made = Site::of(lit, site.scope.clone(), site.depth);
+            let made = Site::of(lit, site.scope.clone(), site.within);
             self.sets.made.insert(key.clone(), made);
             self.names.insert(key.clone());
         }
@@ -1217,7 +1313,7 @@ impl<'a> Walk<'a> {
             self.bind_to_use(&app, &bound, other, u);
             vec![self.inherited_twin(&app, u).into()]
         };
-        self.apply(u, app, body, &BTreeMap::new(), &walks, su.worded.clone(), site.depth);
+        self.apply_set(u, site.within, app, body, &walks, su.worded.clone());
     }
 
     /// Two sets tangent at a point, `S1 tangent(at: m) S2` (§6.21): their tangent spaces at `m`
@@ -1253,7 +1349,7 @@ impl<'a> Walk<'a> {
             let along = |k: u8| charted(local(&bound, at), k, charts[k as usize].clone());
             let walks = [Pass::Made, along(0), along(1)];
             let body = site.lit.body;
-            self.apply(u, app, body, &BTreeMap::new(), &walks, worded.clone(), site.depth);
+            self.apply_set(u, site.within, app, body, &walks, worded.clone());
         }
     }
 
@@ -1301,7 +1397,7 @@ impl<'a> Walk<'a> {
                 made: None,
             }));
         }
-        self.apply(u, app, site.lit.body, &BTreeMap::new(), &walks, worded.clone(), site.depth);
+        self.apply_set(u, site.within, app, site.lit.body, &walks, worded.clone());
         // and the point on the plane
         let mut on = relation(("coincident", at), Infix, vec![point, plane], Vec::new(), u.st.span);
         // (said as the statement it is of, where that lays a curve on a face: #1394)
@@ -1350,7 +1446,8 @@ impl<'a> Walk<'a> {
                     if self.reads_any(&s.lit, &own) {
                         return None;
                     }
-                    let made = Site::new(s.lit.clone(), site.scope.clone(), site.depth);
+                    let mut made = Site::new(s.lit.clone(), site.scope.clone());
+                    made.within = site.within;
                     self.sets.made.insert(key.clone(), made);
                     self.names.insert(key.clone());
                 }
@@ -1363,7 +1460,12 @@ impl<'a> Walk<'a> {
                         return None;
                     }
                     let mut vals = (*site.scope.vals).clone();
-                    self.body(std::slice::from_ref(st), &site.scope, &mut vals, path, site.depth);
+                    if self.without_end(site.within, st.span) {
+                        return None;
+                    }
+                    let using = std::mem::replace(&mut self.sets.using, site.within);
+                    self.body(std::slice::from_ref(st), &site.scope, &mut vals, path, 1);
+                    self.sets.using = using;
                 }
                 self.sets.made.contains_key(&key).then_some(key)
             }
@@ -1581,7 +1683,7 @@ impl<'a> Walk<'a> {
             through,
             grows,
             closure: site.scope.clone(),
-            depth: site.depth,
+            within: site.within,
             worded: Worded { args, ..su.worded.clone() },
             set,
         };
@@ -1620,7 +1722,7 @@ impl<'a> Walk<'a> {
     /// region solid's **probe**, the bound on the set's number carrying it (`OpArg::Bound::grow`).
     fn reach_number(&mut self, su: &SetUse, reached: Reached, distance: bool) {
         use crate::syntax::OpArg;
-        let Reached { mut lit, i, cmp, text, d, through, grows, closure, depth, worded, set } = reached;
+        let Reached { mut lit, i, cmp, text, d, through, grows, closure, within, worded, set } = reached;
         let at = su.u.at;
         // the number moved, or the bound on the number offset
         if !distance && cmp.is_none() {
@@ -1682,14 +1784,14 @@ impl<'a> Walk<'a> {
         let bound = lit.bound.text.clone();
         self.bind_to_use(&app, &bound, su.w.ops[1 - su.set().0].clone(), u);
         let walks = vec![self.inherited_twin(&app, u).into()];
-        self.apply(u, app, lit.body, &BTreeMap::new(), &walks, worded, depth);
+        self.apply_set(u, within, app, lit.body, &walks, worded);
     }
 
     /// A reach from a drawn point: a **foot** on the set, at the body's point, the point at the
     /// distance from it on the side named and square to the set there.
     fn reach_foot(&mut self, su: &SetUse, reached: Reached) {
         use crate::syntax::OpArg;
-        let Reached { mut lit, cmp, d, grows, closure, depth, worded, set, .. } = reached;
+        let Reached { mut lit, cmp, d, grows, closure, within, worded, set, .. } = reached;
         let (u, at) = (&su.u, su.u.at);
         // a foot on the set: refused where it cannot be one — a choice of root, a claim, a body
         // walked for its derivative, or one making geometry only the point on it would place
@@ -1733,7 +1835,7 @@ impl<'a> Walk<'a> {
         // the body at the foot, then it and the distance along two directions there
         let along = |k: u8| charted(local(&bound, at), k, keys::foot_chart(app.prefix(), k));
         let walks = [Pass::Itself, along(0), along(1)];
-        self.apply(u, app, lit.body, &BTreeMap::new(), &walks, worded, depth);
+        self.apply_set(u, within, app, lit.body, &walks, worded);
     }
 
     /// A set as the statement wrote it: its name, or — written in place — its text, on one line.

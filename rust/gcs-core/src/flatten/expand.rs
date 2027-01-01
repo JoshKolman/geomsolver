@@ -32,6 +32,20 @@ impl<'a> Walk<'a> {
         d.membership.join(&p.plane, crate::syntax::Source::Instance);
     }
 
+    /// Where a limit met at `at`, under the statements `path`, is said: there where that is the
+    /// document's text, and at the document's own statement it was met under where it is a
+    /// module's (#1971).
+    pub(super) fn documents_own(&self, at: Span, path: &[PathStep]) -> Span {
+        if self.prog.owns(at) {
+            return at;
+        }
+        let own = |step: &PathStep| {
+            let (PathStep::Instance(id) | PathStep::Copy { block: id, .. }) = *step;
+            self.prog.stmt(id).map(|st| st.span).filter(|&at| self.prog.owns(at))
+        };
+        path.iter().rev().find_map(own).unwrap_or(at)
+    }
+
     /// Walk one body, in source order.
     pub(super) fn body(
         &mut self,
@@ -43,7 +57,8 @@ impl<'a> Walk<'a> {
     ) {
         if depth > MAX_DEPTH {
             if let Some(st) = body.first() {
-                self.once(Code::E103, st.span, format!("nested more than {MAX_DEPTH} deep"));
+                let at = self.documents_own(st.span, path);
+                self.once(Code::E103, at, format!("nested more than {MAX_DEPTH} deep"));
                 self.sets.cut = true;
             }
             return;
@@ -240,7 +255,7 @@ impl<'a> Walk<'a> {
                 StmtKind::Set(set) => {
                     let abs = format!("{prefix}{}", set.name.text);
                     self.names.insert(abs.clone());
-                    self.set_made(abs, &set.lit, scope, depth, Made { st, path, outer: scope });
+                    self.set_made(abs, &set.lit, scope, Made { st, path, outer: scope });
                 }
                 // a set of faces: nothing drawn, made once its solid's faces are named (#993)
                 StmtKind::Faces(set) => {
@@ -1320,6 +1335,7 @@ impl<'a> Walk<'a> {
             info.path = instance_path.clone();
         }
         self.bodies.insert(sc.owner.clone(), sc.clone());
+        self.instantiating.push((comp, given));
         // an instance of a family of sets is the set, its formals bound (§6.21) —
         // and what its body makes without reading its point is the instance's,
         // made once here (F3)
@@ -1344,12 +1360,11 @@ impl<'a> Walk<'a> {
                 }
                 let (own, lit) = super::sets::instance_part(lit);
                 let made = Made { st, path, outer: scope };
-                self.set_made(name, &lit, &sc, depth + 1, made);
+                self.set_made(name, &lit, &sc, made);
                 own
             }
             None => Vec::new(),
         };
-        self.instantiating.push((comp, given));
         // a point formal drawn in a plane and left out is the instance's own point there, made
         // by the call (§5 [0.95]) — in its formal's plane, whatever plane the instance is in
         let owned = self.owned_points(comp, inst, st, vals);

@@ -1511,9 +1511,13 @@ struct SetState<'a> {
     /// What a set refused leaves unmade: each solid swept over it, and what a family's call given
     /// what its body does not take would have made of its own (`Walk::miscalled`).
     unmade: BTreeSet<String>,
-    /// Whether the walk has stopped at `MAX_DEPTH` since this was cleared: what the use being
-    /// applied makes is cut short.
+    /// Whether the walk has stopped at a limit since this was cleared: what the use being applied
+    /// makes is cut short.
     cut: bool,
+    /// Where each set made in a definition was (`sets::Within`), and that of the set whose body is
+    /// being expanded.
+    within: Vec<sets::Within>,
+    using: Option<usize>,
     /// The points no drawing places whose uses of sets were cut off at a limit, and the solids read
     /// at them (`Walk::unplaced`).
     unplaced: BTreeSet<String>,
@@ -1905,6 +1909,8 @@ impl<'a> Walk<'a> {
                 swept: BTreeMap::new(), unmade: BTreeSet::new(),
                 judged: false,
                 cut: false,
+                within: Vec::new(),
+                using: None,
                 unplaced: BTreeSet::new(),
                 of_solids: BTreeSet::new(),
                 made_of: BTreeSet::new(),
