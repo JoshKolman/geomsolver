@@ -999,10 +999,18 @@ off makes one block of a chain the diagnosis reads a link at a time
 are each put on the other, a statement of where one is put outranks one of which way it is turned
 (`a_part_is_put_on_what_its_mate_puts_it_on_and_that_one_stands`); a thing put on two that cannot
 both stand stands itself, and they come to it
-(`parts_mated_in_a_tree_start_alike_from_the_one_that_stands`). *Not settled*: a ring of parts each
-put on the next by its place says of none that it stands, and is solved together, so where it starts
-follows the order of its statements still; and parts mated through a station the drawing places (a
-point `raised` from one of them) keep their seeds. **A frame said to run one way alone is carried
+(`parts_mated_in_a_tree_start_alike_from_the_one_that_stands`). **A ring of parts each put on
+the next by its place, and none of them held, says of none that it stands** (`views::rings`): it is
+solved together, so where it starts follows the order of its statements still, and it is warned of
+(W126, `views::unheld`), once a ring, its parts named in order of their names and the first of them
+the place it is said at, neither being told by where a statement is written
+(`parts_mated_round_a_ring_with_none_held_are_said_once_whatever_the_order`), in each instance that
+makes one and where the document holds it
+(`a_ring_of_mates_is_said_of_each_instance_and_where_the_document_holds_it`). It is read off the
+statements with nothing solved: a part fixed, said of something held, or tied to one that is, and a
+part tied to a point in space the drawing places, make it no ring
+(`mates_that_say_which_part_stands_are_no_ring`). *Not settled*: parts mated through a station the
+drawing places (a point `raised` from one of them) keep their seeds. **A frame said to run one way alone is carried
 round whole** by the least turn that does it (`views::carry`), and about that way to where another
 of its axes is said to run, its axes placed only together: one left at its seed could stand
 balanced against the one that had turned onto it

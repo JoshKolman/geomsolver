@@ -1359,6 +1359,106 @@ fn parts_mated_in_a_tree_start_alike_from_the_one_that_stands() {
     }
 }
 
+/// What `e` warns of a ring of mates with none held: the words, and the source each is said at.
+fn rings_said(e: &Elaborated, src: &str) -> Vec<(String, String)> {
+    e.diags.iter().filter(|d| d.code == Code::W126)
+        .map(|d| (d.message.clone(), src[d.span.lo as usize..d.span.hi as usize].to_string()))
+        .collect()
+}
+
+/// `a` put on `b` by its place.
+fn put_on(a: &str, b: &str) -> String {
+    format!("{a}.std.origin coincident {b}.std.origin\n")
+}
+
+/// What is said of rings in each of `parts` parts so mated, in some forty orders.
+fn rings_in_orders(parts: usize, mates: &str) -> Vec<(String, Vec<(String, String)>)> {
+    let mates: Vec<&str> = mates.split_inclusive('\n').collect();
+    let all = mated_in_orders(parts, &mates);
+    let some: Vec<String> = all.iter().step_by(all.len().div_ceil(40) | 1).cloned().collect();
+    gcs_core::par::map(&some, |src| {
+        let e = build(src);
+        assert!(e.ok(), "{:?}\n{src}", e.diags);
+        (src.clone(), rings_said(&e, src))
+    })
+}
+
+#[test]
+fn parts_mated_round_a_ring_with_none_held_are_said_once_whatever_the_order() {
+    // (#1937) each put on the next by its place, none says it stands still: a warning, and solved
+    // all the same.  A part seated on one of them is none of the ring
+    let ring = [put_on("p", "q"), put_on("q", "r"), put_on("r", "p")];
+    let tail = put_on("s", "p");
+    let words = "`p`, `q` and `r` are held only by one another, so nothing says which of them \
+                 stands still: hold one of them, as by seating it on `std.origin`";
+    for (parts, mates) in [(3, ring.concat()), (4, ring.concat() + &tail)] {
+        for (src, said) in rings_in_orders(parts, &mates) {
+            assert_eq!(said, [(words.to_string(), "p := Part()".to_string())], "{src}");
+        }
+    }
+    // and a pair, each put on the other by its place
+    for (src, said) in rings_in_orders(2, &(put_on("p", "q") + &put_on("q", "p"))) {
+        assert!(said.len() == 1 && said[0].0.starts_with("`p` and `q` are held only"), "{said:?}\n{src}");
+        assert_eq!(said[0].1, "p := Part()", "{src}");
+    }
+}
+
+#[test]
+fn a_ring_of_mates_is_said_of_each_instance_and_where_the_document_holds_it() {
+    let ring = [put_on("p", "q"), put_on("q", "r"), put_on("r", "p")].concat();
+    let sub = format!("component Sub() {{\np := Part()\nq := Part()\nr := Part()\n{ring}}}\n");
+    let head = body(&[0, 1, 2, 3, 4], false);
+    // two instances, two rings
+    let src = format!("{head}{sub}s := Sub()\nt := Sub()\n");
+    let said = rings_said(&build(&src), &src);
+    assert_eq!(said.len(), 2, "{said:?}");
+    for ((words, at), of) in said.iter().zip(["s", "t"]) {
+        assert!(words.starts_with(&format!("`{of}.p`, `{of}.q` and `{of}.r` are held only")), "{words}");
+        assert_eq!(at, "p := Part()");
+    }
+    // and one a module's component makes, at the document's own statement
+    let src = "use std\nuse inner\nw := inner.Sub()\n";
+    let inner = format!("{head}{sub}");
+    let (prog, missing) =
+        crate::common::linked::linked_with(src, &|m| (m == "inner").then(|| inner.clone()));
+    assert!(missing.is_empty(), "{missing:?}");
+    let said = rings_said(&elaborate(&prog), src);
+    assert!(said.len() == 1 && said[0].0.starts_with("inner:")
+            && said[0].0.contains("`w.p`, `w.q` and `w.r` are held only"), "{said:?}");
+    assert_eq!(said[0].1, "w := inner.Sub()");
+}
+
+#[test]
+fn mates_that_say_which_part_stands_are_no_ring() {
+    let ring = [put_on("p", "q"), put_on("q", "r"), put_on("r", "p")].concat();
+    let pair = [put_on("p", "q"), put_on("q", "p")].concat();
+    for (parts, mates) in [(3, &ring), (2, &pair)] {
+        assert!(rings_in_orders(parts, mates).iter().all(|(_, said)| said.len() == 1), "{mates}");
+    }
+    for (parts, mates) in [
+        // one of the ring held: whole, by which way it runs, or through a part seated on it
+        (3, format!("{ring}p seats(turn: 0deg, up: std.z, east: std.x) std.origin\n")),
+        (3, format!("{ring}q.std.z parallel(sense: same) std.x\n")),
+        (3, format!("{ring}q.std.origin coincident std.origin\n")),
+        (4, format!("{ring}{}s seats(turn: 0deg, up: std.z, east: std.x) std.origin\n",
+                    put_on("s", "p"))),
+        // put on a part that is put on nothing
+        (4, format!("{ring}{}", put_on("p", "s"))),
+        (3, format!("{pair}{}", put_on("p", "r"))),
+        // a pair, a chain, a star, a part on two, and two each put on the other once by its place
+        (2, put_on("q", "p")),
+        (3, [put_on("q", "p"), put_on("r", "q")].concat()),
+        (3, [put_on("q", "p"), put_on("r", "p")].concat()),
+        (3, [put_on("r", "p"), put_on("r", "q")].concat()),
+        (2, "q.std.origin coincident p.q\np.std.x parallel(sense: same) q.std.z\n\
+             q.std.x parallel(sense: same) p.std.z\n".into()),
+    ] {
+        for (src, said) in rings_in_orders(parts, &mates) {
+            assert_eq!(said, [], "{src}");
+        }
+    }
+}
+
 #[test]
 fn a_part_said_to_run_one_way_alone_is_turned_the_least_it_takes() {
     // (#1937) a normal or an axis placed before the rest of its frame had them put back where they

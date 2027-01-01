@@ -2288,6 +2288,8 @@ n coincident b.origin                // DOF 0
 
 Stacked parts are drawn so. Two planes lying on one another are warned
 (W113) where a relation reads points drawn in each; a mate on a part's `std` is not one.
+Parts mated round a ring (`a` on `b`, `b` on `c`, `c` on `a`) with none of them held are warned
+(W126): nothing says which stands still, so seat one on `std.origin`.
 `solventc --where P` lists `P.x`, `P.y`, `P.z` (where it stands) and `P.u`, `P.v`, `P.n`
 (and `P.normal`, where the document reads it).
 
