@@ -172,6 +172,21 @@ sheet itself is: an offset by more than its sheet's radius folds over itself, an
 a point of it is another layer's. Read from that, a hull's two inner sides' offsets met in a trace that
 began 0.25 off its own first point.
 
+**A trace whose end was carried off its branch is eased onto it** (#1972, `ssi::Eased`, gate
+`grown_over_an_edge::a_boss_whose_meeting_ends_off_its_branch_is_grown_as_fast_as_its_neighbours`).
+Beside a touch a branch's end is carried to the vertex the two surfaces cannot tell it from
+(`Known::end`), some `D` along them, a thousand tolerances and more, and every point read between is
+pulled back onto the branch: the curve turns a corner at the vertex, and no cubic follows it. A point
+`s` from the touch and `d` off the branch stands off the surfaces by about `s d` times how fast they
+part, so the curve need not turn there: it comes to the vertex off the branch by `D (1 - w)⁴`, `w` the
+part run of the longest stretch whose points keep within a fit's reach. Only where the trace as it
+stands has no fit, and only at an end where the surfaces stand under `SHALLOW`. **However short, that
+stretch crosses from one branch to the other over the rise between them**, up to the tolerance itself
+(`boolean`'s `leaves`); where that is more than a fit's reach the fit is held there to the rise, and
+never past `Tol::both`, past which no end is carried. Given as itself, the trace was right and slow:
+each crossing with it is isolated by distances from both its surfaces, a swept wall's sought each time,
+and a body took 24 million of them where its neighbours take 80 thousand.
+
 **Where its surfaces all but touch a trace is carried onto both along the normal they share**
 (`Traced::projected`): under a sine of 1e-4 the two ways onto them are one to rounding and the least
 move has no two to solve for, so the point was left where it was guessed, 2e-7 off both. Only where

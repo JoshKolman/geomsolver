@@ -11,6 +11,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A touch of two surfaces a hair past the edge one of them ends at is read over the one whose edge it is. A
   body with a boss leaning 1.9e-4 off square to the edge it crosses was refused when grown, "two of its
   cells joined round an edge" (#1972).
+- A meeting whose end is carried to a vertex beside a touch is fitted by a cubic eased onto that vertex. It
+  was kept as its trace, and a body it bounds took a minute to build, its neighbours a second (#1972).
 - `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
   names, for a tool closed by what no node has an end for: a prism between two half-spaces.
   **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).

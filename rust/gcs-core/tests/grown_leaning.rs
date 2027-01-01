@@ -345,11 +345,12 @@ fn a_block_with_a_boss_leaning_nearly_square_across_its_edge_is_grown() {
     }
 }
 
-/// A lean whose touch with the wall the foot sweeps stands a hair past that wall's own edge (#1972):
-/// of the faces any lean beside it has, every one named as the body's.
+/// The two leans #1972 is of, each of the faces any lean beside it has, every one named as the
+/// body's: one whose touch with the wall its foot sweeps stands a hair past that wall's own edge, and
+/// one whose meeting with the wall ends at the corner, off its own branch.
 #[test]
 fn a_block_with_a_boss_leaning_square_to_within_a_hair_is_grown() {
-    for x in [20.000187] {
+    for x in [20.000187, 20.035] {
         let c = Leaning::boss([20.0, 0.8, 10.0], [x, -1.26, 30.0]);
         held(&c, "union", 2.0, 400, &|q| block(q).min(c.distance(q)));
         let e = c.grown("union", 2.0);
