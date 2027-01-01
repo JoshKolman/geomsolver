@@ -666,6 +666,8 @@ fn memberships(
         terms: expansion.probes.iter().filter_map(|key| cx.res.of.get(key))
             .map(|p| (p.i(), Vec::new()))
             .collect(),
+        refused: expansion.refused.iter().filter_map(|key| Some(cx.res.of.get(key)?.i()))
+            .collect(),
         ..Default::default()
     };
     cx.ranging = super::ranging::bound(&cx.res, &expansion.ranging);
@@ -1026,12 +1028,19 @@ fn state(
     cx: &mut Elab<'_>, r: &crate::ir::Relation, st: &Statement,
     arrays: &mut BTreeSet<(crate::syntax::StmtId, Vec<crate::ir::PathStep>, String)>,
 ) {
+    let said = cx.diags.len();
     if let Some(id) = constrain(cx, r, st) {
         cx.map.record(st, Made::Con(id));
         if let Some(place) = r.place {
             cx.sk.placements.insert(id, place);
         }
         repeated(&mut cx.sk, id, st, arrays);
+    } else if cx.diags[said..].iter().any(|d| d.severity() == super::Severity::Error) {
+        // the set it was asked of is refused with it, said once
+        let points: Vec<usize> = r.form.written().into_iter().flat_map(|w| &w.ops)
+            .filter_map(|o| cx.res.entity(&cx.sk, o)).filter(|e| e.kind == EntKind::Point)
+            .map(|e| e.i()).collect();
+        cx.probes.refused.extend(points);
     }
 }
 

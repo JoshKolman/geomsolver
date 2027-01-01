@@ -376,6 +376,7 @@ mod seeds;
 mod seen_from_blocks;
 mod set_picks;
 mod set_regions;
+mod set_mistakes;
 mod set_rings;
 mod set_sheets;
 mod set_traces;

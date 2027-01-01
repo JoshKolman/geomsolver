@@ -602,6 +602,11 @@ fn measured(text: &str, c: &Cond, env: &Vals, scope: &Scope)
     Ok(numbers)
 }
 
+/// Why a number is given no limits where a use states it (`Walk::own_number`).
+pub(super) const NO_LIMITS: &str = "a number is given its limits in a drawing or a component, and \
+    not in what a relation word, a set or a traced body states: take it as a number, `word(w)`, \
+    and give it its limits where that is used";
+
 /// A number worked out while elaborating.
 ///
 /// The language's angle is the degree — `sin(90)` is 1, and every dimension a person reads is in
@@ -1356,9 +1361,7 @@ impl<'a> Walk<'a> {
     /// each of its uses, which nothing here tells apart.
     pub(super) fn own_number(&self, span: Span, scope: &Scope) -> Result<String, String> {
         if self.sym.is_some() || !self.words.applying.is_empty() || self.sets.applying {
-            return Err("a number is given its limits in a drawing or a component, and not in what \
-                        a relation word, a set or a traced body states: take it as a number, \
-                        `word(w)`, and give it its limits where that is used".to_string());
+            return Err(NO_LIMITS.to_string());
         }
         Ok(expr::Limits::unnamed(scope.prefix(), span.lo))
     }

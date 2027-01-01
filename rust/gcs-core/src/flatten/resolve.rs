@@ -943,6 +943,17 @@ fn rewrite(
         });
         read.map(Seg::Member)
     };
+    // what stands for a direction, `along: pts`: a set there is none, which the elaborator says,
+    // and that alone (#1952)
+    let directions: BTreeSet<Span> = match &*k {
+        StmtKind::Relation(rel) => rel.form.written().into_iter().flat_map(|w| &w.args)
+            .filter_map(|a| match a {
+                crate::syntax::OpArg::Named(n, crate::syntax::Arg::Ref(r))
+                    if n.text == "along" => Some(r.span),
+                _ => None,
+            }).collect(),
+        _ => BTreeSet::new(),
+    };
     let read = |r: &mut Ref, found: Option<(String, Vec<String>)>,
                 bad: &mut Vec<(Code, Span, String)>| match found
     {
@@ -958,6 +969,8 @@ fn rewrite(
             unresolved.set(true);
             quiet.borrow_mut().insert(r.span);
         }
+        Some((abs, rest)) if rest.is_empty() && sets.contains(&abs)
+            && directions.contains(&r.span) => {}
         // a set is no entity: what it means is said where it is used (§6.21)
         Some((abs, rest)) if rest.is_empty() && sets.contains(&abs) => bad.push((
             Code::E040,
@@ -2440,6 +2453,7 @@ impl<'a> Walk<'a> {
         let mut unmade = self.standard.given.refused_paths();
         // and what a call not made would have made is not there to read either (#317)
         unmade.extend(self.void_instances());
+        unmade.extend(self.sets.unmade.iter().cloned());
         // nor is a set of faces not made, its solid's faces not named (#993)
         let faces = super::queries::Read::of(&self.faces);
         unmade.extend(faces.unmade());

@@ -77,6 +77,30 @@ say.  Each set is read once, in the document's own resolve: the standard datums 
 with none of what it declares.  Gate: `names::what_a_set_is_given_of_the_wrong_kind_is_said_used_or_not`,
 `names::a_set_given_what_it_asks_for_says_nothing`.
 
+**A family's call is held to what its body asks** (#1952, `Says::called`, `Says::asked`): a call
+making a set of the document's gives each formal that takes what is drawn something drawn, and
+where the family is the **library's** — whose body is read for no author (`Walk::written_set`) —
+each statement of that body is settled with the formal standing for what it was given: where one
+relates nothing of that kind it is E040 at the argument, in the formal's words, "`ring` is a
+circle, and `center` of `std.sets.Ball` is a point", and the set is broken.  A kind the body takes
+as well is taken, whatever the formal is declared: an axis for a `Cylinder`'s line, a `Ball` about
+a line.  So it is of a call in a set's body.  Nothing of such a call's own is made
+(`Walk::miscalled`), nor a solid swept over the set (`SetState::swept`), and a call given a
+**number** refused at its argument is a set as broken: what the body makes of it says no
+more.  Gate: `set_mistakes::a_family_is_given_what_its_body_asks_for`.
+
+**A set's own number is given no limits** (#1898, #1952): each use of the set would state it anew
+(`values::NO_LIMITS`), so `{ q | q distance(3mm +/- 0.1mm) o }` is E103 at the number, used or not.
+One drawn as a circle states it once, as a dimension does, and may (`Says::drawn`).
+
+**A set refused is refused once** (#1952).  What refuses a statement at a set's point says why where
+it is written, and the point is noted (`Expansion::refused`, `Probes::refused`, whoever refused it:
+the expansion of a use, a relation settled, a bound on measurements): a region solid of it, or a
+distance from it, which has then nothing to read, adds nothing.  A family that calls itself without
+end is its E103 alone, and not besides a set with no surface to measure from.  Of `p in x`, `p` a
+point, what is wrong is `x`, and it is named.  A set given for a direction, `along: pts`, is no
+direction, and that is all that is said of it.  Gate: `set_mistakes`.
+
 **The notation of sets** (#783, [0.205]): the parser lowers it, token by token, to the forms the
 rest of this file reads (`syntax/notation.rs`, run on every text `parse_at` reads, a module's
 included): `p in S` as `p inside S`, `p not in S` as `p outside S`, `p in a.side` as `p inside a`

@@ -43,7 +43,7 @@ impl<'a> Walk<'a> {
     ) {
         if depth > MAX_DEPTH {
             if let Some(st) = body.first() {
-                self.err(Code::E103, st.span, format!("nested more than {MAX_DEPTH} deep"));
+                self.once(Code::E103, st.span, format!("nested more than {MAX_DEPTH} deep"));
             }
             return;
         }
@@ -646,6 +646,7 @@ impl<'a> Walk<'a> {
             self.sets.made_with(set, &abs);
         }
         if let Some((_, said_abs, _)) = &set {
+            let of_set = said_abs.clone();
             let gathered = self.said_where_made(said_abs, 0);
             let mut about = None;
             let mut said = gathered.and_then(|(mut g, at)| {
@@ -679,6 +680,7 @@ impl<'a> Walk<'a> {
                 d2.sweep = Some(sweep);
                 d2.children = vec![vec![Kid::Ref(of)]];
                 d2.seen_from = seen_from;
+                self.sets.swept.insert(abs.clone(), of_set);
                 set = None;
             }
         }

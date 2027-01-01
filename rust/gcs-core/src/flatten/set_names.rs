@@ -104,7 +104,7 @@ impl Walk<'_> {
         let read = self.standard.read.borrow().clone();
         let none = BTreeSet::new();
         let mut found: Vec<(Span, Code, String)> = Vec::new();
-        let mut broken = Vec::new();
+        let (mut broken, mut miscalled) = (Vec::new(), BTreeSet::new());
         let kinds = OnceCell::new();
         for (abs, site) in &self.sets.made {
             if let Some((at, why)) = self.of_a_group(site, alias) {
@@ -112,10 +112,28 @@ impl Walk<'_> {
                 broken.push(abs.clone());
                 continue;
             }
+            // given what is no number of its formal's, said at the argument: what the body makes of
+            // that is no more to be said (#1952)
+            if site.call().is_some() && self.numbers_refused(&format!("{abs}.")) {
+                broken.push(abs.clone());
+            }
+            // (a family of sets is called like any component, what it is given held to what its
+            // body asks of it, #1952: an author's own says so where it asks)
+            if let Some((call, sc)) = site.call().filter(|(c, _)| !self.of_library(c.span)) {
+                self.says_in(site.lit(), sc, BTreeSet::new(), alias, &none, &kinds, |says| {
+                    says.called(call);
+                    if !says.found.borrow().is_empty() {
+                        broken.push(abs.clone());
+                        miscalled.insert(format!("{abs}."));
+                    }
+                    found.extend(says.found.take());
+                });
+            }
             if !self.written_set(site) {
                 continue;
             }
             self.says(site, alias, &none, &kinds, |says| {
+                says.drawn.set(self.sets.lowered.contains_key(abs));
                 says.reads(&site.lit().body);
                 if says.quiet.get() || !says.found.borrow().is_empty() {
                     broken.push(abs.clone());
@@ -125,10 +143,40 @@ impl Walk<'_> {
         }
         *self.standard.read.borrow_mut() = read;
         self.sets.broken.extend(broken);
+        let swept = self.sets.swept.iter().filter(|(_, set)| self.sets.broken.contains(*set));
+        let unmade: Vec<String> = swept.map(|(solid, _)| solid.clone()).collect();
+        self.sets.unmade.extend(unmade);
+        self.miscalled(&miscalled);
         found.sort_by_key(|(span, ..)| (span.lo, span.hi));
         for (span, code, why) in found {
             self.once(code, span, why);
         }
+    }
+
+    /// Whether a number given under `key` was refused (`Checks::refused_numbers`).
+    fn numbers_refused(&self, key: &str) -> bool {
+        self.checks.refused_numbers.range::<str, _>((std::ops::Bound::Included(key),
+                                                     std::ops::Bound::Unbounded))
+            .next().is_some_and(|n| n.starts_with(key))
+    }
+
+    /// **What a call given what its body does not take makes none of** (#1952), `of` each such
+    /// instance by what its names start with: the library's own statements made once for it
+    /// (`sets::instance_part`) would say the same in the library's text.
+    fn miscalled(&mut self, of: &BTreeSet<String>) {
+        if of.is_empty() {
+            return;
+        }
+        let mut kept = super::emitted::Emitted::default();
+        for one in std::mem::take(&mut self.out).into_held() {
+            if !of.iter().any(|i| one.2.prefix().starts_with(i.as_str()))
+                || !self.of_library(one.0.span) {
+                kept.push_held(one);
+            } else if let StmtKind::Decl(d) = &one.0.kind {
+                self.sets.unmade.insert(d.name.key().text.clone());
+            }
+        }
+        self.out = kept;
     }
 
     /// Why the set at `site`, whosever it is, can hold no point: its body relates one to a list or
@@ -169,22 +217,36 @@ impl Walk<'_> {
     /// `f` told the reading of the set at `site`.
     fn says(&self, site: &Site, alias: &BTreeMap<String, String>, failed: &BTreeSet<String>,
             kinds: &OnceCell<BTreeMap<String, EntKind>>, f: impl FnOnce(&Says)) {
-        let sc = Scope { access: self.private_names.clone(),
-                         typed: std::rc::Rc::new(self.typed.clone()), ..site.scope().clone() };
         let mut names = BTreeSet::from([site.lit().bound.text.clone()]);
         own(&site.lit().body, &mut names);
+        self.says_in(site.lit(), site.scope(), names, alias, failed, kinds, f);
+    }
+
+    /// `f` told the reading in `sc` of what the set `lit` or the call making it says, `names` its
+    /// own.
+    #[allow(clippy::too_many_arguments)]
+    fn says_in(&self, lit: &SetLit, sc: &Scope, names: BTreeSet<String>,
+               alias: &BTreeMap<String, String>, failed: &BTreeSet<String>,
+               kinds: &OnceCell<BTreeMap<String, EntKind>>, f: impl FnOnce(&Says)) {
+        let sc = Scope { access: self.private_names.clone(),
+                         typed: std::rc::Rc::new(self.typed.clone()), ..sc.clone() };
         let vals = Vals::over(sc.vals.clone());
-        f(&Says { walk: self, sc: &sc, own: &names, vals: &vals, lit: site.lit(), alias, kinds, failed,
-                  rows: RefCell::default(), found: RefCell::default(), quiet: Cell::default() });
+        f(&Says { walk: self, sc: &sc, own: &names, vals: &vals, lit, alias, kinds, failed,
+                  rows: RefCell::default(), found: RefCell::default(), quiet: Cell::default(),
+                  drawn: Cell::default() });
     }
 
     /// Whether the set at `site` is one an author wrote: not a face's of a solid (`faces`), nor the
     /// library's.
     fn written_set(&self, site: &Site) -> bool {
         let span = site.lit().span;
-        let library = self.prog.source_at(span.lo as usize).0
-            .is_some_and(|k| crate::modules::is_std(&self.prog.modules[k].name));
-        !site.scope().edges() && span.lo < span.hi && !library
+        !site.scope().edges() && span.lo < span.hi && !self.of_library(span)
+    }
+
+    /// Whether the text at `span` is the library's.
+    fn of_library(&self, span: Span) -> bool {
+        self.prog.source_at(span.lo as usize).0
+            .is_some_and(|k| crate::modules::is_std(&self.prog.modules[k].name))
     }
 }
 
@@ -212,6 +274,9 @@ pub(super) struct Says<'s, 'w, 'a> {
     found: RefCell<Vec<(Span, Code, String)>>,
     /// Whether it reads what was said to be nothing where it is defined.
     quiet: Cell<bool>,
+    /// Whether the set is drawn, as a circle is (`Walk::lower_circle`): its number is stated once,
+    /// and may be given its limits there as any dimension's may.
+    drawn: Cell<bool>,
 }
 
 /// What a number's text reads that is no number (`Says::unread`).
@@ -400,6 +465,31 @@ impl Says<'_, '_, '_> {
         }
     }
 
+    /// What a call that makes a set gives for what is drawn (its numbers are said as any call's).
+    fn called(&self, inst: &crate::syntax::Instance) {
+        let prog = self.walk.prog;
+        let Ok(k) = prog.resolve_component(&inst.component.text, self.sc.module) else { return };
+        let comp = &prog.components[k];
+        for (formal, a) in super::bindings::formals_of(comp, inst) {
+            if let (Some(f), InstVal::Ref(r)) = (formal, &a.value) {
+                self.actual(inst, comp, f, r);
+            }
+        }
+    }
+
+    /// `r`, given by the call `inst` of `comp` for its formal `f`, which takes what is drawn: held
+    /// to being drawn, and, of the library's sets, to what the body asks of it, which is no text
+    /// of the author's to be told at (#1952).
+    fn actual(&self, inst: &crate::syntax::Instance, comp: &crate::syntax::Component,
+              f: &crate::syntax::Formal, r: &Ref) {
+        if !matches!(f.ty, Ty::Ent(_) | Ty::Set | Ty::Path) || self.drawn_thing(r) {
+            return;
+        }
+        if let (Ty::Ent(wants), true) = (&f.ty, self.walk.of_library(comp.span)) {
+            self.asked(inst, comp, (&f.name.text, *wants), r);
+        }
+    }
+
     /// A call's numbers, and each argument that is for no formal of it.
     fn given(&self, inst: &crate::syntax::Instance) {
         let prog = self.walk.prog;
@@ -416,9 +506,7 @@ impl Says<'_, '_, '_> {
             let text = match &a.value {
                 InstVal::Expr(t) => t.clone(),
                 InstVal::Ref(r) => {
-                    if matches!(f.ty, Ty::Ent(_) | Ty::Set | Ty::Path) {
-                        self.drawn_thing(r);
-                    }
+                    self.actual(inst, comp, f, r);
                     crate::syntax::ref_text(r)
                 }
                 _ => continue,
@@ -559,6 +647,10 @@ impl Says<'_, '_, '_> {
 
     /// A dimension's text, written at `at`.
     fn number(&self, text: &str, at: Span) {
+        // (each use of the set would state it anew, `Walk::own_number`)
+        if !self.drawn.get() && crate::expr::limits::written(text, self.walk.units) {
+            return self.say(at, Code::E103, super::values::NO_LIMITS.to_string());
+        }
         let Ok(p) = crate::expr::parse_in(text, self.walk.units) else { return };
         match self.unread(p.body.deps(), true) {
             Some(Unread::Nothing(_, (Code::E101, why))) => {
