@@ -1042,7 +1042,7 @@ built-in, measure or element word) standing whole as the argument, read by the k
 holding the call has its `next_id` (`in_place_args`: a definition, a bare call, or a call itself
 written in place, so one inside another's nests), held in its text (`Chained::InPlace`)
 (`applied::a_set_formal_takes_a_set_written_in_place`), and as an operand of a word a file
-defines ([0.409], `P::operand_in_place`, [solids.md](solids.md)) — and a `group` formal no named set; each refusal is E103 at the argument
+defines ([0.410], `P::operand_in_place`, [solids.md](solids.md)) — and a `group` formal no named set; each refusal is E103 at the argument
 (`Checks::groups`, checked in `resolve` against `sets` / `group_names`). **A group is a value**
 (#594, [0.184]): `small := sizes`, a definition whose text names a group (`Walk::group_named`:
 the body's, a group formal, one under the scope's prefixes, a bare import, or the file's), is

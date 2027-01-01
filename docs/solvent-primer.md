@@ -2581,7 +2581,7 @@ k := trace(Par(o).p over u in (-2mm, 2mm))
 its brackets — a set literal, `solid({ p | p in ball; … })`, on one line or several, or a call of a family,
 `solid(std.solids.Prism(sec, from: -30mm, to: 0mm))`. A `face(…)` may stand in place as such a
 call's argument (`std.solids.Through(face(hole))`), and a closed curve, a circle say, is the face it
-bounds there (0.409): `std.solids.Through(hole)`. `solid()` is the empty body (Bodies, below). The
+bounds there (0.410): `std.solids.Through(hole)`. `solid()` is the empty body (Bodies, below). The
 words of `std.solids` (`rust/lib/std/solids.sv`) are sets written in the language's own words:
 
 | written | the points |
@@ -2947,7 +2947,7 @@ body: `solid({ p | p in stock; p not in bore })` is `body` above to the byte, an
 solid in such a set is named whole (`p in stock`), and the faces are named through them as a
 body's are (`body.bore.hole`).
 
-**What a word cuts, joins or keeps is any set** (0.409), so a set used for nothing else needs no
+**What a word cuts, joins or keeps is any set** (0.410), so a set used for nothing else needs no
 `solid(…)` round it:
 
 ```sv

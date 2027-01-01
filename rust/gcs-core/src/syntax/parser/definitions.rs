@@ -135,7 +135,7 @@ impl<'a> P<'a> {
     /// round(r: 3mm) b0.far`, or the prefix form `rim := round(r: 1mm) dish.pocket` — an operand,
     /// a word that is neither an operator of the language nor one its grammar keeps, its
     /// parentheses, and an operand that ends the statement, either of them a set written in place
-    /// ([0.409]).  Asked after the definitions that
+    /// ([0.410]).  Asked after the definitions that
     /// read a word past a reference (`at`, `in`, `mapped`), ahead of the instance it would
     /// otherwise be read as.
     pub(super) fn named_relation_ahead(&self) -> bool {

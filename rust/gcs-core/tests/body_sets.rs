@@ -1,4 +1,4 @@
-//! **A body word takes a set** (#1923, [0.409]): `x` of `x cut B`, `x union B` and `x common B` is
+//! **A body word takes a set** (#1923, [0.410]): `x` of `x cut B`, `x union B` and `x common B` is
 //! any set of points, as `std.solids` defines them — a solid, a set the document names, one
 //! written in place.  A set with no end cuts a body or is kept in common with it, ended by the
 //! body, and is refused in union with one by name.  A face it makes is called by the set.

@@ -2044,7 +2044,7 @@ impl<'a> Walk<'a> {
         self.settle_readings();
         // a set's uses, once every set is known (§6.21) — a solid's faces among them — and a use
         // may hold a block over a chain
-        // (a set a body is made with is a solid first, [0.409])
+        // (a set a body is made with is a solid first, [0.410])
         self.tools();
         self.bounded_faces();
         self.face_sets();

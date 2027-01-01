@@ -1,4 +1,4 @@
-//! **A set a body is cut by, joined to or kept in common with** ([0.409]): the term a body word
+//! **A set a body is cut by, joined to or kept in common with** ([0.410]): the term a body word
 //! states (`x cut B := B and { p | p not in x }`) is over solids where the body is built, and `x`
 //! is any set of points.  A solid is one; a set the document names (`rod := { p | … }`, `hole :=
 //! Through(bore)`) or writes in place is made one here, `solid(x)` hidden beside it, by the walk

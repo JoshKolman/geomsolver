@@ -166,7 +166,7 @@ impl<'a> P<'a> {
         if !block && !claim && self.compared_ahead() && self.measures_ahead() {
             return self.measured().map(StmtKind::Measured);
         }
-        // `Through(bore) cut plate`, `{ p | … } cut plate` ([0.409]): a word a file defines, its
+        // `Through(bore) cut plate`, `{ p | … } cut plate` ([0.410]): a word a file defines, its
         // first operand a set written in place
         if !block && self.defined_use_ahead() {
             return self.relation().map(StmtKind::Relation);
@@ -463,7 +463,7 @@ impl<'a> P<'a> {
     }
 
     /// **More of the open body `B`'s set, said where `B` is not declared** (#783 P3): `B and S`, a
-    /// conjunct, `B or S`, a disjunct, `S` any set written in place ([0.409]).  The body is the
+    /// conjunct, `B or S`, a disjunct, `S` any set written in place ([0.410]).  The body is the
     /// points of its stock or of anything in union with it, and of every conjunct: `(stock ∪
     /// unions) ∖ cuts ∩ commons`, a formula, never an order of statements.  Each is the body
     /// rule's term (`SolidRel`), which the printer writes back as the primitive: `B and { p | p

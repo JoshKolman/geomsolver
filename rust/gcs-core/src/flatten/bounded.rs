@@ -1,4 +1,4 @@
-//! **A closed curve given to a `face` formal is, to a solid, the face it bounds** ([0.409]):
+//! **A closed curve given to a `face` formal is, to a solid, the face it bounds** ([0.410]):
 //! `Through(bore)`, `bore` a circle, builds what `Through(face(bore))` does.  Which name is a curve
 //! is known once the walk is done, wherever the curve is drawn, so the face is made here: one
 //! hidden `face(bore)` a curve (`keys::bounded`), however many sets are given it, and the side it

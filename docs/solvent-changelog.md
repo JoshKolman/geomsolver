@@ -4,7 +4,7 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.409] A body word takes a set.** The three words of `std.solids` were defined over a set, `x cut
+**[0.410] A body word takes a set.** The three words of `std.solids` were defined over a set, `x cut
 B := B and { p | p not in x }`, and only a solid could be `x`. A set the document names may be now:
 `rod := { p | p distance(<= 2mm) std.z }`, then `rod cut plate` or `plate and { p | p not in rod }`,
 which were E040 at the word's own body and then E101 (#1923). The solid is the one `solid({ p | p in
