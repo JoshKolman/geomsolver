@@ -136,10 +136,8 @@ fn solid_claim(
                 // `p in x`, `x` no set, written in the notation of sets (#783): a point on an
                 // entity is `coincident` with it
                 let m = if w.lowered.any() {
-                    format!("`{}` relates a point to a set, a face or a solid, and `{}` is {}: a \
-                             point on it is `coincident`", w.spelled(),
-                            crate::syntax::bound_name(&o.root.text).unwrap_or(&o.root.text),
-                            e.kind.a())
+                    in_no_set(w, crate::syntax::bound_name(&o.root.text).unwrap_or(&o.root.text),
+                              e.kind)
                 } else {
                     format!("`{}` relates solids, and `{}` is {}", word.as_str(), o.root.text,
                             e.kind.a())
@@ -623,4 +621,10 @@ fn sweep_of_claim(
         Some(_) => crate::model::Sweep::declared(over),
         None => crate::model::Sweep::new(over, motion.map(|e| e.idx)),
     })
+}
+
+/// `p in x`, `x` of kind `is` and no set, written in the notation of sets (#783).
+pub(crate) fn in_no_set(w: &crate::syntax::Written, name: &str, is: EntKind) -> String {
+    format!("`{}` relates a point to a set, a face or a solid, and `{name}` is {}: a point on it is \
+             `coincident`", w.spelled(), is.a())
 }

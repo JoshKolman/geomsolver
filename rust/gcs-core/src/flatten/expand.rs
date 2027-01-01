@@ -3644,7 +3644,7 @@ impl Table for Seeded<'_> {
 }
 
 /// A count's number, which has no unit.
-fn plain((v, dim): (f64, crate::units::Dim)) -> Result<f64, String> {
+pub(super) fn plain((v, dim): (f64, crate::units::Dim)) -> Result<f64, String> {
     dim.is_scalar().then_some(v)
         .ok_or_else(|| format!("a count is a plain number, and this is {}", dim.name()))
 }

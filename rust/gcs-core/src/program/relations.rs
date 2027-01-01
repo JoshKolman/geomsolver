@@ -347,15 +347,36 @@ fn whole_instance(cx: &Elab<'_>, o: &Ref) -> Option<String> {
     if let Some(body) = solids.iter().position(|s| s == "body") {
         solids = vec![solids.swap_remove(body)];
     }
+    Some(an_instance(name, &solids))
+}
+
+/// What the instance `name` is told, named where a set or an entity is wanted: which of the solids
+/// it holds, `solids`, to name.
+pub(crate) fn an_instance(name: &str, solids: &[String]) -> String {
     let named = |s: &String| format!("`{name}.{s}`");
-    Some(match &solids[..] {
+    match solids {
         [] => format!("`{name}` is an instance of a component, which is no point, set or solid \
                        itself: name what is meant in it, `{name}.NAME`"),
         [one] => format!("`{name}` is an instance of a component, not a solid: its solid is \
                           {}", named(one)),
         many => format!("`{name}` is an instance of a component, not a solid: name one of its \
                          solids, {}", many.iter().take(4).map(named).collect::<Vec<_>>().join(", ")),
-    })
+    }
+}
+
+/// Why an entity of kind `is`, named `name`, does not fill a slot that wants `wants`.
+pub(crate) fn wrong_kind(name: &str, is: EntKind, wants: SpecKind) -> String {
+    format!("`{name}` is {}, and {} is wanted here", is.a(), wants.a())
+}
+
+/// `p in P`, `P` a plane, which is no set (#783).
+pub(crate) const IN_A_PLANE: &str = "a point in a plane is `p coincident P`; behind its normal, `p \
+    distance(<= 0mm, along: n) P`, and before it `(>= 0mm, …)`";
+
+/// A direction that is a plane, in place of its word `spelled` (`distance(…, along: n)`).
+pub(crate) fn along_a_plane(spelled: &str) -> String {
+    format!("a direction along a plane reads as one within it: its normal is `n`, against the \
+             plane — `p {spelled} P`")
 }
 
 /// A relation stated: settled into a constraint and added to the sketch, its id returned — or
@@ -418,9 +439,7 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
                 return settled(cx, &r, st);
             }
             Shape::PlaneSide => {
-                let m = "a point in a plane is `p coincident P`; behind its normal, `p \
-                         distance(<= 0mm, along: n) P`, and before it `(>= 0mm, …)`";
-                cx.diags.push(Diag::on(Code::E040, st, m.to_string()));
+                cx.diags.push(Diag::on(Code::E040, st, IN_A_PLANE.to_string()));
                 return None;
             }
             _ => {}
@@ -2129,11 +2148,7 @@ fn ordinate_operands(
     // a direction written as a reference is one a line runs along; a plane's is said in its word
     if let CArg::Ent(t) = &args[2] {
         if t.kind == EntKind::Frame {
-            return Err((at_key, format!(
-                "a direction along a plane reads as one within it: its normal is `n`, against \
-                 the plane — `p {} P`",
-                spell("n")
-            )));
+            return Err((at_key, along_a_plane(&spell("n"))));
         }
     }
     let plane = match &args[1] {
@@ -2414,12 +2429,7 @@ pub(super) fn ent_arg(
     if !crate::constraints::kind_matches(kind, e.kind) {
         return Err((
             Code::E040,
-            format!(
-                "`{}` is {}, and {} is wanted here",
-                r.root.text,
-                e.kind.a(),
-                kind.a()
-            ),
+            wrong_kind(&r.root.text, e.kind, kind),
         ));
     }
     Ok(CArg::Ent(e))
