@@ -966,7 +966,10 @@ measures from one to another it puts the second on the first (`a angle(t, about:
 `level`), told by the statement and never by the word it came from (`views::puts`). So a thing put
 on nothing stands where it is seeded, and what is put on it is solved after it, outwards: solved in
 one search they shared out the move between them by the order of the rows
-(`two_parts_mated_only_to_each_other_start_alike_whatever_the_order_of_their_statements`). Where two
+(`two_parts_mated_only_to_each_other_start_alike_whatever_the_order_of_their_statements`). A number
+such a solve moved by its rounding alone keeps its seed (`views::unmoved`): a zero left a few ulps
+off makes one block of a chain the diagnosis reads a link at a time
+(`a_turning_chain_is_read_a_link_at_a_time`). Where two
 are each put on the other, a statement of where one is put outranks one of which way it is turned
 (`a_part_is_put_on_what_its_mate_puts_it_on_and_that_one_stands`); a thing put on two that cannot
 both stand stands itself, and they come to it

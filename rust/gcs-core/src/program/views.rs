@@ -949,6 +949,7 @@ fn outwards(
             let before = at.count();
             if !alone.is_empty() {
                 solve_taken(sk, reads, &alone, seeds, &mut at);
+                unmoved(sk, seeds);
             }
             if !newly && at.count() == before {
                 break;
@@ -978,6 +979,7 @@ fn outwards(
         }).map(|r| r.id).collect();
         if !ring.is_empty() {
             solve_taken(sk, reads, &ring, seeds, &mut at);
+            unmoved(sk, seeds);
         }
         for e in stands {
             at.stand(sk, e);
@@ -987,6 +989,19 @@ fn outwards(
     // an axis turned along its line was given no place, and runs through where its frame now stands
     stand_axes(sk);
     relift(sk);
+}
+
+/// **What a solve moved by its rounding alone stands at its seed** (#1937): a part solved by itself
+/// is factored dense, and each number nothing said of it moves comes back a few ulps off.  A
+/// direction's zero left so is an entry of every row that reads it, and a chain of parts one block
+/// of the diagnosis and not one a link (`graph::under_blocks`).
+fn unmoved(sk: &mut Sketch, seeds: &[f64]) {
+    let size = sk.params.iter().fold(1.0f64, |m, p| m.max(p.value.abs()));
+    for (p, &seed) in sk.params.iter_mut().zip(seeds) {
+        if (p.value - seed).abs() <= 64.0 * f64::EPSILON * size {
+            p.value = seed;
+        }
+    }
 }
 
 /// Whether the statements `ids` all hold where `sk` stands.
