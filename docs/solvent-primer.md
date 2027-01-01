@@ -965,6 +965,7 @@ closes and is refused on an open chain. A hole at every edge's midpoint, sized b
 ```sv
 unit mm
 use std
+use std.place (horizontal, vertical)
 in std.front {
   a := point
   b := point hint((60, 0))
@@ -1182,6 +1183,7 @@ if need be, nested by name or in place:
 ```sv
 unit mm
 use std
+use std.place (horizontal)
 
 sizes := {length: 20mm}
 layout := {front: std.front, origin: std.origin}
@@ -2506,6 +2508,7 @@ itself (`face(hole)`).
 unit mm
 use std
 use std.solids
+use std.place (horizontal, vertical)
 
 in std.front {
   a := point
@@ -2772,7 +2775,7 @@ A ring, a rectangle turned whole about a line in its plane:
 ```sv
 unit mm
 use std
-use std.place (horizontal)
+use std.place (horizontal, vertical)
 use std.solids
 
 in std.front {
@@ -4554,6 +4557,7 @@ on it or off it, is swept along it without being drawn again in the frame:
 unit mm
 use std
 use std.stations
+use std.place (horizontal)
 in std.front {
   route := line(std.origin, hint((30, 0)))
   length(30mm) route
@@ -4818,6 +4822,7 @@ Each was run through `solventc`; the DOF and state quoted are what it reported.
 
 ```sv
 use std
+use std.place (horizontal)
 
 in std.front {
   a := point
@@ -4839,6 +4844,7 @@ be: it only says which side of `a` to put `b`.
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 w := 60
 h := 40
@@ -4867,6 +4873,7 @@ reads as the outline.
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 param w := 60
 
@@ -4894,6 +4901,7 @@ give the input another value.
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 param s: Length         // an unknown: declared, no value...
 
@@ -4919,6 +4927,7 @@ The lengths must agree, but nothing says what they are, so one freedom remains. 
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 in std.front {
   a := point
@@ -4945,6 +4954,7 @@ in std.front {
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 component Rung(a: point, len: Length) {
   b := point hint((a.x + len, a.y))
@@ -5040,6 +5050,7 @@ with `t coincident(t == 30) f` (DOF 0).
 
 ```sv
 use std
+use std.place (horizontal)
 
 component Unwind(c: circle, datum: line, phase: Angle, u: Angle) {
   t := point
@@ -5225,6 +5236,7 @@ plane tilts 30°. `skew_axes.sv` adds a shaft about each axis.
 unit mm
 use std
 use std.sets
+use std.place (horizontal)
 Ng := 48          // gear teeth
 Np := 24          // pinion teeth
 module := 4mm
@@ -5303,6 +5315,7 @@ centre distance.
 
 ```sv
 use std
+use std.place (horizontal)
 
 in std.front {
   a := point
