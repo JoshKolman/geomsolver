@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- Two spline sheets swept straight along one way are one surface where they sweep one curve, however
+  long each is: a splined shaft and the shorter hub cut by its profile, refused before as coinciding,
+  are met, united and cut (#1936).
 - `boolean::SHARED`: how deep, in tolerances, two solids whose common holds nothing may yet share
   material. What a verdict that two solids are disjoint may state (#1936).
 - `recipe::Endless::ConeGrown`: a cone grown by a length, the points within it of the cone, bounded by

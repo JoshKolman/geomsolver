@@ -66,7 +66,7 @@ slowness yet to be read.
 ## A spline wall is one surface however either operand writes it
 
 **Gate:** `spline_walls::a_round_on_a_spline_wall_unites_with_a_solid_cut_by_that_wall`,
-`shallow_ends::a_spline_run_on_is_the_same_surface`.
+`spline_walls::a_wall_swept_to_two_lengths_is_one_wall`, `shallow_ends::a_spline_run_on_is_the_same_surface`.
 
 **A spline wall is one surface however either operand writes it** (#1154, `ssi::same_within`): two
 extrusions along one way are the same where their curves are, and two splines are the same curve
@@ -79,7 +79,10 @@ the other is then along it by its class, not searched for. A rail on a spline wa
 1 so its contact lies on the wall, united with a block under the wall, cut by the wall's extrusion,
 by its curve with a knot put in, and by a sheet swept up it, is the two solids' volumes to 1e-9;
 before, the second was refused as a piece of the extrusion touching the extrusion along no face of
-either, and the third as one touching the bspline so.
+either, and the third as one touching the bspline so. Two sheets swept straight along one way are one
+where they sweep one curve, however long each is (#1936, `one_sweep`): a spline's flank on its shaft
+and in its shorter hub, which were two nets, refused as coinciding to higher order (#717). Nothing is
+widened by it: the curves are compared as above, pole by pole, seen along the way they are swept.
 
 ## Two solids with nothing in common share nothing deeper than is stated
 

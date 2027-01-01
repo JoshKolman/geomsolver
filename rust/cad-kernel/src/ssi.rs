@@ -379,6 +379,22 @@ fn swept_profile(n: &super::nurbs::Net,z: V) -> Option<super::nurbs::BSpline> {
     None
 }
 
+/// **Whether two sheets swept straight along one way sweep one curve** (#1936): a wall is then one
+/// surface however long each sheet of it is, as two extrusions of the curve are, where `one_net` reads
+/// two lengths of it as two nets. A spline's flank on its shaft and in its hub, each as long as its part.
+fn one_sweep(m: &super::nurbs::Net,n: &super::nurbs::Net,tol: Tol) -> bool {
+    let way = |n: &super::nurbs::Net| {
+        let last = |k: usize| n.poles[k].last().map_or([0.;3],|&p| p);
+        let way = if n.dv == 1 && n.poles[0].len() == 2 { sub(last(0),n.poles[0][0]) }
+            else if n.du == 1 && n.poles.len() == 2 { sub(n.poles[1][0],n.poles[0][0]) } else { return None };
+        (norm(way) > 0.).then(|| unit(way))
+    };
+    let Some(z) = way(m) else { return false };
+    let (Some(a),Some(b)) = (swept_profile(m,z),swept_profile(n,z)) else { return false };
+    let spline = |c| Curve::BSpline(std::sync::Arc::new(c));
+    same_curve(&spline(a),&spline(b),tol,&|p| sub(p,scale(z,dot(p,z))))
+}
+
 /// Two clamped splines of one degree over one domain, each with every knot of the other's inserted
 /// as often as the other has it (two knots a rounding apart read as one): the same curve has then
 /// the same poles. `None` where a knot would be inserted past its degree.
@@ -484,7 +500,7 @@ pub(crate) fn same_within(a: &Surface,b: &Surface,tol: Tol) -> bool {
         (Surface::Defined(_,ref x),Surface::Defined(_,ref y)) if let (Some(bx),Some(by)) = (x.of::<super::blend::Blend>(),y.of::<super::blend::Blend>()) =>
             x == y || one_screwed_circle(bx,by,tol),
         (Surface::Plane(p),Surface::BSpline(_,n)) | (Surface::BSpline(_,n),Surface::Plane(p)) => net_in_plane(&n,&p,tol),
-        (Surface::BSpline(_,m),Surface::BSpline(_,n)) => one_net(&m,&n,tol) || nets_in_one_plane(&m,&n,tol),
+        (Surface::BSpline(_,m),Surface::BSpline(_,n)) => one_net(&m,&n,tol) || one_sweep(&m,&n,tol) || nets_in_one_plane(&m,&n,tol),
         // (a sheet's offset is one with an offset of the same sheet, or of it run on, as far off
         // it: a wall and the end of a round's piece cut off at it)
         (Surface::Offset(_,m,d),Surface::Offset(_,n,e)) => (d-e).abs() <= tol.length() && one_net(&m,&n,tol) && one_off(&m,d,&n,e,tol),

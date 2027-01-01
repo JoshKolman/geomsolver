@@ -173,3 +173,38 @@ fn a_contact_the_solve_makes_is_clear() {
         assert_eq!(v.holds(), Some(true), "{}", solid_claim_text(&v));
     }
 }
+
+/// A splined shaft in a hub cut by the same profile, the hub half as long, the space wider than the
+/// tooth by `−es`, and `claims` of the two.
+fn splined(es: &str, claims: &str) -> gcs_core::program::Elaborated {
+    let e = solved(&format!("{HEAD}use std.splines (Spline)\nuse std.place (seats)\n{}{}\
+        s := Spline(m: 1mm, Z: 20, d: 21mm, L: 24mm, through: 16mm, es: {es})\n\
+        s seats(turn: 0deg, up: std.z, east: std.x) std.origin\n\
+        s.seat.pocket cut a\ns.way.groove cut b\n{claims}",
+        disc("a", "top", (0., 0.), 10.5, -12., 12.), disc("b", "top", (0., 0.), 18., -6., 6.)));
+    assert!(e.diags.is_empty(), "{:#?}", e.diags);
+    e
+}
+
+/// **Two spline flanks that are one surface by construction are decided** (#1936): each part's is the
+/// one profile swept as long as the part, which the kernel refused to meet as two surfaces that
+/// coincide; by the claim of the two, by the claim of an assembly and by the check of every pair.
+#[test]
+fn a_spline_and_its_hub_of_one_profile_are_clear() {
+    use gcs_core::diagnose::{diagnose, SolidOutcome};
+    let mut e = splined("0mm", "claim b clear(0mm) a\nclaim clear [a, b]\n");
+    let d = diagnose(&mut e.sketch, Default::default());
+    assert_eq!(d.clear_among[0].outcome(), SolidOutcome::Holds, "{:?}", d.clear_among);
+    let found = judge_solids(&e.sketch);
+    assert_eq!(found[0].holds(), Some(true), "{}", solid_claim_text(&found[0]));
+    let named = |n: &str| e.sketch.solids.iter().position(|s| s.name == n).unwrap();
+    let found = gcs_core::clear::interference(&e.sketch, &[named("a"), named("b")]);
+    assert!(found.overlapping.is_empty() && found.undecided.is_empty(), "{found:?}");
+}
+
+/// And a tooth a hundredth wider than its space is refuted.
+#[test]
+fn a_spline_pressed_into_its_hub_is_not() {
+    let found = judge_solids(&splined("0.01mm", "claim b clear(0mm) a\n").sketch);
+    assert_eq!(found[0].holds(), Some(false), "{}", solid_claim_text(&found[0]));
+}
