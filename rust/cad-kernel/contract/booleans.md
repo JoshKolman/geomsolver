@@ -98,6 +98,47 @@ empty at 9 tolerances or deeper: one is a film of the two's depth there, or refu
 that only touch have nothing in common, no sliver of the rounding of placing them. A caller that
 says of two solids that they are disjoint says it to this.
 
+**A common refused is asked finer, and never coarser** (`boolean::common`, #1956): a gap or an overlap of
+a few tolerances is read as nothing by one reach and as something by the next, and a pair so read is
+refused; asked to a quarter of the tolerance, and at most twice more, it is something to every reach.
+What an empty one says is the same whichever answered, for a finer reading reads less as nothing. Only
+where every two faces near each other meet in closed form: one traced is refused as it was, and once. It is
+for a caller that says of two solids what they share: a body's own steps have it by
+`combined_written`, and `combined` alone is asked once.
+
+## Two spheres nearly one meet in a circle, and a strip beside it has a side
+
+**Gate:** `near_spheres::two_spheres_of_one_centre_do_not_meet`,
+`near_spheres::a_ball_a_hair_into_its_seat_is_read_at_every_offset`,
+`near_spheres::the_film_a_sunk_ball_shares_is_its_depth_by_the_seats_shadow`,
+`near_spheres::a_plane_beside_a_balls_pole_cuts_it`.
+
+**Two spheres are one surface where their centres stand within a reach of each other and their radii
+differ by no more** (#1956; `ssi::same_within`): the tolerance to `ssi`, and `ON_CURVE` (8) of it to the
+arrangement, which asks `same_over`. Past that they meet in the circle square to the line of their
+centres, or nowhere, in closed form, however near the centres are; two of one centre have an axis as any
+two have, and meet nowhere. They had none, and were searched for a meeting to the search's limit.
+
+The circle is known and what it parts is thin: two balls a micrometre apart cross at 1e-7 of a radian,
+so between the circle and a rim near it lies a strip no point of which stands a tolerance off the other.
+- **A strip's side of the other solid is read off the way into it from that circle** (`side_of_meeting`),
+  where no point inside it says: the two surfaces cross along the circle and nowhere in the strip. Only
+  from a meeting in closed form, and only where the two do not part by less than rounding tells.
+- **A rim lying within reach of the other sphere all round is still crossed by the circle**
+  (`across_meeting`): between 8 tolerances and about 13 the two are two surfaces and the rim lies along
+  the other, and the circle had no vertex where it left the face.
+- **A curve that ends at the vertex of a pole's own edge ends at the pole** (`FaceCut::internal`), as far
+  off it as it was taken onto it from; and **beside a pole a point's side of an edge is read in space**
+  (`reading::side_of`), for a step there is any part of a turn in the parameters. A walk leaping at the
+  pole is halved only while a parameter stands between its step's two ends, so an edge as short as that ends.
+- **A hole's place is asked of several points of it** (`PROBED`): one an outer cycle cannot read says nothing.
+
+Not every offset is built. Over thirteen ways, three axes, nine differences of radius and twenty-six
+offsets, 18,252 pairs of a ball with its seat and with a ball, what they share is refused of some twenty, each by
+name and most at ten to a hundred and sixty tolerances; a written cut is refused of 192 and a written union
+of 101. Cylinders leaning a hair, and cones and toruses a hair off one axis, have no closed form to read and
+are traced: none of this is theirs.
+
 ## A tube all but tangent to another at a seam is on it
 
 **Gate:** `brep_lobes::a_boss_or_a_bore_on_a_lobe_of_its_own_radius_builds`; in the solver's suite

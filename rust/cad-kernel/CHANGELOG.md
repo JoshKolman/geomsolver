@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- Two spheres of one radius or nearly, their centres a hair apart, meet in their circle, and what they share
+  is read down to where they are one surface. Two of one centre were searched for a meeting to the search's
+  limit and refused, and a strip thinner than the tolerance beside the circle was refused as touching along
+  no face. `boolean::common`: what two solids share, asked finer where it is refused (#1956).
 - Two spline sheets swept straight along one way are one surface where they sweep one curve, however
   long each is: a splined shaft and the shorter hub cut by its profile, refused before as coinciding,
   are met, united and cut (#1936).

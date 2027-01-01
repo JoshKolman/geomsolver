@@ -881,13 +881,15 @@ placement carries inside the blank; CLI test readers zero the offset.
   is stated*), and that is the far end of the interval reported, its near end the gap between two
   points found.  **A common that holds something proves nothing by itself**: what refutes is a ball
   in both solids, its middle found in the common and its radius read there off each exact
-  boundary, and it is what is said, how deep and where.  A common refused, or with no such ball wider
+  boundary, and it is what is said, how deep and where.  A common refused is asked finer
+  (`boolean::common`, #1956), and one a strip of which is too thin to mesh is read by its other faces.
+  One refused still, or with no such ball wider
   than the kernel's tolerance, decides nothing, and the claim is then read finer, its verdict saying
   why it was not decided exactly.  A contact is not certified, there being no room to prove
   (`GeometricEvidence::touching`).  Nor is a depth said that is mostly what the facets stray: one they
   refute is read so too, but of two a motion carries, which are asked at every pose.  Two flat solids, whose facets are their surfaces, are read by their facets,
   to the rounding of placing them.  `clear(d)` of `d` over 0 is read as it was.  `contact_claims.rs`
-  is the gate: a plane, a cylinder, a cone, a line, a point; a micrometre and a thousandth of one
+  is the gate: a plane, a cylinder, a cone, a ball's seat, a line, a point; a micrometre and a thousandth of one
   over and under; a press at its depth; a contact a solve makes.
   **A claim that holds is proved too, or says what is not** (#61, [0.349],
   `diagnose::certified_solids`; asked by `DiagnoseOptions::certify`, as a theorem's margin is,
