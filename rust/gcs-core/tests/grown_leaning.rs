@@ -44,17 +44,23 @@ impl Leaning {
 
     /// The document of the block, with this united (`union`) or cut from it (`cut`), grown by `d`.
     fn grown(&self, verb: &str, d: f64) -> Elaborated {
-        let say = |p: V| format!("({}, {}, {})", p[0], p[1], p[2]);
-        let (a, b, [lo, hi]) = (say(self.foot), say(self.to), self.span);
-        solved(&format!("unit mm\nuse std\nuse std.solids (cut, union)\nuse std.sets\nuse std.rounds\n\
-            in std.top {{\n  loop := step(u: 40mm, v: 0mm) (r := line) -> step(v: 40mm) (b := line) ->\n    \
-            step(u: 0mm) (l := line) -> step(v: 0mm) (f := line) -> close\n  \
-            c := point hint((8mm, 8mm))\n  fix((8mm, 8mm)) c\n}}\n\
-            pa := point hint({a})\npb := point hint({b})\nfix({a}) pa\nfix({b}) pb\npx := line(pa, pb)\n\
-            p := solid({{ q | q in std.sets.Cylinder(px, r: {R}mm); pa distance(in: ({lo}mm, {hi}mm), along: px) q }})\n\
-            part := solid(std.solids.Prism(face(loop), from: 0mm, to: 20mm))\np {verb} part\n\
-            big := std.rounds.Grown(part, d: {d}mm)\n"))
+        document(self.foot, self.to, &format!("std.sets.Cylinder(px, r: {R}mm)"), self.span, verb, d)
     }
+}
+
+/// The document of the block, with `set` about the line `px` from `pa` toward `pb`, kept between
+/// `span` along it, united with it (`union`) or cut from it (`cut`), and grown by `d`.
+fn document(pa: V, pb: V, set: &str, [lo, hi]: [f64; 2], verb: &str, d: f64) -> Elaborated {
+    let say = |p: V| format!("({}, {}, {})", p[0], p[1], p[2]);
+    let (a, b) = (say(pa), say(pb));
+    solved(&format!("unit mm\nuse std\nuse std.solids (cut, union)\nuse std.sets\nuse std.rounds\n\
+        in std.top {{\n  loop := step(u: 40mm, v: 0mm) (r := line) -> step(v: 40mm) (b := line) ->\n    \
+        step(u: 0mm) (l := line) -> step(v: 0mm) (f := line) -> close\n  \
+        c := point hint((8mm, 8mm))\n  fix((8mm, 8mm)) c\n}}\n\
+        pa := point hint({a})\npb := point hint({b})\nfix({a}) pa\nfix({b}) pb\npx := line(pa, pb)\n\
+        p := solid({{ q | q in {set}; pa distance(in: ({lo}mm, {hi}mm), along: px) q }})\n\
+        part := solid(std.solids.Prism(face(loop), from: 0mm, to: 20mm))\np {verb} part\n\
+        big := std.rounds.Grown(part, d: {d}mm)\n"))
 }
 
 /// The signed distance from what two square bounds hold, `x` the point's from each.
@@ -150,9 +156,13 @@ fn built(e: &Elaborated, d: f64, says: &str) -> std::rc::Rc<Exact> {
 /// boundary to `far`, the signed distance from the block with `c`; and its volume.
 fn held(c: &Leaning, verb: &str, d: f64, n: usize, far: &dyn Fn(V) -> f64) -> f64 {
     let says = format!("{verb} {:?} to {:?} by {d}", c.foot, c.to);
-    let e = c.grown(verb, d);
-    let exact = built(&e, d, &says);
-    let field = MaterialField::read(&e.sketch, ent(&e, "big.body").i(), 1e-10).unwrap();
+    held_to(&c.grown(verb, d), &says, d, n, &|q| block(q).min(c.distance(q)), far)
+}
+
+/// `held` of a document `e`, `near` the less of the distances from the block and from the solid.
+fn held_to(e: &Elaborated, says: &str, d: f64, n: usize, near: &dyn Fn(V) -> f64, far: &dyn Fn(V) -> f64) -> f64 {
+    let exact = built(e, d, says);
+    let field = MaterialField::read(&e.sketch, ent(e, "big.body").i(), 1e-10).unwrap();
     let at = Located::new(&exact.brep, 1e-7);
     let mut rng = Rng::new(1914);
     let (lo, hi) = exact.brep.bounds();
@@ -160,7 +170,7 @@ fn held(c: &Leaning, verb: &str, d: f64, n: usize, far: &dyn Fn(V) -> f64) -> f6
     while left > 0 {
         let q: V = std::array::from_fn(|k| rng.uniform(lo[k] - 1.0, hi[k] + 1.0));
         // (a cheap bound first: nearly all of the box is far from the boundary)
-        if (block(q).min(c.distance(q)) - d).abs() > 1.5 { continue }
+        if (near(q) - d).abs() > 1.5 { continue }
         let want = far(q) - d;
         if want.abs() > 1.0 || want.abs() < 1e-5 { continue }
         left -= 1;
@@ -287,4 +297,136 @@ fn a_block_with_a_boss_leaning_square_across_its_edge_is_grown_and_shrunk() {
         let v = block(q).min(c.distance(q));
         if v > 0.0 { v } else { -searched(q, &c, false) }
     });
+}
+
+/// The boss a cone makes about the upright line through (20, 10): its apex at the height `apex`,
+/// opening up it (`up` 1) or down it (-1) by `half` degrees, kept between `span` from the apex.
+#[derive(Clone, Copy)]
+struct Tapered { apex: f64, up: f64, half: f64, span: [f64; 2] }
+
+impl Tapered {
+    fn slope(&self) -> f64 { self.half.to_radians().tan() }
+
+    /// The signed distance from it: in the plane through its axis, from the convex figure its two
+    /// sides and two ends bound, whose corners are on its ends.
+    fn distance(&self, p: V) -> f64 {
+        let (r, s) = ((p[0] - 20.0).hypot(p[1] - 10.0), (p[2] - self.apex) * self.up);
+        let (sin, cos) = self.half.to_radians().sin_cos();
+        let [a, b] = self.span;
+        let within = (r * cos - s * sin).max(a - s).max(s - b);
+        if within <= 0.0 { return within }
+        let to = |p: [f64; 2], q: [f64; 2]| {
+            let (d, w) = ([q[0] - p[0], q[1] - p[1]], [r - p[0], s - p[1]]);
+            let t = ((d[0] * w[0] + d[1] * w[1]) / (d[0] * d[0] + d[1] * d[1])).clamp(0.0, 1.0);
+            (w[0] - t * d[0]).hypot(w[1] - t * d[1])
+        };
+        let (ra, rb) = (a * self.slope(), b * self.slope());
+        to([ra, a], [rb, b]).min(to([0.0, a], [ra.max(1e-12), a])).min(to([0.0, b], [rb, b]))
+    }
+
+    fn grown(&self, verb: &str, d: f64) -> Elaborated {
+        document([20.0, 10.0, self.apex], [20.0, 10.0, self.apex + 90.0 * self.up],
+            &format!("std.sets.Cone(px, half: {}deg)", self.half), self.span, verb, d)
+    }
+
+    /// The distance of `p` from the boundary of the block with it united, or (`cut`) taken out,
+    /// searched for over the boundary's patches: the wall, its ends, the block's sides, and the
+    /// circles the wall meets the block's top and bottom in.
+    fn searched(&self, p: V, cut: bool) -> f64 {
+        let turn = [0.0, 2.0 * PI];
+        let at = |t: f64, r: f64, s: f64| [20.0 + r * t.cos(), 10.0 + r * t.sin(), self.apex + self.up * s];
+        let kept = |q: V| (block(q) <= 0.0) == cut;
+        let k = self.slope();
+        let mut d = least(p, [turn, self.span], 80, &|[t, s]| Some(at(t, k * s, s)).filter(|&q| kept(q)));
+        for s in self.span {
+            d = d.min(least(p, [turn, [0.0, k * s]], 48, &|[t, r]| Some(at(t, r, s)).filter(|&q| kept(q))));
+        }
+        for k in 0..3 {
+            let (i, j) = ((k + 1) % 3, (k + 2) % 3);
+            for level in [0.0, SIZE[k]] {
+                d = d.min(least(p, [[0.0, SIZE[i]], [0.0, SIZE[j]]], 80, &|[u, v]| {
+                    let mut q = [0.0; 3];
+                    (q[i], q[j], q[k]) = (u, v, level);
+                    (self.distance(q) >= 0.0).then_some(q)
+                }));
+            }
+        }
+        for level in [0.0, SIZE[2]] {
+            let s = (level - self.apex) * self.up;
+            if s < self.span[0] || s > self.span[1] { continue }
+            d = d.min(least(p, [turn], 720, &|[t]| Some(at(t, k * s, s)).filter(|&q| block(q) <= 1e-12)));
+        }
+        d
+    }
+
+    /// The volume of the block with it, grown by `d`: Steiner's for the block, and what of the boss
+    /// grown stands over it, its discs summed — each clear of the block's three farther sides, and
+    /// less the segment the block grown, rounded at its top, still holds.
+    fn grown_volume(&self, d: f64) -> f64 {
+        let [x, y, z] = SIZE;
+        let first = x * y * z + 2.0 * (x * y + y * z + z * x) * d + PI * (x + y + z) * d * d + 4.0 / 3.0 * PI * d.powi(3);
+        let top = self.span.map(|s| self.apex + self.up * s).into_iter().fold(0.0, f64::max) + d;
+        const N: usize = 20_000;
+        let mut over = 0.0;
+        for (lo, hi) in [(z, z + d), (z + d, top)] {
+            let h = (hi - lo) / N as f64;
+            for i in 0..N {
+                let level = lo + (i as f64 + 0.5) * h;
+                let (mut within, mut out) = (0.0, 30.0);
+                if self.distance([20.0, 10.0, level]) > d { continue }
+                for _ in 0..50 {
+                    let m = 0.5 * (within + out);
+                    if self.distance([20.0 + m, 10.0, level]) <= d { within = m } else { out = m }
+                }
+                let r: f64 = within;
+                // the block grown reaches past its near side by this, at this level
+                let past = 10.0 + (d * d - (level - z).powi(2)).max(0.0).sqrt();
+                over += h * if level > z + d { PI * r * r } else if past >= r { 0.0 } else {
+                    r * r * (past / r).acos() - past * (r * r - past * past).sqrt()
+                };
+            }
+        }
+        first + over
+    }
+}
+
+/// **An upright tapered boss grown** (#1933): its wall is a cone, whose nearest point is read on the
+/// one nappe the boss has — opening up and down, its apex far under it, just over it and at its own
+/// tip, by slight angles and wide.
+#[test]
+fn a_block_with_a_tapered_boss_is_grown() {
+    let issue = Tapered { apex: -60.0, up: 1.0, half: 5.0, span: [65.0, 95.0] };
+    for (c, d) in [(issue, 2.0), (issue, 0.5), (issue, 3.0),
+                   (Tapered { apex: -160.0, up: 1.0, half: 2.0, span: [165.0, 195.0] }, 1.0),
+                   (Tapered { apex: -10.0, up: 1.0, half: 12.0, span: [15.0, 45.0] }, 1.0),
+                   (Tapered { apex: 50.0, up: -1.0, half: 10.0, span: [15.0, 45.0] }, 2.0),
+                   (Tapered { apex: 36.0, up: -1.0, half: 14.0, span: [1.0, 31.0] }, 1.0)] {
+        let says = format!("{} deg, its apex at {}, by {d}", c.half, c.apex);
+        let near = |q| block(q).min(c.distance(q));
+        let got = held_to(&c.grown("union", d), &says, d, 400, &near, &near);
+        let want = c.grown_volume(d);
+        assert!((got - want).abs() <= 1e-6 * want, "{says}: {got} against {want}");
+    }
+}
+
+/// A tapered boss shrunk, and a tapered hole grown and shrunk: where its wall is concave, or the
+/// distance is read from within it, the nearest point of it searched for.
+#[test]
+fn a_tapered_boss_is_shrunk_and_a_tapered_hole_grown_and_shrunk() {
+    let boss = Tapered { apex: -60.0, up: 1.0, half: 5.0, span: [65.0, 95.0] };
+    for (c, d) in [(boss, -1.0), (Tapered { apex: 50.0, up: -1.0, half: 10.0, span: [15.0, 45.0] }, -1.5)] {
+        let near = |q| block(q).min(c.distance(q));
+        held_to(&c.grown("union", d), &format!("{} deg shrunk by {d}", c.half), d, 60, &near, &|q| {
+            let v = near(q);
+            if v > 0.0 { v } else { -c.searched(q, false) }
+        });
+    }
+    let hole = Tapered { span: [50.0, 95.0], ..boss };
+    for d in [1.0, -1.0] {
+        let near = |q| block(q).min(hole.distance(q));
+        held_to(&hole.grown("cut", d), &format!("a tapered hole by {d}"), d, 60, &near, &|q| {
+            let within = block(q) < 0.0 && hole.distance(q) > 0.0;
+            if within { -hole.searched(q, true) } else { hole.searched(q, true) }
+        });
+    }
 }
