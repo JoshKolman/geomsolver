@@ -782,3 +782,19 @@ fn a_line_read_for_its_angle_is_told_the_relation() {
     let bearing = |p: [f64; 3]| p[2].atan2(p[0]);
     assert!((bearing(tip) - 2.0 * bearing(b)).abs() < 1e-8, "{b:?} {tip:?}");
 }
+
+/// **A word used in another's body, or a set's, leaves the outer use its own operands**: what is
+/// said of `c ties k` names `c` and `k`, whichever words `ties` is written in, and a point is put
+/// on a set whose body uses a word of one line.
+#[test]
+fn a_word_in_a_body_leaves_the_outer_use_its_operands() {
+    let e = read("use std\nflat l := l.p1 level(v) l.p2\na beside b := b level(v) a\n\
+                  c ties m := {\n  flat m\n  m.p1 beside c\n}\nin std.front {\n  a := fix((0, 0)) point\n  \
+                  b := point hint((9, 1))\n  c := point hint((3, 5))\n  k := line(a, b)\n  c ties k\n}\n");
+    assert_eq!(said(&e), ["c ties k", "c ties k"]);
+    let e = read("use std\nup l := l.p1 level(u) l.p2\nin std.front {\n  o := fix((0, 0)) point\n}\n\
+                  c := circle(center: o) hint(r: 20)\nradius(20) c\nS := { p |\n  \
+                  h := point in std.front hint((20, 0))\n  h coincident c\n  k := line(h, p)\n  up k\n  \
+                  p distance(5) h\n}\nq := point in std.front hint((20, 5))\nq in S\n");
+    assert_eq!(e.map.word_of(e.sketch.user_constraints().last().unwrap().id).unwrap().word, "in");
+}

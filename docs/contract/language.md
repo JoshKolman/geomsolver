@@ -128,7 +128,9 @@ bound variable an alias of the use's operand; one naming nothing is E101 once at
 `apply` (a dimension that is a parameter put at its argument for `written` and
 `edit::word_dimension`, every other at an empty span; the body walked per `walks`; every relation
 the application made stamped with the use's id/span/path, claim, placement when it makes one
-relation, word spans at the use, and `Worded`, the outermost use's).  `syntax::Relation::of`
+relation, word spans at the use, and `Worded`, the outermost use's, its operands by their
+absolute names: a word used in the body has operands of its own,
+`relation_words::a_word_in_a_body_leaves_the_outer_use_its_operands`).  `syntax::Relation::of`
 builds a relation with nothing but its form.  Words: `WordDef::body` is `Vec<Stmt>` (one relation, or `{ … }` of relations and
 declarations, and [0.222] equations of integrals, §9.12 — what an equation measures and is over
 read as entities and what its numbers read as numbers, `param_kinds`; a claimed use claims them
