@@ -95,7 +95,7 @@ export refuses any.
 
 ## Refining a facet's turn is bounded by a budget, but a facet turned against its surface is refined past it
 
-**Gate:** in the solver's suite
+**Gate:** `edge_held::a_fill_held_by_a_holes_rim_is_meshed_facing_out`, and in the solver's suite
 `helical_mesh::a_helical_gear_chamfered_at_both_faces_meshes_facing_out`.
 
 **The refinement for a turn short of that is bounded by a budget, and a facet the export would count
@@ -107,6 +107,11 @@ over was reached, one a tooth, and which turned on the chamfers at its ends (#90
 A turn asks for points in the first half of the rounds alone (`TURNING`): beside a pole it can walk
 along a row of thin facets a point a round, and used up every round there was while a facet past the
 bar waited (#1907).
+
+**A facet the export refuses is looked at until it is gone**, as long as there are rounds. A sliver is given its
+point across its longest side, which may leave it as it was: not written since, it was taken for done, and
+a fill held by a hole's rim, its canal swinging fast about the rim's lowest point, kept one to five such
+facets at a third of the bars it was meshed to. Whether one was left turned on where the first points fell.
 
 ## No facet shorter than a tenth of the bar is refined for its turn alone
 

@@ -50,6 +50,8 @@ triangles to the same sag.
   drawn out along its lesser curvature, and laid at the size the sag allows before any is refined. The
   surface stands no further off the mesh than it did, and beside a ball's pole less far. How a face bends
   is read where it is, so that a spring of many turns is meshed so too (#1907).
+- A facet facing against its surface is refined until it is gone. One could be left, and the mesh refused by
+  what counts them, where the point put beside it changed nothing of it.
 
 - The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
   far below the sag it is made to. The points crowded there, and written as an STL, in single precision,

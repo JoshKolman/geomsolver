@@ -337,6 +337,25 @@ fn a_ball_rests_on_the_rim_under_a_holes_mouth_and_not_over_it() {
     assert!(why.contains("larger than `face"),"{why}");
 }
 
+/// **The fill under a hole's mouth is meshed facing out**, whatever the bar: the ball swings fast about the
+/// rim's lowest point as its touch nears the mouth's middle, and the facets there are thin in space where they
+/// are not in the canal's parameters.
+#[test]
+fn a_fill_held_by_a_holes_rim_is_meshed_facing_out() {
+    let rib = combined(&block([0.,-20.,-5.],[60.,20.,0.]).unwrap(),&block([10.,-4.,0.],[50.,4.,5.]).unwrap(),Op::Union,0.).unwrap();
+    let bore = prism(&disc([20.,-10.,1.],[0.,1.,0.],0.5),0.,20.).unwrap();
+    let body = named(combined(&rib,&bore,Op::Cut,0.).unwrap());
+    for (r,y) in [(0.8,4.),(0.95,-4.),(0.95,4.)] {
+        let round = roll(&body,[30.,y,0.],r,tolerance(body.size())).unwrap();
+        let after = combined(&body,&round.piece,Op::Union,0.).unwrap();
+        for bar in [1e-2,9.996e-3,9.99e-3,9e-3,8e-3,5e-3] {
+            let m = cad_kernel::mesh::mesh(&after,bar,0.2).unwrap();
+            assert_eq!(m.turned,0,"a ball of {r} at y = {y}, meshed to {bar}");
+            assert!(m.sag <= bar,"{} past {bar}",m.sag);
+        }
+    }
+}
+
 /// A foot cut in three by two slots, each run ending on a slot's round end and the slot's straight side
 /// past it: the ball is cut off by both, as it was, and by the round end alone would roll on for ever, no
 /// section of it within the slot.  What is built is sound.

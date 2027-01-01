@@ -1129,6 +1129,9 @@ fn meshed(b: &Brep,bar: f64,angular: f64,kept: &(dyn Fn(usize) -> bool + Sync),t
                     let r = t2.tris[at].map(|v| t2.pts[v as usize]);
                     if (0..3).any(|k| orient(r[k],r[(k+1)%3],p) <= 0) { continue }
                     put(&mut t2,&mut inside,&mut sag,at,p);
+                    // (a point across its side may change nothing of a sliver the export refuses: it is
+                    // looked at again, not left for done)
+                    if refused && t2.tris[ti] == t { t2.dirty[ti] = true; }
                     if s <= bar { turned += 1; }
                     added += 1;
                 }
