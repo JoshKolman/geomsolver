@@ -163,8 +163,9 @@ def rewrite(code, where, spoken, base="", offset=0, quiet=False):
             return said("in")
         if ka == "point" and kb == "point" or ka in LINES + ("path",) and kb in LINES:
             return m.group(0)
-        # a place on it is said of a line or a curve alone
-        if re.search(r"\b(?:t|lag) (?:==|in)|about:", args):
+        # a place on it is said of a line or a curve alone (an instant, `X coincident(t == 90deg) x`,
+        # of two points)
+        if re.search(r"\bt in|\blag (?:==|in)|about:", args):
             return said("in")
         # its right operand alone tells a point's from a line's
         if ka is None and kb in ("circle", "arc", "spline", "curve", "face", "path", "envelope",
