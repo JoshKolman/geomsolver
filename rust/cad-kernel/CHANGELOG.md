@@ -14,6 +14,16 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 five of brep-bench's cases 0.45.2 refused, all shells, are built, and the meshes of its cases have 29% fewer
 triangles to the same sag.
 
+- `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
+  names, for a tool closed by what no node has an end for: a prism between two half-spaces.
+  **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).
+- Two spheres of one radius or nearly, their centres a hair apart, meet in their circle, and what they share
+  is read down to where they are one surface. Two of one centre were searched for a meeting to the search's
+  limit and refused, and a strip thinner than the tolerance beside the circle was refused as touching along
+  no face. `boolean::common`: what two solids share, asked finer where it is refused (#1956).
+- `bearing::bearing` measures what two faces share on a torus, on a wall a curve sweeps and on a spline's
+  sheet, and proves two such faces apart where they are. Two not known to be one surface nor shown apart
+  are refused, and why is said (#1956).
 - Two spline sheets swept straight along one way are one surface where they sweep one curve, however
   long each is: a splined shaft and the shorter hub cut by its profile, refused before as coinciding,
   are met, united and cut (#1936).
@@ -24,6 +34,9 @@ triangles to the same sag.
   changed with the order they were written in. Where only a part of a face is flush with the other
   operand's, that part is a face of its own. `Brep::rename_faces` rewrites every name of a face.
   **Breaking**: a `FaceOrigin` is made by `face` or `under`, no longer field by field (#1930).
+- `Recipe::meridian`, which combines a solid of revolution's sections in the plane, names a face two
+  operands share by both, and parts one shared over a part, as `recipe::build` does. It kept the first
+  operand's name alone (#1958).
 - `recipe::Endless::ConeGrown`: a cone grown by a length, the points within it of the cone, bounded by
   the material it is kept with: a cone further back, rounded by the ball about the first apex, one
   section turned once (#1896).
@@ -39,7 +52,13 @@ triangles to the same sag.
   over as much of the run as that is so, or all of it: a cylinder where the edge runs straight along the
   other face, a torus where it is a rim about the faces' axis, a canal elsewhere. It was refused as larger
   than the face can hold; and along a wall whose top slopes down to a short end it was built, cut off at
-  the plane of that top. `fillet::beyond_end` takes whether the section is a ball's (#1931).
+  the plane of that top. A ball so held that would stand in another wall behind the edge is refused, that
+  wall named. `fillet::beyond_end` takes whether the section is a ball's (#1931).
+- A ball such an edge holds may leave it past the run's end and go back onto the face, which is as high
+  there as the ball touches it; and the edge of a leaning face holds a ball that would touch that face
+  more than its own radius farther up. Both were refused as larger than the face can hold (#1957).
+- A ball may be held by two edges at once, one of either face: a low wall's top and the edge of the narrow
+  ledge it stands on, straight, round an axis, or over part of a run. It was refused (#1957).
 
 - `Brep::proved_bounds`: a box the whole boundary is proved to lie in, or none where that is not
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a
@@ -83,6 +102,11 @@ triangles to the same sag.
 - A boss leaning square to an edge of the block it crosses is grown and shrunk. Where the wall its foot
   sweeps touches the boss, at the boss's own seam, their meeting stopped short of the touch and the
   boss was left uncut: it was refused for two cells of the arrangement joined round an edge (#1933).
+- A boss leaning a hair off square to the edge it crosses is grown. Its seam leaves the wall its foot
+  sweeps by a few tolerances and comes back, and the two crossings were taken for one; it was refused,
+  "two of its cells joined round an edge" (#1950).
+- A body grown where a plane passes the corner of a blend, the corner already cut off the blend's face,
+  is built. It was refused, "a blend and a plane meet … in a curve that could not be traced" (#1950).
 - An edge that runs along the side a written wall closes on is written with its pcurve, which says
   which side it is at: the file of a plate's leaning hole, grown, was refused by its own check, a loop
   read a whole turn out (#1933).

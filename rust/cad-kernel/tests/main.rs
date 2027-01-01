@@ -126,6 +126,7 @@ mod tangent_ends;
 mod tangent_rounded;
 mod flat_stretches;
 mod flats_on_faces;
+mod near_spheres;
 mod nearest_census;
 mod net_ends;
 mod knot_seams;

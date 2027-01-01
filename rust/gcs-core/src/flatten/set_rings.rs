@@ -15,11 +15,11 @@ use super::expand::{Asked, Overs};
 use super::sets::Site;
 use super::table::Vals;
 use super::values::{decided_all, value_aff, value_dim};
-use super::{Scope, Walk};
+use super::{Scope, Walk, MAX_DEPTH, MAX_FLAT};
 use crate::constraints::builtin_word;
 use crate::program::{public_path, through, Code};
 use crate::syntax::{ref_text, Arg, Block, BlockKind, Instance, InstVal, Kid, Member, OpArg, Ref,
-                    Stmt, StmtKind, Written};
+                    Span, Stmt, StmtKind, Written};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// What a reference names, as absolute names and what is read past each: several for what a block
@@ -27,7 +27,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 type Found = Vec<(String, Vec<String>)>;
 
 /// Where a body is being read: what a name in it is, its numbers and its scope, and the calls and
-/// the words it is read through, so one that applies itself is followed once.
+/// the words it is read through, so one that applies itself is followed once, and none past the
+/// `MAX_DEPTH` a use of it is expanded to.
 #[derive(Clone, Copy)]
 struct At<'s> {
     find: &'s dyn Fn(&Ref) -> Found,
@@ -45,15 +46,17 @@ enum Within {
 impl Walk<'_> {
     /// **Each ring of sets, said once** (E041) at one of them, naming the others, used or not; and
     /// every set that is in one or reads one is broken (`SetState::broken`), so no use of it is
-    /// expanded.
+    /// expanded.  So is one no expansion would end at, for how many statements it comes to
+    /// (`wide`, E103).
     pub(super) fn set_rings(&mut self, alias: &BTreeMap<String, String>) {
         // (the standard datums a body reads are noted as read by its uses, never here)
         let read = self.standard.read.borrow().clone();
         let mut reads: BTreeMap<&str, BTreeSet<String>> = self.sets.made.iter()
             .map(|(abs, site)| (abs.as_str(), self.sets_read(site, alias))).collect();
+        let order = unwind(&mut reads);
+        let wide = self.wide(&order, alias);
         *self.standard.read.borrow_mut() = read;
-        unwind(&mut reads);
-        if reads.is_empty() {
+        if reads.is_empty() && wide.is_empty() {
             return;
         }
         // said of a set the document names before one of an instance's or a module's, whose text
@@ -76,12 +79,88 @@ impl Walk<'_> {
             found.push((self.sets.made[abs].at(), format!("`{}` is defined in terms of itself{}",
                                                           public_path(abs), through(&others))));
         }
-        let broken: Vec<String> = reads.keys().map(|n| n.to_string()).collect();
+        let broken: Vec<String> = reads.keys().map(|n| n.to_string())
+            .chain(wide.iter().map(|(n, _)| n.to_string())).collect();
+        let many: Vec<(Span, String)> = wide.iter().filter(|(_, first)| *first).map(|(abs, _)| {
+            (self.sets.made[*abs].at(), format!("`{}` comes to more than {MAX_FLAT} statements once \
+                the sets it is defined over are expanded, each as often as it is named",
+                public_path(abs)))
+        }).collect();
         self.sets.broken.extend(broken);
+        for (at, why) in many {
+            self.once(Code::E103, at, why);
+        }
         found.sort_by_key(|(at, _)| (at.lo, at.hi));
         for (at, why) in found {
             self.once(Code::E041, at, why);
         }
+    }
+
+    /// **The sets that come to more than `MAX_FLAT` statements** (#1951), and whether each is over
+    /// none that does: `order` every set in no ring, after those it reads.  A set used twice by
+    /// each of the next is used twice as often at every one, so an expansion would only find out at
+    /// its last statement.  What is counted is no more than it makes (`least`).
+    fn wide<'r>(&self, order: &[&'r str], alias: &BTreeMap<String, String>)
+        -> Vec<(&'r str, bool)> {
+        let mut comes_to: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut wide = Vec::new();
+        for &abs in order {
+            let site = &self.sets.made[abs];
+            let mut first = true;
+            let n = if site.scope().edges() || self.shell_members(abs, alias).is_some() {
+                1
+            } else {
+                self.least(&site.lit().body, &[&site.lit().bound.text], site.scope(), alias, &mut |to| {
+                    let n = comes_to.get(to).copied().unwrap_or(1);
+                    first &= n <= MAX_FLAT;
+                    n
+                })
+            };
+            if n > MAX_FLAT {
+                wide.push((abs, first));
+            }
+            comes_to.insert(abs, n);
+        }
+        wide
+    }
+
+    /// The fewest statements a use of a set whose body is `body` comes to: one for each relation
+    /// or measurement, and for a point put in or out of another set that set's own, `of` it by its
+    /// absolute name.  A block may make nothing, and a call is read where it is made.
+    fn least(&self, body: &[Stmt], bound: &[&str], sc: &Scope, alias: &BTreeMap<String, String>,
+             of: &mut dyn FnMut(&str) -> usize) -> usize {
+        let mut own: Vec<&str> = bound.to_vec();
+        own.extend(body.iter().filter_map(|st| st.kind.bound_name()).map(|n| n.text.as_str()));
+        let mut all = 0usize;
+        for st in body {
+            let w = match &st.kind {
+                StmtKind::Relation(rel) => rel.form.written(),
+                StmtKind::Measured(_) => None,
+                _ => continue,
+            };
+            let put = w.filter(|w| w.ops.len() == 2
+                && matches!(w.word.text.as_str(), "coincident" | "inside" | "outside"));
+            let n = put.and_then(|w| {
+                let r = &w.ops[1];
+                let here = body.iter().find_map(|st| match &st.kind {
+                    StmtKind::Set(s) if s.name.text == r.root.text => Some(&s.lit),
+                    _ => None,
+                });
+                if let Some(lit) = here {
+                    own.push(&lit.bound.text);
+                    let n = self.least(&lit.body, &own, sc, alias, of);
+                    own.pop();
+                    return Some(n);
+                }
+                if own.contains(&r.root.text.as_str()) {
+                    return None;
+                }
+                let (abs, rest) = self.look(alias).raw(r, sc)?;
+                (rest.is_empty() && self.sets.made.contains_key(&abs)).then(|| of(&abs))
+            });
+            all = all.saturating_add(n.unwrap_or(1).max(1));
+        }
+        all
     }
 
     /// The sets the body of the set at `site` reads, by absolute name.
@@ -199,6 +278,9 @@ impl Walk<'_> {
     /// what it is given.
     fn called_reads(&self, inst: &Instance, at: At, alias: &BTreeMap<String, String>,
                   out: &mut BTreeSet<String>) {
+        if at.within.len() >= MAX_DEPTH {
+            return;
+        }
         let Ok(k) = self.prog.resolve_component(&inst.component.text, at.scope.module) else {
             return;
         };
@@ -244,7 +326,7 @@ impl Walk<'_> {
     /// reads `k.a`).
     fn word_reads(&self, w: &Written, at: At, alias: &BTreeMap<String, String>,
                   out: &mut BTreeSet<String>) {
-        if builtin_word(&w.word.text, w.fixity) {
+        if builtin_word(&w.word.text, w.fixity) || at.within.len() >= MAX_DEPTH {
             return;
         }
         let Some(k) = self.prog.resolve_word(&w.word.text, w.fixity, at.scope.module) else {
@@ -282,8 +364,10 @@ fn refs_of(w: &Written) -> Vec<&Ref> {
     w.ops.iter().chain(args).collect()
 }
 
-/// `reads` less every set that leads to no ring: one that reads none left, again and again.
-fn unwind(reads: &mut BTreeMap<&str, BTreeSet<String>>) {
+/// `reads` less every set that leads to no ring: one that reads none left, again and again.  Those,
+/// each after every one it reads.
+fn unwind<'r>(reads: &mut BTreeMap<&'r str, BTreeSet<String>>) -> Vec<&'r str> {
+    let mut order = Vec::new();
     let mut read_by: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     for (&set, of) in reads.iter() {
         of.iter().for_each(|o| read_by.entry(o.clone()).or_default().push(set));
@@ -292,6 +376,7 @@ fn unwind(reads: &mut BTreeMap<&str, BTreeSet<String>>) {
     let mut done: Vec<&str> = left.iter().filter(|(_, &n)| n == 0).map(|(&s, _)| s).collect();
     while let Some(set) = done.pop() {
         reads.remove(set);
+        order.push(set);
         for &by in read_by.get(set).into_iter().flatten() {
             let n = left.get_mut(by).expect("a set that reads one");
             *n -= 1;
@@ -300,6 +385,7 @@ fn unwind(reads: &mut BTreeMap<&str, BTreeSet<String>>) {
             }
         }
     }
+    order
 }
 
 /// The shortest way from `set` back to itself, `set` first, or none.

@@ -129,6 +129,13 @@ fn solid_claim(
     let mut ends = Vec::new();
     // (what names nothing first: what the other is wanted to be is told by it, #1908)
     let (missing, found): (Vec<_>, Vec<_>) = w.ops.iter().partition(|o| res.lookup(o).is_none());
+    // (of `p in x`, `p` a point, what is wrong is that `x` is no set, #1952)
+    let of_a_point = w.lowered.any()
+        && res.lookup(&w.ops[0]).is_some_and(|e| e.kind == EntKind::Point);
+    let found: Vec<_> = match of_a_point {
+        true => found.into_iter().rev().collect(),
+        false => found,
+    };
     for o in missing.into_iter().chain(found) {
         match res.lookup(o) {
             Some(e) if e.kind == EntKind::Solid => ends.push(e.idx),

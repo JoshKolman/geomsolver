@@ -1713,8 +1713,7 @@ radius 2mm, is larger than `blade.vane.close1` can hold: `blade.vane.close1` end
 `blade.wedge.close2` 0.0001mm off `disc.close2` …, short of where the ball touches it, 2mm off",
 where it built pieces touching one another along a line in the air past the toe, or (rolled) named
 the vane's side. `holds_ball` says the same of a rolled ball in the same sentence, built once
-(`brep::fillet::larger_than_face`; an L's inside edge at 7.5: "`floor` ends at its edge with `end` 7
-off `wall` …, 7.5 off"). 
+(`brep::fillet::larger_than_face`).
 **A fill stands on the faces it lies along, all along its run** (#1915, `lowering::piece::stood`):
 the strip of each face between the crease and where the ball touches it (or the flat meets it), *as
 the piece's own ends cut it off*, holds no edge the face ends at with the open beyond it. Past such
@@ -1736,6 +1735,19 @@ in the open past its face takes nothing. The kernel asks the same of what it rol
 (`Band::enters`, `smooth::on_body`, and of a fill's flat `fillet::fill_stands`). Not asked: a touch
 on a face the side goes on into past a seam (`Run`'s piece beyond it).
 
+**A carried fill stops at no seam it crosses, so it is carried over none that leaves its surface**
+(#1957, `piece::leaves`). `seams_beside` reads the seams that run beside an edge and lets off one that
+ends at the edge's own end, as the table's rule (the run going on into the next piece). That holds
+where the seam leaves the edge square. Where it leans back over the run (a rib's sloping top rounded
+into its side, the round coming down to the floor where the side's edge ends), the ball's touch crosses
+it short of the run's end, and a piece carried on along the side's plane stood off the round past it:
+0.025 mm² bare at 0.2 beside a rib half proud of a barrel, 0.18 on a plate, and within the gate's bar
+at its probes. `stood` reads such a seam as it reads an edge, parted exactly, and where the face beyond
+it has fallen away from the touch by more than the kernel's slack the run's own construction is refused
+(a hollow, rising over the touch, leaves nothing bare: `stands_within` reads the ball there); the ball is
+then rolled along the whole crease (`Rolls::Whole`), on over the round, and covers it. A flat has no
+such roll and is refused, by the seam and how far off it the flat meets the next face.
+
 Refused by it that was built, each with its back bare where it was measured on the solid: a band
 rounded over its seams' height, on a plate and on a disc; a rib whose rounded top's rounds bring its
 end down to the barrel, its end's foot at any radius; a vane's side at a toe under a slope, carried
@@ -1756,15 +1768,23 @@ of 0.4 was this too: its end's face stands at 64° to the barrel, so the ball's 
 radius, over the end's top edge, and the kernel held it there where the field did not ("disagrees with the
 field").
 
+Two edges hold it at once, one of either face, where both are nearer than it touches them: a low rib on a
+plate little wider than it (#1957, `edge_held::a_rib_low_on_a_narrow_plate_is_filleted_between_its_top_and_the_plates_edge`).
+The field reads each face as far as it reaches by itself, so a ball off both needed no rule of its own there.
+
 Each run is cut off at the faces it ends on, as every run is: at a rib's upright corner the end's fill and
 the side's stop at the two planes, and the ball is not turned about the corner.
 
 Refused still, as it was: a face whose edge comes down to the other face itself at the run's end, a wall of
 no height (`Short::nothing`), for the kernel cuts such a run off by the face across that edge and holds the
 ball there by nothing; a chamfer's flat, which a face holds and no edge does; and what is listed in the
-kernel's contract — of the list above, a toe or a rounded end whose edge comes down before the ball is past it.
+kernel's contract — of the list above, a toe or a rounded end whose edge comes down before the ball is past it:
+both are one thing (#1957), the last ball an edge holds alone being tangent to the face beyond it, short of the
+run's end, where what goes on is the next edge's round and a run cut off at its end would stand bare over the
+face beyond. An edge that lets go past the run's end is built, the ball going back onto the face's surface run on.
 
-**Gate:** `edge_held` (the document's rib, its volumes against an integral of what the balls leave), `overhangs`
+**Gate:** `edge_held` (the document's rib, its volumes against an integral of what the balls leave, and a
+side whose top's round comes down over the run), `overhangs`
 (the solids measured: `bare_back`, no face on the strip's plane looking the
 other way), `tapered_bands`, `rib_foot`, `sphere_rounds`, `flush_ends`,
 `round_lowering::a_round_a_slot_cuts_ends_on_the_slots_sides`; the kernel's `flats_on_faces`.

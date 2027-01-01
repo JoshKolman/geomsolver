@@ -71,6 +71,21 @@ pub(super) fn application(prefix: &str, stmt: u32, n: usize) -> String {
     format!("{prefix}#{stmt}.u{n}.")
 }
 
+/// How many keys deep a use may stand and its application's prefix still be put after the use's own
+/// — deeper than `MAX_DEPTH` nests one; an application past it is numbered from here
+/// (`rooted`), above those one use makes.
+pub(super) const ROOTED: usize = 4 * super::MAX_DEPTH;
+
+/// Where an application is put whose use stands under `prefix`, more than `ROOTED` keys deep, as in
+/// a long chain of sets (#1951): under the outermost `ROOTED` of them, each such application told
+/// from the others by a number of its own.  A prefix put after the last one's all the way down is
+/// as long as the chain, and the chain's names together that squared.
+pub(super) fn rooted(prefix: &str) -> Option<&str> {
+    let mut keys = prefix.match_indices('#').map(|(at, _)| at)
+        .filter(|&at| at == 0 || prefix[..at].ends_with('.'));
+    keys.nth(ROOTED).map(|at| &prefix[..at])
+}
+
 /// The prefix of a named use's application (§9.9, [0.149]), `{where the use stands}{label}#{statement}.{n}.`:
 /// the label one segment with the statement, which no source name can spell, so a face's route
 /// reads it back (`solid::document::route_step`) and two uses of one label stay apart.
