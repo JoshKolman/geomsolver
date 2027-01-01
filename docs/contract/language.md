@@ -1068,8 +1068,9 @@ takes the one that stands the way the frame leans, and the right-handed where th
 two**, which no order, and no name, has a say in. A direction leans toward what it is said only to
 run along (a `parallel` of no sense), and toward the first axis of space that what it is said to be
 square to runs least along, as `views::lean` has it of any axis
-(`a_part_square_to_what_it_runs_along_is_turned_one_way_whatever_the_order`). That choice is
-warned of (W126, `views::unsaid`), at the part, unless another statement may tell the two apart
+(`a_part_square_to_what_it_runs_along_is_turned_one_way_whatever_the_order`). A choice
+that no statement leans, between two ways of being square to something, is warned of (W126,
+`views::unsaid`), at the part, unless another statement may tell the two apart
 (`views::settled_by_more`): one of its directions the two meet differently, or one against what is
 not placed yet, or a second place off its origin
 (`a_part_turned_one_of_two_ways_as_near_is_said_unless_the_document_says_which`). **Where two parts

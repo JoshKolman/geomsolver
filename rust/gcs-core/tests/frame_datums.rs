@@ -1692,13 +1692,16 @@ fn a_part_square_to_what_it_runs_along_is_turned_one_way_whatever_the_order() {
         assert!(near(at, to), "{at:?}");
         said_of(&sources, "p");
     }
-    // one said to run along another with no sense runs the same way as it, as an axis no part's does
+    // one said to run along another with no sense runs the same way as it, as an axis no part's does,
+    // which the document says: it runs that one's way
     for (x, to) in [("p.std.z parallel std.y\n", [30.0, 40.0, 0.0]),
                     ("p.std.z parallel std.x\n", [40.0, 0.0, -30.0])] {
         let sources = in_every_order(&part, &["p := Part()\n", x]);
         let at = stand_alike(&sources, &["p.q"], 4)[0];
         assert!(near(at, to), "{at:?}");
-        said_of(&sources, "p");
+        for src in &sources {
+            assert_eq!(turned_said(src), Vec::<String>::new(), "{src}");
+        }
     }
     // and by no name: another for the part, before and after the line's in the alphabet
     for n in ["a", "zz"] {

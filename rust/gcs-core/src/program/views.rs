@@ -2033,17 +2033,22 @@ impl<'a> Said<'a> {
         b.iter().zip(&a).map(|(b, a)| (b - a) / (2.0 * TURN_STEP)).collect()
     }
 
-    /// How far the frame turned by `by` about `k` stands the way it leans (`leans`).
-    fn toward(&mut self, k: [f64; 3], by: f64) -> f64 {
+    /// How far the frame turned by `by` about `k` stands the way it leans (`leans`): the way of
+    /// what it is said only to run along, and off what it is said to be square to.
+    fn toward(&mut self, k: [f64; 3], by: f64) -> [f64; 2] {
         self.at(k, by);
-        self.part.constraints.iter().filter_map(|c| leans(self.part, c, self.axes))
-            .map(|(d, to, _)| crate::space::dot(d, to)).sum()
+        [true, false].map(|along| {
+            self.part.constraints.iter().filter(|c| along_either_way(c) == along)
+                .filter_map(|c| leans(self.part, c, self.axes))
+                .map(|(d, to, _)| crate::space::dot(d, to)).sum()
+        })
     }
 
-    /// The least turn about `k` that meets what is said, and whether the one the other way is as
-    /// near.  It is then the one that stands the way the frame leans, and the right-handed one
-    /// where that is between the two: the document says neither, and neither goes by the order of
-    /// its statements or by a name.
+    /// The least turn about `k` that meets what is said, and whether another is as near and
+    /// nothing the document says is between them.  Of two as near it is the one that runs the way
+    /// of what it is said only to run along, which the document has run that way; else the one
+    /// that stands the way the frame leans, and the right-handed one where that is between the
+    /// two: none of them goes by the order of the statements or by a name.
     fn least(&mut self, k: [f64; 3]) -> Option<(f64, bool)> {
         use std::f64::consts::{PI, TAU};
         const STEPS: usize = 180;
@@ -2081,12 +2086,18 @@ impl<'a> Said<'a> {
         let least = met.iter().fold(f64::INFINITY, |m, by| m.min(by.abs()));
         let near: Vec<f64> =
             met.into_iter().filter(|by| by.abs() - least < TURN_ALIKE).collect();
-        let by = near.iter().map(|&by| (by, self.toward(k, by))).collect::<Vec<_>>().into_iter()
-            .reduce(|a, b| {
-                let further = if (a.1 - b.1).abs() > 1e-9 { a.1 > b.1 } else { a.0 > b.0 };
-                if further { a } else { b }
-            })?.0;
-        Some((by, near.len() > 1))
+        let near: Vec<(f64, [f64; 2])> =
+            near.into_iter().map(|by| (by, self.toward(k, by))).collect();
+        let apart = |a: f64, b: f64| (a - b).abs() > 1e-9;
+        let &(by, [along, _]) = near.iter().reduce(|a, b| {
+            let further = match (a.1, b.1) {
+                ([x, _], [y, _]) if apart(x, y) => x > y,
+                ([_, x], [_, y]) if apart(x, y) => x > y,
+                _ => a.0 > b.0,
+            };
+            if further { a } else { b }
+        })?;
+        Some((by, near.iter().filter(|(_, [other, _])| !apart(along, *other)).count() > 1))
     }
 }
 
@@ -2139,7 +2150,7 @@ fn to_turn(
 /// **A direction said to run where every way to it is as near turned one of them** (#1976): `z`
 /// square to what it runs along stands at the top of what its row measures, where no turn is
 /// downhill, and which way a search left it was the rounding's.  The frame is turned the way the
-/// direction leans (`Said::leans`) to where it is said to run, which `lean` only starts it on: the
+/// direction leans (`leans`) to where it is said to run, which `lean` only starts it on: the
 /// frame's other axes go round with it.
 fn unbalance(
     sk: &mut Sketch, reads: &[Reads], taken: &BTreeSet<u32>, placed: &mut Placed,
@@ -2169,9 +2180,9 @@ fn unbalance(
                 continue;
             }
             let turn = leans.into_iter().flat_map(|(to, about)| [about, to])
-                .find_map(|a| Some((a, said.least(a)?.0)));
-            let Some((a, by)) = turn else { continue };
-            if !settled_by_more(sk, reads, placed, p, &axes, &said.ids, (a, by)) {
+                .find_map(|a| Some((a, said.least(a)?)));
+            let Some((a, (by, even))) = turn else { continue };
+            if even && !settled_by_more(sk, reads, placed, p, &axes, &said.ids, (a, by)) {
                 placed.even.insert(p);
             }
             turn_frame(sk, a, by, &axes);
