@@ -46,8 +46,8 @@ k on_sphere(view) s := {
   k.center horizontal q
   n := axis
   n perpendicular view
-  k.center coincident n
-  s.center coincident n
+  k.center in n
+  s.center in n
   q in s
 }
 
@@ -92,14 +92,14 @@ component ConeThrough(about: line, q: point, lean: Angle) := { p |
   // Seed: the apex `about`'s length back from its start against the way the cone opens.
   apex := point hint(at: about.p1, along: about, by: -lean / abs(lean))
   private foot := point hint(at: about.p1)
-  apex coincident about
+  apex in about
   // the generator through `q` makes the lean with `about` where the cone opens along it, and its
   // supplement where it opens against it: one apex either way
   private construction through := line(apex, q)
   about angle(90deg - (90deg - abs(lean)) * lean / abs(lean)) through
   // the spine, from the apex to `q`'s foot on `about`: the way the cone opens, as long as the
   // cone is to `q`, whatever the drawing's size
-  foot coincident about
+  foot in about
   private construction across := line(foot, q)
   across perpendicular about
   construction spine := line(apex, foot)
@@ -133,12 +133,12 @@ component Rod(about: line, r: Length) := { p |
 // again.  A solid grown, built exactly, is `std.rounds.Grown`.
 
 // The segment from `a` to `b`: the points on the line through them, from one to the other — where
-// `line(a, b)` as a set, `p coincident l`, is the whole line.
+// `line(a, b)` as a set, `p in l`, is the whole line.
 //
 //   p in std.sets.Segment(m, n)
 component Segment(a: point, b: point) := { p |
   private construction l := line(a, b)
-  p coincident l
+  p in l
   a distance(>= 0mm, along: l) p
   b distance(<= 0mm, along: l) p
 }

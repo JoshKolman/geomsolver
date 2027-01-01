@@ -22,7 +22,7 @@ in std.front {
   base := point hint((1.2, 0))
   coping := point hint((1.2, 2.4))
   wall := line(base, coping)
-  base coincident ground
+  base in ground
   vertical wall
   base distance(1.2m) corner
   length(2.4m) wall
@@ -30,9 +30,9 @@ in std.front {
   foot := point hint((3.6, 0))
   top := point hint((0, 3.6))
   ladder := line(foot, top)
-  foot coincident ground
-  top coincident house
-  coping coincident ladder
+  foot in ground
+  top in house
+  coping in ladder
   length(L) ladder
 
   // As it starts to slide, foot along the ground and top down the house, the ladder turns about

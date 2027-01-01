@@ -45,7 +45,7 @@ component Leg(axle: point, pivot: point, theta: Angle, h: Length) {
   datum := line(pivot, axle)
   pin := point hint((15, 0))
   crank := line(axle, pin)
-  pin coincident orbit
+  pin in orbit
   datum angle(theta) crank
 
   top := point  hint((-24, 31))

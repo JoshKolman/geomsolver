@@ -98,13 +98,13 @@ component Piston(f: group) {
     rc := point hint((ph, rt / 2))
     rb := point hint((L - reye, 0mm))
     rd := point hint((L - reye, 0mm))
-    rb coincident eye
-    rd coincident eye
+    rb in eye
+    rd in eye
     fl parallel rod
     fr parallel rod
     fl := line(ra, rb)
     fr := line(rc, rd)
-    ra coincident skirt
+    ra in skirt
     ra distance(rt / 2, side: left) rod
     ra symmetry(rod) rc
     // the flanks meet the eye on the crown's side of the pin

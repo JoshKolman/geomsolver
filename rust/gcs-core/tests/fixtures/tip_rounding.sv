@@ -22,8 +22,8 @@ preview {
                (inner := line(ij, bi)) -> close
     base angle(110deg) outer
     base angle(250deg) inner
-    std.origin coincident inner
-    pitch.p2 coincident outer
+    std.origin in inner
+    pitch.p2 in outer
     // the base and the tip at their depths, and the two rounds of one radius
     base parallel pitch
     base angle(180deg) tip

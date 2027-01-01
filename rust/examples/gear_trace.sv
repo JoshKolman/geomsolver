@@ -34,7 +34,7 @@ component Unwind(c: circle, datum: line, phase: Angle, u: Angle) {
   p := point
   rad := line(c.center, t)
   s := line(t, p)
-  t coincident c                                       // the string leaves the circle...
+  t in c                                               // the string leaves the circle...
   datum angle(u + phase) rad                   // ...at bearing u from the datum,
   rad perpendicular s                          // perpendicular to the radius there,
   p distance(-(c.r * u / 1rad)) rad            // and taut: let out == arc unwound
@@ -57,10 +57,10 @@ component Flank(base: circle, datum: line, root: circle, tip: circle,
   lo := point hint((0, 0))
   hi := point hint((0, 0))
 
-  lo coincident e hint(t: u0)
-  hi coincident e hint(t: u1)
-  lo coincident root
-  hi coincident tip
+  lo in e hint(t: u0)
+  hi in e hint(t: u1)
+  lo in root
+  hi in tip
 }
 
 component Tooth(base: circle, datum: line, root: circle, tip: circle,

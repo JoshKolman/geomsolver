@@ -68,10 +68,10 @@ component Throw(o: point, ax: line, theta: Angle, shape: group) {
   // the crown of the eye and the heel of the rim, on the arm's own line
   crown := point hint((pin.x + shape.eye * sin(theta), pin.y + shape.eye * cos(theta)))
   heel := point hint((o.x - shape.rim * sin(theta), o.y - shape.rim * cos(theta)))
-  crown coincident eye
-  crown coincident arm
-  heel coincident rim
-  heel coincident arm
+  crown in eye
+  crown in arm
+  heel in rim
+  heel in arm
   // the oil passage, drilled slantwise through the web from the main journal's far side to the
   // pin's (the shaft draws the drilling): seen along the axis, along the arm across both
   oa := point hint((o.x - rj * sin(theta) - shape.oil_radius * cos(theta), o.y - rj * cos(theta) + shape.oil_radius * sin(theta)))
@@ -84,8 +84,8 @@ component Throw(o: point, ax: line, theta: Angle, shape: group) {
   ob distance(shape.oil_radius, side: left) arm
   oc distance(shape.oil_radius, side: right) arm
   od distance(shape.oil_radius, side: right) arm
-  ob coincident kp
-  od coincident kp
+  ob in kp
+  od in kp
   oa distance(rj) o
   oc distance(rj) o
   // which root each point takes, the arm running from `o` up to the pin: each read against
@@ -160,7 +160,7 @@ component StarterRing(o: point, arm: line, o_s: point, at: Length) {
                                   turn: -atan(10mm / rring))
     construction s1 := point hint(at: o, toward: arm.p2, by: hypot(rring, 10mm) / R,
                                   turn: atan(10mm / rring))
-    pp coincident(t == rring / R) arm
+    pp in(t == rring / R) arm
     s0 distance(10mm, side: right) arm
     s1 distance(10mm, side: left) arm
     pp level(arm) s0

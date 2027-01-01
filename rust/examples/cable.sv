@@ -23,7 +23,7 @@ length(13m) cable
 cable minimizes integral(p.z over p)
 
 lamp := point hint(x: 3, y: 4, z: 1)
-lamp coincident cable
+lamp in cable
 shade := point hint(x: 3, y: 4, z: 0.5)
 cord := line(lamp, shade)
 length(0.5m) cord

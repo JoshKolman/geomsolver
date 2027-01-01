@@ -68,7 +68,7 @@ folded := trace(Front(c, x1, y1, z1, a: a, b: b).p over (d in (0mm, 16mm), u in 
 // `held` on the major axis, 35 from the centre: where the front at its end has run a − 35 = 5.
 ya := line(c, y1)
 held := point hint((35, 0, 0))
-held coincident front
+held in front
 c level(ya) held
 c distance(35mm) held
 above := point hint((35, 0, 10))

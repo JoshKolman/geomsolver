@@ -19,7 +19,7 @@ component MemberBlank(generator: line, cone: line, ax: line, view: plane, design
   span.toe coincident toe
   span.heel coincident heel
   private far := point hint(at: ax.p2)
-  far coincident ax
+  far in ax
   ax.p1 distance(normal_module, along: ax) far
   private about := line(ax.p1, far)
   pitch := std.Cone(about)

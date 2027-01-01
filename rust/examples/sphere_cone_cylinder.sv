@@ -1,7 +1,7 @@
 // A sphere, a cone and a cylinder: three surfaces a relation can reach in space, each the
 // library's (`std.sets.Sphere`, `std.sets.Cone`, `std.sets.Cylinder`), built about geometry drawn
 // in a view and each owning one number — a radius, a half-angle, a radius.  None is drawn: each is
-// a set, the points its body holds (§6.21), so a point on one is `p coincident ball` and a line
+// a set, the points its body holds (§6.21), so a point on one is `p in ball` and a line
 // touching one `l tangent shaft` — the body at a contact on the line, and its linearisation along
 // it.
 //

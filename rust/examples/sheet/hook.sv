@@ -28,12 +28,12 @@ component Hook(bent: Int = 1) {
     b1 := point hint((20, 35))
     a2 := point hint((0, 20))
     b2 := point hint((20, 20))
-    a0 coincident back
-    b0 coincident rim
-    a1 coincident back
-    b1 coincident rim
-    a2 coincident back
-    b2 coincident rim
+    a0 in back
+    b0 in rim
+    a1 in back
+    b1 in rim
+    a2 in back
+    b2 in rim
     p0 distance(52mm, along: v) a0
     p0 distance(35mm, along: v) a1
     p0 distance(20mm, along: v) a2

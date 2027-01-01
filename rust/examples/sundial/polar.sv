@@ -32,7 +32,7 @@ in std.top {
   C := point hint((0, 60))
   plate := std.shapes.CenteredRectangle(C, w: width, h: length)
   O midpoint plate.ab
-  N coincident plate.cd
+  N in plate.cd
 }
 
 // the gnomon, a fin on the noon line in the side plane: the style along its top, `height` up,
@@ -66,7 +66,7 @@ repeat 11 as i {
   s := point in std.top hint((0, 0))
   n := point in std.top hint((0, 120))
   s coincident plate.ab
-  n coincident plate.cd
+  n in plate.cd
   hour := line(s, n)
   construction drop_s := line(A, s)
   construction drop_n := line(A, n)

@@ -95,7 +95,7 @@ in std.top {
     // its centre on the far side of the rotor's, about R from it
     private pivot := point hint(at: hub, toward: apex, by: -1, turn: 60deg)
     flank := arc(center: pivot, start: tip, end: next.tip)
-    crown coincident flank
+    crown in flank
   }
   // the first apex on the line of centres, `clearance` in from the generating one
   hub horizontal tip[0]

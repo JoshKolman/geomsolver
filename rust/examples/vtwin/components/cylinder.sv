@@ -76,11 +76,11 @@ component Cylinder(fw: Length) {
     length(2 * hw) mouth
     length(top_u - mouth_u) side_l
     m0 midpoint mouth
-    m0 coincident ax
+    m0 in ax
     m0 distance(mouth_u, along: u) std.up
     // The bore opens at that mouth and leaves the specified side and head walls.
-    b_bl coincident mouth
-    b_br coincident mouth
+    b_bl in mouth
+    b_br in mouth
     bore_l parallel ax
     bore_r parallel ax
     hd perpendicular ax
@@ -92,13 +92,13 @@ component Cylinder(fw: Length) {
     trap0 perpendicular ax
     trap1 parallel ax
     trap2 perpendicular ax
-    t0 coincident side_l
-    t3 coincident side_l
+    t0 in side_l
+    t3 in side_l
     length(trapw) trap1
     t1 distance(trapd, side: right) ax
     t0 distance(trapw / 2, along: u) std.up
-    h0 coincident lid
-    h0 coincident bore_l
+    h0 in lid
+    h0 in bore_l
     // which way round each of those is: the left wall on the left, the head beyond the mouth, the
     // bore inside the walls and below the lid, and the slot running in from the left wall
     k_br distance(>= 0, along: v) k_bl

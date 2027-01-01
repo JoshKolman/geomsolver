@@ -41,9 +41,9 @@ M level(u) Q
 // drawn in P; how long an axis is drawn says nothing about the cone
 gax := line(hint((-110, 0)), hint((-50, 104))) in G
 pax := line(hint((-97, 0)), hint((-28, -39))) in Q
-gax.p1 coincident std.front
+gax.p1 in std.front
 O project gax.p1
-pax.p1 coincident std.front
+pax.p1 in std.front
 A project pax.p1
 gax.p1 distance(120) gax.p2
 pax.p1 distance(80) pax.p2

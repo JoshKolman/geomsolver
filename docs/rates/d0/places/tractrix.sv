@@ -42,7 +42,7 @@ in std.front {
   q level(v) o
   o distance(a * u1, along: u) q
   string := line(p, q)
-  p coincident(t == u1) tr
+  p in(t == u1) tr
   k := point hint((20, 10))
   tl := line(p, k)
   length(10mm) tl

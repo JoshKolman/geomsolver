@@ -128,10 +128,10 @@ component IntakeManifold(o: point, port_r: line, port_l: line) {
   ch_out := arc(center: o, start: co1, end: co0) hint(r: rman + wch / 2)
   radius(rman - wch / 2) ch_in
   radius(rman + wch / 2) ch_out
-  ci0 coincident port_l
-  ci1 coincident port_r
-  co0 coincident port_l
-  co1 coincident port_r
+  ci0 in port_l
+  ci1 in port_r
+  co0 in port_l
+  co1 in port_r
   // each end on its port's side of the crank axis
   o distance(>= 0, along: port_l) ci0
   o distance(>= 0, along: port_r) ci1
@@ -146,7 +146,7 @@ component IntakeManifold(o: point, port_r: line, port_l: line) {
 // A square exhaust passage from a port to its nearest plate edge.
 component ExhaustPassage(opening: point, boundary: line) {
   outlet := point hint(((boundary.p1.x + boundary.p2.x) / 2, opening.y))
-  outlet coincident boundary
+  outlet in boundary
   opening horizontal outlet
   center := line(opening, outlet)
   a := components.parts.At(opening, dx: 0mm, dy: wch / 2)

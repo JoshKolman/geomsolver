@@ -58,7 +58,7 @@ component Flank(side: Scalar) {
   param v: Scalar over (0, 1)
   lv := plane
   lv aligned std.top
-  lv.origin coincident(t == v) skin.r0
+  lv.origin in(t == v) skin.r0
   in lv {
     rail := skin at v
     chord := line(rail.k0, rail.k11)
@@ -75,7 +75,7 @@ component Form() {
   param v: Scalar over (0, 1)
   lv := plane
   lv aligned std.top
-  lv.origin coincident(t == v) port.skin.r0
+  lv.origin in(t == v) port.skin.r0
   in lv {
     a := port.skin at v
     b := starboard at v
@@ -98,7 +98,7 @@ component Abreast(flank: group, at: point, s: Scalar, near: Length = 12mm) {
     skin := point hint((at.x, near))
   }
   at level(std.x) skin
-  skin coincident waterline
+  skin in waterline
 }
 
 // a flank's waterline `z` over the keel
@@ -291,9 +291,9 @@ component Hull() {
     at_quarter := fix(x == stations.quarter.at) point hint((-25, 9))
     at_waist := fix(x == stations.waist.at) point hint((-5, 10.8))
     at_bow := fix(x == stations.bow.at) point hint((22.3, 23.2))
-    at_quarter coincident low_sweep
-    at_waist coincident low_sweep
-    at_bow coincident low_reach
+    at_quarter in low_sweep
+    at_waist in low_sweep
+    at_bow in low_reach
   }
   quarter := Abreast(form.port, at_quarter, s: hint(0.304))
   waist := Abreast(form.port, at_waist, s: hint(0.4))
@@ -331,12 +331,12 @@ component Hull() {
       round(r: 2.12mm) close
     construction turn := line(hollow_p, full_p)
     construction turning := line(hollow_s, full_s)
-    turn_p coincident turn
-    turn_s coincident turning
-    p_quarter coincident aft_p
-    p_waist coincident aft_p
+    turn_p in turn
+    turn_s in turning
+    p_quarter in aft_p
+    p_waist in aft_p
     over_p := point hint((10.3, 15.3))  // where the bow's wall takes over
-    over_p coincident mid_p
+    over_p in mid_p
   }
 
   // and at the bow, in the plane of its underside: an arch from side to side round the stem
@@ -346,7 +346,7 @@ component Hull() {
   arch.v parallel(sense: same) std.y
   stem := point hint((30.8, 0, 25.76))
   stem coincident form.starboard.r11
-  stem coincident arch
+  stem in arch
   in arch {
     b_over := fix(x == -takes_over) point hint((-0.3, 15.3))
     b_bow := point hint((12.2, 9.9))
@@ -362,17 +362,17 @@ component Hull() {
     aft_c level(u) widest
     meet := point hint((20.75, 1.3))
     side_p := arc(center: aft_c, start: meet, end: widest)
-    b_over coincident side_p
-    b_bow coincident side_p
+    b_over in side_p
+    b_bow in side_p
     construction lead := line(aft_c, nose)
-    meet coincident lead
+    meet in lead
     fore_c := point hint((-7, 18))
     narrow := point hint((-7, -16))
     meet_s := point hint((20.75, -1.3))
     fore_c symmetry(arch.u) aft_c
     fore_c level(u) narrow
     construction lead_s := line(fore_c, nose)
-    meet_s coincident lead_s
+    meet_s in lead_s
     side_s := arc(center: fore_c, start: narrow, end: meet_s)
     tip := radius(2.3mm) arc(center: nose, start: meet_s, end: meet)
     back_p := fix(x == -2 * past) point hint((-80, 16))

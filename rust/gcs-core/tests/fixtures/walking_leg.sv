@@ -40,7 +40,7 @@ component Leg(axle: point, pivot: point, theta: Angle, j: Length, k: Length,
   datum := line(pivot, axle)
   pin := point hint((7.9, -12.8))
   crank := line(axle, pin)
-  pin coincident orbit
+  pin in orbit
   datum angle(theta) crank
 
   top := point hint((-19.3, 29.2))
@@ -95,8 +95,8 @@ in std.front {
   // where the foot comes down, and where it leaves
   first := point hint((-63.7, -91.5))
   last := point hint((-17.5, -91.5))
-  first coincident(t == -70deg) stance
-  last coincident(t == 50deg) stance
+  first in(t == -70deg) stance
+  last in(t == 50deg) stance
   first distance(stride, along: std.x) last
 }
 every q in stance: ground distance(<= eps, along: std.z) q

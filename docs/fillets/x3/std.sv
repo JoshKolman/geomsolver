@@ -15,7 +15,7 @@
 // -- one edge ----------------------------------------------------------------------------------
 
 // Where the surfaces of faces `a` and `b` meet, and the part of that which is the body's edge.
-// A face is its patch (`q coincident a`: on the face itself) and has a surface (`a.surface`: the
+// A face is its patch (`q in a`: on the face itself) and has a surface (`a.surface`: the
 // whole plane, cylinder or cone it lies on); `p inside a` is the surface's material side.
 component Meeting(a: face, b: face) := { q |                                       // [F1]
   q in boundary(a.side)

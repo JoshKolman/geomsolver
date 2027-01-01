@@ -14,10 +14,10 @@ use lofts
 component Body(g: line, up: axis, front: plane, rail: spline, s: Scalar) {
   st := lofts.OnLine(g, up: up, s: s)
   rim := point in st.n, front
-  rim coincident rail
+  rim in rail
   in st.n {
     k := circle(center: st.n.origin)
-    rim coincident k
+    rim in k
   }
   f := face(k)
 }
@@ -37,7 +37,7 @@ in std.front {
   k0 := point hint((30mm, 40mm))
   k1 := point hint((12mm, 80mm))
   rail := spline(r0, k0, k1, r2)
-  r1 coincident rail
+  r1 in rail
   vertical (foot := line(r0, k0))
   length(40mm) foot
   vertical (lip := line(k1, r2))

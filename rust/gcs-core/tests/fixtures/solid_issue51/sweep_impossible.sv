@@ -8,7 +8,7 @@ in std.front {
   c := circle(center:o) hint(r: 1)
   radius(1mm) c
   p := point hint((0.5, 0.8660254037844386))
-  p coincident c
+  p in c
   o distance(reach,along:u) p
   resultfp0 := point
   fix((0, 0)) resultfp0

@@ -20,7 +20,7 @@ use std.place (on_u, square)
 // `g`, so its normal runs along `g` (README, finding 7).
 component OnLine(g: line, up: axis, s: Scalar) {
   m := point
-  m coincident(t == s) g
+  m in(t == s) g
   n := plane(u: hint(dir: up, turn: -90deg, about: g), v: hint(dir: up))
   n.origin coincident m
   n square(up: up) g
@@ -32,7 +32,7 @@ component OnLine(g: line, up: axis, s: Scalar) {
 // in one plane this is the rotation-minimising frame.
 component OnArc(g: arc, up: axis, s: Scalar) {
   m := point
-  m coincident(t == s) g
+  m in(t == s) g
   out := line(g.center, m)
   n := plane
   n.origin coincident m
@@ -45,7 +45,7 @@ component OnArc(g: arc, up: axis, s: Scalar) {
 // again rotation-minimising for a guide in one plane).
 component OnSpline(g: spline, up: axis, s: Scalar) {
   m := point
-  m coincident(t == s) g
+  m in(t == s) g
   q := point
   tl := line(m, q)
   g tangent(at: m) tl
@@ -74,7 +74,7 @@ component Screwed(ax: axis, base: plane, pitch: Length, turns: Scalar, s: Scalar
   n.u parallel out
   n.v parallel ax
   base.origin distance(pitch * turns * s, along: ax) n.origin
-  n.origin coincident ax
+  n.origin in ax
 }
 
 // A helix's normal station: the plane square to the helix of radius `r` about `ax`, rising `pitch`

@@ -73,8 +73,8 @@ component CylinderHead(cycle: Angle) {
                           std.side.origin.y + deck + gasket + (D / 2 - vs) * tan(va)))
     seat_e := point hint((std.side.origin.x - vs,
                           std.side.origin.y + deck + gasket + (D / 2 - vs) * tan(va)))
-    seat_i coincident roof_r
-    seat_e coincident roof_l
+    seat_i in roof_r
+    seat_e in roof_l
     std.side.origin distance(vs, along: u) seat_i
     std.side.origin distance(-vs, along: u) seat_e
     cam_i := point hint((std.side.origin.x + camx, std.side.origin.y + camh + gasket))

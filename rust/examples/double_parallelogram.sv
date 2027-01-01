@@ -21,7 +21,7 @@ in std.front {
   bar := line(hint((20, 22)), hint((70, 22)))
   length(2 * bay) bar
   pin := point hint((45, 22))
-  pin coincident bar
+  pin in bar
   bar.p1 distance(bay) pin
 
   // and the cranks between them

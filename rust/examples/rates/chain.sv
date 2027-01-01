@@ -9,7 +9,7 @@
 //   rate(p over s) distance(1, along: tl)   // ...at unit speed
 //
 // `c` and `v` are left unbound, so they are unknowns of the drawing, and the chain's far end lands
-// on `b` after its length: `b coincident(t == 150mm) chain`. That is a two-point problem, and the
+// on `b` after its length: `b in(t == 150mm) chain`. That is a two-point problem, and the
 // drawing solves it as it solves anything: the contact's gradient in `c` and `v` is the flow's
 // sensitivity to them, carried through the integration (#339 D2). The solve shoots.
 //
@@ -41,7 +41,7 @@ in std.front {
   fix((0mm, 0mm)) a
   fix((100mm, 0mm)) b
   hang := Chain(a, c: hint(30mm), v: hint(-75mm), s: 0mm)
-  b coincident(t == 150mm) chain             // ...and reaches b after its length
+  b in(t == 150mm) chain                     // ...and reaches b after its length
   rope := curve(a, b)
   length(150mm) rope
 }

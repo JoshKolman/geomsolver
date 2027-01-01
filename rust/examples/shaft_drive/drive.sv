@@ -40,19 +40,19 @@ in std.front {
 }
 axle := axis
 axle parallel(sense: same) std.y
-axle_c coincident axle
+axle_c in axle
 // the two axes as drawn lines, for ordinates along them and the sets about them
 y_end := point
-y_end coincident std.y
+y_end in std.y
 std.origin distance(10mm, along: std.y) y_end
 construction bb_line := line(std.origin, y_end)
 axle_end := point
-axle_end coincident axle
+axle_end in axle
 axle_c distance(10mm, along: std.y) axle_end
 construction axle_line := line(axle_c, axle_end)
 drive_side := axis
 drive_side parallel(sense: opposite) std.y
-std.origin coincident drive_side
+std.origin in drive_side
 
 // -- the spiral bevel pairs ---------------------------------------------------------------------
 // One pair, laid out and cut once, standing twice.  At the bottom bracket its gear rides the sun's
@@ -80,15 +80,15 @@ pair.margins.pinion_outer regular(pair.least, by: pair.margins.pinion_cut) pair.
 flip := axis
 flip perpendicular std.y
 flip perpendicular centres
-pair.std.origin coincident std.y
+pair.std.origin in std.y
 pair.gear_member.ax parallel(sense: same) std.y
 pair.pinion_member.ax perpendicular flip
 pair.pinion_member.ax.p1 distance(<= 0mm, along: std.x) pair.pinion_member.ax.p2
 std.origin distance(pinion_y, along: std.y) pair.pinion_member.foot
 flip_c := point
-flip_c coincident pair.pinion_member.ax
+flip_c in pair.pinion_member.ax
 mid distance(0mm, along: centres) flip_c
-flip_c coincident flip
+flip_c in flip
 
 // The pinion's mean point at the hub, on the shaft's axis.
 hub_foot := pair.pinion_member.foot at(under: flip) 180deg
@@ -124,7 +124,7 @@ hub_pinion := pinion_part at(under: flip) 180deg
 // -- the planetary -------------------------------------------------------------------------------
 // Its mid-plane `ring_y` out on the non-drive side, its axis the bracket's, toward the drive side.
 bb_mid := point
-bb_mid coincident std.y
+bb_mid in std.y
 std.origin distance(ring_y, along: std.y) bb_mid
 box := planetary.Planetary()
 box seats(turn: 0deg, up: drive_side, east: std.x) bb_mid
@@ -132,7 +132,7 @@ box seats(turn: 0deg, up: drive_side, east: std.x) bb_mid
 // A point `d` along the line `ax` from `from`: where a crank stands on the spindle.
 component At(ax: line, from: point, d: Length) {
   p := point
-  p coincident ax
+  p in ax
   from distance(d, along: ax) p
 }
 
@@ -154,7 +154,7 @@ right_end := At(bb_line, std.origin, d: -crank_face - 11mm)
 left_end := At(bb_line, std.origin, d: crank_face + 11mm)
 down := axis
 down parallel(sense: opposite) std.z
-std.origin coincident down
+std.origin in down
 right_crank := Crank(throw: crank_throw, boss: 17mm, eye: 10mm, bore: spindle_d)
 right_crank seats(turn: 0deg, up: std.z, east: std.x) right_end.p
 left_crank := Crank(throw: crank_throw, boss: 17mm, eye: 10mm, bore: spindle_d)

@@ -38,7 +38,7 @@ in std.front {
 
   // the axis, and the one statement that places where it strikes
   p := point hint((50, 0))
-  p coincident m
+  p in m
   incoming := line(s, p)
   outgoing := line(p, t)
   incoming angle(m, outgoing) m
@@ -47,5 +47,5 @@ in std.front {
   image := point hint((10, -40))
   s symmetry(m) image
   sight := line(image, t)
-  claim p coincident sight
+  claim p in sight
 }

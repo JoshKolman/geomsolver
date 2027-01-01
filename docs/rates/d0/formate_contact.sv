@@ -40,7 +40,7 @@ component Contact(action: surface, line0: curve, pinion: frame, gear: frame, phi
   x := point
   x coincident action                           // the surface of action: the free function
   initially {
-    x coincident(t == sigma) line0              // the Cauchy data: the line at the home phase
+    x in(t == sigma) line0                      // the Cauchy data: the line at the home phase
   }
   k := point
   nl := line(x, k)

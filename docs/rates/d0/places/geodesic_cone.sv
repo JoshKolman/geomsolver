@@ -29,7 +29,7 @@ component OnCone(o: point, ax: axis, half: Angle, s: Length) {
   tl := line(p, q)
   nl := line(p, w)
   gen angle(half) ax
-  w coincident ax
+  w in ax
   nl perpendicular gen
   length(10mm) tl
   tl perpendicular nl

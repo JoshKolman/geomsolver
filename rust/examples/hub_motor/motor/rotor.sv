@@ -34,8 +34,8 @@ component Magnet(theta: Angle) {
     construction e2 := line(std.origin, p3)
     e1 angle(magnet_arc / 2) mc
     mc angle(magnet_arc / 2) e2
-    p1 coincident e1
-    p2 coincident e2
+    p1 in e1
+    p2 in e2
     // the inner corners on their edges' rays, not the lines' far side behind the axle
     std.origin distance(>= 0, along: mc) p1
     std.origin distance(>= 0, along: mc) p2

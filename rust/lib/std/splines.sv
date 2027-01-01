@@ -63,8 +63,8 @@ component FormToothed(form: SplineForm, m: Length, Z: Int, ra: Length, shift: Le
     o distance(back, along: u) d
     rack := (crest := line(a, b)) -> round(r: form.rho * m) (right := line(b, c)) ->
             (rear := line(c, d)) -> (left := line(d, a)) -> round(r: form.rho * m) close
-    pr coincident right
-    pl coincident left
+    pr in right
+    pl in left
     radial angle(form.alpha) right
     radial angle(180deg - form.alpha) left
   }

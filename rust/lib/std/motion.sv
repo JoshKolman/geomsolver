@@ -92,8 +92,8 @@ component Screw(toward: axis, m: frame, seen_from: frame, pitch: Length) {
   fix((0, 0, 0)) origin
   private a := point
   private b := point
-  a coincident isa
-  b coincident isa
+  a in isa
+  b in isa
   origin level(isa) a
   a distance(10mm, along: isa) b
   a distance(>= 0mm, along: toward) b
