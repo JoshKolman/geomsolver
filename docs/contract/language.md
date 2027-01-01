@@ -992,7 +992,9 @@ known way until the frame stands (`a_part_holding_a_turned_frame_starts_where_it
 square to what it is stated to run along leans toward it**, where that is held or placed (`views::lean`): an unsensed
 `parallel` reads the sine of the angle, at rest at a right angle, and a part mated a quarter turn
 from its seed stood there unsolved unless some other row moved it
-(`a_part_mated_a_quarter_turn_from_its_seed_starts_turned`). Leant to an axis not placed yet, a
+(`a_part_mated_a_quarter_turn_from_its_seed_starts_turned`). One seeded along what it is stated to
+be square to leans off it, the cosine at rest there: a circle in space whose radius starts where it is
+stated (`space_paths::a_circle_in_space_stands_square_to_an_axis_of_its_own`). Leant to an axis not placed yet, a
 plane of `benchy.sv` started turned to that one's seed. A valued frame's axes are placed once the
 points it carries stand (`Placed::carried`), so a part mated in its block is seeded there too
 (`called_in_valued_frames::a_call_mated_to_the_datums_in_the_block_is_carried`).

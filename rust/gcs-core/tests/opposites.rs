@@ -265,6 +265,15 @@ fn every_word_reads_it() {
     }
     one_figure(&format!("{line}l perpendicular std.y\nl angle(30deg, about: std.y) ~\n"), "std.x",
                &["q"]);
+    // in a plane, and a point in it, where it is the first word of its statement too
+    let flat = |said: &str| {
+        let e = solved(&format!("{HEAD}{line}{said}\nr := point hint((3, 1, 2))\nr in -l\n\
+                                 o distance(7mm) r\n"));
+        points(&e, &["q", "r"])
+    };
+    let (one, other) = (flat("l in std.top"), flat("-l in std.top"));
+    assert!(one[0][2].abs() < 1e-7, "in the plane: {one:?}");
+    assert!(one.iter().zip(&other).all(|(a, b)| norm(sub(*a, *b)) < 1e-7), "{one:?} {other:?}");
     let turned = |about: &str| {
         let e = solved(&format!("{HEAD}{line}l perpendicular std.x\n\
                                  std.y angle(30deg, about: {about}) l\n"));

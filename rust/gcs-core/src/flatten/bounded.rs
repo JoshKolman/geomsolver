@@ -63,11 +63,6 @@ impl Walk<'_> {
             let (abs, _) = self.look(&alias).raw(r, sc).filter(|(_, rest)| rest.is_empty())?;
             curves.get(abs.as_str()).map(|&at| (abs, at))
         };
-        // whether `r`, written in `sc`, is a `face` formal itself
-        let formal = |r: &Ref, sc: &Scope| r.path.is_empty() && sc.prefixes.iter()
-            .map(|p| format!("{p}{}", r.root.text))
-            .find(|k| self.faced.contains(k) || self.names.contains(k))
-            .is_some_and(|k| self.faced.contains(&k));
         // each to be read over a face: the statement, its `k`th reference, and the curve
         let mut found: Vec<(usize, usize, (String, usize))> = Vec::new();
         for (i, (st, _, sc)) in self.out.iter().enumerate() {
@@ -75,7 +70,7 @@ impl Walk<'_> {
                 Some(Sweep::Prism { .. } | Sweep::Through | Sweep::Revolve { .. })));
             let mut term = None;
             for (k, r) in read(&st.kind).into_iter().enumerate() {
-                if !swept && !formal(r, sc) {
+                if !swept && !self.face_formal(r, sc) {
                     continue;
                 }
                 if !swept && !*term.get_or_insert_with(|| self.in_solid(st, sc, &alias)) {
@@ -92,6 +87,14 @@ impl Walk<'_> {
             }
             self.named_from(i, &face);
         }
+    }
+
+    /// Whether `r`, written in `sc`, is a `face` formal itself.
+    pub(super) fn face_formal(&self, r: &Ref, sc: &Scope) -> bool {
+        r.path.is_empty() && sc.prefixes.iter()
+            .map(|p| format!("{p}{}", r.root.text))
+            .find(|k| self.faced.contains(k) || self.names.contains(k))
+            .is_some_and(|k| self.faced.contains(&k))
     }
 
     /// The face the curve `abs`, declared at `at`, bounds, made where it is not yet: its name.

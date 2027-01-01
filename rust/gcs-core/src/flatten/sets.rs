@@ -557,9 +557,15 @@ impl<'a> Walk<'a> {
         // each operand by where its name is read, what it reaches past what declares it
         let mut found: BTreeMap<(String, String), (String, Vec<String>)> = BTreeMap::new();
         let mut roots: BTreeSet<String> = BTreeSet::new();
+        let mut formals: BTreeSet<(String, String)> = BTreeSet::new();
         for (r, sc) in &wanted {
             let key = (sc.prefix().to_string(), ref_text(r));
             if found.contains_key(&key) {
+                continue;
+            }
+            // a closed curve given to a `face` formal is read as the face it bounds (`bounded_faces`)
+            if self.face_formal(r, sc) {
+                formals.insert(key);
                 continue;
             }
             let Some((abs, rest)) = self.look(&alias).find(r, sc) else { continue };
@@ -603,7 +609,7 @@ impl<'a> Walk<'a> {
             // a frame declared bare is a plane or none by what the drawing says of it
             let bare = rest.is_empty() && own.is_some_and(|o| o.1);
             kind.filter(|_| !bare).map(|k| (key, k))
-        }).collect();
+        }).chain(formals.into_iter().map(|key| (key, K::Face))).collect();
         if known.is_empty() && faces.is_empty() {
             return;
         }

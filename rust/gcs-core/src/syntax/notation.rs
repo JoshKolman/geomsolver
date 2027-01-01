@@ -263,6 +263,11 @@ fn past_ref(t: &[T], j: usize) -> Option<usize> {
     steps(t, j + 1)
 }
 
+/// Past a reference at `j`, after any sign an axis or a line is turned round by (#1897).
+fn signed_end(t: &[T], j: usize) -> Option<usize> {
+    if punct(t, j, '-') { super::words::past_ref(t, j) } else { past_ref(t, j) }
+}
+
 /// Past the `.name` and `[…]` steps from `j`.
 fn steps(t: &[T], mut j: usize) -> Option<usize> {
     loop {
@@ -277,8 +282,11 @@ fn steps(t: &[T], mut j: usize) -> Option<usize> {
 }
 
 /// Past an operand at `j`: a set written in place, `boundary(…)`, a call with what follows it
-/// (`Station(g, s).f`), or a reference.
+/// (`Station(g, s).f`), or a reference, an axis or a line turned round among them (`-std.x`).
 fn operand_end(t: &[T], j: usize) -> Option<usize> {
+    if punct(t, j, '-') {
+        return signed_end(t, j);
+    }
     if super::words::set_at(t, j).is_some() {
         return Some(close(t, j)? + 1);
     }
@@ -594,6 +602,10 @@ impl Lowering<'_> {
     /// none the notation lowers.
     fn statement(&mut self, i: usize, hi: usize, out: &mut Vec<T>) -> Option<usize> {
         let t = self.t;
+        // `-l in P`, a line turned round, opens a membership alone
+        if punct(t, i, '-') {
+            return self.membership(i, hi, out);
+        }
         match word(t, i)? {
             "claim" if self.block(i + 1).is_some() => self.each(i + 1, true, out),
             "every" if !self.in_set(i) && self.block(i).is_some() => self.each(i, false, out),
@@ -666,6 +678,11 @@ impl Lowering<'_> {
     /// told once every name is known (`flatten::sets`).
     fn drawn(&self, a: usize, b: usize) -> Option<Drawn> {
         let t = self.t;
+        // turned round, it is an axis or a line, whatever it is reached through
+        if punct(t, a, '-') {
+            let (k, open) = super::words::past_signs(t, a);
+            return Some(self.drawn(k, b - open).unwrap_or(Drawn::Other));
+        }
         let name = word(t, a)?;
         if b == a + 1 {
             return self.names.drawn(name, a);
@@ -1027,7 +1044,7 @@ impl Lowering<'_> {
     /// it was `not in`, and the word's span.
     fn member_word(&self, i: usize) -> Option<(usize, usize, bool, Span)> {
         let t = self.t;
-        let point = past_ref(t, i)?;
+        let point = signed_end(t, i)?;
         match (word(t, point), word(t, point + 1)) {
             (Some("in"), _) => Some((point, point + 1, false, t[point].1)),
             (Some("not"), Some("in")) => {

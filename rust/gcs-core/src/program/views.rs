@@ -944,10 +944,13 @@ fn solve_apart(part: &mut Sketch) -> (BTreeSet<u32>, bool) {
 /// or stands already: an unsensed `parallel` reads the sine of the angle between the two, whose
 /// slope is nil at a right angle, so a part mated a quarter turn from where it is seeded would stay
 /// there, its rows at rest and not holding.  Which way it turns no statement says: toward what it
-/// is to run along.
+/// is to run along.  **And one seeded along what it is stated to be square to leans off it**, the
+/// cosine of the two having no slope there either: a circle's own axis, seeded in the plane the
+/// circle comes to lie in.
 fn lean(part: &mut Sketch) {
-    use crate::space::{add, dot, normalised, scale, sub};
-    /// The cosine under which two directions are square, and how far one is leant to the other.
+    use crate::space::{add, dot, norm, normalised, scale, sub};
+    /// The cosine under which two directions are square, or the sine under which they run along one
+    /// another, and how far one is leant.
     const SQUARE: f64 = 1e-6;
     const LEAN: f64 = 0.1;
     let free = |sk: &Sketch, e: EntRef| match e.kind {
@@ -962,19 +965,29 @@ fn lean(part: &mut Sketch) {
         }
         _ => None,
     };
-    let runs: Vec<[EntRef; 2]> = part.constraints.iter()
-        .filter(|c| c.acts() && c.kind == CKind::Parallel3 && c.side().is_none())
-        .map(|c| [c.args[0].ent(), c.args[1].ent()]).collect();
-    for [a, b] in runs {
+    let runs: Vec<(bool, [EntRef; 2])> = part.constraints.iter()
+        .filter(|c| c.acts() && match c.kind {
+            CKind::Parallel3 => c.side().is_none(),
+            k => k == CKind::Perpendicular3,
+        })
+        .map(|c| (c.kind == CKind::Parallel3, [c.args[0].ent(), c.args[1].ent()])).collect();
+    for (along_it, [a, b]) in runs {
         let (e, to) = match (free(part, a), free(part, b)) {
             (true, false) => (a, b),
             (false, true) => (b, a),
             _ => continue,
         };
         let (Some(d), Some(to)) = (along(part, e), along(part, to)) else { continue };
-        if dot(d, to).abs() >= SQUARE {
-            continue;
-        }
+        let cos = dot(d, to);
+        let to = match along_it {
+            true if cos.abs() < SQUARE => to,
+            // off it toward the axis of space it runs least along
+            false if norm(sub(d, scale(to, cos))) < SQUARE => {
+                let k = (0..3).fold(0, |k, i| if to[i].abs() < to[k].abs() { i } else { k });
+                [0, 1, 2].map(|i| f64::from(i == k))
+            }
+            _ => continue,
+        };
         let Some(d) = normalised(add(d, scale(to, LEAN))) else { continue };
         for (q, v) in part.axes[e.i()].d.into_iter().zip(d) {
             let q = &mut part.params[q as usize];

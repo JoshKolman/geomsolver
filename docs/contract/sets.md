@@ -102,10 +102,14 @@ line, an arc the arc alone, a circle the whole circle, and the piece between two
 `std.sets.Segment(a, b)`.  `coincident` is between two like things, two points or two lines or axes.
   - **Which a lowered `in` is** is read where the operand's kind is known: `Walk::memberships`
     (`flatten/sets.rs`), before a round of set uses, of a name declared or reached by a path
-    (`EntKind::holds_points`), and `relations::member_of` of the rest, once it is an entity.  From
+    (`EntKind::holds_points`; a `face` formal a curve is given to is a face, `Walk::face_formal`),
+    and `relations::member_of` of the rest, once it is an entity.  From
     there the statement is the one contact it always was, its internal word `coincident`, and the
     kinds a point and its holder make are spelled `in` (`CKind::operator`), so a report, the lift and
     an edit (`edit/datums.rs`: `a in v0`) write it.
+  - **An axis or a line turned round is in, and holds points, as it was** (`p in -std.x`, `-l in P`):
+    the notation reads the sign with the reference (`notation::signed_end`), and what it names is
+    drawn, whatever it is reached through.  `tests/opposites.rs` is the gate.
   - **A face of a solid by its path** is one there, in a set's body: `q in block.near` is on the
     face, bounded by its edges, as `q in a` is of a formal `a: face`, and `q in block.near.side` on
     the side its material is on.  `q not in block.near` is E040 naming `.side`,
