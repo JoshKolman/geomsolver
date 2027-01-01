@@ -27,6 +27,7 @@ mod ball_paths;
 mod bare_plane;
 mod beams;
 mod benchy;
+mod beside_poles;
 mod bench_documents;
 mod bent_sheet;
 mod bindings;

@@ -107,6 +107,7 @@ mod patch_layers;
 mod pinch_points;
 mod placed_images;
 mod planar;
+mod pole_measures;
 mod raster_moves;
 mod rational;
 mod resting_touches;
