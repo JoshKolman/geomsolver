@@ -2883,6 +2883,10 @@ impl<'a> Walk<'a> {
                 None => {}
             }
         }
+        // (and nothing is traced of a call so given)
+        let calls = failed.iter().filter(|k| self.words.arguments.contains(*k)
+            && !self.words.use_aliases.contains(*k)).cloned();
+        self.checks.refused_formals.extend(calls);
         failed
     }
 
@@ -3166,7 +3170,7 @@ impl<'a> Walk<'a> {
     }
 
     /// Whether `kind` declares a curve over an instance given what is no number
-    /// (`Checks::refused_numbers`), or over one whose body gives a call of its own one — unless
+    /// (`Checks::refused_formals`), or over one whose body gives a call of its own one — unless
     /// for an unknown it reads, which the curve reads as a column and says for itself — or one a
     /// relation was left out of (`Checks::unstated`), or along a parameter of a drawing one was.
     fn over_unread(&self, kind: &StmtKind) -> bool {
@@ -3180,7 +3184,7 @@ impl<'a> Walk<'a> {
         if whole && matches!(c.target, CurveTarget::Drawn(_)) {
             return !self.checks.unstated.is_empty();
         }
-        of.is_some_and(|of| !of.instance.is_empty() && (self.checks.refused_numbers.iter().any(|n| {
+        of.is_some_and(|of| !of.instance.is_empty() && (self.checks.refused_formals.iter().any(|n| {
             let formal = n.strip_prefix(&of.instance);
             formal.is_some_and(|f| !f.contains('.') || !self.checks.over_unknown.contains(n))
         }) || self.checks.unstated.iter().any(|n| n.starts_with(&of.instance))))

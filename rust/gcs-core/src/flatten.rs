@@ -1357,12 +1357,13 @@ struct Checks {
     void: BTreeSet<String>,
     /// Those this walk finds.
     voided: BTreeSet<String>,
-    /// The numeric formals (`s.w`) an earlier walk found given what is no number, each said at its
-    /// argument (#1854, `expand_faces`): the call's body is walked, for what else is wrong in it,
-    /// and what reads the formal is quiet as what reads a definition that did not work out is.
+    /// The formals (`s.w`) an earlier walk found given what is no number, or nothing drawn, each
+    /// said at its argument (#1854, `expand_faces`): the call's body is walked, for what else is
+    /// wrong in it, and what reads the formal is quiet as what reads a definition that did not work
+    /// out is.
     unread: BTreeSet<String>,
     /// Those this walk finds.
-    refused_numbers: BTreeSet<String>,
+    refused_formals: BTreeSet<String>,
     /// Those among them whose text is a number once an unknown of the drawing it reads is: what
     /// a curve over an instance holding the call reads as its column (`Walk::over_unread`).
     over_unknown: BTreeSet<String>,
@@ -1742,7 +1743,7 @@ pub fn expand_faces(
 struct Found {
     /// See `Checks::voided`.
     voided: BTreeSet<String>,
-    /// See `Checks::refused_numbers`.
+    /// See `Checks::refused_formals`.
     unread: BTreeSet<String>,
     /// See `Checks::left_out`.
     unstated: BTreeSet<String>,
@@ -2179,7 +2180,7 @@ impl<'a> Walk<'a> {
             "nothing said of {:?}", self.checks.unworked);
         let found = Found {
             voided: std::mem::take(&mut self.checks.voided),
-            unread: std::mem::take(&mut self.checks.refused_numbers),
+            unread: std::mem::take(&mut self.checks.refused_formals),
             unstated: std::mem::take(&mut self.checks.left_out),
         };
         (Expansion {

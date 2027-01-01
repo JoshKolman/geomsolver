@@ -71,6 +71,34 @@ fn own(doc: &str, says: &[(&str, &str)]) {
     told(&format!("{OWN}{doc}"), says);
 }
 
+/// A number given for what is drawn, or nothing given, is that alone.
+#[test]
+fn what_is_given_no_entity_is_that_alone() {
+    let twice = "(face(p)) * 1mm";
+    told(&format!("bb := solid(std.solids.Prism({twice}, from: 0mm, to: 5mm))"),
+         &[(twice, &format!("E103 `section` wants an entity, and `{twice}` is a number"))]);
+    for (call, f) in [("std.Turned(p * 1mm, a)", "o"), ("Cc(p * 1mm, r: 2mm)", "c"),
+                      ("Oo(p * 1mm, r: 2mm)", "c"), ("Bb(p * 1mm, r: 2mm)", "c"),
+                      ("std.sets.Ball(p * 1mm, r: 2mm)", "center")] {
+        let why = format!("E103 `{f}` wants an entity, and `p * 1mm` is a number");
+        own(&format!("hh := {call}"), &[("p * 1mm", &why)]);
+        if f == "center" || call.starts_with("Bb") {
+            own(&format!("bb := solid({call})"), &[("p * 1mm", &why)]);
+            own(&format!("hh := {{ q | q in {call} }}"), &[("p * 1mm", &why)]);
+        }
+    }
+    own("hh := Oo(r: 2mm)", &[("hh := Oo(r: 2mm)", "E103 missing point argument `c`")]);
+    own("hh := Cc(hint((1, 2)), r: 2mm)",
+        &[("hint((1, 2))", "E103 `c` is not a number, so there is nothing to seed")]);
+    // and a curve of the call is none
+    let arm = "component Arm(a: point, t: Length) {\n  c := point hint((5mm, 1mm))\n  a distance(t, \
+               along: v) c\n  a distance(1mm, along: u) c\n}\n";
+    for (given, why) in [("p * 1mm", "E103 `a` wants an entity, and `p * 1mm` is a number"),
+                         ("nosuch", "E101 no such entity: `nosuch`")] {
+        told(&format!("{arm}k := trace(Arm({given}).c over t in (1mm, 4mm))"), &[(given, why)]);
+    }
+}
+
 /// The definition's own mistake is said in the definition, whatever a call gives it.
 #[test]
 fn a_definitions_own_mistake_is_said_there() {
@@ -123,6 +151,9 @@ fn two_mistakes_are_two() {
     let turned = "E103 `2deg`: `r` is Length, and this is Angle";
     own("nosuch round(r: 2deg) body.far",
         &[("nosuch", "E101 no such entity: `nosuch`"), ("2deg", turned)]);
+    own("bb := solid(std.solids.Prism(p * 1mm, from: 2deg, to: 5mm))",
+        &[("p * 1mm", "E103 `section` wants an entity, and `p * 1mm` is a number"),
+          ("from: 2deg", "E103 `from` is Length, and this is Angle")]);
     let none = "E101 no such entity: `nob`";
     let way = "E040 `along` is a direction — `u`, `v` or `n`, an axis or a line — not `nowhere`";
     told("in std.front { a distance(3deg) nob }",

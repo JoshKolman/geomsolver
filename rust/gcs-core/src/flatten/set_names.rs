@@ -114,7 +114,7 @@ impl Walk<'_> {
             }
             // given what is no number of its formal's, said at the argument: what the body makes of
             // that is no more to be said (#1952)
-            if site.call().is_some() && self.numbers_refused(&format!("{abs}.")) {
+            if site.call().is_some() && self.formals_refused(&format!("{abs}.")) {
                 broken.push(abs.clone());
             }
             // (a family of sets is called like any component, what it is given held to what its
@@ -153,9 +153,9 @@ impl Walk<'_> {
         }
     }
 
-    /// Whether a number given under `key` was refused (`Checks::refused_numbers`).
-    fn numbers_refused(&self, key: &str) -> bool {
-        self.checks.refused_numbers.range::<str, _>((std::ops::Bound::Included(key),
+    /// Whether a number given under `key` was refused (`Checks::refused_formals`).
+    fn formals_refused(&self, key: &str) -> bool {
+        self.checks.refused_formals.range::<str, _>((std::ops::Bound::Included(key),
                                                      std::ops::Bound::Unbounded))
             .next().is_some_and(|n| n.starts_with(key))
     }
@@ -535,6 +535,10 @@ impl Says<'_, '_, '_> {
                 continue;
             };
             let text = match &a.value {
+                InstVal::Expr(t) if matches!(f.ty, Ty::Ent(_) | Ty::Path) => {
+                    self.say(a.span, Code::E103, super::bindings::no_entity(&f.name.text, t));
+                    continue;
+                }
                 InstVal::Expr(t) => t.clone(),
                 InstVal::Ref(r) => {
                     self.actual(inst, comp, f, r);

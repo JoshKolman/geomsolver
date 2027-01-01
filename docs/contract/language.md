@@ -1348,6 +1348,11 @@ before ports 0.9 s to 0.4 s.
   document again with the formals found void (`Checks::void`), the instance's body not walked,
   its numbers `Vals::fail`ed and its name among what a refusal leaves unmade, so what reads it is
   quiet too.  A document with no such argument is walked once.
+  **What a call or a use is given is held to what its body asks, and said there alone** (#1970), the
+  library's and an author's own by one rule and no list of names.  An entity formal given a number,
+  or nothing, is `Checks::refused_formals`, as a number given what is none is.  Each is then a name for
+  nothing (`check_aliases`): what the body makes of it, or hands on, is quiet, and what is wrong
+  beside it is said.
   **A word's number is what its body reads it as** (`Walk::misgiven`): a parameter declares no type,
   so the body is read over dimensions alone, through the calls and words it uses, and where another
   dimension of one parameter mends it that one is E103 at its argument (`body.pa round(r: 2deg)
