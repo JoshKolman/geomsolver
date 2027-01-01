@@ -236,3 +236,32 @@ fn what_is_no_claim_along_a_curve_is_refused() {
         gcs_core::program::elaborate(&prog).diags.into_iter().map(|d| d.message).collect();
     assert!(said.len() == 1 && said[0].contains("this is a point"), "{said:?}");
 }
+
+/// **A line's own points are named as the segment they are** (#1922): the reading along
+/// `std.sets.Segment(a, b)`, or along a set named, speaks of it as the author wrote it — no name
+/// for the line its body draws, no line about the segment's own ends, nothing not drawn.
+#[test]
+fn a_segment_is_read_in_the_authors_words() {
+    const AB: &str = "use std\nuse std.sets\nin std.front {\n  a := point hint((0, 0))\n  \
+        b := point hint((40, 0))\n  fix((0mm, 0mm)) a\n  fix((40mm, 0mm)) b\n}\n";
+    let said = |lines: &str| {
+        let (e, d) = diagnosed(&format!("{AB}{lines}"));
+        let mut lines = gcs_core::report::ranged_texts(&e.sketch, &e.map);
+        lines.extend(gcs_core::report::set_texts(&e.sketch, &|r| e.map.said(r)));
+        (lines.join("\n"), claims_along_texts(&e.sketch, &d, &e.map))
+    };
+    let (report, claims) = said("claim every q in std.sets.Segment(a, b): q distance(<= 41mm) a\n\
+        claim every q in std.sets.Segment(a, b): q distance(<= 31mm) a\n");
+    assert_eq!(claims, [
+        "claim every q in std.sets.Segment(a, b): q distance(<= 41mm) a — holds, proved all along \
+         `std.sets.Segment(a, b)`: at its nearest to breaking 40mm at (40mm, 0mm, 0mm)",
+        "claim every q in std.sets.Segment(a, b): q distance(<= 31mm) a — refuted: 40mm at (40mm, \
+         0mm, 0mm), 9mm past its edge"]);
+    assert!(!report.contains("L0") && !report.contains("not drawn"), "{report}");
+    let (report, claims) = said("s := std.sets.Segment(a, b)\n\
+        claim some q in s: q distance(<= 1mm) b\nevery q in s: q distance(<= 42mm) a\n");
+    assert_eq!(claims, ["claim some q in s: q distance(<= 1mm) b — holds, proved: 0mm at (40mm, \
+                         0mm, 0mm)"]);
+    assert!(report.contains("every q in s: q distance(<= 42mm) a holds"), "{report}");
+    assert!(!report.contains("s.l") && !report.contains("not drawn"), "{report}");
+}
