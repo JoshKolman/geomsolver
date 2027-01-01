@@ -660,8 +660,8 @@ fn a_set_over_what_is_no_sweep_is_not_read_as_one() {
     };
     refused("s := solid({ p | p in std.solids.Prism(sec, from: -30mm, to: 0mm, deep: 3mm) })\n",
             "E103", "no such parameter", "deep: 3mm");
-    refused("w := { p | p in w }\ns := solid(w)\n", "E003", "in terms of itself",
-            "s := solid(w)");
+    refused("w := { p | p in w }\ns := solid(w)\n", "E041", "in terms of itself",
+            "{ p | p in w }");
     // one no sweep is said by until the solve is refused a sketch in those words
     refused("l0 := point\nfix((0, 0, 0)) l0\nl1 := point\nfix((0, 1, 1)) l1\nlean := line(l0, l1)\n\
              s := solid({ p | some h: p in sec at(along: n) h\n\

@@ -12,7 +12,7 @@ use super::query::{crossings_within,ruled,Located,Meets,Outline,Place};
 use super::ssi::Ssi;
 use super::meeting::Met;
 use super::complex::{Complex,Origin};
-use super::topo::{give_all,holding,leaving_pole,poleless,reverse_loop,same_surface,unwrap,Brep,Coedge,Edge,EdgeCurve,EdgeId,Editor,Face,FaceId,FaceSource,Given,Margin,Pcurve,Readings,VertexId};
+use super::topo::{give_all,holding,leaving_pole,poleless,reverse_loop,same_surface,unwrap,Brep,Coedge,Edge,EdgeCurve,EdgeId,Editor,Face,FaceId,FaceOrigin,FaceSource,Given,Margin,Pcurve,Readings,VertexId};
 use crate::util::space::{distance,dot,norm,scale};
 use std::collections::{BTreeMap,BTreeSet};
 
@@ -612,6 +612,12 @@ fn cut_at(s: &mut Editor,cuts: &BTreeMap<EdgeId,Vec<V>>,tol: Tol) -> Option<BTre
     Some(s.cut_edges(&at))
 }
 
+/// **How deep two solids whose common holds nothing may yet share material, in tolerances of the larger's
+/// size**: two faces nearer each other than an edge is taken for lying on a face (`tolerant::ON_CURVE`)
+/// are read as one, and what stands between them as nothing. Twice that, so what is said of two in
+/// contact does not rest on the last of it.
+pub const SHARED: f64 = 2.*super::tolerant::ON_CURVE;
+
 /// One step of the body rule: `solid` combined with `operand` by `op`, to a tolerance of the two's
 /// size (never under `floor`, mm), and checked. A node of a solid graph on either side is
 /// `graph::combined`'s (#1068 G3), which hands two B-reps here.
@@ -628,7 +634,7 @@ pub fn unioned_or_apart(solid: &Brep,operand: &Brep,floor: f64,apart: impl Fn(&B
     -> Result<Brep,(KernelError,bool)> {
     let read = std::cell::Cell::new(false);
     let tol = Tol::of_size(solid.size().max(operand.size()),floor);
-    combined_reading(solid,None,operand,Op::Union,tol,&read).map(|(u,_)| u).map_err(|why| {
+    combined_reading(solid,None,operand,Op::Union,tol,false,&read).map(|(u,_)| u).map_err(|why| {
         let apart = read.get() && combined(solid,operand,Op::Common,floor).is_ok_and(|c| apart(&c));
         (why,apart)
     })
@@ -662,10 +668,12 @@ pub fn combined_known(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,f
 /// than any reach of an arrangement at `tol` (the caller's to know, `recipe::together`), so nothing of
 /// one meets another; what is read of surfaces, which run on past their faces, is read of each part
 /// with the faces of the solid it is near alone (`Arrangement::classed`), as each would be combined in
-/// its turn. Refused where that cannot be told: the caller's to combine them one after another.
-pub(crate) fn combined_parts(solid: &Brep,known: Option<&Known>,tool: &Brep,parts: Vec<usize>,op: Op,tol: Tol) -> Result<(Brep,Known),KernelError> {
+/// its turn. Refused where that cannot be told: the caller's to combine them one after another. `written` as
+/// `combined_written` is.
+pub(crate) fn combined_parts(solid: &Brep,known: Option<&Known>,tool: &Brep,parts: Vec<usize>,op: Op,tol: Tol,written: bool)
+    -> Result<(Brep,Known),KernelError> {
     let known = Known {parts,..known.cloned().unwrap_or_default()};
-    combination(solid,Some(&known),tool,op,tol,&std::cell::Cell::new(false)).map_err(|e| e.0)
+    combination(solid,Some(&known),tool,op,tol,written,&std::cell::Cell::new(false)).map_err(|e| e.0)
 }
 
 /// `combined_known` of an operand a body's statement writes (#836): each of its planar faces all
@@ -681,6 +689,10 @@ pub(crate) fn combined_parts(solid: &Brep,known: Option<&Known>,tool: &Brep,part
 /// where the caller's own `floor` stands over the size's tolerance; what is built is checked to the
 /// finer tolerance (`checked_combination`). A solid touching itself (`Kind::NotManifold`) is not asked
 /// again: a touch to the tolerance is a touch. The first refusal is the one said.
+///
+/// **A face on both boundaries answers to both names** (#1930, `FaceOrigin::others`): the solid's own, and
+/// the operand's it is laid on. Where a face of one is on the other's over a part of it, that part is a
+/// face of its own. What a round makes (`combined_known`) gives no face it is laid on a name.
 pub fn combined_written(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,floor: f64)
     -> Result<(Brep,Known),super::KernelError> {
     let size = solid.size().max(operand.size());
@@ -719,7 +731,7 @@ fn written_at(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol)
     let (solid,known) = match &tubed_solid { Some(s) => (s,None),None => (solid,known) };
     let operand = tubed.as_ref().unwrap_or(operand);
     let flush = super::flush::flushed_within(solid,operand,tol);
-    combination(solid,known,flush.as_ref().unwrap_or(operand),op,tol,&std::cell::Cell::new(false))
+    combination(solid,known,flush.as_ref().unwrap_or(operand),op,tol,true,&std::cell::Cell::new(false))
 }
 
 /// A Boolean refused, handed to the context's watch (`Refused`).
@@ -733,17 +745,17 @@ fn told_refused(why: &KernelError,operands: [Brep;2],op: Op,tol: Tol) {
 /// build's work to, #996: a body's written terms combined once, not once more for each round that
 /// reads them).
 fn combined_at(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol) -> Result<(Brep,Known),super::KernelError> {
-    combined_reading(solid,known,operand,op,tol,&std::cell::Cell::new(false))
+    combined_reading(solid,known,operand,op,tol,false,&std::cell::Cell::new(false))
 }
 
 /// `combined_at`, `read` set once any try at it reads the operation (`boolean_known`).
-fn combined_reading(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol,read: &std::cell::Cell<bool>)
+fn combined_reading(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol,written: bool,read: &std::cell::Cell<bool>)
     -> Result<(Brep,Known),super::KernelError> {
-    combination(solid,known,operand,op,tol,read).map_err(|e| { let (why,asked) = *e; told_refused(&why,asked,op,tol); why })
+    combination(solid,known,operand,op,tol,written,read).map_err(|e| { let (why,asked) = *e; told_refused(&why,asked,op,tol); why })
 }
 
 /// `combined_reading`, its refusal told to nobody yet.
-fn combination(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol,read: &std::cell::Cell<bool>)
+fn combination(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol,written: bool,read: &std::cell::Cell<bool>)
     -> Result<(Brep,Known),Unmade> {
     crate::util::context::count(crate::util::context::Count::Combined,1);
     // a face family's wall beside a sheet is put on its own exact net (`fit::beside_sheets`): a
@@ -753,7 +765,7 @@ fn combination(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol
     // `on_nets` may hand back borrowed, kept in the solid)
     let (solid,known) = if std::ptr::eq(&*charted,solid) { (solid,known) } else { (&*charted,None) };
     let operand = &*operand;
-    with_projection_retry(solid,operand,|| checked_combination(solid,known,operand,op,tol,read))
+    with_projection_retry(solid,operand,|| checked_combination(solid,known,operand,op,tol,written,read))
         .map_err(|why| Box::new((why,[solid.clone(),operand.clone()])))
 }
 
@@ -784,9 +796,9 @@ fn with_projection_retry<T>(a: &Brep,b: &Brep,build: impl Fn() -> Result<T,Kerne
     first
 }
 
-fn checked_combination(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol,read: &std::cell::Cell<bool>)
+fn checked_combination(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,tol: Tol,written: bool,read: &std::cell::Cell<bool>)
     -> Result<(Brep,Known),KernelError> {
-    let (mut out,mut known) = boolean_known(solid,known,operand,op,tol,read)?;
+    let (mut out,mut known) = boolean_known(solid,known,operand,op,tol,written,read)?;
     // material touching itself along a line (two rounds of separate statements meeting where the
     // body they each read leaves them so, #218): each such edge held twice, a solid's boundary
     // pinched there
@@ -802,13 +814,14 @@ fn checked_combination(solid: &Brep,known: Option<&Known>,operand: &Brep,op: Op,
 
 /// `a` combined with `b` by `op`, to `tol` (a length).
 pub fn boolean(a: &Brep,b: &Brep,op: Op,tol: f64) -> Result<Brep,KernelError> {
-    with_projection_retry(a,b,|| Ok(boolean_known(a,None,b,op,Tol::new(tol),&std::cell::Cell::new(false))?.0))
+    with_projection_retry(a,b,|| Ok(boolean_known(a,None,b,op,Tol::new(tol),false,&std::cell::Cell::new(false))?.0))
 }
 
 /// `boolean`, `a`'s faces known as `known` says, and what the result's are (`Known`): the boxes
 /// of those carried whole, and which of them were checked (`a`'s that were). `read` is set where the
-/// operation is first read: whatever is refused before is refused of any other alike.
-fn boolean_known(a: &Brep,known: Option<&Known>,b: &Brep,op: Op,tol: Tol,read: &std::cell::Cell<bool>)
+/// operation is first read: whatever is refused before is refused of any other alike. A face of both
+/// takes both names where the operand is `written` (`combined_written`).
+fn boolean_known(a: &Brep,known: Option<&Known>,b: &Brep,op: Op,tol: Tol,written: bool,read: &std::cell::Cell<bool>)
     -> Result<(Brep,Known),KernelError> {
     // touches laid as edges, so the complex is split along them as any arrangement is, and every
     // meeting's edge taken back out of the result where a face is kept on both sides of it (`heal`)
@@ -852,11 +865,14 @@ fn boolean_known(a: &Brep,known: Option<&Known>,b: &Brep,op: Op,tol: Tol,read: &
         let other = s.other();
         // the piece's own solid lies behind it; the other on both sides (`[true; 2]`), neither, or
         // — a piece on a face of the other — behind it where the two face the same way
-        let mut add = |face: Face,theirs: [bool;2],box_: Option<Box3>,checked: bool,partner: Option<(usize,bool)>| {
+        let mut add = |mut face: Face,theirs: [bool;2],box_: Option<Box3>,checked: bool,partner: Option<(usize,bool)>| {
             let mut m = [[false;2];2];
             for k in 0..2 { m[k][s.0] = k == 0; m[k][other.0] = theirs[k]; }
             let mut from = vec![Origin {operand:s.0,face:fi,alike:true}];
-            if let Some((face,alike)) = partner { from.push(Origin {operand:other.0,face,alike}); }
+            if let Some((g,alike)) = partner {
+                if written { face.name.answer_to(&solids[other].faces()[g].name); }
+                from.push(Origin {operand:other.0,face:g,alike});
+            }
             faces.push(face);
             origins.push(from);
             member.push(m);
@@ -1031,8 +1047,8 @@ fn healed(edges: &[WEdge],pool: &Pool,mut faces: Vec<Face>,mut history: Vec<Face
 /// **A selection's meetings taken back out of its result where they part nothing** (#735): an edge
 /// a meeting laid (`laid`, each such edge as itself, a twin as the edge it twins) is no edge of the
 /// result where one face of an operand (`history`, each kept face's source) is kept on both sides
-/// of it — a touch along the face, or another operand's surface crossing it where none of that
-/// operand is kept — the face's pieces either side joined again across it, and a slit it leaves
+/// of it, answering to the same names — a touch along the face, or another operand's surface crossing
+/// it where none of that operand is kept — the face's pieces either side joined again across it, and a slit it leaves
 /// inside the face (both its sides one face's) closed: the result is the manifold B-rep it would
 /// be had the meeting never been laid, its faces whole and touching where they touch. A meeting
 /// bounding a face kept on one side only is an edge of the result, as any edge between two of its
@@ -1045,13 +1061,13 @@ fn heal(faces: &mut Vec<Face>,handed: &mut Known,history: &mut Vec<FaceSource>,l
     let mut parted = vec![false;faces.len()];
     loop {
         // the uses of each laid edge by each operand's face: (face, loop, place)
-        let mut uses: BTreeMap<(u32,(usize,FaceId)),Vec<(usize,usize,usize)>> = BTreeMap::new();
+        let mut uses: BTreeMap<(u32,(usize,FaceId),&[FaceOrigin]),Vec<(usize,usize,usize)>> = BTreeMap::new();
         for (f,face) in faces.iter().enumerate() {
             if gone[f] { continue }
             let Some(key) = history[f].origin_key() else { continue };
             for (l,lp) in face.loops.iter().enumerate() {
                 for (k,c) in lp.iter().enumerate() {
-                    if let Some(t) = laid_by(c.edge) { uses.entry((t,key)).or_default().push((f,l,k)); }
+                    if let Some(t) = laid_by(c.edge) { uses.entry((t,key,face.name.others())).or_default().push((f,l,k)); }
                 }
             }
         }
@@ -3048,7 +3064,7 @@ impl<'a> Arrangement<'a> {
             let foot = ec.point(at.clamp(span[0],span[1]));
             if !(distance(foot,p) <= spread) { continue }
             let Some(t) = super::ssi::touch(surfaces[0],surfaces[1],foot) else { continue };
-            let Some(q) = touch_on_edge(surfaces,stretches,spread,&t) else { continue };
+            let Some(q) = touch_on_edge(surfaces,stretches,spread,self.tol,&t) else { continue };
             if !(distance(q,p) <= spread) { continue }
             if super::debug() { eprintln!("brep:   a branch's end {p:?} carried {:.1e} onto the touch at {q:?}",distance(p,q)) }
             let poles = poles.get_or_insert_with(|| b.poles.clone());
@@ -3627,7 +3643,8 @@ impl<'a> Arrangement<'a> {
         };
         let land = &mut |p: V,t: V,near: bool| crossing(p).and_then(|x| arriving(surfaces,x,tol,p,t))
             .or_else(|| if near { landing(surfaces,stretches,spread,tol,p) } else { None });
-        let met = &mut super::ssi::Known {beside,land,interior:&interior};
+        let held = &mut |t: &super::ssi::Touch| touch_on_edge(surfaces,stretches,spread,tol,t);
+        let met = &mut super::ssi::Known {beside,land,held,interior:&interior};
         let mut traced = known.to_vec();
         traced.extend(branches);
         if past {
@@ -3717,7 +3734,7 @@ impl<'a> Arrangement<'a> {
                     return Err(KernelError::failed(format!("a {} and a {} meet in more than {LOOPS} curves no edge crosses, not built yet",
                         sa.kind(),sb.kind())).into())
                 }
-                let met = &mut super::ssi::Known {beside:&mut *met.beside,land:&mut *met.land,interior:&[p]};
+                let met = &mut super::ssi::Known {beside:&mut *met.beside,land:&mut *met.land,held:&mut *met.held,interior:&[p]};
                 let more = match super::ssi::trace_landing(sa,sb,&[p],met,lo,hi,tol) {
                     // past a refusal, one refused again stands where the branches read it
                     Err(_) if past => break,
@@ -4916,7 +4933,7 @@ fn crossing_near<'a>(surfaces: [&Surface;2],stretches: &[(&'a Curve,[f64;2])],to
     let speed = norm(c.tangent(s0)).max(part::NOUGHT);
     let mut reach = gap/speed;
     let crossing = loop {
-        if let Some(x) = root_near(&parting,s0,reach,span) { break x }
+        if let Some(x) = root_near(&parting,s0,reach,span,tol.length()/speed) { break x }
         if s0-reach <= span[0] && s0+reach >= span[1] { return None }
         reach *= 2.;
     };
@@ -4955,7 +4972,7 @@ fn arriving(surfaces: [&Surface;2],x: Crossing,tol: Tol,p: V,t: V) -> Option<Vec
         let guess = s-rate*(d-dn);
         let mut reach = 0.25*(d-dn)/speed;
         let x = loop {
-            if let Some(x) = root_near(&f,guess,reach,span) { break x }
+            if let Some(x) = root_near(&f,guess,reach,span,tol.length()/speed) { break x }
             if reach*speed > 2.*(d-dn)+(s-guess).abs()*speed { return None }
             reach *= 2.;
         };
@@ -5007,7 +5024,7 @@ fn landing(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f64,tol
         // the root nearest the last, sought out in windows doubling from the step down
         let mut reach = 4.*(d-dn)/speed;
         let root = loop {
-            let found = root_near(&f,s,reach,span);
+            let found = root_near(&f,s,reach,span,tol.length()/speed);
             if found.is_some() { break found }
             if reach*speed > spread { break None }
             reach *= 2.;
@@ -5034,7 +5051,7 @@ fn landing(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f64,tol
 /// standing within `spread` of it, is the root along it, nearest `p`'s foot, of the sine the two
 /// meet at about it, sought in windows doubling from `spread`: a crossing along the edge, read in
 /// one parameter. An edge the two touch all along has no such touch (`touch` reads none there).
-fn touch_on_edge(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f64,t: &super::ssi::Touch) -> Option<V> {
+fn touch_on_edge(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f64,tol: Tol,t: &super::ssi::Touch) -> Option<V> {
     use crate::util::space::{cross,dot,normalised};
     let (sa,sb) = (surfaces[0],surfaces[1]);
     let p = t.at;
@@ -5044,16 +5061,24 @@ fn touch_on_edge(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f
         let s0 = s0.clamp(span[0],span[1]);
         if !(distance(c.point(s0),p) <= spread) { return None }
         let way = normalised(c.tangent(s0))?;
-        if !t.branches.iter().any(|&d| dot(d,way).abs() > ALONG_BRANCH) { return None }
+        // (**an edge the touch stands on is one of its branches** (#1933), both surfaces holding it,
+        // whatever the touch's own differences read: at the corner a wall's patch ends at, they are
+        // taken past its end, and its branches read 40° off the edge)
+        if distance(c.point(s0),p) > tol.on_curve() && !t.branches.iter().any(|&d| dot(d,way).abs() > ALONG_BRANCH) { return None }
         // the sine the two meet at, about the edge's way
         let sine = |x: f64| -> Option<f64> {
             let q = c.point(x);
             Some(dot(cross(normalised(sa.gradient(q))?,normalised(sb.gradient(q))?),normalised(c.tangent(x))?))
         };
         let speed = norm(c.tangent(s0)).max(part::NOUGHT);
+        let past = tol.length()/speed;
+        // **and it changes sign there by more than rounding** (#1933): along a stretch the two touch
+        // along, the sine is rounding alone and changes sign anywhere (a ball rolled on to a rib's
+        // round off its side, which it touches all along their edge up to there)
+        let crosses = |x: f64| matches!((sine(x-past),sine(x+past)),(Some(a),Some(b)) if a*b < 0. && a.abs().min(b.abs()) > TURNED);
         let mut reach = spread/speed;
         for _ in 0..TOUCH_WINDOWS {
-            if let Some(x) = root_near(&sine,s0,reach,span) { return Some(c.point(x)) }
+            if let Some(x) = root_near(&sine,s0,reach,span,past).filter(|&x| crosses(x)) { return Some(c.point(x)) }
             reach *= 2.;
         }
         None
@@ -5062,7 +5087,17 @@ fn touch_on_edge(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f
 
 /// The root of `f` nearest `s` within `reach` of it and inside `span`: each change of sign
 /// between sixteen evenly spaced samples bracketed (`landing`, `touch_on_edge`).
-fn root_near(f: &impl Fn(f64) -> Option<f64>,s: f64,reach: f64,span: [f64;2]) -> Option<f64> {
+///
+/// **A root at the span's own end is one of it** (#1933): an edge ends where the two surfaces
+/// touch wherever a face's seam runs there (a boss leaning square to the edge it crosses, its
+/// seam up its side), and there `f` comes to nothing without changing its sign. So it is read past
+/// each end by `past`, the tolerance along the edge, and a root found there is the end.
+fn root_near(f: &impl Fn(f64) -> Option<f64>,s: f64,reach: f64,span: [f64;2],past: f64) -> Option<f64> {
+    root_within(f,s,reach,[span[0]-past,span[1]+past]).map(|x| x.clamp(span[0],span[1]))
+}
+
+/// `root_near`, a root strictly inside `span`.
+fn root_within(f: &impl Fn(f64) -> Option<f64>,s: f64,reach: f64,span: [f64;2]) -> Option<f64> {
     const N: usize = 16;
     let (lo,hi) = ((s-reach).max(span[0]),(s+reach).min(span[1]));
     let xs: [(f64,Option<f64>);N+1] = std::array::from_fn(|k| { let x = lo+(hi-lo)*k as f64/N as f64; (x,f(x)) });
@@ -5074,6 +5109,10 @@ fn root_near(f: &impl Fn(f64) -> Option<f64>,s: f64,reach: f64,span: [f64;2]) ->
 
 /// The cosine above which a touch's branch runs along an edge (`touch_on_edge`), about 8°.
 const ALONG_BRANCH: f64 = 0.99;
+
+/// The sine two surfaces meet at a tolerance off a crossing of theirs along an edge, at the least
+/// (`touch_on_edge`): far over rounding, and far under what any two that bend apart there do.
+const TURNED: f64 = 1e-13;
 
 /// How many windows, each twice the last, `touch_on_edge` seeks a root in.
 const TOUCH_WINDOWS: usize = 4;

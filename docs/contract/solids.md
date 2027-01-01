@@ -627,10 +627,51 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`body := solid(slot)`, `plate common body`), where nothing is in union with the stock but what reads
   the body's faces.  **What nothing ends is refused** (`defined::unended`, E080 at its declaration): a
   tool applied to no body, or only to bodies of such tools, so two prisms through everything kept in
-  common are both refused, whichever is first.  A union with one is refused in every order, whatever
-  the union is kept within.  Both are asked before the drawing is solved, so a set a number still to be
+  common are both refused, whichever is first.  Both are asked before the drawing is solved, so a set a number still to be
   found sizes (a cylinder with a point stated on it) ends what nothing else does (`defined::Unsolved`).
+  **And what an `or` is kept within ends each of its members that has no end** (#1935).  `{ q | q in
+  slot or q in block; q in plate }` is `{ q | q in both or q in block; q in plate }`, `both := { q | q in
+  plate; q in slot }`: one set, so each such member is kept within the first solid the body is kept
+  within that has an end, as a body of its own pushed past the last solid under the body's name
+  (`trimmed`'s way), which ends it as it ends any tool kept with it and names its faces as they were
+  (`body.slot.e`).  So in every order of the `or` and of the set, and for what the statements keep
+  (`plate common body`).  An `or` with such a member that nothing with an end is kept with — alone, or a
+  solid of its own, `both := solid({ q | q in slot or q in block })`, whatever keeps that — is refused at
+  the member's declaration.  So is one kept with, or joined to, a plain set (`q in rod`, a cylinder):
+  that is no Boolean of solids, no exact construction is made of it, and the set made a solid (`rod :=
+  solid(…)`) is one.
   `tests/through_first.rs` is the gate.
+- **A body's own set is made first, and what is in `union` with it is added to that** (#1929,
+  `Sketch::join_body`).  `boss union body`, `body := solid({ q | q in a; q in b })`, is
+  `(a ∩ b) ∪ boss`.  The set is the declaration's, whole where it is written, and a statement elsewhere
+  says something of the body it declares: read as the body rule's own lists, the set put its first
+  member in the stock and its second in the commons, and the boss was kept within whichever came
+  second.  A set read as a region, and `solid(made)` of a body made before, were always read so.
+  Word by word:
+  - **`union`**: added to what the set makes, whether its members are kept (`q in b`), left out (`q not
+    in c`), several (`q in a or q in b`) or a set that reads no face (`q in low`, `trimmed`).  A boss
+    fills what `q not in c` leaves out.
+  - **`cut` and `common`**: act on the set and on every union, as on any body: `(set ∪ unions) ∖ cuts ∩
+    commons`.  With no union they commute with the set's own members, so nothing is set apart.
+  - **A round, a chamfer, and whatever else reads the body's faces**: read the body as the set and the
+    statements make it, and act after them, fills then cuts (`faces::stratum`).  A round's fill is a
+    union that is no reason to set the set apart.
+  - **A tool through everything**: a member of the set is ended by the set's other members and never
+    goes through the boss; one a statement cuts with is ended by both.  One that is a member may not
+    be in `union` with the body too: E041, as where a statement cuts with it.
+  - **A member a statement says again** (`b common body`, `c cut body`, `a union body`) is the
+    statement's, and acts on the boss as well.
+  - **A set that holds another such body** reads it as made, all its statements among it.
+  - **`solid(plate)`, `{ q | q in plate }`, `solid()` and a union of solids alone** have no member to
+    hold an order with, and keep the body rule as it is: unions first, then cuts, then commons.
+  Nothing is ordered by where a statement stands, above the declaration or below it.  `SolidE::own`
+  counts the set's members at the head of each of a body's lists (`defined::own_set`, after
+  `stock_ended` has ended the stock, so both read one set); the first union that reads no face of the
+  body moves them to a body of its name, its stock (`Sketch::make_own_set`), which adds no step to a
+  face's route: `body.a.near` and `body.boss.far` are called what they were.  It is no layer of the
+  body's rounds (`faces::layer_bodies`).  `preview_body` joins by the same step.
+  `tests/set_then_union.rs` is the gate, each case in every order of its members and statements
+  against a sum of boxes.
 - **A refused solid is nothing, and names no solid** (#1911, `SolidDef::Empty`).  One the elaborator
   refuses once it is declared — a tool nothing ends, an empty body nothing joins, a solid made of
   itself (E041) — keeps its place and its name, and its definition is `Empty`: no operand, no entity,
@@ -836,13 +877,14 @@ placement carries inside the blank; CLI test readers zero the offset.
   uncertainty of the other solid are the only ones the closest approach can be on, so they alone
   are meshed again (`EvaluatedSolid::finer`, `cad_kernel::mesh_faces`, kept by the shape for every
   pose that reads them), each round to a quarter of the last one's sag, until the claim settles or
-  the budget is spent (`ROUNDS`, `PIECES`). Boundaries apart by more than they stray are disjoint,
+  the budget is spent (`ROUNDS`, `PIECES`). A claim of some room is, and a claim of none only where
+  the exact solids decided nothing (below). Boundaries apart by more than they stray are disjoint,
   and which side the material is on is read at a corner of each farther from the other than its
   facets stray; common material is a corner of one behind the other's nearest face by more than
   they stray. One still undecided says how near the surfaces it was read, one with no exact B-rep
   in hand (a field's reading, a host's mesh) why it was not. Containment and a fit are not read
   finer. `solid_claim.rs`'s `a_clearance_below_the_faceting_is_read_finer_until_it_settles` (bars
-  crossed at right angles), `a_shaft_in_its_bore_is_settled_below_the_faceting` (one too wide),
+  crossed at right angles), `a_shaft_in_its_bore_is_settled_below_the_faceting`,
   `a_solid_inside_another_is_not_clear_of_it_read_finer`, and in the slow tier
   `a_planetarys_meshes_are_clear_as_they_roll`.
   **And where** (`clear::Nearest`): the face of each solid by its public path
@@ -866,18 +908,35 @@ placement carries inside the blank; CLI test readers zero the offset.
   what it moves the faces.  That neither solid is in the other is read of a vertex of each shell
   (`Located::solid_place`).  Any other pair, two boundaries in contact and a solid with no exact
   B-rep in hand (a facet term, a field, a body a page's host supplied as a mesh) keep the
-  measured interval, a `clear` then read finer (above).
+  measured interval, a `clear` then read finer (above), or, of no room, read exactly (below).
   **A spacing `d` is met at `d` less what a solve leaves** (`clear::slack`): `clear(d)` and
   `fits(d)` ask at least `d`, and a gap `g` holds where all of its interval is at or over
   `d − ε`, and is refuted where all of it is under, `ε` a millionth (`CONTACT`, the relative
   residual that counts as solved, and what the interference check calls contact) of the larger
   solid's diagonal, and never more than a thousandth of `d`.  The one rule reads every interval,
   a flat pair's exact one too (`0.3 − 0.2` rounds under `0.1`).  It is the spacing's alone:
-  disjointness is given nothing, so two in contact never clear each other, by `0` or by any `d`.
+  disjointness is given nothing by it, so two in contact never clear each other by any `d` over 0.
   `clear`, `fits`, a claim swept over anything and the interference check read this one path
   (`measure_pair`), so a running fit under the sagitta is apart in each; `every q in a: q in b`
   is settled by it too where the boundaries stand apart.  `nominal_clearance.rs` is the gate:
   under, at and over the figure, an offset bore, leaning planes, a nearer collar, floor and pin.
+  **Two that touch and share nothing are clear by 0** (#1936, `clear/contact.rs`): `a clear(0mm) b`
+  asks no room, only that the two share no material, which no faceting settles of two in contact,
+  for the facets of two faces on one surface cross.  Left open by the facets, it is read of the
+  kernel's common of the two exact B-reps before anything is meshed again.  **A common that holds
+  nothing proves it, to `boolean::SHARED` of the kernel's tolerances** (16 parts in 10⁹ of the larger
+  solid's size: the kernel's contract, *Two solids with nothing in common share nothing deeper than
+  is stated*), and that is the far end of the interval reported, its near end the gap between two
+  points found.  **A common that holds something proves nothing by itself**: what refutes is a ball
+  in both solids, its middle found in the common and its radius read there off each exact
+  boundary, and it is what is said, how deep and where.  A common refused, or with no such ball wider
+  than the kernel's tolerance, decides nothing, and the claim is then read finer, its verdict saying
+  why it was not decided exactly.  A contact is not certified, there being no room to prove
+  (`GeometricEvidence::touching`).  Nor is a depth said that is mostly what the facets stray: one they
+  refute is read so too, but of two a motion carries, which are asked at every pose.  Two flat solids, whose facets are their surfaces, are read by their facets,
+  to the rounding of placing them.  `clear(d)` of `d` over 0 is read as it was.  `contact_claims.rs`
+  is the gate: a plane, a cylinder, a cone, a line, a point; a micrometre and a thousandth of one
+  over and under; a press at its depth; a contact a solve makes.
   **A claim that holds is proved too, or says what is not** (#61, [0.349],
   `diagnose::certified_solids`; asked by `DiagnoseOptions::certify`, as a theorem's margin is,
   solver.md): `certified to X`, the two boundaries no nearer than was measured less `X` at a pose
@@ -953,8 +1012,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   found, the interval's near end; its far end is what is proved.  `interference.rs`'s
   `a_press_the_drawing_claims_is_no_interference`,
   `a_press_is_read_of_the_first_solid_in_the_second`, `a_press_is_held_to_its_claim_at_every_sample`.
-  It is never read finer (`clear/finer.rs`), being no reading of facets, and agrees with a clearance
-  that is: `a_press_claim_agrees_with_a_clearance_read_finer`.
+  It is never read finer (`clear/finer.rs`), being no reading of facets, and agrees with a
+  clearance: `a_press_claim_agrees_with_a_clearance`.
   **And over a declared parameter** (#540, `clear::interference_over`; `--interference --over t`,
   or a stretch of it, `t=680deg..760deg`): the same check with a copy of the drawing stood at each
   sample a claim over it is judged at, each pair kept at its deepest and the count of samples it
@@ -970,7 +1029,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   **And it is claimed in the document** (#1894): `claim clear pump`, that no two of several solids
   share material (`model::ClearAmong`, `diagnose::AmongVerdict`).  The word `clear` stands before what
   it is said of, as `round` does before a solid all of whose edges it rounds, and takes no figure:
-  between two solids it asks for room, which contact refutes, and here contact is clear.  **It is
+  contact is clear, as it is of two solids by `clear(0mm)`, to what a solve leaves (`CONTACT`) here
+  and to the kernel's tolerance there.  **It is
   the same check**, `clear::Checking` stepped by the judge (`ClaimJudge::step_among`) after the claims
   about two solids, so their builds are shared and nothing is decided a second way.  Of a list it
   is of the solids named and of the bodies of the instances named, every two of them all; with
@@ -1347,6 +1407,12 @@ placement carries inside the blank; CLI test readers zero the offset.
   A name whose face a boolean ate is a *fact the report carries*, never an error.
   E080 a face that is not a loop on one plane, E081 a revolution's axis, E082 a face a body no
   longer has.  A section cut across its own view is the drawing's to refuse (`drawing::render`).
+- **A face of two members has one name where there is room for one** (#1930): the first written member's.
+  A STEP file's `ADVANCED_FACE`, a glTF group, a mesh's groups, an edge's two faces and a callout's feature
+  are each the face once, by that name, so a file's names are what they were. What is asked by a name
+  (`--where`, `positions_where`) answers under every name the face has (`EvaluatedSolid::shared_areas`), and the
+  solid's own area counts it once. Gate: `flush_members::a_face_is_measured_under_each_name`,
+  `flush_members::a_file_names_a_face_once`.
 - **A solid is called by the name the language reads it by** (#904 A14, `Sketch::solid_name`):
   a block's copy by its index on the declaration it holds (`vocab::public_path`) — the `pin` copy
   1 of a `repeat` in an instance `box` makes is `box.pin[1]`, the `body` of an instance `planet`

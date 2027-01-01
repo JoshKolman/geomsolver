@@ -920,7 +920,7 @@ fn combined_sets_by<'b,E: From<KernelError>>(n: &Body,late_sets: bool,solid: &mu
             while at < left.len() {
                 let run = apart.run(solid,&|i| &*left[i].1,op,at);
                 let end = at+run.len().max(1);
-                match together::combined(solid,known.as_ref(),&run,op,floor) {
+                match together::combined(solid,known.as_ref(),&run,op,floor,written) {
                     Some((s,k)) => (*solid,*known) = (s,Some(k)),
                     None => {
                         drop(run);

@@ -98,6 +98,8 @@ pub(crate) fn bearing_read(name: &str) -> String {
 /// as one absolute name, and the faces one names.
 pub(super) trait Names {
     fn stands(&self, name: &str) -> Option<String>;
+    /// Whether two names, by what each stands for, are names of one face (#1930).
+    fn one_face(&self, a: &str, b: &str) -> bool;
     fn faces(&self, name: &str) -> Option<Vec<String>>;
     /// Whether the face `me` (by what its name stands for) is among those `name` names — `None`
     /// where `name` names no faces, as `faces`; each face looked up by its name rather than every
@@ -393,7 +395,8 @@ fn holds(
                     op.text()
                 )));
             }
-            (stands(x)? == stands(y)?) == (*op == Cmp::Eq)
+            let (p, q) = (stands(x)?, stands(y)?);
+            (p == q || names.one_face(&p, &q)) == (*op == Cmp::Eq)
         }
         Cond::Cmp(..) => {
             numbers(c, env, scope, names)?;
@@ -411,10 +414,7 @@ fn numbers(c: &Cond, env: &Vals, scope: &Scope, names: &dyn Names) -> Result<(),
     for name in c.deps() {
         match env.get(&name).map(|a| a.free.as_deref()) {
             None if names.stands(&name).is_some() => {
-                return Err((Code::E103, format!(
-                    "`{name}` is drawn, not a number: a drawn thing is compared with \
-                     another by `==` or `!=`, or put among faces by `in`"
-                )));
+                return Err((Code::E103, drawn_compared(&name)));
             }
             None => return Err(no_number(&name, env, scope)),
             Some(Some(u)) => {
@@ -440,6 +440,12 @@ fn numbers(c: &Cond, env: &Vals, scope: &Scope, names: &dyn Names) -> Result<(),
         }
     }
     Ok(())
+}
+
+/// Why `name`, which is drawn, is no number a condition compares.
+pub(super) fn drawn_compared(name: &str) -> String {
+    format!("`{name}` is drawn, not a number: a drawn thing is compared with another by `==` or \
+             `!=`, or put among faces by `in`")
 }
 
 /// Why `name`, which nothing here gives a number or a thing drawn, is refused.
@@ -1279,13 +1285,15 @@ impl<'a> Walk<'a> {
     /// no built-in, no text a trace kept — which is E101 wherever it is read.  A dotted name is
     /// `resolve`'s to judge.
     pub(super) fn undeclared(&self, name: &str, vals: &Vals, scope: &Scope) -> bool {
-        crate::syntax::is_name(name) && self.unanswered_here(name, vals, scope)
+        // (`is_word`: a block's word is a name where one is defined, `ring := …`)
+        crate::syntax::is_word(name) && self.unanswered_here(name, vals, scope)
     }
 
     /// Whether nothing in scope answers to a name as written — no number or unknown, no
-    /// built-in, no text a trace kept.  `undeclared` of a bare name; a value's dotted read too.
+    /// built-in constant, no text a trace kept.  `undeclared` of a bare name; a value's dotted read too.
     pub(super) fn unanswered_here(&self, name: &str, vals: &Vals, scope: &Scope) -> bool {
-        !vals.contains_key(name) && expr::builtin(name).is_none() && self.kept(name, scope).is_none()
+        !vals.contains_key(name) && !expr::CONSTANTS.iter().any(|(n, ..)| *n == name)
+            && self.kept(name, scope).is_none()
     }
 
     /// A dimension's text settled in place, and its failure said where it is written.  A name
@@ -2700,6 +2708,10 @@ pub(super) fn runs_over(name: &str) -> String {
 pub(super) fn undefined(name: &str) -> String {
     if name.contains('.') {
         return format!("`{name}` is not defined: nothing by that name was drawn or declared");
+    }
+    if expr::builtin(name).is_some() {
+        return format!("`{name}` is a built-in function, and a number is what it gives: \
+                        `{name}(…)`");
     }
     format!(
         "`{name}` is not defined: a number is `{name} := …`, and an unknown the solve answers for \

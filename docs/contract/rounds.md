@@ -1700,12 +1700,13 @@ on in a corner with the other face lower than the touch too, holds no ball: the 
 past it all along stands past those corners, beside the corners' own rounds in the air. **A face
 standing at a vertex the run ends at, tangent there to neither side (nor in a cusp with it), is such a
 corner whether or not it bounds the run**
-(#1906, `rib_foot::a_foot_round_a_rib_half_proud_is_refused_by_its_end_rounded_or_not`): a rib's end
+(#1906, `rib_foot::a_foot_round_a_rib_half_proud_is_held_by_its_edge_and_its_top_rounded_is_refused`): a rib's end
 0.5 proud of a barrel under a ball of 2, its top rounded or sharp. The rounds of a rounded top
 bound no run whose crease crosses their surfaces again farther on, so the end was read as having no
-corner and was built, a wall in the air 1.5 above the rib. A ball does leave something there, held by
-the end's top edge from side to side (a section of 0.21 where that wall's was 0.86); it is a run
-against a lip, which is not built, so both are refused. Refused by
+corner and was built, a wall in the air 1.5 above the rib. What a ball leaves there is held by
+the end's top edge from side to side (a section of 0.21 where that wall's was 0.86), and is rolled
+against it where the top is sharp (#1931, below); rounded, its edge comes down to the barrel at the run's
+ends, a wall of no height there, and it is refused. What no edge holds is refused by
 that face, the face it ends at, how far that edge stands off the other face and how far off the ball
 touches it, and what to do — the toe's foot rounded at 2 under a face `h` tall is "its ball, of
 radius 2mm, is larger than `blade.vane.close1` can hold: `blade.vane.close1` ends at its edge with
@@ -1740,16 +1741,40 @@ rounded over its seams' height, on a plate and on a disc; a rib whose rounded to
 end down to the barrel, its end's foot at any radius; a vane's side at a toe under a slope, carried
 over the slope; the vane of `vane.sv` over a little more than 11, past the disc's rim; a boss's or a
 flange's foot over a ledge or an edge nearer than the ball's touch; `bracket.sv` at 3 with its slots at
-7.5, over the slots.  Building the ball held by such an edge is not done.
+7.5, over the slots.
 
-**Gate:** `overhangs` (the solids measured: `bare_back`, no face on the strip's plane looking the
+**A ball is held by the edge its face ends at** (#1931). Where `held` or `stood` finds a fill's face
+too low, the run is asked of the kernel's rolled ball (`Rolls::Each`, `lowering::piece::run`), which
+rests on that edge as far as the face is too low and on the face elsewhere (the kernel's
+[rounds.md](../../rust/cad-kernel/contract/rounds.md), "A fill is held by the edge its face ends at"); where
+that is refused too, or the gate does not find it the field's, what is said is what `held` or `stood`
+said. The field holds the ball by the same edge: `Fill` keeps its ball's centre off each face *as far as it
+reaches* (`wall_a`, `crease.reach`, [sets.md](sets.md)), and the gate between the two is the one every round
+has. A face going on past an end of the run at a convex edge of a side — the side's own top — ends no
+ball's run (`fillet::beyond_end`, `SectionSize::ball`), and cuts a flat off as it did. The leaning rib's foot
+of 0.4 was this too: its end's face stands at 64° to the barrel, so the ball's touch is higher than its
+radius, over the end's top edge, and the kernel held it there where the field did not ("disagrees with the
+field").
+
+Each run is cut off at the faces it ends on, as every run is: at a rib's upright corner the end's fill and
+the side's stop at the two planes, and the ball is not turned about the corner.
+
+Refused still, as it was: a face whose edge comes down to the other face itself at the run's end, a wall of
+no height (`Short::nothing`), for the kernel cuts such a run off by the face across that edge and holds the
+ball there by nothing; a chamfer's flat, which a face holds and no edge does; and what is listed in the
+kernel's contract — of the list above, a toe or a rounded end whose edge comes down before the ball is past it.
+
+**Gate:** `edge_held` (the document's rib, its volumes against an integral of what the balls leave), `overhangs`
+(the solids measured: `bare_back`, no face on the strip's plane looking the
 other way), `tapered_bands`, `rib_foot`, `sphere_rounds`, `flush_ends`,
 `round_lowering::a_round_a_slot_cuts_ends_on_the_slots_sides`; the kernel's `flats_on_faces`.
 
 Under the arrangement's reach the sliver is
 no face: the slope within it of the foot comes down onto it, and the round builds as with none
-(`sphere_rounds::a_vanes_side_rounded_runs_out_past_a_sliver_at_its_toe`, rolled, built on the crown
-with arc sides, and carried, refused under a toe lower than the touch and the closed form's over it;
+(`sphere_rounds::a_vanes_side_rounded_runs_out_past_a_sliver_at_its_toe`, rolled and carried alike refused
+under a toe lower than the touch but where the slope's edge holds the ball until it is past the toe (#1931),
+and the closed form's over it; an arc side's on the crown, rolled, was built under any toe, cut off along the
+slope's own plane, 0.36 to 0.48 mm³ over what the ball leaves;
 `a_sliver_at_a_vanes_toe_is_named_as_the_face_too_short_for_the_ball`, from `1e-4` to a quarter
 of the ball, on the flat disc and the crown, flat and arc sided;
 `a_sliver_under_the_reach_at_a_vanes_toe_is_no_face`;

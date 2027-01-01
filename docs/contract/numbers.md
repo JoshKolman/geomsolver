@@ -412,6 +412,14 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   by the witness, part of `topology_key`, and joins `graft::Part`'s walk.  `expr::sync_free` updates
   the numbers shown from every seam writing parameters directly — `Sketch::set_x`,
   `graft::Part::write_back`, the wave's writes.
+- **A name a dimension reads that is no number says what it is** (#1934, `Walk::no_dimension`), the one
+  reading a statement's dimension and a set's are told by: that it is drawn, by its kind (`ring.center`
+  is a point, not a number); that it is a **number of the geometry**, which a traced body alone reads,
+  only where it is one (`has_number`: `ring.r`, `l.length`, `o.x`); and otherwise, where what it is read
+  past has no such part, that nothing by that name was drawn or declared (`ring.nosuch`, E101).  A name
+  drawn that is also a block's word (`ring`, `section`) is refused as any other is, and so is a built-in
+  function's, which is no number until it is applied: neither is an unknown of its own making.  Gate:
+  `names::a_dimension_past_what_is_drawn_says_whether_anything_is_there`.
 - **A held number is a number** (#243 L1, `Sketch::held`): a face family's running number
   (`#f12.s`) and each number of the geometry a station reads (`HeldNumber::reads`, refreshed from
   its scalar first) are fixed parameters `expr::evaluate` reads as numbers of their dimension, so

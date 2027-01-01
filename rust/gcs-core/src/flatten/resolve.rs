@@ -843,6 +843,61 @@ struct Known<'k> {
     turned: &'k super::opposites::Turned<'k>,
 }
 
+/// The kind of what `rest` reaches from an entity of kind `kind`, or the kind that has no such part
+/// and where in `rest` that is.
+pub(super) fn past(mut kind: EntKind, rest: &[String]) -> Result<EntKind, (EntKind, usize)> {
+    for (at, field) in rest.iter().enumerate() {
+        kind = match (kind, field.as_str()) {
+            // turned round, it is what it was (#1897)
+            (EntKind::Axis | EntKind::Line, crate::syntax::OPPOSITE) => kind,
+            (EntKind::Frame, "u" | "v" | "axis" | NORMAL) => EntKind::Axis,
+            (k, f) if k.fields().iter().any(|(n, t)| {
+                *n == f && matches!(t, crate::model::Field::Child)
+            }) => EntKind::Point,
+            _ => return Err((kind, at)),
+        };
+    }
+    Ok(kind)
+}
+
+/// Whether `rest` past an entity of kind `kind` names a number it has: one it owns, or one a
+/// relation measures of it.
+fn has_number(kind: EntKind, rest: &[String]) -> bool {
+    use EntKind as K;
+    let owned = |f: &str| kind.members().contains(&f)
+        || kind.fields().iter().any(|(n, t)| *n == f && matches!(t, crate::model::Field::Scalar));
+    match rest {
+        [f] => owned(f) || match f.as_str() {
+            "length" => matches!(kind, K::Line | K::Arc | K::Spline | K::Curve),
+            "angle" => matches!(kind, K::Line | K::Arc | K::Axis),
+            "radius" => matches!(kind, K::Circle | K::Arc),
+            crate::constraints::JOINT_VALUE => kind == K::Frame,
+            _ => false,
+        },
+        _ => owned(&rest.join(".")) || matches!(kind, K::Spline | K::Curve),
+    }
+}
+
+/// Why `name`, which reads `rest` past an entity of kind `kind`, is no number a dimension reads
+/// (`Walk::no_dimension`).
+pub(super) fn no_number_past(name: &str, kind: EntKind, rest: &[String]) -> (Code, String) {
+    match past(kind, rest) {
+        Ok(k) => (Code::E103, format!("`{name}` is {}, not a number", k.a())),
+        Err((EntKind::Solid, _)) => (Code::E103, format!("`{name}` is no number: what is read past a \
+            solid is a face of it")),
+        Err((k, at)) if has_number(k, &rest[at..]) => of_the_geometry(name),
+        Err(_) => (Code::E101, super::values::undefined(name)),
+    }
+}
+
+/// Why `name`, a number of the geometry, is none a dimension reads.
+fn of_the_geometry(name: &str) -> (Code, String) {
+    (Code::E103, format!(
+        "`{name}` is a number of the geometry, which only a traced body's dimension reads (§6.5); \
+         here state the relation (`equal`, `radius`) or pass a number{}",
+        super::values::bearing_read(name)))
+}
+
 /// Whether `r` reads a name bound to what a call or a use wrote — a formal, a bound variable —
 /// which a ring's representative judges there, as written (#226).
 fn through_argument(r: &Ref, sc: &Scope, arguments: &BTreeSet<String>) -> bool {
@@ -882,7 +937,7 @@ fn rewrite(
     let member = |r: &Ref, abs: &str, rest: &mut Vec<String>| -> Option<Seg> {
         let read = r.member().or_else(|| {
             let m = rest.last().and_then(|f| Member::of(f))
-                .filter(|m| *m != Member::Ends && solid(abs))?;
+                .filter(|m| !m.of_edge() && solid(abs))?;
             rest.pop();
             Some(m)
         });
@@ -1672,12 +1727,18 @@ impl<'a> Walk<'a> {
             }
             let place = |solid: &str, f: &str| self.faces.index.get(solid)?.get(f).copied();
             let (solid, k) = self.face(me).map_or(("", None), |(s, f, ..)| (s, place(s, f)));
-            return self.in_set(&abs, solid, k);
+            let held = self.in_set(&abs, solid, k)?;
+            let set = self.faces.sets.get(&abs)?.as_ref()?;
+            return Some(held || self.lies_among(me, &set.solid, set.faces.iter().map(String::as_str), sc.prefix()));
         }
         let listed = self.faces.given.get(&abs)?;
         let face = me.strip_prefix(abs.as_str()).and_then(|f| f.strip_prefix('.'));
         let k = face.and_then(|f| self.faces.index.get(&abs)?.get(f).copied());
-        Some(k.is_some_and(|k| listed.paths[k].listed_by(rest, sc.prefix())))
+        if k.is_some_and(|k| listed.paths[k].listed_by(rest, sc.prefix())) {
+            return Some(true);
+        }
+        let of: Vec<String> = listed.paths.iter().filter(|p| p.listed_by(rest, sc.prefix())).map(|p| p.text()).collect();
+        Some(self.lies_among(me, &abs, of.iter().map(String::as_str), sc.prefix()))
     }
 
     /// The face a path runs on past, as the path has it (`a` of `a.side`): where it names no
@@ -2519,7 +2580,8 @@ impl<'a> Walk<'a> {
     /// What `r` names where it is drawn, as a sentence says it: a set, a chain (#1892), an entity by
     /// its kind, or a point or an axis of one (`l.p1`, `f.u`) — `None` where it names nothing, or a
     /// number.
-    fn what_is(&self, alias: &BTreeMap<String, String>, r: &Ref, sc: &Scope) -> Option<String> {
+    pub(super) fn what_is(&self, alias: &BTreeMap<String, String>, r: &Ref, sc: &Scope)
+        -> Option<String> {
         let (abs, rest) = self.look(alias).find(r, sc)?;
         if rest.is_empty() && self.is_face_set(&abs) {
             return Some("a set of faces".to_string());
@@ -2537,22 +2599,66 @@ impl<'a> Walk<'a> {
     /// The kind of what `rest` reaches from what is declared as `abs`: a point or an axis of it
     /// (`l.p1`, `f.u`), or itself — `None` where it is a number, or nothing is declared so.
     pub(super) fn part_kind(&self, abs: &str, rest: &[String]) -> Option<EntKind> {
-        let mut kind = self.out.iter().find_map(|(st, ..)| match &st.kind {
+        past(self.declared_kind(abs)?, rest).ok()
+    }
+
+    /// The kind `abs` is declared as.
+    fn declared_kind(&self, abs: &str) -> Option<EntKind> {
+        self.out.iter().find_map(|(st, ..)| match &st.kind {
             StmtKind::Decl(d) if d.name.key().text == abs => Some(d.kind),
             _ => None,
-        }).or_else(|| self.datum_kind(abs))?;
-        for field in rest {
-            kind = match (kind, field.as_str()) {
-                // turned round, it is what it was (#1897)
-                (EntKind::Axis | EntKind::Line, crate::syntax::OPPOSITE) => kind,
-                (EntKind::Frame, "u" | "v" | "axis" | NORMAL) => EntKind::Axis,
-                (k, f) if k.fields().iter().any(|(n, t)| {
-                    *n == f && matches!(t, crate::model::Field::Child)
-                }) => EntKind::Point,
-                _ => return None,
-            };
+        }).or_else(|| self.datum_kind(abs))
+    }
+
+    /// The kind of every declaration, by its absolute name: the first of a name.
+    pub(super) fn declared_kinds(&self) -> BTreeMap<String, EntKind> {
+        let mut kinds = BTreeMap::new();
+        for (st, ..) in self.out.iter() {
+            if let StmtKind::Decl(d) = &st.kind {
+                kinds.entry(d.name.key().text.clone()).or_insert(d.kind);
+            }
         }
-        Some(kind)
+        kinds
+    }
+
+    /// **Why `rest` past `abs`, which `name` reads in `sc`, is no number a dimension reads** (#1934),
+    /// the one reading a statement's and a set's are told by: what it is, where it is drawn; that it
+    /// is nothing, where what it is read past has no such part; or, of a number there is, that a
+    /// traced body alone reads it.  `None` for what nothing here knows the kind of.
+    pub(super) fn no_dimension(&self, name: &str, (abs, rest): (&str, &[String]), sc: &Scope,
+                               alias: &BTreeMap<String, String>) -> Option<(Code, String)> {
+        let is = |what: &str| (Code::E103, format!("`{name}` is {what}, not a number"));
+        let nothing = || (Code::E101, super::values::undefined(name));
+        if self.group_names.contains(abs) {
+            return (!rest.is_empty()).then(nothing);
+        }
+        let r = Ref::indexed(name, Span::default());
+        let Some(first) = rest.first() else {
+            return self.what_is(alias, &r, sc).map(|what| is(&what));
+        };
+        if let Some(why) = self.past_face_set(abs, rest) {
+            return Some(why);
+        }
+        if self.sets.made.contains_key(abs) {
+            return Some(match crate::syntax::Member::of(first) {
+                Some(m) => is(&format!("the {} of a set", m.word())),
+                None => nothing(),
+            });
+        }
+        // (a chain's link, by its own name)
+        let link = self.links_of(abs).map(|links| links.iter().find_map(|(l, sc)| {
+            self.look(alias).find(l, sc)
+                .filter(|(to, past)| past.is_empty() && to.rsplit('.').next() == Some(first))
+        }));
+        let (abs, rest) = match &link {
+            Some(None) => return Some(nothing()),
+            Some(Some((to, _))) => (to.as_str(), &rest[1..]),
+            None => (abs, rest),
+        };
+        Some(match self.declared_kind(abs) {
+            Some(kind) => no_number_past(name, kind, rest),
+            None => of_the_geometry(name),
+        })
     }
 
     /// The names a line or an axis goes by that no statement of the walk declares: each formal
@@ -2578,7 +2684,7 @@ impl<'a> Walk<'a> {
 
     /// The kind of a standard datum (`std.origin`), which is declared after the document is walked,
     /// a frame's own by the world's of its name.
-    fn datum_kind(&self, abs: &str) -> Option<EntKind> {
+    pub(super) fn datum_kind(&self, abs: &str) -> Option<EntKind> {
         let (comp, _) = self.datums()?;
         let own = super::keys::frame_datum(abs).map(|(_, name)| name);
         let name = own.or_else(|| abs.strip_prefix("std."))?;
@@ -2796,21 +2902,17 @@ impl<'a> Walk<'a> {
                         self.held.reads.push((read, abs, rest));
                     }
                 }
-                Some((abs, rest)) if !rest.is_empty() && !self.group_names.contains(&abs) => {
-                    refused.push(span);
-                    self.err(
-                        Code::E103,
-                        span,
-                        format!(
-                            "`{name}` is a number of the geometry, which only a traced body's \
-                             dimension reads (§6.5); here state the relation (`equal`, `radius`) \
-                             or pass a number{}", super::values::bearing_read(&name)
-                        ),
-                    );
+                // what is there and is no number, or has no such part (#1934): never an unknown of
+                // its own making, as a dotted name nothing declares is not either
+                Some((abs, rest)) if !rest.is_empty() && !self.group_names.contains(&abs)
+                    || !known() =>
+                {
+                    if let Some((code, why)) = self.no_dimension(&name, (&abs, &rest), &sc, alias) {
+                        refused.push(span);
+                        self.once(code, span, why);
+                    }
                 }
-                // a dotted name nothing declares is a misspelling, as a bare one is: never an
-                // unknown of its own making
-                found if found.as_ref().is_none_or(|(_, rest)| !rest.is_empty()) && !known() => {
+                None if !known() => {
                     refused.push(span);
                     self.err(Code::E101, span, super::values::undefined(&name));
                 }
