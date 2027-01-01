@@ -18,7 +18,7 @@ mod lays;
 mod meets;
 mod path;
 pub(crate) use body::along_run;
-pub use body::{not_one_body, one_body, reading, BodyFaces, Bound, EndBy, Level, Read, Reading};
+pub use body::{not_one_body, one_body, reading, BodyFaces, Bound, EndBy, Level, Read, Reading, SectionSize};
 pub(crate) use body::TANGENT;
 pub use flush::Flush;
 pub use layers::layer;
@@ -139,7 +139,7 @@ fn reads_body(shape: &RegionShape, body: usize) -> bool {
         RegionShape::Measured { of } => of.iter().any(|(t, _)| target_reads_body(t, body)),
         RegionShape::FaceSide { face } => face.solid as usize == body,
         RegionShape::Angle { a, b } => a.solid as usize == body || b.solid as usize == body,
-        RegionShape::Ends { edge } => target_reads_body(edge, body),
+        RegionShape::Ends { edge } | RegionShape::Reach { edge } => target_reads_body(edge, body),
         RegionShape::Outside { set } => target_reads_body(set, body),
         RegionShape::Join { of } => of.iter().any(|t| target_reads_body(t, body)),
     }
@@ -249,7 +249,8 @@ fn standing_on(sk: &Sketch, body: usize) -> Vec<usize> {
 /// Whether a term's shape is one of a face's (`Target::Face` inside a sum included).
 pub fn reads_faces(shape: &RegionShape) -> bool {
     match shape {
-        RegionShape::FaceSide { .. } | RegionShape::Angle { .. } | RegionShape::Ends { .. } => true,
+        RegionShape::FaceSide { .. } | RegionShape::Angle { .. } | RegionShape::Ends { .. }
+        | RegionShape::Reach { .. } => true,
         RegionShape::Measured { of } => of.iter().any(|(t, _)| !matches!(t, Target::Ent(_))),
         _ => false,
     }
@@ -264,6 +265,24 @@ pub fn measured_face(t: &RegionTerm) -> Option<(&FaceRef, f64)> {
     let RegionShape::Measured { of } = &t.shape else { return None };
     let [(Target::Face(f), c)] = of.as_slice() else { return None };
     Some((f, *c))
+}
+
+/// The face a term bounds the distance from, its surface read no further than an edge's faces reach
+/// (#1931: `c distance(>= r) { q | q in boundary(a.smooth); q in crease.reach }`), the weight it gives
+/// it, and the edge.
+pub fn measured_reach(t: &RegionTerm) -> Option<(&FaceRef, f64, &Target)> {
+    let RegionShape::Measured { of } = &t.shape else { return None };
+    let [(Target::Set { terms, .. }, c)] = of.as_slice() else { return None };
+    let nothing = |t: &RegionTerm| t.cmp == crate::vocab::Cmp::Le && t.hi.is_none() && t.lo.free.is_none()
+        && t.lo.c == 0.0 && t.unmoved();
+    let (on, reach) = match terms.as_slice() {
+        [a, b] if matches!(b.shape, RegionShape::Reach { .. }) => (a, b),
+        [a, b] => (b, a),
+        _ => return None,
+    };
+    let RegionShape::Reach { edge } = &reach.shape else { return None };
+    let (face, one) = measured_face(on)?;
+    (one == 1.0 && face.surface && nothing(on) && nothing(reach)).then_some((face, *c, &**edge))
 }
 
 /// **What the face a region's term makes is called**: by the set the term came from, and a body's

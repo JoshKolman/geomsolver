@@ -1075,7 +1075,7 @@ fn face_or_ends(cx: &mut Elab<'_>, r: &Relation, st: &Stmt, shape: &Shape) -> bo
         }
         Shape::Face { point, face } => face_term(&cx.sk, &cx.res, w, *point, face, probes)
             .map_err(|m| (None, m)),
-        Shape::Ends { point, edge } => ends_term(w, *point, *edge, probes).map_err(|m| (None, m)),
+        Shape::Ends { point, edge, reach } => ends_term(w, *point, *edge, *reach, probes).map_err(|m| (None, m)),
         // a point `some` binds on a face ([0.212]): within its loops, on its plane
         Shape::Section { point, face } if w.word.text == "coincident" && w.args.is_empty()
             && probes.binders.contains_key(&point.i()) => {
@@ -1956,7 +1956,8 @@ pub(in crate::program) enum Shape {
     /// F`, `p coincident F.surface`.
     Face { point: EntRef, face: crate::model::FaceRef },
     /// A point `inside` (or `outside`) where the edge a set is ends (#183 F7): `p inside S.ends`.
-    Ends { point: EntRef, edge: EntRef },
+    /// (or how far that edge's faces reach beside it, `reach`, #1931)
+    Ends { point: EntRef, edge: EntRef, reach: bool },
     /// A point `inside` or `outside` a plane (§9.6): a bound.
     PlaneSide,
     /// A point against a drawn face (#737 P1): `p inside sec`, `p distance(<= d, along: n) sec`.
@@ -2023,7 +2024,8 @@ pub(in crate::program) fn shape(sk: &Sketch, res: &Resolver, w: &crate::syntax::
     // the words a region's point is read against a face by
     let reads = matches!(w.word.text.as_str(), "inside" | "outside" | "distance" | "coincident");
     match of {
-        Operand::Ends(edge) if side => Shape::Ends { point, edge },
+        Operand::Ends(edge) if side => Shape::Ends { point, edge, reach: false },
+        Operand::Reach(edge) if side => Shape::Ends { point, edge, reach: true },
         Operand::Ent(e) if side && e.kind == EntKind::Frame => Shape::PlaneSide,
         Operand::Ent(e) if reads && e.kind == EntKind::Face => Shape::Section { point, face: e },
         _ if reads => of.faces().map_or(Shape::Other, |face| Shape::Face { point, face }),

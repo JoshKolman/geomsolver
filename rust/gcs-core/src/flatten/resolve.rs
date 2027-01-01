@@ -937,7 +937,7 @@ fn rewrite(
     let member = |r: &Ref, abs: &str, rest: &mut Vec<String>| -> Option<Seg> {
         let read = r.member().or_else(|| {
             let m = rest.last().and_then(|f| Member::of(f))
-                .filter(|m| *m != Member::Ends && solid(abs))?;
+                .filter(|m| !m.of_edge() && solid(abs))?;
             rest.pop();
             Some(m)
         });

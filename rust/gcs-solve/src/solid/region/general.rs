@@ -205,6 +205,14 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
                 out.push(signed(std::sync::Arc::new(f)));
                 continue;
             }
+            RegionShape::Reach { ref edge } => {
+                let past = crate::solid::conditions::past_reach(sk, edge, read).map_err(named)?;
+                reads_faces = true;
+                // (short of every edge there, it is cut off by nothing)
+                let f = move |p: V| past(p).unwrap_or(-GATE);
+                out.push(signed(std::sync::Arc::new(f)));
+                continue;
+            }
             // a drawn face read as a set (#737 P1): its region's signed distance at the point's
             // foot on its plane, within the square about the plane's origin its loops are in
             RegionShape::Section { face } => {
@@ -629,17 +637,18 @@ const GATE: f64 = 1e30;
 /// state one (#994): a ball's radius (`distance(p, centres) >= r`), a flat's longer leg (`distance(p,
 /// a)/lb + distance(p, b)/la <= 1`) — how far past a run's end the faces beyond a short end face
 /// reach it (`BodyFaces::end_faces`), as the lowering reads it by its section.
-fn section_size(sk: &Sketch, terms: &[RegionTerm]) -> Option<f64> {
+fn section_size(sk: &Sketch, terms: &[RegionTerm]) -> Option<crate::solid::faces::SectionSize> {
     use crate::model::Target;
+    use crate::solid::faces::SectionSize;
     terms.iter().filter_map(|t| {
         let RegionShape::Measured { of } = &t.shape else { return None };
         let lo = t.lo.read(sk)?;
         match (&of[..], t.cmp) {
-            ([(Target::Set { .. }, c)], Cmp::Ge) if *c > 0.0 => Some(lo / c),
+            ([(Target::Set { .. }, c)], Cmp::Ge) if *c > 0.0 => Some(SectionSize { size: lo / c, ball: true }),
             ([(Target::Face(_), kx), (Target::Face(_), ky)], Cmp::Le) if *kx > 0.0 && *ky > 0.0 => {
-                Some((lo / kx).max(lo / ky))
+                Some(SectionSize { size: (lo / kx).max(lo / ky), ball: false })
             }
             _ => None,
         }
-    }).reduce(f64::max)
+    }).reduce(|a, b| if b.size > a.size { b } else { a })
 }

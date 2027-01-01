@@ -1720,7 +1720,7 @@ impl BodyFaces {
     /// runs along ends.  Past an end face shorter than the section, a face beyond it facing on
     /// past the end ends a run rolled along too, read at that end (`beyond_end`, #994): along an
     /// end face no longer than `reach`, the section's size, and nowhere where none is given.
-    pub fn end_faces(&self, es: &[u32], faces: &[usize], reach: Option<f64>)
+    pub fn end_faces(&self, es: &[u32], faces: &[usize], reach: Option<SectionSize>)
         -> Vec<(EndBy, f64, Option<V>)> {
         self.end_faces_as(es, faces, es.iter().all(|&e| self.carried(e)), reach)
     }
@@ -1729,7 +1729,7 @@ impl BodyFaces {
     /// run-out ends) read only where the lowering builds its runs and rings by them, every edge of
     /// the set `plain` (`carried`): a ball rolled along a traced run ends on the faces the kernel
     /// cuts it by (`fillet::end_at`), read by the kernel's own rule (`ends_at`'s `cutting`).
-    fn end_faces_as(&self, es: &[u32], faces: &[usize], plain: bool, reach: Option<f64>)
+    fn end_faces_as(&self, es: &[u32], faces: &[usize], plain: bool, reach: Option<SectionSize>)
         -> Vec<(EndBy, f64, Option<V>)> {
         let mut sides: Vec<(EndBy, f64, Option<V>)> = Vec::new();
         let runs = self.runs(es);
@@ -1952,11 +1952,11 @@ impl BodyFaces {
     /// there going on from neither — each holding the run on its material's side, behind it; none
     /// of the faces `at` it ends on already.  One walk, so the field and the construction cannot
     /// disagree on which faces end a run.
-    fn beyond_end(&self, run: &[u32], at: &[(usize, f64)], vid: u32, d: V, reach: f64)
+    fn beyond_end(&self, run: &[u32], at: &[(usize, f64)], vid: u32, d: V, reach: SectionSize)
         -> Vec<(usize, f64)> {
         let Some((sides, m)) = self.run_sides(run, vid) else { return Vec::new() };
         let b = &self.loc.b;
-        crate::brep::fillet::beyond_end(b, &self.bounding, &sides, vid, m, d, reach * self.mm)
+        crate::brep::fillet::beyond_end(b, &self.bounding, &sides, vid, m, d, reach.size * self.mm, reach.ball)
             .into_iter().filter(|&(g, _)| !at.iter().any(|&(c, _)| c == g))
             .map(|(g, _)| (g, 1.0)).collect()
     }
@@ -2185,7 +2185,7 @@ impl BodyFaces {
     /// Edges `es` (between `faces`) in runs (`runs`), each with where it ends (`end_faces`): a
     /// crease a slot cuts across ends on the slot's sides once for each run (#881), and the ends
     /// of runs read as one run's are within none of them.
-    pub fn end_runs(&self, es: &[u32], faces: &[usize], reach: Option<f64>)
+    pub fn end_runs(&self, es: &[u32], faces: &[usize], reach: Option<SectionSize>)
         -> Vec<(Vec<u32>, Vec<(EndBy, f64)>)> {
         let plain = es.iter().all(|&e| self.carried(e));
         self.runs(es).into_iter().map(|run| {
@@ -2336,6 +2336,15 @@ pub enum Bound {
     /// The solid torus about the line through `c` along the unit `d`: its tube of radius `r` about
     /// the circle of radius `big` about that line through `c`.
     Torus { c: V, d: V, big: f64, r: f64 },
+}
+
+/// **How big a run's section is, and whether a ball's** (`BodyFaces::end_faces`): a round's radius or a
+/// flat's longer leg, which past an end face shorter than it reaches the faces beyond.  A ball is held
+/// by the edge a side ends at with nothing beyond, where a flat is cut off by the face there (#1931).
+#[derive(Clone, Copy, Debug)]
+pub struct SectionSize {
+    pub size: f64,
+    pub ball: bool,
 }
 
 /// The bodies a reading has read, each once.

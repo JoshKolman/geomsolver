@@ -662,9 +662,9 @@ it is `route_step`'s, labels and leaf (`rim.taken`), and an operand outside the 
 `route_step` of its name. The members
 `ends`, `surface`, `body` are `syntax::Member`, written as `Seg::Member` by the flattener only
 past a set or a solid where no declared name swallows the field (`rewrite`'s `fix` over
-`Known::solids`; `sets::measured_sets` for `S.ends`; in a measurement's text the segment
+`Known::solids`; `sets::measured_sets` for `S.ends` and `S.reach`; in a measurement's text the segment
 `Member::key`, `#surface`); the elaborator never matches the word. `Resolver::operand` resolves
-an operand once into `resolve::Operand` (`Ent`, `Face`, `Ends`, `Body`; `entity` for the
+an operand once into `resolve::Operand` (`Ent`, `Face`, `Ends`, `Reach`, `Body`; `entity` for the
 entity-only readers, `operand_named` for text), so `follow` never meets a solid's fields, and
 `relations::shape` (`Shape::Face`/`Ends`/`PlaneSide`/`Other`) is the one classifier `constrain`
 and the claims about solids ask. **A copy the document wrote is a step with its index**
@@ -694,6 +694,19 @@ unshifted; face names matched by `faces`), **the stratum**: a body read by regio
 own terms (`readers_of`) is read with them taken out of every body (`without`, a cloned sketch).
 A region reading faces may have no support (`RegionField` with `None`): a cut needs none.
 `reads` pushes a read solid. `tests/region_faces.rs` is the gate.
+
+**How far an edge's faces reach** (`q in S.reach`, #1931; `RegionShape::Reach`, `conditions::Rims`): short of
+each convex edge at which one of the edge's two faces, or a face going on from it tangent, ends with nothing
+beyond, across the run — not the edge itself, a seam, or where the run ends (`BodyFaces::end_faces`, which cuts
+a round off there). A face's surface goes on past such a rim and no material does. It is read with the surface
+it bounds: `wall := { q | q in boundary(a.smooth); q in crease.reach }`, and `c distance(>= r) wall`
+(`faces::measured_reach`) is the surface's own condition, unchanged, where `c` stands over the face, and past a
+rim the distance from the rim: the same ball at the rim itself, where the two meet with one gradient. A rim
+cut off by a face the run ends on is read on past it, as the run is carried on, by the kernel's own reading of
+the edge that holds its rolled ball (`brep::fillet::rim_foot`), so the field and the exact build hold the ball by
+one rule; and a distance reads the rims within twice the ball's touch of the edge alone, so a wall tall enough is
+what it was, bit for bit. `p in S.reach` of a solid's own point is that bound by itself.
+`edge_held` is the gate.
 
 **The distance from a set** (#183 F2) and **where an edge ends** (F7): a set a measurement names,
 or `p inside S.ends`, gets a hidden point of its own (`sets::measured_sets`: key

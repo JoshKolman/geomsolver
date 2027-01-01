@@ -103,7 +103,7 @@ pub(super) fn build(body: &crate::solid::faces::BodyFaces, f: &Faces, section: S
             let es = body.runs(&body.creases(&groups[i], &groups[j])).into_iter()
                 .find(|run| own.iter().any(|e| run.contains(e))).unwrap_or(own);
             let faces: Vec<usize> = groups[i].iter().chain(&groups[j]).copied().collect();
-            bounds.extend(ends_at_all(body, &body.end_faces(&es, &faces, Some(section.size()))));
+            bounds.extend(ends_at_all(body, &body.end_faces(&es, &faces, Some(section.sized()))));
         }
         let runs: Vec<&Run> = pieces.iter().filter_map(|p| match p { Piece::Run(r) => Some(r), _ => None }).collect();
         let size = runs.iter().map(|r| r.span[1] - r.span[0]).fold(r, f64::max);
@@ -464,6 +464,17 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
             return Err(why.into());
         }
     }
+    // each run's ball rolled along it by the kernel
+    let rolling = |r: f64| -> Vec<Piece> {
+        runs.iter().map(|run| Piece::Rolled(Rolled { at: body.middle(run[0]), r, flat: None,
+            ends: body.run_ends(run).into_iter().map(|(v, ..)| v).collect(), cuts: Vec::new(), kept: Vec::new(),
+            wedge: Vec::new(), beyond: None, beside: None, stands: false, whole: None })).collect()
+    };
+    // (a fill past the edge a face ends at stands on nothing there: asked for each run alone, the
+    // kernel's ball, held by that edge, #1931; where that is refused too, what refused this is said.
+    // None where that edge comes down to the other face at the run's end, a wall of no height: the face
+    // across it is then what the kernel ends the run on, and no edge holds the ball there)
+    let edge_held = match section { Section::Round(r) if !within && rolls == Rolls::Each => Some(r), _ => None };
     let mut built = Vec::new();
     for &edge in &edges {
         let Some((fa, fb)) = ordered(edge) else {
@@ -471,11 +482,14 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
         };
         let made = piece(body, edge, fa, fb, within, section, &ends, spill, one, units, chains);
         if let Ok(ps) = &made {
-            if !within {
-                stood(body, edge, ps, section, units)?;
-            }
-            if let Section::Round(r) = section {
-                held(body, edge, &ends, ps, r, units)?;
+            let stands = if within { Ok(()) } else { stood(body, edge, ps, section, units) };
+            let stands = stands.and_then(|()| match section {
+                Section::Round(r) => held(body, edge, &ends, ps, r, units),
+                Section::Flat { .. } => Ok(()),
+            });
+            match (stands, edge_held) {
+                (Err(x), Some(r)) if !x.nothing => return Ok(rolling(r)),
+                (stands, _) => stands.map_err(|x| x.why)?,
             }
         }
         built.push(made);
@@ -493,7 +507,10 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
         let (fa, fb, section) = in_body_order(fa, fb, section);
         let whole = run_piece(body, span, fa, fb, within, section, &ends, &inner, spill, one);
         if let (false, Ok(p)) = (within, &whole) {
-            stood(body, group[0], std::slice::from_ref(p), section, units)?;
+            match (stood(body, group[0], std::slice::from_ref(p), section, units), edge_held) {
+                (Err(x), Some(r)) if !x.nothing => return Ok(rolling(r)),
+                (stands, _) => stands.map_err(|x| x.why)?,
+            }
         }
         for (k, &e) in edges.iter().enumerate() {
             if group.contains(&e) {
@@ -512,7 +529,10 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
             let span = body.segment(edge).expect("a straight edge");
             built[k] = run_piece(body, span, fa, fb, within, section, &ends, &[], spill, true).map(|p| vec![p]);
             if let (false, Ok(ps)) = (within, &built[k]) {
-                stood(body, edge, ps, section, units)?;
+                match (stood(body, edge, ps, section, units), edge_held) {
+                    (Err(x), Some(r)) if !x.nothing => return Ok(rolling(r)),
+                    (stands, _) => stands.map_err(|x| x.why)?,
+                }
             }
         }
     }
@@ -524,9 +544,7 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
     let free = ends.iter().any(|(by, ..)| matches!(by, EndBy::Face(c) if Surf::of(body, *c).is_none()));
     if let (true, Section::Round(r)) =
         (whole && (free || all.iter().any(|f| spill.contains_key(f))) && built.iter().any(Result::is_err), section) {
-        return Ok(runs.iter().map(|run| Piece::Rolled(Rolled { at: body.middle(run[0]), r, flat: None,
-            ends: body.run_ends(run).into_iter().map(|(v, ..)| v).collect(), cuts: Vec::new(), kept: Vec::new(),
-            wedge: Vec::new(), beyond: None, beside: None, stands: false, whole: None })).collect());
+        return Ok(rolling(r));
     }
     let mut pieces = Vec::new();
     for b in built {
@@ -644,7 +662,7 @@ fn stretch(body: &crate::solid::faces::BodyFaces, run: &[u32], stops: &[u32]) ->
 /// the air (the solid "touches itself along a line"), so it is refused here, said by the face too
 /// short, how far it reaches, the face it ends at, and how far off the ball touches it.
 fn held(body: &crate::solid::faces::BodyFaces, edge: u32, ends: &Ends,
-    pieces: &[Piece], r: f64, units: crate::units::Units) -> Result<(), String> {
+    pieces: &[Piece], r: f64, units: crate::units::Units) -> Result<(), Short> {
     let faces = body.faces_of(edge).to_vec();
     let ends_run = |g: usize| ends.iter().any(|&(by, _, _)| by == EndBy::Face(g));
     // the touches at each station: the ends of the section's arc, carried there
@@ -719,9 +737,16 @@ fn held(body: &crate::solid::faces::BodyFaces, edge: u32, ends: &Ends,
         if reaching(body, f, other, touched - slack) {
             continue;
         }
-        return Err(short_of(body, Section::Round(r), [f, g, other], [reaches, touched], q, units));
+        return Err(Short { why: short_of(body, Section::Round(r), [f, g, other], [reaches, touched], q, units), nothing: reaches <= slack });
     }
     Ok(())
+}
+
+/// What is said of a face too short for a section (`short_of`), and whether the edge it ends at comes
+/// down to nothing, onto the other face.
+struct Short {
+    why: String,
+    nothing: bool,
 }
 
 /// **A fill stands on the faces it lies along, all along its run** (#1915): the strip of each face
@@ -736,7 +761,7 @@ fn held(body: &crate::solid::faces::BodyFaces, edge: u32, ends: &Ends,
 /// its middle.  A round of a convex edge takes material off, and in the open past its face's edge it
 /// takes nothing, so none is asked of it.
 fn stood(body: &crate::solid::faces::BodyFaces, edge: u32, pieces: &[Piece], section: Section, units: crate::units::Units)
-    -> Result<(), String> {
+    -> Result<(), Short> {
     use crate::brep::{geom::{Offset, Surface}, query::{curve_surface, Meets}, topo::EdgeCurve};
     let &[fa, fb] = body.faces_of(edge) else { return Ok(()) };
     let (brep, mm, origin) = body.brep();
@@ -844,7 +869,7 @@ fn stood(body: &crate::solid::faces::BodyFaces, edge: u32, pieces: &[Piece], sec
                 }
             }
             if let Some((reaches, q, g)) = low {
-                return Err(short_of(body, section, [f, g, other], [reaches, high], q, units));
+                return Err(Short { why: short_of(body, section, [f, g, other], [reaches, high], q, units), nothing: reaches <= slack });
             }
         }
     }

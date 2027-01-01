@@ -771,26 +771,28 @@ pub(super) fn section_term(sk: &Sketch, res: &Resolver, w: &crate::syntax::Writt
 }
 
 /// `p inside S.ends` (#183 F7, `Shape::Ends`), `S` a set measured from at its own point
-/// (`flatten::sets`): `p` on the side the edge `S` is runs on of each face it ends on.
-pub(super) fn ends_term(w: &crate::syntax::Written, point: EntRef, edge: EntRef, probes: &Probes)
+/// (`flatten::sets`): `p` on the side the edge `S` is runs on of each face it ends on; and `p inside
+/// S.reach` (#1931, `reach`): `p` no farther than the edge's two faces reach beside it.
+pub(super) fn ends_term(w: &crate::syntax::Written, point: EntRef, edge: EntRef, reach: bool, probes: &Probes)
     -> Result<(usize, crate::model::RegionTerm), String> {
     use crate::model::{RegionShape, RegionTerm, Target, TermNumber};
     if !probes.terms.contains_key(&point.i()) || !probes.terms.contains_key(&edge.i()) {
         return Err(format!(
-            "`{}` is a drawn point: where an edge ends is read of a region solid's point, where a \
+            "`{}` is a drawn point: where an edge ends, or how far its faces reach, is read of a region solid's point, where a \
              set is applied to one (`solid(S)`)",
             w.ops[0].root.text
         ));
     }
     let Some((cmp, None)) = w.side() else {
-        return Err("where an edge ends is a side of it: `p in S.ends`".to_string());
+        return Err(if reach { "how far an edge's faces reach is a side of it: `p in S.reach`" }
+            else { "where an edge ends is a side of it: `p in S.ends`" }.to_string());
     };
     if cmp != crate::syntax::Cmp::Le {
-        return Err("past where an edge ends is no region: say `p in S.ends`".to_string());
+        return Err(if reach { "past where an edge's faces reach is no region: say `p in S.reach`" }
+            else { "past where an edge ends is no region: say `p in S.ends`" }.to_string());
     }
-    let shape = RegionShape::Ends {
-        edge: Box::new(Target::Set { probe: edge.i() as u32, terms: Vec::new() }),
-    };
+    let edge = Box::new(Target::Set { probe: edge.i() as u32, terms: Vec::new() });
+    let shape = if reach { RegionShape::Reach { edge } } else { RegionShape::Ends { edge } };
     Ok((point.i(), RegionTerm::new(shape, cmp, TermNumber::stated(0.0))))
 }
 
@@ -832,7 +834,8 @@ pub(super) fn fill_sets(sk: &mut Sketch, terms: &mut [crate::model::RegionTerm],
                     fill(target, sk)?;
                 }
             }
-            RegionShape::Ends { edge } | RegionShape::Outside { set: edge } => fill(edge, sk)?,
+            RegionShape::Ends { edge } | RegionShape::Reach { edge }
+            | RegionShape::Outside { set: edge } => fill(edge, sk)?,
             RegionShape::Join { of } => {
                 for target in of.iter_mut() {
                     fill(target, sk)?;

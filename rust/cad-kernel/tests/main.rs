@@ -143,6 +143,7 @@ mod seams_apart;
 mod seams_aslant;
 mod sectors_leaned;
 mod eave_overruns;
+mod edge_held;
 mod post_foot;
 mod saddle_level;
 mod same_surface;

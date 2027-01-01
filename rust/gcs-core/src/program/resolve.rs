@@ -101,6 +101,8 @@ pub(super) enum Operand {
     Ent(EntRef),
     Face(FaceRef),
     Ends(EntRef),
+    /// How far an edge's faces reach beside it (#1931): the set's point.
+    Reach(EntRef),
     Body(EntRef),
     /// A beam (#510 S0), by its index on `Sketch::beams`.
     Beam(usize),
@@ -328,6 +330,7 @@ pub(super) fn operand_at(sk: &Sketch, e: EntRef, path: &[Seg]) -> Result<Operand
         }
         (EntKind::Solid, None) if !fields.is_empty() => Ok(Operand::Face(face_ref(e, fields, false))),
         (EntKind::Point, Some(Member::Ends)) if fields.is_empty() => Ok(Operand::Ends(e)),
+        (EntKind::Point, Some(Member::Reach)) if fields.is_empty() => Ok(Operand::Reach(e)),
         (kind, Some(m)) => Err(format!("{} has no `{}`", kind.a(), m.word())),
         _ => follow(sk, e, path).map(Operand::Ent),
     }

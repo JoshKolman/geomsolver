@@ -457,6 +457,9 @@ impl Reading<'_> {
             Operand::Ends(_) => Err((Code::E040, at, format!(
                 "`{what}` is applied to geometry, and `{named}` is where a set ends"
             ))),
+            Operand::Reach(_) => Err((Code::E040, at, format!(
+                "`{what}` is applied to geometry, and `{named}` is how far an edge's faces reach"
+            ))),
         }
     }
 
