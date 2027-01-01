@@ -104,7 +104,7 @@ fn a_region_solid_is_bounded_on_one_axis() {
     assert!(gcs_core::solid::region::meridian(&e.sketch, bad).is_err_and(|m| m.contains("off the region's axis")));
     assert!(gcs_core::solid::region::in_general(&e.sketch, bad));
     gcs_core::solid::validate(&e.sketch, bad).unwrap();
-    let rail = format!("{FRAME}rail := {{ p | p coincident up; p distance(5) c }}\n\
+    let rail = format!("{FRAME}rail := {{ p | p in up; p distance(5) c }}\n\
                         r := solid(rail)\n");
     refused(&rail, "E040", "bounds nothing", "r := solid(rail)");
 }
@@ -406,10 +406,10 @@ fn a_set_of_no_end_holding_nothing_is_empty_and_with_no_body_is_refused() {
         let m = gcs_core::solid::validate(&e.sketch, ent(&e, "part").i()).expect_err(set);
         assert!(m.contains("no end"), "{set}: {m}");
     }
-    // outside a body too: a region over its faces, which nothing builds
+    // outside a body too, which ends nothing
     let e = solved(&format!("{KEPT}part := solid({{ q | q not in ring; q not in shaft }})\n"));
     let m = e.sketch.exact_solid(ent(&e, "part").i()).map(|_| ()).expect_err("outside both");
-    assert!(m.contains("no exact construction"), "{m}");
+    assert!(m.contains("no end"), "{m}");
 }
 
 /// How far `(rho, z)`, off and along the axis from the apex, lies from the cone of half angle `half`

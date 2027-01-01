@@ -147,7 +147,7 @@ const NO_LIMITS: &str = "E103 a number is given its limits in a drawing or a com
 fn a_sets_own_number_is_given_no_limits() {
     used_or_not("q distance(<= 3mm +/- 0.1mm) o", &[("3mm +/- 0.1mm", NO_LIMITS)]);
     told("hh := { q | q distance(3mm +/- 0.1mm) std.origin }", &[("3mm +/- 0.1mm", NO_LIMITS)]);
-    told("k := { q | q coincident std.front; q distance(3mm +/- 0.1mm) o }", &[]);
+    told("k := { q | q in std.front; q distance(3mm +/- 0.1mm) o }", &[]);
     told("w := 3mm +/- 0.1mm\nhh := { q | q distance(<= w) o }\nb := solid(hh)", &[]);
 }
 
@@ -191,14 +191,15 @@ fn a_family_without_end_is_said_once() {
     }
 }
 
-/// Of `p in x` the mistake is `x`, which is no set.
+/// Of `p in x`, `x` a circle or a line, nothing is a mistake (#1922); of two points, `in` is.
 #[test]
-fn what_is_no_set_is_what_is_named() {
-    for (x, what) in [("ring", "a circle"), ("l", "a line"), ("o", "a point")] {
-        for not in ["", "claim "] {
-            told(&format!("{not}p0 in {x}"), &[(x, &format!("E040 `in` relates a point to a set, a \
-                face or a solid, and `{x}` is {what}: a point on it is `coincident`"))]);
+fn a_point_is_in_what_is_drawn_and_in_no_point() {
+    for not in ["", "claim "] {
+        for x in ["ring", "l"] {
+            told(&format!("{not}p0 in {x}"), &[]);
         }
+        told(&format!("{not}p0 in o"), &[("in", "E040 two points are one point by `p0 coincident o`: \
+            `in` puts a point in a set, a line or a curve, and a line in a plane")]);
     }
 }
 

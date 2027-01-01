@@ -94,13 +94,13 @@ starboard_side := solid(starboard_skin)
 
 // where each is laid from: amidships, 980 aft of the stem, on the panel's first rail
 bottom_seam := point hint((980, 420, 15))
-bottom_seam coincident starboard_chine
+bottom_seam in starboard_chine
 sc0 distance(920mm, along: std.x) bottom_seam
 port_seam := point hint((980, -420, 15))
-port_seam coincident port_chine
+port_seam in port_chine
 pc0 distance(920mm, along: std.x) port_seam
 starboard_seam := point hint((980, 560, 460))
-starboard_seam coincident starboard_sheer
+starboard_seam in starboard_sheer
 ss0 distance(1065mm, along: std.x) starboard_seam
 
 // two sheets of plywood side by side in the shop floor's plane, below the boat

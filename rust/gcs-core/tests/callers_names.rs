@@ -210,7 +210,7 @@ in std.front {{
   e := point hint((-1, 7))
   l := line({name}, e)
   c := circle(center: o)
-  {name} coincident c
+  {name} in c
   l tangent(at: {name}) c
   {name} distance(5) e
 }}
@@ -288,8 +288,8 @@ in std.front {
 turned := solid(std.solids.Revolution(sec, about: LL))
 tip := fix((0, 3, 4)) point
 AA := axis hint(dir: (0, 0.6, 0.8))
-AA coincident std.origin
-AA coincident tip
+std.origin in AA
+tip in AA
 foot := fix((0, 0, 0)) point
 rise := Rise(foot, AA)
 slid := Slid(foot, AA)
@@ -357,7 +357,7 @@ fn an_argument_of_any_kind_is_what_it_names() {
          format!("in std.front {{\n{sec}  N := solid({stock})\n}}\n"), [56.0, 0.0, 3.0]),
         ("plane", "  b := fix((4mm, 3mm)) point in x\n".into(),
          "N := plane(u: std.y, v: std.z)\n".into(), [0.0, 4.0, 3.0]),
-        ("curve", "  b := point hint((9mm, 1mm, 0mm))\n  b coincident x\n  \
+        ("curve", "  b := point hint((9mm, 1mm, 0mm))\n  b in x\n  \
                    a level(std.y) b\n".into(),
          "in std.top {\n  m := fix((0, 0)) point\n  N := circle(center: m)\n  \
           radius(9) N\n}\n".into(),

@@ -33,7 +33,7 @@ use std
 component Inner(d: group) {
 tip := point hint(at: d.frame.axes, (d.sizes.width, 0mm))
 ax := line(d.frame.u.p1, d.frame.u.p2)
-tip coincident ax
+tip in ax
 d.frame.u.p1 distance(d.sizes.width) tip
 }
 component Outer(d: group) { repeat 2 { Inner(d) } }

@@ -39,10 +39,10 @@ impl ClearAmong {
         out
     }
 
-    /// What is said, in the document's words: `claim clear pump`, `claim over t in (0, 90): clear
+    /// What is said, in the document's words: `claim clear pump`, `claim every t in (0, 90): clear
     /// pump`, `claim clear, all of pump` where it stands in the instance.
     pub fn text(&self) -> String {
-        let over = self.over.as_ref().map_or(String::new(), |s| format!("over {} in ({}, {}): ",
+        let over = self.over.as_ref().map_or(String::new(), |s| format!("every {} in ({}, {}): ",
             s.name(), crate::vocab::num(s.from()), crate::vocab::num(s.to())));
         let of = match &self.inside {
             Some(at) => format!(", all of {at}"),

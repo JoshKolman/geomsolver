@@ -167,7 +167,7 @@ component Apart(a: point, b: point) {
   a distance(6mm) b
 }
 component Turning(f: frame, about: point) {
-  about coincident f.axis
+  about in f.axis
   f.axis parallel(sense: same) std.front.normal
   fix(ratio == 1, advance == 0mm) f
 }

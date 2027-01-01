@@ -27,7 +27,7 @@ pub(super) struct Claims {
     pub consuming: Vec<u32>,
     /// Those of a curve's points, each as it came to, filed above too where it is told.
     pub along: Vec<crate::solve::ranged::proved::Judged>,
-    /// Those along a parameter, `claim over t { … }`, each as it was read, one broken filed above.
+    /// Those along a parameter, `claim every t: …`, each as it was read, one broken filed above.
     pub over: Vec<crate::limits::Limited>,
 }
 
@@ -66,10 +66,48 @@ pub(super) fn judge(
     plain(sk, sys, tol, numeric, &mut out);
     bounded(sk, sys, numeric, &mut out);
     blocks(sk, sys, tol, numeric, &mut out);
+    placed(sk, &mut out);
     along(sk, &mut out);
     out.over = crate::limits::claimed(sk);
     out.violated.extend(out.over.iter().filter(|l| l.places.is_ok() && !l.holds()).map(|l| l.id));
     out
+}
+
+/// **A contact and the bound on its place are one claim** (#1922): `claim p in w` of an arc, and
+/// `claim p in(t in (0.2, 0.5)) l`, are two rows each and one statement, which holds where both do —
+/// so it has one verdict, the worse of the two, said of the row that tells it: of the contact
+/// where that fails, or where the bound is no more than the arc's own ends and is kept; else of the
+/// bound, which says the whole statement and what it reads.  In a `claim { … }` block both have the
+/// block's verdict, and the one statement is said once there too.
+fn placed(sk: &Sketch, out: &mut Claims) {
+    let claimed: Vec<&Constraint> = sk.constraints.iter().filter(|c| c.claim).collect();
+    for pair in claimed.windows(2) {
+        let [on, place] = pair else { continue };
+        if !place.bounds_place_of(on) {
+            continue;
+        }
+        let rank = |id: u32| match () {
+            _ if out.violated.contains(&id) => 2,
+            _ if out.consuming.contains(&id) => 1,
+            _ if out.theorem.contains(&id) => 0,
+            _ => 3,
+        };
+        let (a, b) = (rank(on.id), rank(place.id));
+        if a == 3 || b == 3 {
+            continue;
+        }
+        let ends = place.kind == CKind::ArcFraction && b < 2
+            && place.bound.is_some_and(|k| k.hi == Some(1.0)) && place.args[2].num() == 0.0;
+        let (said, left) = if a == 2 || ends { (on.id, place.id) } else { (place.id, on.id) };
+        for list in [&mut out.theorem, &mut out.violated, &mut out.consuming] {
+            list.retain(|&id| id != said && id != left);
+        }
+        match a.max(b) {
+            2 => &mut out.violated,
+            1 => &mut out.consuming,
+            _ => &mut out.theorem,
+        }.push(said);
+    }
 }
 
 /// How much of a move along a freedom a bound's reading may show and still be the drawing's: well

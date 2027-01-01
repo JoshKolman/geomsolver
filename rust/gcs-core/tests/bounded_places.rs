@@ -1,4 +1,4 @@
-//! **A contact's place bounded** (#109): `p coincident(t in (a, b)) k` over an arc, a spline and a
+//! **A contact's place bounded** (#109): `p in(t in (a, b)) k` over an arc, a spline and a
 //! curve as over a line (#645), and one-sided, `t >= 0`.  The bound chooses the root the contact
 //! takes, and a contact with none within it is said, never dropped.
 
@@ -54,22 +54,22 @@ fix((0mm, 10mm)) b
 fn a_point_over_an_arcs_interval_is_on_the_arc() {
     for view in ["std.top", "std.front", "std.side"] {
         for seed in ["(6, 7)", "(6, -7)", "(1, -9)"] {
-            let e = solved(&arc(view, seed, "q coincident(t in (0, 1)) k
+            let e = solved(&arc(view, seed, "q in(t in (0, 1)) k
 o distance(6mm, along: u) q
 "));
             let q = at(&e, "q");
             assert!((q[0] - 6.0).abs() < 1e-9 && (q[1] - 8.0).abs() < 1e-9, "{view} {seed}: {q:?}");
         }
     }
-    broken(&arc("std.front", "(-6, 7)", "q coincident(t in (0, 1)) k\no distance(-6mm, along: u) q\n"));
+    broken(&arc("std.front", "(-6, 7)", "q in(t in (0, 1)) k\no distance(-6mm, along: u) q\n"));
     // (6, 8) stands 0.59 of the way round
-    broken(&arc("std.front", "(6, 7)", "q coincident(t in (0, 0.5)) k\no distance(6mm, along: u) q\n"));
+    broken(&arc("std.front", "(6, 7)", "q in(t in (0, 0.5)) k\no distance(6mm, along: u) q\n"));
 }
 
 /// The arc's ends are its own, and `t` runs from the start as `coincident(t == …)` reads it.
 #[test]
 fn an_arcs_interval_holds_its_ends_and_runs_from_its_start() {
-    let text = |t: &str| arc("std.front", "(9, 1)", &format!("q coincident({t}) k\nq coincident a\n"));
+    let text = |t: &str| arc("std.front", "(9, 1)", &format!("q in({t}) k\nq coincident a\n"));
     solved(&text("t in (0, 1)"));
     solved(&text("t <= 0"));
     broken(&text("t >= 0.5"));
@@ -78,7 +78,7 @@ fn an_arcs_interval_holds_its_ends_and_runs_from_its_start() {
 /// A set of a bounded place is a set as any other, and a tangency's contact keeps to it.
 #[test]
 fn a_bounded_place_makes_a_set() {
-    let set = "S := { p | p coincident(t in (0, 1)) k }\n";
+    let set = "S := { p | p in(t in (0, 1)) k }\n";
     let e = solved(&arc("std.front", "(6, -7)", &format!("{set}q in S\no distance(6mm, along: u) q\n")));
     assert!((at(&e, "q")[1] - 8.0).abs() < 1e-9);
     // of the two tangents from (20, 0) the one touching the quarter leans by -tan 30°
@@ -126,7 +126,7 @@ fix((40mm, 0mm)) c3
 fix((-5mm, 5mm)) h1
 fix((45mm, -5mm)) h2
 k := spline(c0, c1, c2, c3)
-q coincident line(h1, h2)
+q in line(h1, h2)
 {rest}")
 }
 
@@ -134,14 +134,14 @@ q coincident line(h1, h2)
 #[test]
 fn a_splines_interval_chooses_the_crossing() {
     for seed in ["(1, 4)", "(20, 0)", "(39, -4)"] {
-        let x = |bound: &str| at(&solved(&spline(seed, &format!("q coincident({bound}) k\n"))), "q")[0];
+        let x = |bound: &str| at(&solved(&spline(seed, &format!("q in({bound}) k\n"))), "q")[0];
         assert!((x("t in (0.3, 0.7)") - 20.0).abs() < 1e-8, "{seed}");
         assert!(x("t in (0, 0.2)") < 10.0, "{seed}");
         assert!(x("t in (0.8, 1)") > 30.0, "{seed}");
         assert!(x("t >= 0.8") > 30.0, "{seed}");
         assert!(x("t <= 0.2") < 10.0, "{seed}");
     }
-    broken(&spline("(20, 0)", "q coincident(t in (0.2, 0.3)) k\n"));
+    broken(&spline("(20, 0)", "q in(t in (0.2, 0.3)) k\n"));
 }
 
 /// Where a curve crosses itself a point is held on it twice, and each interval is its own
@@ -162,8 +162,8 @@ fix((60mm, 40mm)) c1
 fix((-20mm, 40mm)) c2
 fix((40mm, 0mm)) c3
 k := spline(c0, c1, c2, c3)
-q coincident(t in (0, 0.45)) k
-q coincident(t in ({hi})) k
+q in(t in (0, 0.45)) k
+q in(t in ({hi})) k
 ");
     let e = solved(&text("0.55, 1"));
     let places: Vec<f64> = e.sketch.constraints.iter().filter(|c| c.kind == CKind::CurvePlace)
@@ -191,8 +191,8 @@ fix((0mm, 0mm)) o
 fix((-1mm, 5mm)) h1
 fix((30mm, 5mm)) h2
 k := trace(Wave(o).p over u in (0deg, 180deg))
-q coincident line(h1, h2)
-q coincident({t}) k
+q in line(h1, h2)
+q in({t}) k
 ");
     // sin u = 1/2 at 30° and at 150°
     assert!((at(&solved(&text("t in (0deg, 90deg)")), "q")[0] - 30.0 / 9.0).abs() < 1e-7);
@@ -203,9 +203,9 @@ q coincident({t}) k
 #[test]
 fn a_ray_is_a_line_from_a_place_on() {
     let ray = |rest: &str| arc("std.front", "(-9, 3)", &format!("l := line(o, a)\n{rest}"));
-    let e = solved(&ray("q coincident(t >= 0) l\nq distance(6mm) o\n"));
+    let e = solved(&ray("q in(t >= 0) l\nq distance(6mm) o\n"));
     assert!((at(&e, "q")[0] - 6.0).abs() < 1e-9);
-    broken(&ray("q coincident(t >= 0) l\no distance(-6mm, along: u) q\n"));
+    broken(&ray("q in(t >= 0) l\no distance(-6mm, along: u) q\n"));
 }
 
 /// What bounds no place is refused: a circle, which has no ends, and a number `coincident` has no
@@ -213,21 +213,21 @@ fn a_ray_is_a_line_from_a_place_on() {
 #[test]
 fn an_interval_of_no_place_is_refused() {
     let on = |rest: &str| arc("std.front", "(6, 7)", rest);
-    refused(&on("c := circle(center: o)\nq coincident(t in (0, 1)) c\n"), "E040", "no start or end", "t");
-    refused(&on("q coincident(s in (0, 1)) k\n"), "E040", "no contact's `t`", "s");
-    refused(&on("q coincident(5) k\n"), "E040", "states no number", "5");
+    refused(&on("c := circle(center: o)\nq in(t in (0, 1)) c\n"), "E040", "no start or end", "t");
+    refused(&on("q in(s in (0, 1)) k\n"), "E040", "no contact's `t`", "s");
+    refused(&on("q in(5) k\n"), "E040", "states no number", "5");
 }
 
 /// The statement lifted from the sketch is written whole, and reads back as the same drawing.
 #[test]
 fn a_bounded_place_is_lifted_as_it_is_written() {
-    for rest in ["q coincident(t in (0, 1)) k\n", "q coincident(t >= 0.25) k\n"] {
+    for rest in ["q in(t in (0, 1)) k\n", "q in(t >= 0.25) k\n"] {
         let e = solved(&arc("std.front", "(6, 7)", &format!("{rest}o distance(6mm, along: u) q\n")));
         let text = to_program(&e.sketch).text().to_string();
         let back = build(&text);
         let kinds = |e: &Elaborated| {
             let mut k: Vec<_> = e.sketch.constraints.iter().filter(|c| c.kind.operator()
-                .is_some_and(|(w, _)| w == "coincident")).map(|c| c.kind.name()).collect();
+                .is_some_and(|(w, _)| w == "in")).map(|c| c.kind.name()).collect();
             k.sort();
             k
         };
@@ -250,7 +250,7 @@ in std.front {{
 fix((0mm, 0mm)) o
 fix((0mm, 10mm)) a
 fix((10mm, 0mm)) b
-q coincident({t}) k
+q in({t}) k
 o distance({v}mm, along: v) q
 ");
     // from (0, 10) down to (10, 0): (6, 8) is 0.41 of the way
@@ -287,25 +287,25 @@ fn an_interval_of_a_curve_in_space_chooses_the_crossing() {
         w[0]
     };
     for seed in ["1", "20", "39"] {
-        let free = format!("P := plane(u: std.x, v: std.z)\nq := point hint(({seed}, 1, 15))\nq coincident P");
+        let free = format!("P := plane(u: std.x, v: std.z)\nq := point hint(({seed}, 1, 15))\nq in P");
         let drawn = format!("in std.front {{\n  q := point hint(({seed}, 15))\n}}");
         for decl in [&free, &drawn] {
-            let x = |bound: &str| place(&solved(&space_spline(decl, &format!("q coincident({bound}) k\n"))));
+            let x = |bound: &str| place(&solved(&space_spline(decl, &format!("q in({bound}) k\n"))));
             assert!((x("t in (0.3, 0.7)") - 20.0).abs() < 1e-7, "{decl}");
             assert!(x("t in (0, 0.2)").abs() < 1e-7, "{decl}");
             assert!((x("t in (0.8, 1)") - 40.0).abs() < 1e-7, "{decl}");
             assert!((x("t >= 0.8") - 40.0).abs() < 1e-7, "{decl}");
             assert!(x("t <= 0.2").abs() < 1e-7, "{decl}");
         }
-        broken(&space_spline(&free, "q coincident(t in (0.1, 0.2)) k\n"));
+        broken(&space_spline(&free, "q in(t in (0.1, 0.2)) k\n"));
     }
 }
 
 /// A stretch of a curve in space is a set as any other.
 #[test]
 fn an_interval_of_a_curve_in_space_makes_a_set() {
-    let decl = "P := plane(u: std.x, v: std.z)\nq := point hint((1, 1, 1))\nq coincident P";
-    let e = solved(&space_spline(decl, "S := { p | p coincident(t in (0.3, 0.7)) k }\nq in S\n"));
+    let decl = "P := plane(u: std.x, v: std.z)\nq := point hint((1, 1, 1))\nq in P";
+    let e = solved(&space_spline(decl, "S := { p | p in(t in (0.3, 0.7)) k }\nq in S\n"));
     let w = e.sketch.world_point(e.map.ent_named("q").unwrap().i());
     assert!((w[0] - 20.0).abs() < 1e-7, "{w:?}");
 }
@@ -336,8 +336,8 @@ zl := line(o, ez)
 k := trace(Coil(o, xl, yl, zl{body}).p over {over})
 q := point hint((9, 1, 1))
 P := plane(u: std.x, v: std.z)
-q coincident P
-q coincident({t}) k
+q in P
+q in({t}) k
 ");
     let turn = |t: &str| {
         let e = solved(&text("u in (0deg, 720deg)", ", s: 0mm", t));
@@ -347,7 +347,7 @@ q coincident({t}) k
     assert!((turn("t in (300deg, 400deg)") - 10.0).abs() < 1e-7);
     assert!((turn("t in (500deg, 600deg)") - 15.0).abs() < 1e-7);
     refused(&text("(u in (0deg, 720deg), s in (0mm, 5mm))", "", "t in (0deg, 90deg)"), "E040",
-            "is a surface", "q coincident(t in (0deg, 90deg)) k");
+            "is a surface", "q in(t in (0deg, 90deg)) k");
 }
 
 /// A cylinder of radius 5 carried round an axis 30 from its own: its envelope is the cylinders of
@@ -385,7 +385,7 @@ fix(y == 10) p
 #[test]
 fn an_interval_of_an_envelopes_roll_chooses_where_it_is_met() {
     let x = |seed: &str, how: &str| {
-        let e = solved(&annulus(seed, &format!("p coincident({how}) flank\n")));
+        let e = solved(&annulus(seed, &format!("p in({how}) flank\n")));
         at(&e, "p")[0]
     };
     let inner = (25f64 * 25.0 - 100.0).sqrt();
@@ -396,11 +396,11 @@ fn an_interval_of_an_envelopes_roll_chooses_where_it_is_met() {
             let got = x(seed, behind);
             assert!(got < 0.0 && [inner, outer].iter().any(|r| (got + r).abs() < 1e-7), "{seed}: {got}");
         }
-        broken(&annulus(seed, "p coincident(t in (100deg, 120deg)) flank\n"));
+        broken(&annulus(seed, "p in(t in (100deg, 120deg)) flank\n"));
     }
     assert!(x("-30, 9", "t in (-30deg, 30deg)") > 0.0);
     // and pinned: at a roll of 20 degrees, a turn of 20 degrees round
-    let free = annulus("34, 9", "p coincident(t == 20deg) flank\n").replace("fix(y == 10) p\n", "");
+    let free = annulus("34, 9", "p in(t == 20deg) flank\n").replace("fix(y == 10) p\n", "");
     let p = at(&solved(&free), "p");
     assert!((p[1].atan2(p[0]).to_degrees() - 20.0).abs() < 1e-7, "{p:?}");
 }
@@ -441,7 +441,7 @@ side := surface(rack_tooth, edge: rack_flank)
 flank := envelope(side over t in (-30deg, 30deg), under: rack, seen_from: turn)
 p := point hint((20, 3, 2))
 fix(z == 1.9, y == 3) p
-p coincident{how} flank
+p in{how} flank
 ");
     let x = |how: &str| at(&solved(&text(how)), "p")[0];
     assert!((x("") - x("(t in (-30deg, -3deg))")).abs() < 1e-9);
@@ -453,7 +453,7 @@ pub fn meshed(rest: &str) -> String {
     format!("{}\
 generator := line(M, apex)
 apex2 := point hint((44, -87, -44))
-apex2 coincident(t == 1.25) generator
+apex2 in(t == 1.25) generator
 top2 := point hint((44, -77, -44))
 spine2 := line(apex2, top2)
 spine2 parallel spine
@@ -471,7 +471,7 @@ Q := point hint((1, 47, 1))
 /// says, and is there the contact a pin of that phase finds.
 #[test]
 fn an_interval_of_a_meshings_phase_says_where_on_the_path_of_contact() {
-    let text = |how: &str| meshed(&format!("Q coincident({how}) contact\n"));
+    let text = |how: &str| meshed(&format!("Q in({how}) contact\n"));
     let q = |how: &str| crate::meshing::at(&solved(&text(how)), "Q");
     for (within, at) in [("t in (-1deg, 1deg)", "t == 0deg"), ("t in (5deg, 9deg)", "t == 7deg"),
                          ("t in (-9deg, -5deg)", "t == -7deg")] {
@@ -509,7 +509,7 @@ gear_turn turns(-0.5) gear_ax
 flank := envelope(boundary(cone) over t in (-30deg, 30deg), under: spin, seen_from: gear_turn)
 in std.top { p := point hint((9, 3)) }
 fix(x == 9) p
-p coincident flank
+p in flank
 o distance(<= 3mm) p
 ");
     let mut sys = System::new(&e.sketch);

@@ -249,6 +249,22 @@ pub fn num(v: f64) -> String {
 /// leaves out.
 pub const STOOD: &str = "#in[";
 
+/// How the key ends of the solid made of a set a body is made with (`rod cut plate`, the
+/// flattener's `keys::tool`), whose name to a reader is the set's.
+pub const TOOL: &str = "#tool";
+
+/// How the key ends of what is left of such a set past the solids it is outside of (`keys::rest`).
+pub const REST: &str = "#rest";
+
+/// How the key ends of the face a closed curve bounds, where a solid is swept from the curve
+/// (`keys::bounded`), whose name to a reader is the curve's.
+pub const BOUNDED: &str = "#bounded";
+
+/// The set the solid `key` is of, where it was made of one a body is made with (`TOOL`).
+pub fn set_of_tool(key: &str) -> Option<&str> {
+    key.strip_suffix(TOOL).map(|set| set.strip_suffix(REST).unwrap_or(set))
+}
+
 /// The number of an application in the key a word's use makes (`#17.u0.`, `flatten::keys`): told
 /// from a block's copy (`#17.0.`), which is an index a reader writes.
 pub fn application_of(part: &str) -> Option<&str> {
@@ -341,6 +357,8 @@ fn path_of(name: &str, labels: bool) -> String {
         if part.starts_with(STOOD) {
             continue;
         }
+        let part = set_of_tool(part).unwrap_or(part);
+        let part = part.strip_suffix(BOUNDED).unwrap_or(part);
         if copies.is_empty() {
             copies.extend(applied);
         }
@@ -505,12 +523,15 @@ pub fn public_words(message: &str) -> String {
     };
     let mut out = String::with_capacity(message.len());
     let mut rest = message;
+    // the first set with no name the message tells of
+    let mut here: Option<String> = None;
     while let Some(at) = rest.find(word) {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
         let len = rest.find(|c: char| !word(c)).unwrap_or(rest.len());
         let token = rest[..len].trim_end_matches('.');
-        let plain = unstationed(token);
+        let plain = unstationed(token).replace(TOOL, "").replace(REST, "")
+            .replace(BOUNDED, "");
         let said = plain.as_str();
         let surface = said.strip_suffix("#surface").filter(|s| !s.is_empty())
             .map(|s| format!("{s}.surface"));
@@ -520,14 +541,17 @@ pub fn public_words(message: &str) -> String {
             false if said != token => said.to_string(),
             false => String::new(),
         };
-        // a set written in place, or one of a name's copies written so (`#s166[0]`)
-        let unnamed = token.strip_prefix("#s").is_some_and(|t| match t.split_once('[') {
+        // a set written in place, or one of a name's copies written so (`#s166[0]`), at the root or
+        // in an instance (`h.#i103`)
+        let own = said.rsplit('.').next().unwrap_or(said);
+        let unnamed = own.strip_prefix("#s").or(own.strip_prefix("#i")).is_some_and(|t| match t.split_once('[') {
             Some((n, copy)) => is_number(n) && copy.strip_suffix(']').is_some_and(is_number),
             None => is_number(t),
         });
         if unnamed && out.ends_with('`') && rest[token.len()..].starts_with('`') {
             out.pop();
-            out.push_str("the set written here");
+            let first = here.get_or_insert_with(|| said.to_string());
+            out.push_str(if first == said { "the set written here" } else { "another set written in place" });
             rest = &rest[token.len() + 1..];
             continue;
         }

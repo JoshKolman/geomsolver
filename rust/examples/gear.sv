@@ -43,10 +43,10 @@ component Flank(base: circle, root: circle, tip: circle,
   lo := point hint((0, 0))
   hi := point hint((0, 0))
 
-  lo coincident e hint(t: u0)
-  hi coincident e hint(t: u1)
-  lo coincident root
-  hi coincident tip
+  lo in e hint(t: u0)
+  hi in e hint(t: u1)
+  lo in root
+  hi in tip
 }
 
 component Tooth(base: circle, root: circle, tip: circle,
@@ -99,12 +99,11 @@ component Gear(N: Int, m: Length, phi: Angle, ded: Scalar) {
   u1 := sqrt((Rt / Rb) ^ 2 - 1) * 1rad
 
   center := point
-  base := circle(center: center) hint(r: Rb)
-  root := circle(center: center) hint(r: Rr)
-  tip := circle(center: center) hint(r: Rt)
+  base := circle(center: center)
+  root := circle(center: center)
+  tip := circle(center: center)
 
-  // `r:` above only *seeds* a radius — a seed is where a solve starts, not something it must
-  // honour — so without these the three circles would breathe.
+  // the radii, without which the three circles would breathe
   radius(Rb) base
   radius(Rr) root
   radius(Rt) tip

@@ -25,8 +25,8 @@ component Axle(f: Datums, to: point) {
     // the bore's end and the right end's centre, on the centreline
     c := point
     d := point
-    c coincident f.ax
-    d coincident f.ax
+    c in f.ax
+    d in f.ax
     f.so distance(-cable_to, along: u) c
     f.so distance(ah, along: u) d
     e := motor.parts.At(f.so, dx: ah, dy: re)
@@ -77,7 +77,7 @@ component Axle(f: Datums, to: point) {
   in to.plane {
     outlet := point
     outlet below(d: exit_at) to
-    exit_c := circle(center: outlet) hint(r: exit_d / 2)
+    exit_c := circle(center: outlet)
     radius(exit_d / 2) exit_c
     exit := solid(std.solids.Prism(face(exit_c), from: 0mm, to: hub_r + 1mm))
   }

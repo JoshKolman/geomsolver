@@ -36,12 +36,12 @@ component Leg(axle: point, pivot: point, theta: Angle) {
   i := 49      // knee to toe
 
   // the crank on its circle, at angle theta from the pivot-to-axle line
-  orbit := circle(center: axle) hint(r: m)
+  orbit := circle(center: axle)
   radius(m) orbit
   datum := line(pivot, axle)
   pin := point hint((15, 0))
   crank := line(axle, pin)
-  pin coincident orbit
+  pin in orbit
   datum angle(theta) crank
 
   // the two rods the pin drives

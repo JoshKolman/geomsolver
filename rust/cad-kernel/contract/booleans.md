@@ -82,8 +82,10 @@ before, the second was refused as a piece of the extrusion touching the extrusio
 either, and the third as one touching the bspline so. Two sheets swept straight along one way are one
 where they sweep one curve, however long each is (#1936, `one_sweep`): a spline's flank on its shaft
 and in its shorter hub, which were two nets, refused as coinciding to higher order (#717). Nothing is
-widened by it: the curves are compared as above, pole by pole, seen along the way they are swept. The
-surface standing for such a wall is as long as every length of it (`ssi::whole_wall`, #1979): a meeting is
+widened by it: the curves are compared as above, pole by pole, seen along the way they are swept.
+Two knots a rounding apart are one (`one_knot`): a profile drawn twice and solved twice has its poles
+and its knots to the last digit or so, and is one curve.
+The surface standing for such a wall is as long as every length of it (`ssi::whole_wall`, #1979): a meeting is
 asked of it for them all, and a plane past the first length's end was found to meet none of them, so a
 sheet parted along its sweep left the part it met whole
 (`spline_walls::a_sheet_parted_along_its_sweep_parts_a_block_as_it_does_whole`).

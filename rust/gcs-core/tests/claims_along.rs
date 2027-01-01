@@ -52,15 +52,15 @@ fn told_to_a_hair(head: &str, on: &str, from: &str, [near, far]: [f64; 2]) {
     }
 }
 
-const PAGE: &str = "unit mm\nuse std\nin std.front {\n  a := fix((0, 0)) point\n  b := fix((40, 0)) \
+const PAGE: &str = "unit mm\nuse std\nuse std.sets\nin std.front {\n  a := fix((0, 0)) point\n  b := fix((40, 0)) \
                     point\n  far := fix((60, 0)) point\n  c := fix((20, -30)) point\n  k := \
                     circle(center: c)\n  radius(5mm) k\n  l := line(a, b)\n  p := fix((10, 9)) \
                     point\n  w := fix((30, 9)) point\n  bow := spline(a, p, w, b)\n}\n";
 
-/// A line, a circle and a spline, in a plane and in space.
+/// A segment, a circle and a spline, in a plane and in space.
 #[test]
 fn a_drawn_curve_is_told_to_a_hair() {
-    told_to_a_hair(PAGE, "l", "far", [20.0, 60.0]);
+    told_to_a_hair(PAGE, "std.sets.Segment(a, b)", "far", [20.0, 60.0]);
     told_to_a_hair(PAGE, "k", "l", [25.0, 35.0]);
     let off = 40f64.hypot(30.0);
     told_to_a_hair(PAGE, "k", "far", [off - 5.0, off + 5.0]);
@@ -68,7 +68,7 @@ fn a_drawn_curve_is_told_to_a_hair() {
     told_to_a_hair(PAGE, "bow", "std.x", [0.0, 6.75]);
     // across the line it is measured from, whose distance is a magnitude
     let across = PAGE.replace("  bow :=", "  deep := fix((30, -18)) point\n  r := line(p, deep)\n  bow :=");
-    told_to_a_hair(&across, "r", "l", [0.0, 18.0]);
+    told_to_a_hair(&across, "std.sets.Segment(p, deep)", "l", [0.0, 18.0]);
     let space = "unit mm\nuse std\na := fix((0, 0, 0)) point\nb := fix((10, 9, 12)) point\nc := \
                  fix((30, 9, 12)) point\nd := fix((40, 0, 0)) point\nbow := spline(a, b, c, d)\nl := \
                  line(a, d)\n";
@@ -226,13 +226,47 @@ fn what_is_no_claim_along_a_curve_is_refused() {
     let no = |line: &str, needle: &str, at: &str| {
         refused(&format!("{PAGE}{line}\n"), "E040", needle, at);
     };
-    no("claim every q in l: q distance(4mm) far", "is a bound", "q distance(4mm) far");
+    no("claim every q in k: q distance(4mm) far", "is a bound", "q distance(4mm) far");
     no("claim {\n  a distance(<= 4mm) far\n}", "a bound states none", "a distance(<= 4mm) far");
-    no("claim {\n  some q in l: q distance(<= 4mm) far\n}", "is claimed by itself",
+    no("claim {\n  some q in k: q distance(<= 4mm) far\n}", "is claimed by itself",
        "q distance(<= 4mm) far");
     let src = format!("{PAGE}claim every q in far: q distance(<= 4mm) a\n");
     let (prog, _, _) = gcs_core::library::parse_linked(&src);
     let said: Vec<String> =
         gcs_core::program::elaborate(&prog).diags.into_iter().map(|d| d.message).collect();
     assert!(said.len() == 1 && said[0].contains("this is a point"), "{said:?}");
+}
+
+/// **A line's own points are named as the segment they are** (#1922): the reading along
+/// `std.sets.Segment(a, b)`, or along a set named, speaks of it as the author wrote it — no name
+/// for the line its body draws, no line about the segment's own ends, nothing not drawn.
+#[test]
+fn a_segment_is_read_in_the_authors_words() {
+    const AB: &str = "use std\nuse std.sets\nin std.front {\n  a := point hint((0, 0))\n  \
+        b := point hint((40, 0))\n  fix((0mm, 0mm)) a\n  fix((40mm, 0mm)) b\n}\n";
+    let said = |lines: &str| {
+        let (e, d) = diagnosed(&format!("{AB}{lines}"));
+        let mut lines = gcs_core::report::ranged_texts(&e.sketch, &e.map);
+        lines.extend(gcs_core::report::set_texts(&e.sketch, &|r| e.map.said(r)));
+        (lines.join("\n"), claims_along_texts(&e.sketch, &d, &e.map))
+    };
+    let (report, claims) = said("claim every q in std.sets.Segment(a, b): q distance(<= 41mm) a\n\
+        claim every q in std.sets.Segment(a, b): q distance(<= 31mm) a\n");
+    assert_eq!(claims, [
+        "claim every q in std.sets.Segment(a, b): q distance(<= 41mm) a — holds, proved all along \
+         `std.sets.Segment(a, b)`: at its nearest to breaking 40mm at (40mm, 0mm, 0mm)",
+        "claim every q in std.sets.Segment(a, b): q distance(<= 31mm) a — refuted: 40mm at (40mm, \
+         0mm, 0mm), 9mm past its edge"]);
+    assert!(!report.contains("L0") && !report.contains("not drawn"), "{report}");
+    let (report, claims) = said("s := std.sets.Segment(a, b)\n\
+        claim some q in s: q distance(<= 1mm) b\nevery q in s: q distance(<= 42mm) a\n");
+    assert_eq!(claims, ["claim some q in s: q distance(<= 1mm) b — holds, proved: 0mm at (40mm, \
+                         0mm, 0mm)"]);
+    assert!(report.contains("every q in s: q distance(<= 42mm) a holds"), "{report}");
+    assert!(!report.contains("s.l") && !report.contains("not drawn"), "{report}");
+    // some of it is written in place as all of it is, and a second statement with it
+    let (_, claims) = said("claim every q in std.sets.Segment(a, b): q distance(<= 41mm) a\n\
+        claim some q in std.sets.Segment(a, b): q distance(<= 1mm) b\n");
+    assert_eq!(claims[1], "claim some q in std.sets.Segment(a, b): q distance(<= 1mm) b — holds, \
+                           proved: 0mm at (40mm, 0mm, 0mm)");
 }

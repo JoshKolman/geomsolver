@@ -127,7 +127,7 @@ g stands(z, y) p := {
 q raised(d, along) p := {
   private l := axis
   l parallel along
-  p coincident l
-  q coincident l
+  p in l
+  q in l
   p distance(d, along: along) q
 }

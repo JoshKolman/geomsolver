@@ -253,8 +253,8 @@ fn what_no_sheet_between_unlike_edges_is_is_refused() {
             "{why}");
     let why = said(&drawn(0.0, &arcs(10.0, EVEN), "l0 := line(a0, a1)\nskin := spline(l0, c0)\n\
         st := plane\nfix(origin == (0, 15, 0)) st\nfix(dir == (1, 0, 0)) st.u\n\
-        fix(dir == (0, 0.6, 0.8)) st.v\nq := point in st\nq coincident skin.r0\n\
-        r := point in st\nr coincident skin.r3\nin st { side := skin at 0.5 }\n"));
+        fix(dir == (0, 0.6, 0.8)) st.v\nq := point in st\nq in skin.r0\n\
+        r := point in st\nr in skin.r3\nin st { side := skin at 0.5 }\n"));
     assert!(why.contains("is read in a plane parallel to the two edges', and this one leans"), "{why}");
     let circle = drawn(0.0, "  c := circle(o)\n  radius(10) c\n", RULED)
         .replace("face(c0, c1, c2, c3)", "face(c)");
@@ -265,7 +265,7 @@ fn what_no_sheet_between_unlike_edges_is_is_refused() {
         skin := spline(l, c0)\nin std.front { c := skin at 0.5 }\n";
     let space = drawn(0.0, &arcs(10.0, EVEN), space);
     refused(&space, "E062", "one of these is drawn in space", "skin := spline(l, c0)");
-    let author = author("", "    m := point\n    m coincident side0\n");
+    let author = author("", "    m := point\n    m in side0\n");
     refused(&author, "E040", "a curve of the sheet between an arc and another edge", "side0");
 }
 
@@ -292,13 +292,13 @@ fn author(held: &str, more: &str) -> String {
 #[test]
 fn a_point_held_on_a_rail_is_the_curves() {
     let plain = determined(&author("", ""));
-    let held = determined(&author("  q := point in st.n\n  q coincident skin0.r0\n", ""));
+    let held = determined(&author("  q := point in st.n\n  q in skin0.r0\n", ""));
     near(volume(&plain), square_to_arcs(10.0, EVEN), "an author's own block");
     near(volume(&held), volume(&plain), "with a point held on a rail");
     // the point is one: it takes the place of the curve's, and adds none
     assert_eq!(held.sketch.points.len(), plain.sketch.points.len());
     // and one drawn on the rail in space, in no plane of the reading's, is its own
-    let other = determined(&author("  q := point\n  q coincident(t == 0.25) skin0.r0\n", ""));
+    let other = determined(&author("  q := point\n  q in(t == 0.25) skin0.r0\n", ""));
     near(volume(&other), volume(&plain), "with a point elsewhere on the rail");
     assert!(other.sketch.points.len() > plain.sketch.points.len());
 }
@@ -308,7 +308,7 @@ const BEFORE: &str = "component Before(a: face, b: face, s: Scalar) {
   cycle (ea, eb) in (a, b) {
     private construction rail := line(ea.p1, eb.p1)
     q := point in st.n
-    q coincident rail
+    q in rail
     in st.n {
       side := line(q, next.q)
     }

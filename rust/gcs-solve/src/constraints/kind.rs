@@ -1365,8 +1365,8 @@ impl CKind {
     /// nobody writes: `DragTarget` is internal and `soft`, `Lift`, `AxisUnit` and `AxisFoot` are
     /// intrinsic (`Sketch::lift_point`, `Sketch::axis`).
     ///
-    /// Several kinds share a word, and that is where the saving is: **`coincident` is twenty-one
-    /// kinds, `distance` nine, `tangent` thirteen**.
+    /// Several kinds share a word, and that is where the saving is: **`in` is twenty-three kinds,
+    /// `coincident` eight, `distance` nine, `tangent` thirteen**.
     ///
     /// The **surface word and the wire name are different things**: `report::registry_json` goes
     /// on publishing the snake_case `name` that both the binding and the JSON export key on, and
@@ -1375,7 +1375,8 @@ impl CKind {
     pub fn operator(self) -> Option<(&'static str, Fixity)> {
         use Fixity::{Call, Infix, Prefix};
         Some(match self {
-            // a point on something: five kinds, one word, told apart by the right operand
+            // a point in something, or a line or an axis in a plane: a set and what is in it
+            // (#1922), told apart by the operands, where `coincident` stands between two like things
             CKind::PointOnLine
             | CKind::PointOnCircle
             | CKind::PointOnSpline
@@ -1385,15 +1386,15 @@ impl CKind {
             | CKind::PointAlongLine
             | CKind::PointAlongArc
             | CKind::PointAlongLine3
-            | CKind::PointAlongArc3 => ("coincident", Infix),
+            | CKind::PointAlongArc3 => ("in", Infix),
             CKind::CurveTangentLine => ("tangent", Infix),
             CKind::CurveCurvature => ("curvature", Infix),
             // an envelope in space (#283): a point on it, a line or a plane touching it, a line
             // along its normal and a circle osculating it, the last four at a point already on it
-            CKind::PointOnEnvelope => ("coincident", Infix),
+            CKind::PointOnEnvelope => ("in", Infix),
             // the path of contact of two flanks (#283), and at a point already on it a line along
             // the common normal or along the path (#345)
-            CKind::PointOnMeshing => ("coincident", Infix),
+            CKind::PointOnMeshing => ("in", Infix),
             // a rate of a contact (#365): its word, and printed as `rate(p over t)` before it
             // (`syntax::operator_text`), or as the tangent it is
             CKind::Rate => ("parallel", Infix),
@@ -1405,8 +1406,8 @@ impl CKind {
                 ("tangent", Infix)
             }
             // where on a line a point of it is, read by a contact over an interval (#645)
-            CKind::LineFraction | CKind::ArcFraction | CKind::CurvePlace => ("coincident", Infix),
-            CKind::PointOnTurnedLine | CKind::PointOnTurnedRound => ("coincident", Infix),
+            CKind::LineFraction | CKind::ArcFraction | CKind::CurvePlace => ("in", Infix),
+            CKind::PointOnTurnedLine | CKind::PointOnTurnedRound => ("in", Infix),
             // a development's own row, minted with its laid rail
             CKind::DevelopedLength => return None,
             // the control points of a sheet's arc and line, minted with its rails (0.379)
@@ -1419,7 +1420,7 @@ impl CKind {
             CKind::Integral => return None,
             // a body traced in space (#326): a point on it, and at a point already on it a line
             // or a plane touching it, a line along a surface's normal and a circle osculating it
-            CKind::PointOnTraced => ("coincident", Infix),
+            CKind::PointOnTraced => ("in", Infix),
             CKind::CurveTouchesLine => ("touches", Infix),
             // a measured separation: told apart by the pair and by `along:`, which makes it an
             // ordinate
@@ -1479,14 +1480,14 @@ impl CKind {
             CKind::Perpendicular3 | CKind::PerpendicularAbout => ("perpendicular", Infix),
             CKind::Parallel3 => ("parallel", Infix),
             CKind::EqualLength3 => ("equal", Infix),
-            CKind::PointOnPlane => ("coincident", Infix),
-            CKind::PointOnCircle3 => ("coincident", Infix),
+            CKind::PointOnPlane => ("in", Infix),
+            CKind::PointOnCircle3 => ("in", Infix),
             CKind::TangentCircleAt3 | CKind::RunsOn3 | CKind::TangentLineCircle3 => ("tangent", Infix),
-            CKind::PointOnLine3 => ("coincident", Infix),
+            CKind::PointOnLine3 => ("in", Infix),
             CKind::LineOnLine | CKind::LineOnLine3 => ("coincident", Infix),
             CKind::Midpoint3 => ("midpoint", Infix),
             CKind::Symmetric3 | CKind::SymmetricAxis => ("symmetry", Infix),
-            CKind::LineOnPlane => ("coincident", Infix),
+            CKind::LineOnPlane => ("in", Infix),
             CKind::DragTarget
             | CKind::DragSeen
             | CKind::Lift
@@ -1498,9 +1499,8 @@ impl CKind {
             | CKind::AxisUnit
             | CKind::AxisFoot
             | CKind::PlaneAxis => return None,
-            CKind::PointOnAxis | CKind::LineOnAxis | CKind::AxisOnPlane | CKind::AxisCoincident => {
-                ("coincident", Infix)
-            }
+            CKind::PointOnAxis | CKind::AxisOnPlane => ("in", Infix),
+            CKind::LineOnAxis | CKind::AxisCoincident => ("coincident", Infix),
             CKind::AxisParallelPlane | CKind::PlaneParallel => ("parallel", Infix),
             CKind::AxisPerpendicularPlane | CKind::LinePerpendicularPlane => {
                 ("perpendicular", Infix)

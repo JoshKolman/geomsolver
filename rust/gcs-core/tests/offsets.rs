@@ -231,7 +231,7 @@ fn what_a_distance_from_a_set_refuses() {
         ("claim p distance(1) funnel", "claim cannot add", "distance"),
         ("r := { q | q in funnel; q distance(<= 0mm, along: n) lid }\np distance(1) r",
          "is a region", "distance(1)"),
-        ("ring := { q | q coincident lid; q distance(3) c }\np distance(1) ring",
+        ("ring := { q | q in lid; q distance(3) c }\np distance(1) ring",
          "root either side", "distance(1)"),
         ("tip := { q | q distance(<= 1) funnel }\nq := point hint((1, 0, 1))\nl := line(q, p)\n\
           l tangent boundary(tip)", "derivative cannot move", "tangent"),

@@ -22,7 +22,7 @@ in std.top {
   lower := circle(center: c1)
   radius(r1) lower
   s := point hint((38.3, -32.1))                  // the seam, at −40° on the lower rim
-  s coincident lower
+  s in lower
 }
 seam_at := line(c1, s)
 in std.top {

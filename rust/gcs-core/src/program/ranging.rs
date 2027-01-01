@@ -15,11 +15,16 @@ use super::elaborate::Elab;
 use super::resolve::Resolver;
 
 /// One point a statement binds along a curve: whether every point of it is meant, where its curve
-/// is written, and the curve once its membership is read.
+/// is written, and the curve once its membership is read — with the set it is the curve of, as the
+/// source calls it, where it was bound in one, and the bounds that set's body puts on the point.
 pub(super) struct Bound {
     every: bool,
     at: (Span, StmtId),
     on: Option<EntRef>,
+    set: Option<String>,
+    cuts: Vec<u32>,
+    /// The set says which way its point turns, a cut no row states.
+    turns: bool,
 }
 
 /// The points bound, by the point.
@@ -29,7 +34,8 @@ pub(super) type Ranging = BTreeMap<usize, Bound>;
 pub(super) fn bound(res: &Resolver, ranging: &BTreeMap<String, (bool, Span, StmtId)>) -> Ranging {
     ranging.iter()
         .filter_map(|(key, &(every, span, id))| {
-            Some((res.of.get(key)?.i(), Bound { every, at: (span, id), on: None }))
+            Some((res.of.get(key)?.i(), Bound { every, at: (span, id), on: None, set: None,
+                cuts: Vec::new(), turns: false }))
         })
         .collect()
 }
@@ -64,6 +70,7 @@ pub(super) fn member(cx: &mut Elab<'_>, r: &Relation, st: &Statement) -> bool {
         (Some(e), None) => {
             if let Some(b) = cx.ranging.get_mut(&q.i()) {
                 b.on = Some(e);
+                b.set = r.used.as_ref().map(|u| u.set.clone());
             }
         }
         (_, why) => {
@@ -110,13 +117,61 @@ pub(super) fn range(cx: &Elab<'_>, c: &mut Constraint) -> Result<(), String> {
         return Err("what holds of a curve's points is a bound, which gives a distance or an angle \
             room — `distance(<= 2mm)`, `distance(>= 2mm)`, `distance(in: (1mm, 2mm))`: an equation \
             at every point of a curve is no statement of a drawing with so many numbers, and one \
-            at some point is a point drawn on it, `q coincident path`".into());
+            at some point is a point drawn on it, `q in path`".into());
     }
     let b = &cx.ranging[&q];
     // its curve is read with the bound where the bound is stated first (`settle`)
     let on = b.on.unwrap_or(EntRef::point(q));
     c.ranged = Some(Ranged { point: EntRef::point(q), on, every: b.every });
     Ok(())
+}
+
+/// Whether `r` is what a set says of a point bound in it — `every q in S: …`, `S`'s body at `q` —
+/// and so no use of the set the drawing makes: the row it came to is the curve's cut, read once the
+/// curve is known (`settle`).
+pub(super) fn membership(cx: &mut Elab<'_>, r: &Relation, id: Option<u32>) -> bool {
+    let Some(u) = r.used.as_ref().filter(|_| !cx.ranging.is_empty()) else { return false };
+    let Some(q) = cx.res.entity(&cx.sk, &u.point).and_then(|e| bound_at(cx, e)) else {
+        return false;
+    };
+    let turns = cx.came_to;
+    if let Some(b) = cx.ranging.get_mut(&q) {
+        b.cuts.extend(id);
+        b.turns |= matches!(turns, super::set_uses::CameTo::Turn(..));
+    }
+    true
+}
+
+/// Whether a bound says only that a point of the line `on` is between the line's own two ends, as
+/// `std.sets.Segment`'s body does of the line it draws: true of every point of the piece drawn,
+/// which is what a bound of its points is read along.
+fn between_its_ends(sk: &Sketch, c: &Constraint, on: EntRef) -> bool {
+    use crate::constraints::{Arg, CKind};
+    if on.kind != EntKind::Line || c.kind != CKind::Ordinate || !c.args.contains(&Arg::Ent(on)) {
+        return false;
+    }
+    let Some(from) = c.entities().into_iter().find(|e| e.kind == EntKind::Point) else {
+        return false;
+    };
+    let zero = c.kind.dimension_slot().is_some_and(|i| c.args[i].num() == 0.0);
+    let Some(b) = c.bound.as_ref().filter(|b| zero && b.hi.is_none()) else { return false };
+    let l = &sk.lines[on.i()];
+    let is = |p: u32| sk.twin_group(p as usize).contains(&from.i());
+    match b.cmp {
+        crate::vocab::Cmp::Ge => is(l.p1),
+        crate::vocab::Cmp::Le => is(l.p2),
+        crate::vocab::Cmp::In => false,
+    }
+}
+
+/// Whether what `b` runs along is the whole of a line, no set putting it between the line's two
+/// ends.  A set that cuts it elsewhere is said as that.
+fn runs_on(sk: &Sketch, b: &Bound, on: EntRef) -> bool {
+    use crate::vocab::Cmp;
+    let cuts = || sk.constraints.iter().filter(|c| b.cuts.contains(&c.id));
+    let at = |cmp: Cmp| cuts().any(|c| c.bound.is_some_and(|b| b.cmp == cmp));
+    on.kind == EntKind::Line && !b.turns && cuts().all(|c| between_its_ends(sk, c, on))
+        && !(at(Cmp::Ge) && at(Cmp::Le))
 }
 
 /// The plane curve `on` is drawn in; `None` for one in space.
@@ -131,7 +186,38 @@ fn drawn_in(sk: &Sketch, on: EntRef) -> Option<usize> {
 }
 
 /// Once every statement is read: each bound given its curve, and the bound points' numbers held.
+/// A point bound in a set runs along the curve the set puts it on, said by the set's name; what
+/// else the set says of it is where that curve is cut, which is read of a line at its own ends.
 pub(super) fn settle(cx: &mut Elab<'_>) {
+    for b in cx.ranging.values() {
+        // **a line is the infinite line** (#1922), and no bound holds of all of that
+        if let Some(l) = b.on.filter(|&l| runs_on(&cx.sk, b, l)) {
+            let name = |p| cx.map.said(EntRef::point(p)).unwrap_or_else(|| "a".into());
+            let [p1, p2] = cx.sk.line_ends(l.i());
+            let (word, said) = (if b.every { "every" } else { "some" },
+                                b.set.clone().or_else(|| cx.map.said(l)).unwrap_or_default());
+            cx.diags.push(Diag::within(Code::E040, b.at.0, b.at.1, format!(
+                "`{said}` is the whole of a line, which runs on both ways, and what holds of its \
+                 points is asked of a piece of it: `{word} q in std.sets.Segment({}, {})` is the \
+                 piece drawn", name(p1), name(p2))));
+        }
+        let (Some(on), Some(set)) = (b.on, &b.set) else { continue };
+        let cut = b.turns || cx.sk.constraints.iter()
+            .any(|c| b.cuts.contains(&c.id) && !between_its_ends(&cx.sk, c, on));
+        if cut {
+            cx.diags.push(Diag::within(Code::E040, b.at.0, b.at.1, format!(
+                "`{set}` is part of a curve, cut where its own bounds say, and what holds of every \
+                 point, or of some, is read along the whole of a curve drawn: draw the piece meant \
+                 — of a line, `std.sets.Segment(a, b)`")));
+        }
+        cx.sk.constraints.retain(|c| !b.cuts.contains(&c.id));
+        // the line `std.sets.Segment` draws is no name of the source's
+        let own = cx.map.name_of(on).is_none_or(|n| n.contains('#')
+            || n.strip_prefix(set.as_str()).is_some_and(|rest| rest.starts_with('.')));
+        if own {
+            cx.map.set_of.insert(on, set.clone());
+        }
+    }
     for (&q, b) in &cx.ranging {
         for i in cx.sk.own_params(EntRef::point(q)) {
             cx.sk.params[i as usize].fixed = true;

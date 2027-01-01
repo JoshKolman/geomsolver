@@ -8,7 +8,7 @@ in std.front {
   c := circle(center:o) hint(r: 1)
   radius(1mm) c
   p := point hint((0.5, 0.8660254037844386))
-  p coincident c
+  p in c
   o distance(reach,along:u) p
   resultfp0 := point
   fix((0, 0)) resultfp0
@@ -31,4 +31,4 @@ in std.front {
 }
 otherf := face(otherfp0, otherfp1, otherfp2, otherfp3, -> close)
 other := solid(std.solids.Prism(otherf, from: -1mm, to: 0mm))
-claim over reach in (2mm,3mm) { result clear(1mm) other }
+claim every reach in (2mm,3mm): result clear(1mm) other

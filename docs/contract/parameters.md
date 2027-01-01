@@ -33,7 +33,7 @@ where a rule came from.
   recorded under its absolute name, `hull.v`, and a name it is read by finds the one the innermost
   body that sees it declares — its own, never its caller's: what a body reads from outside is a
   formal. So a hull owns the number its loft runs over, and two hulls run apart. A stretch of it
-  names it as the whole does (`claim over v in (a, b)`, `trace(p over v in (a, b))`), and a lifted
+  names it as the whole does (`claim every v in (a, b): …`, `trace(p over v in (a, b))`), and a lifted
   program writes it under a name that parses (`hull_v`).
   `face_family::a_component_owns_the_number_its_body_runs_over`,
   `face_family::a_stretch_of_a_components_number_is_its_own` and
@@ -250,7 +250,7 @@ where a rule came from.
     records the instant (`Followed::singular`). A drawing short of rank at the start is refused
     (`not_held`): its freedom is a free function of the parameter. A drawing no relation of which
     reads the parameter (`follow::readers`, the constraints whose `Arg::Expr` text reads its name,
-    and a contact pinned at it, `m coincident(t == t) g`, whose place is the parameter's own column:
+    and a contact pinned at it, `m in(t == t) g`, whose place is the parameter's own column:
     `followed_held::a_place_pinned_at_the_parameter_runs_with_it`) is refused too. A contact with
     a spline is lowered over the whole spline (`Constraint::whole_spline`: `RowKind::Spline`, and a
     line along its tangent `RowKind::SplineRate`), as the place runs past the span the drawing stands
@@ -369,7 +369,7 @@ where a rule came from.
     component trace's dimension over its formal is.  The traced point is no column of the curve
     (`Sketch::entity_params` leaves a followed curve's argument out).
   - **What the moving rows leave free is set aside** ([0.328], `followed::placed`): a point held to
-    the trace at an instant and tied to the mechanism besides (`y coincident(t == 90deg) path`,
+    the trace at an instant and tied to the mechanism besides (`y in(t == 90deg) path`,
     `swung := line(d, y)`, `ground angle(100deg) swung`) is joined to the block through the pin
     they share, and only the held relation places it.  The under-determined part of the block's
     Dulmage–Mendelsohn decomposition is no part of the locus, so no row kept reads a number set
@@ -447,9 +447,9 @@ where a rule came from.
     the march holding it at every station; the point, tangent and curvature contacts' Jacobians
     against differences of their residuals; printing; the refusals.  The drag that stepped
     Jansen's leg went with its free crank (#398 L).
-- **Limits along a parameter drive** (#74, [0.369]): `over t { m distance(>= 3mm) g }`.
-  - **Written**: `syntax::ClaimOver` with `claimed` false (`P::opens_over`), walked away by the
-    flattener (`Walk::walk_limits`): each statement of the body is walked where the block stands,
+- **Limits along a parameter drive** (#74, [0.369]): `every t: m distance(>= 3mm) g`.
+  - **Written**: `syntax::ClaimOver` with `claimed` false (`P::every`, language.md's `every`), walked
+    away by the flattener (`Walk::walk_limits`): each statement of the body is walked where it stands,
     and what it makes carries the stretch (`Relation::over`).  All it makes MUST be bounds
     (`Written::states_bound`), and something must be made, or it is E040: nothing in the body is
     dropped.  `solids::stretch` reads the ends as a swept claim's are.
@@ -483,7 +483,7 @@ where a rule came from.
     neither, or whose bounds all hold, solves to the same bits.
   - **Said** by `report::limits_text`, off `Diagnosis::limits`: read at the solved pose, not kept
     from the drive.
-  - **Claimed** ([0.405]): `claim over t { m distance(>= 3mm) g }` is the same `Constraint` with
+  - **Claimed** ([0.405]): `claim every t: m distance(>= 3mm) g` is the same `Constraint` with
     `claim` set, made by `Walk::walk_claim_over` of each statement of the body that writes a bound,
     over a declared parameter alone; the rest of the body is the swept claim's.  It is no limit:
     `limits::stated`, which all that drives reads, leaves it out, and `limits::claimed` reads it as
@@ -698,7 +698,7 @@ where a rule came from.
   - **A named chain of lines and arcs is a path** (#880, [0.351]; `Resolver::chain`, the guide a
     `Rail` of its links), its number running from 0 to how many links it has, link `k` over `(k,
     k + 1)`, as `path::Path::Chain` and a face family read one.  What is said of a chain at a place
-    of it — the home's contact `m coincident(t == home) route`, its tangent, a step along it — is
+    of it — the home's contact `m in(t == home) route`, its tangent, a step along it — is
     lowered to the link that place is on (`flatten::on_chain`), one past its ends E080, wherever the
     chain is drawn (a link in an instance is one name, `run.k1`:
     `chain_frames::a_chain_drawn_in_a_component_is_run_along`).  The frame
@@ -1042,7 +1042,7 @@ where a rule came from.
     slide `[6, line, advance, law]`, and after the steps the laws, `[n, end, (len, flat…, n_x, x…,
     at)…]` (`[0]` for none; `end` where the outer vector holds the last roll), each read as a
     borrowed `generate::Drive` (`Law::drive`, whose `series` `Law::jet` reads too) — a contact on the profile carries them in its constants, so a relation the
-    solve holds reads the law (`p coincident f`, `f tangent l`, `f curvature k`), and a prism's
+    solve holds reads the law (`p in f`, `f tangent l`, `f curvature k`), and a prism's
     side under a drive (`extruded_envelopes`) is generated the same way.
   - **Read in `taylor::Jet`** (`generate::run`): the joint's roll is the law's series
     (`Drive::series`, over `tape::eval_num`) about a roll a hair (1e-9 of the roll) from `t` and composed back to `t`,
@@ -1103,7 +1103,7 @@ where a rule came from.
     `BASE + 3` from the cam's centre, against `acos(0.4)` (1e-8); the roller's rate seen from the
     cam against a difference of the closed form (1e-7); the refusal.
 - **An envelope in space generated under a drive, held** (#398 G, [0.158], `envelope::held::Parts::of`):
-  `p coincident g`, `g := envelope(skin over t, under: follower, seen_from: cam)` with `follower`
+  `p in g`, `g := envelope(skin over t, under: follower, seen_from: cam)` with `follower`
   driven, holds `p` where the moving source touches its envelope, the driven joint standing at its
   law's value of the place's roll — and so every relation at a point held there (its normal, a
   line or a plane touching it, its curvature) and a flank's regularity within a blank.

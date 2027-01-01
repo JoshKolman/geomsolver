@@ -15,7 +15,7 @@ in std.front {
 o := point hint((0, 0))
 c := circle(center: o) hint(r: 20)
 p := point hint((18, 5))
-p coincident c
+p in c
 q := point hint((3, 1))
 q coincident o
 fix((0, 0)) o
@@ -28,7 +28,7 @@ in std.front {
 o := point ~((0, 0))
 c := circle(center: o) ~(r: 20)
 p := point ~((18, 5))
-p @ c
+p in c
 q := point ~((3, 1))
 q@o
 fix((0, 0)) o
@@ -54,7 +54,7 @@ fn the_shorthand_is_coloured_as_its_word() {
         let at = SHORT.find(what).unwrap();
         highlight(SHORT).into_iter().find(|(_, s)| s.lo as usize == at).map(|(t, _)| t)
     };
-    assert_eq!(tint("@ c"), Some(Tint::Relation));
+    assert_eq!(tint("@o\n"), Some(Tint::Relation));
     assert_eq!(tint("~((18"), Some(Tint::Word));
     assert_eq!(tint("18, 5"), Some(Tint::Seed), "a number inside `~(…)` is a seed");
 }
@@ -68,13 +68,13 @@ fn a_solve_writes_back_into_the_shorthand() {
     let edit = edit::commit_seeds(&e, &e.sketch, &prog);
     assert_eq!(edit.kind, Kind::Numeric);
     assert!(!edit.text.contains("hint"), "{}", edit.text);
-    assert!(edit.text.contains("p @ c\n") && edit.text.contains("q@o\n"), "{}", edit.text);
+    assert!(edit.text.contains("p in c\n") && edit.text.contains("q@o\n"), "{}", edit.text);
     assert!(edit.text.contains("q := point ~(("), "{}", edit.text);
     drawing(&edit.text);
 }
 
-/// The shorthand stands wherever its word does: `@` takes a pin in its parentheses and `~` seeds
-/// the contact's own slot.
+/// The shorthand stands wherever its word does: `@` between two points, and `~` seeds
+/// a membership's own slot; a pin is in the parentheses of `in` (#1922).
 #[test]
 fn a_pin_and_a_slot_seed_ride_on_the_shorthand() {
     const SPLINE: &str = "\
@@ -87,8 +87,9 @@ s3 := point hint((60, 0))
 s := spline(s0, s1, s2, s3)
 a := point hint((30, 8))
 b := point hint((10, 4))
+q := point hint((1, 1))
 ";
-    let long = format!("{SPLINE}a coincident(t == 0.4) s\nb coincident s hint(t: 0.2)\n}}\n");
-    let short = format!("{SPLINE}a @(t == 0.4) s\nb @ s ~(t: 0.2)\n}}\n");
+    let long = format!("{SPLINE}a in(t == 0.4) s\nb in s hint(t: 0.2)\nq coincident s0\n}}\n");
+    let short = format!("{SPLINE}a in(t == 0.4) s\nb in s ~(t: 0.2)\nq @ s0\n}}\n");
     assert_eq!(drawing(&short), drawing(&long));
 }

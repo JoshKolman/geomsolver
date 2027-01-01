@@ -1,5 +1,5 @@
 //! **A curve on a bounded face of a solid** (#1394, §6.9 [0.303]): `score in plate.body.far` lays
-//! it in the face's plane and marks the part with it, `claim every q in score: q in F` checks it
+//! it in the face's plane and marks the part with it, `claim score in F` checks it
 //! and does nothing more, and both are judged on the exact face, its edges and its holes counted.
 //! The marks go where their solid goes: into its STEP file, its part of an assembly's, and its
 //! node of a glTF scene; a layout line that lies in a face, or is only claimed to, goes nowhere.
@@ -85,8 +85,7 @@ fn quiet() -> Say<'static> {
 #[test]
 fn a_line_on_the_face_it_is_drawn_on_holds_and_adds_nothing() {
     let bare = solved(PLATE).1;
-    for claim in ["score in body.near", "claim score in body.near",
-                  "claim every q in score: q in body.near"] {
+    for claim in ["score in body.near", "claim score in body.near"] {
         let (_, sk, v) = judged(&plate(claim));
         assert_eq!(v.len(), 1, "{claim}");
         assert_eq!(v[0].holds(), Some(true), "{claim}: {}", line(&v[0]));
@@ -130,7 +129,7 @@ in std.top {
   long := line(t1, t2)
 }
 ";
-    let v = verdict(&plate(&format!("{long}claim every q in long: q in body.near")));
+    let v = verdict(&plate(&format!("{long}claim long in body.near")));
     assert_eq!(v.holds(), Some(false));
     assert!(!v.broken(), "a claim refuted is a finding, not a drawing broken");
     let off = v.off.as_ref().unwrap().as_ref().unwrap();
@@ -219,12 +218,12 @@ in std.front {
 }
 ";
     let v = |said: &str| verdict(&format!("{rod}{said}"));
-    assert_eq!(v("claim every q in ruling: q in rod.rim").holds(), Some(true));
-    let v = v("claim every q in across: q in rod.rim");
+    assert_eq!(v("claim ruling in rod.rim").holds(), Some(true));
+    let v = v("claim across in rod.rim");
     assert_eq!(v.holds(), Some(false));
     assert!(line(&v).contains("off the face's surface"), "{}", line(&v));
     refused(&format!("{rod}ruling in rod.rim"), "E040",
-            "checked by `claim every q in ruling: q in rod.rim`", "rod.rim");
+            "checked by `claim ruling in rod.rim`", "rod.rim");
 }
 
 /// How far off is the farthest it comes, and not the farthest of the places it was looked at.
@@ -239,7 +238,7 @@ fn how_far_off_a_curve_comes_is_the_most_it_does() {
       drill := solid(std.solids.Through(face(rim)))
       drill cut body
     }
-    claim every q in score: q in body.near"));
+    claim score in body.near"));
     let off = v.off.clone().unwrap().expect("off the face");
     assert!((off.by - 3.0).abs() < 1e-6, "{off:?}");
 }
@@ -248,7 +247,7 @@ fn how_far_off_a_curve_comes_is_the_most_it_does() {
 #[test]
 fn a_curve_in_what_a_chamfer_took_is_refuted() {
     let near = |more: &str| {
-        let src = plate(&format!("{more}claim every q in low: q in part.body.near\n"))
+        let src = plate(&format!("{more}claim low in part.body.near\n"))
             .replace("use std.solids (cut, union)\n",
                      "use std.solids (cut, union)\nuse std.rounds (chamfer)\n")
             .replace("  score := line(s1, s2)\n", "  score := line(s1, s2)\n  l1 := point\n  \
@@ -266,10 +265,10 @@ fn a_curve_in_what_a_chamfer_took_is_refuted() {
 #[test]
 fn a_curve_is_claimed_on_a_set_of_faces() {
     let flats = "flats := { a | a in body.faces; a perpendicular std.z }\n";
-    let v = verdict(&plate(&format!("{flats}claim every q in score: q in flats\n")));
+    let v = verdict(&plate(&format!("{flats}claim score in flats\n")));
     assert_eq!((v.holds(), v.text.as_str()), (Some(true), "claim score in flats"));
     // run off the near face, 7 past its edge, the far one 3 below no nearer
-    let long = plate(&format!("{flats}claim every q in score: q in flats\n"))
+    let long = plate(&format!("{flats}claim score in flats\n"))
         .replace("fix((50, 30)) s2", "fix((67, 10)) s2");
     let v = verdict(&long);
     let off = v.off.clone().unwrap().expect("off the faces");
@@ -317,7 +316,7 @@ in std.front {{
   score := line(p, q)
 }}
 both := {{ a | a in low.faces; h in a }}
-claim every r in score: r in both
+claim score in both
 ");
     let v = verdict(&doc("(60, 3)"));
     assert_eq!(v.holds(), None, "{}", line(&v));
@@ -381,7 +380,7 @@ in std.top {
   fix((50, 35)) t2
   layout := line(t1, t2)
 }
-claim every q in layout: q in body.near
+claim layout in body.near
 score in body.near
 ";
     let (e, sk) = solved(&plate(more));
@@ -502,9 +501,31 @@ fn an_assemblys_parts_carry_their_marks_and_a_mirrored_one_its_own() {
     assert_eq!(text.matches("TRIMMED_CURVE(").count(), 2);
 }
 
+/// **Every point of a line is asked of a piece of it** (#1922): `std.sets.Segment(a, b)`, in place
+/// or named, is read along as the line drawn is, and called what the source calls it; the line
+/// itself, which runs on past the face, is refused naming it.
+#[test]
+fn every_point_of_a_segment_is_claimed_on_a_face() {
+    let sets = |claim: &str|
+        plate(&format!("{claim}\n")).replacen("use std\n", "use std\nuse std.sets\n", 1);
+    for (claim, said) in [
+        ("claim every q in std.sets.Segment(s1, s2): q in body.near", "std.sets.Segment(s1, s2)"),
+        ("claim every q in std.sets.Segment(s1, s2): { q in body.near }", "std.sets.Segment(s1, s2)"),
+        ("s := std.sets.Segment(s1, s2)\nclaim every q in s: q in body.near", "s"),
+    ] {
+        let (_, sk, v) = judged(&sets(claim));
+        assert_eq!((v.len(), v[0].holds()), (1, Some(true)), "{claim}: {}", line(&v[0]));
+        assert!(line(&v[0]).contains(&format!("{said} in body.near")), "{}", line(&v[0]));
+        // it moves nothing: the line it is read along is between points the drawing has
+        assert_eq!(sk.points.len(), solved(PLATE).1.points.len(), "{claim}");
+    }
+    refused(&sets("claim every q in score: q in body.near"), "E040",
+            "`claim every q in std.sets.Segment(score.p1, score.p2): q in body.near`", "body.near");
+}
+
 #[test]
 fn a_claim_along_an_unknown_judges_no_curve_on_a_face() {
-    for (said, at) in [("every q in score: q in disc.far", "score: q in disc.far"),
+    for (said, at) in [("every q in rim: q in disc.far", "rim: q in disc.far"),
                        ("score in disc.far", "score in disc.far")] {
         let doc = format!("unit mm
 use std
@@ -523,7 +544,7 @@ in std.top {{
   horizontal (score := line(p, q))
 }}
 param w: Length
-claim over w in (1mm, 5mm) {{ {said} }}
+claim every w in (1mm, 5mm): {{ {said} }}
 ");
         refused(&doc, "E040", "a curve on a face is neither", at);
     }
@@ -695,7 +716,7 @@ fn a_copy_of_a_copy_is_a_curve_like_another() {
         "repeat 2 as i { m[i].score[0] in body.near }",
         "repeat 2 as i { repeat 2 as j { m[i].score[j] in body.near } }",
         "claim m[0].score[1] in body.near",
-        "claim every q in m[1].score[1]: q in body.near",
+        "claim m[1].score[1] in body.near",
     ] {
         let board = BOARD.trim_end().strip_suffix('}').unwrap();
         let (e, sk, v) = judged(&format!("{board}  {said}\n}}\none := Board()\n"));
@@ -1029,7 +1050,7 @@ fn a_set_of_faces_is_the_face_it_holds() {
     let near = format!("{wall}; h in a");
     for (src, claim) in [
         (own(&near, "score in wall"), false),
-        (own(&near, "claim every q in score: q in wall"), true),
+        (own(&near, "claim score in wall"), true),
         (one("x.score in x.wall\ny.score in y.wall", &format!("  wall := {{ a | {near} }}\n")), false),
     ] {
         let (_, sk, v) = judged(&src);
@@ -1065,7 +1086,7 @@ in std.front {{
 }}
 {said}
 "));
-    let (_, e, diags) = drawn("claim score in wall\nclaim every q in long: q in wall");
+    let (_, e, diags) = drawn("claim score in wall\nclaim long in wall");
     assert!(diags.is_empty(), "{diags:?}");
     let e = crate::common::linked::solving(e);
     let v = gcs_core::solid::on_face::judge(&e.sketch);

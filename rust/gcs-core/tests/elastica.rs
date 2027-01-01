@@ -206,7 +206,7 @@ fn a_strip_is_held_at_its_ends_alone() {
     let codes = |src: &str| -> Vec<String> {
         read(src).1.iter().map(|d| d.split(":").next().unwrap_or("").to_string()).collect()
     };
-    let peg = "  m := point\n  fix((30, 10)) m\n  m coincident strip\n";
+    let peg = "  m := point\n  fix((30, 10)) m\n  m in strip\n";
     assert_eq!(codes(&strip(peg)), ["E040"]);
     assert!(!codes(&strip("").replace("over (p, t, kappa)", "over (p, t, t)")).is_empty());
     assert_eq!(codes(&strip("").replace("over (p, t, kappa)", "over (p, t)"))[0], "E101");
@@ -289,7 +289,7 @@ fn a_strip_of_no_stated_length_is_the_rectangular_elastica() {
 /// A strip of no stated length passes a point the drawing places, which sets how long it is.
 #[test]
 fn a_placed_point_sets_a_strips_length() {
-    let mut e = solved(&strip("  m := point\n  fix((30, 25)) m\n  m coincident strip\n")
+    let mut e = solved(&strip("  m := point\n  fix((30, 25)) m\n  m in strip\n")
         .replace("  length(100) strip\n", ""));
     let len = e.sketch.params[e.sketch.curves[0].length.unwrap() as usize].value;
     let k = modulus(60.0, len);
@@ -310,7 +310,7 @@ fn a_strip_bows_to_its_left_or_to_a_point_on_it() {
         assert!(rise(more, "curve(a, b)") > 30.0, "{more}");
         assert!(rise(more, "curve(b, a)") < -30.0, "{more}");
     }
-    let on = |y: i32| format!("  m := point hint((30, {y}))\n  m coincident strip\n");
+    let on = |y: i32| format!("  m := point hint((30, {y}))\n  m in strip\n");
     assert!(rise(&on(20), "curve(a, b)") > 30.0 && rise(&on(-20), "curve(a, b)") < -30.0);
 }
 

@@ -72,7 +72,7 @@ fn a_rolling_circles_point_seen_by_the_fixed_one_is_on_the_epicycloid() {
         }
         src += &format!("in std.top {{\n  Y := point hint({hint})\n}}\n\
                          Y coincident(under: rolling_turn, seen_from: fixed_turn) x\n\
-                         Y distance(50mm) o\nY coincident path\n");
+                         Y distance(50mm) o\nY in path\n");
         let y = at(&solved(&src), "Y");
         assert!(norm(sub(y, [49.5763, -6.49519, 0.0])) < 1e-3, "hint {hint}: {y:?}");
     }
@@ -84,7 +84,7 @@ fn a_rolling_circles_point_seen_by_the_fixed_one_is_on_the_epicycloid() {
     }
     src += "in std.top {\n  Y := point hint((49, -7))\n}\n\
             Y coincident(under: rolling_turn, seen_from: fixed_turn) x\n\
-            Y distance(50mm) o\nY coincident path\n";
+            Y distance(50mm) o\nY in path\n";
     let e = solved(&src);
     for (k, t) in rolls.iter().enumerate() {
         let x = at(&e, &format!("X{k}"));
@@ -160,7 +160,7 @@ Q coincident(under: screw, seen_from: turn, t == -25) x
 fn a_carried_point_prints_back_and_names_a_motion() {
     // the flat form prints no component instance: the joints are written out as `std.Spin`
     // writes them
-    let spin = |f: &str, c: &str, r: i32| format!("{c} coincident {f}.axis\n\
+    let spin = |f: &str, c: &str, r: i32| format!("{c} in {f}.axis\n\
         {f}.axis parallel std.top.normal\nfix(ratio == {r}, advance == 0mm) {f}\n");
     let src = format!("{ROLLING}in std.top {{\n  X := point hint((50, 0))\n}}\n\
                        X coincident(under: rolling_turn, seen_from: fixed_turn, t == 30) x\n")

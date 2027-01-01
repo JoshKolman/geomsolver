@@ -107,14 +107,19 @@ fn a_built_in_word_is_read_off_the_tables_that_settle_it() {
     let needs = |e: &Entry, a: &str, b: &str| {
         e.pairs.iter().find(|(x, y, _)| x == a && y == b).map(|p| p.2.clone()).unwrap_or_default()
     };
-    let co = entry("coincident");
-    assert_eq!(co.form, Form::Infix);
-    for (a, b) in [("point", "point"), ("point", "line"), ("point", "circle"), ("point", "plane"),
-                   ("line", "axis"), ("axis", "plane")] {
-        assert!(pair(&co, a, b), "coincident takes {a} and {b}");
+    // `in` where the right one is a set of the left's points, `coincident` between two like things
+    // (#1922): neither takes the other's pairs
+    let (co, within) = (entry("coincident"), entry("in"));
+    assert!(co.form == Form::Infix && within.form == Form::Infix);
+    for (a, b) in [("point", "point"), ("line", "line"), ("line", "axis"), ("axis", "axis")] {
+        assert!(pair(&co, a, b) && !pair(&within, a, b), "coincident takes {a} and {b}");
     }
-    assert!(!pair(&co, "circle", "point"), "a circle is not coincident with a point, that way round");
-    assert_eq!(slot(&co, "t").role, Role::Pin);
+    for (a, b) in [("point", "line"), ("point", "circle"), ("point", "arc"), ("point", "axis"),
+                   ("point", "plane"), ("point", "set"), ("line", "plane"), ("axis", "plane")] {
+        assert!(pair(&within, a, b) && !pair(&co, a, b), "in takes {a} and {b}");
+    }
+    assert!(!pair(&within, "circle", "point"), "a circle is not in a point");
+    assert_eq!(slot(&within, "t").role, Role::Pin);
     // two lines touch only at a point named on one, and a point is off a plane along its normal
     assert_eq!(needs(&entry("tangent"), "line", "line"), ["at"]);
     assert_eq!(needs(&entry("distance"), "point", "plane"), ["along"]);
@@ -175,7 +180,7 @@ fn a_statement_is_written_as_a_person_writes_it() {
         ("distance", &[("p", "p"), ("q", "l"), ("value", "5"), ("side", "left")], None,
          "p distance(5, side: left) l"),
         ("level", &[("p", "p"), ("q", "q"), ("along", "v")], None, "p level(v) q"),
-        ("coincident", &[("p", "p"), ("q", "l"), ("t", "0.25")], None, "p coincident(t == 0.25) l"),
+        ("in", &[("p", "p"), ("q", "l"), ("t", "0.25")], None, "p in(t == 0.25) l"),
         ("symmetry", &[("p", "p"), ("q", "q"), ("line", "g")], None, "p symmetry(g) q"),
         ("angle", &[("l1", "l"), ("l2", "m"), ("l3", "n"), ("l4", "o")], None, "l angle(n, o) m"),
         ("mapped", &[("q", "s"), ("p", "t"), ("from", "p"), ("a", "q"), ("to", "r"), ("b", "s")],

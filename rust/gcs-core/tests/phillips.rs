@@ -267,7 +267,7 @@ pinion_flank := envelope(boundary(rack) over t in (-40deg, 40deg), under: slide,
 gear_flank := envelope(boundary(gear_rack) over t in (-40deg, 40deg), under: gear_slide, seen_from: gear_turn)
 bearing := meshing(pinion_flank, gear_flank over t in (-15deg, 15deg), under: gear_turn, seen_from: pinion_turn)
 Q := point hint({hp})
-Q coincident(t == 0deg) bearing
+Q in(t == 0deg) bearing
 ",
         hg0 = h(g0), hg1 = h(g1), g0 = v(g0), g1 = v(g1), hp = h(pt), p = v(pt), ha = h(ahead),
         a = v(ahead), hgp = h(gp), gp = v(gp), hga = h(ga), ga = v(ga),

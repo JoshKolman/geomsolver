@@ -239,8 +239,8 @@ component PinionCone(P: plane, up: axis, gear: Gear, trace: Trace, shaft_angle: 
   A := point in P hint((-gear.M.x / 3, offset))
   V := point in P hint((-gear.M.x / 4, offset))
   pitch_line := line(A, gear.M)
-  V coincident pitch_line
-  V coincident trace.to_heading
+  V in pitch_line
+  V in trace.to_heading
   A distance(>= 0, along: v) P
   A distance(>= 0, along: gear.generator) gear.M
   foot := point hint((0.75 * gear.M.x, 0, gear.M.x / 2))
@@ -318,7 +318,7 @@ component FaceMill(P: plane, gear: Gear, trace: Trace, R: Length, mean_module: L
   mate_base := std.sets.HalfSpace(trace.C, ax, d: base)
   cap := point in P
   to_cap := line(trace.C, gear.O)
-  cap coincident to_cap
+  cap in to_cap
   gear.O distance(1.1 * R + mean_module, along: to_cap) cap
   reach := std.sets.Cylinder(ax)
   cap in boundary(reach)
@@ -401,10 +401,10 @@ component Topping(flank: set, ax: line, n: plane, toward: line, height: Length, 
 component Blade(about: line, q: point, half: Angle, opens: Scalar) := { p |
   apex := point hint(at: about.p1, along: about, by: -opens)
   private foot := point hint(at: about.p1)
-  apex coincident about
+  apex in about
   private construction through := line(q, apex)
   about angle(90deg + opens * (90deg - half)) through
-  foot coincident about
+  foot in about
   private construction across := line(foot, q)
   across perpendicular about
   construction spine := line(apex, foot)

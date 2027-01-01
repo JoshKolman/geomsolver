@@ -6,7 +6,7 @@
 // the vertical line the gear's generator lies on; the pinion's axial plane Q stands on two axes
 // the solve turns, square to each other, with its origin at M — its own turn held by drawing the
 // pinion's axis level in it.  Each pitch cone is the library's (`std.sets.Cone`), a set about its
-// axis: M is on both (`M coincident gc`), and `gc tangent(at: M) pc` says they touch there with
+// axis: M is on both (`M in gc`), and `gc tangent(at: M) pc` says they touch there with
 // one tangent plane.
 // The gear's apex is on P, which makes P the gear cone's tangent plane at M, and so the pinion's
 // too — its apex comes out on P with nothing saying so.  Two pitch radii, the gear's pitch angle,
@@ -49,7 +49,7 @@ M coincident Q.origin
 // drawn level in its plane, which is where the plane's own turn is held
 gax := line(hint((110.85, 0)), hint((50.85, 103.9))) in G
 pax := line(hint((-84.62, -48)), hint((-4.62, -48))) in Q
-gax.p1 coincident std.front
+gax.p1 in std.front
 gax.p1 distance(120) gax.p2
 pax.p1 distance(80) pax.p2
 horizontal pax

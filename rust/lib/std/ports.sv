@@ -42,7 +42,7 @@ r: RingSeat grooves j: Grooved := {
 // turned about it.
 component FrameOn(ax: axis, from: point, d: Length, toward: axis, east: axis) {
   at := plane
-  at.origin coincident ax
+  at.origin in ax
   from distance(d, along: ax) at.origin
   at.u perpendicular toward
   east angle(0deg, about: toward) at.u

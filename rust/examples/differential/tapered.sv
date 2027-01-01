@@ -43,7 +43,7 @@ component Tapered(s: TaperedSize) {
     // the rollers' axis, the cup's raceway and the cone's, through one point of the axis; a
     // roller's middle `m` as far from both raceways as its radius
     apex := point hint((0, s.T / 2 + rm / tan(s.angle)))
-    apex coincident ax
+    apex in ax
     m := point
     std.origin distance(rm, along: u) m
     std.origin distance(s.T / 2, along: v) m
@@ -127,13 +127,13 @@ component Tapered(s: TaperedSize) {
 // Where the line `l` is level with the height `y` over the view's origin.
 component Corner(l: line, y: Length) {
   p := point hint(at: l.p1)
-  p coincident l
+  p in l
   std.origin distance(y, along: v) p
 }
 // Where the line `l` stands `at` along the axes' u.
 component Along(axes: plane, l: line, at: Length) {
   p := point hint(at: l.p1)
-  p coincident l
+  p in l
   p distance(at, along: u) axes
 }
 // The point `up` from `q` square to the axes' u, away from the bearing's axis.

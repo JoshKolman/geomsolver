@@ -60,11 +60,11 @@ across := line(M, toward)
 // its axis through C, leaning `tilt` from the pitch plane's normal in the plane of that normal and
 // `across`.
 C := point hint((28, 48, -28))
-C coincident across
+C in across
 M distance(cutter_radius) C
 normal_plane := plane(u: across, v: std.y)
 top := point hint((27, 58, -27))
-top coincident normal_plane
+top in normal_plane
 C distance(10mm) top
 mill_ax := line(C, top)
 mill_ax angle(tilt) std.y
@@ -72,7 +72,7 @@ mill_ax angle(tilt) std.y
 // The gear's flank: a cone about the mill's axis, its apex on the axis and its half — the blades'
 // lean — unknown. M is on it where it meets the pinion's, which nothing here says: the contact does.
 apex := point hint((35, -60, -35))
-apex coincident mill_ax
+apex in mill_ax
 spine := line(apex, C)
 flank := std.sets.Cone(spine, half: hint(20deg))
 
@@ -80,7 +80,7 @@ flank := std.sets.Cone(spine, half: hint(20deg))
 // The pinion's flank: the gear's generated under the mesh. M is on it, and its normal there leans
 // the pressure angle from the pitch plane.
 pinion_flank := envelope(boundary(flank) over t in (-30deg, 30deg), under: gear_turn, seen_from: pinion_turn)
-M coincident pinion_flank
+M in pinion_flank
 n := point hint((7, 58, -7))
 contact_normal := line(M, n)
 pinion_flank perpendicular(at: M) contact_normal

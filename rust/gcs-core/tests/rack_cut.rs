@@ -7,7 +7,7 @@
 //! Every number is in the page: the blank a disc extruded 6 mm along the page's normal (`depth:`
 //! runs from −6 to 0), the rack tooth a trapezoid extruded past both of its faces, −8 to 2 (its
 //! caps clear of the blank), the blank turning about the page's normal through `o`
-//! (`o coincident turn.axis; turn.axis parallel(sense: same) std.front.normal; fix(ratio == 1, advance == 0mm) turn`).  What is removed is checked against
+//! (`o in turn.axis; turn.axis parallel(sense: same) std.front.normal; fix(ratio == 1, advance == 0mm) turn`).  What is removed is checked against
 //! arithmetic (`space_area`), not a second kernel.
 
 use gcs_core::solid::admission::{admit_body, Error, Options};
@@ -52,7 +52,7 @@ tooth := face(t0, t1, t2, t3, -> close)
 construction rack_tooth := solid(std.solids.Prism(tooth, from: -8mm, to: 2mm))
 
 turn := frame
-o coincident turn.axis; turn.axis parallel(sense: same) std.front.normal; fix(ratio == 1, advance == 0mm) turn
+o in turn.axis; turn.axis parallel(sense: same) std.front.normal; fix(ratio == 1, advance == 0mm) turn
 rack := frame
 slide coincident(sense: same) rack.axis; fix(ratio == 0, advance == 2 * pi * 20mm) rack
 construction space := solid({ p | some t in (-60deg, 60deg): p in rack_tooth at(under: rack, seen_from: turn) t })

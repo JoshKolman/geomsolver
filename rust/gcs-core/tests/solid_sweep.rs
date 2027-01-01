@@ -113,7 +113,7 @@ fn a_continuous_sweep_is_meshed_from_its_field() {
 fn a_sweep_of_a_cut_body_is_built() {
     let e = read("unit mm\nuse std\nuse std.solids (cut)\nturn := axis hint(dir: (0, 0, 1))\n\
         turn parallel(sense: same) std.z\nin std.top {\no := point\np := point\nfix((0, 0)) o\n\
-        o coincident turn\nfix((30, 0)) p\nouter := radius(4) circle(center: p)\n\
+        o in turn\nfix((30, 0)) p\nouter := radius(4) circle(center: p)\n\
         inner := radius(1.5) circle(center: p)\n}\n\
         bore := solid(std.solids.Prism(face(inner), from: -1mm, to: 21mm))\n\
         pin := solid(std.solids.Prism(face(outer), from: 0mm, to: 20mm))\nbore cut pin\n\

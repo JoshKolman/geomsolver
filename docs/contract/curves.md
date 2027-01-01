@@ -20,7 +20,7 @@ first in one variable, so second derivatives only). `Flow` is an `ode::Rate` (it
 direction), integrated by the core's Gragg–Bulirsch–Stoer (`ode.rs`, below) with the variational
 equations through the same substeps; the
 BVP (`extremal/shoot.rs`) is multiple shooting, four pieces an arc, a **peg** (a held point the
-curve passes: `peg coincident rope`, absorbed — `rows_in` 0, its place held) splitting arcs with
+curve passes: `peg in rope`, absorbed — `rows_in` 0, its place held) splitting arcs with
 the costate free to jump and `H` unbroken (a corner); dense Newton, a long curve started as a
 gentle sag (`EASY`) and walked out, a pegged one from the unpegged shape with each peg where it
 passes, warm starts walked along `dq` (`walk`). The drawing sees a curve of columns `[a, b, L]`
@@ -510,7 +510,7 @@ running up an axis carried about it in the body's rows and turned 30° in `initi
 closed form, its contact's Jacobian against differences.
 
 **Cauchy data on a drawn curve** (#376, [0.133], `program::traced::Drawn`, `Lowering::on_drawn`):
-a marched body's `initially` may hold a moved point on a curve the drawing has, `p coincident(t
+a marched body's `initially` may hold a moved point on a curve the drawing has, `p in(t
 == u) k`, `k` an entity formal — `curve` takes a spline, a curve of a plane (`EntKind::Curve`: a
 formula, a trace, an envelope, a free curve) or a curve traced in space; `spline` a spline alone
 — and `t` pinned over the formals (`pinned`, a tape in `w`).  It lowers to one row of three
@@ -595,7 +595,7 @@ curve has its Jacobian in the profile's columns against central differences; and
   `flatten::through` once the walk is done (`Aside::fits`, so the chain may be written after it):
   `n` corners make `n + 2` clamped uniform control points, the corners' own points first and last
   and `rail.k1` … `rail.kn` minted between (seeded at the corners, the end ones a third of the way
-  on), each inner corner `coincident(t == k)`, and at each end the control point beside the corner
+  on), each inner corner `in(t == k)`, and at each end the control point beside the corner
   at a third (one link: a half) of the line toward the next control point — natural, `C'' = 0` —
   or, given a tangent, toward that point's foot on the tangent through the corner (`#sfoot`, the
   lines `#srun ∥ l`, `#sdrop ⟂ l`): `C'' · T = 0`, the least bending the tangent leaves.  Each
@@ -619,7 +619,7 @@ curve has its Jacobian in the profile's columns against central differences; and
   each rail's column).  A reading `sec := side at v` is set aside as any reading and settled as
   `Read::Sheet` when its source is a sheet (`read_of`), every way written out dropped; it is then
   made (`sheet_read`): a point `sec.kj` drawn where the reading is, seeded at the first item's
-  control point, `coincident(t == v)` the rail, and the spline over them — but a column read
+  control point, `in(t == v)` the rail, and the spline over them — but a column read
   already at that roll, prefix and plane is that point (`Walk::sheet_points`), so curves over
   shared control points meet.  Its curve at a plane's roll is planar when its items lie in
   parallel planes; the plane's equations then repeat what the rails say (said twice, consistent).
@@ -631,7 +631,7 @@ curve has its Jacobian in the profile's columns against central differences; and
   item, the curve lay at the keel, a contact with it was compiled on the span nearest its point
   *there*, and the solve that followed met the point on that span's cubic run on past its knots.
   **Two contacts with rails of one sheet share a number** ([0.271], `infer::one_basis`): splines
-  over one basis are one place's to read, so `coincident(t == s)` a rail and `skin at s` are.
+  over one basis are one place's to read, so `in(t == s)` a rail and `skin at s` are.
   Gates: `sheets_over_curves::a_sheet_is_read_where_a_height_finds_it`,
   `sheets_over_curves::a_contact_with_a_sheets_curve_starts_on_the_span_it_is_on`.
   Gate: `tests/sheets_over_curves.rs` — the curve at 0.4 is the tensor product (Bernstein's basis)
@@ -665,7 +665,7 @@ curve has its Jacobian in the profile's columns against central differences; and
   `an_arcs_weight_follows_its_solved_angle`, `a_half_turn_is_lofted`, `arcs_of_one_angle_are_lofted`,
   `what_no_sheet_between_unlike_edges_is_is_refused`, and `jacobians.rs`'s rows.
 - **A point held on a sheet's straight rail is the curve's point there** ([0.379],
-  `flatten::sheets::held_on_rails`): `q coincident skin.r0`, no argument and no claim, `q` drawn in
+  `flatten::sheets::held_on_rails`): `q in skin.r0`, no argument and no claim, `q` drawn in
   the plane `skin at s` is read in, and the reading takes `q` and states no place of its own.  Two
   points there would be one in two places where the plane leans: the plane meets each rail at its own
   fraction, which is `q`'s, and not `s`.  It is any block's rule, `Ruled`'s body being one use.
@@ -696,7 +696,7 @@ curve has its Jacobian in the profile's columns against central differences; and
 - **The ellipse is a library component** (issue #47, item 4): `std.shapes.Ellipse(c: point, a, b,
   tilt, u)` in `rust/lib/std/shapes.sv`, a computed point at eccentric angle `u` about `c`, its
   major axis turned `tilt`, traced as a curve — so
-  `p coincident e`, `e tangent l` and `e curvature k` are the curve contacts, exact to third order;
+  `p in e`, `e tangent l` and `e curvature k` are the curve contacts, exact to third order;
   the entity kind, its kernels and `CKind`s are gone from every arm, the FFI, the binding and the
   app (an ellipse *tool* is a follow-up).  The parser keeps the word only to refuse it, naming the
   spelling; `io::from_json` refuses a document carrying the old `"ellipses"` table.
@@ -905,7 +905,7 @@ curve has its Jacobian in the profile's columns against central differences; and
   a fold reported.
   **A curve in space is a path** (#363 S1, [0.122]): a `path` formal takes a body over one
   formal (`relations::kinds`, `traced_curve`; a surface is E103, "not a surface traced in
-  space"); `p coincident(t == s) k` pins the contact's first place, `t` read as the slot `u`
+  space"); `p in(t == s) k` pins the contact's first place, `t` read as the slot `u`
   (`Written::slot_of`), to a held running number as a spline's is (`contact_carrier` names the
   traced curve, so `shared_on_one_curve` and the held place allow it); `hint(at: p, along: k)`
   steps along `d[0]` at `traced::place_of` (`entities::rate_along`); and a family's part keeps

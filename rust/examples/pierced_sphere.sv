@@ -17,9 +17,9 @@ component Sphere(center: point, r: Length) {
   private top := point hint((center.x, center.y + r))
   private diameter := line(bottom, top)
   // on the diameter, and the arc's ends both `r` from it: so its middle, said once
-  center coincident diameter
+  center in diameter
   vertical diameter
-  private meridian := arc(center: center, start: bottom, end: top) hint(r: r)
+  private meridian := arc(center: center, start: bottom, end: top)
   radius(r) meridian
   body := solid(std.solids.Revolution(face(meridian, diameter), about: diameter))
 }
@@ -30,8 +30,7 @@ component Hole(body: solid, center: point, r: Length, offset: Length) {
   private ax := point hint((center.x + offset, center.y))
   ax right_of(d: offset) center
   rim := radius(r) circle(center: ax) hint(r: r)
-  private drill := solid(std.solids.Through(face(rim)))
-  drill cut body
+  std.solids.Through(rim) cut body
 }
 
 in std.front {

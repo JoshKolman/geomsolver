@@ -595,6 +595,9 @@ struct Lowering<'v> {
     n_outer: usize,
     n_q: usize,
     seeds: Vec<crate::tape::Tape>,
+    /// The slots of the block's circles whose radius the source seeded nowhere: one the block
+    /// states starts at what it states, as the drawing's do (`entities::stated_radii`).
+    bare_radii: BTreeSet<usize>,
     /// each inner unknown's owner, so a drawn instance's pose can be read off the sheet
     pose_of: Vec<(String, usize)>,
     w: Vec<crate::tape::Tape>,
@@ -695,6 +698,7 @@ impl<'v> Lowering<'v> {
             n_outer: vars.len(),
             n_q: 0,
             seeds: Vec::new(),
+            bare_radii: BTreeSet::new(),
             pose_of: Vec::new(),
             w: Vec::new(),
             rows: Vec::new(),
@@ -924,6 +928,9 @@ impl<'v> Lowering<'v> {
                     return Err((st.span, "a circle's centre is a point".to_string()));
                 }
                 let sr = seed_tape(self, 0)?;
+                if !d.seed_explicit.first().copied().unwrap_or(false) {
+                    self.bare_radii.insert(self.n_outer + self.n_q);
+                }
                 let e = EntRef::circle(self.sk.circle(c.i(), 0.0, &d.name.key().text));
                 self.seeds.push(sr);
                 let (j, p) = (0usize, self.sk.own_params(e)[0]);
@@ -982,6 +989,19 @@ impl<'v> Lowering<'v> {
         }
         if self.target == Target::Rate {
             admissible(&r).map_err(|m| (st.span, m))?;
+        }
+        // the block's rows are equations, and an arc's ends are a bound: its circle is said
+        let (sk, scope) = (&self.sk, &self.scope);
+        let on = r.written.filter(|w| w.lowered == crate::syntax::Lowered::Set && w.ops.len() == 2)
+            .map(|w| &w.ops[1]).filter(|_| r.kind == CKind::PointOnCircle);
+        let arc = on.filter(|on| scope.get(&on.root.text).and_then(|&e| follow(sk, e, &on.path).ok())
+            .is_some_and(|e| e.kind == EntKind::Arc));
+        if let Some(arc) = arc.map(crate::syntax::ref_text) {
+            return Err((st.span, format!(
+                "a traced component's rows are equations, and where the arc `{arc}` ends is a bound: \
+                 draw the circle it is part of, `k := circle(center: {arc}.center)` with `{arc} \
+                 equal k`, and say the point is in `k`"
+            )));
         }
         let spec = r.kind.spec();
         if r.kind.gauge() {
@@ -1074,7 +1094,7 @@ impl<'v> Lowering<'v> {
                         _ => {
                             return Err((st.span, format!("`{name}` must be pinned in a trace \
                                 block, `{name} == u`: a trace block infers nothing, and a point \
-                                anywhere on the run is `coincident` with no `{name}`")))
+                                anywhere on the run is `in` it, with no `{name}`")))
                         }
                     };
                     let p = self.sk.param(0.0, false, name) as u32;
@@ -1126,6 +1146,11 @@ impl<'v> Lowering<'v> {
                     st.span,
                     format!("{} cannot be stated over `u` here", crate::model::article(&crate::syntax::snake(r.kind.name()))),
                 ))?;
+                if r.kind == CKind::Radius && self.target == Target::Alg
+                    && self.bare_radii.remove(&(cols[0] as usize))
+                {
+                    self.seeds[cols[0] as usize - self.n_outer] = t.clone();
+                }
                 // every declaration was consumed in pass 1, so `n_q` is final here
                 cols.push((self.n_outer + self.n_q + self.w.len()) as u32);
                 self.w.push(t);

@@ -466,11 +466,11 @@ component Panel(a: path, b: path) := { p |
   m := point
   n := point
   T := plane
-  m coincident a
-  n coincident b
+  m in a
+  n in b
   T tangent(at: m) a
   T tangent(at: n, sense: same) b
-  p coincident(t in (0, 1)) line(m, n)
+  p in(t in (0, 1)) line(m, n)
 }
 panel := Panel(lower, upper)");
     assert_ne!(own, FRUSTUM, "the frustum's panel is `std.panels.Developable(lower, upper)`");
@@ -550,7 +550,7 @@ fn the_flat_is_a_figure_placed_by_relations() {
         .replace("line(flat.f, flat.g) parallel edge", "");
     let mut e = crate::common::parsed::solved(&unplaced);
     assert_eq!(diagnose(&mut e.sketch, DiagnoseOptions::default()).dof, 3);
-    let read = format!("{CUT}\nin blank {{\n  z := point\n  z coincident(t == 0.5) flat.a\n}}\n");
+    let read = format!("{CUT}\nin blank {{\n  z := point\n  z in(t == 0.5) flat.a\n}}\n");
     let e = determined(&read);
     let z = e.sketch.point_xy(e.map.ent_named("z").unwrap().i());
     let (x, y) = e.sketch.curve_point(curve(&e, "flat.a"), 0.5);
@@ -864,7 +864,7 @@ in std.top {
   rim := circle(center: c)
   radius(50mm) rim
   m := point hint((-30, -40))
-  m coincident rim
+  m in rim
   m distance(30mm, along: std.x) c
 }
 T := plane
@@ -889,7 +889,7 @@ fix((200mm, 0mm, 60mm)) c2
 fix((300mm, -40mm, 30mm)) c3
 k := spline(c0, c1, c2, c3)
 m := point hint((150, 20, 40))
-m coincident k
+m in k
 c0 distance(150mm, along: std.x) m
 T := plane
 T tangent(at: m) k
@@ -915,7 +915,7 @@ fn determined_but_plane(src: &str) -> Elaborated {
     e
 }
 
-/// **A contact over an interval**: `p coincident(t in (0, 1)) line(a, b)` holds `p` on the line
+/// **A contact over an interval**: `p in(t in (0, 1)) line(a, b)` holds `p` on the line
 /// and bounds where — a start past `a` is steered onto the segment, and a distance only past `b`
 /// breaks the bound.
 #[test]
@@ -927,7 +927,7 @@ b := point hint((100, 0, 100))
 fix((0mm, 0mm, 100mm)) a
 fix((100mm, 0mm, 100mm)) b
 p := point hint({hint})
-p coincident(t in (0, 1)) line(a, b)
+p in(t in (0, 1)) line(a, b)
 p distance({d}) a
 ");
     let e = determined(&doc("(-30, 0, 100)", "20mm"));
@@ -979,9 +979,9 @@ transition := trace(cl.p over s in (0mm, 80mm))
 paced := trace(cl.r over s in (0mm, 80mm))
 in std.front {{
   z := point
-  z coincident(t == 40) paced
+  z in(t == 40) paced
   y := point
-  y coincident(t == 40) transition
+  y in(t == 40) transition
 }}
 ")
 }

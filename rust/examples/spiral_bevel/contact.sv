@@ -54,16 +54,16 @@ toward := point hint((30, 48, -30))
 fix((30mm, rg, -30mm)) toward
 across := line(M, toward)
 C := point hint((28, 48, -28))
-C coincident across
+C in across
 M distance(cutter_radius) C
 normal_plane := plane(u: across, v: std.y)
 top := point hint((27, 58, -27))
-top coincident normal_plane
+top in normal_plane
 C distance(10mm) top
 mill_ax := line(C, top)
 mill_ax angle(tilt) std.y
 apex := point hint((35, -96, -35))
-apex coincident mill_ax
+apex in mill_ax
 spine := line(apex, C)
 flank := std.sets.Cone(spine, half: pressure - tilt)
 M in boundary(flank)
@@ -71,7 +71,7 @@ M in boundary(flank)
 // -- the pinion: cut by a larger cutter at a modified roll ---------------------------------------
 generator := line(M, apex)
 cut_apex := point hint((44, -132, -44))
-cut_apex coincident(t == grown) generator
+cut_apex in(t == grown) generator
 cut_top := point hint((44, -122, -44))
 cut_spine := line(cut_apex, cut_top)
 cut_spine parallel spine
@@ -88,4 +88,4 @@ pinion_flank := envelope(boundary(cutter) over t in (-40deg, 40deg), under: cutt
 bearing := meshing(pinion_flank, boundary(flank) over t in (-15deg, 15deg), under: gear_turn,
                    seen_from: pinion_turn)
 Q := point hint((0, 48, 0))
-Q coincident(t == 0deg) bearing
+Q in(t == 0deg) bearing

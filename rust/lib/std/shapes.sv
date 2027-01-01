@@ -25,7 +25,7 @@ component CenteredRectangle(center: point, w: Length, h: Length) {
 
 // An ellipse, as a curve: the point at eccentric angle `u` on the ellipse of semi-axes `a` and
 // `b` about the centre `c`, its major axis turned `turn` from the `x` of the plane `c` is drawn
-// in.  A computed point, so every contact is exact to third order: `p coincident e` holds a
+// in.  A computed point, so every contact is exact to third order: `p in e` holds a
 // point to the rim, `e tangent l` a line to it, `e curvature k` makes `k` the rim's osculating
 // circle.
 //

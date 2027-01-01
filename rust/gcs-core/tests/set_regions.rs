@@ -102,7 +102,7 @@ fn inside_adds_only_what_the_body_states_besides_its_number() {
     // a free point inside a disc on a line: the line's row and a bound
     let disc = "unit mm\nuse std\nuse std.sets\nin std.front {\n  o := point hint((0, 0))\n  \
                 e := point hint((10, 0))\n  q := point hint((20, 1))\n}\nfix((0, 0)) o\n\
-                fix((10, 0)) e\nrail := line(o, e)\nslot := { s | s coincident rail; \
+                fix((10, 0)) e\nrail := line(o, e)\nslot := { s | s in rail; \
                 s distance(<= 5) o }\n";
     let (rows, free) = count(disc);
     assert_eq!(count(&format!("{disc}q in slot\n")), (rows + 1, free));

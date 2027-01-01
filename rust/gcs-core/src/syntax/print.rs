@@ -298,7 +298,7 @@ fn printable(k: &StmtKind) -> Result<(), PrintError> {
         // a face carried by a map is a definition, written as one (#357)
         StmtKind::Block(b) if b.image.is_some() => Ok(()),
         StmtKind::Block(_) => Err(PrintError { construct: "repeat and cycle blocks" }),
-        StmtKind::ClaimOver(_) => Err(PrintError { construct: "claim-over bodies" }),
+        StmtKind::ClaimOver(_) => Err(PrintError { construct: "statements over what runs" }),
         // a set is as printable as its body, where a call stands in place or is an instance's
         StmtKind::Set(s) => s.lit.body.iter().try_for_each(|st| match &st.kind {
             StmtKind::Instance(_) if st.chained == super::Chained::No => {
@@ -319,8 +319,12 @@ fn write_stmt(out: &mut String, k: &StmtKind) {
         StmtKind::SolidRel(r) => {
             let (or, not) = r.word.joined();
             write_ref(out, &r.body);
-            out.push_str(if or { " or" } else { " and" });
-            out.push_str(if not { " { p | p not in " } else { " { p | p in " });
+            out.push_str(if or { " or " } else { " and " });
+            // a set written in place is the contribution itself, not one more round it
+            if !not && r.what.path.is_empty() && r.what.root.text.starts_with("#s") {
+                return write_ref(out, &r.what);
+            }
+            out.push_str(if not { "{ p | p not in " } else { "{ p | p in " });
             write_ref(out, &r.what);
             out.push_str(" }");
         }
@@ -1102,14 +1106,13 @@ fn write_relation(out: &mut String, r: &Relation) {
         out.push_str(" }");
         return;
     }
-    // a limit along a parameter is written in the block that makes it one (#74): bare, it is a
-    // bound, which chooses a root and moves nothing
+    // a limit along a parameter is written under the quantifier that makes it one (#74): bare, it
+    // is a bound, which chooses a root and moves nothing
     if let Some(s) = &r.over {
         let claim = if r.claim { "claim " } else { "" };
-        out.push_str(&format!("{claim}over {} in ({}, {}) {{ ", super::ref_text(&s.formal),
+        out.push_str(&format!("{claim}every {} in ({}, {}): ", super::ref_text(&s.formal),
                               dim(&s.from), dim(&s.to)));
         write_relation(out, &Relation { over: None, claim: false, ..r.clone() });
-        out.push_str(" }");
         return;
     }
     // in its block (#460) a claim's relation is the block's, and says no `claim` of its own
@@ -1345,7 +1348,15 @@ fn notation_text(w: &Written) -> Option<String> {
     });
     let frames = frames_text(frame("under"), frame("seen_from"));
     if over.is_none() && frames.is_empty() {
-        return None;
+        if word != "coincident" {
+            return None;
+        }
+        // where on it, or what turns it (#1922): `p in(t == 0.4) l`, its seeds after it
+        let (parts, hints) = written_parts(&w.args, false);
+        let hint = hint_of(&hints);
+        let args = if parts.is_empty() { String::new() } else { format!("({})", parts.join(", ")) };
+        let tail = if hint.is_empty() { hint } else { format!(" {hint}") };
+        return Some(format!("{point} in{args} {set}{tail}"));
     }
     let (var, ends) = match over {
         Some((key, ends)) => {

@@ -1,4 +1,4 @@
-//! **Limits that hold all along a parameter** (#74, §9.6 [0.369]): `over t { m distance(>= 3mm,
+//! **Limits that hold all along a parameter** (#74, §9.6 [0.369]): `every t: { m distance(>= 3mm,
 //! along: std.z) guard }`.
 //!
 //! A bound chooses a root and moves nothing (`solve::bounds`); a limit in an `over` block is a
@@ -179,7 +179,7 @@ pub fn read(sk: &Sketch) -> Vec<Limited> {
     read_along(sk, false)
 }
 
-/// **Each limit the drawing claims** (`claim over t { … }`), read as `read` reads a stated one, of
+/// **Each limit the drawing claims** (`claim every t: …`), read as `read` reads a stated one, of
 /// the drawing as it solved without it.
 pub fn claimed(sk: &Sketch) -> Vec<Limited> {
     read_along(sk, true)

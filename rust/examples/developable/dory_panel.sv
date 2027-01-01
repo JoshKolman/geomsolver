@@ -52,7 +52,7 @@ sheer := spline(s0, s1, s2, s3, s4)
 
 // the seam, where the pattern is laid from: the chine's point 980 aft of the stem
 seam := point hint((980, -420, 15))
-seam coincident chine
+seam in chine
 c0 distance(980mm, along: std.x) seam
 
 panel := std.panels.Developable(chine, sheer)
