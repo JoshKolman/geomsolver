@@ -35,6 +35,10 @@ the surface, where it was all that is behind it (#1931).
 `clear(0mm)` of a ball a hair into a seat of its own radius is decided, and `touches` reads a ring in its
 groove and a wall on another of the same curve (#1956).
 
+A body shrunk over an acute inside edge, as the foot of a leaning boss, is built: its distance took the
+wrong sign there and the build was refused (#1949). So is one grown whose boss leans a hair off square to
+the edge it crosses, or whose face only just meets a blend (#1950).
+
 **[0.408] A relation word stands in a chain.** A word a file defines or imports is written where a
 word of the language's is, before a link, `hz (l := line(a, b)) -> (k := line)`, or at a joint, `l ->
 turned(theta: 90deg) (k := line)`, with its parameters (#1926). It was E001 at the word and then E103
