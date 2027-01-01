@@ -1049,7 +1049,7 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
     let sides_beside: [Vec<usize>;2] = [0,1].map(|k| sides_all[k].iter().chain(&faces_in_turn[k]).copied().collect());
     let beside: Vec<_> = super::overrun::seams_beside(b,&m.uses,&sides_beside,&chain,&ending).into_iter()
         .filter(|x| x.tangent).collect();
-    let over = if beside.is_empty() { Vec::new() } else { super::overrun::overruns(b,&beside,&on_faces,r,tol,[false;2],[false;2],false).0 };
+    let over = if beside.is_empty() { Vec::new() } else { super::overrun::overruns(b,&beside,&on_faces,&|_,_| None,r,tol,[false;2],[false;2],false).0 };
     let meets: Vec<(usize,super::super::geom::Traced)> = over.iter().map(|o| {
         let i = stretch_at(o.at[0]).0;
         if stretch_at(o.at[1]).0 != i {

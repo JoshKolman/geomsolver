@@ -1516,6 +1516,23 @@ impl BodyFaces {
         self.across_seams(&[fi], |g| self.same_surface(g, fi)).into_iter().map(|(g, _)| g).collect()
     }
 
+    /// The faces of `of` that `fi` reaches across edges between two of them, `fi` first.
+    pub fn connected(&self, fi: usize, of: &[usize]) -> Vec<usize> {
+        // (each face met once, as `across_seams` reads a chain)
+        let mut unmet = vec![false; self.edges.len()];
+        for &f in of { unmet[f] = true; }
+        unmet[fi] = false;
+        let mut out = vec![fi];
+        let mut i = 0;
+        while i < out.len() {
+            for &g in self.edges[out[i]].iter().flat_map(|&e| self.faces_of(e)) {
+                if std::mem::take(&mut unmet[g]) { out.push(g) }
+            }
+            i += 1;
+        }
+        out
+    }
+
     /// **The pieces of face `fi`'s surface (`pieces`), and the edges round them all** (#952): the
     /// edges of any of them but those between two, where the one surface goes on and its patch does
     /// not end — a lug's side, a cylinder in two pieces either side of its own seam, ends where it

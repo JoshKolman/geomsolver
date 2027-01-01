@@ -801,13 +801,13 @@ pub(super) fn ends_term(w: &crate::syntax::Written, point: EntRef, edge: EntRef,
             w.ops[0].root.text
         ));
     }
+    let (what, past, word) = if reach { ("how far an edge's faces reach", "past where an edge's faces reach", "reach") }
+        else { ("where an edge ends", "past where an edge ends", "ends") };
     let Some((cmp, None)) = w.side() else {
-        return Err(if reach { "how far an edge's faces reach is a side of it: `p in S.reach`" }
-            else { "where an edge ends is a side of it: `p in S.ends`" }.to_string());
+        return Err(format!("{what} is a side of it: `p in S.{word}`"));
     };
     if cmp != crate::syntax::Cmp::Le {
-        return Err(if reach { "past where an edge's faces reach is no region: say `p in S.reach`" }
-            else { "past where an edge ends is no region: say `p in S.ends`" }.to_string());
+        return Err(format!("{past} is no region: say `p in S.{word}`"));
     }
     let edge = Box::new(Target::Set { probe: edge.i() as u32, terms: Vec::new() });
     let shape = if reach { RegionShape::Reach { edge } } else { RegionShape::Ends { edge } };
