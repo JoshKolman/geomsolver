@@ -479,6 +479,7 @@ mod when;
 mod witness;
 mod word_names;
 mod words_alone;
+mod words_in_chains;
 mod workspace;
 mod written_back;
 

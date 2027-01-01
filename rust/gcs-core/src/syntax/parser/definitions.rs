@@ -118,6 +118,10 @@ impl<'a> P<'a> {
         if is_operator(w) || reserved_word(w) {
             return false;
         }
+        // before an element declared there it stands in a chain, a link's (`chain_starts`)
+        if words::leads(&self.t, self.i, &self.words) {
+            return false;
+        }
         let j = past_args(&self.t, self.i);
         if self.word_at(j).is_some_and(|w| MODIFIERS.contains(&w)) {
             return false;

@@ -147,6 +147,19 @@ came from.
   `length(…)` and not the operand, which in a block's copy is a minted name.  The infix `a distance(d) b` is unchanged.  `tests/refusals.rs` and
   `tests/tangent_at.rs` (`length_of_any_path`) are the gate.
 
+- **A word a file defines stands in a chain as the language's do** ([0.408], #1926).  The words a
+  file may write bare — those it defines, each with its fixity, and the names its `use` lines read —
+  are read off its tokens once (`syntax::words::Words`), and the parser's lookaheads (`chain_starts`,
+  `joint_words`, `link`) and the colouring ask that one answer: `leads`, a word before the element
+  it states something of, and `defined_joint`, one at a joint.  The parser resolves nothing past
+  that: after a joint's marker or word and before an element, an imported word of one operand and
+  one of two are the same text, so the statement is read as the link's own word and listed with the
+  link before it (`Program::unsettled`), and `Program::settle_words`, which `modules::link` ends
+  with, makes it the joint's where only an infix word of that name is found.  Both leave the `->`
+  when taken out, so both are `Chained::Prefix`; a word with no marker before such a one is
+  `Fall::Stuck`.  A word nothing defines is read by its place alone, before an element or in its
+  parentheses, so it is E102 there and no syntax error.  `Plate(face(…))` at a statement's start is
+  a call (`P::call_of_a_link`).  `tests/words_in_chains.rs` is the gate.
 - **Every constraint is written as a prefix or an infix operator** (Solvent §9.2); `name(args…)`
   is retired.  `radius(25) c`, `p1 distance(80) p2`, `horizontal l`, `fix((0, 0)) p`,
   `a symmetry(l) b` — the word, its one or two operands, and everything else in the parentheses on the word: the

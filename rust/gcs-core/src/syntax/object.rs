@@ -34,7 +34,7 @@ impl Wire for Name {
 }
 
 // Module indices are assigned when the linker consumes the definitions.
-crate::record!(Program { text, components, in_blocks, frames, preview, uses, words, interfaces, next_stmt;
+crate::record!(Program { text, components, in_blocks, frames, preview, uses, words, interfaces, unsettled, next_stmt;
     modules, written, homes });
 crate::record!(CurveSpec { target, swept, domain, second, ends, of });
 crate::record!(CurveOf { instance, point });

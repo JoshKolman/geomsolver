@@ -661,10 +661,12 @@ A chain writes a run of elements and the relations between them on one line.
 CHAIN  ::= LINK (JOINT LINK)* ['->' INFIX* 'close']
 LINK   ::= PREFIX* DECL | REF
 PREFIX ::= a one-operand constraint word         horizontal, vertical, radius(..)
+         | a relation word of one operand, defined in the file or imported (1.9)
          | step(u: E, dv: E, from: P)            where a line's end stands (below)
 JOINT  ::= '->' INFIX*  |  INFIX+               the marker once, before the words
          | '->' ROUND                            a corner rounded (below)
 INFIX  ::= tangent | equal | any two-operand constraint word
+         | a relation word of two operands, defined in the file or imported (1.9)
 ROUND  ::= round(r: E)  |  '(' NAME ':=' round(r: E) ')'
 ```
 
@@ -693,6 +695,11 @@ right (`p1 -> p2` on a line, `start -> end` counter-clockwise on an arc).
   arc(sense: cw)` turns one way and then the other, and an anonymous link
   may stand in parentheses as a named one does, `(line(a, b)) -> round(r: 4mm) (line(b, c))`
   (0.219).
+- **A relation word of your own, or an imported one, stands where the language's do** (0.408):
+  `hz (l := line(a, b)) -> sq (k := line)` with `hz l := …` and `a sq b := …` defined in the file,
+  `l -> turned(theta: 90deg) (k := line)` under `use std.place (turned)`. A word defined both ways
+  goes with the link it stands before, as `vertical` does. `-> tangent` alone finds the corner by
+  itself: a word whose body says `a tangent b` says the tangency its body states.
 - With no `->`, a bare element keyword is a name (0.239): `p distance(r) axis` relates `p` to the
   formal `axis`, and is E101 where nothing is called so. Write `a equal line()` to declare one there.
 - `equal` is polymorphic (length or radius); `a equal b equal c` is two statements.

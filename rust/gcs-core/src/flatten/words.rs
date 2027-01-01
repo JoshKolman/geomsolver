@@ -811,7 +811,7 @@ impl<'a> Walk<'a> {
             Fixity::Infix => Fixity::Prefix,
             _ => Fixity::Infix,
         };
-        if builtin_word(word, other) {
+        if builtin_word(word, other) || self.prog.resolve_word(word, other, from).is_some() {
             return match other {
                 Fixity::Prefix => format!("`{word}` stands before its one operand: `{word} x`"),
                 _ => format!("`{word}` stands between two operands: `a {word} b`"),
