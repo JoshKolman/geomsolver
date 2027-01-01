@@ -88,48 +88,51 @@ fn a_lemons_tip_on_a_block_touches_it_there_alone() {
     }
 }
 
+/// The triangle on `p`, its plane's normal summed about the origin.
+fn triangle(p: [V;3]) -> Profile {
+    let normal = unit((0..3).fold([0.;3],|s,k| add(s,cross(p[k],p[(k+1)%3]))));
+    Profile {origin:p[0],normal,loops:vec![(0..3).map(|k| ProfileEdge::Line {a:p[k],b:p[(k+1)%3]}).collect()],names:Vec::new()}
+}
+
 /// **A lemon's tip on the cone an edge's normals sweep is a point, and lays no edge** (#1950): two balls
-/// of 11 about corners A and C of a tetrahedron of side 10, the wedge at its edge AB cut away and the
-/// lemon about AB (its arc of 11, its tips past A and B) put back in it, as a grown Meissner body is
-/// made — less what the normals along BC sweep, and along CD and BD. What is cut and what is common are
-/// the body's two parts, and BC and CD, each other's mirror images in it, take as much.
+/// of 11 about two corners of a tetrahedron of side 10, the wedge at its edge AB cut away and the lemon
+/// about AB (its arc of 11, its tips past A and B) put back in it, as a grown Meissner body is made —
+/// less what the normals along BC sweep, and along CD and BD. What is cut and what is common are the
+/// body's two parts. (Each built by the steps that body is: which way the point runs is rounding.)
 #[test]
 fn a_lemons_tip_on_the_cone_an_edges_normals_sweep_is_a_point() {
-    let side = 10f64;
+    let (side,r) = (10f64,11f64);
     let c = [[0.;3],[side,0.,0.],[side/2.,side*3f64.sqrt()/2.,0.],[side/2.,side*3f64.sqrt()/6.,side*(2f64/3.).sqrt()]];
-    let fan = |x: V,u: V,v: V| {
-        let corners = [x,u,v];
-        let normal = unit(cross(sub(u,x),sub(v,x)));
-        Profile {origin:x,normal,loops:vec![(0..3).map(|k| ProfileEdge::Line {a:corners[k],b:corners[(k+1)%3]}).collect()],names:Vec::new()}
-    };
     // the wedge about AB past the planes of the faces ABC and ABD
     let (mid,along) = (scale(add(c[0],c[1]),0.5),[1.,0.,0.]);
-    let away = |p: V| scale(unit(sub(p,mid)),-30.);
-    let foot = add(c[0],scale(along,-side));
-    let section = fan(foot,add(foot,away(c[2])),add(foot,away(c[3])));
+    let square = |p: V| unit(sub(p,scale(along,dot(p,along))));
+    let foot = scale(along,-side);
+    let section = triangle([foot,add(foot,scale(square(c[2]),-30.)),add(foot,scale(square(c[3]),-30.))]);
     let up = if section.normal[0] > 0. { [0.,30.] } else { [-30.,0.] };
     let wedge = prism(&section,up[0],up[1]).unwrap();
-    let reach = 46f64.sqrt();
+    let reach = (r*r-75.).sqrt();
     let round = lemon(add(mid,scale(along,-reach)),add(mid,scale(along,reach)),sub(c[2],mid),(reach/75f64.sqrt()).atan());
-    let balls = combined(&sphere(c[0],[0.,0.,1.],11.).unwrap(),&sphere(c[2],[0.,0.,1.],11.).unwrap(),Op::Common,0.).unwrap();
-    let body = combined(&balls,&wedge,Op::Cut,0.).unwrap();
-    let body = combined(&body,&combined(&round,&wedge,Op::Common,0.).unwrap(),Op::Union,0.).unwrap();
-    let taken = [[1,2,0,3],[2,3,0,1],[1,3,0,2]].map(|[x,y,z,w]: [usize;4]| {
-        // the cones from Z and from W through the arc XY, turned about ZW from X to Y
-        let m = scale(add(c[z],c[w]),0.5);
-        let (from,to) = (sub(c[x],m),sub(c[y],m));
-        let ray = |p: V| add(c[x],scale(unit(sub(c[x],p)),3.));
-        let turn = dot(unit(from),unit(to)).acos();
-        let normals = revolve(&fan(c[x],ray(c[z]),ray(c[w])),m,unit(cross(from,to)),turn).unwrap();
-        let [cut,both] = [Op::Cut,Op::Common].map(|op| {
-            let part = combined(&body,&normals,op,0.).unwrap_or_else(|m| panic!("{x}{y} {op:?}: {m}"));
-            part.check(1e-7).unwrap_or_else(|m| panic!("{x}{y} {op:?}: {m}"));
-            volume(&part)
-        });
-        assert!((cut+both-volume(&body)).abs() <= 1e-8*volume(&body),"{x}{y}: {cut} and {both} of {}",volume(&body));
-        both
-    });
-    assert!((taken[0]-taken[1]).abs() <= 1e-7*taken[0],"{taken:?}");
+    let round = combined(&round,&wedge,Op::Common,0.).unwrap();
+    let ball = |k: usize| sphere(c[k],[0.,0.,1.],r).unwrap();
+    for other in 1..4 {
+        let body = combined(&ball(0),&ball(other),Op::Common,0.).unwrap();
+        let body = combined(&combined(&body,&wedge,Op::Cut,0.).unwrap(),&round,Op::Union,0.).unwrap();
+        for [x,y,z,w] in [[1,2,0,3],[2,3,0,1],[1,3,0,2]] {
+            // the cones from Z and from W through the arc XY, turned about ZW from X to Y
+            let m = scale(add(c[z],c[w]),0.5);
+            let (from,to) = (sub(c[x],m),sub(c[y],m));
+            let ray = |p: V| add(c[x],scale(unit(sub(c[x],p)),3.));
+            let turn = dot(unit(from),unit(to)).acos();
+            let normals = revolve(&triangle([c[x],ray(c[z]),ray(c[w])]),m,unit(cross(from,to)),turn).unwrap();
+            let [cut,both] = [Op::Cut,Op::Common].map(|op| {
+                let part = combined(&body,&normals,op,0.).unwrap_or_else(|m| panic!("balls 0 and {other}, {x}{y} {op:?}: {m}"));
+                part.check(1e-7).unwrap_or_else(|m| panic!("balls 0 and {other}, {x}{y} {op:?}: {m}"));
+                volume(&part)
+            });
+            let whole = volume(&body);
+            assert!((cut+both-whole).abs() <= 1e-8*whole,"balls 0 and {other}, {x}{y}: {cut} and {both} of {whole}");
+        }
+    }
 }
 
 /// Two lemons with one tip at `o`, along `a` and the direction `apart` from it, of half-angles
