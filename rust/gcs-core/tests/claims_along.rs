@@ -52,15 +52,15 @@ fn told_to_a_hair(head: &str, on: &str, from: &str, [near, far]: [f64; 2]) {
     }
 }
 
-const PAGE: &str = "unit mm\nuse std\nin std.front {\n  a := fix((0, 0)) point\n  b := fix((40, 0)) \
+const PAGE: &str = "unit mm\nuse std\nuse std.sets\nin std.front {\n  a := fix((0, 0)) point\n  b := fix((40, 0)) \
                     point\n  far := fix((60, 0)) point\n  c := fix((20, -30)) point\n  k := \
                     circle(center: c)\n  radius(5mm) k\n  l := line(a, b)\n  p := fix((10, 9)) \
                     point\n  w := fix((30, 9)) point\n  bow := spline(a, p, w, b)\n}\n";
 
-/// A line, a circle and a spline, in a plane and in space.
+/// A segment, a circle and a spline, in a plane and in space.
 #[test]
 fn a_drawn_curve_is_told_to_a_hair() {
-    told_to_a_hair(PAGE, "l", "far", [20.0, 60.0]);
+    told_to_a_hair(PAGE, "std.sets.Segment(a, b)", "far", [20.0, 60.0]);
     told_to_a_hair(PAGE, "k", "l", [25.0, 35.0]);
     let off = 40f64.hypot(30.0);
     told_to_a_hair(PAGE, "k", "far", [off - 5.0, off + 5.0]);
@@ -68,7 +68,7 @@ fn a_drawn_curve_is_told_to_a_hair() {
     told_to_a_hair(PAGE, "bow", "std.x", [0.0, 6.75]);
     // across the line it is measured from, whose distance is a magnitude
     let across = PAGE.replace("  bow :=", "  deep := fix((30, -18)) point\n  r := line(p, deep)\n  bow :=");
-    told_to_a_hair(&across, "r", "l", [0.0, 18.0]);
+    told_to_a_hair(&across, "std.sets.Segment(p, deep)", "l", [0.0, 18.0]);
     let space = "unit mm\nuse std\na := fix((0, 0, 0)) point\nb := fix((10, 9, 12)) point\nc := \
                  fix((30, 9, 12)) point\nd := fix((40, 0, 0)) point\nbow := spline(a, b, c, d)\nl := \
                  line(a, d)\n";
@@ -226,9 +226,9 @@ fn what_is_no_claim_along_a_curve_is_refused() {
     let no = |line: &str, needle: &str, at: &str| {
         refused(&format!("{PAGE}{line}\n"), "E040", needle, at);
     };
-    no("claim every q in l: q distance(4mm) far", "is a bound", "q distance(4mm) far");
+    no("claim every q in k: q distance(4mm) far", "is a bound", "q distance(4mm) far");
     no("claim {\n  a distance(<= 4mm) far\n}", "a bound states none", "a distance(<= 4mm) far");
-    no("claim {\n  some q in l: q distance(<= 4mm) far\n}", "is claimed by itself",
+    no("claim {\n  some q in k: q distance(<= 4mm) far\n}", "is claimed by itself",
        "q distance(<= 4mm) far");
     let src = format!("{PAGE}claim every q in far: q distance(<= 4mm) a\n");
     let (prog, _, _) = gcs_core::library::parse_linked(&src);
@@ -264,4 +264,9 @@ fn a_segment_is_read_in_the_authors_words() {
                          0mm, 0mm)"]);
     assert!(report.contains("every q in s: q distance(<= 42mm) a holds"), "{report}");
     assert!(!report.contains("s.l") && !report.contains("not drawn"), "{report}");
+    // some of it is written in place as all of it is, and a second statement with it
+    let (_, claims) = said("claim every q in std.sets.Segment(a, b): q distance(<= 41mm) a\n\
+        claim some q in std.sets.Segment(a, b): q distance(<= 1mm) b\n");
+    assert_eq!(claims[1], "claim some q in std.sets.Segment(a, b): q distance(<= 1mm) b — holds, \
+                           proved: 0mm at (40mm, 0mm, 0mm)");
 }

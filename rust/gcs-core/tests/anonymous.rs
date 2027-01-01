@@ -431,7 +431,7 @@ fn a_keyword_as_an_operand_reads_the_formal_it_names() {
         ("radius(5mm) circle", 1),
         ("horizontal axis", 1),
         ("q distance(3mm) axis tangent circle", 2),
-        ("q coincident axis hint(t: 0.4)", 1),
+        ("q in axis hint(t: 0.4)", 1),
         ("m := line(q, axis.p2)\nm equal axis", 1),
     ] {
         let got = made(body, "c := C(g, k, a)");
@@ -452,7 +452,7 @@ fn a_keyword_as_an_operand_reads_the_formal_it_names() {
 /// operand — it does as it did.
 #[test]
 fn a_keyword_that_names_nothing_is_refused_and_a_declared_one_is_not() {
-    for stmt in ["a distance(3mm) line", "line equal g", "g equal line", "a coincident axis",
+    for stmt in ["a distance(3mm) line", "line equal g", "g equal line", "a in axis",
                  "line.p1 coincident a"] {
         let src = format!("unit mm\n{}", front(&format!("a := point\nb := point hint((9, 1))\n\
             g := line(a, b)\n{stmt}\n")));

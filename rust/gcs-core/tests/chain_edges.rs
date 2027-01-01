@@ -263,7 +263,7 @@ fn chain_blocks_nest() {
 repeat e in square as i {{
   repeat 2 as j {{
     m := point
-    m coincident e
+    m in e
   }}
 }}
 repeat 2 as k {{
@@ -360,7 +360,7 @@ sq := line(hint((0, 0)), hint((1, 0))) -> line
 /// one pose to write, and a gesture on one copy is refused with the cause.
 #[test]
 fn edits_inside_the_body_behave_as_in_a_repeat() {
-    let src = format!("{SQUARE}in std.front {{\nrepeat e in square {{\n  m := point hint((1, 1))\n  m coincident e\n}}\n}}\n");
+    let src = format!("{SQUARE}in std.front {{\nrepeat e in square {{\n  m := point hint((1, 1))\n  m in e\n}}\n}}\n");
     let (prog, _) = parse(&src);
     let mut e = elaborate(&prog);
     assert!(solve::solve(&mut e.sketch, SolveOpts::default()).success);

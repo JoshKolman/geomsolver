@@ -49,7 +49,7 @@ const ON: &str = "\
 component On(g: path, view: plane, s: Scalar) {
   in view {
     m := point
-    m coincident(t == s) g
+    m in(t == s) g
     q := point
     tl := line(m, q)
   }
@@ -110,7 +110,7 @@ fn one_station_word_stands_over_any_path() {
 fn the_tangent_at_a_pinned_place_is_regular_where_the_pinned_tangency_is_not() {
     let station = |tangency: &str| {
         format!(
-            "{GUIDES}in std.top {{\n  m := point\n  m coincident(t == 0.5) g\n  q := point\n  \
+            "{GUIDES}in std.top {{\n  m := point\n  m in(t == 0.5) g\n  q := point\n  \
              tl := line(m, q)\n  {tangency}\n  length(10mm) tl\n}}\n"
         )
     };
@@ -128,7 +128,7 @@ fn the_tangent_at_a_pinned_place_is_regular_where_the_pinned_tangency_is_not() {
 fn a_tangency_between_a_line_and_a_curve_reads_either_way_round() {
     let kinds = |tangency: &str| {
         let src = format!(
-            "{GUIDES}in std.top {{\n  m := point hint((12, 22))\n  m coincident g\n  \
+            "{GUIDES}in std.top {{\n  m := point hint((12, 22))\n  m in g\n  \
              q := point hint((20, 28))\n  tl := line(m, q)\n  {tangency}\n}}\n"
         );
         let e = read(&src);
@@ -147,7 +147,7 @@ fn a_tangency_between_a_line_and_a_curve_reads_either_way_round() {
 fn the_tangent_at_a_point_travels_with_its_contact() {
     let src = format!(
         "{GUIDES}in std.top {{\n  m := point hint((12, 22))\n  q := point hint((20, 28))\n  \
-         tl := line(m, q)\n  g tangent(at: m) tl\n  m coincident g\n  length(10mm) tl\n  \
+         tl := line(m, q)\n  g tangent(at: m) tl\n  m in g\n  length(10mm) tl\n  \
          k0 distance(22.5mm, along: v) m\n}}\n"
     );
     let mut e = read(&src);
@@ -193,7 +193,7 @@ fn a_tangent_at_a_point_no_contact_holds_is_refused() {
         "{GUIDES}in std.top {{\n  m := point hint((12, 22))\n  q := point\n  tl := line(m, q)\n  \
          g tangent(at: m) tl\n}}\n"
     );
-    refused(&src, "E040", "state `m coincident g`", "g tangent(at: m) tl");
+    refused(&src, "E040", "state `m in g`", "g tangent(at: m) tl");
 }
 
 /// **`length` measures any path** (#269): a word over `g: path` states `g`'s length whatever it

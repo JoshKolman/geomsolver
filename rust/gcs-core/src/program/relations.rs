@@ -401,27 +401,18 @@ pub(super) fn member_of(sk: &Sketch, res: &Resolver, w: &crate::syntax::Written)
         return Member::Other;
     };
     let word = w.word.text.as_str();
-    let line = |k: EntKind| matches!(k, EntKind::Line | EntKind::Axis);
-    if matches!(word, "inside" | "coincident")
-        && (x.kind == y.kind && x.kind == EntKind::Point || line(x.kind) && line(y.kind)) {
-        // the point a set is read at is no point of the source's
-        if a.root.text.contains('#') || b.root.text.contains('#') {
-            return Member::Other;
+    // (the point a set is read at is no point of the source's)
+    let own = |r: &Ref| !r.root.text.contains('#');
+    if matches!(word, "inside" | "coincident") && own(a) && own(b) {
+        if let Some(m) = w.like_things(x.kind, y.kind) {
+            return Member::Refused(m);
         }
-        let two = if x.kind == EntKind::Point { "two points are one point" }
-            else { "two lines are on one line" };
-        return Member::Refused(format!("{two} by `{0} coincident {1}`: `in` puts a point in a set, \
-            a line or a curve, and a line in a plane", crate::syntax::ref_text(a),
-            crate::syntax::ref_text(b)));
     }
-    if x.kind == EntKind::Frame && y.kind == EntKind::Point {
-        return Member::Refused(format!("a plane is in no point: say the point is in the plane, \
-            `{} in {}`", crate::syntax::ref_text(b), crate::syntax::ref_text(a)));
+    if x.kind.holds_points() && y.kind == EntKind::Point {
+        return Member::Refused(format!("{} is in no point: say the point is in it, `{} in {}`",
+            x.kind.a(), crate::syntax::ref_text(b), crate::syntax::ref_text(a)));
     }
-    let drawn = matches!(y.kind, EntKind::Line | EntKind::Axis | EntKind::Circle | EntKind::Arc
-        | EntKind::Spline | EntKind::Curve | EntKind::Envelope | EntKind::Meshing
-        | EntKind::Traced)
-        || y.kind == EntKind::Frame && sk.frames[y.i()].planar();
+    let drawn = y.kind != EntKind::Frame && y.kind.holds_points() || y.kind == EntKind::Frame && sk.frames[y.i()].planar();
     match word {
         "inside" if drawn => Member::Drawn,
         // as a set's body holds it (`Written::lower_side`)
@@ -520,6 +511,20 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
                 return None;
             }
             Member::Other => {}
+        }
+    }
+    // **and `p coincident l`, which that is written for** (#1922): told here of a name whose kind
+    // only its own declaration says
+    if let Some(w) = r.form.written().filter(|w| w.lowered == crate::syntax::Lowered::Like) {
+        let kind = |o: &crate::syntax::Ref| cx.res.entity(&cx.sk, o)
+            .filter(|e| e.kind != EntKind::Frame || cx.sk.frames[e.i()].planar()).map(|e| e.kind);
+        let kinds = match w.ops.as_slice() {
+            [a, b] => kind(a).zip(kind(b)),
+            _ => None,
+        };
+        if let Some(m) = kinds.and_then(|(a, b)| w.retired(a, b)) {
+            say_once(&mut cx.diags, w.word.span, st.id, m);
+            return None;
         }
     }
     if face_or_ends(cx, r, st, &shape) {

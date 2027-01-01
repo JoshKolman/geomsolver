@@ -20,7 +20,7 @@ fn slider(r: &str, l: &str, r0: f64, l0: f64, extra: &str) -> String {
         in std.front {{\n  a := point\n  e := point\n  b := point hint(({r0}, 0))\n  \
         s := point hint(({far}, 0))\n  fix((0, 0)) a\n  fix((60, 0)) e\n  rail := line(a, e)\n  \
         crank := line(a, b)\n  rod := line(b, s)\n  length(r) crank\n  length(l) rod\n  \
-        s coincident rail\n  rail angle(t) crank\n}}\n{extra}")
+        s in rail\n  rail angle(t) crank\n}}\n{extra}")
 }
 
 /// `slider` with both numbers free, hinted `r0` and `l0`.
@@ -344,7 +344,7 @@ fn a_limit_is_written_out_in_its_block() {
 fn a_number_the_drawing_works_out_runs_with_the_parameter() {
     let src = slider("param h: Length hint(10)\nparam r: Length hint(10)", "l := 30mm", 10.0, 30.0,
                      "over t { b distance(<= 8mm, along: std.z) a }\n")
-        .replace("  s coincident rail\n", "  s coincident rail\n  f := point hint((5, 5))\n  \
+        .replace("  s in rail\n", "  s in rail\n  f := point hint((5, 5))\n  \
                  f distance(5) a\n  f distance(h) e\n  side := line(a, f)\n  rail angle(t) side\n");
     let (e, _) = met(&src);
     close(number(&e, "r"), 8.0, 1e-6);
@@ -385,11 +385,11 @@ fn a_slack_band_leaves_its_numbers_free() {
 /// own way, and what comes out keeps both, each at its edge.
 #[test]
 fn a_limit_and_a_band_are_met_together() {
-    let extra = "in std.front {\n  m := point hint((8, 0))\n  m coincident rail\n  \
-                 n := point hint((30, 0))\n  n coincident rail\n  a distance(r) m\n  \
+    let extra = "in std.front {\n  m := point hint((8, 0))\n  m in rail\n  \
+                 n := point hint((30, 0))\n  n in rail\n  a distance(r) m\n  \
                  a distance(l) n\n  span := line(m, n)\n}\n\
                  over t { s distance(>= 25mm) a }\n\
-                 every q in span: q distance(>= 9mm) a\n";
+                 every q in std.sets.Segment(span.p1, span.p2): q distance(>= 9mm) a\n";
     let (e, _) = met(&free_slider(8.0, 30.0, extra));
     let (r, l) = (number(&e, "r"), number(&e, "l"));
     close(r, 9.0, 1e-5);

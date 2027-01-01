@@ -1117,13 +1117,13 @@ round := surface(ring, rim)
 f3 := envelope(side over t in (-30deg, 30deg), under: spin, seen_from: gear_turn)
 f4 := envelope(round over t in (-30deg, 30deg), under: spin, seen_from: gear_turn)
 p := point hint((9, 3, 1))
-p coincident flank
+p in flank
 r := point hint((26, 2, 1))
-r coincident f2
+r in f2
 s := point hint((7, 1, 4))
-s coincident f3
+s in f3
 w := point hint((19, 2, 5))
-w coincident f4
+w in f4
 in std.top {
   kc := point hint((5, 2))
   k := circle(center: kc) hint(r: 10)
@@ -1218,11 +1218,11 @@ formed := meshing(pinion_flank, boundary(cone) over t in (-20deg, 20deg), under:
 rounded := meshing(pinion_flank, round over t in (-20deg, 20deg), under: gear_turn, seen_from: spin)
 both := meshing(pinion_flank, gear_flank over t in (-20deg, 20deg), under: gear_turn, seen_from: spin)
 p := point hint((9, 3, 1))
-p coincident(t == 5deg) formed
+p in(t == 5deg) formed
 r := point hint((20, 3, 4))
-r coincident rounded
+r in rounded
 s := point hint((7, 1, 4))
-s coincident(lag == 0.5) both
+s in(lag == 0.5) both
 m := point hint((15, 5, 4))
 nl := line(p, m)
 t := axis hint(dir: (1, 2, 3))
@@ -1241,9 +1241,9 @@ eased := meshing(pinion_flank, boundary(cone) over t in (-20deg, 20deg), under: 
 standing := meshing(round, boundary(cone) over t in (-20deg, 20deg), under: gear_turn, seen_from: spin,
                     ease: e1, along: el, profile: 0.03 / 1mm, lengthwise: kp / 1mm)
 u := point hint((9, 3, 2))
-u coincident(t == 3deg) eased
+u in(t == 3deg) eased
 w := point hint((19, 3, 4))
-w coincident standing
+w in standing
 eased perpendicular(at: u) nl
 eased tangent(at: u) t
 standing perpendicular(at: w) t
@@ -1562,14 +1562,14 @@ gear_ax coincident gear_turn.axis
 fix(ratio == -0.5) gear_turn
 flank := envelope(boundary(cone) over t in (-30deg, 30deg), under: spin, seen_from: gear_turn)
 p := point hint((9, 3, 1))
-p coincident flank
+p in flank
 c1 := point hint((30, 0, -5))
 c2 := point hint((31, 1, 5))
 cax := line(c1, c2)
 mated := std.sets.Cone(cax, half: 15deg)
 both := meshing(flank, boundary(mated) over t in (-20deg, 20deg), under: gear_turn, seen_from: spin)
 q := point hint((20, 3, 4))
-q coincident both
+q in both
 x := point hint((3, -2, 5))
 X := point hint((1, 1, 1))
 X coincident(under: gear_turn, seen_from: spin, t == 15deg) x

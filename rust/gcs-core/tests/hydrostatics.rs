@@ -688,7 +688,7 @@ claim area(>= {lo} * 1mm^2) immersed.water
 /// panel's nodes over its rulings' triangles, and does not move a panel by its rails yet.
 #[test]
 fn a_panel_the_solve_moves_is_said() {
-    let lines = "pc2 coincident(t == 0.5) bottom_line
+    let lines = "pc2 in(t == 0.5) bottom_line
 volume(30000 * 1cm^3) hull
 ";
     let errs = errors(&punt(lines, true).replace("  port_chine := spline", "  bottom_line := \

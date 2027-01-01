@@ -101,6 +101,7 @@ fn solid_claim(
         }
         return;
     }
+    let told: Vec<u32> = diags.iter().filter(|d| d.code == Code::E101).map(|d| d.span.lo).collect();
     let mut say = |code: Code, span: Span, m: String| {
         diags.push(Diag::within(
             code,
@@ -142,6 +143,10 @@ fn solid_claim(
                 return;
             }
             None => {
+                // said where the walk read the name, it is not said again
+                if told.contains(&o.span.lo) {
+                    return;
+                }
                 say(
                     Code::E101,
                     o.span,

@@ -174,7 +174,7 @@ fn the_retired_spellings_are_refused_naming_their_replacements() {
     retired("ball := std.sets.Ball(c, r: 5mm)\nq := point\nq inside ball", "`p in S`");
     retired("ball := std.sets.Ball(c, r: 5mm)\nq := point\nq outside ball", "`p not in S`");
     retired("ball := std.sets.Ball(c, r: 5mm)\nq := point\nq coincident ball.surface", "`boundary(S)`");
-    retired("b := { p | p distance(<= 2mm) e }\nf := frame\ns := solid({ p | p coincident(over t) b })",
+    retired("b := { p | p distance(<= 2mm) e }\nf := frame\ns := solid({ p | p in(over t) b })",
             "`some s: p in F at s`");
     retired("f := frame\nq := c in f", "`n := x at f`");
     retired("s := { p | some t in [0deg, 90deg]: p in std.sets.Ball(c, r: 1mm) at t }", "`(a, b)`");
@@ -229,7 +229,7 @@ fn what_the_operand_is_decides_the_rest() {
             "E040", "`coincident` against a set is retired", "coincident");
     refused(&src("ball := std.sets.Ball(c, r: 10mm)\nk := point hint((15, 1, 0))\nk distance(3mm, side: outside) ball"),
             "E040", "`side: outside` is retired", "side");
-    refused(&src("k := point hint((5, 1, 0))\nk in std.top"), "E040", "`p coincident P`", "k in std.top");
+    refused(&src("k := point hint((5, 1, 0))\nk coincident std.top"), "E040", "`k in std.top`", "coincident");
 }
 
 #[test]

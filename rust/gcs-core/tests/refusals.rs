@@ -278,7 +278,7 @@ fix((10, 20)) b
 fix((30, 20)) c
 fix((40, 0)) d
 p := point hint((20, 14))
-p coincident s hint(t: {t})
+p in s hint(t: {t})
 p vertical b
 }}
 "
@@ -316,7 +316,7 @@ o := point
 f := trace(spiral(o, k: 10).p over u in (0, 720))
 in std.front {{
 t := point hint((12, 3))
-t coincident f hint(t: {u})
+t in f hint(t: {u})
 fix((0, 0)) o
 }}
 "
@@ -367,7 +367,7 @@ component quarter(c: circle, u: Angle) {
          fix((0, 0)) o
          fix(r == 20) c
          p := point hint((0, -20))
-         p coincident f
+         p in f
          p distance(20, along: v) o
          }
 ",
@@ -802,22 +802,22 @@ fn a_fraction_past_an_end_runs_on_a_line_and_is_refused_on_an_arc() {
     let arc = "use std\nin std.front {\n  c := point\n  fix((0, 0)) c\n  e := point\n  fix((10, 0)) e\n  \
                q := point\n  fix((0, 10)) q\n  k := arc(center: c, start: e, end: q)\n";
     let (e, d) = read(&format!("{arc}  a := point\n  fix((20, 0)) a\n  g := line(c, a)\n  \
-                                x := point\n  x coincident(t == 1.5) g\n  \
-                                y := point\n  y coincident(t == -0.25) g\n}}\n"));
+                                x := point\n  x in(t == 1.5) g\n  \
+                                y := point\n  y in(t == -0.25) g\n}}\n"));
     assert!(d.is_empty(), "{d:?}");
     let mut sk = e.sketch;
     assert!(solve(&mut sk, SolveOpts::default()).success);
     let at = |n: &str| sk.point_xy(e.map.ent_named(n).unwrap().i());
     assert!((at("x").0 - 30.0).abs() < 1e-9 && (at("y").0 + 5.0).abs() < 1e-9);
-    refused(&format!("{arc}  n := point\n  n coincident(t == 1.5) k\n}}\n"),
-            "E040", "`t == 1.5` is off k: a fraction of an arc's turn runs from 0", "n coincident(t == 1.5) k");
-    refused(&format!("{arc}  n := point\n  n coincident(t == -0.5) k\n}}\n"),
-            "E040", "`t == -0.5` is off k", "n coincident(t == -0.5) k");
+    refused(&format!("{arc}  n := point\n  n in(t == 1.5) k\n}}\n"),
+            "E040", "`t == 1.5` is off k: a fraction of an arc's turn runs from 0", "n in(t == 1.5) k");
+    refused(&format!("{arc}  n := point\n  n in(t == -0.5) k\n}}\n"),
+            "E040", "`t == -0.5` is off k", "n in(t == -0.5) k");
     refused("use std\nin std.front {\n  c := point\n  r := circle(center: c) hint(r: 5)\n  \
-             w := point\n  w coincident(t == 0.5) r\n}\n",
+             w := point\n  w in(t == 0.5) r\n}\n",
             "E040", "a circle has no start or end, so no fraction of its turn", "t");
     refused("use std\nin std.front {\n  c := point\n  r := circle(center: c) hint(r: 5)\n  \
-             w := point\n  r coincident(t == 0.5) w\n}\n",
+             w := point\n  r in(t == 0.5) w\n}\n",
             "E040", "a circle has no start or end, so no fraction of its turn", "t");
 }
 

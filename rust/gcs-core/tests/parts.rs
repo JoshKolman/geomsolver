@@ -31,8 +31,8 @@ component CommonTangent(a: circle, b: circle) {
     s := point hint(at: a.center, toward: b.center, by: 0.1, turn: 90deg)
     e := point hint(at: b.center, toward: a.center, by: 0.1, turn: -90deg)
     run := line(s, e)
-    s coincident a
-    e coincident b
+    s in a
+    e in b
     run tangent(at: p1) a
     run tangent(at: p2) b
     ccw(a.center, b.center, s)
@@ -234,7 +234,7 @@ fn a_circle_closed_out_of_arcs_is_drawn_inside_a_component() {
     let quarter = "    b2 := point hint((0mm, -10mm))\n    o level(u) b2
     k1 := arc(o, b1, b2)\n    k2 := arc(o, b2, b0)\n";
     // corners held on a circle too, the arcs then saying what the circle does
-    let held = format!("    c := circle(center: o)\n    b0 coincident c\n    b1 coincident c\n{last}");
+    let held = format!("    c := circle(center: o)\n    b0 in c\n    b1 in c\n{last}");
     let equal = format!("{last}    k0 equal k1\n");
     // about a centre made one with the first's
     let beside = "    c := point hint((1mm, 1mm))\n    c coincident o\n    k1 := arc(c, b1, b0)\n";
@@ -490,18 +490,18 @@ component Unsensed(a: point, b: point) {
   l := line(a, b)
   t := axis hint(dir: (0.3, 0.9, 0.3))
   t parallel l
-  a coincident t
+  a in t
   m := point hint((3, 3, 3))
-  m coincident t
+  m in t
   a distance(5mm, along: t) m
 }
 component Sensed(a: point, b: point) {
   l := line(a, b)
   t := axis hint(dir: (0.3, 0.9, 0.3))
   t parallel(sense: same) l
-  a coincident t
+  a in t
   m := point hint((3, 3, 3))
-  m coincident t
+  m in t
   a distance(5mm, along: t) m
 }
 x := Apex(o, q)

@@ -114,7 +114,7 @@ in std.top {
   fix((40mm, 30mm)) k3
   g := spline(k0, k1, k2, k3)
   m := point
-  m coincident(t == 0.5) g
+  m in(t == 0.5) g
   q := point hint((20, 30))
   tl := line(m, q)
   length(10mm) tl
@@ -184,12 +184,12 @@ fn a_rate_of_a_contact_is_refused_where_its_slot_is_not_one() {
     refused(&with("g perpendicular(at: m) tl"), "`perpendicular` does not relate a spline to a line");
     refused(&with("rate(m over t) angle(30deg) tl"), "not `angle`");
     // two splines through one point
-    let two = SPLINE.replace("  m coincident(t == 0.5) g\n", "  m coincident(t == 0.5) g\n  \
-        h := spline(k3, k2, k1, k0)\n  m coincident h\n");
+    let two = SPLINE.replace("  m in(t == 0.5) g\n", "  m in(t == 0.5) g\n  \
+        h := spline(k3, k2, k1, k0)\n  m in h\n");
     refused(&two.replace("  length(10mm) tl\n", "  length(10mm) tl\n  rate(m over t) parallel tl\n"),
             "held by 2 contacts");
     // a declared unknown is no slot
-    let shared = SPLINE.replace("  m coincident(t == 0.5) g\n", "  m coincident(t == s) g\n")
+    let shared = SPLINE.replace("  m in(t == 0.5) g\n", "  m in(t == s) g\n")
         .replace("in std.top {\n", "param s: Scalar hint(0.5)\nin std.top {\n");
     refused(&shared.replace("  length(10mm) tl\n", "  length(10mm) tl\n  rate(m over s) parallel tl\n"),
             "`s` is an unknown of the drawing");

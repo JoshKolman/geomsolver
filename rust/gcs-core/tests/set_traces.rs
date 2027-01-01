@@ -43,8 +43,8 @@ const FRONT: &str = "use std\na := point in std.front\nb := point in std.front\n
 /// apart halved, `s` its long axis.
 fn ellipse(h: f64, s: f64, seed: &str) -> String {
     format!("{FRONT}fix((-{h}, 0)) a\nfix(({h}, 0)) b\nS := {{ p |\n  m := point\n  \
-             c := circle(center: a)\n  radius({s}mm) c\n  m coincident c\n  i := line(a, m)\n  \
-             p coincident i\n  j := line(p, m)\n  k := line(p, b)\n  j equal k\n}}\n\
+             c := circle(center: a)\n  radius({s}mm) c\n  m in c\n  i := line(a, m)\n  \
+             p in i\n  j := line(p, m)\n  k := line(p, b)\n  j equal k\n}}\n\
              q := point in std.front hint({seed})\nq in S\n")
 }
 
@@ -193,7 +193,7 @@ fn another_piece_is_said_and_not_drawn() {
 fn a_crossing_is_refused_with_its_place() {
     let src = format!("{FRONT}d := point in std.front\nfix((0, 0)) a\nfix((40, 0)) b\nfix((0, 40)) d\n\
         S := {{ p |\n  f := point\n  g := point\n  l := line(a, b)\n  m := line(a, d)\n  \
-        f coincident l\n  g coincident m\n  i := line(p, f)\n  j := line(p, g)\n  \
+        f in l\n  g in m\n  i := line(p, f)\n  j := line(p, g)\n  \
         i perpendicular l\n  j perpendicular m\n  i equal j\n}}\n\
         q := point in std.front hint((10, 12))\nq in S\n");
     let (e, sk, p) = only(&src);
@@ -210,7 +210,7 @@ fn a_surface_and_a_lone_place_are_no_curves() {
     assert_eq!(said(&e, &sk), ["set S: a closed surface, drawn from `q`"]);
     // and one whose body makes a point of its own: a cylinder by its foot on the axis
     let (_, _, p) = only("a := point\nb := point\nfix((0, 0, 0)) a\nfix((10, 0, 30)) b\n\
-                          ax := line(a, b)\nS := { p |\n  f := point\n  f coincident ax\n  \
+                          ax := line(a, b)\nS := { p |\n  f := point\n  f in ax\n  \
                           g := line(p, f)\n  g perpendicular ax\n  p distance(12mm) f\n}\n\
                           q := point hint((14, 3, 9))\nq in S\n");
     assert_eq!(p, Err(Why::Surface));
@@ -232,7 +232,7 @@ fn a_surface_and_a_lone_place_are_no_curves() {
 #[test]
 fn a_line_that_turns_with_the_point_holds_it_all_the_way_round() {
     let n = [3.0, 5.0, 30.0];
-    for says in ["p coincident l", "k := line(c, p)\n  k parallel l"] {
+    for says in ["p in l", "k := line(c, p)\n  k parallel l"] {
         let (_, sk, p) = curve(&format!("c := point\nd := point\nfix((0, 0, 0)) c\nfix((3, 5, 30)) d\n\
             ax := line(c, d)\nS := {{ p |\n  m := point hint((10, 1, 0))\n  l := line(c, m)\n  \
             c distance(10mm) m\n  l perpendicular ax\n  {says}\n  p distance(20mm) c\n}}\n\
@@ -258,7 +258,7 @@ fn an_arc_the_body_draws_goes_with_the_point() {
 
     let (_, sk, p) = curve(&format!("{FRONT}f := point in std.front\nfix((-50, 0)) a\n\
         fix((50, 0)) b\nfix((0, 20)) f\nl := line(a, b)\nS := {{ p |\n  \
-        t := point in std.front hint((5, 0))\n  k := arc(p, t, f)\n  t coincident l\n  \
+        t := point in std.front hint((5, 0))\n  k := arc(p, t, f)\n  t in l\n  \
         l tangent(at: t) k\n}}\nq := point in std.front hint((3, 10))\nq in S\n"));
     assert_eq!(p.ends, Ends::Open { back: Stop::Past, on: Stop::Past });
     // the front stands on x and z
@@ -273,7 +273,7 @@ fn an_axis_the_body_makes_turns_with_the_point() {
     let n = scale([3.0, 5.0, 30.0], 1.0 / norm([3.0, 5.0, 30.0]));
     for dir in ["(1, 0.1, 0)", "(-1, -0.1, 0)"] {
         let (_, sk, p) = curve(&format!("{from}S := {{ p |\n  n := axis hint(dir: {dir})\n  \
-            n perpendicular l\n  c coincident n\n  p coincident n\n  p distance(20mm) c\n}}\n\
+            n perpendicular l\n  c in n\n  p in n\n  p distance(20mm) c\n}}\n\
             q := point hint((19, 3, 0))\nq in S\n"));
         assert_eq!(p.ends, Ends::Closed);
         held(&sk, &p, |w| norm(w) - 20.0);
@@ -281,8 +281,8 @@ fn an_axis_the_body_makes_turns_with_the_point() {
         close_to(p.length(), std::f64::consts::TAU * 20.0, 1e-2);
     }
     // a cylinder by an axis along it, met by a level plane, and as a surface
-    let round = "S := { p |\n  n := axis hint(dir: (0, 0.1, 1))\n  n parallel l\n  p coincident n\n  \
-                 h := point hint((11, 0, 0))\n  h coincident n\n  g := line(c, h)\n  \
+    let round = "S := { p |\n  n := axis hint(dir: (0, 0.1, 1))\n  n parallel l\n  p in n\n  \
+                 h := point hint((11, 0, 0))\n  h in n\n  g := line(c, h)\n  \
                  g perpendicular n\n  c distance(12mm) h\n}\n";
     let off = |w: [f64; 3]| norm(sub(w, scale(n, dot(w, n)))) - 12.0;
     let (_, sk, p) = curve(&format!("{from}{round}P := plane(u: std.x, v: std.y)\n\
@@ -369,9 +369,9 @@ fn a_place_on_a_curve_runs_to_the_curves_ends() {
                   e := point\n  f := point\n  g := point\n}\nfix((0, 0)) a\nfix((20, 30)) b\n\
                   fix((40, -30)) c\nfix((60, 30)) d\nfix((80, -20)) e\nfix((100, 40)) f\n\
                   fix((120, 0)) g\ns := spline(a, b, c, d, e, f, g)\n";
-    let up = "S := { p |\n  h := point in std.front hint((40, 0))\n  h coincident s\n  k := line(h, p)\n  \
+    let up = "S := { p |\n  h := point in std.front hint((40, 0))\n  h in s\n  k := line(h, p)\n  \
               vertical k\n  p distance(5mm) h\n}\nq := point in std.front hint((60, 5))\nq in S\n";
-    let on = "S := { p | p coincident s }\nq := point in std.front hint((40, 0))\nq in S\n";
+    let on = "S := { p | p in s }\nq := point in std.front hint((40, 0))\nq in S\n";
     let mut lengths = Vec::new();
     for (body, rise) in [(on, 0.0), (up, 5.0)] {
         let (_, _, p) = curve(&format!("{spline}{body}"));
@@ -390,7 +390,7 @@ fn a_place_on_a_curve_runs_to_the_curves_ends() {
                 p := point(x: o.x + (a + b*cos(3*u))*cos(u), y: o.y + (a + b*cos(3*u))*sin(u))\n}\n\
                 o := point in std.front\nfix((0, 0)) o\n\
                 lobe := trace(Lobe(o, a: 30mm, b: 5mm).p over u in (0, 360))\n\
-                S := { p | p coincident lobe }\nq := point in std.front hint((-25, -3))\nq in S\n";
+                S := { p | p in lobe }\nq := point in std.front hint((-25, -3))\nq in S\n";
     let (_, _, p) = curve(lobe);
     assert_eq!(p.ends, Ends::Closed);
     close_to(p.length(), 199.84482, 1e-2);
@@ -401,7 +401,7 @@ fn a_place_on_a_curve_runs_to_the_curves_ends() {
 fn two_places_on_one_curve_draw_it_once() {
     let (_, sk) = read_solved(&format!("{FRONT}c := point in std.front\nd := point in std.front\n\
         fix((0, 0)) a\nfix((30, 40)) b\nfix((60, -40)) c\nfix((90, 0)) d\ns := spline(a, b, c, d)\n\
-        S := {{ p | p coincident s }}\nq := point in std.front hint((10, 9))\nq in S\n\
+        S := {{ p | p in s }}\nq := point in std.front hint((10, 9))\nq in S\n\
         r := point in std.front hint((80, -9))\nr in S\n"));
     assert_eq!((sk.set_uses.len(), pieces(&sk).len()), (2, 1));
 }
@@ -540,7 +540,7 @@ fn a_bound_ends_a_surface_where_it_says() {
 #[test]
 fn a_surface_whose_body_makes_points_is_meshed() {
     let (e, sk, s) = surface(&format!(
-        "{AXIS}S := {{ p |\n  f := point\n  f coincident ax\n  g := line(p, f)\n  \
+        "{AXIS}S := {{ p |\n  f := point\n  f in ax\n  g := line(p, f)\n  \
          g perpendicular ax\n  p distance(12mm) f\n}}\nq := point hint((14, 3, -9))\nq in S\n"));
     let (_, open) = covered(&sk, &s, |w| w[0].hypot(w[1]) - 12.0);
     assert!(s.past && !s.bound && s.lost.is_empty() && open > 0);
@@ -698,7 +698,7 @@ flank := envelope(boundary(rack) over t in (-30deg, 30deg), under: slide, seen_f
 /// interval of the contact's own roll ends it.
 #[test]
 fn an_envelopes_section_runs_past_its_roll_until_an_interval_ends_it() {
-    let sec = |how: &str| curve(&format!("{CARRIED}S := {{ q | q coincident{how} flank }}\nq := \
+    let sec = |how: &str| curve(&format!("{CARRIED}S := {{ q | q in{how} flank }}\nq := \
         point in std.top hint((34, 9))\nfix(y == 10) q\nq in S\n"));
     let on = |w: [f64; 3]| w[0].hypot(w[1]) - 35.0;
     let (_, sk, p) = sec("");
@@ -718,7 +718,7 @@ fn an_envelopes_section_runs_past_its_roll_until_an_interval_ends_it() {
 /// In space the same set is the sheet itself, over the interval.
 #[test]
 fn an_envelopes_sheet_is_drawn_over_an_interval_of_its_roll() {
-    let (_, sk, s) = surface(&format!("{CARRIED}S := {{ q | q coincident(t in (-30deg, 30deg)) \
+    let (_, sk, s) = surface(&format!("{CARRIED}S := {{ q | q in(t in (-30deg, 30deg)) \
         flank }}\nq := point hint((34, 9, 2))\nfix(y == 10, z == 2) q\nq in S\n"));
     assert!(s.bound && s.pts.len() > 50);
     for &w in &s.pts {
@@ -732,7 +732,7 @@ fn an_envelopes_sheet_is_drawn_over_an_interval_of_its_roll() {
 #[test]
 fn an_envelopes_section_is_the_involute_and_stops_at_its_cusp() {
     let sec = |how: &str| only(&format!("{INVOLUTE}q := point in std.top hint((0.5, 21))\no \
-        distance(21mm) q\nS := {{ q | q coincident{how} flank }}\nq in S\n"));
+        distance(21mm) q\nS := {{ q | q in{how} flank }}\nq in S\n"));
     let base = 20.0 * (TAU / 18.0).cos();
     let (_, sk, p) = sec("(t in (0deg, 30deg))");
     let p = p.expect("a curve");
@@ -757,7 +757,7 @@ fn an_envelopes_section_is_the_involute_and_stops_at_its_cusp() {
 /// as the meshing says it is.
 #[test]
 fn a_meshings_points_are_its_path_of_contact() {
-    let (_, _, p) = only_of(&crate::bounded_places::meshed("Path := { q | q coincident(t in \
+    let (_, _, p) = only_of(&crate::bounded_places::meshed("Path := { q | q in(t in \
         (-20deg, 20deg)) contact }\nQ in Path\nfix(x == 0) Q\n"), "Path");
     assert_eq!(p.ends, Ends::Open { back: Stop::Bound, on: Stop::Bound });
     close_to(p.length(), 16.7772, 1e-3);

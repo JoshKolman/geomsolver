@@ -104,7 +104,7 @@ fn a_face_path_naming_no_face_holds_nowhere() {
 }
 
 /// The edge where the near face meets the south face, and the faces' surfaces' meeting.
-const EDGE: &str = "crease := { q | q coincident block.near; q coincident block.south }\n\
+const EDGE: &str = "crease := { q | q in block.near; q in block.south }\n\
                     meeting := { q | q in boundary(block.near.side); q in boundary(block.south.side) }\n";
 
 /// **The distance from a set** (#183 F2): a weld's reach, the points within 1 of the block's edge

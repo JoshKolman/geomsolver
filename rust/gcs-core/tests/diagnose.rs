@@ -569,7 +569,7 @@ fn a_rod_too_long_is_named_where_the_solve_closes_slowly() {
     assert_eq!(status, State::Conflict);
     let has = |s: &str| said.iter().any(|t| t.contains(s));
     for needed in ["leg.pin distance(92.85) leg.knee", "pivot distance(39.3) leg.knee", "radius(15) leg.orbit",
-                   "leg.datum angle(", "leg.pin coincident leg.orbit", "axle offset("] {
+                   "leg.datum angle(", "leg.pin in leg.orbit", "axle offset("] {
         assert!(has(needed), "{needed}: {said:?}");
     }
     assert_eq!(said.len(), 6, "{said:?}");
@@ -609,7 +609,7 @@ fn a_rope_that_hangs_nowhere_is_named() {
     said.sort();
     assert_eq!(status, State::Conflict);
     assert_eq!(said, ["a distance(-30mm, along: v) low", "a distance(50mm, along: u) b",
-                      "a distance(50mm, along: u) low", "a horizontal b", "low coincident rope"]);
+                      "a distance(50mm, along: u) low", "a horizontal b", "low in rope"]);
 }
 
 /// **An energy with no least is what conflicts, and is said to have none** (#1763): one that only rises
@@ -1099,7 +1099,7 @@ fix((0, 10)) e
     assert!(solve(&mut sk, SolveOpts::default()).success);
     let r = sk.params[sk.arcs[0].radius as usize].value;
     assert!((r - 10.0).abs() < 1e-9, "r := {r}");
-    let mut sk = read("use std\nin std.front {\no := point\nc := circle(center: o)\np := point\np coincident c\nfix((0, 0)) o\nfix((10, 0)) p\n}\n").sketch;
+    let mut sk = read("use std\nin std.front {\no := point\nc := circle(center: o)\np := point\np in c\nfix((0, 0)) o\nfix((10, 0)) p\n}\n").sketch;
     assert!(solve(&mut sk, SolveOpts::default()).success);
     let r = sk.params[sk.circles[0].radius as usize].value;
     assert!((r - 10.0).abs() < 1e-9, "r := {r}");
@@ -1107,7 +1107,7 @@ fix((0, 10)) e
     let e = read("use std\nin std.front {\nc := point hint((0, 0))\nk := arc(center: c) hint(r: 0)\n}\n");
     assert_eq!(e.sketch.params[e.sketch.arcs[0].radius as usize].value, 0.0);
     // the conflict: a point on the arc at the wrong distance from its centre
-    let e = read(&format!("{arc}p := point hint((7, 7))\np coincident k\np distance(5) c\n"));
+    let e = read(&format!("{arc}p := point hint((7, 7))\np in k\np distance(5) c\n"));
     let mut sk = e.sketch;
     assert!(!solve(&mut sk, SolveOpts::default()).success);
     let d = diagnose(&mut sk, DiagnoseOptions::default());

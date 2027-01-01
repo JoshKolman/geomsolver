@@ -150,7 +150,7 @@ fn strip(angle: f64, r: f64, down: i32) -> Elaborated {
     solved(&format!("unit mm\nuse std\nuse std.solids\nuse std.place (vertical)\nuse std.shapes\nuse std.sheet\n\
         steel := {{t: 2mm, k: 0.44}}\nin std.top {{\n  m := point\n  fix((40, 10)) m\n  \
         plan := std.shapes.CenteredRectangle(m, w: 80mm, h: 20mm)\n  a := point hint((40, 0))\n  \
-        b := point hint((40, 20))\n  a coincident plan.ab\n  b coincident plan.cd\n  \
+        b := point hint((40, 20))\n  a in plan.ab\n  b in plan.cd\n  \
         m distance(0mm, along: u) a\n  fold := vertical line(a, b)\n}}\n\
         blank := solid(std.solids.Prism(face(plan.loop), from: -2mm, to: 0mm))\n\
         bend := std.sheet.Bend(blank, fold, plan.ab, plan.cd, angle: {angle}deg, r: {r}mm, of: steel, down: {down})\n"))
@@ -194,8 +194,8 @@ fn the_outside_corner_is_the_finished_parts() {
 #[test]
 fn a_hole_through_a_bend_is_refuted() {
     let src = BRACKET.replace("circle(center: std.top.origin)", "circle(center: a_)")
-        .replace("    a coincident front\n", "    a_ := point hint((28, 0))\n    a_ coincident right_fold\n    \
-                  std.top.origin distance(0mm, along: v) a_\n    a coincident front\n");
+        .replace("    a in front\n", "    a_ := point hint((28, 0))\n    a_ in right_fold\n    \
+                  std.top.origin distance(0mm, along: v) a_\n    a in front\n");
     assert_ne!(src, BRACKET);
     assert_eq!(refuted(&solved(&src), " gone"), 2, "one in each instance");
 }
@@ -213,7 +213,7 @@ fn a_bend_that_is_none_is_refuted_in_its_own_words() {
         outline := horizontal (front := line(p1, p2)) -> vertical (tip := line(p2, p3)) -> \
         horizontal (back := line(p3, p4)) -> vertical (root := line(p4, p1)) -> close\n  \
         length(60mm) front\n  length(20mm) root\n  a := point hint((30, 0))\n  b := point hint((30, 20))\n  \
-        a coincident front\n  b coincident back\n  p1 distance(30mm, along: u) a\n  fold := vertical line(a, b)\n}}\n\
+        a in front\n  b in back\n  p1 distance(30mm, along: u) a\n  fold := vertical line(a, b)\n}}\n\
         blank := solid(std.solids.Prism(face(outline), from: -steel.t, to: 0mm))\n\
         one := std.sheet.Bend(blank, fold, front, back, angle: {angle}, r: {r}, of: steel, down: {down}, bent: {bent})\n");
     for bent in [0, 1] {
@@ -253,8 +253,8 @@ fn a_missing_relief_is_refuted() {
 fn curl(long: f64, bends: &[(f64, f64, i32)]) -> Elaborated {
     let (mut lines, mut made) = (String::new(), String::new());
     for (i, (x, deg, down)) in bends.iter().enumerate() {
-        lines += &format!("  a{i} := point hint(({x}, 0))\n  b{i} := point hint(({x}, 20))\n  a{i} coincident front\n  \
-            b{i} coincident back\n  p1 distance({x}mm, along: u) a{i}\n  fold{i} := vertical line(a{i}, b{i})\n");
+        lines += &format!("  a{i} := point hint(({x}, 0))\n  b{i} := point hint(({x}, 20))\n  a{i} in front\n  \
+            b{i} in back\n  p1 distance({x}mm, along: u) a{i}\n  fold{i} := vertical line(a{i}, b{i})\n");
         let mut fold = format!("fold{i}");
         for k in 0..i {
             made += &format!("on{i}_{k} := std.sheet.Carried({fold}, n{k})\n");
@@ -339,7 +339,7 @@ fn a_flange_wider_than_its_bend_goes_whole() {
         p5 := point\n  p6 := point\n  fix((0, 0)) p1\n  fix((30, 0)) p2\n  fix((60, -10)) p3\n  fix((60, 20)) p4\n  \
         fix((0, 20)) p5\n  fix((26, 0)) p6\n  root := line(p5, p1)\n  front := line(p1, p2)\n  lean := line(p2, p3)\n  \
         tip := line(p3, p4)\n  back := line(p4, p5)\n  a := point hint((26, 0))\n  b := point hint((26, 20))\n  \
-        a coincident p6\n  b coincident back\n  fold := vertical line(a, b)\n}\n\
+        a coincident p6\n  b in back\n  fold := vertical line(a, b)\n}\n\
         blank := solid(std.solids.Prism(face(front, lean, tip, back, root), from: -2mm, to: 0mm))\n\
         bend := std.sheet.Bend(blank, fold, front, back, angle: 90deg, r: 3mm, of: steel)\n");
     sound(&e);

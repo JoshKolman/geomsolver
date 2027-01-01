@@ -217,7 +217,7 @@ fn spins(square: &str) -> String {
 unit mm
 use std
 f spins(ratio) o := {{
-  o coincident f.axis
+  o in f.axis
   {square}
   fix(ratio == ratio, advance == 0mm) f
 }}

@@ -110,7 +110,7 @@ fn a_built_in_word_is_read_off_the_tables_that_settle_it() {
     // `in` where the right one is a set of the left's points, `coincident` between two like things
     // (#1922): neither takes the other's pairs
     let (co, within) = (entry("coincident"), entry("in"));
-    assert_eq!((co.form, within.form), (Form::Infix, Form::Infix));
+    assert!(co.form == Form::Infix && within.form == Form::Infix);
     for (a, b) in [("point", "point"), ("line", "line"), ("line", "axis"), ("axis", "axis")] {
         assert!(pair(&co, a, b) && !pair(&within, a, b), "coincident takes {a} and {b}");
     }

@@ -93,7 +93,7 @@ param h: Length hint(13.2mm)
         s += &format!("  drawn := Bar(o, q, u: t, {})\n}}\npath := trace(drawn.p over t)\n\
                        in std.front {{\n", seat(0.0));
         for (i, &t) in at.iter().enumerate() {
-            s += &format!("  p{i} coincident path hint(t: {:.3}deg)\n", t + 4.0);
+            s += &format!("  p{i} in path hint(t: {:.3}deg)\n", t + 4.0);
         }
     }
     s + "}\n"
@@ -112,7 +112,7 @@ pub fn ridden(traced: bool, stated: bool) -> String {
     }
     s + &match traced {
         true => format!("  drawn := Bar(o, q, u: t, {})\n}}\npath := trace(drawn.p over t)\n\
-                         in std.front {{\n  p0 coincident path hint(t: 0deg)\n}}\n", seat(0.0)),
+                         in std.front {{\n  p0 in path hint(t: 0deg)\n}}\n", seat(0.0)),
         false => format!("  b0 := Bar(o, q, u: hint(0deg), {})\n  p0 coincident b0.p\n}}\n",
                          seat(0.0)),
     }
@@ -158,7 +158,7 @@ param t: Angle over (0deg, 360deg)
   rocker := line(q, c)
   length(k) rocker
   m := point hint(((bx + cx) / 2, (by + cy) / 2))
-  m coincident coupler
+  m in coupler
   b distance(a) m
   p := point hint(((bx + cx) / 2 - (cy - by) / 3, (by + cy) / 2 + (cx - bx) / 3))
   arm := line(m, p)

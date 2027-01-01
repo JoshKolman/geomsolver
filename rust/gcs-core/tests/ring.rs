@@ -120,13 +120,13 @@ in std.front {
 fn what_a_turn_would_move_is_refused_inside_a_ring() {
     let head = "unit mm\nuse std\nin std.front {\n  hub := point\n  o := point\n  l := line(hub, o)\n";
     let ring = |body: &str| format!("{head}  ring 3 about hub {{\n    tip := point\n    {body}\n  }}\n}}\n");
-    refused(&ring("tip coincident l"), "E021", "does not turn with it", "l");
+    refused(&ring("tip in l"), "E021", "does not turn with it", "l");
     refused(&ring("tip distance(3) o"), "E021", "does not turn with it", "o");
     refused(&ring("tip distance(3, along: u) std.front"), "E021", "does not turn with it", "std.front");
     refused(&ring("tip distance(3) tip[2]"), "E021", "reach a neighbour", "tip[2]");
     // the centre, a circle about it, a neighbour by `next`: all read alike from every copy
     read(&format!("{head}  k := circle(center: hub) hint(r: 4)\n  ring 3 about hub {{\n    tip := \
-        point\n    tip coincident k\n    tip distance(3) next.tip\n    hub distance(4) tip\n  }}\n}}\n"));
+        point\n    tip in k\n    tip distance(3) next.tip\n    hub distance(4) tip\n  }}\n}}\n"));
 }
 
 #[test]
@@ -257,9 +257,9 @@ ring 3 about hub {
     // the gear's first flank of the second tooth, read from outside the ring
     let src = gcs_core::examples::GEAR.replace(
         "    gap := line(t.left.lo, next.t.right.lo)\n  }\n",
-        "    gap := line(t.left.lo, next.t.right.lo)\n  }\n  probe := point\n  probe coincident t[1].r.e\n",
+        "    gap := line(t.left.lo, next.t.right.lo)\n  }\n  probe := point\n  probe in t[1].r.e\n",
     );
-    refused(&src, "E023", "turned copy of a curve", "probe coincident t[1].r.e");
+    refused(&src, "E023", "turned copy of a curve", "probe in t[1].r.e");
 }
 
 const SUN: &str = "

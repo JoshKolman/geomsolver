@@ -1,5 +1,5 @@
 //! **Cauchy data on a drawn curve** (#376): a marched body's `initially` holds its moved point on
-//! a curve the drawing has at the sampled formal, `p coincident(t == u) k` — a spline, a curve
+//! a curve the drawing has at the sampled formal, `p in(t == u) k` — a spline, a curve
 //! drawn in a held plane (a formula, a trace, an envelope) or a curve traced in space — and the
 //! march's sensitivities to the body's columns run through the curve's.
 //!
@@ -182,7 +182,7 @@ component Front(c: point, z1: point, k: curve, d: Length, u: Angle) {{
   rate(p over d) parallel nl
   rate(p over d) distance({speed}, along: nl)
   initially {{
-    p coincident(t == u) k
+    p in(t == u) k
   }}
 }}
 c := point hint((0, 0, 0))
@@ -288,7 +288,7 @@ fn the_march_reads_the_curves_columns() {
     let src = format!("{PITCH}
 h := point hint(({}, {}, {}))
 fix(({}, {}, {})) h
-h coincident pitch
+h in pitch
 ", w[0] + 0.2, w[1], w[2] - 0.1, w[0], w[1], w[2]);
     let e = build(&src);
     let mut sk = solved(&e);
@@ -344,11 +344,11 @@ fn errors(src: &str) -> Vec<String> {
 /// to a body over one formal (a curve of a plane, written over no curve).
 #[test]
 fn what_is_refused() {
-    let initially = "  initially {\n    p coincident(t == 3 * u) k               // the Cauchy \
+    let initially = "  initially {\n    p in(t == 3 * u) k                       // the Cauchy \
                      data: the apex's path\n  }\n";
     assert!(BORE.contains(initially));
     let cases = [
-        (initially, "  p coincident(t == 3 * u) k\n",
+        (initially, "  p in(t == 3 * u) k\n",
          "a point on `k` is Cauchy data: it is said in `initially { … }` of a body marched"),
         ("  nl perpendicular rate(p over u)", "  nl perpendicular rate(p over u)\n  nl tangent k",
          "a marched body reads `k` as its Cauchy data alone"),

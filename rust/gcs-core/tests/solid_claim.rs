@@ -475,7 +475,7 @@ in std.front {
   rod := line(b, s)
   length(r) crank
   length(l) rod
-  s coincident rail
+  s in rail
   rail angle(t) crank
   w := point
   fix((48, 0)) w

@@ -155,17 +155,17 @@ fn a_point_seeded_on_the_one_it_is_set_off_solves() {
     let from_a = |(x, y): (f64, f64)| x.hypot(y);
     for (stated, p, q) in [
         ("a distance(2) p\n  q coincident p", 2.0, 2.0),
-        ("p coincident ab\n  a distance(2) p\n  q coincident ab\n  a distance(0) q", 2.0, 0.0),
+        ("p in ab\n  a distance(2) p\n  q in ab\n  a distance(0) q", 2.0, 0.0),
         ("p level(v) a\n  a distance(2) p\n  q level(u) p\n  p distance(3) q",
          2.0, 13f64.sqrt()),
         ("a distance(3) p\n  p level(u) a\n  b distance(10) q\n  a distance(4) q", 3.0, 4.0),
-        ("k := circle(center: a) hint(r: 3)\n  radius(3) k\n  p coincident k\n  \
+        ("k := circle(center: a) hint(r: 3)\n  radius(3) k\n  p in k\n  \
           p level(v) a\n  q coincident a", 3.0, 0.0),
         ("s := point\n  fix((0, 5)) s\n  t := point\n  fix((5, 0)) t\n  \
-          k := arc(center: a, start: t, end: s)\n  p coincident k\n  p level(v) a\n  \
+          k := arc(center: a, start: t, end: s)\n  p in k\n  p level(v) a\n  \
           q coincident a", 5.0, 0.0),
         // judged by what is stated, not by how far out the drawing reaches
-        ("f := point\n  fix((10000, 0)) f\n  p coincident ab\n  a distance(2) p\n  \
+        ("f := point\n  fix((10000, 0)) f\n  p in ab\n  a distance(2) p\n  \
           q coincident a", 2.0, 0.0),
     ] {
         let at = drawn(stated);
@@ -183,10 +183,10 @@ fn points_in_space_seeded_on_the_one_they_are_set_off_solve() {
         k := circle(center: a) hint(r: 3)\n  radius(3) k\n}\n";
     for (stated, far) in [
         ("p := point hint(at: a)\na distance(2) p", vec![("p", 2.0)]),
-        ("p := point hint(at: a)\np coincident ab\na distance(0) p\nq := point hint(at: a)\n\
-          q coincident ab\na distance(2) q\nr := point hint(at: a)\nr coincident ab\n\
+        ("p := point hint(at: a)\np in ab\na distance(0) p\nq := point hint(at: a)\n\
+          q in ab\na distance(2) q\nr := point hint(at: a)\nr in ab\n\
           a distance(10) r", vec![("p", 0.0), ("q", 2.0), ("r", 10.0)]),
-        ("p := point hint(at: a)\np coincident k\np level(std.z) a", vec![("p", 3.0)]),
+        ("p := point hint(at: a)\np in k\np level(std.z) a", vec![("p", 3.0)]),
     ] {
         let mut e = crate::common::linked::build(&format!("{front}{stated}\n"));
         assert!(e.errors().next().is_none(), "{stated}: {:?}", e.diags);

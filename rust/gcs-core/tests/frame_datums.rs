@@ -257,7 +257,7 @@ in (arm := frame) {{
 }}
 {}arm spins(1) o
 X := point hint((0, 3, 40))
-X coincident(t == 90deg) p.b
+X in(t == 90deg) p.b
 ", Pose::WORLD.place("arm")).replace("use std\n", "use std\nuse std.motion (spins)\n");
     let e = solved(&src);
     // at rest the post stands as drawn, and at a quarter turn it has turned about z
@@ -283,7 +283,7 @@ in (g := frame) {{
 }}
 {}{}g spins(1) o
 X := point hint((0, 20, 40))
-X coincident(t == 90deg) p.b
+X in(t == 90deg) p.b
 ", Pose::WORLD.place("g"), inner.place("h")).replace("use std\n", "use std\nuse std.motion (spins)\n");
     let e = solved(&src);
     assert!(e.diags.iter().all(|d| d.code != Code::W115), "{:?}", e.diags);
@@ -584,7 +584,7 @@ in (arm := frame) {{
 }}
 {}arm spins(1) o
 {}X := point hint((-20, 10, 70))
-X coincident(t == 90deg) p.b
+X in(t == 90deg) p.b
 ", Pose::WORLD.place("arm"), mated("p.std.x", "p.std.y", "p.std.origin"))
         .replace("use std\n", "use std\nuse std.motion (spins)\n");
     let e = solved(&src);

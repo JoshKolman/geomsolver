@@ -1351,7 +1351,7 @@ test('a named plane is dropped over the selection, and selected', () => {
   assert.ok(view.addDatum('plane', 'aux'));
   assert.ok(view.source.includes('aux := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 0, 1)))'),
             view.source);
-  assert.ok(view.source.includes('ab coincident aux\nac coincident aux'), view.source);
+  assert.ok(view.source.includes('ab in aux\nac in aux'), view.source);
   const aux = planeNamed(view, 'aux');
   assert.deepEqual(view.selected, [aux]);
   // holding both lines: the front's own attitude
@@ -2247,19 +2247,19 @@ test('a datum dropped on a selection is constrained to it, and a selection no ru
   // three points: a plane through them
   view.selected = [ent('a'), ent('b'), ent('c')];
   assert.ok(view.addDatum('plane'));
-  assert.ok(view.source.includes('v0 coincident a\nv0 coincident b\nv0 coincident c'), view.source);
+  assert.ok(view.source.includes('a in v0\nb in v0\nc in v0'), view.source);
   // two points: an axis through both
   view.selected = [ent('a'), ent('c')];
   assert.ok(view.addDatum('axis'));
-  assert.ok(view.source.includes('a coincident x0\nc coincident x0'), view.source);
+  assert.ok(view.source.includes('a in x0\nc in x0'), view.source);
   // a point and a plane: the plane's normal through the point
   view.selected = [ent('c'), ent('std.top')];
   assert.ok(view.addDatum('axis'));
-  assert.ok(view.source.includes('c coincident x1\nx1 perpendicular std.top'), view.source);
+  assert.ok(view.source.includes('c in x1\nx1 perpendicular std.top'), view.source);
   // a point and an axis: a plane through the point, square to the axis
   view.selected = [ent('b'), ent('x1')];
   assert.ok(view.addDatum('plane'));
-  assert.ok(view.source.includes('v1 coincident b\nx1 perpendicular v1'), view.source);
+  assert.ok(view.source.includes('b in v1\nx1 perpendicular v1'), view.source);
   assert.ok(view.doc.ok, JSON.stringify(view.doc.diagnostics));
   // a circle places nothing: refused, the text untouched
   const said: string[] = [];

@@ -77,7 +77,7 @@ fn the_centre_on_the_chord_places_a_half_turn() {
             let src = format!(
                 "use std\nin std.front {{\n  c := point{seeded}\n  s := point\n  e := point\n  \
                  fix({}) s\n  fix({}) e\n  k := arc(center: c, start: s, end: e)\n  \
-                 construction chord := line(s, e)\n  c coincident chord\n}}\n",
+                 construction chord := line(s, e)\n  c in chord\n}}\n",
                 v(s),
                 v(e)
             );

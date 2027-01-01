@@ -191,7 +191,7 @@ in std.front {
   fix((6, 0)) b
   l := line(a, b)
   x := point hint((2, -1))
-  x coincident l
+  x in l
   x distance(2mm) a
   ccw(a, b, x)
 }
@@ -207,7 +207,7 @@ in std.front {
     let said = gcs_core::report::orientation_text(&e.sketch, &d.orientations_violated[0], &name);
     assert_eq!(said.as_deref(), Some("ccw(a, b, x)"));
     // stated the way the drawing allows, nothing is broken
-    let mut e = read(&src.replace("x coincident l\n", ""));
+    let mut e = read(&src.replace("x in l\n", ""));
     let r = solve(&mut e.sketch, SolveOpts::default());
     assert!(r.success, "{r:?}");
     assert!(diagnose(&mut e.sketch, DiagnoseOptions::default()).orientations_violated.is_empty());
@@ -294,7 +294,7 @@ fn a_clockwise_call_is_refused_with_the_line_that_says_it() {
     refused(&apex((3.0, 4.0), "cw(a, b, x)"), "`ccw(b, a, x)`");
     refused("component C(k: circle) {\n  when true {\n    cw(f.u.p1, d[2].q, k.center)\n  }\n}\n",
             "`ccw(d[2].q, f.u.p1, k.center)`");
-    refused("s := { p | p coincident c; cw(from, to, p) }\n", "`ccw(to, from, p)`");
+    refused("s := { p | p in c; cw(from, to, p) }\n", "`ccw(to, from, p)`");
     refused("claim cw(a, b, c)\n", "`ccw(b, a, c)`");
     refused("cw(a, b)\n", "`ccw(b, a, c)` for `cw(a, b, c)`");
     // nothing offers it any more, and `sense:` keeps its word
@@ -392,11 +392,11 @@ component Crank(throw: Length) {
 fn a_seated_crank_keeps_its_orientations_whatever_comes_before_it() {
     let seated = "\
 right_end := point
-right_end coincident std.y
+right_end in std.y
 std.origin distance(-30mm, along: std.y) right_end
 down := axis
 down parallel(sense: opposite) std.z
-std.origin coincident down
+std.origin in down
 right_crank := Crank(throw: 170mm)
 right_crank seats(turn: 0deg, up: std.z, east: std.x) right_end
 left_crank := Crank(throw: 170mm)

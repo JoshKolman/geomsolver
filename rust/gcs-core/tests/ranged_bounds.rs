@@ -10,7 +10,7 @@ use gcs_core::solve::{solve, SolveOpts, BOUND_BROKEN};
 use crate::common::{at, ent, read, refused, text::solved};
 
 /// A spline over a level line of 60, its two inner points free and seeded well off it.
-const BOW: &str = "unit mm\nuse std\nin std.front {\n  o := point\n  fix((0, 0)) o\n  c := point\n  \
+const BOW: &str = "unit mm\nuse std\nuse std.sets\nin std.front {\n  o := point\n  fix((0, 0)) o\n  c := point\n  \
                    fix((60, 0)) c\n  g := line(o, c)\n  a := point hint((20, 25))\n  b := point \
                    hint((40, -5))\n  path := spline(o, a, b, c)\n  peg := point\n  fix((30, 40)) \
                    peg\n}\n";
@@ -96,10 +96,10 @@ fn bounds_along_a_curve_hold_together() {
 /// Along a circle, an arc and a line, whose sizes solve.
 #[test]
 fn a_round_and_a_line_are_read_along() {
-    let e = solved("unit mm\nuse std\nin std.front {\n  o := point\n  fix((0, 0)) o\n  peg := \
-                    point\n  fix((10, 0)) peg\n  k := circle(center: o) hint(r: 12)\n  far := point \
+    let e = solved("unit mm\nuse std\nuse std.sets\nin std.front {\n  o := point\n  fix((0, 0)) o\n  \
+                    peg := point\n  fix((10, 0)) peg\n  k := circle(center: o) hint(r: 12)\n  far := point \
                     hint((40, 5))\n  l := line(o, far)\n}\nevery q in k: q distance(>= 25mm) \
-                    peg\nevery q in l: q distance(<= 30mm) o\n");
+                    peg\nevery q in std.sets.Segment(o, far): q distance(<= 30mm) o\n");
     let r = e.sketch.radius_value(ent(&e, "k"));
     assert!((r - 35.0).abs() < 1e-4, "{r}");
     let p = at(&e, "far");
@@ -140,13 +140,14 @@ fn a_traced_stance_is_kept_level() {
 /// A bound no drawing keeps fails, and names itself.
 #[test]
 fn a_band_that_cannot_be_kept_is_said() {
-    let mut e = read(&format!("{BOW}every q in g: q distance(<= 30mm) g.p1\n"));
+    let mut e = read(&format!("{BOW}s := std.sets.Segment(g.p1, g.p2)\nevery q in s: q distance(<= 30mm) \
+                             g.p1\n"));
     let r = solve(&mut e.sketch, SolveOpts::default());
     assert!(!r.success && r.status == BOUND_BROKEN, "{}", r.message);
     let d = diagnose(&mut e.sketch, DiagnoseOptions::default());
     assert_eq!(d.bounds_violated.len(), 1);
     let said = ranged_texts(&e.sketch, &e.map).join("\n");
-    assert!(said.starts_with("every q in g: q distance(<= 30mm) o is broken: at its nearest to \
+    assert!(said.starts_with("every q in s: q distance(<= 30mm) o is broken: at its nearest to \
                               breaking 60mm at (60mm, 0mm, 0mm)"), "{said}");
 }
 
@@ -190,9 +191,9 @@ fn the_statement_goes_round() {
 #[test]
 fn each_copy_of_a_component_has_its_own() {
     let e = crate::common::read_past_promise(
-        "unit mm\nuse std\ncomponent Bow(o: point, c: point, band: Length) {\n  a := point \
-         hint((20, 25))\n  g := line(o, c)\n  path := spline(o, a, a, c)\n  every q in g: a \
-         distance(<= band) q\n}\nin std.front {\n  o := point\n  fix((0, 0)) o\n  c := point\n  \
+        "unit mm\nuse std\nuse std.sets\ncomponent Bow(o: point, c: point, band: Length) {\n  a := point \
+         hint((20, 25))\n  g := line(o, c)\n  path := spline(o, a, a, c)\n  every q in \
+         std.sets.Segment(o, c): a distance(<= band) q\n}\nin std.front {\n  o := point\n  fix((0, 0)) o\n  c := point\n  \
          fix((9, 0)) c\n  d := point\n  fix((0, 9)) d\n  one := Bow(o, c, band: 12mm)\n  two := \
          Bow(o, d, band: 15mm)\n}\n");
     let sk = crate::common::solved(&e);

@@ -74,7 +74,7 @@ fn a_word_declares_what_it_needs_once_per_use() {
 #[test]
 fn a_words_body_is_closed_and_said_at_the_use() {
     refused(
-        &format!("a stray b := {{\n  private m := point\n  m coincident elsewhere\n}}\n{LINES}"),
+        &format!("a stray b := {{\n  private m := point\n  m in elsewhere\n}}\n{LINES}"),
         "E101",
         "not an operand or a parameter of `stray`",
         "elsewhere",

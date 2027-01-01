@@ -422,7 +422,7 @@ component Gear() {
   tooth := face(t0, t1, t2, t3, -> close)
   construction rack_tooth := solid(std.solids.Prism(tooth, from: -8mm, to: 2mm))
   turn := frame
-  o coincident turn.axis; turn.axis parallel(sense: same) std.top.normal; fix(ratio == 1, advance == 0mm) turn
+  o in turn.axis; turn.axis parallel(sense: same) std.top.normal; fix(ratio == 1, advance == 0mm) turn
   rack := frame
   slide coincident(sense: same) rack.axis; fix(ratio == 0, advance == 2 * pi * 20mm) rack
   construction space := solid({ p | some t in (-60deg, 60deg): p in rack_tooth at(under: rack, seen_from: turn) t })

@@ -237,7 +237,7 @@ fn a_walls_pieces_end_at_the_knots_its_section_passes() {
         }\n\
         skin := spline(line_at) knots [0, 0, 0, 0, 0.3388552646, 0.6698607583, 1, 1, 1, 1]\n\
         param v: Scalar over (0, 1)\n\
-        lv := plane\nlv aligned std.top\nlv.origin coincident(t == v) skin.r0\n\
+        lv := plane\nlv aligned std.top\nlv.origin in(t == v) skin.r0\n\
         in lv {\n  rail := skin at v\n  chord := line(rail.k0, rail.k3)\n\
           within := face(rail, chord)\n}\n\
         body := solid({ p | some v: p in within at v })\n";
@@ -515,7 +515,7 @@ component Taper(foot: Length, head: Length, h: Length) {
   }
   lv := plane
   lv aligned std.top
-  lv.origin coincident(t == v) rise
+  lv.origin in(t == v) rise
   in lv {
     c := fix((0mm, 0mm)) point
     sq := std.shapes.CenteredRectangle(c, w: foot + (head - foot) * v, h: foot + (head - foot) * v)
@@ -607,7 +607,7 @@ component Post() {
   param v: Scalar over (0, 1)
   lv := plane
   lv aligned std.top
-  lv.origin coincident(t == v) rise
+  lv.origin in(t == v) rise
   in lv {
     repeat q in [(-1mm, -1mm), (1mm, -1mm), (1mm, 1mm), (-1mm, 1mm)] { c := fix(q) point }
     sq := face(c, -> close)

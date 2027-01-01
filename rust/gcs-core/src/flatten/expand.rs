@@ -1700,6 +1700,8 @@ impl<'a> Walk<'a> {
             self.err(Code::E040, key.span, m);
             return None;
         }
+        // the contact, whose place the bound beside it says: of an arc, no other (#1922)
+        w.lowered = crate::syntax::Lowered::No;
         Some((key, cmp, lo, hi))
     }
 
@@ -2465,7 +2467,7 @@ impl Walk<'_> {
             }
             let Some(w) = r.form.written() else { continue };
             let [rp, rq] = &w.ops[..] else { continue };
-            if w.word.text != "coincident" || !w.args.is_empty() {
+            if !w.contact() || !w.args.is_empty() {
                 continue;
             }
             // the point first: `P coincident p` puts the plane through the point, by a row

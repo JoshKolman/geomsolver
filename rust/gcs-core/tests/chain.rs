@@ -1388,12 +1388,12 @@ component Holder() {
 in std.front {
 g := Holder()
 p := point hint((20, 0))
-p coincident g.k
+p in g.k
 q := point hint((5, 0))
 r := point hint((30, 0))
 l := line(q, r)
 s := point hint((10, 1))
-s coincident l
+s in l
 }
 ";
     let e = read(src);
@@ -1491,7 +1491,7 @@ fn a_slot_keeps_the_name_and_the_number_it_was_written_with() {
     // a pin written over a component's parameters, settled by `flatten` and *pinned* — the spline
     // its body draws placed by no row, which the promise refuses (#562) and this reads past
     let e = crate::common::read_past_promise(&format!(
-        "use std\ncomponent C(f: plane, t0: Scalar) {{\n{}  a coincident(t == t0) s\n}}\nc := C(std.front, t0: 0.25)\n",
+        "use std\ncomponent C(f: plane, t0: Scalar) {{\n{}  a in(t == t0) s\n}}\nc := C(std.front, t0: 0.25)\n",
         SPLINE.trim_start_matches("use std\n").replace("in std.front", "in f").replace('\n', "\n  ").trim_end_matches(' ')
     ));
     let cs = e.sketch.user_constraints();
@@ -1503,16 +1503,16 @@ fn a_slot_keeps_the_name_and_the_number_it_was_written_with() {
 
     // a key the kind has no slot for is a typo, not something to fill the first slot with —
     // reported on the key, which is what it is about, and in the word the writer typed
-    refuses_later(&format!("{SPLINE}a coincident s hint(bogus: 0.4)\n"), "`coincident` has no slot `bogus`");
+    refuses_later(&format!("{SPLINE}a in s hint(bogus: 0.4)\n"), "`in` has no slot `bogus`");
     // and a slot is given once: the second went nowhere (issue #112)
-    for twice in ["a coincident(t == 0.4) s hint(t: 0.3)", "a coincident(t == 0.4, t == 0.5) s"] {
+    for twice in ["a in(t == 0.4) s hint(t: 0.3)", "a in(t == 0.4, t == 0.5) s"] {
         refuses_later(&format!("{SPLINE}{twice}\n"), "`t` is given twice");
     }
 
     // and the printer writes the name that was written, off the key and never off the kind: the
     // retired hard-code printed `hint(t: …)` for a statement that said `u`, when a curve's slot
     // was still called that (issue #47, item 6 made every contact's `t`)
-    for stated in ["p coincident flank hint(t: 20)", "p coincident(t == 20) flank"] {
+    for stated in ["p in flank hint(t: 20)", "p in(t == 20) flank"] {
         let src = format!("{CURVE}{stated}\n");
         let (prog, errs) = parse(&src);
         assert!(errs.is_empty(), "{stated} parses: {errs:?}");

@@ -2226,12 +2226,9 @@ impl<'a> P<'a> {
             let mut var = self.ident()?;
             let mut word = self.ident()?;
             // of a drawn curve's points (#74): the word the notation marked it by, and a key of its
-            // own, so another statement may bind the same name; one written in place is a set, whose
-            // `some` is read in a solid's own and refused here by the elaborator
+            // own, so another statement may bind the same name
             let in_place = self.set_ahead() || self.call_at(self.i).is_some();
-            if word.text == "along" && in_place && !every {
-                word.text = "inside".to_string();
-            } else if word.text == "along" {
+            if word.text == "along" {
                 use crate::syntax::Binds;
                 by = if every { Binds::Every } else { Binds::Some };
                 word.text = "coincident".to_string();

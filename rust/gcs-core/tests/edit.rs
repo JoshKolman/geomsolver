@@ -1262,7 +1262,7 @@ component Pair(c: point, r: Length) {
   inner := Ring(c, r: r)
 }
 component Round(center: point, on: plane, r: Length) := { p |
-  p coincident on
+  p in on
   p distance(r) center
 }
 a := Ring(o, r: 10mm)

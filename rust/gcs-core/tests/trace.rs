@@ -28,7 +28,7 @@ component unwind(c: circle, datum: line, phase: Angle, u: Angle) {
   p := point hint((c.center.x + c.r * (cos(u + phase) + 3 * u / 1rad * sin(u + phase)), c.center.y + c.r * (sin(u + phase) - 3 * u / 1rad * cos(u + phase))))
   rad := line(c.center, t)
   s := line(t, p)
-  t coincident c
+  t in c
   rad perpendicular s
   datum angle(u + phase) rad
   t distance(c.r * u / 1rad) p
@@ -87,7 +87,7 @@ fn the_taut_string_traces_the_involute() {
 /// perpendicular to the radius at the tangent point, as long as the arc unwound.
 #[test]
 fn a_point_lands_on_a_traced_curve() {
-    let src = format!("{DOC}in std.front {{\nq := point hint((28, 22))\nq coincident string hint(t: 30)\n}}\n");
+    let src = format!("{DOC}in std.front {{\nq := point hint((28, 22))\nq in string hint(t: 30)\n}}\n");
     let mut e = build(&src);
     assert!(e.ok());
     let r = solve(&mut e.sketch, SolveOpts::default());
@@ -116,7 +116,7 @@ fn a_point_lands_on_a_traced_curve() {
 /// checked at once.
 #[test]
 fn the_trace_jacobian_matches_a_finite_difference() {
-    let src = format!("{DOC}in std.front {{\nq := point hint((28, 22))\nq coincident string hint(t: 30)\n}}\n");
+    let src = format!("{DOC}in std.front {{\nq := point hint((28, 22))\nq in string hint(t: 30)\n}}\n");
     let e = build(&src);
     assert!(e.ok());
     fd_jacobian(&e.sketch, 1e-4);
@@ -128,7 +128,7 @@ fn the_trace_jacobian_matches_a_finite_difference() {
 #[test]
 fn moving_the_circle_carries_the_traced_curve() {
     let doc = DOC.replace("radius(20) base", "radius(26) base");
-    let src = format!("{doc}in std.front {{\nq := point hint((28, 22))\nq coincident string hint(t: 30)\n}}\n");
+    let src = format!("{doc}in std.front {{\nq := point hint((28, 22))\nq in string hint(t: 30)\n}}\n");
     let mut e = build(&src);
     assert!(e.ok());
     let r = solve(&mut e.sketch, SolveOpts::default());
@@ -153,7 +153,7 @@ use std
 component wander(c: circle, u: Angle) {
   t := point
   p := point
-  t coincident c
+  t in c
   t distance(c.r * u / 1rad) p
 }
 in std.front {
@@ -314,7 +314,7 @@ component involute(c: circle, datum: line, phase: Angle, u: Angle) {
   p := point
   rad := line(c.center, t)
   s := line(t, p)
-  t coincident c
+  t in c
   datum angle(u + phase) rad
   rad perpendicular s
   p distance(-(c.r * u / 1rad)) rad
@@ -333,7 +333,7 @@ radius(20) base
 fix((0, 0)) o
 fix((1, 0)) ax
 q := point hint((28, 22))
-q coincident w hint(t: 30)
+q in w hint(t: 30)
 }
 ";
     let e = build(src);
@@ -408,7 +408,7 @@ component limp(c: circle, datum: line, phase: Angle, u: Angle) {
   p := point hint((c.center.x + c.r * cos(u + phase) * max(0, 1 - u / 30deg), c.center.y + c.r * (sin(u + phase) - 2 * u / 1rad) * max(0, 1 - u / 30deg)))
   rad := line(c.center, t)
   s := line(t, p)
-  t coincident c
+  t in c
   rad perpendicular s
   datum angle(u + phase) rad
   t distance(c.r * u / 1rad) p
@@ -454,7 +454,7 @@ fn a_malformed_flat_is_nan_not_a_curve() {
 fn an_overconstrained_block_is_refused() {
     let doc = DOC.replace(
         "  t distance(c.r * u / 1rad) p",
-        "  t distance(c.r * u / 1rad) p\n  p coincident datum",
+        "  t distance(c.r * u / 1rad) p\n  p in datum",
     );
     let (prog, errs) = parse(&doc);
     assert!(errs.is_empty());
@@ -539,7 +539,7 @@ component rim(c: circle, datum: line, u: Angle) {
   t := point hint(at: c, bearing: u)
   p := point hint(at: t)
   rad := line(c.center, t)
-  t coincident c
+  t in c
   datum angle(u) rad
   p coincident t
 }
@@ -607,7 +607,7 @@ fn a_geometric_seed_may_name_a_point_below_it() {
     let [p, q] = ["  p := point hint(at: q)\n", "  q := point hint((3, 4))\n"];
     let at = |body: String| {
         let e = crate::common::linked::build(&format!(
-            "use std\ncomponent b(c: circle, u: Angle) {{\n{body}  p coincident c\n  \
+            "use std\ncomponent b(c: circle, u: Angle) {{\n{body}  p in c\n  \
              c.center level(u) p\n  q coincident c.center\n}}\nin std.front {{\n\
              o := point hint((0, 0))\nbase := circle(center: o) hint(r: 5)\n}}\n\
              w := trace(b(base).p over u in (0deg, 1deg))\n"));
@@ -656,7 +656,7 @@ fn a_branch_is_a_stated_fact() {
     let family = "\
 component rim(c: circle, datum: line, u: Angle) {
   t := point
-  t coincident c
+  t in c
   c.center distance(c.r * cos(u), along: u) t
   ccw(datum.p1, datum.p2, t)
 }
@@ -767,7 +767,7 @@ component Cell(orbit: circle, datum: line, arm: Length, side: Length, u: Angle) 
   d := point
   pen := point
   swing := line(datum.p2, b)
-  b coincident orbit
+  b in orbit
   datum angle(u) swing
   datum.p1 distance(arm) c
   datum.p1 distance(arm) d
@@ -786,7 +786,7 @@ in std.front {
   orbit := circle(center: q) hint(r: crank)
   horizontal datum
   radius(crank) orbit
-  o coincident orbit
+  o in orbit
   fix((0, 0)) o
 }
 path := trace(Cell(orbit, datum, arm: arm, side: side, u: 90).pen over u in (85, 100))

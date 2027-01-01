@@ -223,7 +223,7 @@ fn a_point_on_what_a_spline_sweeps_stands_out_as_the_spline_does() {
         assert!(distance(at(&e, "q"), q0) < 3., "{seed} was drawn beside it: {:?}", at(&e, "q"));
         // the same height on the spline itself, in the plane it is drawn in
         let (_, f) = free(&format!("{TURNED}in std.front {{\n  m := point hint(({out}, {up}))\n}}\n\
-            m coincident s\na distance({up}, along: v) m\n"));
+            m in s\na distance({up}, along: v) m\n"));
         assert!((at(&f, "m")[0] - out).abs() < 1e-6, "{seed}: {out} out at {up}, {:?}", at(&f, "m"));
     }
 }
@@ -246,7 +246,7 @@ fn a_point_on_a_curved_side_is_on_the_curve_carried() {
     let q = at(&e, "q");
     assert!(distance(q, [11., -4., 6.]) < 3., "it was drawn beside it: {q:?}");
     let (_, f) = free(&format!("{TURNED}in std.front {{\n  m := point hint(({}, {}))\n}}\n\
-        m coincident s\na distance({}, along: v) m\n", q[0], q[2], q[2]));
+        m in s\na distance({}, along: v) m\n", q[0], q[2], q[2]));
     assert!((at(&f, "m")[0] - q[0]).abs() < 1e-6, "{q:?} {:?}", at(&f, "m"));
 }
 
@@ -537,8 +537,8 @@ fn an_arc_turned_about_its_diameter_is_a_sphere() {
         assert!((dot(q, q).sqrt() - 8.).abs() < 1e-8, "{tail}: {q:?}");
     };
     on("b0 := solid(std.solids.Revolution(face(rim, up), about: up))\nq in boundary(b0.rim.side)");
-    on("q coincident(about: up) rim");
-    on("q coincident(about: std.z) rim");
+    on("q in(about: up) rim");
+    on("q in(about: std.z) rim");
 }
 
 /// A plane touches a turned face as it touches a flat one (#373): its origin on the torus and its

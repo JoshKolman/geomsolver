@@ -16,7 +16,7 @@ const NAMED: &str = "use std\n\
     component Rig(o: point) {\n  ball := { p | p distance(10mm) o }\n  q := point in std.front hint((8, 0))\n  \
       h := line(o, q)\n  horizontal h\n  q in ball\n  \
       rim := { p | p distance(<= 4mm) o }\n  s := point in std.front hint((3, 0))\n  \
-      s coincident h\n  s in boundary(rim)\n}\n\
+      s in h\n  s in boundary(rim)\n}\n\
     o := point in std.front\nfix((0, 0)) o\ne := point in std.front\nfix((60, 0)) e\n\
     u := Rig(o)\nv := Rig(e)\n\
     k := { p | p distance(<= 25mm) o }\na := point in std.front hint((0, 25))\na in boundary(k)\n\

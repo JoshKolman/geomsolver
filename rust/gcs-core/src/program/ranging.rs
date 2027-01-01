@@ -164,6 +164,16 @@ fn between_its_ends(sk: &Sketch, c: &Constraint, on: EntRef) -> bool {
     }
 }
 
+/// Whether what `b` runs along is the whole of a line, no set putting it between the line's two
+/// ends.  A set that cuts it elsewhere is said as that.
+fn runs_on(sk: &Sketch, b: &Bound, on: EntRef) -> bool {
+    use crate::vocab::Cmp;
+    let cuts = || sk.constraints.iter().filter(|c| b.cuts.contains(&c.id));
+    let at = |cmp: Cmp| cuts().any(|c| c.bound.is_some_and(|b| b.cmp == cmp));
+    on.kind == EntKind::Line && !b.turns && cuts().all(|c| between_its_ends(sk, c, on))
+        && !(at(Cmp::Ge) && at(Cmp::Le))
+}
+
 /// The plane curve `on` is drawn in; `None` for one in space.
 fn drawn_in(sk: &Sketch, on: EntRef) -> Option<usize> {
     if on.kind == EntKind::Curve {
@@ -180,6 +190,17 @@ fn drawn_in(sk: &Sketch, on: EntRef) -> Option<usize> {
 /// else the set says of it is where that curve is cut, which is read of a line at its own ends.
 pub(super) fn settle(cx: &mut Elab<'_>) {
     for b in cx.ranging.values() {
+        // **a line is the infinite line** (#1922), and no bound holds of all of that
+        if let Some(l) = b.on.filter(|&l| runs_on(&cx.sk, b, l)) {
+            let name = |p| cx.map.said(EntRef::point(p)).unwrap_or_else(|| "a".into());
+            let line = cx.sk.lines[l.i()].clone();
+            let (word, said) = (if b.every { "every" } else { "some" },
+                                b.set.clone().or_else(|| cx.map.said(l)).unwrap_or_default());
+            cx.diags.push(Diag::within(Code::E040, b.at.0, b.at.1, format!(
+                "`{said}` is the whole of a line, which runs on both ways, and what holds of its \
+                 points is asked of a piece of it: `{word} q in std.sets.Segment({}, {})` is the \
+                 piece drawn", name(line.p1 as usize), name(line.p2 as usize))));
+        }
         let (Some(on), Some(set)) = (b.on, &b.set) else { continue };
         let cut = b.turns || cx.sk.constraints.iter()
             .any(|c| b.cuts.contains(&c.id) && !between_its_ends(&cx.sk, c, on));

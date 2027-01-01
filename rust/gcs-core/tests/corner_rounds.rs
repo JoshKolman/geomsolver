@@ -150,7 +150,7 @@ fn every_round_states_its_arc_its_tangencies_and_its_corner() {
     let e = build(RECT);
     let said = crate::common::said(&e);
     for want in ["radius(10) br", "br tangent(at: bottom.p2) bottom",
-                 "br tangent(at: right.p1) right", "b coincident bottom", "b coincident right"] {
+                 "br tangent(at: right.p1) right", "b in bottom", "b in right"] {
         assert!(said.iter().any(|s| s == want), "{want} not in {said:#?}");
     }
     // three root choices a round: its centre inside both lines and its own chord
@@ -199,7 +199,7 @@ fn an_inside_fillet_turns_the_way_its_corner_does() {
     let g = build(&src);
     let sk = solved(&g);
     // and its turn runs as walked: `t == 0` where the walk enters it, on `c`
-    let at_c = build(&BRACKET.replace("outline :=", "w := point\nw coincident(t == 0.25) fillet\n\
+    let at_c = build(&BRACKET.replace("outline :=", "w := point\nw in(t == 0.25) fillet\n\
         outline :="));
     let skw = solved(&at_c);
     let w = skw.point_xy(ent(&at_c, "w").i());
@@ -652,7 +652,7 @@ fn a_round_between_a_line_and_an_arc_touches_both_inside_the_corner() {
         // one line
         let said = crate::common::said(&e);
         assert!(said.iter().any(|s| s == "k1 tangent(at: top.start) top"), "{said:#?}");
-        assert!(said.iter().any(|s| s == "c coincident top"), "{said:#?}");
+        assert!(said.iter().any(|s| s == "c in top"), "{said:#?}");
         // the window less its corners' webs, extruded 5
         let g = gestures::build(&src);
         let (v, want) = (gestures::volume(&g, "pad"), 5.0 * window_area(r, sag));
@@ -982,8 +982,8 @@ o distance(13, along: u) t1
 o distance(18, along: u) t2
 o distance(18, along: u) t3
 WALK
-pr coincident right
-pl coincident left
+pr in right
+pl in left
 outline := face(tip, k1, right, back, left, k0)
 }
 tooth := solid(std.solids.Prism(outline, from: 0, to: 5))

@@ -104,7 +104,7 @@ fn a_region_solid_is_bounded_on_one_axis() {
     assert!(gcs_core::solid::region::meridian(&e.sketch, bad).is_err_and(|m| m.contains("off the region's axis")));
     assert!(gcs_core::solid::region::in_general(&e.sketch, bad));
     gcs_core::solid::validate(&e.sketch, bad).unwrap();
-    let rail = format!("{FRAME}rail := {{ p | p coincident up; p distance(5) c }}\n\
+    let rail = format!("{FRAME}rail := {{ p | p in up; p distance(5) c }}\n\
                         r := solid(rail)\n");
     refused(&rail, "E040", "bounds nothing", "r := solid(rail)");
 }

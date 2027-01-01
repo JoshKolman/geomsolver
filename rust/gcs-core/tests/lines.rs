@@ -238,7 +238,7 @@ fn a_contact_owns_its_place_on_the_marched_surface() {
     let src = format!("{FRONT}
 h := point hint(({}, {}, 0))
 fix(({}, {}, {})) h
-h coincident front
+h in front
 top := point hint(({}, {}, 10))
 nl := line(h, top)
 front perpendicular(at: h) nl
@@ -344,7 +344,7 @@ fn what_the_split_refuses() {
             "{errs:?}");
     let errs = errors(&format!("{FRONT}
 h := point hint((30, 0, 0))
-h coincident front
+h in front
 in std.front {{
   o := point hint((10, 0))
   k := circle(center: o) hint(r: 5)
@@ -422,7 +422,7 @@ component OnCone(o: point, x1: point, y1: point, top: point, half: Angle, r1: Le
   cn := line(p, w)
   nl := line(p, k)
   gen angle(half) ax
-  w coincident ax
+  w in ax
   cn perpendicular gen
   length(10mm) nl
   nl perpendicular cn
@@ -544,7 +544,7 @@ fn a_contact_on_carried_data_is_exact_in_its_columns() {
     let src = format!("{HOUSING}
 h := point hint(({}, {}, 0))
 fix(({}, {}, {})) h
-h coincident bore
+h in bore
 ", w[0], w[1], w[0], w[1], w[2]);
     let e = build(&src);
     let mut sk = e.sketch.clone();
@@ -632,7 +632,7 @@ fn a_march_too_fine_for_its_pieces_is_refused() {
                "front: a surface traced in space, refused: 128 pieces of its second formal, the \
                 most it is marched on, do not hold it to the march on 256");
     assert!(gcs_core::traced::reading(&sk, i, [0.5, 10.0], Need::Point).is_none());
-    let held = "p := point hint((29.5, 0, 0))\np coincident front\n";
+    let held = "p := point hint((29.5, 0, 0))\np in front\n";
     let e = build(&format!("{}{held}", src(96, 0.02)));
     let mut sk = e.sketch.clone();
     assert!(!gcs_core::solve::solve(&mut sk, Default::default()).success);

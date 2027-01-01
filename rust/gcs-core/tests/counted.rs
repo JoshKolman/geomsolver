@@ -14,7 +14,7 @@ fn wall(body: &str) -> String {
 
 /// A block of `head`, a point every 16in along the wall.
 fn studs(head: &str) -> String {
-    wall(&format!("  {head} as i {{\n    c := point hint((16 * i, 1))\n    c coincident wall\n    \
+    wall(&format!("  {head} as i {{\n    c := point hint((16 * i, 1))\n    c in wall\n    \
         a distance(16in * i, along: u) c\n  }}\n"))
 }
 
@@ -53,7 +53,7 @@ fn courses_follow_a_slope() {
         foot level(v) eave\n  ridge := point hint((run, rise))\n  \
         foot distance(rise, along: v) ridge\n  ridge level(u) foot\n  \
         rafter := line(eave, ridge)\n  repeat ceil(length(rafter) / 7in) as i {{\n    \
-        c := point hint((i * 6in, i * 3in))\n    c coincident rafter\n    \
+        c := point hint((i * 6in, i * 3in))\n    c in rafter\n    \
         eave distance(i * 7in, along: rafter) c\n  }}\n}}\n");
     assert_eq!(copies(&slope("72in"), "c"), 23);
     assert_eq!(copies(&slope("108in"), "c"), 26);
@@ -81,7 +81,7 @@ fn a_whole_number_of_spacings_is_counted_whole() {
 fn a_counted_copy_is_named_outside() {
     let src = |k: u32| wall(&format!("{}  d := point hint((3, 3))\n  d coincident c[{k}]\n",
         "  repeat ceil(length(wall) / 16in) as i {\n    c := point hint((16 * i, 1))\n    \
-         c coincident wall\n    a distance(16in * i, along: u) c\n  }\n"));
+         c in wall\n    a distance(16in * i, along: u) c\n  }\n"));
     determined(&src(5));
     assert!(refused(&src(6)).iter().any(|m| m.contains("no such entity: `c[6]`")));
 }
@@ -91,7 +91,7 @@ fn a_counted_copy_is_named_outside() {
 #[test]
 fn counts_are_read_in_the_order_they_wait() {
     let studs = "  repeat ceil(length(wall) / 16in) as i {\n    c := point hint((16 * i, 1))\n    \
-        c coincident wall\n    a distance(16in * i, along: u) c\n  }\n";
+        c in wall\n    a distance(16in * i, along: u) c\n  }\n";
     // measuring a line between two copies, which the first pass has not
     let between = wall(&format!("{studs}  last := line(c[0], c[5])\n{}", rows("e", "last")));
     assert_eq!((copies(&between, "c"), copies(&between, "e")), (6, 8));
@@ -132,7 +132,7 @@ fn a_measurement_reads_formals_and_the_scopes_around_it() {
     let src = format!("{}\ncomponent Studs(rail: line, pitch: Length) {{\n  in std.front {{\n    \
         claim length(rail) <= 96in\n    repeat 2 as n {{ claim length(rail) >= 96in }}\n    \
         repeat ceil(length(rail) / pitch) as i {{\n      c := point hint((16 * i, 1))\n      \
-        c coincident rail\n      rail.p1 distance(pitch * i, along: u) c\n    }}\n  }}\n}}\n\
+        c in rail\n      rail.p1 distance(pitch * i, along: u) c\n    }}\n  }}\n}}\n\
         s := Studs(rail: wall, pitch: 16in)\n", wall("  repeat 2 as n { claim length(wall) == 96in }\n"));
     let e = determined(&src);
     assert_eq!(made(&e, "c"), 6);

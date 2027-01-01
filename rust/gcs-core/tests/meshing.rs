@@ -50,7 +50,7 @@ top := point hint((27, 58, -27))
 fix((27.6679mm, 57.9619mm, -27.6679mm)) top
 mill_ax := line(C, top)
 apex := point hint((35, -60, -35))
-apex coincident mill_ax
+apex in mill_ax
 spine := line(apex, C)
 flank := std.sets.Cone(spine, half: 15deg)
 M in boundary(flank)
@@ -115,7 +115,7 @@ fn a_conjugate_pair_transmits_without_error_and_one_cut_at_another_ratio_at_that
 pinion_flank := envelope(boundary(flank) over t in (-40deg, 40deg), under: gear_turn, seen_from: pinion_turn)
 contact := meshing(pinion_flank, boundary(flank) over t in (-20deg, 20deg), under: gear_turn, seen_from: pinion_turn)
 Q := point hint((0, 48, 0))
-Q coincident(t == 0deg) contact
+Q in(t == 0deg) contact
 ");
     let e = solved(&src);
     let (apex, axis) = (at(&e, "apex"), unit(sub(at(&e, "C"), at(&e, "apex"))));
@@ -164,7 +164,7 @@ fix(value == {pinion}) cut_pinion
 pinion_flank := envelope(boundary(flank) over t, under: cut_gear, seen_from: cut_pinion)
 contact := meshing(pinion_flank, boundary(flank) over t in (-20deg, 20deg), under: gear_turn, seen_from: pinion_turn)
 Q := point hint((0, 48, 0))
-Q coincident(t == 0deg) contact
+Q in(t == 0deg) contact
 ");
     let law = |phase: f64| A * (2.0 * phase.to_radians()).sin();
     let alike = format!("t + {A}deg * sin(2 * t)");
@@ -193,7 +193,7 @@ fn a_cutter_of_another_radius_at_a_modified_roll_touches_at_a_point_on_the_commo
     let src = format!("{MESH}\
 generator := line(M, apex)
 apex2 := point hint((44, -87, -44))
-apex2 coincident(t == 1.25) generator
+apex2 in(t == 1.25) generator
 top2 := point hint((44, -77, -44))
 spine2 := line(apex2, top2)
 spine2 parallel spine
@@ -204,7 +204,7 @@ cutting_turn turns(-0.5 * {q}) gear_ax
 pinion_flank := envelope(boundary(cutter) over t in (-40deg, 40deg), under: cutting_turn, seen_from: pinion_turn)
 contact := meshing(pinion_flank, boundary(flank) over t in (-20deg, 20deg), under: gear_turn, seen_from: pinion_turn)
 Q := point hint((1, 47, 1))
-Q coincident(t == 0deg) contact
+Q in(t == 0deg) contact
 ");
     let e = solved(&src);
     let (apex, m) = (at(&e, "apex"), at(&e, "M"));
@@ -382,7 +382,7 @@ cutter := std.sets.Cone(cut_spine, half: 15deg)
 pinion_flank := envelope(boundary(cutter) over t in (-40deg, 40deg), under: gear_turn, seen_from: pinion_turn)
 contact := meshing(pinion_flank, boundary(flank) over t in (-15deg, 15deg), under: gear_turn, seen_from: pinion_turn)
 Q := point hint((0, 48, 0))
-Q coincident(t == 0deg) contact
+Q in(t == 0deg) contact
 ", a2[0], a2[1], a2[2], pt(a2), c2[0], c2[1], c2[2], pt(c2));
     (src, [m, apex, axis], [a2, c2])
 }
@@ -480,7 +480,7 @@ fn a_stated_lag_solves_the_phase_it_is_at() {
     let src = format!("{MESH}\
 generator := line(M, apex)
 apex2 := point hint((44, -87, -44))
-apex2 coincident(t == 1.25) generator
+apex2 in(t == 1.25) generator
 top2 := point hint((44, -77, -44))
 spine2 := line(apex2, top2)
 spine2 parallel spine
@@ -491,9 +491,9 @@ cutting_turn turns(-0.5 * {q}) gear_ax
 pinion_flank := envelope(boundary(cutter) over t in (-40deg, 40deg), under: cutting_turn, seen_from: pinion_turn)
 contact := meshing(pinion_flank, boundary(flank) over t in (-20deg, 20deg), under: gear_turn, seen_from: pinion_turn)
 Q := point hint((0, 48, 0))
-Q coincident(t == 0deg) contact
+Q in(t == 0deg) contact
 R := point hint((1, 48, 1))
-R coincident(lag == {lag}) contact
+R in(lag == {lag}) contact
 ");
     let e = solved(&src);
     let c = e.sketch.constraints.iter().filter(|c| c.kind == CKind::PointOnMeshing).nth(1).unwrap();
@@ -551,7 +551,7 @@ fix(ratio == -0.4, advance == 3mm) gear_turn
 f1 := envelope(side over t in (-60deg, 60deg), under: spin, seen_from: gear_turn)
 contact := meshing(f1, side over t in (-20deg, 20deg), under: spin, seen_from: gear_turn)
 p := point hint((3, 1, 8))
-p coincident(t == 0deg, lag == 0) contact
+p in(t == 0deg, lag == 0) contact
 ";
 
 /// A meshing prints as it is written and reads back the same, a pinned phase and lag with it —
@@ -568,7 +568,7 @@ fn a_meshing_prints_back_and_refuses_what_it_cannot_turn() {
     let printed = gcs_core::syntax::render_flat(&mut prog).unwrap().to_string();
     let said = "contact := meshing(first: f1, second: side over t in (-20deg, 20deg), motion: spin, seen_from: gear_turn)";
     assert!(printed.contains(said), "{printed}");
-    assert!(printed.contains("p coincident(t == 0deg, lag == 0) contact"), "{printed}");
+    assert!(printed.contains("p in(t == 0deg, lag == 0) contact"), "{printed}");
     let again = build(&printed);
     let flanks = |e: &gcs_core::program::Elaborated| e.sketch.meshings.iter()
         .map(|m| (m.name.clone(), m.flanks.clone(), m.roll.clone())).collect::<Vec<_>>();
@@ -639,7 +639,7 @@ fn the_mean_points_bearing_runs_along_the_common_generator() {
 fn contact_with_lines(text: &str) -> String {
     format!("{text}
 R := point hint((0, 48, 0))
-R coincident(t == 10deg) bearing
+R in(t == 10deg) bearing
 nq := point hint((0, 58, 0))
 normal_q := line(Q, nq)
 bearing perpendicular(at: Q) normal_q
@@ -745,7 +745,7 @@ Q distance(10mm) pq
 /// contact there.
 const PATH_AT_R: &str = "\
 R := point hint((0, 48, 0))
-R coincident PIN bearing
+R in PIN bearing
 pr := point hint((10, 48, 0))
 path_r := line(R, pr)
 bearing tangent(at: R) path_r
@@ -832,7 +832,7 @@ contact tangent(at: p) t
     };
     shared(&first);
     // Q's contact stated after the lines at Q, which are written the other way round
-    let held = "Q coincident(t == 0deg) bearing\n";
+    let held = "Q in(t == 0deg) bearing\n";
     let late = contact_with_lines(&text.replace(held, ""))
         .replace("bearing tangent(at: Q) path_q", "path_q tangent(at: Q) bearing")
         .replace("bearing perpendicular(at: Q) normal_q", "normal_q perpendicular(at: Q) bearing");
@@ -845,7 +845,7 @@ contact tangent(at: p) t
         assert!(e.errors().any(|d| d.message.contains(want)),
                 "{want}: {:?}", e.errors().map(|d| &d.message).collect::<Vec<_>>());
     };
-    let unheld = src.replace("R coincident(t == 10deg) bearing\n", "");
+    let unheld = src.replace("R in(t == 10deg) bearing\n", "");
     refused(&unheld, "the common normal at `R` is taken where a contact holds `R` on `bearing`");
     refused(&unheld, "the path of contact at `R` is taken where a contact holds `R` on `bearing`");
 }

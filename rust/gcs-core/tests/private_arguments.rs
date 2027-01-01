@@ -39,7 +39,7 @@ component TipTyped(q: Held) {
 component Tips(q: group) {
   repeat h in q {
     in std.top { p := point hint((1mm, 2mm)) }
-    p coincident h
+    p in h
   }
 }
 component On(q: point) {
@@ -339,7 +339,7 @@ fn a_block_set_aside_reads_the_private_names_made_before_it() {
     // block's copy keeps
     refused(&doc(&format!("i := Inner()\n{}", over("i.c"))), "i.c", "i.c");
     refused(&doc(&format!("{}i := Inner()", over("i.c"))), "i.c", "i.c");
-    refused(&doc("i := Inner()\nz := point in std.top\nz coincident i.q[1]"), "i.q[1]", "i.q[1]");
+    refused(&doc("i := Inner()\nz := point in std.top\nz in i.q[1]"), "i.q[1]", "i.q[1]");
     refused(&doc(&format!("t := Deep()\n{}", over("t.d[0]"))), "t.d[0]", "t.d[0]");
     // of one copy of a repeat
     refused(&doc(&format!("repeat 3 as k {{ i := Inner() }}\n{}", over("i[1].c"))),

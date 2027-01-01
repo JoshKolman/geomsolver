@@ -15,7 +15,7 @@ in std.front {
 o := point hint((0, 0))
 c := circle(center: o) hint(r: 20)
 p := point hint((18, 5))
-p coincident c
+p in c
 q := point hint((3, 1))
 q coincident o
 fix((0, 0)) o
@@ -28,7 +28,7 @@ in std.front {
 o := point ~((0, 0))
 c := circle(center: o) ~(r: 20)
 p := point ~((18, 5))
-p @ c
+p in c
 q := point ~((3, 1))
 q@o
 fix((0, 0)) o
@@ -68,7 +68,7 @@ fn a_solve_writes_back_into_the_shorthand() {
     let edit = edit::commit_seeds(&e, &e.sketch, &prog);
     assert_eq!(edit.kind, Kind::Numeric);
     assert!(!edit.text.contains("hint"), "{}", edit.text);
-    assert!(edit.text.contains("p @ c\n") && edit.text.contains("q@o\n"), "{}", edit.text);
+    assert!(edit.text.contains("p in c\n") && edit.text.contains("q@o\n"), "{}", edit.text);
     assert!(edit.text.contains("q := point ~(("), "{}", edit.text);
     drawing(&edit.text);
 }
@@ -88,7 +88,7 @@ s := spline(s0, s1, s2, s3)
 a := point hint((30, 8))
 b := point hint((10, 4))
 ";
-    let long = format!("{SPLINE}a coincident(t == 0.4) s\nb coincident s hint(t: 0.2)\n}}\n");
-    let short = format!("{SPLINE}a @(t == 0.4) s\nb @ s ~(t: 0.2)\n}}\n");
+    let long = format!("{SPLINE}a in(t == 0.4) s\nb in s hint(t: 0.2)\n}}\n");
+    let short = format!("{SPLINE}a @(t == 0.4) s\nb in s ~(t: 0.2)\n}}\n");
     assert_eq!(drawing(&short), drawing(&long));
 }

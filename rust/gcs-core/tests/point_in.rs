@@ -59,8 +59,8 @@ fn a_point_is_in_what_is_drawn() {
 /// the point a set is read at.
 #[test]
 fn a_name_known_late_is_read_as_what_it_is() {
-    let on = "component Rail(o: point) {\n  e := point hint((30, 5))\n  l := line(o, e)\n  \
-              w := arc(center: o, start: e, end: point hint((-5, 30)))\n  length(30mm) l\n}\n";
+    let on = "component Rail(o: point) {\n  e := point hint((30, 5))\n  f := point hint((-5, 30))\n  \
+              l := line(o, e)\n  w := arc(center: o, start: e, end: f)\n  length(30mm) l\n}\n";
     let base = dof(&page(&format!("{on}r := Rail(a) in std.front")));
     assert_eq!(dof(&page(&format!("{on}r := Rail(a) in std.front\np in r.l"))), base - 1);
     assert_eq!(dof(&page(&format!("{on}r := Rail(a) in std.front\np in r.w"))), base - 1);
@@ -83,7 +83,7 @@ fn an_arc_is_the_arc_alone() {
     let at = |line: &str| {
         let e = solved(&page(&format!("{line}\na distance(-12mm, along: v) p")).replace("(7, 3)", "(16, -12)"));
         let p = e.map.ent_named("p").unwrap();
-        e.sketch.pos(p.i())
+        e.sketch.point_xy(p.i())
     };
     assert!((at("p distance(20mm) a").1 + 12.0).abs() < 1e-6);
     let src = page("p in w\na distance(-12mm, along: v) p").replace("(7, 3)", "(16, -12)");
@@ -119,13 +119,13 @@ fn what_no_point_is_in_is_refused() {
     no("p not in P", "have no inside", "not in");
     no("P in p", "`p in P`", "in");
     no("k in l", "`in` does not relate a circle to a line", "in");
-    no("p in(t in (0, 1)) k", "a circle has no start or end", "t in (0, 1)");
+    no("p in(t in (0, 1)) k", "a circle has no start or end", "t");
 }
 
 /// The printer and the lift write the word back.
 #[test]
 fn it_prints_as_it_was_written() {
-    for line in ["p in l", "p in w", "p in k hint(t: 30)", "p in(t == 0.25) l",
+    for line in ["p in l", "p in w", "p in s hint(t: 1)", "p in(t == 0.25) l",
                  "p in(t in (0, 1)) w"] {
         let src = page(line);
         let (mut prog, errs) = crate::common::parse(&src);
@@ -136,5 +136,54 @@ fn it_prints_as_it_was_written() {
         assert!(!flat.contains("coincident"), "{flat}");
         assert_eq!(read(&flat).sketch.user_constraints().len(),
                    read(&src).sketch.user_constraints().len(), "{line}\n{flat}");
+    }
+}
+
+/// **The retired spelling** (#1922): a point `coincident` with what it is in is refused, once and
+/// either way round, naming the membership; and so is the shorthand.  Two like things are
+/// `coincident` as ever.
+#[test]
+fn a_point_and_what_holds_it_are_not_coincident() {
+    for (line, needle) in [
+        ("p coincident l", "`p in l`"), ("l coincident p", "`p in l`"), ("p @ l", "`p in l`"),
+        ("p coincident k", "`p in k`"), ("p coincident P", "`p in P`"),
+        ("P coincident p", "`p in P`"), ("l coincident P", "`l in P`"),
+        ("p coincident(t == 0.25) l", "`p in l`"), ("claim p coincident l", "`p in l`"),
+        ("p coincident w", "k equal w"),
+    ] {
+        let (prog, _, _) = gcs_core::library::parse_linked(&page(line));
+        let said = gcs_core::program::elaborate(&prog).diags;
+        assert_eq!(said.len(), 1, "{line}: {:?}", said.iter().map(|d| &d.message).collect::<Vec<_>>());
+        assert_eq!(said[0].code.as_str(), "E040", "{line}");
+        assert!(said[0].message.contains(needle), "{line}: {}", said[0].message);
+    }
+    for line in ["p coincident q", "p @ q", "l coincident n"] {
+        solved(&page(line));
+    }
+}
+
+/// A line is the infinite line after `every` and `some` too, where no bound is kept all along it:
+/// the piece of it is a `Segment`.
+#[test]
+fn a_whole_line_is_not_ranged_over() {
+    for line in ["every m in l: m distance(<= 90mm) q", "some m in l: m distance(<= 90mm) q",
+                 "claim every m in l: m distance(<= 90mm) q"] {
+        refused(&page(line), "E040", "std.sets.Segment(a, b)", "l");
+    }
+    let solid = page("cap := solid({ x | some z in l: x in std.sets.Segment(d, z) })");
+    refused(&solid, "E040", "std.sets.Segment(l.p1, l.p2)", "l");
+}
+
+/// A line remembers the two points it is drawn between: how far past them a point in it stands.
+#[test]
+fn a_point_past_the_ends_is_said() {
+    let said = |x: &str| {
+        let e = solved(&page(&format!("p in(t == {x}) l")));
+        gcs_core::report::past_ends(&e.sketch, &e.map, "p")
+    };
+    assert!(said("0.5").is_empty() && said("0").is_empty() && said("1").is_empty());
+    for (x, end) in [("1.5", "past b"), ("-0.5", "past a")] {
+        let one = said(x);
+        assert!(one.len() == 1 && one[0].contains(end) && one[0].contains("an end of `l`"), "{one:?}");
     }
 }

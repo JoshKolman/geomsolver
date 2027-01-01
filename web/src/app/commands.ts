@@ -91,7 +91,8 @@ function need(ok: boolean, what: string): boolean {
   return ok;
 }
 
-/** The single incidence button: read the selection and pick the constraint that fits it. */
+/** The single incidence button: read the selection and pick the constraint that fits it —
+ *  two like things `coincident`, a point `in` what holds it. */
 function cCoincident(): void {
   applyWord('coincident', 'two points, a point and a line, two lines, a point and a circle/arc/curve, '
              + 'or a point, line or axis and a plane or axis');

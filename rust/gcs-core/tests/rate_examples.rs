@@ -84,9 +84,9 @@ in std.front {
   low := point
   fix((80mm, -30mm)) low
   a := point hint((0, 0))
-  a coincident(t == 0mm) transition
+  a in(t == 0mm) transition
   b := point hint((70, 20))
-  b coincident(t == L) transition
+  b in(t == L) transition
   down := line(b, low)
   back := line(low, a)
   outline := face(transition from a to b, down, back)

@@ -426,7 +426,13 @@ pub(super) fn lower(toks: Vec<T>) -> Text {
     l.retired();
     let mut out = Vec::with_capacity(toks.len());
     l.range(0, toks.len(), &mut out);
-    let Lowering { words, errs, .. } = l;
+    let Lowering { mut words, errs, .. } = l;
+    // `coincident` as the source writes it, told from one a passage makes (#1922)
+    for (tok, at) in &toks {
+        if matches!(tok, Tok::Ident(w) if w == "coincident") {
+            words.entry(at.lo).or_insert(Lowered::Like);
+        }
+    }
     Text { toks: out, words, errs }
 }
 
@@ -618,7 +624,8 @@ impl Lowering<'_> {
                 return Reads::Boundary;
             }
         }
-        if suffix(t, a, b, "side") {
+        // (`std.side`, and `b.std.side` of a part, is the side plane)
+        if suffix(t, a, b, "side") && word(t, b - 3) != Some("std") {
             self.range(a, b - 2, out);
             return Reads::Side;
         }

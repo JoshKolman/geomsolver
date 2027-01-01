@@ -67,7 +67,7 @@ fn the_pitch_plane_touches_the_gear_cone_with_no_view() {
             "ga := point hint((0, 0, 110.85))\ngb := point hint((0, 103.9, 50.85))\n\
              gax := line(ga, gb)\nfix(x == 0) ga",
         ),
-        ("gax.p1 coincident std.front\n", ""),
+        ("gax.p1 in std.front\n", ""),
         ("M in boundary(gc)\n", "M in boundary(gc)\nstd.front tangent(at: M) boundary(gc)\n"),
     ]);
     let shipped = solved(SHIPPED);

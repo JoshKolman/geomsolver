@@ -88,7 +88,7 @@ fn a_blank_within_a_cylinder_about_an_axis_reads_as_about_its_line() {
                               REGULAR.replace("pinion_blank.material", "trim"));
         reading(&fixtures::gear::read(&whole.replace(&format!("  {REGULAR}"), &trimmed)))
     };
-    let turned = "  turned := axis hint(dir: (0, 0, 1))\n  pinion_cone.ax coincident turned\n";
+    let turned = "  turned := axis hint(dir: (0, 0, 1))\n  pinion_cone.ax in turned\n";
     // 31 mm leaves part of the flank: 30 leaves none of it, and 34 cuts nothing it is read on
     let (line, axis) = (within(31.0, "pinion_cone.ax", ""), within(31.0, "turned", turned));
     let uncut = reading(&fixtures::gear::read(&whole));
