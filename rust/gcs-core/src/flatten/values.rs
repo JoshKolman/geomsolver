@@ -1333,7 +1333,9 @@ impl<'a> Walk<'a> {
                 // so it never becomes an unknown of its own making
                 let axis = || expr::parse_in(text, self.units)
                     .is_ok_and(|p| p.body.deps().iter().any(|n| self.runs(n, vals)));
-                if code == Code::E101 || axis() {
+                // (the body of a word reads its numbers by names nothing but it knows, so what is
+                // stated of one refused is worked out without them and refused anew, #1970)
+                if code == Code::E101 || !self.words.applying.is_empty() || axis() {
                     self.checks.refused.push(span);
                 }
                 self.err(code, span, format!("`{text}`: {e}"))

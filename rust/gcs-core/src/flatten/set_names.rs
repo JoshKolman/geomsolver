@@ -75,9 +75,9 @@ impl Walk<'_> {
         // reading a datum here is no use of it: a frame's own are made only where one is
         let read = self.standard.read.borrow().clone();
         let mut found: Vec<(Span, Code, String)> = Vec::new();
-        let kinds = OnceCell::new();
+        let tables = Tables::default();
         for site in self.sets.made.values().filter(|s| self.written_set(s)) {
-            self.says(site, alias, failed, &kinds, |says| {
+            self.says(site, alias, failed, &tables, |says| {
                 says.body(&site.lit().body);
                 found.extend(says.found.take());
             });
@@ -105,7 +105,7 @@ impl Walk<'_> {
         let none = BTreeSet::new();
         let mut found: Vec<(Span, Code, String)> = Vec::new();
         let (mut broken, mut miscalled) = (Vec::new(), BTreeSet::new());
-        let kinds = OnceCell::new();
+        let tables = Tables::default();
         for (abs, site) in &self.sets.made {
             if let Some((at, why)) = self.of_a_group(site, alias) {
                 found.push((at, Code::E103, why));
@@ -120,7 +120,7 @@ impl Walk<'_> {
             // (a family of sets is called like any component, what it is given held to what its
             // body asks of it, #1952: an author's own says so where it asks)
             if let Some((call, sc)) = site.call().filter(|(c, _)| !self.of_library(c.span)) {
-                self.says_in(site.lit(), sc, BTreeSet::new(), alias, &none, &kinds, |says| {
+                self.says_in(site.lit(), sc, BTreeSet::new(), alias, &none, &tables, |says| {
                     says.called(call);
                     if !says.found.borrow().is_empty() {
                         broken.push(abs.clone());
@@ -132,7 +132,7 @@ impl Walk<'_> {
             if !self.written_set(site) {
                 continue;
             }
-            self.says(site, alias, &none, &kinds, |says| {
+            self.says(site, alias, &none, &tables, |says| {
                 says.drawn.set(self.sets.lowered.contains_key(abs));
                 says.reads(&site.lit().body);
                 if says.quiet.get() || !says.found.borrow().is_empty() {
@@ -216,10 +216,10 @@ impl Walk<'_> {
 
     /// `f` told the reading of the set at `site`.
     fn says(&self, site: &Site, alias: &BTreeMap<String, String>, failed: &BTreeSet<String>,
-            kinds: &OnceCell<BTreeMap<String, EntKind>>, f: impl FnOnce(&Says)) {
+            tables: &Tables, f: impl FnOnce(&Says)) {
         let mut names = BTreeSet::from([site.lit().bound.text.clone()]);
         own(&site.lit().body, &mut names);
-        self.says_in(site.lit(), site.scope(), names, alias, failed, kinds, f);
+        self.says_in(site.lit(), site.scope(), names, alias, failed, tables, f);
     }
 
     /// `f` told the reading in `sc` of what the set `lit` or the call making it says, `names` its
@@ -227,11 +227,11 @@ impl Walk<'_> {
     #[allow(clippy::too_many_arguments)]
     fn says_in(&self, lit: &SetLit, sc: &Scope, names: BTreeSet<String>,
                alias: &BTreeMap<String, String>, failed: &BTreeSet<String>,
-               kinds: &OnceCell<BTreeMap<String, EntKind>>, f: impl FnOnce(&Says)) {
+               tables: &Tables, f: impl FnOnce(&Says)) {
         let sc = Scope { access: self.private_names.clone(),
                          typed: std::rc::Rc::new(self.typed.clone()), ..sc.clone() };
         let vals = Vals::over(sc.vals.clone());
-        f(&Says { walk: self, sc: &sc, own: &names, vals: &vals, lit, alias, kinds, failed,
+        f(&Says { walk: self, sc: &sc, own: &names, vals: &vals, lit, alias, tables, failed,
                   rows: RefCell::default(), found: RefCell::default(), quiet: Cell::default(),
                   drawn: Cell::default() });
     }
@@ -255,6 +255,15 @@ fn mixed<T>(worked: Result<T, crate::expr::ExprError>) -> Option<String> {
     worked.err().filter(|e| e.fault == crate::expr::Fault::Dimension).map(|e| e.message)
 }
 
+/// What the sets of a pass are read by, each worked out once for them all.
+#[derive(Default)]
+struct Tables {
+    /// Every declaration's kind (`Walk::declared_kinds`).
+    kinds: OnceCell<BTreeMap<String, EntKind>>,
+    /// Every name a call or a use bound, whatever became of it (`Walk::aliases`).
+    bound: OnceCell<BTreeSet<String>>,
+}
+
 /// One set's body read (`Walk::set_names`, `Walk::set_reads`).
 pub(super) struct Says<'s, 'w, 'a> {
     pub walk: &'w Walk<'a>,
@@ -266,8 +275,7 @@ pub(super) struct Says<'s, 'w, 'a> {
     /// The set as it is written.
     pub lit: &'s SetLit,
     pub alias: &'s BTreeMap<String, String>,
-    /// Every declaration's kind (`Walk::declared_kinds`), one table for the sets of a pass.
-    kinds: &'s OnceCell<BTreeMap<String, EntKind>>,
+    tables: &'s Tables,
     failed: &'s BTreeSet<String>,
     /// Of each block being read over a list of numbers, what it calls an item, and the items.
     rows: RefCell<BTreeMap<String, Vec<Item>>>,
@@ -443,8 +451,12 @@ impl Says<'_, '_, '_> {
         let Ok(kinds) = param_kinds(&prog.words[k]) else { return };
         match word_args(&prog.words[k], &kinds, w) {
             Err((code, at, m)) => self.say(at, code, m),
-            Ok((values, _)) => for (name, (text, at)) in &values {
+            Ok((values, _)) => for (name, (text, at)) in self.misgiven(k, &kinds, &values) {
                 match kinds.get(name).copied().unwrap_or(Param::Number) {
+                    // (each use of the set would state them anew, as a built-in word's)
+                    Param::Number | Param::Passed if !self.drawn.get()
+                        && crate::expr::limits::written(text, self.walk.units) =>
+                        self.say(*at, Code::E103, super::values::NO_LIMITS.to_string()),
                     Param::Number => self.value(text, text, *at),
                     Param::Entity => {
                         let bare = crate::expr::unhomed(text);
@@ -463,6 +475,25 @@ impl Says<'_, '_, '_> {
                 }
             },
         }
+    }
+
+    /// The `values` a use of the word `k` gives, each number that is not what the body reads it as
+    /// said, as a statement's use is told (`Walk::misgiven`, #1970).
+    fn misgiven<'v>(&self, k: usize, kinds: &BTreeMap<String, Param>,
+                    values: &'v BTreeMap<String, (String, Span)>)
+        -> &'v BTreeMap<String, (String, Span)> {
+        let numbers = values.iter()
+            .filter(|(n, _)| matches!(kinds.get(*n), Some(Param::Number | Param::Passed) | None));
+        let is: BTreeMap<_, _> = numbers.filter_map(|(n, (text, _))| {
+            Some((n.clone(), super::values::value_aff(text, self.vals, self.walk.units).ok()?.dim))
+        }).collect();
+        for (name, wants) in self.walk.misgiven(k, &is).iter() {
+            let (text, at) = &values[name];
+            if let Err(why) = is[name].require(*wants, name) {
+                self.say(*at, Code::E103, format!("`{}`: {why}", crate::expr::unhomed(text)));
+            }
+        }
+        values
     }
 
     /// What a call that makes a set gives for what is drawn (its numbers are said as any call's).
@@ -744,7 +775,7 @@ impl Says<'_, '_, '_> {
 
     /// The kind `abs` is declared as.
     pub(super) fn declared_as(&self, abs: &str) -> Option<EntKind> {
-        self.kinds.get_or_init(|| self.walk.declared_kinds()).get(abs).copied()
+        self.tables.kinds.get_or_init(|| self.walk.declared_kinds()).get(abs).copied()
             .or_else(|| self.walk.datum_kind(abs))
     }
 
@@ -780,9 +811,10 @@ impl Says<'_, '_, '_> {
 
     /// Whether `root` is a name bound here to what is nothing: a call's argument.
     pub(super) fn through_nothing(&self, root: &str) -> bool {
-        self.sc.prefixes.iter().map(|p| format!("{p}{root}")).any(|key| {
-            !self.alias.contains_key(&key) && self.walk.aliases.iter().any(|(k, ..)| *k == key)
-        })
+        let bound = || self.tables.bound.get_or_init(
+            || self.walk.aliases.iter().map(|(k, ..)| k.clone()).collect());
+        self.sc.prefixes.iter().map(|p| format!("{p}{root}"))
+            .any(|key| !self.alias.contains_key(&key) && bound().contains(&key))
     }
 
     /// Whether `r` names nothing here, and nothing was said of it.

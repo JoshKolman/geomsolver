@@ -52,9 +52,77 @@ fn told(doc: &str, says: &[(&str, &str)]) {
     assert_eq!(said(doc), want, "{doc}");
 }
 
+/// The components and words an author might write beside the library's, each asking what one of
+/// those does.
+const OWN: &str = "\
+component Bb(c: point, r: Length) := { q | q distance(<= r) c }
+component Cc(c: point, r: Length) { in std.front { z := point
+  z distance(r) c
+  z distance(r, along: u) c } }
+component Oo(c: point, r: Length) { i := Cc(c, r: r)
+  j := Cc(c, r: 2 * r) }
+q near(d) c := q distance(d) c
+q nearer(d) c := { q distance(d + 1mm) c
+  q distance(d + 2mm, along: u) c }
+q about(d) c := { q nearer(d: d) c }
+";
+
+fn own(doc: &str, says: &[(&str, &str)]) {
+    told(&format!("{OWN}{doc}"), says);
+}
+
+/// The definition's own mistake is said in the definition, whatever a call gives it.
+#[test]
+fn a_definitions_own_mistake_is_said_there() {
+    told("component Dd(c: circle) { in std.front { z := point\n  z distance(2mm) c } }\n\
+          hh := Dd(ring)",
+         &[("distance(2mm)", "E040 `distance` does not relate a point to a circle")]);
+    told("component Dd(c: point) { in std.front { z := point\n  z distance(2mm) c\n  w := point\n  \
+          z distance(2deg) w } }\nhh := Dd(nosuch)",
+         &[("z distance(2deg) w", "E103 `2deg`: `d` is Length, and this is Angle"),
+           ("nosuch", "E101 no such entity: `nosuch`")]);
+    // a word's, once for the use that states it
+    let says = said("q near(d) c := { q distance(d + 1mm + 1deg) c }\n\
+                     in std.front { a near(2mm) b }");
+    assert_eq!(says.len(), 1, "{says:?}");
+    assert!(says[0].1.starts_with("E103 `d + 1mm + 1deg`: `Length` and `Angle`"), "{says:?}");
+}
+
+/// What a word's number is, is what its body reads it as: said of the one given.
+#[test]
+fn a_words_number_is_held_to_what_its_body_reads_it_as() {
+    for (used, at, name) in [
+        ("body.pa round(r: 2deg) body.far", "2deg", "r"),
+        ("body.pa chamfer(d: 2deg) body.far", "2deg", "d"),
+        ("body.near shell(t: 2deg) body", "2deg", "t"),
+        ("round(2deg) body", "2deg", "r"), ("shell(2deg) body", "2deg", "t"),
+        ("claim body.pa round(r: 2deg) body.far", "2deg", "r"),
+        ("param r0: Angle\nbody.pa round(r: r0) body.far", "r0", "r"),
+        ("in std.front { a near(2deg) b }", "2deg", "d"),
+        ("in std.front { a nearer(2deg) b }", "2deg", "d"),
+        ("in std.front { a about(2deg) b }", "2deg", "d"),
+        ("hh := { q | q near(2deg) a }", "2deg", "d"),
+        ("hh := { q | q nearer(2deg) a }\nbb := solid(hh)", "2deg", "d"),
+    ] {
+        own(used, &[(at, &format!("E103 `{at}`: `{name}` is Length, and this is Angle"))]);
+    }
+    // a plain number is of the slot it is put in, and each use says its own
+    for fits in ["body.pa round(r: 2) body.far", "body.pa round(r: 2mm) body.far",
+                 "in std.front { b nearer(3) a }"] {
+        let says = said(&format!("{OWN}{fits}"));
+        assert!(says.iter().all(|(_, m)| !m.starts_with("E103")), "{fits}: {says:?}");
+    }
+    let why = "E103 `2deg`: `r` is Length, and this is Angle";
+    told("body.pa round(r: 2deg) body.far\nbody.pb round(r: 2deg) body.far",
+         &[("2deg", why), ("2deg", why)]);
+}
+
 /// A second mistake beside the first is said as well.
 #[test]
 fn two_mistakes_are_two() {
+    let turned = "E103 `2deg`: `r` is Length, and this is Angle";
+    own("nosuch round(r: 2deg) body.far",
+        &[("nosuch", "E101 no such entity: `nosuch`"), ("2deg", turned)]);
     let none = "E101 no such entity: `nob`";
     let way = "E040 `along` is a direction — `u`, `v` or `n`, an axis or a line — not `nowhere`";
     told("in std.front { a distance(3deg) nob }",
@@ -103,6 +171,19 @@ fn an_interval_whose_ends_do_not_add_says_so() {
         assert_eq!(says.iter().map(|(_, m)| m.clone()).collect::<Vec<_>>(),
                    [format!("E103 `{end}`: `{x}` and `{y}` cannot be added: + needs one dimension, \
                              not two")], "{range}");
+    }
+}
+
+const NO_LIMITS: &str = "E103 a number is given its limits in a drawing or a component, and not in \
+    what a relation word, a set or a traced body states: take it as a number, `word(w)`, and give \
+    it its limits where that is used";
+
+/// Limits given to a word in a set stood nowhere in the text, and unused said nothing.
+#[test]
+fn limits_given_a_word_in_a_set_are_said_there() {
+    for doc in ["hh := { q | q near(3mm +/- 0.1mm) a }",
+                "hh := { q | q near(3mm +/- 0.1mm) a }\nbb := solid(hh)"] {
+        own(doc, &[("3mm +/- 0.1mm", NO_LIMITS)]);
     }
 }
 

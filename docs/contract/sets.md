@@ -92,8 +92,9 @@ and said by the functions that refuse a statement's (`program::wrong_kind`, `no_
 drawn in the body itself is read by its declaration there.  **What is unknown is held to nothing**: a
 face, a solid, a set and whatever else is evaluated, which a region's point reads as no statement does
 (`p distance(in: (0mm, 4mm), along: n) sec`), and what only a use makes.  A **defined word**'s operands
-are held only to being no number: what its body asks of them (`p near(d: 30deg) o`) is the use's to
-say.  Each set is read once, in the document's own resolve: the standard datums are resolved after it,
+are held only to being no number, and its numbers to what its body reads them as (`p near(d: 30deg)
+o`, #1970, `Walk::misgiven`), limits written in one refused as the set's own are.
+Each set is read once, in the document's own resolve: the standard datums are resolved after it,
 with none of what it declares.  Gate: `names::what_a_set_is_given_of_the_wrong_kind_is_said_used_or_not`,
 `names::a_set_given_what_it_asks_for_says_nothing`.
 

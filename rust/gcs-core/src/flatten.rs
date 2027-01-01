@@ -1456,6 +1456,8 @@ struct Rings {
 struct WordState {
     /// Each relation word reached, read once — see `expand_word`.
     kinds: BTreeMap<usize, Option<std::rc::Rc<BTreeMap<String, words::Param>>>>,
+    /// What each was found to be given wrong — see `misgiven`.
+    asked: asked::Asked,
     /// The relation words being applied, outermost first, each with where its outermost use is
     /// written: one reached again inside its own application is defined in terms of itself.
     applying: Vec<(usize, Span)>,

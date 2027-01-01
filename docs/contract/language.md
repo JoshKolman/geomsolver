@@ -1348,6 +1348,10 @@ before ports 0.9 s to 0.4 s.
   document again with the formals found void (`Checks::void`), the instance's body not walked,
   its numbers `Vals::fail`ed and its name among what a refusal leaves unmade, so what reads it is
   quiet too.  A document with no such argument is walked once.
+  **A word's number is what its body reads it as** (`Walk::misgiven`): a parameter declares no type,
+  so the body is read over dimensions alone, through the calls and words it uses, and where another
+  dimension of one parameter mends it that one is E103 at its argument (`body.pa round(r: 2deg)
+  body.far`, at `2deg`).  Where none does, the definition is wrong and says so.
   **A relation with an operand that names nothing is not stated**, so the name is all that is said,
   but for a number no operand could make right and an `along:` that is no direction.
   No curve is traced over what one was left out of (`Checks::unstated`), which would be told what is
