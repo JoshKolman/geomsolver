@@ -68,7 +68,7 @@ fn what_is_picked_writes_as_it_is_named() {
                        y := point in std.front hint((-40, -30))\nl := line(x, y)\n");
     let (e, sk) = read_solved(&src);
     for set in sk.set_uses.iter().filter(|u| set_name(u).is_some()).map(|u| u.set.as_str()) {
-        let on = write(&e, "in", &[("p", "x"), ("set", set)]);
+        let on = write(&e, "in", &[("p", "x"), ("q", set)]);
         assert_eq!(on.refused, None, "{set}");
         assert!(on.text.ends_with(&format!("x in {set}\n")), "{}", on.text);
         let line = gcs_core::lexicon::entry(None, "tangent").unwrap();
