@@ -1163,6 +1163,8 @@ pub(crate) fn written_parts(args: &[OpArg], pairs: bool) -> (Vec<String>, Vec<St
             OpArg::Dim(t, _) => parts.insert(0, t.clone()),
             // a binder is the quantifier's, written before the relation (`write_written`)
             OpArg::Some { .. } => {}
+            // a set's use's, which no source writes
+            OpArg::Through(_) => {}
             OpArg::Within { key, cmp, lo, hi } => {
                 parts.push(place_text(&key.text, *cmp, &lo.0, hi.as_ref().map(|h| h.0.as_str())))
             }
@@ -1279,7 +1281,11 @@ fn write_written(out: &mut String, w: &Written) {
         out.push_str(&format!("({})", parts.join(", ")));
     }
     let last = if infix { 1 } else { 0 };
-    if last < w.ops.len() {
+    // several solids, every two of them (#1894): `clear [a, b]`
+    if !infix && w.ops.len() > 1 {
+        let ops: Vec<String> = w.ops.iter().map(super::ref_text).collect();
+        out.push_str(&format!(" [{}]", ops.join(", ")));
+    } else if last < w.ops.len() {
         out.push(' ');
         operand(out, last);
     }

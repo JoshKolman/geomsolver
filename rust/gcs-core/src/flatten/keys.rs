@@ -25,6 +25,11 @@ pub(super) const SET: &str = "#set";
 /// The number a set's side is grown by, given to the application (`Application::give`).
 pub(super) const GROW: &str = "#grow";
 
+/// What the number a set's side is grown by was after the `k`th of the offsets before it.
+pub(super) fn through(k: usize) -> String {
+    format!("{GROW}{k}")
+}
+
 /// The signed distance a reach's point stands from its foot, given to the application.
 pub(super) const REACH: &str = "#reach";
 
@@ -124,6 +129,11 @@ pub(super) fn foot_chart(application: &str, k: u8) -> String {
 /// A set's surface, made beside it: `{set}#surface`.
 pub(super) fn surface(set: &str) -> String {
     format!("{set}{}", Member::Surface.key())
+}
+
+/// A set written in place in another's body, made beside it: `{set}#in{name}`.
+pub(super) fn in_place(set: &str, name: &str) -> String {
+    format!("{set}#in{name}")
 }
 
 /// The set a set's surface is made beside (`surface`), and whether `set` is one: itself where not.
@@ -254,6 +264,18 @@ pub(super) fn stood(place: &str, frame: &str, path: &str) -> String {
 /// names in a body standing in the frame, and no name the source can read the frame's by.
 pub(crate) fn frame_datums(frame: &str) -> String {
     format!("{frame}#std.")
+}
+
+/// The opposite of the axis or the line `key` (#1897), `-std.x`: `{key}#opposite`, bound by the
+/// elaborator to that one read the other way (`flatten::opposites`).
+pub(crate) fn opposite(key: &str) -> String {
+    format!("{key}{}", crate::vocab::OPPOSITE)
+}
+
+/// Whether `key` is an axis among the datums of a frame, or of a mirrored instance's
+/// (`image_datum`), rather than one of its planes or its origin.
+pub(super) fn datum_axis(key: &str) -> bool {
+    frame_datum(key).is_some_and(|(_, name)| matches!(name, "x" | "y" | "z" | "back"))
 }
 
 /// Where `key` is one of a frame's own standard datums (`frame_datums`): the frame, and the

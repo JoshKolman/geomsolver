@@ -446,7 +446,7 @@ impl<'r> Plan<'r> {
                 Some(solid) => Ok(solid),
                 None => cell.borrow_mut().eval(b.stock,request.clone()).map_err(Failed::Refused),
             };
-            let mut fetch = |x: i64,op: Op,solid: &Brep| -> Result<Fetched<'static>,Failed> {
+            let mut fetch = |x: i64,op: Op,solid: Option<&Brep>| -> Result<Fetched<'static>,Failed> {
                 cell.borrow_mut().operand(id,x,op,solid,&request).map_err(Failed::Refused)
             };
             super::body_by(b,&called,floor,&mut strata,&mut stock,&mut fetch)
@@ -457,15 +457,18 @@ impl<'r> Plan<'r> {
         out
     }
 
-    /// Operand `x` of body `id`'s step `op`, the body so far `solid`, the body asked under `request`.
-    fn operand(&mut self,id: i64,x: i64,op: Op,solid: &Brep,request: &Request) -> Result<Fetched<'static>,Refusal> {
+    /// Operand `x` of body `id`'s step `op`, the body so far `solid`, the body asked under `request`;
+    /// `Fetched::Asks` where no body is given and the operand is read of it.
+    fn operand(&mut self,id: i64,x: i64,op: Op,solid: Option<&Brep>,request: &Request) -> Result<Fetched<'static>,Refusal> {
         if op == Op::Union { return Ok(Fetched::Operand(std::borrow::Cow::Owned(self.eval(x,request.clone())?))) }
-        if self.mode == Mode::Planned && op == Op::Cut {
-            if let Some(done) = self.fused(id,x,solid)? { return Ok(Fetched::Done(done)) }
-        }
-        // (the body so far a region only where the operand is asked within one and can be narrowed)
+        // (the body so far a region only where the operand is asked within one and can be narrowed; a
+        // sweep a fused rule reads is both, `fused`)
         if self.asked.get(&x).copied().unwrap_or(true) || !self.narrows(x) {
             return Ok(Fetched::Operand(std::borrow::Cow::Owned(self.eval(x,Request::Whole)?)))
+        }
+        let Some(solid) = solid else { return Ok(Fetched::Asks) };
+        if self.mode == Mode::Planned && op == Op::Cut {
+            if let Some(done) = self.fused(id,x,solid)? { return Ok(Fetched::Done(done)) }
         }
         let mut region = Region::of(solid.clone());
         if let Request::Within(r) = request { region = region.met(r) }
@@ -699,8 +702,7 @@ pub fn reads(n: &Node) -> Option<Vec<i64>> {
         Node::Prism {..} | Node::Revolve {..} | Node::Hull {..} | Node::Sewn {..} | Node::Canal {..} | Node::Family(_)
         | Node::Carried {..} | Node::Given(_) => Vec::new(),
         Node::Placed {source,..} => vec![*source],
-        Node::Through {uses,..} => uses.iter().flat_map(|u| u.sources.iter().copied()).collect(),
-        Node::Half {sources,..} | Node::Endless {sources,..} => sources.clone(),
+        Node::Through {uses,..} | Node::Half {uses,..} | Node::Endless {uses,..} => uses.iter().flat_map(|u| u.sources.iter().copied()).collect(),
         Node::Body(b) => std::iter::once(&b.stock).chain(b.sets().into_iter().flat_map(|(_,l)| l)).copied().collect(),
         Node::Grown {body,pieces} => { let mut out = all(&mut pieces.iter())?; out.push(*body); out }
         Node::Region(kept) => all(&mut kept.iter().map(|k| &k.node))?,

@@ -280,7 +280,7 @@ fn settle_rate(
                 crate::syntax::OpArg::Named(n, Arg::Ref(r)) if n.text == "along" => Some(r),
                 _ => None,
             });
-            let (Some(along), Some((text, span)), 2) = (along, w.dim(), w.args.len()) else {
+            let (Some(along), Some((text, span)), 2) = (along, w.dim(), w.args_said()) else {
                 return Err((w.word.span, format!("{held}: `distance(d, along: l)`, `l` a line or \
                     an axis")));
             };
@@ -1100,7 +1100,17 @@ fn solid_word(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> bool {
         cx.diags.push(Diag::on(Code::E040, st, message));
         return true;
     }
-    crate::constraints::solid_word(&w.word.text).is_some()
+    crate::constraints::solid_word(&w.word.text).is_some() || faces_touch(&cx.sk, &cx.res, w)
+}
+
+/// **Whether `w` says two faces of solids touch** (#1895), or was meant to: `touches` with a face,
+/// or a solid, to either side.  Between a free curve and a line it is that curve's constraint.
+pub(super) fn faces_touch(sk: &Sketch, res: &Resolver, w: &crate::syntax::Written) -> bool {
+    w.word.text == "touches" && w.ops.len() == 2 && w.ops.iter().any(|o| match res.operand(sk, o) {
+        Ok(Operand::Face(_)) => true,
+        Ok(Operand::Ent(e) | Operand::Body(e)) => e.kind == EntKind::Solid,
+        _ => false,
+    })
 }
 
 /// What a set's use may be: a set's points are points — `coincident` puts one on it, `inside` and
@@ -1659,6 +1669,32 @@ fn derivative(
     Some(())
 }
 
+/// **A ball or a cylinder an unknown shrinks is still there** (#1920) for the point `c` puts at a distance
+/// from it, once offset again: the point is as far from its centre as the offsets after each amount to, a
+/// bound beside the row, which the solution is held to.  `through` is `OpArg::Through`, read.
+fn still_there(cx: &mut Elab<'_>, r: &ResolvedRelation<'_>, c: &Constraint,
+               through: &[crate::model::TermNumber]) -> Result<(), String> {
+    let slot = c.kind.dimension_slot().expect("a distance is a number");
+    let Some((w, (last, span))) = r.written.and_then(|w| Some((w, w.dim()?))) else { return Ok(()) };
+    let end = term_number(&c.args[slot], &cx.sk, SpecKind::Length);
+    // (its own radius, the first, is the set as written)
+    for ((text, _), n) in w.through().iter().zip(through).skip(1) {
+        let mut held = c.clone();
+        held.args[slot] = match &end {
+            // the unknown alike in both, what is left is a number stated
+            Some(e) if e.free == n.free => CArg::Num(e.c - n.c),
+            _ => {
+                let arg = Arg::Dim { text: format!("({last}) - ({text})"), span };
+                to_arg(&cx.sk, &cx.res, SpecKind::Length, &arg).map_err(|_| format!("`{text}` may \
+                    shrink a set to nothing, which is not known before it is offset again"))?
+            }
+        };
+        held.bound = Some(crate::constraints::Bound { cmp: crate::vocab::Cmp::Ge, hi: None });
+        cx.sk.add_quiet(held);
+    }
+    Ok(())
+}
+
 /// The constraint added, its id returned — but a bound a set put on a region solid's probe is a
 /// term of the solid, never a row (§6.21), and an offset a set put on its number (F4) one too.
 fn region_or_row(
@@ -1694,10 +1730,25 @@ fn region_or_row(
             }
         }
     };
+    // what the number came to after each offset but the last, of a set offset more than once (#1920)
+    let mut through = Vec::new();
+    for (text, span) in r.written.map_or(&[][..], |w| w.through()) {
+        match super::regions::length_term(&cx.sk, &cx.res, text, *span) {
+            Ok(n) => through.push(n),
+            Err(_) => {
+                let message = "an offset is stated or reads one unknown of the drawing";
+                cx.diags.push(Diag::on(Code::E040, st, message.into()));
+                return None;
+            }
+        }
+    }
     // what a set's body states at its envelope's hidden point is the surface the envelope reads
     // (#283), never a row
     if let Some(e) = super::envelopes::probe_reader(&cx.sk, &c) {
+        let one = super::regions::one_offset(&cx.sk, &c, &through, &term_name);
         let read = match grow {
+            _ if one != Ok(true) => Err(one.err().unwrap_or_else(||
+                crate::solid::region::offsets::not_one(&term_name))),
             Some(_) => Err("an envelope's set is a surface, not one grown from another".into()),
             None => super::envelopes::set_shape(&mut cx.sk, &c, e),
         };
@@ -1734,7 +1785,8 @@ fn region_or_row(
                 Ok(crate::model::RegionTerm { name: term_name,
                     ..crate::model::RegionTerm::new(shape, crate::vocab::Cmp::Le, at) })
             }
-            false => region_term(&cx.sk, &c, probe, grow, term_name),
+            false => region_term(&cx.sk, &c, probe, grow, term_name)
+                .map(|t| crate::solid::region::offsets::taken(t, through)),
         };
         match term {
             Ok(t) => cx.probes.terms.get_mut(&probe).expect("a probe's terms").push(t),
@@ -1750,6 +1802,20 @@ fn region_or_row(
             .to_string();
         cx.diags.push(Diag::on(Code::E040, st, message));
         return None;
+    }
+    // a set shrunk away to nothing has no distance from it, however it is grown after (#1920)
+    match super::regions::one_offset(&cx.sk, &c, &through, &term_name) {
+        Ok(true) => {}
+        Ok(false) => {
+            if let Err(message) = still_there(cx, r, &c, &through) {
+                cx.diags.push(Diag::on(Code::E040, st, message));
+                return None;
+            }
+        }
+        Err(message) => {
+            cx.diags.push(Diag::on(Code::E040, st, message));
+            return None;
+        }
     }
     Some(cx.sk.add_quiet(c))
 }
@@ -2023,6 +2089,11 @@ fn bound_of(
                 super::regions::of_slot(&v, sk, ckind.dimension_kind(), ckind.spec()[i].0)
                     .map_err(|m| (Code::E103, arg_span(a), m))?;
             }
+            // nothing would say how the bound moves with it (#1898)
+            if matches!(&v, CArg::Expr(e) if crate::expr::has_limits(&e.text)) {
+                return Err((Code::E103, arg_span(a), "an interval's upper end is one number, and \
+                    this has limits: write two bounds, `distance(>= a)` and `distance(<= b)`".into()));
+            }
             Some(settled_number(&v, sk).ok_or_else(not)?)
         }
     };
@@ -2121,13 +2192,23 @@ pub(crate) fn written_zero(text: &str, units: crate::units::Units) -> bool {
 }
 
 /// What `along:` is, refusing what it is not, `w` the statement it was written in.
-fn no_direction(what: &str, w: Option<&crate::syntax::Written>) -> String {
+pub(crate) fn no_direction(what: &str, w: Option<&crate::syntax::Written>) -> String {
     // a retired word is said as what it became: `x` is the view's `u` (#268), `left` that with
     // the number's sign turned (#76)
     if let Some((now, turned)) = crate::constraints::retired_word(what) {
-        let number = w.and_then(|w| w.dim()).map(|(t, _)| match turned {
+        let way = |t: &str| match turned {
             true => crate::syntax::negated(t),
             false => t.trim().to_string(),
+        };
+        // (a bound is a bound still, and turned with its number)
+        let number = w.and_then(|w| Some((w.dim()?.0, w.bound()))).map(|(t, by)| match by {
+            None => way(t),
+            Some((_, Some((hi, _)))) if turned => format!("in: ({}, {})", way(hi), way(t)),
+            Some((_, Some((hi, _)))) => format!("in: ({}, {})", way(t), way(hi)),
+            Some((c, None)) => {
+                let c = c.turned().filter(|_| turned).unwrap_or(c);
+                format!("{} {}", c.text(), way(t))
+            }
         });
         let write = match (w.map(|w| w.word.text.as_str()), number) {
             (Some("level"), _) => format!("`level({now})`"),

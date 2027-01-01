@@ -55,13 +55,13 @@ fn recognised(sk: &Sketch, solid: usize) -> Option<(&FaceRef, &RegionTerm)> {
     let [t] = &terms[..] else { return None };
     let RegionShape::Measured { of } = &t.shape else { return None };
     let [(Target::Set { terms: inner, .. }, c)] = &of[..] else { return None };
-    if *c != 1.0 || t.cmp != Cmp::Le || t.hi.is_some() || t.grow.is_some() {
+    if *c != 1.0 || t.cmp != Cmp::Le || t.hi.is_some() || !t.unmoved() {
         return None;
     }
     let [s] = &inner[..] else { return None };
     let RegionShape::FaceSide { face } = &s.shape else { return None };
     let at_nothing = s.lo.free.is_none() && s.lo.c == 0.0;
-    (s.cmp == Cmp::Le && s.hi.is_none() && s.grow.is_none() && at_nothing && !face.surface && !face.smooth)
+    (s.cmp == Cmp::Le && s.hi.is_none() && s.unmoved() && at_nothing && !face.surface && !face.smooth)
         .then_some((face, t))
 }
 

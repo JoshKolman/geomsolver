@@ -57,7 +57,7 @@ pub fn tool_brep(sk: &Sketch,swept: usize) -> Result<std::sync::Arc<crate::brep:
     if sk.reads_reflected(source,swept) { return image(sk,source) }
     sk.caches.tool.get_or(source,super::MemoKey::of(sk,source),|| {
         let name = &sk.solids[source].name;
-        crate::brep::recipe::build(&recipe(sk,source)?).map(std::sync::Arc::new)
+        built(sk,source,RecipeOf::default(),|r| crate::brep::recipe::build(r))?.map(std::sync::Arc::new)
             .map_err(|e| format!("`{name}` builds no boundary to read: {e}"))
     })
 }
@@ -71,7 +71,7 @@ pub(crate) fn image(sk: &Sketch,o: usize) -> Result<std::sync::Arc<crate::brep::
     if contains_sweep(sk,o) { return Err(unreflected(&name())) }
     let m = reflection(sk,o).ok_or_else(|| format!("`{}`: its mirror's plane is not there",name()))?;
     sk.caches.image.get_or(o,super::MemoKey::image(sk,o,&m),|| {
-        let built = crate::brep::recipe::build(&recipe(sk,o)?).map_err(|e| format!("`{}` builds no boundary to read: {e}",name()))?;
+        let built = built(sk,o,RecipeOf::default(),|r| crate::brep::recipe::build(r))?.map_err(|e| format!("`{}` builds no boundary to read: {e}",name()))?;
         built.reflected(&m).map(std::sync::Arc::new).map_err(|e| format!("`{}` mirrored: {e}",name()))
     })
 }
@@ -107,7 +107,7 @@ pub fn recipe_about(sk: &Sketch,root: usize,by: [f64;3]) -> Result<Recipe,String
 /// commons, and what reads its faces (a round's fill and cut, the stratum) left out — never
 /// lowered, so a body rounded all over is read as cheaply as one with no round.
 pub fn recipe_of_terms(sk: &Sketch,root: usize,by: [f64;3]) -> Result<Recipe,String> {
-    Ok(recipe_walk(sk,root,false,Some(by),true,None)?.recipe)
+    Ok(recipe_walk(sk,root,RecipeOf {about:Some(by),terms:true,..Default::default()})?.0.recipe)
 }
 
 /// One continuous sweep a static recipe left out of a body's cuts: the swept
@@ -171,7 +171,7 @@ pub(crate) struct Over<'a> { pub of: usize,pub made: &'a std::sync::Arc<crate::b
 /// was built, for a rolled round to be rolled against (#904).
 pub(crate) fn recipe_over(sk: &Sketch,root: usize,over: Over) -> Result<Recipe,String> {
     let (body,made) = (over.of,over.made);
-    let mut recipe = recipe_walk(sk,root,true,None,false,Some(over))?.recipe;
+    let mut recipe = recipe_walk(sk,root,RecipeOf {static_only:true,over:Some(over),..Default::default()})?.0.recipe;
     let reads = |n: &recipe::Named| matches!(&n.node,Node::Lowered(l) if l.stratum.as_ref().is_some_and(|b| b.stock == static_id(body)));
     if recipe.nodes.iter().any(reads) {
         recipe.nodes.insert(0,recipe::Named {id:static_id(body),name:sk.solids[body].name.clone(),said:None,
@@ -291,13 +291,46 @@ pub(crate) fn swept_cut(sk: &Sketch,i: usize) -> Result<Option<SweptCut>,String>
 }
 
 fn recipe_with(sk: &Sketch,root: usize,static_only: bool,about: Option<[f64;3]>) -> Result<StaticRecipe,String> {
-    recipe_walk(sk,root,static_only,about,false,None)
+    Ok(recipe_walk(sk,root,RecipeOf {static_only,about,..Default::default()})?.0)
 }
 
-/// `recipe_with`, the root's late sets left out where `terms` (`recipe_of_terms`), or the root a late
-/// term of the body `over` (`recipe_over`).
-fn recipe_walk(sk: &Sketch,root: usize,static_only: bool,about: Option<[f64;3]>,terms: bool,over: Option<Over>)
-    -> Result<StaticRecipe,String> {
+/// Which recipe of a solid is written: its sweeps' cuts left to its graph (`recipe_static`), about
+/// another origin (`recipe_about`), its late sets left out (`recipe_of_terms`), or as a late term of
+/// the body `over` (`recipe_over`).
+#[derive(Clone,Copy,Default)]
+pub(crate) struct RecipeOf<'a> { pub static_only: bool,pub about: Option<[f64;3]>,pub terms: bool,pub over: Option<Over<'a>> }
+
+/// **What `make` builds of solid `root`'s recipe** (#1912), or why the recipe is not written.  Where it
+/// builds nothing, the recipe is written again with its tools of no end ended apart (`document::Apart`),
+/// where that ends one otherwise: a body beside `root` that the kernel refuses is then none of it.
+pub(crate) fn built<T,E>(sk: &Sketch,root: usize,of: RecipeOf,mut make: impl FnMut(&Recipe) -> Result<T,E>)
+    -> Result<Result<T,E>,String> {
+    let (written,apart) = recipe_walk(sk,root,of)?;
+    let made = make(&written.recipe);
+    if made.is_ok() || apart { return Ok(made) }
+    Ok(match recipe_once(sk,root,of,true) { Ok((again,true)) => make(&again.recipe),_ => made })
+}
+
+/// Solid `root`'s recipe, and whether its tools of no end are ended apart in it: only where it is not
+/// written, or its graph is not, with each ended by every body it is applied to (#1912).
+fn recipe_walk(sk: &Sketch,root: usize,of: RecipeOf) -> Result<(StaticRecipe,bool),String> {
+    let first = recipe_once(sk,root,of,false);
+    if first.as_ref().is_ok_and(|(r,_)| r.graph.is_ok()) || !(0..sk.solids.len()).any(|i| super::document::ends_nowhere(sk,i)) {
+        return first;
+    }
+    match (first,recipe_once(sk,root,of,true)) {
+        (Err(_),Ok((again,true))) => Ok((again,true)),
+        // (what is refused of it still is its own to say)
+        (Err(_),Err(why)) => Err(why),
+        (Ok(_),Ok((again,true))) if again.graph.is_ok() => Ok((again,true)),
+        (first,_) => first,
+    }
+}
+
+/// `recipe_walk` written one way: each tool of no end ended by every body it is applied to, or
+/// `apart` by those `root` is made of (`document::Apart`), and whether any was.
+fn recipe_once(sk: &Sketch,root: usize,of: RecipeOf,apart: bool) -> Result<(StaticRecipe,bool),String> {
+    let RecipeOf {static_only,about,terms,over} = of;
     // (every solid under the root read, each by its key: held still, what a face family reads is
     // written out once, not at every region of every body it is a wall of)
     let _holding = sk.caches.held.open();
@@ -307,6 +340,7 @@ fn recipe_walk(sk: &Sketch,root: usize,static_only: bool,about: Option<[f64;3]>,
     let w = Writer {scale,about};
     let mut walk = Walk::new(sk,static_only);
     walk.terms_of = terms.then_some(root);
+    walk.among = apart.then(|| super::document::Apart::of(sk,root));
     if matches!(sk.solids[root].def,SolidDef::Swept {..}) { walk.own = tool_chain(sk,root).0; }
     if let Some(o) = over {
         walk.over = Some(o.of);
@@ -344,7 +378,7 @@ fn recipe_walk(sk: &Sketch,root: usize,static_only: bool,about: Option<[f64;3]>,
             graph",sk.solids[other].name,sk.solids[root].name)),
         None => graph,
     };
-    Ok(StaticRecipe {recipe,sweeps:walk.sweeps,graph})
+    Ok((StaticRecipe {recipe,sweeps:walk.sweeps,graph},walk.apart.get()))
 }
 
 impl Walk<'_> {
@@ -368,6 +402,10 @@ impl Walk<'_> {
                     s
                 }
             };
+            // a body no tool was ended for is none to write (`Apart` holds every one there is)
+            if walk.among.as_ref().is_some_and(|a| !a.among.contains(&i)) && matches!(sk.solids[i].def,SolidDef::Body {..}) {
+                return Err(format!("`{}` is no part of the solid its recipe is written for",sk.solid_name(i)));
+            }
             let dependencies = match &sk.solids[i].def {
                 _ if let Some(s) = &shell => s.reads(),
                 SolidDef::Body {..} if !ready => walk.sets(i)?,
@@ -378,7 +416,7 @@ impl Walk<'_> {
                 // round, built after what it is rolled on is cut (`rolled`)
                 _ => {
                     let operands = sk.solids[i].operands();
-                    let mut on: Vec<u32> = super::evaluation_operands(sk,i)?.into_iter().filter(|o| !walk.nowhere(o)
+                    let mut on: Vec<u32> = walk.evaluated_over(i)?.into_iter().filter(|o| !walk.nowhere(o)
                         && !walk.stood_for(*o) && (operands.contains(o) || !walk.rolled(*o))).collect();
                     // a body grown is built on the body's own boundary
                     on.extend(walk.route(i).and_then(|r| r.built_on()));
@@ -437,6 +475,11 @@ struct Walk<'a> {
     /// The body whose late term the root is, built on its own over that body as its other terms make
     /// it (`recipe_over`): what a rolled round of the root is rolled against, the node `static_id`.
     over: Option<usize>,
+    /// What the root is made of, where the tools of no end are ended by those bodies alone (#1912): none
+    /// where each is ended by every body it is applied to.
+    among: Option<super::document::Apart>,
+    /// Whether a tool was ended by fewer bodies than it is applied to.
+    apart: std::cell::Cell<bool>,
 }
 
 impl<'a> Walk<'a> {
@@ -444,7 +487,24 @@ impl<'a> Walk<'a> {
         let mut users: BTreeMap<u32,usize> = Default::default();
         for s in &sk.solids { for o in s.operands() { *users.entry(o).or_default() += 1; } }
         Walk {sk,static_only,users,groups:Default::default(),routes:Default::default(),bodies:Default::default(),sweeps:Vec::new(),
-            chains:Default::default(),unrounded:Default::default(),terms_of:None,own:Vec::new(),over:None}
+            chains:Default::default(),unrounded:Default::default(),terms_of:None,own:Vec::new(),over:None,
+            among:None,apart:Default::default()}
+    }
+
+    /// The bodies tool `i` is ended by in this recipe where not by all it is applied to (`Apart::ended`).
+    fn ended_apart(&self,i: usize) -> Option<Vec<u32>> {
+        let own = self.among.as_ref()?.ended(self.sk,i)?;
+        self.apart.set(true);
+        Some(own)
+    }
+
+    /// The solids solid `i` is evaluated over (`evaluation_operands`), those of a tool of no end the
+    /// material of the bodies this recipe ends it by.
+    fn evaluated_over(&self,i: usize) -> Result<Vec<u32>,String> {
+        match self.ended_apart(i) {
+            Some(bodies) => super::document::ended_by(self.sk,i,&bodies),
+            None => super::evaluation_operands(self.sk,i),
+        }
     }
 
     /// Solid `o`'s route, where it is a region.
@@ -661,7 +721,10 @@ impl<'a> Walk<'a> {
                 }
                 // in general position: the common of its terms' primitives, where they are ones that
                 // construction makes (#238)
-                super::region::Route::Bounded(b) => b.map_err(|e| said(sk,i,e))?.node(sk,w,dependencies)?,
+                super::region::Route::Bounded(b) => b.map_err(|e| said(sk,i,e))?.node(sk,w,&match super::defined::kept_endless(sk,i) {
+                    true => ended_by(sk,i,w,dependencies,self.ended_apart(i).as_deref())?,
+                    false => Vec::new(),
+                })?,
                 // within reach of a body: the body and what lies within reach of each face, edge
                 // and corner, glued to it
                 super::region::Route::Grown(g) => g.map_err(|e| said(sk,i,e))?.node(w),
@@ -690,17 +753,9 @@ impl<'a> Walk<'a> {
                 Node::Prism {profile:profile(sk,*face as usize,w)?,from:from.value*scale,to:to.value*scale,
                     draft:draft.as_ref().map(|d| d.value)}
             }
-            // through everything (#737): a use a body it is applied to, its material as the walk
-            // keeps it (`dependencies`), and the placement its copy stands the profile at
-            SolidDef::Through {face} => {
-                let uses = super::uses(sk,i).into_iter().map(|u| {
-                    let material = super::document::material_sources(sk,u.body)?;
-                    let sources: Vec<u32> = material.into_iter()
-                        .filter(|o| dependencies.contains(o)).collect();
-                    Ok(recipe::Use {sources:ids(&sources),matrix:u.pose.map(|pose| w.matrix(placement_matrix(pose,scale)))})
-                }).collect::<Result<Vec<_>,String>>()?;
-                Node::Through {profile:profile(sk,*face as usize,w)?,uses}
-            }
+            // through everything (#737): ended by the material of each body it is applied to
+            SolidDef::Through {face} =>
+                Node::Through {profile:profile(sk,*face as usize,w)?,uses:ended_by(sk,i,w,dependencies,self.ended_apart(i).as_deref())?},
             SolidDef::Revolve {face,axis,sweep,sense} => {
                 // Use the profile's frame for both axis endpoints, as the solid
                 // evaluator does; a line need not have its own plane membership.
@@ -721,11 +776,22 @@ impl<'a> Walk<'a> {
             // about another origin than the world's
             SolidDef::Given(g,at) => Node::Given(g.node(sk.stood(at)
                 .ok_or_else(|| format!("`{}`: the frame it stands in is not there",solid.name))?,w.about)),
+            SolidDef::Empty => return Err(format!("`{}`: {}",solid.name,crate::model::EMPTY)),
             SolidDef::Family {..} => Node::Family(super::family::family(&super::family::walls(sk,i)
                 .map_err(|e| format!("`{}`: {e}",solid.name))?,w)),
         };
         Ok((node,called))
     }
+}
+
+/// **What ends tool `i`, one with no end of its own, as its node says it** (`document::ends`): its
+/// material as the walk keeps it (`written`, the solids written before it), and where the tool
+/// stands among it.  Only the bodies `by`, where not every one it is applied to (`Walk::ended_apart`).
+pub(super) fn ended_by(sk: &Sketch,i: usize,w: &Writer,written: &[u32],by: Option<&[u32]>) -> Result<Vec<recipe::Use>,String> {
+    Ok(super::document::ends(sk,i,by)?.into_iter().map(|e| {
+        let sources: Vec<u32> = e.sources.into_iter().filter(|o| written.contains(o)).collect();
+        recipe::Use {sources:ids(&sources),matrix:e.pose.map(|pose| w.matrix(placement_matrix(pose,w.scale)))}
+    }).collect())
 }
 
 /// **A sweep as a node of its body's graph** (#1068 G4): its tool's node, its motion's trajectory

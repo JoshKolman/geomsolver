@@ -510,6 +510,16 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   tints and **never changes the face** (background/box-shadow/outline, not border/padding).  Run
   `npm run overlay` (headless Chrome, the real `CodeEditor`) when you touch `editor.ts`;
   `make test` cannot.
+- **How a measurement varies with the drawing's limits is read off its linear equations** (#1898,
+  `diagnose::certified::linear`). The measurement is one row more on a copy of the drawing, and from
+  its columns back through `Order`'s blocks it is written as a sum of the drawing's rows, each times
+  a number. That holds at every pose the rows hold at, so what one of each number with limits is
+  worth in it is the sum's, with a bound on what the solve and rounding leave. Nothing is stepped or
+  sampled. **No answer** (`Bent`), asked of everything joined to the measurement through what the
+  limits move, before it and after: an equation that is not linear, a loop of stated sizes, a bound
+  (what is held at one moves with it: it is followed as an equation is), a size of a magnitude less
+  than nothing, a freedom. A freedom that cancels is none: what rounding leaves of it counts at
+  `FAR` times the drawing's size. Gate: `tests/tolerances.rs`.
 - **The least of a number** (`least L`, §9.13, 0.370, #74; `least.rs`, `CKind::Least`,
   `StmtKind::Least`, `program/least.rs`): no freedom of the drawing makes the declared unknown `L`
   smaller.  **It is met last, and then is rows.**  A document solve clears `Sketch::leasts`, solves the

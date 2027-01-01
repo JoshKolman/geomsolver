@@ -81,10 +81,9 @@ impl Sketch {
             return Ok(());
         }
         self.redefine(body, |d| d.body_set(word).map(|set| set.push(tool as u32)));
-        if crate::solid::reaches(self, body as u32, body as u32) {
+        if let Some(why) = crate::solid::unmakeable(self, body as u32, Some(tool as u32)) {
             self.solids[body].def.body_set(word).expect("a body").pop();
-            return Err(format!("`{}` would be made of itself: `{}` is made of it",
-                               name(self, body), name(self, tool)));
+            return Err(why);
         }
         Ok(())
     }

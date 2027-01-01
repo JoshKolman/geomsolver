@@ -182,3 +182,21 @@ fn a_renamed_lists_mistake_is_said_once() {
                               in std.front { repeat x in mine { p := fix((x, 0mm)) point } }\n"));
     assert!(e.len() == 1 && e[0].contains("own.1"), "{e:?}");
 }
+
+/// **A set reads an imported group's numbers by either name**, and one the group has not is said at
+/// the number, whether or not the set is used (#1917).
+#[test]
+fn a_renamed_groups_member_is_judged_in_a_set() {
+    for (group, bore) in [("seal", "bore"), ("m", "bore"), ("m.lip", "k")] {
+        let head = "use mid (m)\nuse big (seal)\no := point in std.top\n";
+        for used in ["", "q := point in std.top\nq in t\n"] {
+            let set = |member: &str| format!("{head}t := {{ p | o distance(<= {group}.{member}) p \
+                                              }}\n{used}");
+            assert!(errors(&read("", &set(bore))).is_empty(), "{}", set(bore));
+            let n = format!("{group}.nosuch");
+            assert_eq!(errors(&read("", &set("nosuch"))),
+                [format!("E101: `{n}`: `{n}` is not defined: nothing by that name was drawn or \
+                          declared")]);
+        }
+    }
+}
