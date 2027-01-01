@@ -6681,8 +6681,11 @@ its surface with nothing said. `Tolerance::FABRICATION` is the number and `held_
 chosen, for the terminal, the page and an assembly's parts alike (`exported`); a stated tolerance wins,
 finer or coarser. The STL is meshed within what its solid was held to (`Exact::held`). It is no
 licence for the STEP's fitted curves, which stay `Fit::Exact`. A static body's surfaces are exact: it
-is held to none, its files as they were. A build that writes no file, a claim's or a picture's, keeps
-the gross bars (`export::exact` given none).
+is held to none, its files as they were. **A build a body's faces are read off is the file's**
+(#1974, `brep::export::made`): held to the same, kept (`caches.swept_exact`), and the file where no
+other tolerance is stated, so an answer is of the body as it is made and the body is built once.  Any
+other build that writes no file, a claim's about the solid or a picture's, keeps the gross bars
+(`export::exact` given none).
 (`native_sweeps::a_file_of_a_swept_body_is_held_to_ten_micrometres_unasked`,
 `native_sweeps::the_pinion_written_unasked_is_within_ten_micrometres`: 16.9 µm off its crown's inner
 round at the gross bars, where it now measures within 10.)

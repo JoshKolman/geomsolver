@@ -71,6 +71,15 @@ pub fn exported(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,
     exact(sk,body,admitted,held_to(sk,body,stated),say)
 }
 
+/// **Solid `body`, which a sweep cuts, as a file of it has it where no tolerance is stated, kept** (#1974):
+/// what its faces are read off.  The file then written is this build, and not another (`build`).
+pub(crate) fn made(sk: &Sketch,body: usize) -> Result<Exact,ExportRefusal> {
+    let built = exported(sk,body,None,None,&Say {stage:&|_: &str| {},mark:&|_| {}})?;
+    let held = held_to(sk,body,None).map(|t| t.millimetres.to_bits());
+    sk.caches.swept_exact.put(body,crate::solid::MemoKey::of(sk,body),(held,std::rc::Rc::new(built.clone())));
+    Ok(built)
+}
+
 /// Solid `body` of the sketch built by this kernel. A body with swept cuts is admitted to the
 /// generating-sweep class first (`admission` where the host made it, else here). A body built with
 /// no face is refused as empty (`emptied`), however it was built, so no file is written of it.  Nor is
@@ -133,6 +142,14 @@ fn build(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,toleran
         (say.stage)(&format!("`{}` is `{}` placed: one build of their binding",sk.solid_name(body),sk.solid_name(rep)));
         return Ok(placed)
     }
+    // (one whose faces were read is built already, as its file is)
+    if cad::contains_sweep(sk,body) {
+        let held = sk.caches.swept_exact.get(body,&crate::solid::MemoKey::of(sk,body));
+        if let Some((_,e)) = held.filter(|(t,_)| t.is_some() && *t == tolerance.map(|t| t.millimetres.to_bits())) {
+            (say.stage)(&format!("`{}` as its faces were read: one build",sk.solid_name(body)));
+            return Ok((*e).clone())
+        }
+    }
     own(sk,body,admitted,tolerance,say)
 }
 
@@ -157,6 +174,7 @@ fn own(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tolerance
             Some(a) => a,
             None => { made = admission::admit_body(sk,body,&admission::Options::default())?; (say.mark)(Stage::Admission); &made }
         };
+        crate::progress::made(crate::progress::Made::Built,|| sk.solids[body].name.clone());
         let (built,blank) = super::sweep::build(sk,body,&recipe,admission,tolerance,say)?;
         let blanks = vec![blank.into()];
         return Ok(match built {

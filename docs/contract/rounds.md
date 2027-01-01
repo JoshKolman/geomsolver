@@ -71,8 +71,9 @@ other ``), and the build of the body rounded says which of its terms it has reac
 A body the seeds do not build (a short side
 between two corner rounds seeded with its ends past each other) is read where the drawing solves,
 never taken as every face meeting every other (#994, [language.md](language.md),
-`tests/short_straights.rs`); a body a sweep cuts, whose boundary is its field's, still is, and its
-round still makes a copy for every two and three of its faces. **Both faces are one body's** (#961,
+`tests/short_straights.rs`); a body a sweep cuts still is, where no condition of the document has
+asked for it built (#1974, language.md), and its round still makes a copy for every two and three of
+its faces: a round alone asks for no build as the document is read. **Both faces are one body's** (#961,
 [0.223]): an edge, a corner and the material's angle are between faces of one body, so a word over a
 face of one solid and a face of another is refused where `meets` is asked
 ([language.md](language.md), E103 naming the body both are faces of, the spelling meant), and

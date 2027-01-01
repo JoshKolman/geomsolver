@@ -43,6 +43,13 @@ pub fn stratum_is_whole(sk: &Sketch, body: usize) -> bool {
     readers_of(sk, body).is_disjoint(&terms)
 }
 
+/// **How far a face of `body` may stand off its surface as it is read** (#1974, model units): the
+/// tolerance a file of it is held to, where a sweep cuts it, whose cut leaves fitted faces
+/// (`exact::swept_as_made`); `None` of any other body, whose surfaces are exact.
+pub fn fitted(sk: &Sketch, body: usize) -> Option<f64> {
+    crate::brep::export::held_to(sk, body, None).map(|t| t.millimetres / super::cad::millimetres(sk))
+}
+
 /// The solids that read the faces of `body`: the regions whose terms read them, and the bodies
 /// standing on one (a shell's cavity, the body within its faces less each wall cut from it).
 pub fn readers_of(sk: &Sketch, body: usize) -> BTreeSet<usize> {
@@ -315,17 +322,21 @@ pub struct ListedFaces {
     faces: Vec<(String, Option<Vec<usize>>)>,
 }
 
-/// **Why a body's faces are not read where the drawing stands** (#994): its boundary is the
-/// field's, or it does not build there.  The two are told apart because only the second may come
-/// out otherwise where the drawing solves: a seed that puts a short edge's ends past each other
+/// **Why a body's faces are not read where the drawing stands** (#994): nothing has asked for a
+/// body that is slow to build, or it does not build there.  The two are told apart because only the
+/// second may come out otherwise where the drawing solves: a seed that puts a short edge's ends past each other
 /// (a straight of 0.05 between two corner rounds, seeded from its corners) builds nothing where
 /// the drawing is seeded, and its body where it solves.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Unread {
-    /// A body with a swept cut, whose boundary is the field's: its faces are not read anywhere.
-    Field,
+    /// A body a sweep cuts, which nothing has asked to be built (#1974): its faces are named and its
+    /// boundary left, until a condition reads it (`Layered::named`).
+    Swept,
     /// A body that does not build where the drawing stands, and why (the stratum's refusal).
     Unbuilt(String),
+    /// A body a sweep cuts that a condition asked for and that does not build, and why (#1974): the
+    /// condition is refused, where one of a body the seeds do not build waits for the solve.
+    Uncut(String),
 }
 
 /// How near a face a point drawn is on it (`ListedFaces::through`), as a part of the body's
@@ -391,8 +402,8 @@ impl ListedFaces {
         named.len() < 2 || on.all(|fi| self.read.same_surface(fi, first))
     }
 
-    /// The faces `listed` of solid `body`, or `None` where its boundary is not read here: a body
-    /// with a swept cut, whose boundary is the field's, or one that does not build.
+    /// The faces `listed` of solid `body`, or `None` where it does not build.  One a sweep cuts is
+    /// built for it, as a round over its faces builds it (#1974).
     pub fn read(sk: &Sketch, body: usize, listed: &[FacePath]) -> Option<ListedFaces> {
         ListedFaces::read_above(sk, body, listed, &|_| false).ok()
     }
@@ -404,9 +415,6 @@ impl ListedFaces {
         -> Result<ListedFaces, Unread> {
         if body >= sk.solids.len() {
             return Err(Unread::Unbuilt(format!("solid {body} is not drawn")));
-        }
-        if super::cad::contains_sweep(sk, body) {
-            return Err(Unread::Field);
         }
         let read = cached(sk, body).map_err(Unread::Unbuilt)?;
         // each patch under its face's name, in one pass over the stratum
@@ -452,11 +460,9 @@ impl Layers {
     }
 
     /// Whether every layer's boundary is read already as the drawing stands, so that reading it
-    /// (`Layered::read`) builds nothing: asked of what is remembered, and never built here.  One
-    /// with a swept cut is refused before anything is built of it.
+    /// (`Layered::read`) builds nothing: asked of what is remembered, and never built here.
     pub fn made(&self, sk: &Sketch) -> bool {
-        self.bodies.iter()
-            .all(|&b| super::cad::contains_sweep(sk, b) || read_already(sk, b).is_some())
+        self.bodies.iter().all(|&b| read_already(sk, b).is_some())
     }
 
     /// Whether `other` stands its uses in the same layers: the faces are named again where not.
@@ -532,6 +538,19 @@ impl Layered {
             layers.read(sk, listed, k).map(|l| (Meets::of(&l), Lays::of(&l), Flush::of(&l), std::sync::Arc::new(l)))
         }).collect::<Result<Vec<_>, _>>()?;
         Ok(Layered { layers })
+    }
+
+    /// `read`, for naming the body's faces: one a sweep cuts is read only where a condition has
+    /// `asked` of its boundary (#1974), since it may take minutes to build, and naming its faces, or
+    /// rounding them, needs none of it.
+    pub fn named(sk: &Sketch, layers: &Layers, listed: &[FacePath], asked: bool) -> Result<Layered, Unread> {
+        if !asked && layers.bodies.iter().any(|&b| super::cad::contains_sweep(sk, b)) {
+            return Err(Unread::Swept);
+        }
+        Layered::read(sk, layers, listed).map_err(|why| match why {
+            Unread::Unbuilt(w) if layers.bodies.iter().any(|&b| super::cad::contains_sweep(sk, b)) => Unread::Uncut(w),
+            why => why,
+        })
     }
 
     /// Layer `layer`'s reading (the top's, past it).

@@ -244,7 +244,7 @@ impl Walk<'_> {
     }
 
     /// Whether the text at `span` is the library's.
-    fn of_library(&self, span: Span) -> bool {
+    pub(super) fn of_library(&self, span: Span) -> bool {
         self.prog.source_at(span.lo as usize).0
             .is_some_and(|k| crate::modules::is_std(&self.prog.modules[k].name))
     }
