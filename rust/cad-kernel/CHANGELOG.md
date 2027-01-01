@@ -19,6 +19,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   class of sweep and no longer refused as no pocketed stock (#1979).
 - A rolled run or a flat cut down to nothing is refused by name, and no longer handed back as an empty
   piece (#1979).
+- A flat along a fitted sheet is fitted in a quarter of the time or less: each of its points is read
+  once (#1979).
 - `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
   names, for a tool closed by what no node has an end for: a prism between two half-spaces.
   **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).
