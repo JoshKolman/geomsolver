@@ -47,7 +47,7 @@ fn three() -> String { stood(&[("one", "Part()"), ("two", "Part()"), ("three", "
 
 /// The drawing with nothing remembered, so a reader asked is a reader that builds.
 fn afresh(sk: &Sketch) -> Sketch {
-    let mut s = sk.clone();
+    let s = sk.clone();
     s.caches.clear();
     s
 }
