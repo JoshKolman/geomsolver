@@ -313,6 +313,26 @@ rounding (`TURNED`, a tolerance either side of it): along an edge the two touch 
 rounding alone, and a ball's wall rolled on to a rib's round off its side was ended nowhere a branch
 crosses (`seam_ends::a_foot_whose_ball_stands_on_a_ribs_round_at_its_low_end_is_rounded`).
 
+## A touch past a patch's edge does not end a march on that patch
+
+**Gate:** `grown_over_an_edge::a_boss_leaning_a_hair_past_square_is_grown`,
+`grown_over_an_edge::a_boss_leaning_a_hair_short_of_square_is_grown`.
+
+**A touch past a patch's edge does not end a march on that patch** (#1950, `ssi::trace_landing`): the
+meeting there ends where it crosses the edge. Sought over the patch, the touch is held at the edge's
+nearest place to it, and a march ahead of it, the two surfaces nearly parallel, ended there. Held so, the
+two still meet there at a sine, which says how far past the edge the touch is; on the edge itself they
+are parallel, and the march ends at it as at any other. Past it by more than `ON_CURVE` tolerances, with
+another vertex ahead nearer than it, the march goes on by `∇a × ∇b`, however small, to that vertex; it
+ends at it where its heading passes it, and comes to it by halves of the way. The wall swept from the
+foot of a boss leaning a hair off square touches the boss past the wall's own edge, and their meeting
+crosses that edge `0.04 δ` from the corner the edge ends at.
+
+**A touch is the edge's end where the edge's two crossings beside it are one** (`Known::end`,
+`boolean`'s `at_an_end`): by the edge's rise off the other surface, and not by how far the touch stands
+from the end ([booleans.md](booleans.md), "Two crossings of a surface the edge leaves between are
+two").
+
 ## A definite touch is alone by its own orders, not by the faces' size
 
 **Gate:** `touch_curves::a_rims_round_crossing_a_blends_foot_touches_it_at_a_point_alone`,

@@ -134,6 +134,35 @@ fn a_boss_leaning_square_across_an_edge_is_grown() {
     }
 }
 
+/// **A boss leaning a hair off square to the edge it crosses** (#1950), `off` the amount its second
+/// point stands along the edge from square over its foot: grown to the volume and the points within
+/// reach.
+fn nearly_square(offs: &[f64]) {
+    for &x in offs {
+        let (foot,to,d) = ([20.,0.8,10.],[20.+x,-1.26,30.],2.);
+        let (g,a) = across(foot,to,d);
+        placed(&g,foot,a,d,&format!("{x} off square"));
+        let (got,want) = (volume(&g),covered(foot,a,d));
+        assert!((got-want).abs() <= 2e-6*want,"{x} off square: {got} against {want}");
+    }
+}
+
+/// The boss and the wall its foot sweeps touch above the seam's foot, and the seam leaves that wall
+/// and comes back to it, by 1e-9 to 7.5e-7 between.
+#[test]
+fn a_boss_leaning_a_hair_short_of_square_is_grown() { nearly_square(&[-0.12,-0.05,-0.003,-3e-4]) }
+
+/// The touch past the wall's own edge, and the wall's meeting with the boss crossing that edge beside
+/// its corner: told apart from it (0.05, 0.112), and not (4.5e-4).
+#[test]
+fn a_boss_leaning_a_hair_past_square_is_grown() { nearly_square(&[4.5e-4,0.05,0.06,0.112]) }
+
+/// The boss's other side, its touch with the wall passing the corner where the block's top ends: a
+/// meeting from that touch to the corner, shorter than the reach of a touch, lies along no edge that
+/// leaves the corner square to it.
+#[test]
+fn a_boss_whose_touch_passes_the_corner_of_the_wall_is_grown() { nearly_square(&[-0.1205,-0.121,0.122]) }
+
 /// **A plane that comes to a wall at a corner already cut off the wall's face** (#1950): the boss's
 /// end stands in a plane through the corner of the wall its foot sweeps, and the unions before have
 /// taken that corner from the wall's face, so the edge's crossing there is off the face and the
