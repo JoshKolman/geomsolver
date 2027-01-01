@@ -67,7 +67,8 @@ kept from one round to the next (`alias_table_on`), a statement that uses no set
 application deeper than `keys::ROOTED` is named under the outermost of its keys.  A chain of distinct
 families, each calling the next, is read as far (#1971): each call is made in the loop, its body read for
 rings in one too (`set_rings::Reading`), and what a set made in a use reads was read with the set used, so
-it is not read again.  What bounds a chain is said as a limit, once, at the document's own line and never at
+it is not read again.  A relation holds no more of the sets it came through than name it
+(`Worded::THROUGH`).  What bounds a chain is said as a limit, once, at the document's own line and never at
 a library's (`Walk::documents_own`), and the solid it leaves unmade is not called no region
 (`Walk::unplaced`):
 
@@ -83,6 +84,9 @@ a library's (`Walk::documents_own`), and the solid it leaves unmade is not calle
 - `regions::MAX_WITHIN` (64) sets each left out of the next, or measured from, E040: a region is worked out
   through each on the stack, in about 3 KB each.  The work is as their number, the box of a set left out
   being read once for the set and for what leaves it out in turn (`solid/region/general.rs`, `Boxes`).
+
+**Groups that name one another** (`values::nested_members`) are read with each name's members followed once
+they are known, in time as the names there are, and are refused past `MAX_FLAT` of them, E103.
 
 A walk that follows sets or statements from one to another does it in a loop or stops at `MAX_DEPTH`.
 Gate: `set_chains`, on a stack of a megabyte, the wasm module's.

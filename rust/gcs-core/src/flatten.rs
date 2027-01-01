@@ -1467,6 +1467,25 @@ struct WordState {
     rooted: usize,
 }
 
+/// The points no drawing places, in the order made, and the same to be asked of: every use of a set
+/// asks whether its point is one, and a union has one for each member (#1971).
+#[derive(Default)]
+struct Probes {
+    made: Vec<String>,
+    known: BTreeSet<String>,
+}
+
+impl Probes {
+    fn push(&mut self, key: String) {
+        self.known.insert(key.clone());
+        self.made.push(key);
+    }
+
+    fn contains(&self, key: &str) -> bool {
+        self.known.contains(key)
+    }
+}
+
 /// The sets the walk made (§6.21) and how each is drawn (`Walk::sets`).
 struct SetState<'a> {
     /// Every set the walk made, by absolute name — see `sets::Site`.
@@ -1478,7 +1497,7 @@ struct SetState<'a> {
     /// Whether the uses of sets are being applied, so a set made now is made inside one.
     applying: bool,
     /// Every region solid's probe — see `Expansion::probes`.
-    probes: Vec<String>,
+    probes: Probes,
     /// Each point a `some` binds, its quantifier and its set's point — see `Expansion::binders`.
     binders: BTreeMap<String, (String, String)>,
     /// Each point bound along a drawn curve — see `Expansion::ranging`.
@@ -1899,7 +1918,7 @@ impl<'a> Walk<'a> {
                 lowered: BTreeMap::new(),
                 unlowered: &NONE,
                 applying: false,
-                probes: Vec::new(),
+                probes: Probes::default(),
                 binders: BTreeMap::new(),
                 ranging: BTreeMap::new(),
                 sheets: Vec::new(),
@@ -2201,7 +2220,7 @@ impl<'a> Walk<'a> {
             joints: self.joints,
             quiet: self.quiet,
             misplaced,
-            probes: self.sets.probes,
+            probes: self.sets.probes.made,
             refused: self.sets.refused,
             binders: self.sets.binders,
             ranging: self.sets.ranging,

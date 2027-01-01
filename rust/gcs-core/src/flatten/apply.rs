@@ -216,7 +216,8 @@ impl<'a> Walk<'a> {
         // outer application made it, then this use's own
         let own = worded.sets.iter().map(|(_, n)| n.clone());
         let through: Vec<String> =
-            u.rel.word.as_ref().map_or(Vec::new(), |w| w.through.clone()).into_iter().chain(own).collect();
+            u.rel.word.as_ref().map_or(Vec::new(), |w| w.through.clone()).into_iter().chain(own)
+                .take(Worded::THROUGH).collect();
         let worded = u.rel.word.clone().unwrap_or(worded);
         // by their absolute names, as a set's point is (`puts_on`): a relation a word in the body
         // made is read in that word's scope, where the operands are its own
@@ -281,7 +282,10 @@ impl<'a> Walk<'a> {
                 }))
         });
         // the sets a statement came through (#212): the use's, then those an inner use stamped
-        let through_all = |inner: Vec<String>| through.iter().cloned().chain(inner).collect();
+        // — the first of them, which name a term (`regions::term_name`): every statement of a chain
+        // of sets holding the whole of it would be as the square of its length (#1971)
+        let through_all = |inner: Vec<String>| through.iter().cloned().chain(inner)
+            .take(Worded::THROUGH).collect();
         // and where a use wrote what a word of it was given (`B` of `x cut B`), so that what is wrong
         // with it is said of what the use wrote (#1892)
         let (aliases, bound) = (&self.aliases, &self.words.use_aliases);

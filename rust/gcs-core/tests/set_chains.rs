@@ -288,3 +288,11 @@ fn a_limit_is_said_as_a_limit() {
         assert!(matches!(&said[..], [m] if m.contains(says)), "{said:?}");
     }
 }
+
+/// Groups that name one another thousands deep are refused in the time it takes to read them.
+#[test]
+fn a_long_chain_of_groups_is_refused_once() {
+    let mut lines = vec!["unit mm\ng0 := { r: 5mm }".to_string()];
+    lines.extend((1..2000).map(|i| format!("g{i} := {{ g: g{} }}", i - 1)));
+    refused_once(lines.join("\n") + "\n", "E041 groups are more than 32 deep here");
+}

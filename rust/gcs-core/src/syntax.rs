@@ -236,7 +236,8 @@ pub struct Worded {
     /// entity, so they stand outside `ops`, described by the name and never resolved.
     pub sets: Vec<(usize, String)>,
     /// The sets the relation was applied through, outermost first, each as its use wrote it
-    /// (#212): `region`, then `tip` for a bound `p inside tip` states in `region`'s body.
+    /// (#212): `region`, then `tip` for a bound `p inside tip` states in `region`'s body.  No more
+    /// of them than `Worded::THROUGH`.
     pub through: Vec<String>,
     /// Which of the relations laying a curve in the set it is, where its operand is a curve said
     /// to lie there whole (#1394, `score in plate.body.far`): each reads a point of the curve or
@@ -244,6 +245,11 @@ pub struct Worded {
     pub laid: Option<u32>,
     /// The word as the statement wrote it, where a fault in what it expanded to is said.
     pub span: Span,
+}
+
+impl Worded {
+    /// How many of the sets a relation came through it holds: as many as name a region's term.
+    pub const THROUGH: usize = 2;
 }
 
 #[derive(Clone, Debug)]
