@@ -224,7 +224,7 @@ impl Walk<'_> {
     fn block_made(&self, b: &Block, at: At) -> bool {
         if b.kind == BlockKind::When {
             let over = Overs::default();
-            let names = Asked::new(self, at.scope, None, &over);
+            let names = Asked::new(self, at.scope, None, &over, true);
             return decided_all(&[&b.count], at.vals, at.scope, self.units, &names)
                 .is_ok_and(|held| held.iter().all(super::Truth::value));
         }

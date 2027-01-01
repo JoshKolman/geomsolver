@@ -547,6 +547,9 @@ pub struct Expansion {
     /// The solids a block runs over the faces of, whose faces were not given (#183 F4): the
     /// elaborator names them once it has built the solids, and expands again.
     pub face_repeats: BTreeSet<String>,
+    /// The solids a sweep cuts whose boundary a set's condition asked of, which naming their faces
+    /// left unbuilt (#1974): read, and the document expanded again.
+    pub faces_asked: BTreeSet<String>,
     /// Each set of faces not made, its solid's faces not named (#993).  What stands once the
     /// elaborator can name no more is a set its solid is made with.
     pub face_sets: Vec<Waiting>,
@@ -1635,6 +1638,8 @@ struct FaceState {
     /// while a block's copies are made.
     solids: BTreeSet<String>,
     repeats: BTreeSet<String>,
+    /// See `Expansion::faces_asked`.
+    asked: std::cell::RefCell<BTreeSet<String>>,
     /// Every set of faces met, by its absolute name, and the faces in it once it is made (#993).
     sets: BTreeMap<String, Option<queries::Members>>,
     /// Each set of faces written in a block of the document's, and why none of its copies' holds a
@@ -2243,6 +2248,7 @@ impl<'a> Walk<'a> {
             developed: self.developed,
             panels: self.panels,
             face_repeats: self.faces.repeats,
+            faces_asked: self.faces.asked.into_inner(),
             face_sets: self.faces.waiting,
             face_planes: self.faces.planes,
             face_axes: self.faces.axes,

@@ -352,20 +352,23 @@ pub struct FacesJudged {
     /// that has no such measure.
     pub bound: String,
     pub reads: Vec<(String, Option<crate::flatten::Valued>)>,
+    /// How far a face it read may stand off its surface (model units), of a body a sweep cuts, whose
+    /// cut faces are fitted (#1974): `None` where every face it read is exact.
+    pub within: Option<f64>,
 }
 
 impl FacesJudged {
     /// `c` with no answer, and why.
     pub(crate) fn unanswered(c: &crate::flatten::FacesClaimed, why: String) -> FacesJudged {
         FacesJudged { text: c.text.clone(), span: c.span, stmt: c.stmt, holds: Err(why), of: 0,
-            broken: Vec::new(), bound: c.read.bound.clone(), reads: Vec::new() }
+            broken: Vec::new(), bound: c.read.bound.clone(), reads: Vec::new(), within: None }
     }
 }
 
 /// **Judge a claim over a set of faces** at the drawing `sk` solved to, its solids read there.
 pub fn judge_faces(sk: &Sketch, map: &SourceMap, c: &crate::flatten::FacesClaimed) -> FacesJudged {
     let mut judged = FacesJudged { text: c.text.clone(), span: c.span, stmt: c.stmt, holds: Ok(true), of: 0,
-        broken: Vec::new(), bound: c.read.bound.clone(), reads: Vec::new() };
+        broken: Vec::new(), bound: c.read.bound.clone(), reads: Vec::new(), within: None };
     if !crate::solid::EVALUATES {
         judged.holds = Err("this build evaluates no solid".to_string());
         return judged;
@@ -374,11 +377,18 @@ pub fn judge_faces(sk: &Sketch, map: &SourceMap, c: &crate::flatten::FacesClaime
     let mut read = Read::new();
     for solid in c.read.solids(&map.every) {
         if read.contains_key(solid) { continue }
-        match map.ent_named(solid).filter(|e| e.kind == EntKind::Solid).map(|e| read_of(sk, e)) {
-            Some(Ok(r)) => { read.insert(solid, r); }
-            _ => {
+        let e = map.ent_named(solid).filter(|e| e.kind == EntKind::Solid);
+        match e.map(|e| read_of(sk, e)) {
+            Some(Ok(r)) => {
+                read.insert(solid, r);
+                judged.within = judged.within.or_else(|| crate::solid::faces::fitted(sk, e?.i()));
+            }
+            why => {
+                let why = why.and_then(Result::err).map(|why| {
+                    format!(": {}", why.strip_prefix(&format!("`{solid}`'s faces: ")).unwrap_or(&why))
+                }).unwrap_or_default();
                 judged.holds = Err(format!("the faces of `{}` cannot be read where the drawing \
-                    solves", public_path(solid)));
+                    solves{why}", public_path(solid)));
                 return judged;
             }
         }
@@ -422,7 +432,10 @@ pub fn faces_read(sk: &Sketch, map: &SourceMap, c: &crate::flatten::FacesClaimed
 
 /// Solid `e`'s faces where the drawing stands, in each of its layers.
 fn read_of(sk: &Sketch, e: EntRef) -> Result<Layered, String> {
-    Layered::read(sk, &Layers::of(sk, e.i()), &face_paths(sk, e.i())).map_err(|_| String::new())
+    Layered::read(sk, &Layers::of(sk, e.i()), &face_paths(sk, e.i())).map_err(|why| match why {
+        crate::solid::faces::Unread::Unbuilt(why) => why,
+        crate::solid::faces::Unread::Swept => String::new(),
+    })
 }
 
 /// What an `every` reads where the drawing stands in `sk`.

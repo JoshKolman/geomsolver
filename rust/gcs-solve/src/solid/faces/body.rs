@@ -207,7 +207,13 @@ impl BodyFaces {
         // a swept body's by its blank's primitives and the cutter's faces its cuts left (#212)
         let swept = crate::solid::cad::contains_sweep(from, body);
         let (ex, stratum) = if swept {
-            crate::solid::exact::swept(from, body).map(|e| (e, None))
+            // held as a file of it is, and kept as the drawing's own (#1974): a report, a claim and a
+            // picture of the body, and its file, read the build its faces were read off, and make
+            // none of their own
+            crate::solid::exact::swept_as_made(from, body).map(|e| {
+                if from.supplied_exact_solid(body).is_none() { from.supply_exact_solid(body, e.clone()) }
+                (e, None)
+            })
         } else if remembered {
             from.exact_preimage(body).map(|e| ((*e).clone(), None))
         } else {

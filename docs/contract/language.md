@@ -456,7 +456,18 @@ its stratum. The elaborator reads it as it names a solid's faces (`solids_and_su
 drawing is seeded: `solid::faces::Meets::read` over `faces::cached`, each listed `FacePath` matched
 to its patches by route and face, beside the paths in `flatten::Listed` and read again only when
 the paths change. `expand::Asked::meets` answers it; a face a round made that the stratum has
-not, and a body with a swept cut (no `Meets`, `solid::faces::Unread::Field`), meet.  **A body
+not is taken to meet every other, and so, **by a word of the library**, is each of a body a sweep
+cuts that nothing has built (no `Meets`, `solid::faces::Unread::Swept`).  **A condition the document writes on the faces
+of such a body asks for it built** (#1974).  Its faces are named, and compared by name, without it:
+only two faces of different members, which alone can lie flush, need it.  Any other condition —
+`meets`, a measurement, a kind, `p in a` — leaves its set waiting (`Asked::waits`,
+`FaceState::asked`), `Layered::named` builds the body where the drawing solves, and the set is read
+again on what was built, as on any body.  One build answers every set, claim and file
+(`brep::export::made`), held to the 10 µm a file is ([generating.md](generating.md)).  A body that does
+not build is refused once, E103 at the condition, which it names, with the kernel's reason.  Gate:
+`swept_conditions::a_chamfer_takes_a_set_chosen_by_a_condition`,
+`swept_conditions::a_body_is_built_once_and_only_where_it_is_asked_of`,
+`swept_conditions::a_condition_no_stage_can_read_is_refused_once`.  **A body
 the seeds do not build is read where the drawing solves** (#994): `Layered::read` says why a
 boundary is not read (`Unread`), and of one that does not build where the drawing stands
 (`Unread::Unbuilt`, the stratum's refusal) `meets` answers that no two faces meet — taken to
@@ -706,7 +717,8 @@ the same tally is said to whoever listens as the first such block is expanded
 (`progress::Work::expand`).  **And it is refused before it is made** (#994,
 `Walk::projection`): the tally counts the copies its sets will hold — each pair that meets
 reached both ways and each three in its six orders, as `std.rounds`' words reach them, or every
-two and three of a body a sweep cuts (`Unread::Field`), whose faces are all taken to meet — and
+two and three of a body a sweep cuts and nothing has built (`Unread::Swept`), whose faces are all
+taken to meet — and
 after each of the statement's blocks over faces is expanded, the statements its copies have made
 so far, over the copies that held, are projected to that count; past twice `MAX_FLAT` the one
 E103 is said at once, with the projection, how far it got and what to do, and nothing more is

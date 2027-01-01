@@ -1415,7 +1415,7 @@ impl<'a> Walk<'a> {
                 }
             }
             let over = Overs::default();
-            let names = Asked::new(self, scope, None, &over);
+            let names = Asked::new(self, scope, None, &over, true);
             let truth = super::values::decided_all(&[&b.count], vals, scope, self.units, &names);
             drop(names);
             match truth {
@@ -3037,12 +3037,12 @@ impl Walk<'_> {
             Some(m.neighbours(f)?.iter().filter_map(|g| place.get(g.as_str()).copied()).collect())
         }).collect());
         let Some(near) = near else {
-            let field = self.faces.given.get(solid)
-                .is_some_and(|g| matches!(g.read, Err(crate::solid::faces::Unread::Field)));
-            return if field {
+            let unasked = self.faces.given.get(solid)
+                .is_some_and(|g| matches!(g.read, Err(crate::solid::faces::Unread::Swept)));
+            return if unasked {
                 // every two and every three: each ordered as a word reaches it
-                (format!("{head}, whose boundary is its field's (a sweep cuts it), so which of \
-                    them meet is not read and every two are taken to"), Some(n * (n - 1) * (n - 1)))
+                (format!("{head}, which a sweep cuts and no condition has asked to be built, so \
+                    which of them meet is not read and every two are taken to"), Some(n * (n - 1) * (n - 1)))
             } else {
                 (format!("{head}, whose boundary is not built where the drawing stands, so which \
                     of them meet is read where it solves"), None)
@@ -3124,6 +3124,11 @@ pub(super) struct Asked<'w, 'a> {
     pub(super) unmade: std::cell::RefCell<Option<String>>,
     /// The first solid asked for whose faces are not named yet, and are to be.
     pub(super) unnamed: std::cell::RefCell<Option<String>>,
+    /// The first solid a sweep cuts whose boundary a condition asked of and nothing had built: read
+    /// in the next pass, and the condition asked again (#1974).
+    pub(super) unbuilt_yet: std::cell::RefCell<Option<String>>,
+    /// Whether the condition is the library's own, or a `when`'s, which asks of no face.
+    library: bool,
     /// The first path past a set of faces asked for as faces, `a in skin.r` (#1890).
     pub(super) past_set: std::cell::RefCell<Option<PastSet>>,
     /// Each name an `every` gives a face, with the face by its absolute name, the innermost last.
@@ -3147,9 +3152,11 @@ const CHECKED: usize = 512;
 
 impl<'w, 'a> Asked<'w, 'a> {
     pub(super) fn new(walk: &'w Walk<'a>, scope: &'w Scope, bound: Option<Bound<'w>>,
-        over: &'w Overs) -> Self {
+        over: &'w Overs, library: bool) -> Self {
         Asked {
             walk,
+            library,
+            unbuilt_yet: Default::default(),
             scope,
             bound,
             root: Scope::absolute(),
@@ -3237,9 +3244,45 @@ impl<'w, 'a> Asked<'w, 'a> {
             return crate::solid::UNEVALUATED.into();
         }
         self.unread.set(true);
+        let why = match self.walk.faces.given.get(solid).map(|g| &g.read) {
+            // (the refusal is led by the body whose faces were read, named here already)
+            Some(Err(crate::solid::faces::Unread::Unbuilt(why))) => {
+                format!(": {}", why.strip_prefix(&format!("`{solid}`'s faces: ")).unwrap_or(why))
+            }
+            _ => String::new(),
+        };
         format!("`{}`'s faces are not read where they are named: its boundary is not built where \
-                 the drawing stands, seeded or solved (a body cut by a sweep is its field's)",
-                crate::program::public_path(solid))
+                 the drawing stands, seeded or solved{why}", crate::program::public_path(solid))
+    }
+
+    /// **Whether what is asked of `solid`'s boundary waits for it to be built** (#1974): it is a body a
+    /// sweep cuts, which naming its faces left unbuilt (`Unread::Swept`).  A set's condition asks for
+    /// it, and is asked again once it is (`ask_faces`, `Expansion::faces_asked`); a claim's is judged
+    /// where the drawing solves, and asks for nothing here.  What a word of the library asks is no such
+    /// question: a round makes its copies for every two faces, and takes an edge where there is one.
+    fn waits(&self, solid: &str, listed: &super::Listed) -> bool {
+        if self.library || !matches!(listed.read, Err(crate::solid::faces::Unread::Swept)) {
+            return false;
+        }
+        if !self.walk.faces.claiming {
+            self.unbuilt_yet.borrow_mut().get_or_insert_with(|| solid.to_string());
+        }
+        true
+    }
+
+    /// `waits`, of whether the face `me` is one of `others` by another name: only two operands' faces
+    /// are flush, so one of its own operand's is another without the body built to say so.
+    fn waits_flush<'f>(&self, me: &str, others: impl IntoIterator<Item = &'f str>) {
+        let Some((solid, _, path, listed)) = self.face(me) else { return };
+        if others.into_iter().any(|o| self.face(o).is_some_and(|(s, _, p, _)| s == solid && p.route != path.route)) {
+            self.waits(solid, listed);
+        }
+    }
+
+    /// An answer kept for a condition that waits (`waits`).
+    fn placeholder(&self, held: bool) -> bool {
+        self.reads.borrow_mut().push(super::FaceRead::Fixed(held));
+        held
     }
 
     /// Why `r`, asked for as faces, names none where it is a path past the set of faces `abs`:
@@ -3298,7 +3341,11 @@ impl super::values::Names for Asked<'_, '_> {
         stands
     }
 
-    fn one_face(&self, a: &str, b: &str) -> bool { self.walk.one_face(a, b, self.scope.prefix()) }
+    fn one_face(&self, a: &str, b: &str) -> bool {
+        let one = self.walk.one_face(a, b, self.scope.prefix());
+        if !one { self.waits_flush(a, [b]); }
+        one
+    }
 
     fn faces(&self, name: &str) -> Option<Vec<String>> {
         self.ask(name, |r, sc, alias| self.walk.faces_named(r, sc, alias))
@@ -3307,6 +3354,10 @@ impl super::values::Names for Asked<'_, '_> {
     fn among(&self, me: &str, name: &str) -> Option<bool> {
         self.ask(name, |r, sc, alias| {
             let among = self.walk.among(me, r, sc, alias);
+            if among == Some(false) {
+                let of = self.walk.faces_named(r, sc, alias).unwrap_or_default();
+                self.waits_flush(me, of.iter().map(String::as_str));
+            }
             if among.is_none() {
                 let set = self.walk.look(alias).find(r, sc)
                     .filter(|(abs, rest)| self.walk.is_face_set(abs)
@@ -3342,6 +3393,9 @@ impl super::values::Names for Asked<'_, '_> {
             return Some(Err(format!("`{}` and `{}` are not one body",
                 crate::program::public_path(solid), crate::program::public_path(other))));
         }
+        if self.waits(solid, listed) {
+            return Some(Ok(self.placeholder(true)));
+        }
         let read = |r| self.reads.borrow_mut().push(r);
         let layered = match &listed.read {
             Ok(layered) if !self.every.get() => layered,
@@ -3360,7 +3414,8 @@ impl super::values::Names for Asked<'_, '_> {
                 read(super::FaceRead::Fixed(false));
                 return Some(Ok(false));
             }
-            // a body a sweep cuts is its field's, read nowhere: its faces are taken to meet
+            // a word of the library over a body a sweep cuts that is not built: its faces are taken
+            // to meet, and a round of two that do not takes nothing
             _ => {
                 read(super::FaceRead::Fixed(true));
                 return Some(Ok(true));
@@ -3391,6 +3446,9 @@ impl super::values::Names for Asked<'_, '_> {
                  frame's axis", crate::program::public_path(line)
             )));
         };
+        if self.waits(solid, listed) {
+            return Some(Ok(self.placeholder(true)));
+        }
         let layered = match &listed.read {
             Ok(layered) => layered,
             Err(_) => return Some(Err(self.unnamed(solid))),
@@ -3418,6 +3476,9 @@ impl super::values::Names for Asked<'_, '_> {
             self.wanted.borrow_mut().push(point.to_string());
             return Some(Err(format!("`{}` is no point drawn", crate::program::public_path(point))));
         };
+        if self.waits(solid, listed) {
+            return Some(Ok(self.placeholder(true)));
+        }
         let layered = match &listed.read {
             Ok(layered) => layered,
             Err(_) => return Some(Err(self.unnamed(solid))),
@@ -3438,9 +3499,14 @@ impl super::values::Names for Asked<'_, '_> {
     fn measured(&self, cond: &crate::expr::Cond, of: &[(String, String)])
         -> Option<Result<bool, (Code, String)>> {
         let mut faces = Vec::new();
+        let mut waits = false;
         for (name, stands) in of {
             let (solid, rest, path, listed) = self.face(stands)?;
             self.faced.set(true);
+            if self.waits(solid, listed) {
+                waits = true;
+                continue;
+            }
             if listed.read.is_err() {
                 return Some(Err((Code::E103, self.unnamed(solid))));
             }
@@ -3448,6 +3514,11 @@ impl super::values::Names for Asked<'_, '_> {
                 name: name.clone(), solid: solid.to_string(), face: rest.to_string(),
                 layer: listed.layers.layer(self.scope.prefix(), &[path]),
             });
+        }
+        if waits {
+            // (its dimensions are wrong whatever a face comes to)
+            let held = super::MeasuredRead::decide(cond, &|_, _| Ok(None));
+            return Some(held.map(|held| self.placeholder(held)).map_err(|e| (Code::E103, e.message)));
         }
         let held = super::MeasuredRead::decide(cond, &|m, name| {
             let at = faces.iter().find(|f| f.name == name).ok_or("no face")?;
@@ -3539,6 +3610,12 @@ impl super::values::Names for Asked<'_, '_> {
             text: text.to_string(), bound: bound.to_string(), over, cond: cond.clone(), names, on,
             broke: None,
         };
+        if read.on.is_some() {
+            let solids: Vec<String> = read.solids(&self.walk.faces.every.borrow()).into_iter().map(String::from).collect();
+            if solids.iter().any(|s| self.walk.faces.given.get(s).is_some_and(|l| self.waits(s, l))) {
+                return Some(self.placeholder(true));
+            }
+        }
         // (one claimed is judged where the drawing solves, however it stands here)
         read.broke = match read.decide(&self.walk.faces.every.borrow(), self.walk) {
             Ok(broke) => broke,

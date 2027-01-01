@@ -272,7 +272,11 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   W120.  Refuted, it names the first face, counts the rest, and says each measurement the condition
   makes of that face, one it has none of included; over no face it holds, said
   (`report::face_claim_text`, `face_claims_json`, `faceClaims`).  Under `--no-check` one that would
-  build a solid is left and said (architecture.md).  Gate: `tests/faces_claimed.rs`.
+  build a solid is left and said (architecture.md).  **Of a body a sweep cuts it waits for the build** (#1974), which it shares with
+  the sets and the file: judged of the body as it is cut, never of the blank, and said with how near its
+  fitted faces are held (`solid::faces::fitted`, `FacesJudged::within`: "read to 0.01 mm", `read_to`);
+  one that does not build leaves the claim no answer, and the kernel's reason why.  Gate:
+  `tests/faces_claimed.rs`, `swept_conditions::a_claim_is_judged_of_the_body_as_it_is_cut`.
 - **A block's count may measure the solved drawing** (#1056, [0.289]).  `repeat ceil(length(rafter)
   / 7in) as i`, and a `cycle`'s or a `ring`'s count, is no number where the walk stands: the walk
   records the block (`flatten::Counted`: its arithmetic, the numbers it reads and the scopes its

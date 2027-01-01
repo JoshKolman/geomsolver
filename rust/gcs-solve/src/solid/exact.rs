@@ -366,3 +366,12 @@ pub(crate) fn swept(sk: &Sketch, si: usize) -> Result<Exact, String> {
     let built = crate::brep::export::exact(sk, si, None, None, &say).map_err(|r| r.message)?;
     Ok(named(built.solid, mm, [0.0; 3], BTreeSet::new()))
 }
+
+/// Swept body `si`'s exact B-rep as its faces are read (#1974), named as `swept` names it: the body a
+/// file of it has, each fitted face within the tolerance a file is held to where none is stated
+/// (`brep::export::held_to`), and not at the gross bars a picture is drawn at, where a face may stand
+/// a quarter of a millimetre off its surface with nothing said.
+pub(crate) fn swept_as_made(sk: &Sketch, si: usize) -> Result<Exact, String> {
+    let built = crate::brep::export::made(sk, si).map_err(|r| r.message)?;
+    Ok(named(built.solid, cad::millimetres(sk), [0.0; 3], BTreeSet::new()))
+}
