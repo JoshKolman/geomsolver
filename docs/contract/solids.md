@@ -125,10 +125,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   makes it the body over its own sweep (`program/solids.rs`'s body pass) — the name keeps its
   index, and the sweep moves to a stock of the same name (`SourceMap::also_made`), which
   `operand_paths` gives no step, so `plate.near` stays its name.
-  **An empty body** (§6.9 [0.99], #313): `solid()` is built its own stock (`build::body`), and the
+  **An empty body** (§6.9 [0.99], #313): `solid()` is built nothing (`build::body`, `SolidDef::Empty`), and the
   body pass, having resolved every statement first, gives it the first `union` naming it in that
-  place before any is joined; with none it is E080 at its declaration, and no statement joins it
-  (nor does `made_of_itself` call it E041).  A solid swept in a `ring` is one solid a copy
+  place before any is joined; with none it is E080 at its declaration, and no statement joins it.  A solid swept in a `ring` is one solid a copy
   (`peg[3]`), so a pattern is `repeat n as i { peg[i] union pegs }`.  `tests/solid_lang.rs`.
   **Nothing three-dimensional is solved for past the sketch** (axes and planes are, with the
   sketch).  `EntKind::Face` and `EntKind::Solid` own no `Param`, and every extent is an `Extent`:
@@ -570,6 +569,29 @@ placement carries inside the blank; CLI test readers zero the offset.
   ([kernel.md](../../rust/cad-kernel/contract/kernel.md)), before any body among its nodes is asked of
   its own recipe (`exact::nodes`).  `tests/through_rounds.rs` is the gate, each case against the same
   drawing with a drill that states its ends.
+- **Which member of a set is written first decides nothing** (#1911, `defined::stock_ended`).
+  `{ q | q in slot; q in plate }`, `slot` a prism through everything, is `{ q | q in plate; q in slot }`:
+  a body's stock is the first solid its points are in, a stock is no use of a tool (`solid::uses`), and
+  a stock with no end of its own — a prism or a roll through everything, a set its terms do not close, a
+  copy of one — changes places with the first solid the body is kept within that has an end.  Asked
+  once every solid is built and before any statement joins it, so what is put on the body is put on the
+  same one in either order; and again once they have, for a body kept in common by a statement
+  (`body := solid(slot)`, `plate common body`), where nothing is in union with the stock but what reads
+  the body's faces.  **What nothing ends is refused** (`defined::unended`, E080 at its declaration): a
+  tool applied to no body, or only to bodies of such tools, so two prisms through everything kept in
+  common are both refused, whichever is first.  A union with one is refused in every order, whatever
+  the union is kept within.  Both are asked before the drawing is solved, so a set a number still to be
+  found sizes (a cylinder with a point stated on it) ends what nothing else does (`defined::Unsolved`).
+  `tests/through_first.rs` is the gate.
+- **A refused solid is nothing, and names no solid** (#1911, `SolidDef::Empty`).  One the elaborator
+  refuses once it is declared — a tool nothing ends, an empty body nothing joins, a solid made of
+  itself (E041) — keeps its place and its name, and its definition is `Empty`: no operand, no entity,
+  no object of the drawing.  So no walk over `SolidE::operands` runs round, with no guard of its own,
+  where such a solid once was a body whose stock was itself and any walk unguarded ran out of
+  stack.  A reader of it is refused by its name (`model::EMPTY`), and as its cause was said where it is
+  declared, neither the diagnosis nor `solid_diagnostics` says it again, only what follows from it
+  (N080).  Gates: `through_first::a_prism_nothing_ends_is_refused_by_name_and_read_by_nothing`,
+  `through_first::whatever_a_refusal_empties_is_read_by_nothing`.
 - **What is made off a body's faces ends no tool where those faces are read** (#1904,
   `faces::standing_on`).  A tool with no end of its own that cuts a body and that body grown, or
   shrunk, or a lid drawn off its faces, or is kept with both, is ended by the material of both, and the
@@ -586,6 +608,35 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`Held::stratum_read`: the bodies being read, shared with every copy of the drawing a stratum is read
   in), and never runs out of stack: one cut by a placed copy of itself grown, which no order of its
   statements makes.  `tests/through_grown.rs` is the gate, against the same drill with ends.
+- **A body with no exact build keeps none beside it from being built** (#1912, `document::Apart`).  A
+  tool with no end of its own that only cuts bodies, or is kept in common with them, shows no end: past
+  the material of each, it leaves the same of it wherever it ends.  So where a solid is not had with each
+  such tool ended by every body it is applied to — the material of one refused by its recipe
+  (`cad::recipe_walk`), by the kernel (`cad::built`), or as no sound solid (`solid::validate_at`) — it is
+  read again with them ended by the bodies it is itself made of: its operands and the bodies its terms
+  read the faces of, all the way down.  **No bound on the other's extent is asked for**, so none has to
+  be proved: a field's support is a box to size by, not a proof (`region::general`).  The body with no
+  exact build is refused still, in its own name.  **An end that shows is every body's**: the tool asked
+  for itself, or standing as material, or its faces read, is ended by all it is applied to and refused
+  with any of them, never made short.  Where every body is built nothing is read again, and the solid is
+  the one it was.  A cycle is refused however its tools are ended.  A roll through everything is found
+  by every body's field all the same (`roll::interval`), so a body with no field refuses it.
+  `tests/through_inexact.rs` is the gate.
+- **What ends a tool is nothing the body it cuts is made of, and is read past a copy of that body**
+  (#1913, `document::Materials`).  A tool with no end of its own (a prism or a roll through
+  everything, a set of no end kept with a body) that cuts a body, and a body made of a placed copy of
+  it or a mirror image, is ended by the copy's material, and the copy is of the body *cut*: read
+  whole, the tool was made from itself, and the document was E041.  So a copy whose source leads back
+  to the tool is read as its source's own stock and additions, each where the copy puts it, a copy of a
+  copy alike.  A cut only takes away, so the tool goes through all the copy holds.  A source may lead
+  back through another tool it is cut by, ended by a body the first one cuts.  **Every other copy is one
+  source, as it stands**, so nothing else is read or keyed otherwise.  A source so read is left where it
+  is made and the tool is moved instead, the copy's motion undone (`document::ends`): one reading of
+  where the tool is ended, for the facets, the field and the recipe's `uses`; a roll moves the source's
+  field, and a key says the pose in the world (`reads::ending_reads`).  `solid::unmakeable` tells the two
+  cycles apart: a body reached from itself by its operands is made of itself; one reached only by what
+  ends a tool, a sweep of a body the tool cuts among what it cuts, is E041 too, said of the tool.
+  `tests/through_copies.rs` is the gate, against the same drawings with a drill that states its ends.
 - **A body kept within half-spaces is the body in common with them** (#953, [0.221],
   `solid::defined::trimmed`, called from `program/solids.rs` once every solid is built).  A
   region whose terms keep it within one solid named whole or more (`p in hull`), outside any
@@ -613,7 +664,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   the recipe's walk wrote before the node** (#1869, `Bounded::node`), as a prism through
   everything's is, never a list of the construction's own: a convex edge's fill is lowered to
   nothing and is no node, the rounds built as one are the first one's, and the late unions of the
-  trimmed body itself go on after the half-space (`document::kept_material`).  Before that a
+  trimmed body itself go on after the half-space (`document::material_ending`).  Before that a
   rounded or chamfered body kept within a half-space was refused, "a half-space's
   material not built before it".  What the node still refuses is said by its solid
   (`exact::nodes`), so its statement is found (`tests/region_solids.rs`,
@@ -635,10 +686,26 @@ placement carries inside the blank; CLI test readers zero the offset.
   nothing.  Exact by construction, and gated by nothing.  **A region its terms close is built as
   it was**, by its meridian or its own common, and only then kept in common.  **One kept with no
   body is refused** for having no end (E080): nothing else ends it.  A set of any other shape (a
-  drawn face's, a cone grown) is still refused where nothing of its own closes it.  Through 0.400
+  drawn face's) is still refused where nothing of its own closes it.  Through 0.400
   all but the half-spaces were refused, though the body bounded them.  `tests/region_solids.rs` is
   the gate (`a_body_kept_with_a_set_of_no_end_is_ended_by_its_own_material` and the three after
   it), each volume by hand, and the kernel's `tests/endless_sets.rs`.
+- **A cone grown is ended by the body it is kept with too** (#1896, `bounded::cone_grown`).  The
+  points at most `g` outside a cone of half `a` are, shrunk (`g < 0`), the cone alone whose apex
+  stands `-g / sin a` along, and grown, the one whose apex stands `g / sin a` back rounded by the
+  ball of `g` about the apex, the two tangent along the circle `g sin a` behind it: one section
+  turned once (the kernel's `Endless::ConeGrown`), so nothing tangent is joined.  The cone's outside
+  grown is all but the cone shrunk, a cone alone; one wider than square is all but the cone the
+  other way, which shrinks as it grows, so there it is the outside grown that has the ball; one
+  square is a half-space moved.  A cone grown or shrunk ends no region of its own here
+  (`region::closes`): a region that needs it to is ended by the body, the same solid.  One closed
+  by its other terms is its meridian, and refused, as it was, where those share no axis
+  (`bounded::construction` takes no offset).  One shrunk and then grown is the grown one about the
+  apex it was shrunk to, never the one grown by the difference (#1920; sets.md, a set offset more
+  than once).  A cone of no width has no offset.  Through 0.405 every
+  one was refused as having no end.  **Gate:** `region_solids.rs`,
+  `a_body_kept_with_a_cone_grown_is_ended_by_its_own_material` and the two after it, by integrals of
+  the distance from the cone's generator; the kernel's `endless_sets.rs`, aslant too.
 - **The sheet is a report** (Solvent §6.12, `hidden::generated`; issue #48).
   `dimensions(body) in views.right` asks for the callouts that *follow from the object*: overall
   extents in that view and the diameter of every round feature seen square on.  They go through
@@ -665,6 +732,23 @@ placement carries inside the blank; CLI test readers zero the offset.
   curves.  A mark on what a part is made of (its stock) is in no file, and is said against it
   (`export::unmarked`).  Where a mark runs is model; how one looks is the drawing's.
   `tests/line_on_face.rs` is the gate.
+- **Two faces touch where they lie on one surface, face opposite ways and share area** (#1895,
+  `solid/touching.rs`): `ring.back touches shaft.shoulder`, a `model::FaceTouch`, judged after the
+  curves on faces (`ClaimJudge`, `Diagnosis::face_touches`) and unjudged with them.  It compiles no
+  row, and is a claim whether or not it says so.  `touches` between a free curve and a line is that
+  curve's constraint still: `relations::faces_touch` reads the operands, not the word, and takes the
+  statement where either is a face or a solid, so a solid named whole is refused by name.
+  **The exact faces are read, as finished** (`BodyFaces::whole`), every patch of one against every
+  patch of the other, both boundaries put in one frame and a mirrored one reflected into it
+  (`Brep::placed`); the reading is the kernel's (`brep::bearing`, its contract's *A face bears on a
+  face where the two share area*).  **Two surfaces are one to `clear::CONTACT`** of the larger
+  solid's size, what an assembly's interference takes for contact, and what they share is read to
+  the kernel's own tolerance where they are one to that.  **What is not read never holds**: a body
+  with no exact build, a face nothing is left of, a pose that is no solution, two faces that may lie
+  on one surface the kernel has no reading of — undecided, and why.  A patch unread beside one that
+  touches leaves the area `at least`.  The claim is of the two faces and nothing else: material the
+  solids share elsewhere is `clear`'s to say.  Not read over a sweep (`claims::unswept`).
+  `tests/faces_touching.rs` is the gate.
 - **A claim about a solid is judged, and can never act** (Solvent §9.8, `clear.rs`; issue #48).
   `disc clear(2mm) cyl`, `head fits(0.15mm) trap`, `every q in piston: q in bore` ([0.206])
   compile **no row** —
@@ -835,6 +919,25 @@ placement carries inside the blank; CLI test readers zero the offset.
   march does not reach are said, never read as clear.  `interference.rs`'s
   `a_pair_is_kept_at_its_worst_as_a_parameter_runs`, `cli.rs`'s
   `interference_is_followed_over_a_declared_parameter`.
+  **And it is claimed in the document** (#1894): `claim clear pump`, that no two of several solids
+  share material (`model::ClearAmong`, `diagnose::AmongVerdict`).  The word `clear` stands before what
+  it is said of, as `round` does before a solid all of whose edges it rounds, and takes no figure:
+  between two solids it asks for room, which contact refutes, and here contact is clear.  **It is
+  the same check**, `clear::Checking` stepped by the judge (`ClaimJudge::step_among`) after the claims
+  about two solids, so their builds are shared and nothing is decided a second way.  Of a list it
+  is of the solids named and of the bodies of the instances named, every two of them all; with
+  nothing named, of the inmost instance the statement stands in, or of the whole drawing at its top.
+  **What an instance or a drawing holds is its parts** (`model::objects`): no solid another is made
+  of, whose material is that other's, no construction, and no body a file gives until it is
+  used.  One hidden is still a part, hiding being the drawing's.  A solid named by itself is
+  itself, whichever it is.  A pair with a clearance below none of its own is held to that one, and
+  where that one is undecided the pair is listed with why and refutes nothing (`Meeting::open`).
+  It holds only where every pair was judged: one undecided, a solid that does not build and an
+  instant not reached leave it undecided, named.  Over a declared parameter it is
+  `interference_over`'s sampling; over a frame's roll or a free unknown it is refused (E040), the
+  check standing the drawing at a parameter's instants and nowhere else.  It compiles no row, and leaves the
+  exit code.  `clear_among.rs` is the gate, and `cli.rs`'s
+  `a_claim_that_no_two_parts_share_material_is_judged_in_a_plain_run`.
   **And the page steps it** (`clear::Checking`): a solid built, a pair measured or a sample read at
   a time, so a worker can say between steps where the check stands and what it has found, and stop.
   The CLI's check is the same one run to the end.  What a page lists is the report's own sentences

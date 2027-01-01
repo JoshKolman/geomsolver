@@ -4,6 +4,26 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
 `views.rs`, `reading.rs`, axes or planes. An issue number (#n) or a spec version ([0.n], see the
 [language changelog](../solvent-changelog.md)) says where a rule came from.
 
+**An axis or a line turned round is written `-a`** (#1897), and is one rule in the reading of a
+reference.  The parser reads the sign as the last step of the reference's path (`Seg::Opposite`,
+printed back by `write_ref`), so an alias composes with it and `resolve::rewrite`'s one reader
+(`fix`) counts the signs once the name is found and read as it is with none (`opposites::signs`,
+`Turned::round`): two are none, and one turns what is an axis, a line, a frame's `u` or `v` or a
+plane's `normal`, and is E040 before anything else.  No word reads a sign of its own.  What it comes to
+is an entity by a key no source writes (`{key}#opposite`, `keys::opposite`), one however many times it
+is read (`Expansion::opposites`), derived from the one it is of (`Sketch::oppose`, a `model::Mirror`
+marked `opposite`): an axis's direction negated and its place its own, held where it is held; a line
+over the same two points, last to first.  So it adds no unknown and no row, `placed_axes` reaches the
+axis there is through it, and it is never drawn (`unseen_of_mirrors`).  In a mirrored instance an
+axis's opposite is taken of its image, and a line's is imaged with the body.  **What the parser cannot
+tell it does not guess**: `-w` as an argument is a number's text until the formal it is given to says
+an entity (`opposites::given`, before anything is elaborated); a definition, a group's member and a
+list's item are a number where they come to one, else a name for the opposite (`turned_name`), judged
+once every name is known (`turned_names`).  A curve's body, compiled apart, has the lines it reads so
+declared (`declare_opposites`).  `tests/opposites.rs` is the gate: `it_is_read_where_the_issue_asks_for_it`,
+`it_adds_no_unknown_and_no_equation`, `two_signs_are_none`,
+`a_name_that_is_a_number_here_and_an_axis_there`, `before_what_has_no_direction_it_is_refused`.
+
 **Points in space, planes from axes (0.42–0.43, #81, #84, [plan](../planes-plan.md)):** a point no `in`
 reaches stands in space (`PointE.z`, given by `Sketch::give_place` once memberships are in; its
 own lift, no row); a 2D drawing is `use std` + `in std.front { … }`. There is no page: a point

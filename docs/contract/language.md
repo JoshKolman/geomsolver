@@ -134,7 +134,7 @@ declarations, and [0.222] equations of integrals, §9.12 — what an equation me
 read as entities and what its numbers read as numbers, `param_kinds`; a claimed use claims them
 and each carries the use's text as its `head`), applied synchronously in the walk's Relation arm (`Walk::apply_word`; numbers
 bound in the closure's `vals`, selector words substituted; `applying_words` for E003); sets:
-`expand_use`.  A set may be written in place on the right of `coincident`/`tangent`
+`expand_use`.  A set may be written in place on the right of `coincident`/`tangent`/`distance(…)`
 (`P::inline_set_use`, hoisted by `P::hoist_in_place` as a statement under a key the source
 cannot write, `Chained::InPlace` naming the relation that holds it (#745), described by its
 text).  The lexer reads a brace after `:=` as a group only before `}` or `name:` (`group_ahead`).
@@ -568,15 +568,20 @@ faces' condition that takes the block's own name for a face (`Walk::edges_asked`
 made), and an operand a condition reads itself the same way (`Walk::no_faces_asked`).  A set of the
 points of a face asked of so in a condition of the document's (`b meets side`) is E103 at the set the
 condition stands in, saying to write `.faces` and how the faces in it are then asked, `every`
-(`PointsOf::asked`): a condition's `meets` is of one face and never of a set.  Gate: `tests/names.rs`.
+(`PointsOf::asked`): a condition's `meets` is of one face and never of a set.  **So is one a face is
+compared with** (#1917, `b != side`), which held of every face: the face is asked whether it is in the
+set of faces, `b not in side`.  **A list or a group is no set of faces either**: given to a word that
+asks of faces or takes its body (`A.body`, `Walk::no_body`), it is E103 at the use and never at the
+word's line, and one that holds a solid is told so.  Gate: `tests/names.rs`.
 
 **A name in a condition is a name of something** (#1908, `Walk::misnamed`): `a != b` compares what two
 names stand for, and holds of what is nothing, so each name a condition reads is resolved before a
 face is asked.  A path past a set of faces is E101 as anywhere (#1890), and so is one past an
 instance, a group, a chain or anything drawn that has no such part (`Walk::no_part`) — said at the
-set, the claim or the `when`; one past a solid is kept for the elaborator (`Walk::compared_past`,
-`Expansion::set_paths`), W116 as a set's is, and leaves the set made.  Where the set is of no face, no
-condition is asked, and a name nothing gives is found there too.  Gate:
+set, the claim or the `when`; a number so (`area(a) > g.nosuch`, #1917) is told what numbers there are
+(`values::no_member`), and never that it is drawn; one past a solid is kept for the elaborator
+(`Walk::compared_past`, `Expansion::set_paths`), W116 as a set's is, and leaves the set made.  Where
+the set is of no face, no condition is asked, and a name nothing gives is found there too.  Gate:
 `names::a_condition_comparing_with_nothing_is_said`.
 
 **What a face measures ([0.318], #993).** `radius(a)` and `area(a)` in a set of faces' condition,
@@ -947,10 +952,21 @@ a datum standing at its frame's place read as that frame (`views::frame_of`), so
 before the drawing is solved, its place as well as its turn, and a part seated in a seated part
 (a gearbox's rails at a table's points and headings in its base) once that part stands
 (`a_part_seated_in_another_frame_starts_where_its_seat_puts_it`,
-`parts_seated_in_a_seated_part_start_where_they_stand`). **What places the planes is solved a part
-at a time** (#61, `views::solve_apart`), a part what the free numbers tie together, and what is left
-free is read of each alone: in one search a part whose statements disagree at the seeds stalled the
-rest, or sent another plane to its second answer
+`parts_seated_in_a_seated_part_start_where_they_stand`). **What is said of one frame alone places it
+before what ties another to it is solved** (#1910): a frame a part's body holds along its own lines
+(`std.Turned`, a plane stated along a line) follows the part's seat, and is no part of the search
+that finds it — solved with it, the seat stopped part of the way or not by the order of the body's
+statements (`a_seated_part_starts_alike_whatever_the_order_of_its_statements`). Where the part's
+mate leaves it a freedom, the two are solved together from where the part stands by its mate and
+what rides on it follows, if every statement holds there (`views::ridden`,
+`a_part_mated_with_a_freedom_left_starts_alike_whatever_the_order_of_its_statements`). And **an
+axis is turned along a line and held there only once it is known which way the line runs**
+(`views::Placed::runs`): a point held in a frame moves with it, so a line between two such runs no
+known way until the frame stands (`a_part_holding_a_turned_frame_starts_where_its_seat_puts_it`,
+`parts_holding_turned_frames_start_where_they_stand_in_and_on_one_another`). **What places the
+planes is solved a part at a time** (#61, `views::solve_apart`), a part what the free numbers tie
+together, and what is left free is read of each alone: in one search a part whose statements
+disagree at the seeds stalled the rest, or sent another plane to its second answer
 (`a_plane_its_seeds_contradict_moves_no_other`). An axis nothing seeds, stated to run as another
 does, starts that way and not by its place among the axes (`entities::stated_directions`,
 `an_axis_starts_the_way_it_is_stated_to_run`); a plane's axes are solved with a normal that is

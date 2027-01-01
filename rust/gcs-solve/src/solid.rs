@@ -68,6 +68,7 @@ pub mod says;
 pub mod carried;
 pub mod faces;
 pub mod on_face;
+pub mod touching;
 pub mod conditions;
 pub mod carrier;
 pub(crate) mod profile;
@@ -87,7 +88,7 @@ pub use reads::{reads,same_reads,Memo,MemoKey,ShapeKey};
 pub(crate) use reads::Rigidly;
 mod static_boundary;
 pub use static_boundary::{static_solid,indexed,indexed_faces,primitive_triangles,StaticSolid,static_solid_at_unit};
-pub use document::{applied_to,built_on,evaluation_operands,region_unknowns,operand_paths,past_step,reaches,body_reached,
+pub use document::{applied_to,built_on,evaluation_operands,region_unknowns,operand_paths,past_step,reaches,unmakeable,body_reached,
                    operands_reached,route_past,step_between,step_labels,step_through,uses,Use};
 use document::{frame_origin,resolve_at};
 mod field;
@@ -639,16 +640,33 @@ pub(crate) fn field_only_reasons(sk: &Sketch, operands: &std::collections::BTree
 /// Every solid `si` is evaluated over, itself among them, each held to be one that can be built at
 /// `unit` (`sound`).
 fn validate_at(sk: &Sketch, si: usize, unit: f64) -> Result<std::collections::BTreeSet<usize>, String> {
+    validated(sk, si, unit, None).or_else(|(why, unsound)| {
+        // (a cycle is one however its tools are ended)
+        let Some(i) = unsound else { return Err(why) };
+        let apart = document::Apart::of(sk, si);
+        if apart.among.contains(&i) { return Err(why) }
+        validated(sk, si, unit, Some(&apart)).map_err(|(why, _)| why)
+    })
+}
+
+/// `validate_at`, each tool of no end ended by what `apart` says: why not, and the solid not sound
+/// where that is why.
+fn validated(sk: &Sketch, si: usize, unit: f64, apart: Option<&document::Apart>)
+    -> Result<std::collections::BTreeSet<usize>, (String, Option<usize>)> {
     let mut pending = vec![(si, false)];
     let mut seen = std::collections::BTreeSet::new();
     let mut active = std::collections::BTreeSet::new();
     while let Some((i, ready)) = pending.pop() {
         if seen.contains(&i) { continue; }
-        let s = sk.solids.get(i).ok_or_else(|| format!("no solid at index {i}"))?;
+        let s = sk.solids.get(i).ok_or_else(|| (format!("no solid at index {i}"), None))?;
         if ready { active.remove(&i); seen.insert(i); continue; }
-        if !active.insert(i) { return Err(format!("`{}`: cyclic solid operands", s.name)); }
+        if !active.insert(i) { return Err((format!("`{}`: cyclic solid operands", s.name), None)); }
         pending.push((i, true));
-        let on = sk.caches.held.sound(i, unit, || sound(sk, i, unit))?;
+        let on = sk.caches.held.sound(i, unit, || sound(sk, i, unit)).map_err(|why| (why, Some(i)))?;
+        let on = match apart.and_then(|a| a.ended(sk, i)) {
+            Some(bodies) => document::ended_by(sk, i, &bodies).map_err(|why| (why, None))?.into(),
+            None => on,
+        };
         pending.extend(on.iter().rev().map(|&o| (o as usize, false)));
     }
     Ok(seen)
@@ -698,6 +716,7 @@ fn sound(sk: &Sketch, i: usize, unit: f64) -> Result<Vec<u32>, String> {
             return Ok(on);
         }
         SolidDef::Body { .. } => return Ok(s.operands()),
+        SolidDef::Empty => return Err(fail(crate::model::EMPTY)),
         // a body a file gives was held sound as it was read (`brep::step_read`)
         SolidDef::Given(_, at) => {
             return match sk.stood(at) {

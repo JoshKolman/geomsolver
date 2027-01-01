@@ -3009,6 +3009,63 @@ pub fn larger_than_face(ball: &str,radius: &str,face: &str,across: &str,reaches:
         {face} reaches")
 }
 
+/// **What a face too short for its flat is told** (#1915): `larger_than_face` of a chamfer's fill, its
+/// flat past the edge the face ends at — one sentence for a flat along any run (`fill_stands`) and for
+/// one carried along a line or turned round a circle (`solid::lowering::piece::stood`).
+pub fn wider_than_face(flat: &str,face: &str,across: &str,reaches: &str,other: &str,at: [String;3],met: &str) -> String {
+    let [x,y,z] = at;
+    format!("{flat} is wider than {face} can hold: {face} ends at its edge with {across} {reaches} off {other} at \
+        [{x}, {y}, {z}], short of where the flat meets it, {met} off {other}, so past that edge the flat would stand in \
+        the air. Make {face} reach past the flat (or remove it, where it is a sliver a cut left), or chamfer the edge \
+        smaller than {face} reaches")
+}
+
+/// **A fill's flat stands on its faces** (#1915): the strip of each between the crease and its leg, what
+/// the ends' cuts leave of it, is entered by no edge the face ends at with nothing beyond (`Band::enters`)
+/// — past one the flat would stand in the air. An edge the faces turn in at has the body beyond it,
+/// which the fill runs into; one they go on tangent across, and a loop's `point` (a leg shrunk to
+/// one, asked of already), are not asked. `section` is the crease's point and both legs along the run.
+#[allow(clippy::too_many_arguments)]
+fn fill_stands(b: &Brep,uses: &[Vec<(usize,usize,usize)>],sides_faces: &[Vec<usize>;2],chain: &[usize],ends: &[Stop],
+    section: &dyn Fn(f64) -> (V,[V;2]),surfaces: &[Surface;2],sides: [f64;2],point: Option<usize>,tol: f64,what: &str)
+    -> Result<(),KernelError> {
+    let ending: std::collections::BTreeSet<usize> = ends.iter().flat_map(|s| s.faces.iter().copied()).collect();
+    let bar = 10.*tol.max(1e-7*b.size());
+    for k in (0..2).filter(|&k| point != Some(k)) {
+        let o = 1-k;
+        // (built only where some edge could stand under the flat)
+        let edges: Vec<_> = others(b,uses,&sides_faces[k],chain,&ending).filter_map(|(fi,e,gc)| {
+            let g = uses[e].iter().map(|u| u.0).find(|&g| g != fi)?;
+            let ed = &b.edges()[e];
+            let turn = fold(b,e,ed.point(0.5*(ed.t[0]+ed.t[1]),b.vertices()),fi,g)?;
+            (turn < -MIN_TURN.dsin()).then_some((fi,e,gc,g))
+        }).collect();
+        if edges.is_empty() { continue }
+        let n = Band::STATIONS;
+        let stations: Vec<(V,f64)> = (0..=n).map(|i| { let (e,q) = section(i as f64/n as f64); (e,distance(e,q[k])) }).collect();
+        let gap = stations.windows(2).map(|w| distance(w[0].0,w[1].0)+(w[0].1-w[1].1).abs()).fold(0.,f64::max);
+        let skip = |p: V| ends.iter().flat_map(|s| &s.trim.cuts).any(|c| c.kept(p) < bar)
+            || stations.iter().all(|&(e,d)| distance(e,p) > d+gap+tol);
+        let leg = |u: f64| section(u).1[k];
+        let band = Band::along(&leg,&surfaces[o],sides[o],tol);
+        for (fi,e,gc,g) in edges {
+            let ed = &b.edges()[e];
+            // (an edge under the leg from end to end crosses no level of it, and where its ends are cut off
+            // `enters` reads none: its samples say)
+            let (slack,deepest) = (bar.max(face_consumed(tol,ed.tol())),band.deepest(gc,ed.t,&skip));
+            if deepest.is_none_or(|(_,h,near)| near-h <= slack) && !band.enters(gc,ed.t,&skip,slack) { continue }
+            let quoted = |f: usize| format!("`{}`",b.faces()[f].name.joined());
+            let figure = |x: f64| crate::util::json::fmt_g(x,6);
+            return Err(match deepest {
+                Some((p,h,near)) => KernelError::failed(wider_than_face(what,&quoted(fi),&quoted(g),&figure(h),
+                    &quoted(sides_faces[o][0]),p.map(figure),&figure(near))).at(Witness::Point(p)),
+                None => KernelError::failed(format!("{what} is wider than {} can hold",quoted(fi))),
+            }.of(About::Face(fi)))
+        }
+    }
+    Ok(())
+}
+
 /// **Whether a curve stands as far as `h` off a surface** (#994): the curve `c` over `t`, the
 /// surface `s` (its signed distance `implicit`, either side), exactly — at an end, or where the
 /// curve meets the surface offset by `h` toward either side (`query::curve_surface`): a distance
@@ -3300,7 +3357,13 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
     // triangle turned once, exact: a cone (a cylinder or a plane where the sum leaves one out). A
     // leg shrunk to a point is the triangle's corner on the axis, the cone's apex. (Any section
     // will do: the turn is whole.)
+    // (a fill's flat stands on its faces, however it is built below, #1915)
+    let stands = |ends: &[Stop],t0: f64,span: f64| {
+        let section = |u: f64| { let (e,n) = way_at(t0+span*u); (e,legs_at(e,n)) };
+        if concave { fill_stands(b,&uses,&sides_faces,&chain,ends,&section,&surfaces,sides,point,tol,&what) } else { Ok(()) }
+    };
     if let Some((o,z)) = coaxial(&surfaces,tol).filter(|_| stops.is_empty()) {
+        if let Some(period) = edge.period() { stands(&[],edge.inverse(seed),period)?; }
         return Ok((super::build::revolve(&triangle(edge.inverse(seed)),o,z,TAU)?,None))
     }
     // **a run that ends**: cut off at each end by the plane of the faces there, the flat carried on
@@ -3419,6 +3482,7 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
         }
         (lo,hi-lo)
     };
+    stands(&ends,t0,span)?;
     // **between two planes the flat is a plane**: the prism on the section's triangle — a fitted
     // flat is a B-spline face, which a run chamfered after it and ending on it cannot be cut off at
     if prismatic(&surfaces,&ends) {

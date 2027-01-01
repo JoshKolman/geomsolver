@@ -1817,6 +1817,26 @@ test('a claim reads as one, and a claimed dimension is drawn as a reference dime
   assert.ok(k.text.startsWith('(') && k.text.endsWith(')'), k.text);
 });
 
+test('a number with limits is drawn with them, and a claim of it is as drawn only (#1898)', () => {
+  const src = (tol: string): string => `unit mm
+use std
+in std.front {
+  o := fix((0mm, 0mm)) point
+  p := point
+  o distance(20mm${tol}, along: u) p
+  o distance(0mm, along: v) p
+  claim o distance(19mm, along: u) p
+}
+`;
+  for (const [tol, drawn] of [['', '20mm'], [' +/- 0.1mm', '20mm \u00b10.1mm']]) {
+    const { sketch } = Document.read(src(tol));
+    assert.ok(solve(sketch).success);
+    assert.equal(diagnose(sketch).claimsAsDrawnOnly, tol !== '');
+    const texts = callouts(sketch, 1).items.map((it) => it.text);
+    assert.ok(texts.includes(drawn), texts.join());
+  }
+});
+
 test('pythagoras drawn with expressions holds, and stays true when a leg is edited', () => {
   // four a×b right triangles in a square of side a + b leave a square whose side is *claimed*
   // to be `c = hypot(a, b)`: judged a theorem, and still one after a leg is edited

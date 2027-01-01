@@ -1443,6 +1443,42 @@ kept and every face asked.
 What remains grows with the blank's two faces every bite meets (each of 744 edges by the end, traced
 again at every bite).
 
+## Operands standing clear of one another are applied at once, to the bits each in turn would make
+
+**Gate:** `holes_together::a_row_of_holes_is_one_boolean_however_many`,
+`holes_together::holes_blind_flush_and_in_a_grid_are_as_cut_in_turn`,
+`holes_together::pockets_and_dimples_are_as_cut_in_turn`,
+`holes_together::bosses_are_as_united_in_turn`,
+`holes_together::holes_in_a_rods_wall_are_as_cut_in_turn`,
+`holes_together::what_does_not_stand_clear_goes_in_turn`,
+`holes_together::a_step_refused_is_refused_as_it_was`; in the solver's suite
+`strata::bosses_clear_of_one_another_are_one_boolean_however_many`.
+
+**A body's written unions, and its written cuts, standing clear of one another are one Boolean**
+(#1916, `recipe::together`): a Boolean reads the whole boundary of each face it meets, and a drilled
+plate's top holds the rim of every hole cut before, so a hole at a time cost the square of the holes
+(a row of 1024 took 38 s; at once it takes 1). The operands of a run are fetched, joined into one tool
+and combined by `boolean::combined_parts`, and what comes of it is what each in its turn would have
+made, bit for bit: faces, names, sources, loops, edges, vertices, and the order of them. So a run
+(`Apart::run`) goes on, in the statements' order, only as far as each operand
+
+- stands farther than any reach of the arrangement from the others and from every edge of the body, an
+  edge read by the boxes of its stretches and not by its own box (a hole down a boss stands in the box
+  of the boss's rim);
+- is bounded by planes, cylinders, cones and spheres, meeting each face of the body it is near in a
+  closed form: a trace is read from the faces' boxes and from the curves traced before it;
+- leaves the body its size, so every step would have been made to one tolerance (a first boss that
+  raises the body is alone, the rest a run).
+
+The arrangement is told which faces are which operand's (`Known::parts`). Each operand is classed with
+the faces of the body near it and with no other operand's (`Arrangement::classed`): the walls of a row
+of pockets lie on one plane, and the plate's top meets each in the line of its own wall's plane. Where
+two are in one class through the body's faces, one face of the body must stand for all of it, else the
+run is refused. A run refused, by that or by the Boolean, or that leaves a face of the body in two (a
+ring cut through it, leaving a plug), is applied one operand after another, and a refusal said is that
+step's. An operand read of the body so far (a sweep, `Fetched::Asks`) ends a run; so does a hole that
+touches, overlaps or crosses the one before it, or an edge: those cost what they did.
+
 ## A face's pieces among thousands are read only against those near them
 
 **Gate:** `drilled_plate::a_plate_cut_by_four_hundred_drills_at_once_is_its_closed_form`,

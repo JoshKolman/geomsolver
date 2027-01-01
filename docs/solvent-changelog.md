@@ -4,6 +4,43 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.406] A length may carry limits, and more of an assembly can be claimed.** `20mm +/- 0.1mm` and
+`25mm +/- (0mm, 0.021mm)` are a number and what it may come to. The drawing is unchanged by its limits;
+a claim over measurements or values is judged over all of them, each at its own worst sizes, and says
+them. `distance(a, b, along: d)` is a measurement with a sign, which a fit is claimed by. Only linear
+drawings are judged so far: anything else is no answer, with the reason, and every other claim says it is
+read as drawn only. `20mm +- 0.1mm`, which read as 19.9mm, is an error (#1898).
+
+`claim clear pump`, `claim clear [a, b]`, `claim clear` and `claim over t { clear }` say that no two parts
+share material, the check `--interference` makes, stated in the document (#1894). `claim A touches B`,
+between faces of two solids, was E040, and says that they bear on each other: one surface, opposite ways,
+some area shared, which is reported (#1895).
+
+`-std.x` is an axis turned round, and `-l` a line, in place, wherever one is named, or named by `:=`
+(#1897). `std.retaining`, `std.bearings` and the shaft drive use it for an axis that was declared only to
+be held opposite another.
+
+A set shrunk and then grown was read as the set moved by the difference, which is another set where it
+has a corner. It is the set each offset leaves of the one before: a cone's is built, rounded about its
+moved apex, and one that cannot be shown to be a single offset is refused by name (#1920). **So a body,
+or a set of its faces, offset one way and then back may be refused where it was built.** `distance(…)`
+takes a set in place, which was E001.
+
+The members of a set may be written in any order: a prism through everything written before what ends it
+was refused (#1911). A body kept within or outside a cone grown by a distance is bounded by the body
+(#1896). A drill through several bodies builds each that can be built (#1912), and may cut a body and one
+made of a placed copy or mirror image of it, which was E041 (#1913).
+
+A round or a chamfer filling a concave edge is refused where it would hang in the air past the edge of a
+face it stands on, naming the face and how low it ends (#1915). It was built wherever some edge of that
+face, anywhere, was high enough. **So a foot's round too large for a low end, or for a flange or a disc
+that ends too near, may be refused where it was built**: make the round smaller or the face larger.
+
+A set's body is read where it is written, used or not, in its relation words, arguments and `along:`
+directions as in its names, and each mistake is said once (#1917). A part seated on another axis carries
+the frames its body holds along its own lines (`std.Turned`) and starts where its seat puts it, whatever
+the order of its statements (#1910).
+
 **[0.405] A bound is written one way, whether it drives or is claimed.** `claim a distance(<= 40mm)
 c` was E040 and told to be rewritten `claim distance(a, c) <= 40mm`, so a requirement changed its
 words when it changed its use. `claim` now goes before any bound: an interval, an ordinate, a word

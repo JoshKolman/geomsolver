@@ -88,7 +88,7 @@ layer refuses by); geometry (`geom`, `nurbs`,
 `affine`, `enclose`, `jets`, `plane2`, `planar`, `cubic`, and what a curve or surface is defined by: the
 turned, slid, traced and parallel curves, a face family's sheets, the motions of `trajectory`);
 topology (`topo` — a face's name in two halves, the meetings a B-rep is given, its image under an
-affine map — and what is read of a B-rep alone, `props` and `mesh`); operations (`ssi`, `query`,
+affine map — and what is read of a B-rep alone, `props` and `mesh`); operations (`ssi`, `query`, `bearing`,
 `meeting`, `tolerant`, `boolean`, `complex`, `sew`, `flush`, `sliver`, `sound`, whether a boundary
 is a solid's, and `fit`, a face's surface as a net); features (`build` — with a profile as written, `build::written`, and the solid a face
 family bounds, `build::family` — `canal`, `fillet`, `rounds`, `spill`, `corners`, `offset`,
@@ -311,6 +311,16 @@ own path is refused, by the first of the cycle that has a name and through which
 from itself, about that node (`About::Node`). The plan's own walks go down the graph with no guard, and
 end because it does. A node read by several is no cycle, nor is one the root does not reach, and the
 order the nodes are listed in is nothing to it.
+
+## A set of no end is ended by material read where that is made
+
+**Gate:** `endless_sets::a_set_ended_by_material_a_motion_puts_elsewhere_reaches_it`.
+
+**What ends a `through`, a `half` or an `endless` node is a list of `Use`s** (#737, #1913): nodes built
+before it, and the motion that puts what the node says among them. A prism's profile is moved by it
+and spans the box of the nodes; a half-space or a set is ended by that box moved back (`Use::about`).
+So a set may be ended by a copy of a node without the copy being built first, which where the copy is
+of what the set cuts would be a cycle.
 
 ## A meridian asked for towards its own line is read in the line's own half-plane
 

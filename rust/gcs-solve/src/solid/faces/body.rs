@@ -311,11 +311,14 @@ impl BodyFaces {
 
     /// **Whether `signed_distance` reads the distance itself, and how far off it may be near
     /// which edges**: every face a plane, a cylinder, a sphere or a torus, whose foot is the
-    /// nearest point (`Surface::inverse`), and every edge a line, a circle or a pole, whose nearest
-    /// point is exact, or a traced intersection, found by its nearest chord and then Newton — off
-    /// the curve's nearest by twice its chords' sag at most, taken twice over with its tolerance
-    /// (model units).  Per traced edge that slack; `None` where any face or edge is read by a foot
-    /// that need not be the nearest.
+    /// nearest point (`Surface::inverse`), and every edge a line, a circle, a whole ellipse or a
+    /// pole, whose nearest point is exact, a stretch of an ellipse, searched to a billionth of its
+    /// distance (`Located::nearest`), or a traced intersection, found by its nearest chord and then
+    /// Newton — off the curve's nearest by twice its chords' sag at most, taken twice over with its
+    /// tolerance (model units).  Per traced edge that slack, and per stretch of an ellipse a
+    /// billionth of the body's size, twice over; `None` where any face or edge is read by a foot
+    /// that need not be the nearest.  An ellipse is where a cylinder leans on a plane (#1914): a
+    /// boss's foot, a hole's rim.
     pub fn distance_slack(&self) -> Option<Vec<(u32, f64)>> {
         use crate::brep::geom::{Curve, Surface};
         let b = &self.loc.b;
@@ -329,6 +332,11 @@ impl BodyFaces {
             match &e.curve {
                 EdgeCurve::Degenerate => {}
                 EdgeCurve::Curve(Curve::Line { .. } | Curve::Circle(..)) => {}
+                EdgeCurve::Curve(Curve::Ellipse(..)) => {
+                    if e.t[1] - e.t[0] < std::f64::consts::TAU * (1.0 - 1e-12) {
+                        out.push((k as u32, 2e-9 * self.size / self.mm));
+                    }
+                }
                 EdgeCurve::Curve(c @ Curve::Traced(t)) => {
                     let sag = t.pts.windows(2).enumerate().map(|(i, w)| {
                         distance(c.point(t.parameter_at_index(i as f64 + 0.5)), lerp(w[0], w[1], 0.5))
@@ -706,6 +714,10 @@ impl BodyFaces {
     /// hold its patch; model units): no farther than the patch, and nothing within one of them.
     pub fn patch_gap(&self, fi: usize, p: V) -> f64 { self.loc.patch_gap(fi, self.q(p)) / self.mm }
 
+    /// How far edge `e`'s box is from `p` (`Located::edge_gap`; model units): no point of the edge is
+    /// nearer.
+    pub fn edge_gap(&self, e: u32, p: V) -> f64 { self.loc.edge_gap(e, self.q(p)) / self.mm }
+
     /// Where `p`'s foot on face `fi`'s surface lies off the face: the edge of the face nearest it
     /// (`None` where it lies on the face).
     pub fn off_face(&self, fi: usize, p: V) -> Option<u32> {
@@ -787,6 +799,34 @@ impl BodyFaces {
     /// Whether edge `e` is convex, where it is a corner.
     pub fn convex(&self, e: u32) -> Option<bool> {
         *self.convex.get(e as usize)?.get_or_init(|| self.edge_convex(e))
+    }
+
+    /// **Whether the material is convex**, where its faces show it: one shell of planes, cylinders,
+    /// cones and spheres, each bulging out of the material, any two meeting convex or tangent — convex
+    /// about every point of its boundary, and so convex, being closed and in one piece.  A face of any
+    /// other surface shows nothing.
+    pub fn is_convex(&self) -> bool {
+        use crate::brep::geom::Surface;
+        let bulges = |fi: usize| {
+            let f = &self.loc.b.faces()[fi];
+            match f.surface {
+                Surface::Plane(_) => true,
+                Surface::Cylinder(..) | Surface::Cone { .. } | Surface::Sphere(..) => !f.reversed,
+                _ => false,
+            }
+        };
+        // two faces tangent there, the same way out
+        let tangent = |e: u32, fa: usize, fb: usize| {
+            let edge = &self.loc.b.edges()[e as usize];
+            let x = edge.point(0.5 * (edge.t[0] + edge.t[1]), self.loc.b.vertices());
+            norm(sub(self.outward(fa, x), self.outward(fb, x))) < TANGENT
+        };
+        self.shells.1 == 1 && (0..self.loc.b.faces().len()).all(bulges)
+            && (0..self.loc.b.edges().len() as u32).all(|e| match *self.faces_of(e) {
+                [fa, fb] => self.convex(e) == Some(true) || tangent(e, fa, fb),
+                [_] => true,
+                _ => false,
+            })
     }
 
     /// The material's angle at the point of edges `es` nearest `p` (radians), or `None` where

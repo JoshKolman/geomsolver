@@ -21,6 +21,7 @@ mod analytical;
 mod any_cores;
 mod apex_touches;
 mod arrangement;
+mod bearing;
 mod bench_cases;
 mod axis_sections;
 mod blend_feet;
@@ -84,6 +85,7 @@ mod fmath;
 mod flush_end;
 mod foot_over_fillet;
 mod grazed_walls;
+mod grown_over_an_edge;
 mod interval;
 mod json_escapes;
 mod knife_edges;
@@ -121,6 +123,7 @@ mod side_by_side;
 mod tangent_ends;
 mod tangent_rounded;
 mod flat_stretches;
+mod flats_on_faces;
 mod nearest_census;
 mod net_ends;
 mod knot_seams;
@@ -257,3 +260,4 @@ fn every_file_is_a_module() {
 }
 mod even_steps;
 mod waves;
+mod holes_together;
