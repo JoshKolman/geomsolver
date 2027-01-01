@@ -59,6 +59,7 @@ mod on_chain;
 mod bound;
 mod members;
 mod lists;
+mod tools;
 mod given;
 pub(crate) mod said;
 
@@ -2033,11 +2034,18 @@ impl<'a> Walk<'a> {
         self.settle_readings();
         // a set's uses, once every set is known (§6.21) — a solid's faces among them — and a use
         // may hold a block over a chain
+        // (a set a body is made with is a solid first, [0.409])
+        self.tools();
         self.face_sets();
         self.expand_sets();
         // each development, its set known (#645)
         self.developments();
         self.expand_pending();
+        // and one a block over a chain, a set or a solid's faces stated
+        if self.tools() {
+            self.face_sets();
+            self.expand_sets();
+        }
         self.expand_fits();
         self.expand_sheets();
         self.listed_names();

@@ -385,6 +385,14 @@ fn face_said(sk: &Sketch, map: &SourceMap, fi: usize, fault: &crate::solid::Face
     }
 }
 
+/// A refusal that opens with the solid's name (`` `rod` has no end ``) without the solid's name
+/// said before it as well.
+fn named_once(message: &str) -> &str {
+    message.split_once(": ")
+        .filter(|(name, why)| why.strip_prefix(name).is_some_and(|w| w.starts_with(" has no end")))
+        .map_or(message, |(_, why)| why)
+}
+
 /// The refused roots in their own words, then the note that each statement whose solids follow
 /// from one is not built (N080), then the faces a body bears on that it does not have.  A root
 /// swept from a face that has a fault of its own (`solid::face_fault`) follows from the face: the
@@ -446,7 +454,7 @@ pub(super) fn solids(sk: &Sketch, map: &SourceMap, place: &Placing) -> Vec<Diag>
             // name put in it, its path
             let free = free_beneath(sk, map, i, under_read.get_or_init(|| Under::read(sk)));
             roots.insert(Root::Solid(i), Diag::new(Code::E080, at.0, at.1, format!("{}{}{free}",
-                place.written(solid_site, at.0), crate::vocab::public_words(message))));
+                place.written(solid_site, at.0), named_once(&crate::vocab::public_words(message)))));
         } else {
             note(at, &causes.on[i], under);
         }

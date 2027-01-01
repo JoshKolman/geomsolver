@@ -143,6 +143,15 @@ impl Site {
         self
     }
 
+    /// This set but for the statements `not` picks by index, or `None` where nothing left bounds
+    /// its point.
+    pub(super) fn without(&self, not: impl Fn(usize) -> bool) -> Option<Site> {
+        let mut lit = self.lit.clone();
+        lit.body = lit.body.into_iter().enumerate().filter(|(k, _)| !not(*k)).map(|(_, st)| st).collect();
+        let left = Site { written: self.written.clone(), ..Site::of(lit, self.scope.clone(), self.depth) };
+        left.shape.region.then_some(left)
+    }
+
     /// A set whose body is already as a site holds it, its shape read.
     fn of(lit: SetLit, scope: Scope, depth: usize) -> Site {
         let shape = BodyShape::of(&lit);

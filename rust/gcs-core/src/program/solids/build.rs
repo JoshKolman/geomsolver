@@ -969,9 +969,18 @@ fn axis_may_lie_in(sk: &Sketch, plane: Option<u32>, ax: usize) -> bool {
 /// stand on the way: its public path (`public_path`, each copy an index on the declaration it
 /// holds — `drill` in `repeat 6 { … }`, `#7.1.drill`, is `drill[1]`; the `pad` of an instance
 /// `joint` there `joint[1].pad`).  A word's solid (`DeclName::Key`) is none, nor one whose name
-/// holds no copy.
+/// holds no copy.  The solid of a set a body is made with (`vocab::set_of_tool`) is written as the
+/// set is.
 fn written_name(d: &Decl) -> Option<String> {
-    let crate::syntax::DeclName::Copy(name) = &d.name else { return None };
+    let name = match &d.name {
+        crate::syntax::DeclName::Copy(name) => name,
+        crate::syntax::DeclName::Key(name) => {
+            let set = crate::vocab::set_of_tool(&name.text)?;
+            let word = set.split('.').any(|part| crate::vocab::application_of(part).is_some());
+            return Some(if word { set.to_string() } else { crate::vocab::written_path(set) });
+        }
+        crate::syntax::DeclName::Written(_) => return None,
+    };
     let written = crate::vocab::written_path(&name.text);
     (written != name.text).then_some(written)
 }

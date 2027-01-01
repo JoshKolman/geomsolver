@@ -249,6 +249,18 @@ pub fn num(v: f64) -> String {
 /// leaves out.
 pub const STOOD: &str = "#in[";
 
+/// How the key ends of the solid made of a set a body is made with (`rod cut plate`, the
+/// flattener's `keys::tool`), whose name to a reader is the set's.
+pub const TOOL: &str = "#tool";
+
+/// How the key ends of what is left of such a set past the solids it is outside of (`keys::rest`).
+pub const REST: &str = "#rest";
+
+/// The set the solid `key` is of, where it was made of one a body is made with (`TOOL`).
+pub fn set_of_tool(key: &str) -> Option<&str> {
+    key.strip_suffix(TOOL).map(|set| set.strip_suffix(REST).unwrap_or(set))
+}
+
 /// The number of an application in the key a word's use makes (`#17.u0.`, `flatten::keys`): told
 /// from a block's copy (`#17.0.`), which is an index a reader writes.
 pub fn application_of(part: &str) -> Option<&str> {
@@ -331,6 +343,7 @@ fn path_of(name: &str, labels: bool) -> String {
         if part.starts_with(STOOD) {
             continue;
         }
+        let part = set_of_tool(part).unwrap_or(part);
         if copies.is_empty() {
             copies.extend(applied);
         }
@@ -500,7 +513,7 @@ pub fn public_words(message: &str) -> String {
         rest = &rest[at..];
         let len = rest.find(|c: char| !word(c)).unwrap_or(rest.len());
         let token = rest[..len].trim_end_matches('.');
-        let plain = unstationed(token);
+        let plain = unstationed(token).replace(TOOL, "").replace(REST, "");
         let said = plain.as_str();
         let surface = said.strip_suffix("#surface").filter(|s| !s.is_empty())
             .map(|s| format!("{s}.surface"));
@@ -511,7 +524,7 @@ pub fn public_words(message: &str) -> String {
             false => String::new(),
         };
         // a set written in place, or one of a name's copies written so (`#s166[0]`)
-        let unnamed = token.strip_prefix("#s").is_some_and(|t| match t.split_once('[') {
+        let unnamed = said.strip_prefix("#s").or(said.strip_prefix("#i")).is_some_and(|t| match t.split_once('[') {
             Some((n, copy)) => is_number(n) && copy.strip_suffix(']').is_some_and(is_number),
             None => is_number(t),
         });

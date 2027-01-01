@@ -37,6 +37,26 @@ marked `Lowered::Every`, judged as before; the printer and the report write it a
 `every` outside a claim is refused.
 `tests/body_words.rs` is the gate.
 
+**A body word's operand is any set** (#1923, [0.409], `flatten/tools.rs`): the body rule is over
+solids, so `Walk::tools`, before any set is used, makes one of each set a `SolidRel` names:
+`solid(S)`, `construction`, keyed `{S}#tool` (`keys::tool`), walked by `Walk::body` as a
+declaration a document writes is, in the scope whose words the set says itself in.  So a set that
+says a sweep (`Through(sec)`) is that sweep and any other a region, and the elaborator is told
+nothing new.  One set is one solid however many bodies it is a term of, made at its `union` where it
+has one, for that is the statement a set with no end is refused at.  The pass runs again past the
+blocks a chain or a solid's faces stand for, which state terms too.
+**The name is the set's**: `vocab::public_path` leaves `#tool` out, so a face is `plate.hole.bore`
+whether `hole` is a set or a solid.  `construction`, it is never an object (`model::objects`): in no
+report, export, cut list or picture.
+**A set outside solids is taken apart** (`Walk::taken_apart`): what is within several statements is
+within each, so of a set kept in common, `{ p | p not in a; p not in b; … }`, each `p not in` a solid
+is a cut of its own and the rest, `{S}#rest`, is what is kept.
+**A set with no end is ended by the bodies it cuts** as by those it is kept in common with
+(`solid::defined::kept_endless`, `cutting`), so `rod cut plate` is `solid({ p | p in plate; p not in
+rod })`: the same surfaces, edges and corners in the STEP file, but for which edge one loop is
+counted from.  Never one some body has for material (`cutting`), which is refused by its name.
+`tests/body_sets.rs` is the gate.
+
 **A body is read by its own name** (#1892, `program/solids/past.rs`): `bore cut part.block`,
 `block` a body `part` is made of, is E080, and `solid(part.block)` E101, for past a solid a path is a
 face.  Each says what the path names (`Past`, which a definition naming one asks too) and what to

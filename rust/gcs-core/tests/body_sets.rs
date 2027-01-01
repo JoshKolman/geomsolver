@@ -1,0 +1,157 @@
+//! **A body word takes a set** (#1923, [0.409]): `x` of `x cut B`, `x union B` and `x common B` is
+//! any set of points, as `std.solids` defines them — a solid, a set the document names, one
+//! written in place.  A set with no end cuts a body or is kept in common with it, ended by the
+//! body, and is refused in union with one by name.  A face it makes is called by the set.
+use gcs_core::brep::{export, props, sweep::Say};
+use gcs_core::model::SolidDef;
+use gcs_core::program::Elaborated;
+use gcs_core::solid::faces::{face_paths, FacePath};
+use std::f64::consts::PI;
+
+use crate::common::{ent, lenient, parsed::prog_of, text::solved};
+
+/// A disc of radius 5 and thickness 5, and a circle of radius 2 to bore it by.
+const PLATE: &str = "unit mm\nuse std\nuse std.solids (cut, union, common, Prism, Through)\n\
+    in std.top {\n  o := fix((0, 0)) point\n  k := circle(center: o) hint(r: 5)\n\
+    bore := circle(center: o) hint(r: 2)\n}\nradius(5) k\nradius(2) bore\n\
+    plate := solid(Prism(face(k), from: 0mm, to: 5mm))\n";
+const ROD: &str = "rod := { p | p distance(<= 2mm) std.z }\n";
+
+fn drawn(rest: &str) -> Elaborated {
+    solved(&format!("{PLATE}{rest}"))
+}
+
+fn volume(e: &Elaborated, name: &str) -> f64 {
+    let x = e.sketch.exact_solid(ent(e, name).i()).unwrap_or_else(|m| panic!("`{name}`: {m}"));
+    props::volume(&x.brep)
+}
+
+/// Its STEP file as this kernel writes it, under one name.
+fn step(e: &Elaborated, name: &str) -> String {
+    let say = Say { stage: &|_: &str| {}, mark: &|_| {} };
+    let x = export::exact(&e.sketch, ent(e, name).i(), None, None, &say).unwrap_or_else(|m| panic!("{m:?}"));
+    export::step(&x, "part", None, &say).unwrap()
+}
+
+/// What a STEP file states, whichever edge each loop is counted from: its entities without their
+/// numbers, sorted.
+fn stated(step: &str) -> Vec<&str> {
+    let mut lines: Vec<&str> = step.lines().map(|l| l.split_once(" = ").map_or(l, |(_, e)| e)).collect();
+    lines.sort_unstable();
+    lines
+}
+
+/// The names of its faces as a reader is told them, sorted.
+fn faces(e: &Elaborated, name: &str) -> Vec<String> {
+    let i = ent(e, name).i();
+    let mut v: Vec<String> = face_paths(&e.sketch, i).iter().map(FacePath::text)
+        .map(|f| gcs_core::vocab::face_said(&format!("{name}.{f}"))).collect();
+    v.sort();
+    v
+}
+
+/// What is wrong with the document, where it is read or once it is solved.
+fn refused(rest: &str) -> Vec<String> {
+    let text = format!("{PLATE}{rest}");
+    let (mut e, mut said) = lenient::read(&text);
+    if e.ok() {
+        gcs_core::solve::solve(&mut e.sketch, Default::default());
+        said.extend(gcs_core::program::solid_errors(&e.sketch, &e.map, &prog_of(&text)).iter()
+            .map(|d| format!("{}:{}: {}", d.code.as_str(), &text[d.span.lo as usize..d.span.hi as usize], d.message)));
+    }
+    assert!(!said.is_empty(), "accepted: {rest}");
+    said
+}
+
+/// A set the document names is what a body is cut by, and the solid is the one a set over both
+/// builds (`{ p | p in plate; p not in rod }`): the same volume, the same surfaces, edges and
+/// corners, and the set itself is no part.
+#[test]
+fn a_named_set_cuts_a_body() {
+    let whole = drawn(&format!("{ROD}part := solid({{ p | p in plate; p not in rod }})\n"));
+    let want = step(&whole, "part");
+    assert!((volume(&whole, "part") - PI * (25.0 - 4.0) * 5.0).abs() < 1e-9);
+    for rest in ["rod cut plate\n", "plate and { q | q not in rod }\n"] {
+        let e = drawn(&format!("{ROD}{rest}"));
+        assert_eq!(volume(&e, "plate").to_bits(), volume(&whole, "part").to_bits(), "{rest}");
+        assert_eq!(stated(&step(&e, "plate")), stated(&want), "{rest}");
+        assert_eq!(faces(&e, "plate"), ["plate.far", "plate.k", "plate.near", "plate.rod.rod"]);
+        // `plate` is the one part, and `rod` no name of a solid's
+        assert_eq!(gcs_core::model::objects(&e.sketch).len(), 1, "{rest}");
+        assert!(e.map.ent_named("rod").is_none());
+    }
+    let first = solved(&format!("{}{ROD}", PLATE.replace("in std.top", "rod cut plate\nin std.top")));
+    assert_eq!(step(&first, "plate"), step(&drawn(&format!("{ROD}rod cut plate\n")), "plate"));
+}
+
+/// The set is one solid however many bodies it is cut from, ended by each; and a solid said of a
+/// set with no end is cut the same.
+#[test]
+fn a_set_with_no_end_is_ended_by_the_bodies_it_cuts() {
+    let e = drawn(&format!("{ROD}far := solid(Prism(face(k), from: 60mm, to: 70mm))\n\
+        rod cut plate\nrod cut far\n"));
+    assert!((volume(&e, "plate") - PI * 21.0 * 5.0).abs() < 1e-9);
+    assert!((volume(&e, "far") - PI * 21.0 * 10.0).abs() < 1e-9);
+    assert_eq!(e.sketch.solids.len(), 5, "two bodies, the stock of each, and the rod");
+    let solid = drawn(&format!("{ROD}r := solid(rod)\nr cut plate\n"));
+    let set = drawn(&format!("{ROD}rod cut plate\n"));
+    assert_eq!(stated(&step(&solid, "plate")), stated(&step(&set, "plate")));
+    // half a plate, by a half-space
+    let e = drawn("low := { p | p distance(<= 2mm, along: n) std.top }\nlow cut plate\n");
+    assert!((volume(&e, "plate") - PI * 25.0 * 3.0).abs() < 1e-9);
+}
+
+/// `common` keeps what is in the set, and `union` joins a set that has an end.
+#[test]
+fn a_named_set_is_kept_in_common_or_joined() {
+    let ball = "ball := { p | p distance(<= 6mm) std.origin }\n";
+    let e = drawn(&format!("{ball}ball common plate\n"));
+    let (r, h) = (6f64, 11f64.sqrt());
+    // the disc up to where the ball is narrower, and the ball's slice from there to 5
+    let slice = PI * ((36.0 * 5.0 - 125.0 / 3.0) - (36.0 * h - h * h * h / 3.0));
+    assert!((volume(&e, "plate") - (PI * 25.0 * h + slice)).abs() < 1e-9, "{}", volume(&e, "plate"));
+    let kept = volume(&e, "plate");
+    let e = drawn(&format!("{ball}ball union plate\n"));
+    let both = PI * 125.0 + 4.0 / 3.0 * PI * r * r * r - kept;
+    assert!((volume(&e, "plate") - both).abs() < 1e-9, "{}", volume(&e, "plate"));
+}
+
+/// What a set kept in common is outside of is cut from the body, each solid a term of its own, and
+/// the rest of the set is what is kept.
+#[test]
+fn a_set_outside_solids_cuts_each_of_them() {
+    let e = drawn("post := solid(Prism(face(bore), from: 1mm, to: 9mm))\n\
+        S := { p | p not in post; p distance(>= 1mm) std.z; p distance(<= 4mm) std.z }\n\
+        S common plate\n");
+    // the ring between 1 and 4 below the post, and between 2 and 4 round it
+    assert!((volume(&e, "plate") - PI * (15.0 + 12.0 * 4.0)).abs() < 1e-9, "{}", volume(&e, "plate"));
+    let SolidDef::Body { through, bound, .. } = &e.sketch.solids[ent(&e, "plate").i()].def
+    else { panic!("a body") };
+    assert_eq!((through.len(), bound.len()), (1, 1));
+}
+
+/// A union with a set that has no end is refused by its name, at the union, whatever else the set
+/// cuts.
+#[test]
+fn a_union_with_no_end_is_refused_by_name() {
+    for rest in ["rod union plate\n",
+                 "b := solid(Prism(face(k), from: 6mm, to: 9mm))\nrod cut b\nrod union plate\n"] {
+        let said = refused(&format!("{ROD}{rest}"));
+        assert!(said[0].starts_with("E080:rod union plate: `rod` has no end"), "{said:?}");
+    }
+}
+
+/// Set in a component, a repeat and a word a file defines: each use's own, ended by its body.
+#[test]
+fn a_set_cuts_where_it_is_written() {
+    let e = drawn("component Drilled(body: solid) {\n  \
+        rod := { p | p distance(<= 2mm) std.z }\n  rod cut body\n}\nDrilled(plate)\n");
+    assert!((volume(&e, "plate") - PI * 21.0 * 5.0).abs() < 1e-9);
+    let e = drawn("repeat 2 as i {\n  \
+        r := { p | p distance(<= 1mm * (i + 1)) std.z; \
+                   p distance(<= 3mm * i + 2mm, along: n) std.top }\n  r cut plate\n}\n");
+    assert!((volume(&e, "plate") - (PI * 125.0 - PI * 20.0)).abs() < 1e-9, "{}", volume(&e, "plate"));
+    let mut said = faces(&e, "plate");
+    said.retain(|f| f.starts_with("plate.r["));
+    assert!(!said.is_empty(), "{:?}", faces(&e, "plate"));
+}

@@ -507,7 +507,7 @@ so defined, against the built-in statement: the same `SolidDef::Body`, so the sa
   a thing `cut`.
 - **One membership of a solid per contribution, for now.** `B and { p | p not in x; p in y }` or a
   set with a bound in it would be a body's conjunct as well; the parser refuses them naming the
-  three forms until a body reads them.
+  three forms until a body reads them.  (Since [0.409] a body reads any set there, #1923.)
 - **The stratum is the primitive's rule.** A contribution whose solid reads the body's own faces (a
   round's taken and filled solids) is read against the body the others make — the evaluator's
   rule as it was (`solid::faces::stratum`), now said of the primitive.

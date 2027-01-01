@@ -2946,6 +2946,18 @@ body: `solid({ p | p in stock; p not in bore })` is `body` above to the byte, an
 solid in such a set is named whole (`p in stock`), and the faces are named through them as a
 body's are (`body.bore.hole`).
 
+**What a word cuts, joins or keeps is any set** (0.409), so a set used for nothing else needs no
+`solid(…)` round it:
+
+```sv part
+rod := { p | p distance(<= 2mm) std.z }
+rod cut plate
+```
+
+It is the plate less the points of `rod`, and `rod` is no part. A set with no end, as this one is,
+cuts a body or is kept in `common` with it, ended by the body; in `union` with one it is E080,
+`` `rod` has no end ``. A face it makes is called by the set (`plate.rod…`).
+
 - **A swept solid takes features directly**: `bore cut stock` makes `stock` the body, keeping its
   face names. Write `body := solid(stock)` only when the bare sweep and the part both need names.
 - **A cutter through the body**: `pinhole := solid(std.solids.Through(face(hole)))` then
