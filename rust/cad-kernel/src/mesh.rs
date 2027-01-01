@@ -602,6 +602,9 @@ fn straight(s: &super::geom::Surface) -> Option<usize> {
 
 /// How many cells each way a face's box is read in, for its speeds and how it bends.
 const GRID: usize = 9;
+/// The step a face's bend is read over, of its box: a place's own. Between two cells a face may turn
+/// whole turns (a spring of forty, over four a cell), and its rates a cell apart say nothing of it.
+const BEND: f64 = 1e-4;
 /// The least a face's facets are drawn out along its lesser curvature: ten times as long as across.
 const LEAN: f64 = 0.1;
 /// The size a face's first points are laid at, of the size at which a facet of three neighbours sags
@@ -620,27 +623,43 @@ const COLLAPSED: f64 = 0.5;
 /// beside a pole a point a round, and a facet past the bar is to have rounds left.
 const TURNING: usize = 32;
 
-/// **How a face bends over its box**: its second form `[S_uu·n, S_uv·n, S_vv·n]` in each cell, by the
-/// differences of its rates between cells, and its speeds (the root of their mean squares).
+/// A surface's second form at `uv`, `[S_uu·n, S_uv·n, S_vv·n]`, by the differences of its rates there
+/// (`su`, `sv`) over a step `h` each way, forward or back, whichever bends it less: a crease of a
+/// sheet at the place itself (a knot line at a cell's middle) is a jump over any step, and not how the
+/// face bends about it. `None` where the chart has no normal.
+fn second_form(s: &super::geom::Surface,uv: Uv,[su,sv]: [V;2],h: [f64;2]) -> Option<[f64;3]> {
+    let n = cross(su,sv);
+    let l = norm(n);
+    if !(l > 1e-6*norm(su)*norm(sv)) { return None }
+    // the rates' own rates along the normal, stepping in parameter `k`
+    let along = |k: usize| -> [f64;2] {
+        let [on,back] = [h[k],-h[k]].map(|h| {
+            let mut at = uv;
+            at[k] += h;
+            let (_,u,v) = s.d1(at);
+            [dot(sub(u,su),n)/(l*h),dot(sub(v,sv),n)/(l*h)]
+        });
+        if back[k].abs() < on[k].abs() { back } else { on }
+    };
+    let ([uu,uv1],[vu,vv]) = (along(0),along(1));
+    Some([uu,0.5*(uv1+vu),vv])
+}
+
+/// **How a face bends over its box**: its second form in each cell, at the cell's middle
+/// (`second_form`; nothing where the chart has no normal), and its speeds (the root of their mean
+/// squares).
 struct Bends {of: [[[f64;3];GRID];GRID],speed: [f64;2]}
 
 impl Bends {
-    /// From the rates at the cells' middles, `step` apart.
-    fn read(rates: &[[[V;2];GRID];GRID],step: [f64;2]) -> Bends {
+    /// From the rates at the cells' middles, over the box `lo`–`hi`.
+    fn read(s: &super::geom::Surface,rates: &[[[V;2];GRID];GRID],[lo,hi]: [Uv;2]) -> Bends {
         let (mut of,mut speed) = ([[[0.;3];GRID];GRID],[0.;2]);
+        let h: [f64;2] = std::array::from_fn(|k| BEND*(hi[k]-lo[k]));
+        let at = |k: usize,n: usize| lo[k]+(hi[k]-lo[k])*(n as f64+0.5)/GRID as f64;
         for i in 0..GRID { for j in 0..GRID {
             let [su,sv] = rates[i][j];
             speed[0] += dot(su,su); speed[1] += dot(sv,sv);
-            let n = cross(su,sv);
-            let l = norm(n);
-            if !(l > 1e-6*norm(su)*norm(sv)) { continue }
-            let span = |k: usize| (k.saturating_sub(1),(k+1).min(GRID-1));
-            let ((i0,i1),(j0,j1)) = (span(i),span(j));
-            let along = |a: V,b: V,h: f64| dot(sub(b,a),n)/(l*h);
-            let (hu,hv) = (step[0]*(i1-i0) as f64,step[1]*(j1-j0) as f64);
-            of[i][j] = [along(rates[i0][j][0],rates[i1][j][0],hu),
-                0.5*(along(rates[i0][j][1],rates[i1][j][1],hu)+along(rates[i][j0][0],rates[i][j1][0],hv)),
-                along(rates[i][j0][1],rates[i][j1][1],hv)];
+            if let Some(x) = second_form(s,[at(0,i),at(1,j)],[su,sv],h) { of[i][j] = x; }
         } }
         Bends {of,speed: speed.map(|x| (x/(GRID*GRID) as f64).sqrt())}
     }
@@ -665,18 +684,10 @@ impl Bends {
     }
 }
 
-/// `|κ₁| + |κ₂|` at `uv` in the parameters scaled by `k`, by differences of the rates over `h`: a
-/// facet whose corners are a circle of radius `R` in them sags `R²/4` of it where the two are alike.
-/// 0 where the chart has no normal.
-fn bent(s: &super::geom::Surface,uv: Uv,h: [f64;2],[ku,kv]: [f64;2]) -> f64 {
-    let (_,su,sv) = s.d1(uv);
-    let n = cross(su,sv);
-    let l = norm(n);
-    if !(l > 1e-6*norm(su)*norm(sv)) { return 0. }
-    let (_,uu,uv1) = s.d1([uv[0]+h[0],uv[1]]);
-    let (_,vu,vv) = s.d1([uv[0],uv[1]+h[1]]);
-    let along = |a: V,b: V,h: f64| dot(sub(b,a),n)/(l*h);
-    let (a,b,c) = (along(su,uu,h[0])/(ku*ku),0.5*(along(sv,uv1,h[0])+along(su,vu,h[1]))/(ku*kv),along(sv,vv,h[1])/(kv*kv));
+/// `|κ₁| + |κ₂|` of a second form in the parameters scaled by `k`: a facet whose corners are a circle
+/// of radius `R` in them sags `R²/4` of it where the two are alike. 0 where the chart has no normal.
+fn bent([a,b,c]: [f64;3],[ku,kv]: [f64;2]) -> f64 {
+    let (a,b,c) = (a/(ku*ku),b/(ku*kv),c/(kv*kv));
     (a*a+2.*b*b+c*c+2.*(a*c-b*b).abs()).sqrt()
 }
 
@@ -692,8 +703,7 @@ fn lay(f: &super::topo::Face,bends: &Bends,rates: &[[[V;2];GRID];GRID],[lo,hi]: 
     for i in 0..GRID { for j in 0..GRID {
         if (0..2).any(|k| norm(rates[i][j][k]) < POLE*bends.speed[k]) { continue }
         let corner = [lo[0]+w[0]*i as f64,lo[1]+w[1]*j as f64];
-        let middle = [corner[0]+0.5*w[0],corner[1]+0.5*w[1]];
-        let r2 = SPACING*SPACING*4.*bar/bent(&f.surface,middle,w.map(|x| 0.05*x),k);
+        let r2 = SPACING*SPACING*4.*bar/bent(bends.of[i][j],k);
         let h = (3.*r2).sqrt();
         let row = h*0.75_f64.sqrt();
         let (x0,x1) = (corner[0]*k[0],(corner[0]+w[0])*k[0]);
@@ -916,7 +926,7 @@ fn meshed(b: &Brep,bar: f64,angular: f64,kept: &(dyn Fn(usize) -> bool + Sync),t
         let (ku,kv) = match straight(&f.surface) { Some(0) => (ku*STRAIGHT,kv),Some(_) => (ku,kv*STRAIGHT),None => (ku,kv) };
         // and one that bends both ways is leaned to how much it bends each
         let bends = (straight(&f.surface).is_none() && !matches!(f.surface,super::geom::Surface::Plane(_)))
-            .then(|| Bends::read(&rates,std::array::from_fn(|k| (hi[k]-lo[k])/GRID as f64)));
+            .then(|| Bends::read(&f.surface,&rates,[lo,hi]));
         let (ku,kv) = match &bends { Some(b) => b.leaned([ku,kv]),None => (ku,kv) };
         let place = |uv: Uv| [if f.reversed { -uv[0]*ku } else { uv[0]*ku },uv[1]*kv];
         // a vertex two loops (or one loop twice) pass through at one place — a hole touching the

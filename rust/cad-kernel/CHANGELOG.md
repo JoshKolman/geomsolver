@@ -27,7 +27,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A face bent both ways (a round, a ball, a torus, a spline sheet) is meshed into fewer triangles, to
   the same sag: a disc's round into two fifths as many, a ball into three quarters. Its triangles are
   drawn out along its lesser curvature, and laid at the size the sag allows before any is refined. The
-  surface stands no further off the mesh than it did, and beside a ball's pole less far (#1907).
+  surface stands no further off the mesh than it did, and beside a ball's pole less far. How a face bends
+  is read where it is, so that a spring of many turns is meshed so too (#1907).
 
 - The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
   far below the sag it is made to. The points crowded there, and written as an STL, in single precision,

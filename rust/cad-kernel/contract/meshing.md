@@ -192,6 +192,7 @@ nothing over the whole face; there the mean speed over the box is taken.
 
 **Gate:** `round_facets::a_rounds_facets_are_near_the_fewest_its_sag_allows`,
 `round_facets::a_balls_facets_are_near_the_fewest_its_sag_allows`,
+`round_facets::a_springs_facets_are_near_the_fewest_its_sag_allows`,
 `round_facets::a_facet_beside_a_pole_is_within_its_bar_in_space`.
 
 **A face bent both ways is meshed near the fewest facets its sag allows** (#1907): within twice the
@@ -207,6 +208,14 @@ face with rulings has neither (it is cut only across them).
   triangles in those parameters, sized cell by cell by the bar and the curvature there. The
   refinement puts a point in a triangle's middle, three where one was, so from the boundary's own
   triangles it stops anywhere from the count needed to three times it.
+
+**How a face bends is read at a place, and not between the cells it is read in** (`mesh::Bends::read`,
+`mesh::second_form`): at each cell's middle, over a ten-thousandth of the face's box (`BEND`). Two
+cells' middles are a ninth of the face apart, and a spring of forty turns goes round more than four
+times between them: read so, it did not bend along itself at all, its facets were drawn out three
+times too long, and the mesh of brep-bench's `sweep/helical-pipe-forty-turns` held 5.8% less than the
+pipe. The step is taken forward and back and the lesser bend kept: a sheet's crease at the place
+itself, a knot line at a cell's middle, is a jump over any step.
 
 What the count is still over the fewest is needed. The lattice is laid a little finer than the bar
 asks (`SPACING`), since a facet over the bar is cut in three: laid at the bar's own size, a ball or a
