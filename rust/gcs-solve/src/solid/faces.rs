@@ -110,7 +110,7 @@ pub fn reads_itself(sk: &Sketch) -> Option<usize> {
 /// Whether solid `i` reads the faces of `body` (`readers_of`'s test): a region whose terms read
 /// them, or a body other than `body` whose stock does, so every term it has acts on what they
 /// read.  A body's layer stands on the layer beneath, whose faces are its own, so reads nothing.
-fn reads_faces_of(sk: &Sketch, i: usize, body: usize) -> bool {
+pub(crate) fn reads_faces_of(sk: &Sketch, i: usize, body: usize) -> bool {
     let mut at = i;
     // a stock is made before what stands on it, so the walk ends; the bound is a guard alone
     for _ in 0..=sk.solids.len() {
@@ -470,14 +470,15 @@ impl Layers {
 }
 
 /// Body `body` and the bodies of its layers beneath it, the lowest first: each a body of its
-/// name standing as the stock of the one above (`layer`).
+/// name standing as the stock of the one above (`layer`) — and never the body's own set, made
+/// before what is in `union` with it (#1929), whose faces no condition is asked of without it.
 fn layer_bodies(sk: &Sketch, body: usize) -> Vec<usize> {
     let mut bodies = vec![body];
     let mut at = body;
     while let Some(SolidDef::Body { stock, .. }) = sk.solids.get(at).map(|s| &s.def) {
         let stock = *stock as usize;
         if stock == at || sk.solids[stock].name != sk.solids[at].name
-            || !matches!(sk.solids[stock].def, SolidDef::Body { .. }) {
+            || !matches!(sk.solids[stock].def, SolidDef::Body { .. }) || sk.solids[stock].is_own_set() {
             break;
         }
         bodies.push(stock);

@@ -1334,7 +1334,8 @@ outsides.  A set whose terms are solids named whole (`FaceSide` of a bare solid 
 within one, within or outside others, or one `Outside` of several outsides — is built as
 `SolidDef::Body` over them (`solid::defined`'s `boolean`): the stock, what is in union with it,
 what cuts it, what it is in common with — so `{ p | p inside plate; p outside bore }` is the body
-`bore cut` makes, to the byte.  **One membership of a whole solid and nothing more**, `{ p | p in
+`bore cut` makes, to the byte.  A statement then put in `union` with it is added to the body the set
+makes, never among the set's members ([solids.md](solids.md), #1929).  **One membership of a whole solid and nothing more**, `{ p | p in
 S }`, is `S`'s body (`solid::defined::membership`, asked once the body rule has joined every
 body): `SolidDef::Body { stock: S }` with nothing on, through or bound, which is what `solid(S)`
 is — two spellings of one set, one solid: the same definition, face names, volume, STEP and STL

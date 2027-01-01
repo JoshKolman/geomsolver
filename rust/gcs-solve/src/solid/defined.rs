@@ -185,6 +185,19 @@ pub fn stock_ended(sk: &mut Sketch, i: usize) {
     // the rest of them stand as they were written
     let ended = bound.remove(k);
     bound.insert(0, std::mem::replace(stock, ended));
+    // ended by a statement's, its own set has no end alone, so no order of the two is kept (#1929)
+    if k >= sk.solids[i].own[2] as usize {
+        sk.solids[i].own = [0; 3];
+    }
+}
+
+/// **What a body's own set says, told from what statements will join to it** (#1929,
+/// `SolidE::own`): every member solid `i` has now is its set's.  Asked once the sets are built and
+/// before the body rule.
+pub fn own_set(sk: &mut Sketch, i: usize) {
+    if let SolidDef::Body { on, through, bound, .. } = &sk.solids[i].def {
+        sk.solids[i].own = [on, through, bound].map(|s| s.len() as u32);
+    }
 }
 
 /// **The tools through everything that nothing ends** (#737, #1911): a prism or a roll of no end
