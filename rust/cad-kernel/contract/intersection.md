@@ -276,7 +276,9 @@ traced"). Two things hold it:
 
 ## A march that steps across a touch on a face's edge ends at the touch, not where it landed
 
-**Gate:** in the solver's suite `rim_rounds::rounds_that_cross_at_a_corner_are_built_on_either_cap`.
+**Gate:** `grown_over_an_edge::a_boss_leaning_square_across_an_edge_is_grown`,
+`grown_over_an_edge::a_boss_leaning_square_across_an_edge_is_shrunk`; in the solver's suite
+`rim_rounds::rounds_that_cross_at_a_corner_are_built_on_either_cap`.
 
 **A march that steps across a touch ends at the touch** (#879, `ssi::trace_beside`). Two rounds
 tangent to one face meet in a curve that ends where both touch it, a point where the two surfaces
@@ -289,6 +291,20 @@ way round as well, through it twice; an edge laid along it took one passage, the
 other was never laid, and two cells of the arrangement joined across it ("a shell … kept on one side
 … and dropped on another"), or not, as the steps fell — a box's top rim refused where its bottom rim
 was built.
+**So does one that lands beside a known meeting short of a touch ahead, where that touch stands on
+an edge the two cross along** (#1933, `Known::held`, `boolean`'s `touch_on_edge`): one of the
+touch's branches is that edge, and near it the two stand as near parallel as beside an edge they
+touch along, so the march read as arrived at a meeting already known, a few tenths short of the
+vertex its curve ends at. The wall a boss's foot sweeps, grown, touches the boss at the foot of the
+boss's seam where the boss leans square to the block's edge, and of the four marches arriving there
+one was ended at the touch only where its last step chanced to cross it; where none was, the boss
+stood uncut and the body was refused. The edge may end at the touch: a place where the two are
+tangent at an edge's own end is a root there though nothing changes sign (`root_near` reads past
+each end by the tolerance), and an edge the touch stands on is one of its branches, whatever
+directions are read for it at the corner a face's patch ends at. The change of sign is of more than
+rounding (`TURNED`, a tolerance either side of it): along an edge the two touch all along the sine is
+rounding alone, and a ball's wall rolled on to a rib's round off its side was ended nowhere a branch
+crosses (`seam_ends::a_foot_whose_ball_stands_on_a_ribs_round_at_its_low_end_is_rounded`).
 
 ## A definite touch is alone by its own orders, not by the faces' size
 

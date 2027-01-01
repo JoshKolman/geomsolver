@@ -3048,7 +3048,7 @@ impl<'a> Arrangement<'a> {
             let foot = ec.point(at.clamp(span[0],span[1]));
             if !(distance(foot,p) <= spread) { continue }
             let Some(t) = super::ssi::touch(surfaces[0],surfaces[1],foot) else { continue };
-            let Some(q) = touch_on_edge(surfaces,stretches,spread,&t) else { continue };
+            let Some(q) = touch_on_edge(surfaces,stretches,spread,self.tol,&t) else { continue };
             if !(distance(q,p) <= spread) { continue }
             if super::debug() { eprintln!("brep:   a branch's end {p:?} carried {:.1e} onto the touch at {q:?}",distance(p,q)) }
             let poles = poles.get_or_insert_with(|| b.poles.clone());
@@ -3627,7 +3627,8 @@ impl<'a> Arrangement<'a> {
         };
         let land = &mut |p: V,t: V,near: bool| crossing(p).and_then(|x| arriving(surfaces,x,tol,p,t))
             .or_else(|| if near { landing(surfaces,stretches,spread,tol,p) } else { None });
-        let met = &mut super::ssi::Known {beside,land,interior:&interior};
+        let held = &mut |t: &super::ssi::Touch| touch_on_edge(surfaces,stretches,spread,tol,t);
+        let met = &mut super::ssi::Known {beside,land,held,interior:&interior};
         let mut traced = known.to_vec();
         traced.extend(branches);
         if past {
@@ -3717,7 +3718,7 @@ impl<'a> Arrangement<'a> {
                     return Err(KernelError::failed(format!("a {} and a {} meet in more than {LOOPS} curves no edge crosses, not built yet",
                         sa.kind(),sb.kind())).into())
                 }
-                let met = &mut super::ssi::Known {beside:&mut *met.beside,land:&mut *met.land,interior:&[p]};
+                let met = &mut super::ssi::Known {beside:&mut *met.beside,land:&mut *met.land,held:&mut *met.held,interior:&[p]};
                 let more = match super::ssi::trace_landing(sa,sb,&[p],met,lo,hi,tol) {
                     // past a refusal, one refused again stands where the branches read it
                     Err(_) if past => break,
@@ -4916,7 +4917,7 @@ fn crossing_near<'a>(surfaces: [&Surface;2],stretches: &[(&'a Curve,[f64;2])],to
     let speed = norm(c.tangent(s0)).max(part::NOUGHT);
     let mut reach = gap/speed;
     let crossing = loop {
-        if let Some(x) = root_near(&parting,s0,reach,span) { break x }
+        if let Some(x) = root_near(&parting,s0,reach,span,tol.length()/speed) { break x }
         if s0-reach <= span[0] && s0+reach >= span[1] { return None }
         reach *= 2.;
     };
@@ -4955,7 +4956,7 @@ fn arriving(surfaces: [&Surface;2],x: Crossing,tol: Tol,p: V,t: V) -> Option<Vec
         let guess = s-rate*(d-dn);
         let mut reach = 0.25*(d-dn)/speed;
         let x = loop {
-            if let Some(x) = root_near(&f,guess,reach,span) { break x }
+            if let Some(x) = root_near(&f,guess,reach,span,tol.length()/speed) { break x }
             if reach*speed > 2.*(d-dn)+(s-guess).abs()*speed { return None }
             reach *= 2.;
         };
@@ -5007,7 +5008,7 @@ fn landing(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f64,tol
         // the root nearest the last, sought out in windows doubling from the step down
         let mut reach = 4.*(d-dn)/speed;
         let root = loop {
-            let found = root_near(&f,s,reach,span);
+            let found = root_near(&f,s,reach,span,tol.length()/speed);
             if found.is_some() { break found }
             if reach*speed > spread { break None }
             reach *= 2.;
@@ -5034,7 +5035,7 @@ fn landing(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f64,tol
 /// standing within `spread` of it, is the root along it, nearest `p`'s foot, of the sine the two
 /// meet at about it, sought in windows doubling from `spread`: a crossing along the edge, read in
 /// one parameter. An edge the two touch all along has no such touch (`touch` reads none there).
-fn touch_on_edge(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f64,t: &super::ssi::Touch) -> Option<V> {
+fn touch_on_edge(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f64,tol: Tol,t: &super::ssi::Touch) -> Option<V> {
     use crate::util::space::{cross,dot,normalised};
     let (sa,sb) = (surfaces[0],surfaces[1]);
     let p = t.at;
@@ -5044,16 +5045,24 @@ fn touch_on_edge(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f
         let s0 = s0.clamp(span[0],span[1]);
         if !(distance(c.point(s0),p) <= spread) { return None }
         let way = normalised(c.tangent(s0))?;
-        if !t.branches.iter().any(|&d| dot(d,way).abs() > ALONG_BRANCH) { return None }
+        // (**an edge the touch stands on is one of its branches** (#1933), both surfaces holding it,
+        // whatever the touch's own differences read: at the corner a wall's patch ends at, they are
+        // taken past its end, and its branches read 40° off the edge)
+        if distance(c.point(s0),p) > tol.on_curve() && !t.branches.iter().any(|&d| dot(d,way).abs() > ALONG_BRANCH) { return None }
         // the sine the two meet at, about the edge's way
         let sine = |x: f64| -> Option<f64> {
             let q = c.point(x);
             Some(dot(cross(normalised(sa.gradient(q))?,normalised(sb.gradient(q))?),normalised(c.tangent(x))?))
         };
         let speed = norm(c.tangent(s0)).max(part::NOUGHT);
+        let past = tol.length()/speed;
+        // **and it changes sign there by more than rounding** (#1933): along a stretch the two touch
+        // along, the sine is rounding alone and changes sign anywhere (a ball rolled on to a rib's
+        // round off its side, which it touches all along their edge up to there)
+        let crosses = |x: f64| matches!((sine(x-past),sine(x+past)),(Some(a),Some(b)) if a*b < 0. && a.abs().min(b.abs()) > TURNED);
         let mut reach = spread/speed;
         for _ in 0..TOUCH_WINDOWS {
-            if let Some(x) = root_near(&sine,s0,reach,span) { return Some(c.point(x)) }
+            if let Some(x) = root_near(&sine,s0,reach,span,past).filter(|&x| crosses(x)) { return Some(c.point(x)) }
             reach *= 2.;
         }
         None
@@ -5062,7 +5071,17 @@ fn touch_on_edge(surfaces: [&Surface;2],stretches: &[(&Curve,[f64;2])],spread: f
 
 /// The root of `f` nearest `s` within `reach` of it and inside `span`: each change of sign
 /// between sixteen evenly spaced samples bracketed (`landing`, `touch_on_edge`).
-fn root_near(f: &impl Fn(f64) -> Option<f64>,s: f64,reach: f64,span: [f64;2]) -> Option<f64> {
+///
+/// **A root at the span's own end is one of it** (#1933): an edge ends where the two surfaces
+/// touch wherever a face's seam runs there (a boss leaning square to the edge it crosses, its
+/// seam up its side), and there `f` comes to nothing without changing its sign. So it is read past
+/// each end by `past`, the tolerance along the edge, and a root found there is the end.
+fn root_near(f: &impl Fn(f64) -> Option<f64>,s: f64,reach: f64,span: [f64;2],past: f64) -> Option<f64> {
+    root_within(f,s,reach,[span[0]-past,span[1]+past]).map(|x| x.clamp(span[0],span[1]))
+}
+
+/// `root_near`, a root strictly inside `span`.
+fn root_within(f: &impl Fn(f64) -> Option<f64>,s: f64,reach: f64,span: [f64;2]) -> Option<f64> {
     const N: usize = 16;
     let (lo,hi) = ((s-reach).max(span[0]),(s+reach).min(span[1]));
     let xs: [(f64,Option<f64>);N+1] = std::array::from_fn(|k| { let x = lo+(hi-lo)*k as f64/N as f64; (x,f(x)) });
@@ -5074,6 +5093,10 @@ fn root_near(f: &impl Fn(f64) -> Option<f64>,s: f64,reach: f64,span: [f64;2]) ->
 
 /// The cosine above which a touch's branch runs along an edge (`touch_on_edge`), about 8°.
 const ALONG_BRANCH: f64 = 0.99;
+
+/// The sine two surfaces meet at a tolerance off a crossing of theirs along an edge, at the least
+/// (`touch_on_edge`): far over rounding, and far under what any two that bend apart there do.
+const TURNED: f64 = 1e-13;
 
 /// How many windows, each twice the last, `touch_on_edge` seeks a root in.
 const TOUCH_WINDOWS: usize = 4;

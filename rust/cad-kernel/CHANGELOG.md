@@ -56,6 +56,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A concave edge's chamfer whose flat reaches past an edge one of its faces ends at is refused by that
   face, the face across the edge and how low the edge stands. It was built, the flat standing in the air
   past the edge (#1915).
+- A boss leaning square to an edge of the block it crosses is grown and shrunk. Where the wall its foot
+  sweeps touches the boss, at the boss's own seam, their meeting stopped short of the touch and the
+  boss was left uncut: it was refused for two cells of the arrangement joined round an edge (#1933).
 - A recipe's `Node::Endless`: a cylinder, a cone or all of space, ended past the box of the nodes it
   is kept with, as `Node::Half` ends a half-space.
 - `Node::Half` and `Node::Endless` say what they are ended by as `Node::Through` does, `uses` in place

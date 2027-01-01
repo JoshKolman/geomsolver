@@ -273,3 +273,18 @@ fn a_block_with_a_boss_leaning_across_its_edge_is_grown() {
         held(&c, "union", d, 400, &|q| block(q).min(c.distance(q)));
     }
 }
+
+/// Bosses leaning square to the edge they cross (#1933), the seam up each one's side where its
+/// foot's ellipse crosses that edge: grown, and shrunk.
+#[test]
+fn a_block_with_a_boss_leaning_square_across_its_edge_is_grown_and_shrunk() {
+    for (y, to, d) in [(-1.0, 2.0, 2.0), (-1.0, 2.0, 3.0), (-2.0, 3.0, 1.0), (0.0, 3.0, 2.0)] {
+        let c = Leaning::boss([20.0, y, 10.0], [20.0, to, 30.0]);
+        held(&c, "union", d, 400, &|q| block(q).min(c.distance(q)));
+    }
+    let c = Leaning::boss([20.0, -1.0, 10.0], [20.0, 2.0, 30.0]);
+    held(&c, "union", -2.0, 60, &|q| {
+        let v = block(q).min(c.distance(q));
+        if v > 0.0 { v } else { -searched(q, &c, false) }
+    });
+}
