@@ -498,6 +498,36 @@ w := trace(dot(base).p over u in (0, 10))
     }
 }
 
+/// A circle of a block starts at the radius the block states of it, along the family (#1925): the
+/// curve is the one it is with the number written twice, to the bit.
+#[test]
+fn a_blocks_circle_starts_at_the_radius_it_states() {
+    let traced = |seed: &str| {
+        let e = build(&format!("\
+use std
+component dot(c: circle, l: line, u: Angle) {{
+  p := point hint((9, 9))
+  k := circle(center: c.center){seed}
+  p coincident k
+  p coincident l
+  radius(5mm + u * 1mm / 1deg) k
+}}
+in std.front {{
+  o := fix((3, -2)) point
+  q := fix((40, 30)) point
+  base := circle(center: o) hint(r: 20)
+  l := line(o, q)
+}}
+w := trace(dot(base, l).p over u in (0, 10))
+"));
+        assert!(e.ok(), "{:?}", e.errors().map(|d| &d.message).collect::<Vec<_>>());
+        [0.0, 4.0, 10.0].map(|u| e.sketch.curve_point(0, u))
+    };
+    let twice = traced(" hint(r: 5mm + u * 1mm / 1deg)");
+    assert!((twice[1].0 - 3.0).hypot(twice[1].1 + 2.0) - 9.0 < 1e-9, "{twice:?}");
+    assert_eq!(traced(""), twice);
+}
+
 /// The block's own mistakes each say what is wrong: a traced point that is not the block's, a
 /// name declared twice, a reference to nothing, and an inferred flag left unstated.
 #[test]

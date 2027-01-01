@@ -623,6 +623,7 @@ fn geometry(cx: &mut Elab<'_>, flat: &Flat<'_>) -> Vec<Deferred> {
             }
         }
     }
+    entities::stated_radii(sk, res, &flat.stating, &mut deferred);
     deferred
 }
 

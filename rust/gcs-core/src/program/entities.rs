@@ -378,10 +378,10 @@ fn make(
     // every on-circle row (∂/∂r of |p−c|² − r² is −2r): an `arc` with its ends grounded and no
     // `hint(r: )` could not solve at all, and a conflict elsewhere in the drawing was blamed on
     // the arc's own intrinsic, the first row a search from that pose could not satisfy (#45.6).
-    // So a radius is *written or computed*, never defaulted: the constructor's geometric one for
-    // an arc, `UNSEEDED_RADIUS` for a circle and wherever the
-    // geometry gives nothing.  A declaration lifted from a sketch has no spans and carries its
-    // numbers, as for a point above.
+    // So a radius is *written, stated or computed*, never defaulted: the number the drawing states
+    // of it (`stated_radii`), else the constructor's geometric one for an arc, and
+    // `UNSEEDED_RADIUS` for a circle and wherever the geometry gives nothing.  A declaration
+    // lifted from a sketch has no spans and carries its numbers, as for a point above.
     let wrote = |i: usize| d.seed_explicit.get(i).copied().unwrap_or(false);
     let nonzero = |r: f64| if r.abs() > 1e-9 { r } else { UNSEEDED_RADIUS };
     let idx = match d.kind {
@@ -413,7 +413,12 @@ fn make(
         EntKind::Line => sk.line(kids[0], kids[1]),
         EntKind::Circle => {
             let r = if wrote(0) { seed(0) } else { UNSEEDED_RADIUS };
-            sk.circle(kids[0], r, &show)
+            let ci = sk.circle(kids[0], r, &show);
+            if !wrote(0) {
+                deferred.push(Deferred::Radius {
+                    of: EntRef::circle(ci), witness: d.roles.witness, stated: None });
+            }
+            ci
         }
         EntKind::Arc => {
             // `arc` derives its two `PointOnCircle`s (`Owner::Arc`), and computes a radius from the
@@ -424,7 +429,8 @@ fn make(
             // and computed again once the places are settled, since a centre or an end seeded
             // by one stands where it was placed only then
             if !wrote(0) {
-                deferred.push(Deferred::Radius { arc: ai });
+                deferred.push(Deferred::Radius {
+                    of: EntRef::arc(ai), witness: d.roles.witness, stated: None });
             }
             ai
         }
@@ -1341,9 +1347,9 @@ pub(super) enum Deferred {
     At { point: usize, at: AtRef, names: Vec<(String, String)>, span: Span, stmt: StmtId },
     /// A plane's axis seeded along a direction read off geometry, `hint(dir: up)`.
     Dir { axis: usize, dir: DirRef, names: Vec<(String, String)>, span: Span, stmt: StmtId },
-    /// An arc's radius the source left unwritten: its centre to its start, as `Sketch::arc`
-    /// first computed it.
-    Radius { arc: usize },
+    /// A radius the source did not seed (`start_radius`): `stated`, what the drawing states of it
+    /// (`stated_radii`).  `witness`: the `claim { … }` block it was declared in.
+    Radius { of: EntRef, witness: Option<u32>, stated: Option<f64> },
     /// A point the source wrote no seed for, started where a minted child is (`scatter`): one a
     /// step may place instead (`walk_seeds`, #330).
     Scattered { point: usize },
@@ -1729,6 +1735,104 @@ pub(super) fn stated_on_curves(
     }
 }
 
+/// **A radius nothing seeds, stated, starts there** (`radius(25) k`, #1925): what the drawing
+/// states of each `Deferred::Radius`, found once everything is built and before any relation is
+/// settled, since a relation that reads the drawing for what it leaves out (a tangency's side, a
+/// place along a circle) reads the radius.  Over the numbers known and the seeds of the unknowns
+/// it names, never over a solved value: an unknown nothing seeds starts where the pose has it
+/// (`expr::evaluate`), and says nothing here.  Only an equation says what the radius is, so a
+/// bound seeds nothing, nor does a claim — but for what a `claim { … }` block states of a circle
+/// of its own, which is what that one is solved by.  Of two the first said.
+pub(super) fn stated_radii(
+    sk: &mut Sketch, res: &Resolver, stating: &[&Stmt], deferred: &mut [Deferred],
+) {
+    use crate::constraints::CKind;
+    let mut bare: BTreeMap<EntRef, usize> = deferred.iter().enumerate()
+        .filter_map(|(i, d)| match *d {
+            Deferred::Radius { of, .. } => Some((of, i)),
+            _ => None,
+        })
+        .collect();
+    for st in stating {
+        if bare.is_empty() {
+            break;
+        }
+        let crate::ir::Operation::Relation(r) = &st.kind else { continue };
+        let radius = match &r.form {
+            crate::syntax::RelationForm::Written(w) => w.word.text == "radius",
+            crate::syntax::RelationForm::Canonical { kind, .. } => *kind == CKind::Radius,
+        };
+        if !radius || r.initially || r.along.is_some() || r.over.is_some() || r.reads_rate() {
+            continue;
+        }
+        let Ok(said) = r.resolve(&|o| res.entity(sk, o).map(|e| e.kind)) else { continue };
+        let (CKind::Radius, None, [Some(crate::syntax::Arg::Ref(on)), Some(number)]) =
+            (said.kind, &said.bound, &said.args[..]) else { continue };
+        let Some(e) = res.entity(sk, on) else { continue };
+        let Some(&i) = bare.get(&e) else { continue };
+        let Deferred::Radius { witness, stated, .. } = &mut deferred[i] else { continue };
+        if r.claim && (witness.is_none() || r.witness.map(|k| k.0) != *witness) {
+            continue;
+        }
+        if let Some(at) = stated_length(sk, res, number) {
+            *stated = Some(at);
+            bare.remove(&e);
+        }
+    }
+    let loose = unseeded(sk, deferred);
+    for d in deferred.iter() {
+        let Deferred::Radius { of, stated: stated @ Some(_), .. } = *d else { continue };
+        if let Some(r) = start_radius(sk, &loose, of, stated) {
+            let p = sk.own_params(of)[0] as usize;
+            sk.params[p].value = r;
+        }
+    }
+}
+
+/// Where a radius the source did not seed starts.  **An arc drawn through places starts through
+/// them**, centre to start, whatever radius it states: what reads the drawing at its seeds (the
+/// faces of a solid over it) reads an outline that closes, where an arc off its own ends is none.
+/// Where its centre or its start is one nothing seeds (`loose`), or the two are one place, the
+/// places say no radius, and it is the one `stated`.  A circle has no such places.  `None`: left
+/// as it was made.
+fn start_radius(sk: &Sketch, loose: &BTreeSet<usize>, of: EntRef, stated: Option<f64>)
+    -> Option<f64> {
+    if of.kind != EntKind::Arc {
+        return stated;
+    }
+    let a = &sk.arcs[of.i()];
+    let [c, s] = [a.center, a.start].map(|p| p as usize);
+    let ((cx, cy), (sx, sy)) = (sk.point_xy(c), sk.point_xy(s));
+    let r = (sx - cx).dhypot(sy - cy);
+    let placed = r > 1e-9 && !loose.contains(&c) && !loose.contains(&s);
+    match stated {
+        Some(at) if !placed => Some(at),
+        _ => Some(if r > 1e-9 { r } else { UNSEEDED_RADIUS }),
+    }
+}
+
+/// What a stated length comes to where the drawing starts: over the numbers held and the seeds the
+/// unknowns it reads are declared with.  `None` where one has none, or where it comes to no size
+/// (0 is a stationary point of every on-circle row).
+fn stated_length(sk: &Sketch, res: &Resolver, number: &crate::syntax::Arg) -> Option<f64> {
+    use crate::constraints::{Arg, SpecKind};
+    let at = match super::relations::to_arg(sk, res, SpecKind::Length, number).ok()? {
+        Arg::Num(v) => v,
+        Arg::Expr(e) => {
+            let body = expr::parse_in(&e.text, sk.units).ok()?.body;
+            let mut env = sk.held_numbers();
+            for name in body.deps() {
+                if let Some(d) = sk.declared.get(&name) {
+                    env.insert(name, expr::Aff::of_dim(d.seed?, d.dim));
+                }
+            }
+            expr::eval(&body, &env).ok()?.taken(Dim::LENGTH, "a radius").ok()?.number()?
+        }
+        _ => return None,
+    };
+    (at.is_finite() && at > 1e-9).then_some(at)
+}
+
 /// **A point nothing seeds, stated by both its coordinates, starts there** (`p coords(du: 20, dv: 5)
 /// P`, `p on_u(d: 20) P`, #1723), drawn in the plane they are measured in, the numbers known.
 /// Scattered, it is carried there by the solve, which moves with it whatever is drawn over it: an
@@ -1884,11 +1988,12 @@ pub(super) fn settle_deferred(
     /// More rounds than any chain of seeds written backwards takes.
     const ROUNDS: usize = 64;
     let seeds = Seeds::new(sk, held);
+    let loose = unseeded(sk, deferred);
     let mut first = None;
     for _ in 0..ROUNDS {
         let before = seed_values(sk);
         let mut said = Vec::new();
-        settle_once(sk, res, deferred, &seeds, &mut said);
+        settle_once(sk, res, deferred, &loose, &seeds, &mut said);
         let now = seed_values(sk);
         // (a round repeats bit for bit once every seed it reads is settled)
         if now.iter().zip(&before).all(|(a, b)| a.to_bits() == b.to_bits()) {
@@ -1914,6 +2019,7 @@ fn settle_once(
     sk: &mut Sketch,
     res: &Resolver,
     deferred: &[Deferred],
+    loose: &BTreeSet<usize>,
     seeds: &Seeds,
     diags: &mut Vec<Diag>,
 ) {
@@ -1958,12 +2064,10 @@ fn settle_once(
             | Deferred::Normal { .. } | Deferred::Clockwise { .. } => {
                 continue
             }
-            Deferred::Radius { arc } => {
-                let a = &sk.arcs[*arc];
-                let ((cx, cy), (sx, sy)) =
-                    (sk.point_xy(a.center as usize), sk.point_xy(a.start as usize));
-                let r = (sx - cx).dhypot(sy - cy);
-                seeds.write(sk, a.radius, if r.abs() > 1e-9 { r } else { UNSEEDED_RADIUS });
+            Deferred::Radius { of, stated, .. } => {
+                if let Some(r) = start_radius(sk, loose, *of, *stated) {
+                    seeds.write(sk, sk.own_params(*of)[0], r);
+                }
                 continue;
             }
         };
