@@ -1012,9 +1012,30 @@ the place it is said at, neither being told by where a statement is written
 makes one and where the document holds it
 (`a_ring_of_mates_is_said_of_each_instance_and_where_the_document_holds_it`). It is read off the
 statements with nothing solved: a part fixed, said of something held, or tied to one that is, and a
-part tied to a point in space the drawing places, make it no ring
-(`mates_that_say_which_part_stands_are_no_ring`). *Not settled*: parts mated through a station the
-drawing places (a point `raised` from one of them) keep their seeds. **A frame said to run one way alone is carried
+part tied to a point in space that is held, or that more than its parts is said of, make it no ring
+(`mates_that_say_which_part_stands_are_no_ring`). **A point placed from a part is put on it, and
+stands in its turn** (#1955, `views::Stations`): the part, then the point, then what is put on the
+point, so the document's order makes no difference
+(`a_part_mated_through_a_point_placed_from_another_starts_alike_whatever_the_order`,
+`parts_mated_through_a_chain_of_points_start_alike_from_the_first`). It is any point the document
+holds nowhere that a statement ties to a part, in space or drawn in a part not placed, read from
+what is said of it over points, lines, axes and planes and never from the word
+(`a_point_placed_by_plain_relations_is_put_on_the_part_they_read`). A point drawn in a part is put
+on that part. An axis it is raised along runs through what is on it, so it is put on that
+(`views::threaded`). Of a part and a point each put on the other, the part stands. A point put on
+nothing stands where it is seeded and the parts come to it; one nothing seeds is put instead on
+what is put on it (`parts_put_on_a_point_placed_from_neither_come_to_it_where_it_is_seeded`). A
+point that something more is said of (it is on a curve, say) stands only where its part puts it,
+and a plane on a point that no part is tied to keeps its seed, as above. On a part that is held it
+is the same, and the held part starts as it did
+(`a_part_on_a_point_placed_from_a_held_part_starts_on_it`). A ring that closes through such a point
+is the same fault, and W126 names its parts
+(`a_ring_of_mates_through_points_placed_from_the_parts_is_said`). What a part draws that reads none
+of the numbers that place it, a bore's radius, is no reason to give its mates up
+(`what_is_drawn_in_a_part_does_not_keep_its_mates_from_placing_it`). *Not settled*: a part whose
+mates leave it a freedom they bend (a distance to a point, a z that leans with an x only square to
+an axis) ends at one of several answers by order, and so do two parts a point is placed from both
+of. **A frame said to run one way alone is carried
 round whole** by the least turn that does it (`views::carry`), and about that way to where another
 of its axes is said to run, its axes placed only together: one left at its seed could stand
 balanced against the one that had turned onto it
