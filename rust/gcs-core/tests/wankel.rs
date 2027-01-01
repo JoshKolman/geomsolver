@@ -107,7 +107,7 @@ fn below_the_limiting_k_no_rotor_is_read() {
     let drawn = std::panic::catch_unwind(|| fixtures::wankel::read(&[("eccentricity","45mm")]).ok());
     let said = drawn.unwrap_err().downcast::<String>().unwrap();
     assert!(said.contains("a bound does not hold"),"{said}");
-    let e = fixtures::wankel::read_text(&edit("    crown in flank\n",
+    let e = fixtures::wankel::read_text(&fixtures::wankel::source().replace("    crown in flank\n",
         "    private round := circle(center: pivot)\n    round equal flank\n    crown in round\n"),
         &[("eccentricity","45mm")]);
     let rotor = fixtures::solid(&e,"rotor");
