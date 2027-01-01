@@ -338,13 +338,18 @@ impl SetState<'_> {
     pub(super) fn made_with(&mut self, set: &str, by: &str) {
         let own = format!("{set}.");
         // (those the two share stand first, and are long where sets are deep: #1951)
-        let shared = own.bytes().zip(by.bytes()).take_while(|(a, b)| a == b).count();
-        for (k, _) in own.match_indices('.').skip_while(|(k, _)| *k < shared) {
+        let same = |a: &str, b: &str| a.bytes().zip(b.bytes()).take_while(|(a, b)| a == b).count();
+        let shared = same(&own, by);
+        // (and those the last one noted are: a chain's sets stand each in the last, #1971)
+        let (last, from) = &self.noted;
+        let noted = if *from <= shared { same(&own, last) } else { 0 };
+        for (k, _) in own.match_indices('.').skip_while(|(k, _)| *k < shared.max(noted)) {
             let instance = &own[..=k];
             if !self.made_of.contains(instance) {
                 self.made_of.insert(instance.to_string());
             }
         }
+        self.noted = (own, shared);
     }
 }
 

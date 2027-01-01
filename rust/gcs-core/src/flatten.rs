@@ -1512,6 +1512,8 @@ struct SetState<'a> {
     of_solids: BTreeSet<String>,
     /// See `SourceMap::made_of`.
     made_of: BTreeSet<String>,
+    /// The last set `made_with` noted, and how much of its name it shared with what it was for.
+    noted: (String, usize),
     /// Where a set's body names what is nothing, said so (`Walk::set_names`).
     said: BTreeSet<Span>,
     /// The sets whose body reads a number, a word or a call that is not there, said so
@@ -1933,6 +1935,7 @@ impl<'a> Walk<'a> {
                 unplaced: BTreeSet::new(),
                 of_solids: BTreeSet::new(),
                 made_of: BTreeSet::new(),
+                noted: (String::new(), 0),
             },
             developing: Vec::new(),
             developed: Vec::new(),
