@@ -39,7 +39,7 @@ in std.front {
   // and a point riding on the curve, held off a grounded anchor above it
   rider := point hint((60, 8.666667))
   anchor := point
-  rider coincident cam
+  rider in cam
   anchor distance(60) rider
 
   fix((0, 26)) k0

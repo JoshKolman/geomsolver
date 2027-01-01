@@ -36,7 +36,7 @@ in end_plane {
   fix((side / 2, -side / 2)) t1
   fix((0mm, side / 2)) t2
   construction left := line(t2, t0)
-  m coincident(t == 0.5) left
+  m in(t == 0.5) left
 }
 square := face(a0, a1, a2, a3, -> close)
 triangle := face(t0, t1, t2, m, -> close)

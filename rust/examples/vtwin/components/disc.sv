@@ -26,19 +26,19 @@ component Disc(f: group) {
     // the clevis pin's centre, the throw `R` along the arm
     pin := point hint((R, 0mm))
     pin on_u(d: R) f.axes
-    rim := circle(center: f.axes.origin) hint(r: rdisc)
+    rim := circle(center: f.axes.origin)
     radius(rdisc) rim
-    bore := circle(center: f.axes.origin) hint(r: dhub / 2)
+    bore := circle(center: f.axes.origin)
     radius(dhub / 2) bore
-    ph := circle(center: pin) hint(r: pinclr / 2)
+    ph := circle(center: pin)
     radius(pinclr / 2) ph
-    pkt := circle(center: pin) hint(r: pinpocketd / 2)
+    pkt := circle(center: pin)
     radius(pinpocketd / 2) pkt
     // the set screw, square to the arm so its pocket stays clear of the pin's
     se := point hint((0mm, -rdisc))
     ssa := line(f.axes.origin, se)
     reference := line(f.axes.origin, pin)
-    se coincident rim
+    se in rim
     ssa perpendicular reference
     ccw(pin, f.axes.origin, se)
     screw_axes := std.Turned(f.axes.origin, se)

@@ -18,6 +18,7 @@ use crate::common::{at, read};
 
 /// The belt: two runs tangent to both circles, `upper` and `lower`, with `rb` the second radius;
 /// `meet` the point stated on both runs and claimed on the line of centres, seeded at that `x`.
+/// The circles start a millimetre round, off the radii stated, so the runs are found with them.
 pub(crate) fn belt(rb: f64, meet: Option<f64>) -> String {
     let mut src = format!(
         "unit mm\nuse std\n\
@@ -26,15 +27,15 @@ pub(crate) fn belt(rb: f64, meet: Option<f64>) -> String {
              s := point hint((a.center.x, a.center.y + up * a.r))\n\
              e := point hint((b.center.x, b.center.y + up * b.r))\n\
              span := line(s, e)\n\
-             s coincident a\n\
-             e coincident b\n\
+             s in a\n\
+             e in b\n\
              span tangent(at: p1) a\n\
              span tangent(at: p2) b\n\
            }}\n\
          }}\n\
          in std.front {{\n\
            a := point\nb := point\nfix((0, 0)) a\nfix((120, 0)) b\n\
-           ca := circle(center: a)\ncb := circle(center: b)\n\
+           ca := circle(center: a) hint(r: 1mm)\ncb := circle(center: b) hint(r: 1mm)\n\
            radius(20mm) ca\nradius({rb}mm) cb\n\
            centres := line(a, b)\n\
          }}\n\
@@ -45,9 +46,9 @@ pub(crate) fn belt(rb: f64, meet: Option<f64>) -> String {
         src.push_str(&format!(
             "in std.front {{\n\
                x := point hint(({seed}, 0))\n\
-               x coincident upper.span\n\
-               x coincident lower.span\n\
-               claim x coincident centres\n\
+               x in upper.span\n\
+               x in lower.span\n\
+               claim x in centres\n\
              }}\n",
         ));
     }

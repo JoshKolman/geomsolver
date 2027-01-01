@@ -151,12 +151,12 @@ strap := solid(std.solids.Prism(f, from: 30mm, to: 33.05mm))
 hole := solid(std.solids.Through(face(bore)))
 hole cut strap
 up := axis
-up coincident o
+o in up
 up perpendicular std.top
 deck := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 1, 0))) hint(origin: (3, 2, 33))
 deck.origin in boundary(strap.near.side)
 deck tangent(at: deck.origin) boundary(strap.near.side)
-deck.origin coincident up
+deck.origin in up
 in deck {
   rim := circle(center: deck.origin) hint(r: 3)
   radius(3mm) rim

@@ -21,6 +21,6 @@ in std.front {
   a distance(50mm, along: u) low
   a distance(-30mm, along: v) low
   rope := curve(a, b)
-  low coincident rope
+  low in rope
 }
 rope minimizes integral(p.y over p)

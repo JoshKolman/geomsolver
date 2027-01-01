@@ -165,7 +165,7 @@ in std.top {
 sh turns(1) std.z
 ax := axis hint(dir: (0, 0, 1))
 ax parallel(sense: same) std.z
-k coincident ax
+k in ax
 el turns(1) ax
 fore := solid(std.solids.Prism(sec, from: 0mm, to: 4mm))
 inner := solid({ p | some t in (-60deg, 60deg): p in fore at(under: el) t })

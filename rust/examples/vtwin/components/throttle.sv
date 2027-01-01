@@ -20,7 +20,7 @@ component Throttle(c: point, ref: line, phi: Angle) {
   hd := sqrt(rbar^2 - (dhole / 2)^2)
 
   in c.plane {
-    barrel := circle(center: c) hint(r: rbar)
+    barrel := circle(center: c)
     radius(rbar) barrel
     tip := point hint((c.x + lev * sin(phi), c.y + lev * cos(phi)))
     lever := line(c, tip)
@@ -28,7 +28,7 @@ component Throttle(c: point, ref: line, phi: Angle) {
     ref angle(-phi) lever
     knob := circle(center: tip) hint(r: 2.5mm)
     radius(2.5) knob
-    hub := circle(center: c) hint(r: hubr)
+    hub := circle(center: c)
     radius(hubr) hub
     claim lever angle(phi) ref
     // the cross-hole: two chords of the barrel, half a hole either side of the lever's line
@@ -36,10 +36,10 @@ component Throttle(c: point, ref: line, phi: Angle) {
     e1 := point hint((c.x - dhole / 2 * cos(phi) - hd * sin(phi), c.y + dhole / 2 * sin(phi) - hd * cos(phi)))
     e2 := point hint((c.x + dhole / 2 * cos(phi) + hd * sin(phi), c.y - dhole / 2 * sin(phi) + hd * cos(phi)))
     e3 := point hint((c.x + dhole / 2 * cos(phi) - hd * sin(phi), c.y - dhole / 2 * sin(phi) - hd * cos(phi)))
-    e0 coincident barrel
-    e1 coincident barrel
-    e2 coincident barrel
-    e3 coincident barrel
+    e0 in barrel
+    e1 in barrel
+    e2 in barrel
+    e3 in barrel
     e0 distance(dhole / 2, side: left) lever
     e1 distance(dhole / 2, side: left) lever
     e2 distance(dhole / 2, side: right) lever

@@ -105,10 +105,10 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   of places tied to one unknown are one freedom. A tied contact off its curve's end moves the
   unknown back (`curve::clamp_contacts`); the unknown lives while a contact owns it or a tie reads
   it. A joint's `ratio`/`advance` takes the bare name alone.
-  **A point at a fraction of a line's run or an arc's turn** (#248, 0.82): `m coincident(t == 0.25)
+  **A point at a fraction of a line's run or an arc's turn** (#248, 0.82): `m in(t == 0.25)
   g` is `PointAlongLine` / `PointAlongArc` (twins in space `PointAlongLine3` / `PointAlongArc3`,
   `reading::in_space` carrying the place), chosen in `infix_op` only where `t` is written (a pin or
-  a seed, `relations::settle`'s `sel`), so plain `coincident` pays no column; kernels written once
+  a seed, `relations::settle`'s `sel`), so plain `in` pays no column; kernels written once
   over `Num` (`kernels::arc_bearings`, which `taylor`'s arc length reads too). `CKind::place_on` /
   `Constraint::place` are the one reading of a contact's place on any carrier (spline, curve, run):
   `contact_carrier`, `param_scale`, `System::new`'s scale; `fraction_slots` / `fraction_contact`
@@ -475,6 +475,11 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   (`System::conditioned_over`, a column per witness unknown after the free ones) — every motion
   the drawing allows is followed by one of the witnesses; with no witness it is the lone claim's
   test — and *consuming* otherwise.  Every row of the block is filed under the one verdict.
+  A witness's place on a curve is the one bound a block states (`CKind::places`, [0.413]), an arc's
+  own ends (`m in w`) or a stretch (`m in(t in (0.2, 0.5)) l`): the witnesses' solve is steered within
+  it, it is judged as `claim_reading` judges one, and its row is counted in the ranks, so a place the
+  drawing moves is consuming.  Where a witness is in space (`LiftE`) is its own number too.
+  `claim_witness::a_witness_is_in_an_arc_between_its_ends` is the gate.
   **A theorem's margin is proved, or not stated** (#61, [0.347], `diagnose::certified`): *theorem*
   is the rank test's word and stays so; "certified to X" says besides that every equation the claim
   rests on — those that reach its columns through others — holds exactly at some pose by the
@@ -673,7 +678,7 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   distance of nothing has no slope), else consuming.  A bend counts as a crease only where a shorter
   step has it still: the drawing's own curve falls away with the step, and is no freedom however small
   the link.  A theorem that is a bound is given no certified margin.  In a `claim { … }` block one is
-  E040: the block's witnesses are drawn by equations.
+  E040, the block's witnesses drawn by equations, but for where on a curve one is (above).
   `report::claimed_bound_text` says what it reads.  `tests/claimed_bounds.rs` is the gate.
   **A bound on a size is met by moving** ([0.405]): `CKind::sizes`, a radius and the length of an arc,
   a spline or a curve, has no point to carry across its edge, so it does not `steer`; it is met by

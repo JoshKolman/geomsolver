@@ -253,7 +253,7 @@ flank := trace(Involute(base, phase: 0).p over u in (0, 60))
 
 in std.front {
 p := point hint((40, 40))
-p coincident flank
+p in flank
 radius(20) base
 fix((0, 0)) o
 }
@@ -335,7 +335,7 @@ fn a_curve_over_a_spline_is_as_wide_as_it() {
             "use std
 component held(s: spline, u: Scalar) {{
   p := point
-  p coincident(t == u) s
+  p in(t == u) s
 }}
 in std.front {{
 {points}s := spline({})

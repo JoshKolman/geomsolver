@@ -65,7 +65,7 @@ fn an_axis_read_only_as_a_direction_counts_two_freedoms() {
 #[test]
 fn a_point_coincident_an_axis_places_it() {
     let src = format!("{AXES}use std\nin std.front {{\n  p := point hint((10, 5))\n  fix((10, 5)) p\n}}\n\
-                       t := axis hint(dir: (0.9, 0, 0.1))\nt parallel x_axis\np coincident t\n");
+                       t := axis hint(dir: (0.9, 0, 0.1))\nt parallel x_axis\np in t\n");
     let e = read(&src);
     let t = ent(&e, "t");
     assert!(e.sketch.axis_placed(t.i()), "a relation reading where the axis is placed it");
@@ -87,7 +87,7 @@ fn a_point_coincident_an_axis_places_it() {
 fn an_axis_no_relation_places_is_held_again() {
     let e = read("use std\nt := axis hint(dir: (0, 0, 1))\np := point hint((1, 2, 3))\n\
                   q := point hint((1, 2, 5))\nfix((1, 2, 3)) p\n\
-                  fix((1, 2, 5)) q\np coincident t\nq coincident t\n");
+                  fix((1, 2, 5)) q\np in t\nq in t\n");
     let mut sk = e.sketch.clone();
     let t = ent(&e, "t").i();
     let on: Vec<u32> = sk.user_constraints().iter()
@@ -123,7 +123,7 @@ fn an_unsigned_angle_of_zero_or_half_a_turn_is_refused() {
 #[test]
 fn an_axis_survives_json_and_a_copy() {
     let src = format!("{AXES}use std\nin std.front {{\n  p := point hint((10, 5))\n  fix((10, 5)) p\n}}\n\
-                       t := axis hint(dir: (0.9, 0, 0.1))\nt parallel x_axis\np coincident t\n");
+                       t := axis hint(dir: (0.9, 0, 0.1))\nt parallel x_axis\np in t\n");
     let sk = solved(&read(&src));
     for back in [io::from_json(&io::to_json(&sk)).expect("reads back"), graft::copy(&sk, &sk.primitives())] {
         assert_eq!(back.axes.len(), sk.axes.len());
@@ -153,7 +153,7 @@ fn an_axis_is_in_no_view() {
 fn two_coincident_axes_are_one_line_either_way() {
     for seed in ["0.9, 0.1, 0.2", "-0.9, 0.1, -0.2"] {
         let src = format!("{AXES}p := point hint((3, 4, 5))\nfix((3, 4, 5)) p\n\
-                           p coincident x_axis\nt := axis hint(dir: ({seed}))\nt coincident x_axis\n");
+                           p in x_axis\nt := axis hint(dir: ({seed}))\nt coincident x_axis\n");
         let e = read(&src);
         let mut sk = solved(&e);
         let (t, x) = (ent(&e, "t"), ent(&e, "x_axis"));
@@ -284,7 +284,7 @@ fn a_mirror_in_an_axis_places_it() {
 #[test]
 fn a_place_partly_held_is_held_so_whatever_reads_it() {
     let e = read("use std\nt := axis hint(dir: (0, 0, 1))\nfix(dir == (0, 0, 1)) t\n\
-                  p := point hint((1, 2, 3))\nfix((1, 2, 3)) p\np coincident t\n");
+                  p := point hint((1, 2, 3))\nfix((1, 2, 3)) p\np in t\n");
     let mut sk = e.sketch.clone();
     let t = ent(&e, "t").i();
     let q = sk.axes[t].a;
@@ -308,7 +308,7 @@ fn a_place_partly_held_is_held_so_whatever_reads_it() {
 /// A document written, read and written again is the same bytes, an axis read or not.
 #[test]
 fn an_axis_is_written_as_it_was_read() {
-    for more in ["", "p := point hint((1, 2, 3))\np coincident t\n",
+    for more in ["", "p := point hint((1, 2, 3))\np in t\n",
                  "fix(origin == (1, 2, 0)) t\n", "q := plane(u: t)\n"] {
         let e = read(&format!("use std\nt := axis hint(dir: (0, 0, 1))\n{more}"));
         let once = io::dumps(&e.sketch, None);
@@ -413,7 +413,7 @@ fn a_cylinder_stands_about_an_axis() {
         rod := { p | p in std.sets.Cylinder(std.y, r: 5mm); \
         std.origin distance(in: (0mm, 10mm), along: std.y) p }\nbar := solid(rod)\n\
         o := point hint((20, 0, 0))\nfix((20, 0, 0)) o\nc := point hint((20, 6, 8))\n\
-        fix((20, 6, 8)) c\nt := axis hint(dir: (0, 0.6, 0.8))\no coincident t\nc coincident t\n\
+        fix((20, 6, 8)) c\nt := axis hint(dir: (0, 0.6, 0.8))\no in t\nc in t\n\
         slant := { p | p distance(<= 2mm) t; o distance(in: (0mm, 10mm), along: t) p }\n\
         pin := solid(slant)\n\
         both := { p | p distance(<= 3mm) std.y; p distance(<= 3mm) std.x }\ntee := solid(both)\n\

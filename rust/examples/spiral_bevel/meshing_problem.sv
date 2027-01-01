@@ -111,7 +111,7 @@ component MeshingPair(pinion_teeth: Int, gear_teeth: Int, mean_module: Length, s
     under: pinion_turn, seen_from: gear_turn, ease: mean.T, along: trace.heading,
     profile: profile_ease / 1mm, lengthwise: lengthwise_ease / 1mm)
   Q := point hint(at: mean.T)
-  Q coincident(t == 0deg) contact
+  Q in(t == 0deg) contact
   // the path of contact there — the contact point's rate along the phase — at the stated angle
   // to the trace's heading
   ahead := point hint((53.5, -8.6, -2.3))
@@ -122,7 +122,7 @@ component MeshingPair(pinion_teeth: Int, gear_teeth: Int, mean_module: Length, s
   path angle(path_angle) trace.heading
   // the transmission error: the lag at the start of the phase
   start := point hint(at: mean.T)
-  start coincident(t == -7.5deg, lag == lag) contact
+  start in(t == -7.5deg, lag == lag) contact
   // no undercut: the pinion's convex flank does not fold where the gear's tooth cuts it
   pinion_flank regular(by: gear_tooth.crown) pinion_blank.material
 
@@ -154,7 +154,7 @@ component MeanContact(gear: Gear, heading: line, ax: line, flank: set, mesh: fra
   gear.M level(heading) T
   T in boundary(flank)
   to_axis := point hint((35.5, 38.9, 24.8))
-  to_axis coincident ax
+  to_axis in ax
   normal := line(T, to_axis)
   generator := line(flank.apex, T)
   normal perpendicular generator
@@ -178,11 +178,11 @@ component EasedBlade(mean: Contact, ax: line, flank: set, heading: line, profile
   // foot on the axis, and `upright`, up the axis from there — lines seeded here, since a plane
   // over the mill's axis itself starts its axis where the solve leaves it stale
   foot := point hint((35.5, 38.9, 0.6))
-  foot coincident ax
+  foot in ax
   foot level(ax) mean.T
   radial := line(mean.T, foot)
   above := point hint((35.5, 38.9, 10.6))
-  above coincident ax
+  above in ax
   foot distance(10mm, along: ax) above
   upright := line(foot, above)
   N := plane(u: radial, v: upright)

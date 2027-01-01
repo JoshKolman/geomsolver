@@ -144,7 +144,7 @@ fn an_unresolved_predicate_is_not_certified_by_its_spacing() {
     let src = prefix
         + &round_claim("fits(-100mm)").replace("unit mm\nuse std\n", "").replace(
             "claim result fits(-100mm) other",
-            "claim over reach in (0.1mm,0.9mm) { result fits(-100mm) other }",
+            "claim every reach in (0.1mm,0.9mm): result fits(-100mm) other",
         ).replace("fix((2, 0)) b", "fix((0, 0)) b");
     let v = verdict(&src);
     assert_eq!(v.outcome(), SolidOutcome::Indeterminate);
@@ -198,9 +198,9 @@ fn invalid_geometry_and_invalid_legacy_arguments_have_explicit_failures() {
 #[test]
 fn empty_boundaries_are_explicitly_unbounded_and_cannot_certify() {
     let src = fixture()
-        .replace("claim over", "removed := solid(result)\nresult cut removed\nclaim over")
+        .replace("claim every", "removed := solid(result)\nresult cut removed\nclaim every")
         .replace("use std.solids\n", "use std.solids (cut)\n")
-        .replace("{ result clear(1mm) other }", "{ removed clear(1mm) other }");
+        .replace(": result clear(1mm) other", ": removed clear(1mm) other");
     let v = verdict(&src);
     assert_eq!(v.outcome(), SolidOutcome::Indeterminate);
     assert_eq!(v.valid_samples().count(), 37);
@@ -237,7 +237,7 @@ fn a_counterexample_refutes_a_sweep_with_uncertain_contact_and_successful_poses(
         .replace("use std\n", "use std\nuse std.place (horizontal)\nparam reach: Length\n")
         .replace(
             "claim result clear(0mm) other",
-            "claim over reach in (1mm,3mm) { result clear(0mm) other }",
+            "claim every reach in (1mm,3mm): result clear(0mm) other",
         );
     let v = verdict(&src);
     assert_eq!(v.outcome(), SolidOutcome::Refuted);

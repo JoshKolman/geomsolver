@@ -684,10 +684,10 @@ rack slides(2 * pi * 30) slide
 ";
     let riding = format!("{}in rack {{\n  in std.front {{\n{flank}  }}\n}}\n\
         cut := envelope(flank over t in (-25deg, 25deg), seen_from: blank)\n\
-        g coincident cut hint(t: 5)\n", views);
+        g in cut hint(t: 5)\n", views);
     let under = format!("{}in std.front {{\n{flank}}}\n\
         cut := envelope(flank over t in (-25deg, 25deg), under: rack, seen_from: blank)\n\
-        g coincident cut hint(t: 5)\n", views);
+        g in cut hint(t: 5)\n", views);
     let (mut a, mut b) = (build(&riding), build(&under));
     assert!(solve::solve(&mut a.sketch, Default::default()).success);
     assert!(solve::solve(&mut b.sketch, Default::default()).success);
@@ -858,7 +858,7 @@ fn a_gear_pairs_ratio_is_solved_from_rolling() {
 /// other way, its centre left free on the line of centres, solves 10 out past the pitch point.
 #[test]
 fn a_stated_ratio_solves_the_centre_distance() {
-    let mut e = build(&gears("hint((36, 0))\n  centres := line(o, P)\n  c coincident centres",
+    let mut e = build(&gears("hint((36, 0))\n  centres := line(o, P)\n  c in centres",
                              "pinion spins(-3) c"));
     let r = solve::solve(&mut e.sketch, Default::default());
     assert!(r.success, "{r:?}");

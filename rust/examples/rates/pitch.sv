@@ -9,7 +9,7 @@
 // curve `pitch_rise` the envelope of the roller's centre. `Pitch` marches the first into the
 // second:
 //
-//   initially { p coincident(t == u) k }
+//   initially { p in(t == u) k }
 //
 // at every node of the sampled formal the front starts on the profile where its roll is `u`, and
 // moves out along its normal — `nl`, placed in the cam's plane square to the front, its seed at
@@ -79,7 +79,7 @@ component Pitch(c: point, y1: point, k: curve, d: Length, u: Angle) {
   rate(p over d) parallel nl                 // the gauge: square to itself
   rate(p over d) distance(-1, along: nl)     // the law: at unit speed, away from the centre
   initially {
-    p coincident(t == u) k                   // the Cauchy data: the profile
+    p in(t == u) k                           // the Cauchy data: the profile
   }
 }
 

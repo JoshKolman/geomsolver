@@ -100,7 +100,7 @@ component Nameplate() {
     back_foot := fix((0mm, 1mm)) point
     face_c := point hint((plate_height / 2, 27))
     outside := arc(center: face_c, start: foot, end: head)
-    crown coincident outside
+    crown in outside
     over := line(head, back_head)
     behind := line(back_head, back_foot)
     under := line(back_foot, foot)

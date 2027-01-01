@@ -33,10 +33,10 @@ use std.stations
 component Ring(g: path, up: axis, front: plane, rail: path, s: Scalar) {
   st := std.stations.On(g, up: up, s: s)
   rim := point in st.n, front
-  rim coincident rail
+  rim in rail
   in st.n {
     k := circle(center: st.n.origin)
-    rim coincident k
+    rim in k
   }
   f := face(k)
 }
@@ -75,10 +75,10 @@ component Quad(ra: path, rb: path, rc: path, rd: path, s: Scalar) {
   b := point in st.n
   c := point in st.n
   d := point in st.n
-  a coincident ra
-  b coincident rb
-  c coincident rc
-  d coincident rd
+  a in ra
+  b in rb
+  c in rc
+  d in rd
   f := face(a, b, c, d, -> close)
 }
 
@@ -456,9 +456,9 @@ component Tri(ra: path, rb: path, rc: path, side: plane, front: plane, s: Scalar
   a := point in st.n, side
   b := point in st.n, front
   c := point in st.n, front
-  a coincident ra
-  b coincident rb
-  c coincident rc
+  a in ra
+  b in rb
+  c in rc
   f := face(a, b, c, -> close)
 }}
 {}{}{}

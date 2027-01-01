@@ -21,8 +21,8 @@ component FaceSpan(generator: line, width: Length) {
   // Seeds only, rough: a tenth of the generator either side of the mean point.
   toe := point hint(at: generator.p2, toward: generator.p1, by: 0.1)
   heel := point hint(at: generator.p2, toward: generator.p1, by: -0.1)
-  toe coincident generator
-  heel coincident generator
+  toe in generator
+  heel in generator
   toe distance(width / 2, along: generator) generator.p2
   generator.p2 distance(width / 2, along: generator) heel
 }

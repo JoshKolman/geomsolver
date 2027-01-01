@@ -15,10 +15,10 @@ component Quad(ra: path, rb: path, rc: path, rd: path, s: Scalar) {
   b := point in st.n
   c := point in st.n
   d := point in st.n
-  a coincident ra
-  b coincident rb
-  c coincident rc
-  d coincident rd
+  a in ra
+  b in rb
+  c in rc
+  d in rd
   f := face(a, b, c, d, -> close)
 }
 

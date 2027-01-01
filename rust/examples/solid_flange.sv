@@ -27,7 +27,7 @@ in std.front {
   deck := point hint((0mm, plate_depth))
 }
 top horizontal ef.p2
-deck coincident spindle
+deck in spindle
 deck horizontal bc.p2
 flange := solid(std.solids.Revolution(profile, about: spindle))
 

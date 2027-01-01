@@ -93,4 +93,4 @@ gear_flank := trace(Element(P, L, gear_across, gear_normal, gear_turn,
 bearing := meshing(pinion_flank, gear_flank over t in (-15deg, 15deg), under: gear_turn,
                    seen_from: pinion_turn)
 Q := point hint((0, 48, 0))
-Q coincident(t == 0deg) bearing
+Q in(t == 0deg) bearing

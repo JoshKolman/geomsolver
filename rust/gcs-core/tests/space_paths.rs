@@ -1,5 +1,5 @@
 //! **A curve traced in space is a path** (#363 S1): a station stands on a body traced over one
-//! formal as it stands on a spline — `m coincident(t == s) g` pins the contact's place, the trace's
+//! formal as it stands on a spline — `m in(t == s) g` pins the contact's place, the trace's
 //! own formal, to the family's running number, `hint(at: m, along: g)` steps along its `d[0]`, and
 //! a `path` formal takes it — so a family is swept along a guide drawn in space, its frame the
 //! rotation-minimising one `std.stations.Minimal` states as a rate.
@@ -50,7 +50,7 @@ component Helix(o: point, x: line, y: line, z: line, r: Length, pitch: Length, t
 
 component Station(g: path, up: axis, w: Length, h: Length, s: Scalar) {
   m := point
-  m coincident(t == s) g
+  m in(t == s) g
   q := point hint(at: m, along: g, by: 0.1)
   tl := line(m, q)
   g tangent(at: m) tl
@@ -175,7 +175,7 @@ fn same_corners(e: &Elaborated, a: &str, b: &str) {
     }
 }
 
-/// **A place on a traced curve is its formal**: `m coincident(t == 0.25) guide` stands `m` a
+/// **A place on a traced curve is its formal**: `m in(t == 0.25) guide` stands `m` a
 /// quarter of the way along a turn of a helix of radius 10 and pitch 5, at (0, 10, 1.25), from a
 /// seed off it; and a seed's step along the curve from there is `by` times its rate along its
 /// formal, (−20π, 0, 5) — read where the seed is placed, before any solve.
@@ -184,7 +184,7 @@ fn a_place_on_a_traced_curve_is_its_formal() {
     let doc = |m: &str| format!("{PATHS}
 guide := trace(Helix(o, xl, yl, zl, r: 10mm, pitch: 5mm, turns: 1).p over u in (0, 1))
 m := point hint({m})
-m coincident(t == 0.25) guide
+m in(t == 0.25) guide
 q := point hint(at: m, along: guide, by: 0.01)
 ");
     let at = |e: &Elaborated, n: &str| e.sketch.world_point(e.map.ent_named(n).unwrap().i());
@@ -333,7 +333,7 @@ component Sheet(o: point, x: line, y: line, z: line, a: Scalar, b: Scalar) {{
 }}
 F := trace(Sheet(o, xl, yl, zl).p over (a in (-6, 6), b in (-6, 6)))
 m := point hint((1, 1, 0))
-m coincident F
+m in F
 c := point
 F curvature(at: m) c
 "));
@@ -394,9 +394,9 @@ const CUBIC_CTRL: [V; 4] = [[0.0, 0.0, 0.0], [10.0, 20.0, 5.0], [30.0, 20.0, 15.
 fn a_spline_over_points_in_space_is_its_bernstein_form() {
     let e = with(&format!("{CUBIC}
 m1 := point hint((5, 5, 1))
-m1 coincident(t == 0.25) cubic
+m1 in(t == 0.25) cubic
 m2 := point hint((20, 15, 10))
-m2 coincident(t == 0.6) cubic
+m2 in(t == 0.6) cubic
 q := point hint((25, 10, 12))
 tl := line(m2, q)
 cubic tangent(at: m2) tl
@@ -466,7 +466,7 @@ in n{k} {{
     let e = with(&format!("{src}
 cubic := spline(k0, k1, k2, k3)
 m1 := point hint((5, 5, 1))
-m1 coincident(t == 0.25) cubic"));
+m1 in(t == 0.25) cubic"));
     let k = e.map.ent_named("cubic").unwrap();
     assert_eq!(k.kind, gcs_core::model::EntKind::Traced);
     let at = e.sketch.world_point(e.map.ent_named("m1").unwrap().i());
@@ -848,7 +848,7 @@ length(20mm) l4
 radius(20mm) k3
 l4 parallel std.z
 l2 parallel std.y
-d coincident std.top
+d in std.top
 param s: Scalar over (0, 5)
 tube := solid({ p | some s: p in Round(route, std.z, r: 4mm).f at s })");
     near(exact(&e, "tube"), 16.0 * PI * (60.0 + 20.0 * PI), 1e-9, "the tube");
@@ -920,7 +920,7 @@ length(20mm) l0
 length(20mm) l2
 length(20mm) l4
 radius(20mm) k3
-d coincident std.top
+d in std.top
 l2 parallel std.y
 l4 parallel std.x
 param s: Scalar over (0, 5)
@@ -1102,7 +1102,7 @@ ax := line(oc, tc)
 k := circle(center: oc, normal: ax)
 radius(4mm) k
 q := point hint((9, 5, 5))
-q coincident k
+q in k
 q distance(3mm, along: std.x) oc
 disc := solid(std.solids.Prism(face(k), from: -10mm, to: 0))");
     near(exact(&e, "disc"), PI * 16.0 * 10.0, 1e-9, "the disc");
@@ -1169,8 +1169,8 @@ radius(4mm) k
     let src = format!("{PATHS}{held}
 q1 := point hint((9, 5, 5))
 q2 := point hint((5, 5, 9))
-q1 coincident k
-q2 coincident k
+q1 in k
+q2 in k
 fix((7mm, 3mm, 5mm + sqrt(8) * 1mm)) q1
 fix((3mm, 7mm, 5mm + sqrt(8) * 1mm)) q2
 disc := solid(std.solids.Prism(face(k), from: -10mm, to: 0))");
@@ -1272,7 +1272,7 @@ lb := point hint((9, 9, 9))
 l := line(la, lb)
 {said}
 "));
-        assert!(got.iter().any(|m| m.contains("`m coincident cubic` and `cubic tangent(at: m) l`")),
+        assert!(got.iter().any(|m| m.contains("`m in cubic` and `cubic tangent(at: m) l`")),
                 "{said}: {got:?}");
     }
 }
@@ -1387,7 +1387,7 @@ st := Station(F, std.z, w: 2mm, h: 1mm, s: 0.5)
     let said = refusals(&format!("{PATHS}
 guide := trace(Helix(o, xl, yl, zl, r: 10mm, pitch: 5mm, turns: 1).p over u in (0, 1))
 m := point hint((10, 0, 0))
-m coincident(t == 0.25, u == 0.5) guide
+m in(t == 0.25, u == 0.5) guide
 "));
     assert!(said.iter().any(|m| m.contains("`u` is given twice")), "{said:?}");
     // a spline over points in space is a curve in space, and bounds no face (#363 S3)

@@ -1,6 +1,6 @@
 /* The drawing's claims about solids and over sets of faces, judged a pose or a claim at a time.
  *
- * A claim about solids (`claim a clear(1mm) b`, `claim over turn in (0deg, 360deg) { … }`) reads
+ * A claim about solids (`claim a clear(1mm) b`, `claim every turn in (0deg, 360deg): …`) reads
  * the solved pose and enters nothing else the diagnosis says, and judging one is seconds of solids
  * evaluated — 37 poses for a claim over a sweep.  So a page's diagnosis leaves them out
  * (`diagnose(…, { solidClaims: false })`) and a worker steps a `ClaimJudge`

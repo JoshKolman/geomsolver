@@ -137,10 +137,10 @@ fn a_point_held_to_a_revolutions_envelope_is_on_it() {
     let src = format!("{SIDES}\
 p := point hint(({}, {}, {}))
 fix(x == {}, z == {}) p
-p coincident f1
+p in f1
 r := point hint(({}, {}, {}))
 fix(x == {}, z == {}) r
-r coincident f2
+r in f2
 ", x1[0], x1[1] + 0.3, x1[2], x1[0], x1[2], x2[0], x2[1] - 0.2, x2[2], x2[0], x2[2]);
     let sk = solved(&src);
     for (point, name, want) in [("p", "f1", x1), ("r", "f2", x2)] {
@@ -239,7 +239,7 @@ gear_turn turns(-0.5) gear_ax
 flank := envelope(boundary(cone) over t in (-30deg, 30deg), under: spin, seen_from: gear_turn)
 p := point hint((9, 3, 1))
 fix(x == 9, z == 1) p
-p coincident flank
+p in flank
 ";
 
 /// A cylinder set turning about an axis parallel to its own, 30 from it: its envelope is the two
@@ -272,7 +272,7 @@ in std.top {
   k := circle(center: kc) hint(r: 30)
 }
 fix(y == 10) p
-p coincident flank
+p in flank
 flank curvature(at: p) k
 m := point hint((20, 6, 2))
 normal := line(p, m)
@@ -343,7 +343,7 @@ in std.top {{
   osc := circle(center: oc) hint(r: 10)
 }}
 fix(x == {}) p
-p coincident f1
+p in f1
 f1 curvature(at: p) osc
 ", x0[0], x0[1] + 0.05, x0[0] + 2.0, x0[1] + 1.0, x0[0]);
     let e = elaborated(&src);
@@ -378,7 +378,7 @@ fn every_envelope_contact_prints_and_parses() {
         "gear_ax coincident gear_turn.axis\nfix(ratio == -0.4, advance == 3mm) gear_turn");
     let src = format!("{sides}\
 p := point hint((3, 1, 8))
-p coincident f1
+p in f1
 in std.top {{
   oc := point hint((5, 2))
   osc := circle(center: oc) hint(r: 10)
@@ -401,7 +401,7 @@ f1 curvature(at: p) osc
     let first = gcs_core::program::elaborate(&prog);
     assert!(first.ok(), "{:?}", first.errors().map(|d| &d.message).collect::<Vec<_>>());
     let printed = gcs_core::syntax::render_flat(&mut prog).unwrap().to_string();
-    for want in ["p coincident f1", "f1 tangent(at: p) nl", "f1 perpendicular(at: p) t",
+    for want in ["p in f1", "f1 tangent(at: p) nl", "f1 perpendicular(at: p) t",
                  "f1 tangent(at: p) std.front", "f1 curvature(at: p) osc"] {
         assert!(printed.contains(want), "{want}\n{printed}");
     }
@@ -512,7 +512,7 @@ fn the_face_mills_lean_solves_from_the_pressure_angle_at_the_mean_point() {
 /// as under the turn about the line through it square to the view (#398 G).
 #[test]
 fn envelope_contacts_read_either_way_round_and_refuse_what_they_cannot_hold() {
-    let src = format!("{ANNULUS}r := point hint((0, 35, 0))\nr coincident flank\nalong tangent(at: r) flank\n\
+    let src = format!("{ANNULUS}r := point hint((0, 35, 0))\nr in flank\nalong tangent(at: r) flank\n\
         k curvature(at: r) flank\n");
     let e = elaborated(&src);
     // each the envelope's frame at the point, read by a rate of its contact (#365)
@@ -528,8 +528,8 @@ fn envelope_contacts_read_either_way_round_and_refuse_what_they_cannot_hold() {
         assert!(e.errors().any(|d| d.message.contains(want)),
                 "{want}: {:?}", e.errors().map(|d| &d.message).collect::<Vec<_>>());
     };
-    refused(&ANNULUS.replace("p coincident flank\n", ""), "the curvature at `p` is taken where a contact holds");
-    refused(&ANNULUS.replace("p coincident flank\n", ""), "the normal at `p` is taken where a contact holds");
+    refused(&ANNULUS.replace("p in flank\n", ""), "the curvature at `p` is taken where a contact holds");
+    refused(&ANNULUS.replace("p in flank\n", ""), "the normal at `p` is taken where a contact holds");
     refused(&ANNULUS.replace("cyl := std.sets.Cylinder(cax, r: 5mm)", "cyl := std.sets.Sphere(c1, r: 5mm)"),
             "the solve reads the envelope of a cone's or a cylinder's surface");
     let planar = ANNULUS.replace("turn turns(1) ax",
@@ -566,8 +566,8 @@ low := line(a0, a1)
 high := line(b0, b1)
 c1 := point hint((HINT, -5))
 c2 := point hint((HINT, 5))
-c1 coincident(t == 0.5) low
-c2 coincident(t == 0.5) high
+c1 in(t == 0.5) low
+c2 in(t == 0.5) high
 cax := line(c1, c2)
 cyl := std.sets.Cylinder(cax, r: 5mm)
 turn := frame
@@ -577,7 +577,7 @@ in std.top {
   p := point hint((34, 9))
 }
 fix(y == 10) p
-p coincident flank
+p in flank
 ";
 
 /// **A contact starts where the solve places its source** (#304): a point held to an envelope is

@@ -237,7 +237,7 @@ fn a_walls_pieces_end_at_the_knots_its_section_passes() {
         }\n\
         skin := spline(line_at) knots [0, 0, 0, 0, 0.3388552646, 0.6698607583, 1, 1, 1, 1]\n\
         param v: Scalar over (0, 1)\n\
-        lv := plane\nlv aligned std.top\nlv.origin coincident(t == v) skin.r0\n\
+        lv := plane\nlv aligned std.top\nlv.origin in(t == v) skin.r0\n\
         in lv {\n  rail := skin at v\n  chord := line(rail.k0, rail.k3)\n\
           within := face(rail, chord)\n}\n\
         body := solid({ p | some v: p in within at v })\n";
@@ -515,7 +515,7 @@ component Taper(foot: Length, head: Length, h: Length) {
   }
   lv := plane
   lv aligned std.top
-  lv.origin coincident(t == v) rise
+  lv.origin in(t == v) rise
   in lv {
     c := fix((0mm, 0mm)) point
     sq := std.shapes.CenteredRectangle(c, w: foot + (head - foot) * v, h: foot + (head - foot) * v)
@@ -559,7 +559,7 @@ fn a_components_family_takes_a_name() {
     near(volume(&e, "b.body").unwrap(), frustum(12.0, 6.0, 5.0), 1e-9, "another instance's");
 }
 
-/// **A stretch of a component's own number is that number's** (`claim over v in (a, b)`,
+/// **A stretch of a component's own number is that number's** (`claim every v in (a, b): …`,
 /// `trace(p over v in (a, b))`): read inside the component as over the whole of it, whether or not
 /// the document declares a `v` too.
 #[test]
@@ -568,7 +568,7 @@ fn a_stretch_of_a_components_number_is_its_own() {
         .replace("  body := ", "  path := trace(sq.a over v in (0, 0.5))\n  \
             disc := solid(std.solids.Prism(f, from: 0mm, to: 1mm))\n  \
             post := solid(std.solids.Prism(f, from: 10mm, to: 12mm))\n  \
-            claim over v in (0, 0.5) { disc clear(0.1mm) post }\n  body := ");
+            claim every v in (0, 0.5): disc clear(0.1mm) post\n  body := ");
     for text in [own.clone(), format!("{own}param v: Scalar over (0, 3)\n")] {
         let e = family(&text);
         let path = &e.sketch.curves[index(&e, "a.path")].over;
@@ -607,7 +607,7 @@ component Post() {
   param v: Scalar over (0, 1)
   lv := plane
   lv aligned std.top
-  lv.origin coincident(t == v) rise
+  lv.origin in(t == v) rise
   in lv {
     repeat q in [(-1mm, -1mm), (1mm, -1mm), (1mm, 1mm), (-1mm, 1mm)] { c := fix(q) point }
     sq := face(c, -> close)

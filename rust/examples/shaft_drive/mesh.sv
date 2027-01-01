@@ -30,7 +30,7 @@ fix(value == -Zs / Zr * sun_turn.value) ring_turn
 sun_at := box.turns.sun at sun_turn
 planet_at := box.planet[0].body at planet_turn
 ring_at := box.turns.ring at ring_turn
-claim over t {
+claim every t: {
   sun_at clear(0.005mm) planet_at
   ring_at clear(0.005mm) planet_at
 }

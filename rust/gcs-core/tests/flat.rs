@@ -534,7 +534,7 @@ fn marks_are_on_a_layer_for_each_face() {
         + &line("asked", [5.0, 22.0], [15.0, 22.0]);
     let near_face = on_near(&(line("over", [25.0, 5.0], [35.0, 9.0]) + &circle("ring", [20.0, 15.0], 4.0)));
     let e = plate(&far, &format!("{near_face}under in body.far\non.over in body.near\non.ring in body.near\n\
-        claim every q in asked: q in body.far\n"));
+        claim asked in body.far\n"));
     let cut = cut_of(&e);
     assert!(cut.unwritten.is_empty(), "{:?}", cut.unwritten);
     let d = read_back(&e, part(&cut, "body"));

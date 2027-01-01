@@ -138,7 +138,7 @@ declarations, and [0.222] equations of integrals, §9.12 — what an equation me
 read as entities and what its numbers read as numbers, `param_kinds`; a claimed use claims them
 and each carries the use's text as its `head`), applied synchronously in the walk's Relation arm (`Walk::apply_word`; numbers
 bound in the closure's `vals`, selector words substituted; `applying_words` for E003, and E103 past `MAX_DEPTH`); sets:
-`expand_use`.  A set may be written in place on the right of `coincident`/`tangent`/`distance(…)`
+`expand_use`.  A set may be written in place on the right of `in`/`tangent`/`distance(…)`
 (`P::inline_set_use`, hoisted by `P::hoist_in_place` as a statement under a key the source
 cannot write, `Chained::InPlace` naming the relation that holds it (#745), described by its
 text).  The lexer reads a brace after `:=` as a group only before `}` or `name:` (`group_ahead`).
@@ -330,6 +330,27 @@ only when set) and `to_program`, whose printer writes each block back as `claim 
 body, grouped by that index (`print::claim_blocks`), and refuses a block's statement printed alone
 (`write_stmt_to`).  What the diagnosis does with one is solver.md's; `tests/claim_witness.rs` is the
 gate.
+
+**`every`, the one "for all"** (#1924, [0.411]): `every t: BODY` and `every t in (a, b): BODY` hold
+all along something that runs, `every q in path: BODY` of every point of a set or a curve, and
+`claim` before any of them judges it and drives nothing.
+- **What it runs over is read off the head, by its marks alone**: a bare name, or one `in` an
+  interval written `(…)`, is a thing in scope that runs (a declared parameter, an unknown, a frame's
+  roll), and a name `in` a reference is a new one, the set's point or face.  `syntax/words.rs`'s
+  `runs_at` is the one test, asked by the notation, the parser, the colouring and the signs.
+- **The body is one statement, or a `{ … }` of them.**  Over what runs, the parser reads it
+  (`P::every`) as `syntax::ClaimOver`, whose rules are [parameters.md](parameters.md)'s where it
+  drives and [solids.md](solids.md)'s where it is claimed; over a curve or a solid a block is as many
+  quantifiers as it has statements ([sets.md](sets.md)).  The printer writes a stated or claimed
+  bound over a stretch as `every t in (a, b): …`.
+- **The frame a claim's solids are seen from is not the quantifier's to say**: it is where each solid
+  is placed, `at(seen_from: g)`, and the claim runs the roll as that solid reads it
+  (`solids::claims::rolled`).  `seen_from` after the name is E001, saying so.
+- **`over` opens no statement**: `over t { … }` and `claim over t { … }`, the spellings through 0.410,
+  are E001 naming `every` (`P::over_retired`), and their block is skipped.  `over` after what runs
+  (`param t: Angle over (a, b)`, `trace(m over t)`, an envelope's) is another word's, and a thing named
+  `over` is one still.
+`tests/every_quantifier.rs` is the gate.
 
 **`when COND { … }`, a block made or not (§12.9, 0.72, #210):** `BlockKind::When`, the condition
 in `Block::count` (`head` its span). The flattener decides it over the scope's `vals`
@@ -1043,8 +1064,17 @@ balanced against the one that had turned onto it
 axis is turned along a line and held there only once it is known which way the line runs**
 (`views::Placed::runs`): a point held in a frame moves with it, so a line between two such runs no
 known way until the frame stands (`a_part_holding_a_turned_frame_starts_where_its_seat_puts_it`,
-`parts_holding_turned_frames_start_where_they_stand_in_and_on_one_another`). **What places the
-planes is solved a part at a time** (#61, `views::solve_apart`), a part what the free numbers tie
+`parts_holding_turned_frames_start_where_they_stand_in_and_on_one_another`). **An axis seeded
+square to what it is stated to run along leans toward it**, where that is held or placed (`views::lean`): an unsensed
+`parallel` reads the sine of the angle, at rest at a right angle, and a part mated a quarter turn
+from its seed stood there unsolved unless some other row moved it
+(`a_part_mated_a_quarter_turn_from_its_seed_starts_turned`). One seeded along what it is stated to
+be square to leans off it, the cosine at rest there: a circle in space whose radius starts where it is
+stated (`space_paths::a_circle_in_space_stands_square_to_an_axis_of_its_own`). Leant to an axis not placed yet, a
+plane of `benchy.sv` started turned to that one's seed. A valued frame's axes are placed once the
+points it carries stand (`Placed::carried`), so a part mated in its block is seeded there too
+(`called_in_valued_frames::a_call_mated_to_the_datums_in_the_block_is_carried`).
+**What places the planes is solved a part at a time** (#61, `views::solve_apart`), a part what the free numbers tie
 together, and what is left free is read of each alone: in one search a part whose statements
 disagree at the seeds stalled the rest, or sent another plane to its second answer
 (`a_plane_its_seeds_contradict_moves_no_other`). An axis nothing seeds, stated to run as another
@@ -1137,7 +1167,8 @@ built-in, measure or element word) standing whole as the argument, read by the k
 `hoist_in_place` gives what stands there (`P::in_place_arg`) and hoisted there once the statement
 holding the call has its `next_id` (`in_place_args`: a definition, a bare call, or a call itself
 written in place, so one inside another's nests), held in its text (`Chained::InPlace`)
-(`applied::a_set_formal_takes_a_set_written_in_place`) — and a `group` formal no named set; each refusal is E103 at the argument
+(`applied::a_set_formal_takes_a_set_written_in_place`), and as an operand of a word a file
+defines ([0.412], `P::operand_in_place`, [solids.md](solids.md)) — and a `group` formal no named set; each refusal is E103 at the argument
 (`Checks::groups`, checked in `resolve` against `sets` / `group_names`). **A group is a value**
 (#594, [0.184]): `small := sizes`, a definition whose text names a group (`Walk::group_named`:
 the body's, a group formal, one under the scope's prefixes, a bare import, or the file's), is
@@ -1284,7 +1315,7 @@ before ports 0.9 s to 0.4 s.
   names no field of the kind, a field of one child given twice, and an item in the brackets of a
   kind made of nothing (an axis) are E001 at the item (`unknown_slot`): none is read by its place.  A name in a child
   slot (`line(a, q := hint(…))`) is not implemented yet.
-- **A point nothing seeds, stated at a place on a path, starts there** (`m coincident(t == 0.3) g`,
+- **A point nothing seeds, stated at a place on a path, starts there** (`m in(t == 0.3) g`,
   a traced curve [0.278], a line, an arc or a spline [0.334]; `entities::stated_on_curves`), and the
   seeds that read it are read again: where it was scattered is its creation order's, which is the
   statements', so `std.stations.Frenet`'s plane came to face either way along its curve with the
@@ -1305,8 +1336,9 @@ before ports 0.9 s to 0.4 s.
   `twist_drill::the_wheels_round_keeps_its_centre_whatever_its_radius`.
 - **Every seed is written in one `hint(…)` clause, and nothing else is** (Solvent §4.3, §6.4): `p :=
   point hint((0, 0))`, `c := circle(center: o) hint(r: 25)`, `point_on_spline(p, s) hint(t:
-  0.4)`.  Keys in any order, an omitted coordinate is 0 — an omitted *radius* is computed from the
-  geometry (`UNSEEDED_RADIUS` where it gives none; 0 is stationary for on-circle rows); the clause
+  0.4)`.  Keys in any order, an omitted coordinate is 0 — an omitted *radius* is the one stated, or
+  computed from the geometry (next rule; `UNSEEDED_RADIUS` where neither gives one; 0 is stationary
+  for on-circle rows); the clause
   sits in the trailer loop beside `knots`, `class`.  **The brackets after the name are what the
   thing is made of; the `hint(…)` is where the solve begins.**  §4.3's rule is lexical: *a number
   inside a `hint(…)` is a seed, and every other number is not*.  The four retired spellings (`at (0,
@@ -1322,6 +1354,24 @@ before ports 0.9 s to 0.4 s.
   the number, not that the number is seed-class** — so a **callout placement keeps its bare `at`**:
   inert, but nothing in the solve path writes one (`callout::drag`/`callout::reset` are a person
   acting).
+- **A radius nothing seeds, stated, starts there** ([0.410], #1925: `radius(E) c`;
+  `entities::stated_radii`, held on `Deferred::Radius`).  Read once everything is built and **before
+  any relation is settled**: a tangency's side and a place along a circle are read off the radius.
+  `E` over the numbers known and the seeds its unknowns are declared with (`stated_length`); one over
+  an unknown nothing seeds says nothing, since `expr::evaluate` starts that unknown from the pose.
+  Only an equation seeds: no bound, no claim, but a `claim { … }` block's of a circle of its own.  A
+  written `hint(r: …)` wins, and of two equations the first.
+  **An arc drawn through places starts through them** (`entities::start_radius`), and at the radius
+  stated only where its centre or its start is one nothing seeds, or both are one place.  The stated
+  one always winning was tried: an arc whose hinted ends fit its radius to 0.01 mm was then off its
+  own start, and `benchy.sv`, whose faces are named at the seeds, could not build its rail's round.
+  A traced body's circle starts so at every instant (`curves::Lowering::bare_radii`).
+  `commit_seeds` writes no radius so stated (`seeds::dimensioned_radii`): one over an unknown only
+  where the unknown's own seed is recorded.  The circles and arcs of a corner round are seeded from
+  their corner (`rounds`).  `scripts/stated_radius_seeds.py` takes the seeds that repeat a radius out
+  of a document.  Gates: `seeds::a_stated_radius_starts_there` and the tests after it,
+  `trace::a_blocks_circle_starts_at_the_radius_it_states`,
+  `edit::a_radius_over_an_unknown_is_recorded_by_the_unknown`.
 - **A seed may read geometry, and reads its seed** (Solvent §6.4).  `hint((k.center.x + k.r,
   pin.y))`, `hint(at: k, bearing: b)`, on the sheet and in a child slot. The flattener settles a seed
   text over scope parameters; failing that, a text naming a dotted scalar is kept (`settle_seed`,
@@ -1337,7 +1387,7 @@ before ports 0.9 s to 0.4 s.
   `toward:` (`AtRef::{toward, along, by, turn}`, `entities::place_of`), not coordinate arithmetic. A
   place in another view is read in space and projected into the seeded point's (`seed_in`), so
   `program::build` settles seeds a second time after `solve_planes` when one crosses
-  (`crosses_views`), and only then.  An unwritten arc radius settles with them (`Deferred::Radius`).
+  (`crosses_views`), and only then.  An unwritten radius settles with them (`Deferred::Radius`).
   A traced point refuses a step.  Components are closed over their arguments: only their own
   parameters and formals are available.  An entity argument naming nothing is said at the
   argument (`check_aliases`; `unseen` names the component that cannot see it and the formal it

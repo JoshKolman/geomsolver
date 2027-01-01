@@ -384,7 +384,9 @@ pipe := solid({ p | some s: p in Tube(route, std.z, r: r).f at s })
   relation is E001 today and `k coincident P` the spelling. P1 decides whether a point in a plane is
   `in` (a handful of corpus lines move, `paths/routed_line.sv`'s `d coincident std.top` among them)
   or stays `coincident`, and says the line between an entity and a set once; this record's
-  rewrites keep `coincident` for every entity, planes included.
+  rewrites keep `coincident` for every entity, planes included. (#1922, 0.413, took the other way: `in`
+  is the word for every one of them, a line, a circle and a curve too, and `coincident` is between two
+  like things.)
 - **Ligature reach** is P2's. The highlighter already singles `in` out (`syntax/highlight.rs`), so
   the tokens P2 needs exist for `in`; `some`, `every` and `not in` are new tokens P1 makes.
 
@@ -507,14 +509,15 @@ so defined, against the built-in statement: the same `SolidDef::Body`, so the sa
   a thing `cut`.
 - **One membership of a solid per contribution, for now.** `B and { p | p not in x; p in y }` or a
   set with a bound in it would be a body's conjunct as well; the parser refuses them naming the
-  three forms until a body reads them.
+  three forms until a body reads them.  (Since [0.412] a body reads any set there, #1923.)
 - **The stratum is the primitive's rule.** A contribution whose solid reads the body's own faces (a
   round's taken and filled solids) is read against the body the others make — the evaluator's
   rule as it was (`solid::faces::stratum`), now said of the primitive.
 - **`every` lands, in claims.** One solid within another is `claim every q in a: q in b`, lowered to
   the claim the solid claims judge; `claim a inside b` is refused naming it, and `every` outside a
   claim is refused (a statement that every value of a running number, or every acceptable part,
-  satisfies something waits on the tolerances). The editor draws it ∀.
+  satisfies something waits on the tolerances). The editor draws it ∀. (Since: a bound of every point
+  of a curve, 0.350, and of every instant of a parameter, `every t: …`, 0.411.)
 
 - **A thing named for a word is renamed where the file imports the word.** Two documents called a
   screw's frame `cut` (`solid_sweeps/square_thread.sv`, `stopped_screw.sv`) and cut with the word

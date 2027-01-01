@@ -46,7 +46,7 @@ in std.front {
 
   // the place s1, on the closed form
   place := Frame(s: s1)
-  place.p coincident(t == s1) cl
+  place.p in(t == s1) cl
   datum angle(s1^2 / (2 * A^2) * 1rad) place.tl     // where the closed form's tangent points
   m := point
   tc := line(place.p, m)
@@ -56,6 +56,6 @@ in std.front {
   cl curvature(t == s1) osc
   claim tc parallel place.tl                         // rate rows 1–2: p runs along tl
   claim radius(A^2 / s1) osc                      // rate row 3: tl turns at s1/A²...
-  claim osc.center coincident place.nl               // ...towards its left normal
+  claim osc.center in place.nl                       // ...towards its left normal
 }
 cl := trace(Closed(o, A: A).p over s in (0mm, 100mm))

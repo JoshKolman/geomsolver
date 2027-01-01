@@ -82,8 +82,8 @@ component Ends(face_p: plane, foot: line, before: plane, after: plane) {
     over_a := fix(y == 20mm) point hint((0, 20))
     over_b := fix(y == 20mm) point hint((20, 20))
     b distance(0mm, along: face_p.u) foot.p2
-    over_a coincident before
-    over_b coincident after
+    over_a in before
+    over_b in after
     first := line(a, over_a)
     last := line(b, over_b)
   }
@@ -152,9 +152,9 @@ component Chimney() {
       (cap_side := line(cap_low, cap_high)) -> round(r: chimney_round) (top := line(cap_high, head)) ->
       (down := line(head, foot)) -> close
     std.z angle(2deg) flank
-    at_roof coincident flank
+    at_roof in flank
     construction centres := line(in_c, rim_c)
-    turn coincident centres
+    turn in centres
   }
   in std.top {
     c := fix((0mm, 0mm)) point
@@ -197,8 +197,8 @@ component Cabin() {
     back_foot := line(back_p, back_s)
     door_s := point hint((9, -7.5))
     door_p := point hint((9, 7.5))
-    door_s coincident starboard_foot
-    door_p coincident port_foot
+    door_s in starboard_foot
+    door_p in port_foot
     back_s distance(door_at) door_s
     back_p distance(door_at) door_p
     ground := Sheet()
@@ -247,14 +247,14 @@ component Cabin() {
     back_top distance(overhang, side: right) over_b
     lid := Sheet()
   }
-  top_bs coincident back.face_p
-  top_bs coincident starboard.face_p
-  top_fs coincident starboard.face_p
-  top_fs coincident front.face_p
-  top_fp coincident front.face_p
-  top_fp coincident port.face_p
-  top_bp coincident port.face_p
-  top_bp coincident back.face_p
+  top_bs in back.face_p
+  top_bs in starboard.face_p
+  top_fs in starboard.face_p
+  top_fs in front.face_p
+  top_fp in front.face_p
+  top_fp in port.face_p
+  top_bp in port.face_p
+  top_bp in back.face_p
 
   // the house, down into the deck and up into the roof, its corners rounded; the roof over it, and
   // the rounds under its eaves

@@ -203,8 +203,8 @@ fn the_marched_pinion_and_its_gear_touch_along_a_line() {
 #[test]
 #[cfg_attr(not(feature = "slow"), ignore = "slow tier, minutes: solves through the marches' sensitivities")]
 fn a_document_meshing_a_marched_flank_reports_line_contact() {
-    for e in [meshed(20.0, "Q := point hint((4, 48, 4))\nQ coincident(t == 0deg) mesh\n"),
-              hypoid_meshed(10.0, "Q := point hint((54, -1, 0))\nQ coincident(t == 0deg) mesh\n")] {
+    for e in [meshed(20.0, "Q := point hint((4, 48, 4))\nQ in(t == 0deg) mesh\n"),
+              hypoid_meshed(10.0, "Q := point hint((54, -1, 0))\nQ in(t == 0deg) mesh\n")] {
         let said = gcs_core::report::meshing_text(&e.sketch, 0);
         assert!(said.starts_with("mesh: line contact"), "{said}");
     }

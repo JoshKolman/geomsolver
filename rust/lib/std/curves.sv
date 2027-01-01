@@ -31,7 +31,7 @@ component Bending(from: point, along: line, k: Curvature, s: Length) {
 // goes.
 component Towed(g: path, along: line, a: Length, u: Scalar) {
   private q := point
-  q coincident(t == u) g
+  q in(t == u) g
   p := point
   bar := line(p, q)
   length(a) bar

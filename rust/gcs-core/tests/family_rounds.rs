@@ -53,7 +53,7 @@ starboard := spline(w0.s, w1.s, w2.s, w3.s)
 lv := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 1, 0)))
 lv.u parallel(sense: same) std.x
 lv.v parallel(sense: same) std.y
-lv.origin coincident(t == v) port.r0
+lv.origin in(t == v) port.r0
 in lv {
   a := port at v
   b := starboard at v

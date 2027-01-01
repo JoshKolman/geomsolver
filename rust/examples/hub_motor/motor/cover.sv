@@ -75,7 +75,7 @@ component Cover(boss_to: Length, boss_r: Length, spoke_phase: Angle, disc: Int) 
     ring screws about f.o {
       c := point
       f.o distance(screw_r) c
-      clear := circle(center: c) hint(r: clear4 / 2)
+      clear := circle(center: c)
       radius(clear4 / 2) clear
       private construction clear_radial := line(f.o, c)
     }

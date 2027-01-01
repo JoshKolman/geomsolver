@@ -22,10 +22,10 @@ component Crank(o: point, ref: line, theta: Angle) {
     arm := line(o, pin)
     o distance(R) pin
     arm angle(theta) ref
-    path := circle(center: o) hint(r: R)
+    path := circle(center: o)
     radius(R) path
     // the clevis pin's end, seen on
-    kp := circle(center: pin) hint(r: rpin)
+    kp := circle(center: pin)
     radius(rpin) kp
   }
   seat := components.parts.Station(o, d: tp / 2 + zdisc + tdisc / 2)

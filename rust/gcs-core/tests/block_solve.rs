@@ -287,7 +287,7 @@ fn a_point_drawn_on_a_ray_to_a_midpoint_stays_at_its_end_of_the_ray() {
             s += &format!("a{n} := point\nfix({}) a{n}\nb{n} := point\nfix({}) b{n}\n\
                            m{n} := point\nm{n} midpoint line(a{n}, b{n})\n\
                            construction r{n} := line(o, m{n})\nc{n} := point hint({})\n\
-                           c{n} coincident r{n}\no distance(10.6) c{n}\n", at(a), at(b), at(over));
+                           c{n} in r{n}\no distance(10.6) c{n}\n", at(a), at(b), at(over));
             drawn.push(over);
         }
     }

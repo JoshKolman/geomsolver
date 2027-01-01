@@ -98,9 +98,18 @@ fn each_planar_row_names_what_it_refuses() {
 
 /// Below the limiting K = R/e = 3 the bore crosses itself: the housing's pocket is no face, so no
 /// sweep of it is read and no rotor built, and the bore's inner envelope says why.
+///
+/// Below K = 4 the crown is inside the chord between its apexes, where no flank drawn outward is:
+/// the document does not solve (#1922, `crown in flank` the arc alone).  What is read of it here
+/// is read with the crown on the flank's circle.
 #[test]
 fn below_the_limiting_k_no_rotor_is_read() {
-    let e = fixtures::wankel::read(&[("eccentricity","45mm")]);
+    let drawn = std::panic::catch_unwind(|| fixtures::wankel::read(&[("eccentricity","45mm")]).ok());
+    let said = drawn.unwrap_err().downcast::<String>().unwrap();
+    assert!(said.contains("a bound does not hold"),"{said}");
+    let e = fixtures::wankel::read_text(&fixtures::wankel::source().replace("    crown in flank\n",
+        "    private round := circle(center: pivot)\n    round equal flank\n    crown in round\n"),
+        &[("eccentricity","45mm")]);
     let rotor = fixtures::solid(&e,"rotor");
     match admission::admit_body(&e.sketch,rotor,&admission::Options::default()) {
         Err(admission::Error::Unreadable(m)) => assert!(m.contains("`chamber`: self-intersecting"),"{m}"),

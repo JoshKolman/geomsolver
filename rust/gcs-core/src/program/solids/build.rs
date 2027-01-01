@@ -503,6 +503,18 @@ fn region(
         say(Code::E080, st.span, m.into());
         return None;
     }
+    // on a face and nowhere else is no volume (#1922): its side is what was meant
+    let on_face = |t: &crate::model::RegionTerm| matches!(&t.shape,
+        crate::model::RegionShape::Measured { of } if t.cmp == crate::syntax::Cmp::Le && t.hi.is_none()
+            && t.lo == crate::model::TermNumber::stated(0.0)
+            && matches!(&of[..], [(crate::model::Target::Face(f), c)] if *c > 0.0 && !f.surface));
+    if terms.iter().any(on_face) {
+        let m = "a face has no volume, and a solid's points are in none: within the side of `F` its \
+                 material is on is `p in F.side`, and the prism through it `some h: p in F at(along: \
+                 n) h`";
+        say(Code::E040, st.span, m.into());
+        return None;
+    }
     if let Err(m) = face_planes(sk, &mut terms) {
         say(Code::E040, st.span, m);
         return None;
@@ -969,9 +981,18 @@ fn axis_may_lie_in(sk: &Sketch, plane: Option<u32>, ax: usize) -> bool {
 /// stand on the way: its public path (`public_path`, each copy an index on the declaration it
 /// holds — `drill` in `repeat 6 { … }`, `#7.1.drill`, is `drill[1]`; the `pad` of an instance
 /// `joint` there `joint[1].pad`).  A word's solid (`DeclName::Key`) is none, nor one whose name
-/// holds no copy.
+/// holds no copy.  The solid of a set a body is made with (`vocab::set_of_tool`) is written as the
+/// set is.
 fn written_name(d: &Decl) -> Option<String> {
-    let crate::syntax::DeclName::Copy(name) = &d.name else { return None };
+    let name = match &d.name {
+        crate::syntax::DeclName::Copy(name) => name,
+        crate::syntax::DeclName::Key(name) => {
+            let set = crate::vocab::set_of_tool(&name.text)?;
+            let word = set.split('.').any(|part| crate::vocab::application_of(part).is_some());
+            return Some(if word { set.to_string() } else { crate::vocab::written_path(set) });
+        }
+        crate::syntax::DeclName::Written(_) => return None,
+    };
     let written = crate::vocab::written_path(&name.text);
     (written != name.text).then_some(written)
 }

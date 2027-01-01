@@ -143,7 +143,7 @@ fn judged(sk: &Sketch) -> (i64, usize, Vec<Extremum>) {
 #[test]
 fn a_document_hangs_a_rope_between_points_in_space() {
     let (e, sk) = read_solved(&rope("length(130) rope\nm := point hint(x: 20, y: 30, z: 120)\n\
-                                     m coincident rope\n"));
+                                     m in rope\n"));
     assert_eq!(judged(&sk), (1, 0, vec![Extremum::Minimum]));
     let m = space_of(&e, &sk, "m");
     assert!((m[0] * 0.8 - m[1] * 0.6).abs() < 1e-8, "{m:?}");
@@ -156,7 +156,7 @@ fn a_document_hangs_a_rope_between_points_in_space() {
 fn a_placed_point_sets_a_ropes_length_in_space() {
     let at = height(130.0, 50.0);
     let (_, sk) = read_solved(&rope(&format!(
-        "m := point\nfix((30, 40, {at})) m\nm coincident rope\n")));
+        "m := point\nfix((30, 40, {at})) m\nm in rope\n")));
     assert!((length(&sk, 0) - 130.0).abs() < 1e-6, "{}", length(&sk, 0));
     assert_eq!(judged(&sk).0, 0);
 }
@@ -166,7 +166,7 @@ fn a_placed_point_sets_a_ropes_length_in_space() {
 fn a_line_lies_along_a_rope_in_space_at_an_end_and_between() {
     let (e, sk) = read_solved(&rope("length(130) rope\n\
         q := point hint(x: 10, y: 14, z: 120)\nl := line(a, q)\nlength(20) l\nrope tangent(at: a) l\n\
-        m := point hint(x: 30, y: 40, z: 115)\nm coincident rope\n\
+        m := point hint(x: 30, y: 40, z: 115)\nm in rope\n\
         r := point hint(x: 40, y: 54, z: 117)\nk := line(m, r)\nlength(10) k\nrope tangent(at: m) k\n"));
     assert_eq!(judged(&sk).0, 1);
     let slope = |x: f64| (height(130.0, x + 1e-4) - height(130.0, x - 1e-4)) / 2e-4;
@@ -199,7 +199,7 @@ fn a_free_curve_is_in_space_where_no_one_plane_holds_its_ends() {
 /// An end that moves takes the rope with it, and the drawing has the end's freedoms alone.
 #[test]
 fn an_end_in_space_carries_its_rope() {
-    let src = rope("length(130) rope\nm := point hint(x: 20, y: 30, z: 120)\nm coincident rope\n\
+    let src = rope("length(130) rope\nm := point hint(x: 20, y: 30, z: 120)\nm in rope\n\
                     m distance(40) a\n").replace("fix((60, 80, 165)) b\n", "")
         .replace("b := point\n", "b := point hint(x: 60, y: 80, z: 165)\n");
     let (e, sk) = read_solved(&src);
@@ -221,7 +221,7 @@ fn a_rope_in_space_is_judged() {
 #[test]
 fn a_copied_rope_in_space_hangs_again() {
     let (_, sk) = read_solved(&rope("length(130) rope\nm := point hint(x: 20, y: 30, z: 120)\n\
-                                     m coincident rope\n"));
+                                     m in rope\n"));
     let all: Vec<EntRef> = (0..sk.points.len()).map(EntRef::point)
         .chain([EntRef::new(EntKind::Curve, 0), EntRef::new(EntKind::Traced, 0)]).collect();
     let mut copied = gcs_core::graft::copy(&sk, &all);
@@ -239,7 +239,7 @@ fn a_component_hangs_its_own_rope_in_space() {
         k minimizes integral(p.z over p)\n}\n\
         a := point\nb := point\nc := point\nfix((0, 0, 140)) a\nfix((60, 80, 165)) b\n\
         fix((120, 0, 140)) c\none := Span(p: a, q: b, L: 130mm)\ntwo := Span(p: b, q: c, L: 160mm)\n\
-        m := point hint(x: 20, y: 30, z: 120)\nm coincident one.k\n");
+        m := point hint(x: 20, y: 30, z: 120)\nm in one.k\n");
     assert_eq!(judged(&sk), (1, 0, vec![Extremum::Minimum; 2]));
     let m = space_of(&e, &sk, "m");
     assert!((m[2] - height(130.0, m[0].hypot(m[1]))).abs() < 1e-7, "{m:?}");
@@ -250,9 +250,9 @@ fn a_component_hangs_its_own_rope_in_space() {
 fn what_a_rope_in_space_does_not_take_is_refused() {
     let held = "length(130) rope\n";
     let post = "g := point\nh := point\nfix((0, 0, 0)) g\nfix((0, 50, 0)) h\nl := line(g, h)\n";
-    refused(&rope(&format!("{held}m := point\nfix((30, 40, 100)) m\nm coincident rope\n")),
+    refused(&rope(&format!("{held}m := point\nfix((30, 40, 100)) m\nm in rope\n")),
             "E040", "at its two ends alone",
-            "m coincident rope");
+            "m in rope");
     refused(&rope(&format!("{held}{post}rope touches l\n")), "E040", "a free curve in space", "touches");
     refused(&rope(&format!("{held}rope tangent l\n{post}")), "E040", "at a point of it", "tangent");
     refused(&rope(&format!("{held}f := face(rope, -> close)\n")), "E080", "drawn in no plane", "rope");

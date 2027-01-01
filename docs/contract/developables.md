@@ -143,7 +143,7 @@ carried by the source alone): `{panel}.rulings` (its stations at the report's fl
 by the plane (`contact_rate::Word::Holds`) beside `m` in the plane (`PointOnPlane`, one statement
 two rows); a curve drawn in a view, and `sense:` outside a sheet's body, are **E040**
 (`a_plane_touches_a_circle_and_a_curve_in_space`; `plane_tangent.rs` keeps a plane and a point
-refused). `p coincident(t in (a, b)) l` outside a set's body is the incidence and a `LineFraction`
+refused). `p in(t in (a, b)) l` outside a set's body is the incidence and a `LineFraction`
 bound (`flatten::expand::within`): a start past an end is steered onto the segment, and a distance
 only past it breaks the bound (`a_contact_over_an_interval_holds_the_segment`); in a set's body the
 interval is the recogniser's, never a region. `rate(x over s) equal rate(y over s)` (`EqualLength`

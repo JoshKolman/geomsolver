@@ -14,7 +14,7 @@ in std.front {
   fix((0, 1)) spine.p2
   private centre := point hint((ring, 0))
   centre right_of(d: ring) std.origin
-  private section := circle(center: centre) hint(r: tube)
+  private section := circle(center: centre)
   radius(tube) section
 }
 torus := solid(std.solids.Revolution(face(section), about: spine))

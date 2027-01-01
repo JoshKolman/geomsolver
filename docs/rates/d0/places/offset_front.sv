@@ -28,9 +28,9 @@ in std.front {
   c := point
   fix((0mm, 0mm)) c
   e := point
-  e coincident(t == u1) rim
+  e in(t == u1) rim
   m := point
-  m coincident(t == u1) front
+  m in(t == u1) front
   path := line(e, m)
   k := point
   te := line(e, k)

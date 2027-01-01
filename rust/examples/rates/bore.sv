@@ -9,7 +9,7 @@
 //
 // `Bore` is `housing.sv`'s body with its Cauchy data read off the curve it is handed:
 //
-//   initially { p coincident(t == 3 * u) k }
+//   initially { p in(t == 3 * u) k }
 //
 // at every node of the sampled formal the moved point starts on `k` where its parameter is
 // `3u`. Its seeds are plain numbers, as `housing.sv`'s are: the row places the point whatever
@@ -58,7 +58,7 @@ component Bore(c: point, z1: point, k: curve, d: Length, u: Angle) {
   rate(p over d) parallel nl                 // the gauge: square to itself
   rate(p over d) distance(-1, along: nl)     // the law: at unit speed, away from `nl`
   initially {
-    p coincident(t == 3 * u) k               // the Cauchy data: the apex's path
+    p in(t == 3 * u) k                       // the Cauchy data: the apex's path
   }
 }
 

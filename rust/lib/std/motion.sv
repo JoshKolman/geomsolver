@@ -32,7 +32,7 @@ f screws(advance) l := {
 // `f spins(ratio) o`: `f` turns about the point `o` in the view it is drawn in, `ratio` radians a
 // radian of the roll — about the axis through `o` square to that view.
 f spins(ratio) o := {
-  o coincident f.axis
+  o in f.axis
   f.axis parallel(sense: same) o.plane.normal
   fix(ratio == ratio, advance == 0mm) f
 }
@@ -92,8 +92,8 @@ component Screw(toward: axis, m: frame, seen_from: frame, pitch: Length) {
   fix((0, 0, 0)) origin
   private a := point
   private b := point
-  a coincident isa
-  b coincident isa
+  a in isa
+  b in isa
   origin level(isa) a
   a distance(10mm, along: isa) b
   a distance(>= 0mm, along: toward) b

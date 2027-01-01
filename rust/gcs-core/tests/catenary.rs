@@ -151,7 +151,7 @@ fn didos_curve_is_the_circular_arc() {
 fn a_peg_drapes_the_rope_in_a_corner() {
     let src = ROPE.replace(
         "  length(150) rope\n",
-        "  length(150) rope\n  peg := point\n  fix((50, -40)) peg\n  peg coincident rope\n",
+        "  length(150) rope\n  peg := point\n  fix((50, -40)) peg\n  peg in rope\n",
     );
     let mut e = solved(&src);
     let left = catenary((0.0, 0.0), (50.0, -40.0), 75.0);
@@ -171,7 +171,7 @@ const PLACED: &str = "\
   a distance(50) foot
   foot vertical peg
   foot distance(40) peg
-  peg coincident rope
+  peg in rope
 ";
 
 fn placing(lines: &str) -> String {
@@ -202,7 +202,7 @@ fn a_peg_placed_by_dimensions_drapes_the_rope_as_a_fixed_one_does() {
 fn a_contact_reads_a_placed_peg_where_it_stands() {
     let mut e = solved(&placing(&format!(
         "{PLACED}  bead := point hint((20, -60))\n  fix((20, -200)) low\n  low := point\n  \
-         low vertical bead\n  bead coincident rope\n",
+         low vertical bead\n  bead in rope\n",
     )));
     let left = catenary((0.0, 0.0), (50.0, -40.0), 75.0);
     let bead = e.sketch.point_xy(crate::common::ent(&e, "bead").i());
@@ -303,7 +303,7 @@ fn the_rows_on_a_free_curve_differentiate_exactly() {
         .replace("  b := point\n", "  b := point hint((100, 5))\n")
         .replace(
             "  length(150) rope\n",
-            "  length(150) rope\n  f0 := point hint((20, -40))\n  f1 := point hint((90, -45))\n  floor := line(f0, f1)\n  rope tangent floor\n  q := point hint((30, -30))\n  q coincident rope\n",
+            "  length(150) rope\n  f0 := point hint((20, -40))\n  f1 := point hint((90, -45))\n  floor := line(f0, f1)\n  rope tangent floor\n  q := point hint((30, -30))\n  q in rope\n",
         );
     let e = solved(&src);
     crate::common::fd_jacobian(&e.sketch, 1e-6);
@@ -459,7 +459,7 @@ fn a_taut_rope_is_the_segment_between_its_ends() {
 fn what_reads_a_taut_rope_reads_the_segment() {
     let src = ROPE.replace(
         "  length(150) rope\n",
-        "  length(100) rope\n  m := point hint((40, -10))\n  m coincident rope\n  \
+        "  length(100) rope\n  m := point hint((40, -10))\n  m in rope\n  \
          a distance(30) m\n",
     );
     let mut e = solved(&src);
@@ -543,7 +543,7 @@ in std.front {
   a distance(50, along: u) m
   a distance(-30, along: v) m
   rope := curve(a, b)
-  m coincident rope
+  m in rope
 }
 rope minimizes integral(p.y over p)
 ";
@@ -596,7 +596,7 @@ fn a_held_deck_the_rope_touches_sets_its_length() {
     let src = SAG.replace("  m := point hint((50, -30))\n", "").replace(
         "  a distance(50, along: u) m\n  a distance(-30, along: v) m\n",
         "  f0 := point\n  f1 := point\n  fix((20, -30)) f0\n  fix((90, -30)) f1\n  deck := line(f0, f1)\n",
-    ).replace("  m coincident rope\n", "  rope tangent deck\n");
+    ).replace("  m in rope\n", "  rope tangent deck\n");
     let mut e = solved(&src);
     let (y, len) = sagging(30.0);
     let o = off(&e.sketch, 0, y);
@@ -627,7 +627,7 @@ fn a_free_point_on_a_free_length_curve_leaves_it_stationary() {
     let src = format!(
         "use std
 use std.solids\nin std.front {{\n  a := point\n  b := point\n  q := point hint(({}, {}))\n  fix(({}, {})) a\n  fix(({}, {})) b\n  \
-         k := curve(a, b)\n  q coincident k\n}}\nk minimizes integral(2 / (1mm^2 + p.x^2 + p.y^2) over p)\n",
+         k := curve(a, b)\n  q in k\n}}\nk minimizes integral(2 / (1mm^2 + p.x^2 + p.y^2) over p)\n",
         q.0 + 0.01, q.1, a.0, a.1, b.0, b.1
     );
     let mut e = solved(&src);
@@ -846,7 +846,7 @@ fn a_hanging_rope_and_its_chord_are_a_face() {
     }
     // the stretch between the points over x = 30 and x = 70, and its chord
     let stretch = ROPE.replace("}\nrope", "  m := point hint((30, -40))\n  \
-        n := point hint((70, -40))\n  m coincident rope\n  n coincident rope\n  \
+        n := point hint((70, -40))\n  m in rope\n  n in rope\n  \
         fix(x == 30) m\n  fix(x == 70) n\n}\nrope");
     let e = solved(&format!("{stretch}s := solid(std.solids.Prism(face(rope from m to n, -> close), from: -10, to: 0))\n"));
     let want = 10.0 * below(30.0, 70.0, y(30.0));

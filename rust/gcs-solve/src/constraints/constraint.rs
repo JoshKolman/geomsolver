@@ -1091,6 +1091,13 @@ impl Constraint {
         self.kind.name()
     }
 
+    /// Whether this is the bound on where the contact `on`, stated before it, has its point: one
+    /// statement with it (`p in w` of an arc, `p in(t in (0, 1)) l`).
+    pub fn bounds_place_of(&self, on: &Constraint) -> bool {
+        self.kind.places() && !on.kind.places() && self.witness == on.witness
+            && self.entities() == on.entities()
+    }
+
     /// Entities this constraint references directly, in spec order.
     pub fn entities(&self) -> Vec<EntRef> {
         self.kind
