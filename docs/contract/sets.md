@@ -1,7 +1,7 @@
 # Sets and regions
 
 Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you touch
-`flatten/sets.rs`, `set_trace.rs`, `program/set_uses.rs`, `solid/region.rs`, `solid/faces.rs`, a set in `std.sets`, or a drawn face read
+`flatten/sets.rs`, `flatten/set_rings.rs`, `set_trace.rs`, `program/set_uses.rs`, `solid/region.rs`, `solid/faces.rs`, a set in `std.sets`, or a drawn face read
 as a set (`RegionShape::Section`, an `over` in a relation's parentheses). An issue number (#n)
 or a spec version ([0.n], see the [language changelog](../solvent-changelog.md)) says where a rule
 came from.
@@ -39,14 +39,43 @@ is E101 at the number, bare or past a group, a call or a list's item (`g.nosuch`
 nothing defines E102 at the word, and what a defined one does not take at the argument; a call of no
 component, a number of one that is none, or an argument for no formal, E103; an `along:` that is none
 E040 with what it takes.  Each is said in the words a statement of the document's is refused in, at
-the author's own text, and once whatever uses the set.  Only what is **not there** is judged so: what
-is there and is of the wrong kind (`<= ring`), and a name of the document's a component's body cannot
-see, wait for a use.  An index (`rows[0].bore`) is not read.  The set is then **broken**
+the author's own text, and once whatever uses the set.  A name of the document's a component's body
+cannot see waits for a use.  An index (`rows[0].bore`) is not read.  The set is then **broken**
 (`SetState::broken`): a statement using it, or a set over it, is left unexpanded and is quiet
 (`Walk::uses_broken`), and a region solid of it unmade, so nothing says it is no region.  A set
 reading a number that did not work out where it is defined is broken alike, with nothing said of it.
 Gate: `names::what_a_set_reads_that_is_not_there_is_said_used_or_not`,
 `imported_groups::a_renamed_groups_member_is_judged_in_a_set`.
+
+**Sets make no ring** (#1932, `flatten/set_rings.rs`): `a := { q | q not in b }` beside `b := { q | q
+not in a }` says nothing of any point, and a walk that follows a set to those it is made of would go
+round for ever (`reach_across` did, out of stack).  So it is asked once, first thing of
+`Walk::set_reads`, and no walk guards itself: each set's body is read for the sets it names, in
+place, past a block, through a call or a defined word as what that reads of what it is given, and a
+set that comes back to itself is **E041** in the words a number that does is, at a set of the
+document's where the ring has one, naming the others: "`a` is defined in terms of itself, through
+`b`".  Once a ring, used or not, and once for all the instances of a component.  Every set in a ring
+or over one is broken, as above, so what uses it is quiet.  What is read past a set (`a.r`), a block
+whose `when` does not hold, and a family's call of itself are no reading of the set.  A solid over a
+set that reads the solid is the solid's ring (`solid::faces::reads_itself`).  A walk that follows one
+set to another by name may rely on this after `set_reads`, and not before.  Gate: `set_rings`.
+
+**What is there and is of the wrong kind is said there too** (#1934, `flatten/set_kinds.rs`): `<= ring`
+with `ring` a circle, `<= 30deg` for a length, `along: std.front.nosuch`, `p parallel len`.  A name has one
+reading, what it is (`Says::what`: drawn and of a kind, a path past a kind to a part it has none of, a
+number, a group, an instance, a set, a solid, what has no direction turned round, or unknown), and each is held to **what the relation asks
+for**, never to a check of its own: the relation is settled as a statement's is (`program::settle`) by
+the kinds of its operands, and its arguments held to its `spec` — a slot's kind, a number's dimension —
+and said by the functions that refuse a statement's (`program::wrong_kind`, `no_field`, `no_direction`,
+`an_instance`, `in_no_set`, `values::undefined`).  So are a call's formals, a `when`'s comparison, a
+`repeat`'s count, a number of the body's own and what a bound on measurements measures from.  A name
+drawn in the body itself is read by its declaration there.  **What is unknown is held to nothing**: a
+face, a solid, a set and whatever else is evaluated, which a region's point reads as no statement does
+(`p distance(in: (0mm, 4mm), along: n) sec`), and what only a use makes.  A **defined word**'s operands
+are held only to being no number: what its body asks of them (`p near(d: 30deg) o`) is the use's to
+say.  Each set is read once, in the document's own resolve: the standard datums are resolved after it,
+with none of what it declares.  Gate: `names::what_a_set_is_given_of_the_wrong_kind_is_said_used_or_not`,
+`names::a_set_given_what_it_asks_for_says_nothing`.
 
 **The notation of sets** (#783, [0.205]): the parser lowers it, token by token, to the forms the
 rest of this file reads (`syntax/notation.rs`, run on every text `parse_at` reads, a module's
@@ -81,7 +110,11 @@ a inside b` between solids), `.surface`, `over` in `coincident`'s parentheses, `
 in the condition reader `not w in A`. **What needs the operand's kind** is read once it is known.
 In the flattener, before a round of set uses (`sets::notation`): a lowered `in` against a set whose
 body bounds no number is `coincident` (no number is read as a bound unasked — the one-number rule
-of **Regions** below stays for the internal `inside` a probe or a foot is applied with), a lowered
+of **Regions** below stays for the internal `inside` a probe or a foot is applied with) — so a body
+kept within a `std.sets.Sphere`, its surface alone, is **E040**, said once by the set's name as
+written and the set that has an inside, `std.sets.Ball`, never by a kind's (#1935,
+`regions::bounds_nothing`, `tests/region_solids.rs`,
+`a_surface_is_kept_with_no_body_and_is_refused_by_its_name`) — a lowered
 `not in` against one is **E040**, a `distance` with no `side:` against a region is the ordinary
 distance (`side: outside`, marked lowered) and against a set with no inside **E040**, and a
 `coincident` written against a set, its first operand no hidden key, is **E040** naming `in`;
@@ -610,7 +643,13 @@ reference (`model::FaceRef { solid, path, surface }`: `pad.plate.near`, `pad.bos
 halves — then the face's own name); `FacePath::matches` (segments from the first, never a
 suffix; [0.157] a step written without an index naming a copy's, `drill` for `drill[1]`
 and `drill[0][1]`, never `drill[1]` for `drill[1][0]`, `same_step`) is the one rule, read by `BodyFaces::faces` and the flattener's `face_links`, and
-`face_paths` enumerates the same walk with `SolidE::caps`, the one cap table. **An operand's step
+`face_paths` enumerates the same walk with `SolidE::caps`, the one cap table. **A face on the boundary of
+two operands answers to both names** (#1930, `BodyFaces::names`, the kernel's `FaceOrigin::others`): the one it
+is said by is the first written member's (`BodyFaces::paths`), and a reference by any reads it, so
+`body.plate.faces` is the part of the body's boundary on `plate`'s in whatever order the members stand. It
+holds of a flat face and a curved one, of any number of members flush together, of a member taken away
+(`not in`), whose boundary is its complement's, and over a part of a face, which is then a face of its own;
+faces of two joined members turned to one another are no face of the body. Gate: `tests/flush_members.rs`. **An operand's step
 is its path as the body's scope writes it** ([0.203], #760; `document::step_through`, over two
 written names `step_between`, the one reading — `operand_primitives`, `past_step`, the layers'
 labels, the recipe's per-body `steps` the kernel names faces by (a node has no step of its own),
@@ -623,9 +662,9 @@ it is `route_step`'s, labels and leaf (`rim.taken`), and an operand outside the 
 `route_step` of its name. The members
 `ends`, `surface`, `body` are `syntax::Member`, written as `Seg::Member` by the flattener only
 past a set or a solid where no declared name swallows the field (`rewrite`'s `fix` over
-`Known::solids`; `sets::measured_sets` for `S.ends`; in a measurement's text the segment
+`Known::solids`; `sets::measured_sets` for `S.ends` and `S.reach`; in a measurement's text the segment
 `Member::key`, `#surface`); the elaborator never matches the word. `Resolver::operand` resolves
-an operand once into `resolve::Operand` (`Ent`, `Face`, `Ends`, `Body`; `entity` for the
+an operand once into `resolve::Operand` (`Ent`, `Face`, `Ends`, `Reach`, `Body`; `entity` for the
 entity-only readers, `operand_named` for text), so `follow` never meets a solid's fields, and
 `relations::shape` (`Shape::Face`/`Ends`/`PlaneSide`/`Other`) is the one classifier `constrain`
 and the claims about solids ask. **A copy the document wrote is a step with its index**
@@ -655,6 +694,19 @@ unshifted; face names matched by `faces`), **the stratum**: a body read by regio
 own terms (`readers_of`) is read with them taken out of every body (`without`, a cloned sketch).
 A region reading faces may have no support (`RegionField` with `None`): a cut needs none.
 `reads` pushes a read solid. `tests/region_faces.rs` is the gate.
+
+**How far an edge's faces reach** (`q in S.reach`, #1931; `RegionShape::Reach`, `conditions::Rims`): short of
+each convex edge at which one of the edge's two faces, or a face going on from it tangent, ends with nothing
+beyond, across the run — not the edge itself, a seam, or where the run ends (`BodyFaces::end_faces`, which cuts
+a round off there). A face's surface goes on past such a rim and no material does. It is read with the surface
+it bounds: `wall := { q | q in boundary(a.smooth); q in crease.reach }`, and `c distance(>= r) wall`
+(`faces::measured_reach`) is the surface's own condition, unchanged, where `c` stands over the face, and past a
+rim the distance from the rim: the same ball at the rim itself, where the two meet with one gradient. A rim
+cut off by a face the run ends on is read on past it, as the run is carried on, by the kernel's own reading of
+the edge that holds its rolled ball (`brep::fillet::rim_foot`), so the field and the exact build hold the ball by
+one rule; and a distance reads the rims within twice the ball's touch of the edge alone, so a wall tall enough is
+what it was, bit for bit. `p in S.reach` of a solid's own point is that bound by itself.
+`edge_held` is the gate.
 
 **The distance from a set** (#183 F2) and **where an edge ends** (F7): a set a measurement names,
 or `p inside S.ends`, gets a hidden point of its own (`sets::measured_sets`: key
@@ -891,7 +943,11 @@ none of the faces gone round to, one it runs off past its rim to a third face is
 run on** (#1907): a floor bowed out past an eye's end bounds that end, and a ball's centre off the end
 stands past the floor's bow. The eye's cylinder was read there and held the centre within, so no
 centre was found anywhere and the field had a pad on the end, 5 by 4 and as thick as the ball, that no
-ball leaves (`resting_touches::an_eyes_end_beside_a_floor_bowed_out_past_it_carries_no_pad`). A foot
+ball leaves (`resting_touches::an_eyes_end_beside_a_floor_bowed_out_past_it_carries_no_pad`). It is
+run on no farther past its rim than the nearest face is past its own: a gunwale's long side bounds
+every face of the outline round it, and a point at the quarter was read by the outline at the bow, 24
+past its rim, so the gunwale was refused by where the probes fell, and with them by the order of the
+document's statements (`benchy::the_gunwales_rim_is_read_by_the_outline_beside_it`). A foot
 off a face into a hole the chain itself cuts in it, or past the face gone round, reads as before. `d(p, E) <= d(p, M)` with `E` on the patches
 of the faces `M` is on the surfaces of is read as `d(p, E) − d(p, rest)` (`Rest`: `M`'s
 nearest point when off `E`, where `E`'s run ends, and, where `M` comes nearer `p` going on past an
@@ -1041,7 +1097,17 @@ alone, which bounds no body with a concave edge: a block with a leaning boss sto
 edges in the field, where the kernel's rounds them rightly, and was not built.
 `tests/grown_leaning.rs` is the gate, the field and the exact body each held to the distance worked
 out apart from both (a boss leaning by as much as 6 in 20, two ways and across the block's edge; a
-body shrunk; a leaning hole grown and shrunk).
+body shrunk; a leaning hole grown and shrunk; bosses square to the edge they cross; a tapered boss
+opening up, opening down and at its own tip, and a tapered hole).
+**A cone is a face it is exact about, held to one nappe** (#1933, `BodyFaces::one_nappe`,
+`nappe_foot`): a tapered boss's wall.  `Surface::inverse` reads both nappes, so beside the boss past
+its apex's level its foot is on the other, and a cone was refused outright, the block about such a
+boss then square at its edges in the field as about a leaning one.  The point nearest `q` of a nappe
+is a foot of the nappe's normal, so on a generator in `q`'s plane through the axis, on `q`'s side of
+it or across; the one across is never the nearest, its normal having crossed the axis, where the
+nappe's centre of curvature is, on its way to `q`.  So it is the foot on the one generator, or, that
+foot past the apex, the apex.  A face whose radius comes to less than nothing anywhere in its box, so
+that it may reach both nappes, is refused as before.
 Refused by name, the field's: the reach of only some of a body's faces, a body a term of which
 reads its faces (a round), and what the kernel's offset refuses, in its words.  The native host
 refuses an `offset` node by name.  `tests/grown.rs` is the gate (a block, a post, a hex bar and a
@@ -1334,7 +1400,8 @@ outsides.  A set whose terms are solids named whole (`FaceSide` of a bare solid 
 within one, within or outside others, or one `Outside` of several outsides — is built as
 `SolidDef::Body` over them (`solid::defined`'s `boolean`): the stock, what is in union with it,
 what cuts it, what it is in common with — so `{ p | p inside plate; p outside bore }` is the body
-`bore cut` makes, to the byte.  **One membership of a whole solid and nothing more**, `{ p | p in
+`bore cut` makes, to the byte.  A statement then put in `union` with it is added to the body the set
+makes, never among the set's members ([solids.md](solids.md), #1929).  **One membership of a whole solid and nothing more**, `{ p | p in
 S }`, is `S`'s body (`solid::defined::membership`, asked once the body rule has joined every
 body): `SolidDef::Body { stock: S }` with nothing on, through or bound, which is what `solid(S)`
 is — two spellings of one set, one solid: the same definition, face names, volume, STEP and STL

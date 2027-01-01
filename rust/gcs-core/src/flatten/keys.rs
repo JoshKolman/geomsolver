@@ -51,6 +51,11 @@ pub(super) fn word_operand(i: usize) -> String {
     format!("#word.{i}")
 }
 
+/// Whether `name` is such an operand's, by its absolute name.
+pub(super) fn names_operand(name: &str) -> bool {
+    name.contains("#word.")
+}
+
 /// The point a set's use puts on it, read by the relations its application made.
 pub(super) const ON_SET: &str = "#on";
 

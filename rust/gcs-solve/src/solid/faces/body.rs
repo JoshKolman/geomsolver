@@ -7,7 +7,7 @@ use crate::brep::topo::EdgeCurve;
 use crate::model::{FaceRef, Sketch};
 use crate::fmath::Det;
 use crate::space::{add, cross, distance, dot, lerp, norm, scale, sub};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 use super::{cached, readers_of, without, FacePath};
 
@@ -77,6 +77,11 @@ pub struct BodyFaces {
     origin: V,
     /// Each face's name as the body names it, beside `loc.b.faces`.
     paths: Vec<FacePath>,
+    /// Beside `paths`, each face's names in the other operands it lies on the boundary of (#1930): none for
+    /// a face of one.
+    also: Vec<Vec<FacePath>>,
+    /// Each name a face answers to, and the faces that do, where some face has several (`creases`).
+    whole: std::sync::OnceLock<Vec<(FacePath, BTreeSet<usize>)>>,
     /// Whether each face is a round's or a chamfer's cap (`lowering::CAPS`): where a piece the
     /// lowering table builds ends on a face of the body, its end on that face's surface.
     caps: Vec<bool>,
@@ -111,6 +116,8 @@ pub struct BodyFaces {
     radii: Vec<std::sync::OnceLock<Option<f64>>>,
     /// Each face's surface's pieces and the edges round them all (`patch_rim`), read once each.
     rims: Vec<std::sync::OnceLock<(Vec<usize>, Vec<u32>)>>,
+    /// Whether each face, on a cone, lies on its one nappe (`one_nappe`), once it is asked.
+    nappes: Vec<std::sync::OnceLock<bool>>,
     /// The faces each path read so far names, caps taken in (`faces`): a face's reading is
     /// asked by every round over it, and a top with the caps of a plate's pockets is a walk over
     /// every one of their edges (#994).
@@ -176,8 +183,17 @@ impl BodyFaces {
             crate::solid::exact::build_stratum(from, body, true)
         }.map_err(|e| format!("`{name}`'s faces: {e}"))?;
         let primitives = crate::solid::document::operand_primitives(from, body);
-        let paths = ex.named.iter().map(|(of, face)| {
-            FacePath::new(primitives.get(of).map_or(of.as_str(), |(route, _)| route.as_str()), face)
+        let path = |of: &str, face: &str| {
+            FacePath::new(primitives.get(of).map_or(of, |(route, _)| route.as_str()), face)
+        };
+        let paths: Vec<FacePath> = ex.named.iter().map(|(of, face)| path(of, face)).collect();
+        // (two operands drawn by one name give a face on both one path)
+        let also = ex.brep.faces().iter().zip(&paths).map(|(f, own)| {
+            let mut more: Vec<FacePath> = Vec::new();
+            for p in f.name.others().iter().map(|n| path(&n.solid, &n.face)) {
+                if p != *own && !more.contains(&p) { more.push(p); }
+            }
+            more
         }).collect();
         // a round's or a chamfer's cap: a face the table's construction names `far`, `near`,
         // `start` or `end`, of a region over the body's faces it recognises (`face_paths`' rule),
@@ -193,6 +209,7 @@ impl BodyFaces {
         }).collect();
         let mut faces = BodyFaces::of(ex, paths);
         faces.caps = caps;
+        faces.also = also;
         Ok(BodyFaces { stratum, ..faces })
     }
 
@@ -235,13 +252,15 @@ impl BodyFaces {
         }
         let shells = joined.labels();
         let caps = vec![false; loc.b.faces().len()];
-        let mut faces = BodyFaces { loc, mm, origin, paths, caps, convex: Vec::new(), size, edges, bounding,
+        let also = vec![Vec::new(); loc.b.faces().len()];
+        let mut faces = BodyFaces { loc, mm, origin, paths, also, whole: Default::default(), caps, convex: Vec::new(), size, edges, bounding,
             reach, shells, seams: Vec::new(), chains: Vec::new(), surfaces: Default::default(),
-            areas: Vec::new(), radii: Vec::new(), rims: Vec::new(),
+            areas: Vec::new(), radii: Vec::new(), rims: Vec::new(), nappes: Vec::new(),
             named: Default::default(), stratum: None, id: next_id() };
         faces.seamed();
         faces.areas = vec![std::sync::OnceLock::new(); faces.loc.b.faces().len()];
         faces.radii = vec![std::sync::OnceLock::new(); faces.loc.b.faces().len()];
+        faces.nappes = vec![std::sync::OnceLock::new(); faces.loc.b.faces().len()];
         faces.rims = vec![std::sync::OnceLock::new(); faces.loc.b.faces().len()];
         faces.convex = vec![std::sync::OnceLock::new(); faces.loc.b.edges().len()];
         faces
@@ -261,8 +280,15 @@ impl BodyFaces {
         self.chains = smooth.labels().0;
     }
 
-    /// Each face's name as the body names it, beside its boundary's faces (`brep`).
+    /// Each face's name as the body names it, beside its boundary's faces (`brep`): the one it is
+    /// said by, where it answers to several (`names`).
     pub fn paths(&self) -> &[FacePath] { &self.paths }
+
+    /// **Every name face `fi` answers to** (#1930): the one it is said by, then its name in each other
+    /// operand it lies on the boundary of.
+    pub fn names(&self, fi: usize) -> impl Iterator<Item = &FacePath> {
+        self.paths.get(fi).into_iter().chain(self.also.get(fi).into_iter().flatten())
+    }
 
     /// Face `fi` as a refusal names it: its path as the document reads it, in backticks, or a
     /// face of a body a file gives as one of its faces (`vocab::face_quoted`).
@@ -302,8 +328,8 @@ impl BodyFaces {
     /// a concave one (a ball within the material cannot touch a convex edge, nor one outside it a
     /// concave edge), and by the boundary's ray classification where the edge is no corner or the
     /// point is at its end (outside beyond every face's box).  Exact where each face's surface
-    /// foot is (`Surface::inverse`'s global foot: a plane, a cylinder, a sphere, a torus; a cone
-    /// along one generator).
+    /// foot is (`Surface::inverse`'s global foot: a plane, a cylinder, a sphere, a torus; on a
+    /// cone the face's own nappe's, `nappe_foot`).
     pub fn signed_distance(&self, p: V) -> (f64, usize) {
         let (v, fi, _) = self.nearest_point(p);
         (v, fi)
@@ -311,7 +337,8 @@ impl BodyFaces {
 
     /// **Whether `signed_distance` reads the distance itself, and how far off it may be near
     /// which edges**: every face a plane, a cylinder, a sphere or a torus, whose foot is the
-    /// nearest point (`Surface::inverse`), and every edge a line, a circle, a whole ellipse or a
+    /// nearest point (`Surface::inverse`), or a cone held to one nappe, whose nearest point is that
+    /// nappe's (`nappe_foot`), and every edge a line, a circle, a whole ellipse or a
     /// pole, whose nearest point is exact, a stretch of an ellipse, searched to a billionth of its
     /// distance (`Located::nearest`), or a traced intersection, found by its nearest chord and then
     /// Newton — off the curve's nearest by twice its chords' sag at most, taken twice over with its
@@ -322,8 +349,11 @@ impl BodyFaces {
     pub fn distance_slack(&self) -> Option<Vec<(u32, f64)>> {
         use crate::brep::geom::{Curve, Surface};
         let b = &self.loc.b;
-        let faces = b.faces().iter().all(|f| matches!(f.surface,
-            Surface::Plane(..) | Surface::Cylinder(..) | Surface::Sphere(..) | Surface::Torus(..)));
+        let faces = b.faces().iter().enumerate().all(|(fi, f)| match f.surface {
+            Surface::Plane(..) | Surface::Cylinder(..) | Surface::Sphere(..) | Surface::Torus(..) => true,
+            Surface::Cone(..) => self.one_nappe(fi),
+            _ => false,
+        });
         if !faces {
             return None;
         }
@@ -393,7 +423,7 @@ impl BodyFaces {
         let reach: Vec<f64> = (0..n).map(|fi| self.loc.face_gap(fi, q) - tol).collect();
         let foot = |fi: usize| {
             let f = &b.faces()[fi];
-            let at = f.surface.point(f.surface.inverse(q));
+            let at = self.nappe_foot(fi, q).unwrap_or_else(|| f.surface.point(f.surface.inverse(q)));
             (distance(q, at), at)
         };
         // a distance reached: the nearest box's face, or where its foot is off it, its edges'
@@ -424,10 +454,11 @@ impl BodyFaces {
             if fi == first { place0 != Place::Out } else { self.loc.face_place(fi, at) != Place::Out }
         }).copied();
         // an edge lies on the surfaces of the faces it bounds, so is no nearer than their feet
-        // (but for a cone's, whose foot is on one generator), nor than their boxes
+        // (but for a cone's on both its nappes, or the other, whose foot may not be the nearest),
+        // nor than their boxes
         let mut least = reach;
         for &(d, fi, _) in &feet {
-            if !matches!(b.faces()[fi].surface, Surface::Cone(..)) {
+            if !matches!(b.faces()[fi].surface, Surface::Cone(..)) || self.one_nappe(fi) {
                 least[fi] = least[fi].max(d);
             }
         }
@@ -477,7 +508,7 @@ impl BodyFaces {
         if let Some(fs) = self.named.lock().ok().and_then(|m| m.get(&f.path).cloned()) {
             return fs;
         }
-        let fs = (0..self.paths.len()).filter(|&i| self.paths[i].named_by(&f.path)).collect();
+        let fs = (0..self.paths.len()).filter(|&i| self.names(i).any(|p| p.named_by(&f.path))).collect();
         let fs = self.with_caps(fs);
         if let Ok(mut m) = self.named.lock() {
             m.insert(f.path.clone(), fs.clone());
@@ -492,7 +523,7 @@ impl BodyFaces {
     /// then truly gone (a corner's fan beside them carries no name, being no face of the cutter's).
     pub fn unnamed_over(&self, f: &FaceRef) -> Option<[String; 2]> {
         f.path.paths().iter().flat_map(|path| (1..path.len()).rev().map(move |k| (path, &path[..k]))).find_map(|(path, prefix)| {
-            let mut lengths = self.paths.iter().filter(|p| p.matches(prefix)).map(|p| p.segments().count()).peekable();
+            let mut lengths = self.paths.iter().chain(self.also.iter().flatten()).filter(|p| p.matches(prefix)).map(|p| p.segments().count()).peekable();
             lengths.peek()?;
             lengths.all(|n| n == prefix.len()).then(|| [path.join("."), prefix.join(".")])
         })
@@ -539,6 +570,9 @@ impl BodyFaces {
         }
         out
     }
+
+    /// Whether face `fi` is a round's or a chamfer's cap (`caps`).
+    pub(crate) fn is_cap(&self, fi: usize) -> bool { self.caps[fi] }
 
     /// The caps round `fi` ends in (`caps`): those sharing an edge with it that its own operand left,
     /// lying on the faces it ends on and no more than the round's own flat ends.
@@ -627,6 +661,41 @@ impl BodyFaces {
         let to = distance(q, apex);
         let sign = if face.reversed { -1.0 } else { 1.0 };
         (to > 0.0).then(|| (sign * to, scale(sub(q, apex), sign / to)))
+    }
+
+    /// **Whether face `fi`, on a cone, lies all on the nappe its radius is positive on** (#1933):
+    /// its radius grows evenly along the generators, so over the face it is least on its edges,
+    /// which the face's box in its parameters holds.
+    fn one_nappe(&self, fi: usize) -> bool {
+        let crate::brep::geom::Surface::Cone(_, r, a) = self.loc.b.faces()[fi].surface else { return false };
+        *self.nappes[fi].get_or_init(|| {
+            let [lo, hi] = self.loc.parameter_box(fi);
+            [lo[1], hi[1]].iter().all(|v| r + v * a.dsin() >= -self.loc.tol.length())
+        })
+    }
+
+    /// **The point nearest `q` (millimetres) of the nappe face `fi` lies on** (#1933), where its
+    /// surface is a cone and the face is held to the one nappe (`one_nappe`); `None` of any other.
+    /// Every point of a surface its distance from `q` is least at, short of an edge, is a foot of
+    /// its normal, so lies on a generator in `q`'s own plane through the axis: the one on `q`'s side
+    /// of it, or the one across. The one across is never the least, its normal from `q` crossing the
+    /// axis first, where the nappe's centre of curvature is. So the nearest is the foot on the one
+    /// generator where that stands on the nappe, and where it has run on past the axis the nappe's
+    /// own end, its apex. `Surface::inverse` reads both nappes, and beside a tapered boss, past its
+    /// apex's level, gives the other's.
+    fn nappe_foot(&self, fi: usize, q: V) -> Option<V> {
+        if !self.one_nappe(fi) {
+            return None;
+        }
+        if self.past_apex(fi, q).is_some() {
+            return crate::brep::ssi::cone_apex_of(&self.loc.b.faces()[fi].surface).map(|c| c.2);
+        }
+        let surface = &self.loc.b.faces()[fi].surface;
+        let crate::brep::geom::Surface::Cone(f, r, a) = *surface else { return None };
+        let [x, y, z] = f.local(q);
+        let u = if x == 0.0 && y == 0.0 { 0.0 } else { y.datan2(x) };
+        let (sa, ca) = a.dsin_cos();
+        Some(surface.point([u, (x.dhypot(y) - r) * sa + z * ca]))
     }
 
     /// The foot of `q` (millimetres) on face `fi`'s surface, and where it lies on the face: a
@@ -734,9 +803,54 @@ impl BodyFaces {
             fs.iter().flat_map(|&fi| self.edges[fi].iter().copied()).collect()
         };
         let (ea, eb) = (of(a), of(b));
-        ea.intersection(&eb).copied()
+        // (a patch of both, a face of two operands', bounds the two apart only where another is beyond)
+        let shared = a != b && a.iter().any(|f| b.contains(f));
+        let between = |e: u32| self.faces_of(e).iter()
+            .any(|f| a.contains(f) && self.faces_of(e).iter().any(|g| g != f && b.contains(g)));
+        ea.intersection(&eb).copied().filter(|&e| !shared || between(e))
             .filter(|&e| matches!(self.loc.b.edges()[e as usize].curve, EdgeCurve::Curve(_)))
             .collect()
+    }
+
+    /// **The edges along which a face `a` of a body's meets a face `b`**, each all the faces of its name:
+    /// what a round or a chamfer between them goes along (#1930).  `edges_between`, but for the edges
+    /// with both operands on either side: where two operands are flush on both faces of an edge, it is an
+    /// edge of the one and an edge of the other, and no edge where one goes on from the other.  A face is
+    /// what it covers, so one face of two names is either operand's.
+    pub fn creases(&self, a: &[usize], b: &[usize]) -> Vec<u32> {
+        let edges = self.edges_between(a, b);
+        let several = |fs: &[usize]| fs.iter().any(|&f| self.also.get(f).is_some_and(|x| !x.is_empty()));
+        if edges.is_empty() || !several(a) || !several(b) {
+            return edges;
+        }
+        let whole = self.whole.get_or_init(|| {
+            let mut of: BTreeMap<&FacePath, BTreeSet<usize>> = BTreeMap::new();
+            for fi in (0..self.paths.len()).filter(|&fi| !self.caps[fi]) {
+                self.names(fi).for_each(|p| { of.entry(p).or_default().insert(fi); });
+            }
+            of.into_iter().map(|(p, fs)| (p.clone(), fs)).collect()
+        });
+        let named = |fs: &[usize]| -> Vec<Vec<&str>> {
+            let fs: BTreeSet<usize> = fs.iter().copied().filter(|&f| !self.caps[f]).collect();
+            whole.iter().filter(|(_, own)| *own == fs).map(|(p, _)| p.segments().collect()).collect()
+        };
+        let (named_a, named_b) = (named(a), named(b));
+        if named_a.is_empty() || named_b.is_empty() {
+            return edges;
+        }
+        // whether face `f` is on the operand `of` (the path as far as it)
+        let on = |f: usize, of: &[&str]| self.names(f).any(|p| {
+            let mut mine = p.segments();
+            of.iter().all(|s| mine.next() == Some(*s))
+        });
+        // the operands two names part at, and whether the edge of `f` and `g` is one of each
+        let each_s = |m: &[&str], n: &[&str], f: usize, g: usize| {
+            let k = m.iter().zip(n).take_while(|(x, y)| x == y).count();
+            k < m.len() && k < n.len() && on(f, &n[..=k]) && on(g, &m[..=k])
+        };
+        edges.into_iter().filter(|&e| self.faces_of(e).iter().any(|&f| a.contains(&f)
+            && self.faces_of(e).iter().any(|&g| g != f && b.contains(&g)
+                && named_a.iter().any(|m| named_b.iter().any(|n| !each_s(m, n, f, g)))))).collect()
     }
 
     /// The point of edges `es` nearest `p`: its edge, its place (millimetres), and its distance
@@ -1113,9 +1227,10 @@ impl BodyFaces {
     /// is the nearer (a casting's floor its drafted side leans over stands between nothing) — the
     /// nearest of those whose surface's foot lies on it, where one does (where none does, a hole a
     /// boss's foot cuts in a side, the nearest face's still — but one that face bounds, its foot off
-    /// past its rim to a third face, is read run on, #1907), that foot on the point's own side of
-    /// the face between: a blade's far wall, leaning, has the foot of a point just under the
-    /// platform on it above the platform, and goes round nothing (#243).  A point in the plane of a face the
+    /// past its rim to a third face, is read run on, no farther than the nearest face is, #1907),
+    /// that foot on the point's own side of the face between: a blade's far wall, leaning, has the
+    /// foot of a point just under the platform on it above the platform, and goes round nothing
+    /// (#243).  A point in the plane of a face the
     /// rim is to that the set holds its point outside of or within (`held`, `true` outside) reads as
     /// one just past that face or just within it, as the set holds it: the gate's probes of a
     /// fill's leg, or of a round's on a band's side, lie on it.  `None` where `fs` is empty.
@@ -1143,9 +1258,11 @@ impl BodyFaces {
         let at_end = |g: usize| self.edges[g].iter().any(|&x| self.loc.b.edges()[x as usize].v.iter().any(|w| ends.contains(w)));
         // (a face the rim is to standing between: the point past its surface one way, the patch
         // going off the rim — from the foot back to the rim's nearest point — the other)
-        let edge = &self.loc.b.edges()[e as usize];
-        let on_rim = edge.point(self.loc.nearest(e, foot).0, self.loc.b.vertices());
-        let back = sub(self.back(on_rim), self.back(foot));
+        let to_rim = |e: u32, foot: V| {
+            let on_rim = self.loc.b.edges()[e as usize].point(self.loc.nearest(e, foot).0, self.loc.b.vertices());
+            sub(self.back(on_rim), self.back(foot))
+        };
+        let back = to_rim(e, foot);
         let between: Vec<usize> = self.faces_of(e).iter().copied().filter(|&c| !fs.contains(&c))
             .filter(|&c| {
                 let (s, n) = (self.side(c, p), self.normal(c, p));
@@ -1187,10 +1304,13 @@ impl BodyFaces {
         };
         // the face the chain goes on to: one the point's foot lies on — or else, round a face
         // between, one the foot runs off past its rim to a third face, neither the chain's nor
-        // the one gone round: its surface is read on there, as the nearest face's is past a rim
+        // the one gone round: its surface is read on there, as the nearest face's is past a rim, and
+        // no farther past its rim than that is: a gunwale's long side bounds every face of the
+        // outline round it, and one 24 past its rim says nothing of a point beside another
         let own = |c: usize| reach.iter().any(|(on, _)| on.contains(&c));
         let runs_on = |g: usize, x: u32| stepped(g) && self.faces_of(x).iter().any(|c| !fs.contains(c))
-            && !self.faces_of(x).iter().any(|&c| own(c));
+            && !self.faces_of(x).iter().any(|&c| own(c))
+            && norm(to_rim(x, self.foot_of(g, self.q(p)).0)) <= norm(back) + self.past(p);
         let on = |past: bool| fs.iter().copied()
             .filter(|&g| g != fi && (at_end(g) || stepped(g)) && match self.off_face(g, p) {
                 None => !past,
@@ -1600,7 +1720,7 @@ impl BodyFaces {
     /// runs along ends.  Past an end face shorter than the section, a face beyond it facing on
     /// past the end ends a run rolled along too, read at that end (`beyond_end`, #994): along an
     /// end face no longer than `reach`, the section's size, and nowhere where none is given.
-    pub fn end_faces(&self, es: &[u32], faces: &[usize], reach: Option<f64>)
+    pub fn end_faces(&self, es: &[u32], faces: &[usize], reach: Option<SectionSize>)
         -> Vec<(EndBy, f64, Option<V>)> {
         self.end_faces_as(es, faces, es.iter().all(|&e| self.carried(e)), reach)
     }
@@ -1609,7 +1729,7 @@ impl BodyFaces {
     /// run-out ends) read only where the lowering builds its runs and rings by them, every edge of
     /// the set `plain` (`carried`): a ball rolled along a traced run ends on the faces the kernel
     /// cuts it by (`fillet::end_at`), read by the kernel's own rule (`ends_at`'s `cutting`).
-    fn end_faces_as(&self, es: &[u32], faces: &[usize], plain: bool, reach: Option<f64>)
+    fn end_faces_as(&self, es: &[u32], faces: &[usize], plain: bool, reach: Option<SectionSize>)
         -> Vec<(EndBy, f64, Option<V>)> {
         let mut sides: Vec<(EndBy, f64, Option<V>)> = Vec::new();
         let runs = self.runs(es);
@@ -1789,16 +1909,26 @@ impl BodyFaces {
 
     /// **Whether face `c` is another body's than every one of `faces`** (#994): each a face of a
     /// primitive the document drew (`FacePath::route`, none a round made, `FacePath::of`), and
-    /// `c`'s another primitive than each of theirs — a boss's wall unioned onto a flange, a cutter's
+    /// `c` on the boundary of none of their primitives — a boss's wall unioned onto a flange, a cutter's
     /// wall cut from it, beside the flange's top and side.  A round never takes another body's
     /// material, so a run ends on such a face, kept on its own side of it, however the face stands:
     /// one turning back over the run at a reflex corner (`ends_at`) — where a side of the run's own
     /// body is no end, the run ending square — and a plane the run's smooth chain ends on beyond a
-    /// seam (`chain_ends`).  A body read off a boundary names no primitive: none is another's.
+    /// seam (`chain_ends`).  A body read off a boundary names no primitive: none is another's.  Where a
+    /// face lies on the boundary of several (#1930), theirs is the one they have a face of alone: the
+    /// piece of a flange's top a boss stands flush in is the flange's top still, and the boss's wall
+    /// another body's.  Of a face with no such primitive, each is.
     fn another_body(&self, c: usize, faces: &[usize]) -> bool {
-        let p = &self.paths[c];
-        let drawn = |q: &FacePath| q.of.is_none() && !q.route.is_empty();
-        drawn(p) && faces.iter().all(|&f| drawn(&self.paths[f]) && self.paths[f].route != p.route)
+        let drawn = |i: usize| self.paths[i].of.is_none() && !self.paths[i].route.is_empty();
+        if !drawn(c) || !faces.iter().all(|&f| drawn(f)) {
+            return false;
+        }
+        let routes = |f: usize| self.names(f).map(|p| &p.route).collect::<BTreeSet<_>>();
+        let of: Vec<_> = faces.iter().map(|&f| routes(f)).collect();
+        let alone: BTreeSet<_> = of.iter().filter(|r| r.len() == 1).flatten().collect();
+        let mine = routes(c);
+        mine.iter().all(|r| !alone.contains(r)) && of.iter()
+            .all(|r| r.iter().any(|x| alone.contains(x)) || r.is_disjoint(&mine))
     }
 
     /// Whether a run kept on the side `sign` of face `c` (`σ·side <= 0`) is kept out of the solid
@@ -1822,11 +1952,11 @@ impl BodyFaces {
     /// there going on from neither — each holding the run on its material's side, behind it; none
     /// of the faces `at` it ends on already.  One walk, so the field and the construction cannot
     /// disagree on which faces end a run.
-    fn beyond_end(&self, run: &[u32], at: &[(usize, f64)], vid: u32, d: V, reach: f64)
+    fn beyond_end(&self, run: &[u32], at: &[(usize, f64)], vid: u32, d: V, reach: SectionSize)
         -> Vec<(usize, f64)> {
         let Some((sides, m)) = self.run_sides(run, vid) else { return Vec::new() };
         let b = &self.loc.b;
-        crate::brep::fillet::beyond_end(b, &self.bounding, &sides, vid, m, d, reach * self.mm)
+        crate::brep::fillet::beyond_end(b, &self.bounding, &sides, vid, m, d, reach.size * self.mm, reach.ball)
             .into_iter().filter(|&(g, _)| !at.iter().any(|&(c, _)| c == g))
             .map(|(g, _)| (g, 1.0)).collect()
     }
@@ -2055,7 +2185,7 @@ impl BodyFaces {
     /// Edges `es` (between `faces`) in runs (`runs`), each with where it ends (`end_faces`): a
     /// crease a slot cuts across ends on the slot's sides once for each run (#881), and the ends
     /// of runs read as one run's are within none of them.
-    pub fn end_runs(&self, es: &[u32], faces: &[usize], reach: Option<f64>)
+    pub fn end_runs(&self, es: &[u32], faces: &[usize], reach: Option<SectionSize>)
         -> Vec<(Vec<u32>, Vec<(EndBy, f64)>)> {
         let plain = es.iter().all(|&e| self.carried(e));
         self.runs(es).into_iter().map(|run| {
@@ -2206,6 +2336,15 @@ pub enum Bound {
     /// The solid torus about the line through `c` along the unit `d`: its tube of radius `r` about
     /// the circle of radius `big` about that line through `c`.
     Torus { c: V, d: V, big: f64, r: f64 },
+}
+
+/// **How big a run's section is, and whether a ball's** (`BodyFaces::end_faces`): a round's radius or a
+/// flat's longer leg, which past an end face shorter than it reaches the faces beyond.  A ball is held
+/// by the edge a side ends at with nothing beyond, where a flat is cut off by the face there (#1931).
+#[derive(Clone, Copy, Debug)]
+pub struct SectionSize {
+    pub size: f64,
+    pub ball: bool,
 }
 
 /// The bodies a reading has read, each once.

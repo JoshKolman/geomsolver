@@ -37,7 +37,9 @@ mod resolve;
 mod words;
 mod apply;
 mod sets;
+mod set_kinds;
 mod set_names;
+mod set_rings;
 pub mod developable;
 mod faces;
 mod interfaces;
@@ -568,6 +570,8 @@ pub struct Expansion {
     /// drawing is seeded, which made the copy nothing — for the elaborator to read again where
     /// it is solved (`program::at_solve`).
     pub apart: Vec<Apart>,
+    /// The solids whose flush faces a condition read (#1930), as they stood.
+    pub flush: Vec<FlushRead>,
     /// Every block over a solid's faces that copied only the faces meeting one (#994), with the
     /// pairs it read apart and made nothing of: read as `apart` is.
     pub pruned: Vec<Pruned>,
@@ -713,6 +717,17 @@ pub struct Apart {
     /// The layer of the solid they were read in (`solid::faces::Layered`).
     pub layer: usize,
     pub at: Span,
+}
+
+/// **Which of a solid's names a condition took for names of one face** (#1930): `a == b` and `c in B` read
+/// every name in layer `layer` of the solid so, and `held` is how they stood; `at` the document's
+/// statement that asked first.
+#[derive(Clone, Debug)]
+pub struct FlushRead {
+    pub solid: String,
+    pub layer: usize,
+    pub at: Span,
+    pub held: crate::solid::faces::Flush,
 }
 
 /// **The faces a block over a solid's faces did not copy** (#994): the set it runs over asks `v meets y` of
@@ -1471,8 +1486,11 @@ struct SetState<'a> {
     /// Where a set's body names what is nothing, said so (`Walk::set_names`).
     said: BTreeSet<Span>,
     /// The sets whose body reads a number, a word or a call that is not there, said so
-    /// (`Walk::set_reads`): what uses one is quiet.
+    /// (`Walk::set_reads`), or that are in a ring of sets or read one (`Walk::set_rings`): what
+    /// uses one is quiet.
     broken: BTreeSet<String>,
+    /// Whether the names of each set's body were judged (`Walk::set_names`).
+    judged: bool,
 }
 
 /// A document statement whose `a meets b` read a solid not built where the drawing stands
@@ -1583,6 +1601,11 @@ struct FaceState {
     compared: Vec<FacePast>,
     /// See `Expansion::apart`.
     apart: BTreeSet<Apart>,
+    /// See `Expansion::flush`: by the solid and its layer, the statement that asked first.
+    flush: std::cell::RefCell<BTreeMap<(String, usize), Span>>,
+    /// Whether the claims over faces are read (`claim_faces`): each is judged where the drawing solves and
+    /// selects nothing here, so what it asks of flush faces is not kept to be read again.
+    claiming: bool,
     /// See `Expansion::pruned`.
     pruned: Vec<Pruned>,
     /// Each list of faces a `Pruned` holds, once, with the order it was first met in (#994):
@@ -1852,6 +1875,7 @@ impl<'a> Walk<'a> {
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(), said: BTreeSet::new(), broken: BTreeSet::new(),
+                judged: false,
                 of_solids: BTreeSet::new(),
                 made_of: BTreeSet::new(),
             },
@@ -2160,6 +2184,10 @@ impl<'a> Walk<'a> {
             reads: self.held.reads,
             joint_reads: self.checks.joint_reads,
             apart: self.faces.apart.into_iter().collect(),
+            flush: self.faces.flush.into_inner().into_iter().filter_map(|((solid, layer), at)| {
+                let held = self.faces.given.get(&solid)?.read.as_ref().ok()?.flush(layer).clone();
+                Some(FlushRead { solid, layer, at, held })
+            }).collect(),
             pruned: self.faces.pruned,
             unmade,
             along: self.faces.along,
@@ -2198,6 +2226,7 @@ crate::record!(FacePast { of, path, at });
 crate::record!(NamedPast { past, name, written });
 crate::record!(AlongRead { solid, face, layer, along, line, held });
 crate::record!(Apart { solid, faces, layer, at });
+crate::record!(FlushRead { solid, layer, at, held });
 crate::record!(ThroughRead { solid, face, layer, point, held });
 crate::record!(MeasuredRead { cond, faces, held });
 crate::record!(FaceAt { name, solid, face, layer });

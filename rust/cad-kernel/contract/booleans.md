@@ -66,7 +66,7 @@ slowness yet to be read.
 ## A spline wall is one surface however either operand writes it
 
 **Gate:** `spline_walls::a_round_on_a_spline_wall_unites_with_a_solid_cut_by_that_wall`,
-`shallow_ends::a_spline_run_on_is_the_same_surface`.
+`spline_walls::a_wall_swept_to_two_lengths_is_one_wall`, `shallow_ends::a_spline_run_on_is_the_same_surface`.
 
 **A spline wall is one surface however either operand writes it** (#1154, `ssi::same_within`): two
 extrusions along one way are the same where their curves are, and two splines are the same curve
@@ -79,7 +79,24 @@ the other is then along it by its class, not searched for. A rail on a spline wa
 1 so its contact lies on the wall, united with a block under the wall, cut by the wall's extrusion,
 by its curve with a knot put in, and by a sheet swept up it, is the two solids' volumes to 1e-9;
 before, the second was refused as a piece of the extrusion touching the extrusion along no face of
-either, and the third as one touching the bspline so.
+either, and the third as one touching the bspline so. Two sheets swept straight along one way are one
+where they sweep one curve, however long each is (#1936, `one_sweep`): a spline's flank on its shaft
+and in its shorter hub, which were two nets, refused as coinciding to higher order (#717). Nothing is
+widened by it: the curves are compared as above, pole by pole, seen along the way they are swept.
+
+## Two solids with nothing in common share nothing deeper than is stated
+
+**Gate:** `empty_common::two_solids_whose_common_is_empty_share_nothing_deeper_than_is_stated`,
+`empty_common::two_solids_that_touch_have_nothing_in_common`.
+
+**A common with no face says the two share nothing deeper than `boolean::SHARED` tolerances of the
+larger's size** (#1936), however they touch: over a plane, a cylinder, a cone or a sphere, along a
+line, at a point, on an edge or a corner. Two faces nearer each other than an edge is taken for lying
+on a face (`tolerant::ON_CURVE`, 8) are read as one, and a film between them as nothing; `SHARED` is
+twice that. Measured over nineteen kinds of contact in twelve poses at sixteen depths, no common was
+empty at 9 tolerances or deeper: one is a film of the two's depth there, or refused by name. And two
+that only touch have nothing in common, no sliver of the rounding of placing them. A caller that
+says of two solids that they are disjoint says it to this.
 
 ## A tube all but tangent to another at a seam is on it
 
@@ -515,7 +532,7 @@ cell from its boundary is of the cell's shell.
 split's and an arrangement's alike), so the cells either side are classified apart; then, in a
 Boolean's or a split's result or a swept solid's, an edge a meeting laid — a touch, or another
 operand's surface crossing a face where none of that operand is kept — is no edge wherever one face
-of an operand is kept on both sides of it: that face's pieces joined again across it, and a slit
+of an operand is kept on both sides of it, answering to the same names (the rule below): that face's pieces joined again across it, and a slit
 left inside it closed, so the result is the manifold B-rep it would be had the meeting never been
 laid, its faces whole and touching where they touch. A meeting bounding a face kept on one side only
 stays an edge, and an operand's own edge (a seam) is never taken out
@@ -523,6 +540,32 @@ stays an edge, and an operand's own edge (a seam) is never taken out
 on a block united and cut either way; `a_hole_whose_caps_touch_the_bore_and_the_rim_is_cut_whole`,
 the V-twin disc's set-screw hole, its caps tangent to the bore and the rim, at twelve angles, to its
 section's run in closed form; `a_split_heals_a_touch_out_of_each_cell`).
+
+## A face on the boundary of two written operands answers to both names, and is parted where one of them ends
+
+**Gate:** `flush_names::the_sides_two_members_share_are_faces_of_both`,
+`flush_names::a_face_flush_over_a_part_is_parted_there`,
+`flush_names::three_members_flush_are_three_names`,
+`flush_names::rods_on_one_axis_share_their_wall`,
+`flush_names::faces_turned_to_one_another_are_none_or_both_s`,
+`flush_names::what_a_round_makes_names_no_face_it_is_laid_on`.
+
+Where two operands' faces lie on one surface, one piece stands for both: the first operand's, its
+surface and its sense (#1930). Which operand is first is the order a body's terms are written in, and the
+body is the same set in every order, so the piece takes the other's name beside its own
+(`FaceOrigin::others`, each name once and in order), and the names another Boolean gave either. What each
+name covers is then what its operand leaves on the result, in every order, on any kind of surface.
+
+- **Where only a part of a face is on the other operand, that part is a face.** A name given to the whole
+  face would cover what the other operand never bounded, and by one order alone. So `heal` joins the pieces
+  of a face again only where they answer to the same names. A boss standing on the plane its plate stands on
+  leaves a disc of both in the plate's underside.
+- **Faces turned to one another.** Two operands joined back to back leave no face where they meet. A cut that
+  only touches a face leaves it a face of both: the cut's boundary is its complement's.
+- **Only an operand a statement writes gives its name** (`combined_written`). What a round or a chamfer
+  makes is laid on the faces it rounds and is no operand of theirs (`combined_known`), and a name under no
+  solid says nothing of whose face it is.
+- **A face's own name, `solid` and `face`, is the first operand's**, as it was: the one name a file gives it.
 
 ## A given meeting is held to the tolerance where two meetings on a face are crossed, not to a trace's reach
 
