@@ -39,6 +39,9 @@ impl Flush {
         own.is_subset(&held)
     }
 
+    /// The patches of the face `a` names, where it shares one with another name: what it is known by.
+    pub fn shared(&self, a: &str) -> Option<&BTreeSet<usize>> { self.faces.get(a) }
+
     /// The first name, in order, of the face `a` names.
     pub fn first<'s>(&'s self, a: &'s str) -> &'s str {
         let Some(own) = self.faces.get(a) else { return a };

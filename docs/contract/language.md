@@ -405,7 +405,8 @@ them (`faces::Flush::one`: the same patches of the boundary, and no others), and
 whole face is among `B`'s (`Flush::among`), a path's, a set's or an `every`'s. Where two faces are flush over a
 part, each name is its own face: neither `==` nor `in` holds, and they meet. A symmetric family given one
 face by two names is one instance (`Walk::face_once`, `flatten/same.rs`), so `round(r) body` rounds an edge
-of both once. A block over faces still runs over names, both of them. A name and a round's cap lying on its
+of both once, and what runs over faces, a set, a block or a word's `A`, has such a face once, by the first
+of its names (`listing`). A name and a round's cap lying on its
 face stay two things. Read where the faces are, in the layer the condition stands in, and again where the
 drawing solves (`flatten::FlushRead`): flush in one place and not in the other, the faces are read again at
 the solve, and E080 says so where that does not settle it. Gate:

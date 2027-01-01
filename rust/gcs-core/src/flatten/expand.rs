@@ -2943,7 +2943,7 @@ impl Walk<'_> {
 
     /// Which of solid `solid`'s names are names of one face, read in `layer` (#1930): none where its
     /// boundary is not read.  That it was asked is kept, to be read again where the drawing solves.
-    fn flush(&self, solid: &str, listed: &super::Listed, layer: usize) -> Option<&crate::solid::faces::Flush> {
+    pub(super) fn flush(&self, solid: &str, listed: &super::Listed, layer: usize) -> Option<&crate::solid::faces::Flush> {
         let layered = self.faces.given.get(solid)?.read.as_ref().ok()?;
         debug_assert!(listed.read.is_ok());
         self.faces.flush.borrow_mut().entry((solid.to_string(), layer)).or_insert(self.faces.at);

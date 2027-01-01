@@ -1040,7 +1040,8 @@ impl Walk<'_> {
     }
 
     /// The faces `rest` read past `abs` names, asked under the prefix `at`: a solid's by a path
-    /// (`FacePath::listed_by`), or a set's.  `None` where it names no faces, or none yet.
+    /// (`FacePath::listed_by`), or a set's.  `None` where it names no faces, or none yet.  A face two of
+    /// the names are of is listed once, by the first of them (#1930): a set holds a thing once.
     pub(super) fn listing(&self, abs: &str, rest: &[String], at: &str) -> Option<Listing> {
         let rest = self.past_faces(abs, rest);
         if let Some(set) = self.faces.sets.get(abs) {
@@ -1048,9 +1049,14 @@ impl Walk<'_> {
             return Some(Listing { solid: set.solid.clone(), called: set.called.clone(),
                                   faces: set.faces.clone(), nothing: None, within: set.within });
         }
-        let paths = &self.faces.given.get(abs)?.paths;
+        let given = self.faces.given.get(abs)?;
+        let paths = &given.paths;
+        let mut met = BTreeSet::new();
         let faces: Vec<String> = paths.iter().filter(|f| f.listed_by(rest, at))
-            .map(|f| f.text()).collect();
+            .map(|f| (given.layers.layer(at, &[f]), f.text()))
+            .filter(|(layer, f)| self.flush(abs, given, *layer).and_then(|x| x.shared(f))
+                .is_none_or(|face| met.insert((*layer, face))))
+            .map(|(_, f)| f).collect();
         let nothing = faces.is_empty().then(|| names_no_face(abs, rest, paths)).flatten();
         let called = std::iter::once(abs).chain(rest.iter().map(String::as_str))
             .collect::<Vec<_>>().join(".");
