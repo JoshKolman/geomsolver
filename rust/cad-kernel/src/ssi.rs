@@ -3911,7 +3911,7 @@ pub(crate) fn trace_within(a: &Surface,b: &Surface,seeds: &[V],lo: V,hi: V,tol: 
 /// `trace`, ending where it comes `beside` a known meeting.
 pub(crate) fn trace_beside(a: &Surface,b: &Surface,seeds: &[V],beside: &mut dyn FnMut(V) -> bool,lo: V,hi: V,tol: Tol)
     -> Result<Vec<Curve>,Shallow> {
-    trace_landing(a,b,seeds,&mut Known {beside,land:&mut |_,_,_| None,interior:&[]},lo,hi,tol)
+    trace_landing(a,b,seeds,&mut Known {beside,land:&mut |_,_,_| None,held:&mut |_| None,interior:&[]},lo,hi,tol)
 }
 
 /// **Whether a march's step from `p` to `q`, going the way `t`, passes over spans of a sheet's net
@@ -3954,15 +3954,17 @@ fn detail_passed(a: &Surface,b: &Surface,p: V,q: V,t: V,leaving: bool) -> bool {
 /// seed traces nothing and a march ends, and how a march ended there is carried on to it — given the
 /// last point it landed, the points of the meeting from there to where it joins the known one (#880
 /// Q1b: a branch arriving at a touch along an edge, where the two surfaces part too slowly for a step
-/// to land, joins the edge where they pass through each other); `None` where it is not. And which of
-/// its seeds stand inside a face, where a search laid them and no edge crosses: no vertices, so none
-/// a touch is held at (#716).
-pub(crate) struct Known<'k> { pub beside: &'k mut dyn FnMut(V) -> bool,pub land: &'k mut dyn FnMut(V,V,bool) -> Option<Vec<V>>,pub interior: &'k [V] }
+/// to land, joins the edge where they pass through each other); `None` where it is not. Where a touch
+/// stands on an edge both surfaces hold and cross along, the point of that edge (`held`, #1933);
+/// `None` where it stands on none. And which of its seeds stand inside a face, where a search laid
+/// them and no edge crosses: no vertices, so none a touch is held at (#716).
+pub(crate) struct Known<'k> { pub beside: &'k mut dyn FnMut(V) -> bool,pub land: &'k mut dyn FnMut(V,V,bool) -> Option<Vec<V>>,
+    pub held: &'k mut dyn FnMut(&Touch) -> Option<V>,pub interior: &'k [V] }
 
 /// `trace_beside`, a march that ends beside a known meeting carried on to it where `known.land` says
 /// how.
 pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Known,lo: V,hi: V,tol: Tol) -> Result<Vec<Curve>,Shallow> {
-    let Known {beside,land,interior} = known;
+    let Known {beside,land,held,interior} = known;
     use super::geom::Traced;
     let across = |p: V| cross(a.gradient(p),b.gradient(p));
     let along = |t: V| { let n = norm(t); (n > SHALLOW).then(|| scale(t,1./n)) };
@@ -4326,7 +4328,19 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
                     }
                     let touched = touch_at(q).filter(|u| aligned(u,t));
                     let crossed = touched.as_ref().is_some_and(|u| dot(sub(q,u.at),t) > 0.);
-                    if beside(q) && !crossed { pts.push(q); break }
+                    if beside(q) && !crossed {
+                        // **a touch ahead on an edge the two cross along is where the march ends** (#1933):
+                        // there the meeting's other branch crosses that edge, and beside it the two stand
+                        // as near parallel as beside one they touch along, so a step landing short of the
+                        // touch read as beside a known meeting. Of the four marches arriving, one was
+                        // ended at the touch only where its last step chanced to cross it, and where none
+                        // did, a boss leaning square across a block's edge had its wall left uncut
+                        let ahead = touched.filter(|u| dot(sub(u.at,p),t) > 0.);
+                        if let Some((u,at)) = ahead.and_then(|u| held(&u).map(|at| (u,at))) {
+                            end_at_touch(&mut pts,&mut touches,Touch {at,..u},h0,tol);
+                        } else { pts.push(q) }
+                        break
+                    }
                     // **onto a vertex on a sheet's fold** (#1041): the sheet has no normal there to
                     // read a tangent by, and the two, standing farther apart a step before than two
                     // parallel within it may (`STEP_TURN`, as below), do not touch there

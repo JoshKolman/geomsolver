@@ -1078,7 +1078,17 @@ alone, which bounds no body with a concave edge: a block with a leaning boss sto
 edges in the field, where the kernel's rounds them rightly, and was not built.
 `tests/grown_leaning.rs` is the gate, the field and the exact body each held to the distance worked
 out apart from both (a boss leaning by as much as 6 in 20, two ways and across the block's edge; a
-body shrunk; a leaning hole grown and shrunk).
+body shrunk; a leaning hole grown and shrunk; bosses square to the edge they cross; a tapered boss
+opening up, opening down and at its own tip, and a tapered hole).
+**A cone is a face it is exact about, held to one nappe** (#1933, `BodyFaces::one_nappe`,
+`nappe_foot`): a tapered boss's wall.  `Surface::inverse` reads both nappes, so beside the boss past
+its apex's level its foot is on the other, and a cone was refused outright, the block about such a
+boss then square at its edges in the field as about a leaning one.  The point nearest `q` of a nappe
+is a foot of the nappe's normal, so on a generator in `q`'s plane through the axis, on `q`'s side of
+it or across; the one across is never the nearest, its normal having crossed the axis, where the
+nappe's centre of curvature is, on its way to `q`.  So it is the foot on the one generator, or, that
+foot past the apex, the apex.  A face whose radius comes to less than nothing anywhere in its box, so
+that it may reach both nappes, is refused as before.
 Refused by name, the field's: the reach of only some of a body's faces, a body a term of which
 reads its faces (a round), and what the kernel's offset refuses, in its words.  The native host
 refuses an `offset` node by name.  `tests/grown.rs` is the gate (a block, a post, a hex bar and a

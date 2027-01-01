@@ -111,6 +111,8 @@ pub struct BodyFaces {
     radii: Vec<std::sync::OnceLock<Option<f64>>>,
     /// Each face's surface's pieces and the edges round them all (`patch_rim`), read once each.
     rims: Vec<std::sync::OnceLock<(Vec<usize>, Vec<u32>)>>,
+    /// Whether each face, on a cone, lies on its one nappe (`one_nappe`), once it is asked.
+    nappes: Vec<std::sync::OnceLock<bool>>,
     /// The faces each path read so far names, caps taken in (`faces`): a face's reading is
     /// asked by every round over it, and a top with the caps of a plate's pockets is a walk over
     /// every one of their edges (#994).
@@ -237,11 +239,12 @@ impl BodyFaces {
         let caps = vec![false; loc.b.faces().len()];
         let mut faces = BodyFaces { loc, mm, origin, paths, caps, convex: Vec::new(), size, edges, bounding,
             reach, shells, seams: Vec::new(), chains: Vec::new(), surfaces: Default::default(),
-            areas: Vec::new(), radii: Vec::new(), rims: Vec::new(),
+            areas: Vec::new(), radii: Vec::new(), rims: Vec::new(), nappes: Vec::new(),
             named: Default::default(), stratum: None, id: next_id() };
         faces.seamed();
         faces.areas = vec![std::sync::OnceLock::new(); faces.loc.b.faces().len()];
         faces.radii = vec![std::sync::OnceLock::new(); faces.loc.b.faces().len()];
+        faces.nappes = vec![std::sync::OnceLock::new(); faces.loc.b.faces().len()];
         faces.rims = vec![std::sync::OnceLock::new(); faces.loc.b.faces().len()];
         faces.convex = vec![std::sync::OnceLock::new(); faces.loc.b.edges().len()];
         faces
@@ -302,8 +305,8 @@ impl BodyFaces {
     /// a concave one (a ball within the material cannot touch a convex edge, nor one outside it a
     /// concave edge), and by the boundary's ray classification where the edge is no corner or the
     /// point is at its end (outside beyond every face's box).  Exact where each face's surface
-    /// foot is (`Surface::inverse`'s global foot: a plane, a cylinder, a sphere, a torus; a cone
-    /// along one generator).
+    /// foot is (`Surface::inverse`'s global foot: a plane, a cylinder, a sphere, a torus; on a
+    /// cone the face's own nappe's, `nappe_foot`).
     pub fn signed_distance(&self, p: V) -> (f64, usize) {
         let (v, fi, _) = self.nearest_point(p);
         (v, fi)
@@ -311,7 +314,8 @@ impl BodyFaces {
 
     /// **Whether `signed_distance` reads the distance itself, and how far off it may be near
     /// which edges**: every face a plane, a cylinder, a sphere or a torus, whose foot is the
-    /// nearest point (`Surface::inverse`), and every edge a line, a circle, a whole ellipse or a
+    /// nearest point (`Surface::inverse`), or a cone held to one nappe, whose nearest point is that
+    /// nappe's (`nappe_foot`), and every edge a line, a circle, a whole ellipse or a
     /// pole, whose nearest point is exact, a stretch of an ellipse, searched to a billionth of its
     /// distance (`Located::nearest`), or a traced intersection, found by its nearest chord and then
     /// Newton — off the curve's nearest by twice its chords' sag at most, taken twice over with its
@@ -322,8 +326,11 @@ impl BodyFaces {
     pub fn distance_slack(&self) -> Option<Vec<(u32, f64)>> {
         use crate::brep::geom::{Curve, Surface};
         let b = &self.loc.b;
-        let faces = b.faces().iter().all(|f| matches!(f.surface,
-            Surface::Plane(..) | Surface::Cylinder(..) | Surface::Sphere(..) | Surface::Torus(..)));
+        let faces = b.faces().iter().enumerate().all(|(fi, f)| match f.surface {
+            Surface::Plane(..) | Surface::Cylinder(..) | Surface::Sphere(..) | Surface::Torus(..) => true,
+            Surface::Cone(..) => self.one_nappe(fi),
+            _ => false,
+        });
         if !faces {
             return None;
         }
@@ -393,7 +400,7 @@ impl BodyFaces {
         let reach: Vec<f64> = (0..n).map(|fi| self.loc.face_gap(fi, q) - tol).collect();
         let foot = |fi: usize| {
             let f = &b.faces()[fi];
-            let at = f.surface.point(f.surface.inverse(q));
+            let at = self.nappe_foot(fi, q).unwrap_or_else(|| f.surface.point(f.surface.inverse(q)));
             (distance(q, at), at)
         };
         // a distance reached: the nearest box's face, or where its foot is off it, its edges'
@@ -424,10 +431,11 @@ impl BodyFaces {
             if fi == first { place0 != Place::Out } else { self.loc.face_place(fi, at) != Place::Out }
         }).copied();
         // an edge lies on the surfaces of the faces it bounds, so is no nearer than their feet
-        // (but for a cone's, whose foot is on one generator), nor than their boxes
+        // (but for a cone's on both its nappes, or the other, whose foot may not be the nearest),
+        // nor than their boxes
         let mut least = reach;
         for &(d, fi, _) in &feet {
-            if !matches!(b.faces()[fi].surface, Surface::Cone(..)) {
+            if !matches!(b.faces()[fi].surface, Surface::Cone(..)) || self.one_nappe(fi) {
                 least[fi] = least[fi].max(d);
             }
         }
@@ -627,6 +635,41 @@ impl BodyFaces {
         let to = distance(q, apex);
         let sign = if face.reversed { -1.0 } else { 1.0 };
         (to > 0.0).then(|| (sign * to, scale(sub(q, apex), sign / to)))
+    }
+
+    /// **Whether face `fi`, on a cone, lies all on the nappe its radius is positive on** (#1933):
+    /// its radius grows evenly along the generators, so over the face it is least on its edges,
+    /// which the face's box in its parameters holds.
+    fn one_nappe(&self, fi: usize) -> bool {
+        let crate::brep::geom::Surface::Cone(_, r, a) = self.loc.b.faces()[fi].surface else { return false };
+        *self.nappes[fi].get_or_init(|| {
+            let [lo, hi] = self.loc.parameter_box(fi);
+            [lo[1], hi[1]].iter().all(|v| r + v * a.dsin() >= -self.loc.tol.length())
+        })
+    }
+
+    /// **The point nearest `q` (millimetres) of the nappe face `fi` lies on** (#1933), where its
+    /// surface is a cone and the face is held to the one nappe (`one_nappe`); `None` of any other.
+    /// Every point of a surface its distance from `q` is least at, short of an edge, is a foot of
+    /// its normal, so lies on a generator in `q`'s own plane through the axis: the one on `q`'s side
+    /// of it, or the one across. The one across is never the least, its normal from `q` crossing the
+    /// axis first, where the nappe's centre of curvature is. So the nearest is the foot on the one
+    /// generator where that stands on the nappe, and where it has run on past the axis the nappe's
+    /// own end, its apex. `Surface::inverse` reads both nappes, and beside a tapered boss, past its
+    /// apex's level, gives the other's.
+    fn nappe_foot(&self, fi: usize, q: V) -> Option<V> {
+        if !self.one_nappe(fi) {
+            return None;
+        }
+        if self.past_apex(fi, q).is_some() {
+            return crate::brep::ssi::cone_apex_of(&self.loc.b.faces()[fi].surface).map(|c| c.2);
+        }
+        let surface = &self.loc.b.faces()[fi].surface;
+        let crate::brep::geom::Surface::Cone(f, r, a) = *surface else { return None };
+        let [x, y, z] = f.local(q);
+        let u = if x == 0.0 && y == 0.0 { 0.0 } else { y.datan2(x) };
+        let (sa, ca) = a.dsin_cos();
+        Some(surface.point([u, (x.dhypot(y) - r) * sa + z * ca]))
     }
 
     /// The foot of `q` (millimetres) on face `fi`'s surface, and where it lies on the face: a
