@@ -978,7 +978,7 @@ fn a_claim_over_faces_is_judged_or_said_left_under_every_flag() {
 fn no_diagnose_drops_no_other_claim_in_silence() {
     let dir = std::env::temp_dir().join(format!("solventc-drawn-left-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let drawn = "unit mm\nuse std\nuse std.place (coords)\nin std.top {\n  p := point\n  \
+    let drawn = "unit mm\nuse std\nuse std.sets\nuse std.place (coords)\nin std.top {\n  p := point\n  \
         q := point\n  fix((0mm, 0mm)) p\n  fix((9mm, 0mm)) q\n  l := line(p, q)\n}\n";
     let block = "claim {\n  m := point hint((4mm, 0mm)) in std.top\n  m in l\n  \
         p distance(4mm) m\n}\n";
