@@ -134,7 +134,7 @@ declarations, and [0.222] equations of integrals, §9.12 — what an equation me
 read as entities and what its numbers read as numbers, `param_kinds`; a claimed use claims them
 and each carries the use's text as its `head`), applied synchronously in the walk's Relation arm (`Walk::apply_word`; numbers
 bound in the closure's `vals`, selector words substituted; `applying_words` for E003); sets:
-`expand_use`.  A set may be written in place on the right of `coincident`/`tangent`
+`expand_use`.  A set may be written in place on the right of `in`/`tangent`
 (`P::inline_set_use`, hoisted by `P::hoist_in_place` as a statement under a key the source
 cannot write, `Chained::InPlace` naming the relation that holds it (#745), described by its
 text).  The lexer reads a brace after `:=` as a group only before `}` or `name:` (`group_ahead`).
@@ -1188,7 +1188,7 @@ before ports 0.9 s to 0.4 s.
   names no field of the kind, a field of one child given twice, and an item in the brackets of a
   kind made of nothing (an axis) are E001 at the item (`unknown_slot`): none is read by its place.  A name in a child
   slot (`line(a, q := hint(…))`) is not implemented yet.
-- **A point nothing seeds, stated at a place on a path, starts there** (`m coincident(t == 0.3) g`,
+- **A point nothing seeds, stated at a place on a path, starts there** (`m in(t == 0.3) g`,
   a traced curve [0.278], a line, an arc or a spline [0.334]; `entities::stated_on_curves`), and the
   seeds that read it are read again: where it was scattered is its creation order's, which is the
   statements', so `std.stations.Frenet`'s plane came to face either way along its curve with the

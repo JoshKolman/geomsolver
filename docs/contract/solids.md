@@ -1488,7 +1488,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   is the gate: `solid_loft`, `solid_elbow`, `solid_bend` and `solid_twist` at their closed forms off
   the B-rep to 1e-9, their walls by name and kind, `std.stations.On` agreeing with each kind's word.
 - **A guide in space** (#363 S1, [0.122]): a curve traced in space is a `path`, so a station
-  stands on it by `m coincident(t == s) g`, `g tangent(at: m) tl` and a plane square to `tl`
+  stands on it by `m in(t == s) g`, `g tangent(at: m) tl` and a plane square to `tl`
   turned by `Minimal`'s rate from a home square to `up` — the frame integrated, as along
   `std.stations.OnHelix` — which is `std.stations.On` itself since [0.123] (S2: a frame holding `v`
   along `up` at every station leaned its plane off square to a twisted tangent, silently).  `On`

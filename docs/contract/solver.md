@@ -105,10 +105,10 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   of places tied to one unknown are one freedom. A tied contact off its curve's end moves the
   unknown back (`curve::clamp_contacts`); the unknown lives while a contact owns it or a tie reads
   it. A joint's `ratio`/`advance` takes the bare name alone.
-  **A point at a fraction of a line's run or an arc's turn** (#248, 0.82): `m coincident(t == 0.25)
+  **A point at a fraction of a line's run or an arc's turn** (#248, 0.82): `m in(t == 0.25)
   g` is `PointAlongLine` / `PointAlongArc` (twins in space `PointAlongLine3` / `PointAlongArc3`,
   `reading::in_space` carrying the place), chosen in `infix_op` only where `t` is written (a pin or
-  a seed, `relations::settle`'s `sel`), so plain `coincident` pays no column; kernels written once
+  a seed, `relations::settle`'s `sel`), so plain `in` pays no column; kernels written once
   over `Num` (`kernels::arc_bearings`, which `taylor`'s arc length reads too). `CKind::place_on` /
   `Constraint::place` are the one reading of a contact's place on any carrier (spline, curve, run):
   `contact_carrier`, `param_scale`, `System::new`'s scale; `fraction_slots` / `fraction_contact`

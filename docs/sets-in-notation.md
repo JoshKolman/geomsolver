@@ -384,7 +384,9 @@ pipe := solid({ p | some s: p in Tube(route, std.z, r: r).f at s })
   relation is E001 today and `k coincident P` the spelling. P1 decides whether a point in a plane is
   `in` (a handful of corpus lines move, `paths/routed_line.sv`'s `d coincident std.top` among them)
   or stays `coincident`, and says the line between an entity and a set once; this record's
-  rewrites keep `coincident` for every entity, planes included.
+  rewrites keep `coincident` for every entity, planes included. (#1922, 0.410, took the other way: `in`
+  is the word for every one of them, a line, a circle and a curve too, and `coincident` is between two
+  like things.)
 - **Ligature reach** is P2's. The highlighter already singles `in` out (`syntax/highlight.rs`), so
   the tokens P2 needs exist for `in`; `some`, `every` and `not in` are new tokens P1 makes.
 

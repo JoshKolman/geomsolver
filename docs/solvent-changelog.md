@@ -4,6 +4,34 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.410] One word for membership: `p in X`, `X` anything a point is in.** A point was `coincident`
+with a line, a circle, an arc, a curve, an axis or a plane and `in` a set, a face or a solid, so a
+name was a set of points after one word and not after the other (#1922). `in` now takes all of them,
+and a line or an axis in a plane, `l in P`. `coincident` is between two like things: two points, two
+lines or axes. What stood in its parentheses of a point and a curve goes with the word:
+`p in(t == 0.25) l`, `p in(t in (0, 0.5)) k`, `p in(about: ax) l`, `q in s hint(t: 0.4)`.
+
+Each name is one set, the same after `in`, `every` and `some`. A line is the infinite line; the piece
+between two points is `std.sets.Segment(a, b)`. A circle is the whole circle and **an arc only the arc**:
+`p in w` holds `p` to the arc as `p coincident(t in (0, 1)) w` did, where `p coincident w` held it to the
+whole circle. A point meant on the rest of it is put in the circle, drawn: `k := circle(center:
+w.center)`, `k equal w`, `p in k`. `claim p in w` is one claim, which a point on the circle and off the
+arc refutes; the contact and the bound of `claim p in(t in (a, b)) w` are one claim too, and were two.
+
+Refused, each naming what to write (E040): `p coincident l` and the rest of a point and what it is in,
+either way round, and `l coincident P`; `p in q` of two points and `l1 in l2`, which are `coincident`;
+`P in p`; `p not in l`, a line having no inside; `every q in l` and `some q in l`, `l` a line, naming the
+segment. With `P coincident p`, plane first, goes the way to hold a plane on a point drawn in another
+by a row: `p in P` draws the point in `P` too.
+
+A reading along `std.sets.Segment(a, b)`, or along a set named, is reported by that name. It spoke of
+the line the set draws inside as `L1`, added two lines about the segment's own ends and said the set was
+not drawn. A set whose own bounds cut its curve elsewhere is E040 under `every` and `some`; those bounds
+were stated of the drawing. `some q in std.sets.Segment(a, b): …` of a drawing is read written in place, as
+`every` was; it was refused unless the set was named. `solventc --where p` says how far past an end of a line `p` stands.
+
+`scripts/membership_in_notation.py` rewrites a document, a page or a Rust file's strings.
+
 **[0.405] A bound is written one way, whether it drives or is claimed.** `claim a distance(<= 40mm)
 c` was E040 and told to be rewritten `claim distance(a, c) <= 40mm`, so a requirement changed its
 words when it changed its use. `claim` now goes before any bound: an interval, an ordinate, a word
