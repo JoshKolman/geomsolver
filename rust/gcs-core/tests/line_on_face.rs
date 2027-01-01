@@ -520,7 +520,7 @@ in std.top {{
   horizontal (score := line(p, q))
 }}
 param w: Length
-claim over w in (1mm, 5mm) {{ {said} }}
+claim every w in (1mm, 5mm): {{ {said} }}
 ");
         refused(&doc, "E040", "a curve on a face is neither", at);
     }

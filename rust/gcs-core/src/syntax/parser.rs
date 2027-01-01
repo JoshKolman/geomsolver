@@ -73,7 +73,7 @@ struct P<'a> {
     /// How many braced bodies are being read: a chain inside one may end mid-joint at the
     /// body's `}`, and a statement there ends at `}` as it would at a line break (issue #38).
     in_body: u32,
-    /// Inside a `claim over … { … }`, whose statements are claims with no `claim` before them.
+    /// Inside a `claim every t: …`, whose statements are claims with no `claim` before them.
     in_claims: bool,
     /// A body's trailing open joint, handed up from the chain that read it to the block whose
     /// body it ends.  A `component` or a trace block takes it too — to refuse it, since

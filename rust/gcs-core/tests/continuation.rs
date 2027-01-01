@@ -547,9 +547,9 @@ in std.top {{
 }}
 p1 := solid(std.solids.Prism(face(k1), from: 0mm, to: 5mm))
 p2 := solid(std.solids.Prism(face(k2), from: 0mm, to: 5mm))
-claim over t {{ p1 clear(1mm) p2 }}
-claim over t {{ distance(b, d) >= 20mm }}
-over t {{ b distance(>= 10mm) d }}
+claim every t: p1 clear(1mm) p2
+claim every t: distance(b, d) >= 20mm
+every t: b distance(>= 10mm) d
 ")
 }
 

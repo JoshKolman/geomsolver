@@ -15,7 +15,7 @@ fn parser_bounds_nesting_before_expansion() {
 
 #[test]
 fn swept_claim_bodies_share_limits_and_source_lookup() {
-    let source = "claim over reach in (0, 1) { a clear(1) b }\ntail := point";
+    let source = "claim every reach in (0, 1): a clear(1) b\ntail := point";
     let (p, errors) = parse_with_limits(source, ParseLimits { max_depth: 1, max_statements: 2 });
     assert!(errors.iter().any(|e| e.message.contains("more than 2 statements")), "{errors:?}");
     assert_eq!(p.stmts().count(), 2);
@@ -72,7 +72,7 @@ fn unsupported_exports_preserve_source_and_fragments() {
     for source in [
         "component Empty() {}\np := point",
         "repeat 2 { p := point }",
-        "claim over reach in (0, 1) { a clear(1) b }",
+        "claim every reach in (0, 1): a clear(1) b",
         "part := Part()",
     ] {
         let (mut p, errors) = parse(source);

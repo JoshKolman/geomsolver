@@ -57,6 +57,30 @@ fn unswept(sk: &Sketch, st: &Stmt, what: &str, over: &crate::model::Sweep,
         }, n = over.name())));
 }
 
+/// **A roll is read of a solid where it was placed** (#1924): `rotor at(seen_from: housing) 0deg`
+/// said whose view it is in, so the claim over the frame's roll says it no second time.  The
+/// sweep `over` of a frame's roll as the solids `ends`, or what they are made of, are placed under
+/// it: the frame's own motion where any is, or that motion as another frame sees it.
+fn rolled(sk: &Sketch, over: &crate::model::Sweep, ends: &[u32]) -> crate::model::Sweep {
+    let Some(m) = over.motion() else { return over.clone() };
+    let (mut pending, mut read) = (ends.to_vec(), BTreeSet::new());
+    let mut seen = None;
+    while let Some(i) = pending.pop() {
+        if !read.insert(i) { continue; }
+        let solid = &sk.solids[i as usize];
+        if let SolidDef::Placed { motion, .. } = solid.def {
+            if motion == m { return over.clone(); }
+            if matches!(sk.motions[motion as usize].def,
+                        crate::model::MotionDef::Relative { source, .. } if source == m) {
+                seen = seen.or(Some(motion));
+            }
+        }
+        pending.extend(solid.operands());
+    }
+    seen.map_or_else(|| over.clone(),
+                     |m| crate::model::Sweep::new(over.over().clone(), Some(m)))
+}
+
 /// The claim `st`, which stands where `at` does: itself, or the swept claim it is written in.
 #[allow(clippy::too_many_arguments)]
 fn solid_claim(
@@ -223,6 +247,8 @@ fn solid_claim(
             return;
         }
     };
+    let over = over.map(|o| rolled(sk, o, &ends));
+    let over = over.as_ref();
     // **what a claim over the roll of motion `m` leaves standing** (#904 A11): a sweep advances
     // only the placements under `m` (`diagnose::solid_claims`), so a solid the claim names that is
     // read at an instant of another frame's motion — a planet in a train claimed over its sun's
@@ -235,13 +261,18 @@ fn solid_claim(
             let SolidDef::Placed { motion, .. } = s.def else { continue };
             if motion == m { continue; }
             let frame = &sk.motions[motion as usize].name;
+            // (as another frame sees it, whose view it is)
+            let run = match &sk.motions[m as usize] {
+                e if matches!(e.def, crate::model::MotionDef::Relative { .. }) => e.name.as_str(),
+                _ => sweep.name(),
+            };
             diags.push(Diag::within(Code::W117, o.span, st.id, format!(
                 "`{}` stands still through this claim: it is read at an instant of `{frame}`, and \
                  a claim over `{f}` turns only what is placed under `{f}`.  To run frames \
                  together, state each one's value over one declared parameter in place of its \
                  ratio (`param t: Angle over (a, b)`, then `{}`), draw each solid at its frame \
-                 (`s := x at {frame}`) and claim over `t`",
-                s.name, tied(sk, Some(motion), frame), f = sweep.name())));
+                 (`s := x at {frame}`) and claim `every t: …`",
+                s.name, tied(sk, Some(motion), frame), f = run)));
         }
     }
     sk.solid_claims.push(crate::model::SolidClaim::new(requirement, ends[0], ends[1],
@@ -346,7 +377,7 @@ fn tied(sk: &Sketch, m: Option<u32>, name: &str) -> String {
 fn on_face(sk: &mut Sketch, res: &Resolver, st: &Stmt, r: &crate::ir::Relation,
            over: Option<&crate::model::Sweep>, map: &mut SourceMap, diags: &mut Vec<Diag>) -> bool {
     use crate::model::{EntKind, OnFace};
-    // inside a `claim over` neither spelling has been read before here (`flatten::faces` reads a
+    // inside `claim every t:` neither spelling has been read before here (`flatten::faces` reads a
     // statement's own), and both are refused as one
     let Some(w) = r.form.written().filter(|w| w.lowered == crate::syntax::Lowered::Every
         || over.is_some() && w.lowered == crate::syntax::Lowered::Set) else { return false };
@@ -480,7 +511,7 @@ pub(in crate::program) fn stretch(
         return None;
     }
     let c = crate::ir::ClaimOver {
-        formal: over.formal.clone(), seen_from: None, from: over.from.clone(),
+        formal: over.formal.clone(), from: over.from.clone(),
         to: over.to.clone(), body: Vec::new(), measured: Vec::new(), span: over.span,
     };
     let s = sweep_of_claim(&mut cx.sk, &cx.res, &c, st, &mut cx.diags)?;
@@ -506,12 +537,12 @@ fn sweep_of_claim(
     };
     let name = crate::syntax::ref_text(&c.formal);
     // **a frame's roll** (#383): the claim read at every pose of the solids placed under its
-    // motion, seen from the frame named where one is
+    // motion, each seen from where it was placed (`rolled`)
     let framed = res.lookup(&c.formal).is_some_and(|e| e.kind == crate::model::EntKind::Frame);
     let motion = match framed {
         false => None,
         true => match crate::program::motions::reading(sk, res, &c.formal,
-            crate::program::motions::Seen::from(c.seen_from.as_ref()), None) {
+            Default::default(), None) {
             Ok(m) => Some(EntRef::new(crate::model::EntKind::Motion, m)),
             Err(message) => {
                 say(Code::E040, c.formal.span, message);

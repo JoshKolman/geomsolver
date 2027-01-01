@@ -542,6 +542,12 @@ Claimed ([0.387], #1669), `claim every q in path: B`, it is the same lowering wi
 set: `notation::every` sends it there where what follows the `:` is no membership of `q`'s (`q in b`
 is containment, `inside`), and `notation::claimed` reads `claim` of the statement a word opens or
 stands in, never of the one before it.  `tests/claims_along.rs` is the gate.
+**A block after it** ([0.408], #1924), `every q in path: { A; B }`, stated or claimed, is a quantifier
+of each statement in it (`notation::each`): the head is written again before each, so each is
+its own row, its own line of the report and its own statement to edit.  Containment takes
+one too (`claim every q in a: { q in b; q in c }`).  Not so a set's faces, whose conditions `and`
+joins; nor `some`, whose statements would have to be true of one same point, which no reading does;
+nor a quantifier of two points.  Each is E001 with what to write.
 
 **Some points of sets** ([0.212]; written `some q in A, r in B: p in X` in a set's body): the
 points `p` that some point of each set puts in `X` — a projection, each bound point ranging over

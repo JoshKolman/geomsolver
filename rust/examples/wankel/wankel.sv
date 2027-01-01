@@ -104,6 +104,4 @@ in std.top {
 }
 arc_rotor := solid(std.solids.Prism(face(flank[0], flank[1], flank[2]), from: 0mm, to: W))
 arc_rotor_at := arc_rotor at(seen_from: counter) 0deg
-claim over spin seen_from counter in (0deg, 1080deg) {
-  arc_rotor_at clear(clearance / 2) housing
-}
+claim every spin in (0deg, 1080deg): arc_rotor_at clear(clearance / 2) housing

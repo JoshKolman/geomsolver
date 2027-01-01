@@ -568,7 +568,7 @@ fn a_stretch_of_a_components_number_is_its_own() {
         .replace("  body := ", "  path := trace(sq.a over v in (0, 0.5))\n  \
             disc := solid(std.solids.Prism(f, from: 0mm, to: 1mm))\n  \
             post := solid(std.solids.Prism(f, from: 10mm, to: 12mm))\n  \
-            claim over v in (0, 0.5) { disc clear(0.1mm) post }\n  body := ");
+            claim every v in (0, 0.5): disc clear(0.1mm) post\n  body := ");
     for text in [own.clone(), format!("{own}param v: Scalar over (0, 3)\n")] {
         let e = family(&text);
         let path = &e.sketch.curves[index(&e, "a.path")].over;

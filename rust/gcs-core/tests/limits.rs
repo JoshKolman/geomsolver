@@ -1,4 +1,4 @@
-//! **Limits that hold all along a parameter** (#74, [0.369]): `over t { m distance(>= 3mm) g }`,
+//! **Limits that hold all along a parameter** (#74, [0.369]): `every t: m distance(>= 3mm) g`,
 //! which the drawing's free numbers move to meet (`gcs_solve::limits`).  Each case is held to a
 //! closed form: a slider-crank, whose slider stands between `l − r` and `l + r` of its crank's
 //! centre, and a point lifted by two arms, whose height is `10 sin t + p sin 3t`.  And the ways one
@@ -91,7 +91,7 @@ fn refused(src: &str) -> String {
 /// only just met, half way round.
 #[test]
 fn the_free_numbers_move_the_least_that_meets_a_limit() {
-    let (e, d) = met(&free_slider(10.0, 30.0, "over t { s distance(>= 25mm) a }\n"));
+    let (e, d) = met(&free_slider(10.0, 30.0, "every t: s distance(>= 25mm) a\n"));
     close(number(&e, "r"), 7.5, 1e-6);
     close(number(&e, "l"), 32.5, 1e-6);
     let touched = d.limits[0].touched();
@@ -107,7 +107,7 @@ fn the_free_numbers_move_the_least_that_meets_a_limit() {
 /// **One that holds already moves nothing**, to the bit.
 #[test]
 fn a_limit_met_already_moves_nothing() {
-    let (e, d) = met(&free_slider(10.0, 30.0, "over t { s distance(>= 15mm) a }\n"));
+    let (e, d) = met(&free_slider(10.0, 30.0, "every t: s distance(>= 15mm) a\n"));
     let (plain, _, _) = run(&free_slider(10.0, 30.0, ""));
     assert_eq!(e.sketch.get_x(), plain.sketch.get_x());
     assert!(d.limits[0].touched().is_empty());
@@ -117,7 +117,7 @@ fn a_limit_met_already_moves_nothing() {
 /// **A drawing solved again stands where it stood**: what limits come to is an answer, not a step.
 #[test]
 fn a_drawing_solved_again_stands_still() {
-    let (mut e, _) = met(&free_slider(10.0, 30.0, "over t { s distance(>= 25mm) a }\n"));
+    let (mut e, _) = met(&free_slider(10.0, 30.0, "every t: s distance(>= 25mm) a\n"));
     let x = e.sketch.get_x();
     assert!(solve(&mut e.sketch, Default::default()).success);
     for (a, b) in x.iter().zip(e.sketch.get_x()) {
@@ -136,11 +136,11 @@ fn a_drags_frame_moves_nothing_to_a_limit() {
         e
     };
     let plain = framed("").sketch.get_x();
-    for extra in ["over t { s distance(>= 25mm) a }\n",
-                  "over t { s distance(>= 25mm) a\n s distance(<= 20mm) a }\n"] {
+    for extra in ["every t: s distance(>= 25mm) a\n",
+                  "every t: { s distance(>= 25mm) a\n s distance(<= 20mm) a }\n"] {
         assert_eq!(framed(extra).sketch.get_x(), plain, "{extra}");
     }
-    let mut e = framed("over t { s distance(>= 25mm) a }\n");
+    let mut e = framed("every t: s distance(>= 25mm) a\n");
     assert!(solve(&mut e.sketch, Default::default()).success);
     close(number(&e, "l") - number(&e, "r"), 25.0, 1e-6);
 }
@@ -150,7 +150,7 @@ fn a_drags_frame_moves_nothing_to_a_limit() {
 #[test]
 fn several_starts_come_to_the_one_answer() {
     for (r0, l0) in [(10.0, 30.0), (12.0, 26.0), (14.0, 28.0), (11.0, 32.0)] {
-        let (e, d) = met(&free_slider(r0, l0, "over t { s distance(in: (25mm, 35mm)) a }\n"));
+        let (e, d) = met(&free_slider(r0, l0, "every t: s distance(in: (25mm, 35mm)) a\n"));
         close(number(&e, "r"), 5.0, 1e-6);
         close(number(&e, "l"), 30.0, 1e-6);
         assert!(!said(&e, &d).contains("nearest to where"), "{}", said(&e, &d));
@@ -162,7 +162,7 @@ fn several_starts_come_to_the_one_answer() {
 #[test]
 fn an_answer_that_rests_on_its_start_says_so() {
     for (r0, l0) in [(10.0, 30.0), (14.0, 28.0)] {
-        let (e, d) = met(&free_slider(r0, l0, "over t { s distance(>= 25mm) a }\n"));
+        let (e, d) = met(&free_slider(r0, l0, "every t: s distance(>= 25mm) a\n"));
         let give = (25.0 - (l0 - r0)) / 2.0;
         close(number(&e, "r"), r0 - give, 1e-6);
         close(number(&e, "l"), l0 + give, 1e-6);
@@ -175,7 +175,7 @@ fn an_answer_that_rests_on_its_start_says_so() {
 #[test]
 fn a_hump_overtaking_another_is_met_too() {
     assert!(peak(1.3) > 8.7 + 0.02, "the case has no second hump: {}", peak(1.3));
-    let (e, d) = met(&lifted(0.2, "over t { a distance(<= 8.7mm, along: std.z) c }\n"));
+    let (e, d) = met(&lifted(0.2, "every t: a distance(<= 8.7mm, along: std.z) c\n"));
     let p = number(&e, "p");
     close(peak(p), 8.7, 1e-5);
     let touched = d.limits[0].touched();
@@ -187,7 +187,7 @@ fn a_hump_overtaking_another_is_met_too() {
 /// **One that cannot be met says so, and where**: no `p` brings the peak under `10 · √3/2`.
 #[test]
 fn a_limit_out_of_reach_says_where_and_how_far() {
-    let (e, res, d) = run(&lifted(0.2, "over t { a distance(<= 8mm, along: std.z) c }\n"));
+    let (e, res, d) = run(&lifted(0.2, "every t: a distance(<= 8mm, along: std.z) c\n"));
     assert!(!res.success);
     assert_eq!(res.status, LIMIT_BROKEN);
     let worst = d.limits[0].worst().unwrap();
@@ -202,7 +202,7 @@ fn a_limit_out_of_reach_says_where_and_how_far() {
 #[test]
 fn two_limits_against_each_other_are_named() {
     let (e, res, d) = run(&free_slider(10.0, 30.0,
-        "over t {\n  s distance(>= 25mm) a\n  s distance(<= 20mm) a\n}\n"));
+        "every t: {\n  s distance(>= 25mm) a\n  s distance(<= 20mm) a\n}\n"));
     assert_eq!((res.success, res.status), (false, LIMIT_BROKEN));
     let text = said(&e, &d);
     assert!(text.contains("no nearer with `s distance(<= 20mm) a` to meet as well"), "{text}");
@@ -212,7 +212,7 @@ fn two_limits_against_each_other_are_named() {
 #[test]
 fn nothing_free_to_move_is_said_with_the_worst_place() {
     let (e, res, d) = run(&slider("r := 10mm", "l := 30mm", 10.0, 30.0,
-                                  "over t { s distance(>= 25mm) a }\n"));
+                                  "every t: s distance(>= 25mm) a\n"));
     assert_eq!((res.success, res.status), (false, LIMIT_BROKEN));
     let worst = d.limits[0].worst().unwrap();
     close(worst.at, 180.0, 1e-3);
@@ -227,7 +227,7 @@ fn nothing_free_to_move_is_said_with_the_worst_place() {
 #[test]
 fn a_freedom_that_is_no_number_leaves_no_answer() {
     let src = slider("param r: Length hint(10)", "l := 30mm", 10.0, 30.0,
-                     "over t { s distance(>= 25mm) a }\n").replace("  length(r) crank\n", "");
+                     "every t: s distance(>= 25mm) a\n").replace("  length(r) crank\n", "");
     let (e, res, d) = run(&src);
     assert_eq!((res.success, res.status), (false, LIMIT_BROKEN));
     let why = d.limits[0].places.as_ref().unwrap_err();
@@ -239,7 +239,7 @@ fn a_freedom_that_is_no_number_leaves_no_answer() {
 #[test]
 fn a_limit_over_a_stretch_binds_there_alone() {
     let (e, d) = met(&free_slider(10.0, 30.0,
-                                  "over t in (60deg, 120deg) { s distance(>= 31mm) a }\n"));
+                                  "every t in (60deg, 120deg): s distance(>= 31mm) a\n"));
     let touched = d.limits[0].touched();
     assert_eq!(touched.len(), 1, "{touched:?}");
     close(touched[0].at, 120.0, 1e-6);
@@ -263,7 +263,7 @@ fn a_bound_outside_the_block_reads_the_drawing_at_rest_alone() {
 #[test]
 fn numbers_that_stop_the_drawing_are_named() {
     let src = free_slider(10.0, 30.0, "param h: Length hint(40)\ns distance(h) a\n\
-                                       over t { s distance(>= 25mm) a }\n");
+                                       every t: s distance(>= 25mm) a\n");
     let (_, res, d) = run(&src);
     assert_eq!((res.success, res.status), (false, LIMIT_BROKEN));
     let why = d.limits[0].places.as_ref().unwrap_err();
@@ -275,7 +275,7 @@ fn numbers_that_stop_the_drawing_are_named() {
 #[test]
 fn what_the_drawing_states_of_its_numbers_holds_as_they_move() {
     let (e, _) = met(&free_slider(10.0, 30.0, "length(3 * r) rod\n\
-                                               over t { s distance(>= 25mm) a }\n"));
+                                               every t: s distance(>= 25mm) a\n"));
     close(number(&e, "r"), 12.5, 1e-6);
     close(number(&e, "l"), 37.5, 1e-6);
 }
@@ -284,8 +284,8 @@ fn what_the_drawing_states_of_its_numbers_holds_as_they_move() {
 /// runs.
 #[test]
 fn a_claim_over_the_parameter_reads_the_numbers_the_limit_moved() {
-    let (e, _) = met(&free_slider(10.0, 30.0, "over t { s distance(>= 25mm) a }\n\
-                                               claim over t { distance(s, a) >= 24.9mm }\n"));
+    let (e, _) = met(&free_slider(10.0, 30.0, "every t: s distance(>= 25mm) a\n\
+                                               claim every t: distance(s, a) >= 24.9mm\n"));
     let claims = &e.measured_claims;
     assert_eq!(claims.len(), 1);
     let j = gcs_core::program::judge_measured(&e.sketch, &e.map, &claims[0]);
@@ -295,7 +295,7 @@ fn a_claim_over_the_parameter_reads_the_numbers_the_limit_moved() {
 /// **A word a file defines states a limit as its body does.**
 #[test]
 fn a_word_states_a_limit() {
-    let src = free_slider(10.0, 30.0, "over t { s keeps_off(25mm) a }\n");
+    let src = free_slider(10.0, 30.0, "every t: s keeps_off(25mm) a\n");
     let (e, _) = met(&format!("{src}\na keeps_off(d) b := a distance(>= d) b\n"));
     close(number(&e, "r"), 7.5, 1e-6);
 }
@@ -306,17 +306,17 @@ fn a_word_states_a_limit() {
 fn what_is_no_limit_is_refused() {
     for body in ["s distance(25mm) a", "s coincident a", "claim s distance(>= 25mm) a",
                  "q := point", "distance(s, a) >= 25mm"] {
-        let why = refused(&free_slider(10.0, 30.0, &format!("over t {{ {body} }}\n")));
+        let why = refused(&free_slider(10.0, 30.0, &format!("every t: {{ {body} }}\n")));
         assert!(why.contains("E040") && why.contains("holds limits"), "{body}: {why}");
     }
-    let why = refused(&free_slider(10.0, 30.0, "over r { s distance(>= 25mm) a }\n"));
+    let why = refused(&free_slider(10.0, 30.0, "every r: s distance(>= 25mm) a\n"));
     assert!(why.contains("limits hold over a parameter the drawing declares"), "{why}");
 }
 
 /// **A drawing written as JSON keeps its limits.**
 #[test]
 fn a_limit_is_kept_in_the_json() {
-    let (e, _) = met(&free_slider(10.0, 30.0, "over t { s distance(>= 25mm) a }\n"));
+    let (e, _) = met(&free_slider(10.0, 30.0, "every t: s distance(>= 25mm) a\n"));
     let text = gcs_core::io::to_json(&e.sketch).dump(None);
     let back = gcs_core::io::from_json(&gcs_core::json::parse(&text).unwrap()).unwrap();
     let over = |sk: &gcs_core::model::Sketch| sk.constraints.iter().filter_map(|c| c.over.clone())
@@ -327,11 +327,11 @@ fn a_limit_is_kept_in_the_json() {
 
 /// **A sketch written out as a program keeps them limits**, not bounds, which would move nothing.
 #[test]
-fn a_limit_is_written_out_in_its_block() {
+fn a_limit_is_written_out_all_along_its_stretch() {
     let (e, _) = met(&free_slider(10.0, 30.0,
-                                  "over t in (90deg, 270deg) { s distance(>= 25mm) a }\n"));
+                                  "every t in (90deg, 270deg): s distance(>= 25mm) a\n"));
     let text = gcs_core::program::dumps(&e.sketch);
-    assert!(text.contains("over t in (90deg, 270deg) {"), "{text}");
+    assert!(text.contains("every t in (90deg, 270deg): p3 distance(>= 25mm) p0"), "{text}");
     let back = build(&text);
     let over = |sk: &gcs_core::model::Sketch| sk.constraints.iter().filter_map(|c| c.over.clone())
         .collect::<Vec<_>>();
@@ -343,7 +343,7 @@ fn a_limit_is_written_out_in_its_block() {
 #[test]
 fn a_number_the_drawing_works_out_runs_with_the_parameter() {
     let src = slider("param h: Length hint(10)\nparam r: Length hint(10)", "l := 30mm", 10.0, 30.0,
-                     "over t { b distance(<= 8mm, along: std.z) a }\n")
+                     "every t: b distance(<= 8mm, along: std.z) a\n")
         .replace("  s coincident rail\n", "  s coincident rail\n  f := point hint((5, 5))\n  \
                  f distance(5) a\n  f distance(h) e\n  side := line(a, f)\n  rail angle(t) side\n");
     let (e, _) = met(&src);
@@ -360,7 +360,7 @@ const LEVEL: &str = "in std.front {\n  far := point hint((50, -92))\n  fix(x == 
 #[test]
 fn a_claim_over_a_motion_holds_the_numbers_a_band_has_set() {
     let src = include_str!("../../examples/generation/level_stride.sv");
-    let e = crate::common::text::solved(&format!("{src}\n{LEVEL}claim over t {{\n  \
+    let e = crate::common::text::solved(&format!("{src}\n{LEVEL}claim every t: {{\n  \
         distance(leg.toe, level) <= 0.2501mm\n}}\n"));
     let j = gcs_core::program::judge_measured(&e.sketch, &e.map, &e.measured_claims[0]);
     assert_eq!(j.holds, Ok(true), "{:?}", j.reads);
@@ -375,7 +375,7 @@ fn a_claim_over_a_motion_holds_the_numbers_a_band_has_set() {
 fn a_slack_band_leaves_its_numbers_free() {
     let src = include_str!("../../examples/generation/level_stride.sv")
         .replace("band := 0.25mm", "band := 60mm").replace("hint(y: -92)", "hint(y: -120)");
-    let e = crate::common::text::solved(&format!("{src}\n{LEVEL}claim over t {{\n  \
+    let e = crate::common::text::solved(&format!("{src}\n{LEVEL}claim every t: {{\n  \
         distance(leg.toe, level) <= 90mm\n}}\n"));
     let j = gcs_core::program::judge_measured(&e.sketch, &e.map, &e.measured_claims[0]);
     assert!(j.holds.as_ref().is_err_and(|w| w.contains("a free function of `t`")), "{:?}", j.holds);
@@ -388,7 +388,7 @@ fn a_limit_and_a_band_are_met_together() {
     let extra = "in std.front {\n  m := point hint((8, 0))\n  m coincident rail\n  \
                  n := point hint((30, 0))\n  n coincident rail\n  a distance(r) m\n  \
                  a distance(l) n\n  span := line(m, n)\n}\n\
-                 over t { s distance(>= 25mm) a }\n\
+                 every t: s distance(>= 25mm) a\n\
                  every q in span: q distance(>= 9mm) a\n";
     let (e, _) = met(&free_slider(8.0, 30.0, extra));
     let (r, l) = (number(&e, "r"), number(&e, "l"));
@@ -402,7 +402,7 @@ fn a_limit_and_a_band_are_met_together() {
 fn a_place_the_parameter_does_not_reach_moves_to_meet_a_limit() {
     let src = slider("r := 10mm", "l := 30mm", 10.0, 30.0,
                      "in std.front {\n  guard := point hint((5, -9))\n  fix(x == 5) guard\n}\n\
-                      over t { guard distance(>= 2mm, along: std.z) b }\n");
+                      every t: guard distance(>= 2mm, along: std.z) b\n");
     let (e, d) = met(&src);
     close(crate::common::at(&e, "guard")[2], -12.0, 1e-6);
     close(d.limits[0].touched()[0].at, 270.0, 1e-3);

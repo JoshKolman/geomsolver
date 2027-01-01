@@ -50,7 +50,7 @@ pub(super) struct Elab<'p> {
     /// The contacts with a spline whose place along it nothing wrote, each sought where the curve
     /// passed nearest its point as it was stated (`entities::sheet_seeds`).
     pub(super) sought: BTreeSet<u32>,
-    /// The sweep of each claim over measurements a `claim over` holds (#74), by its place in
+    /// The sweep of each claim over measurements a `claim every t: …` holds (#74), by its place in
     /// `Expansion::measured_claims`.
     pub(super) swept: Vec<(u32, crate::model::Sweep)>,
     /// The planar profiles whose tool waits for the rows (#70, `generated::late`).

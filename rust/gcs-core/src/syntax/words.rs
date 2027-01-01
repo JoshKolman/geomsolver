@@ -216,6 +216,20 @@ pub(super) fn word_at(toks: &[(Tok, Span)], i: usize) -> Option<&str> {
     }
 }
 
+/// **What holds as something runs, its `every` at `i`** (#1924): past the `:` of `every t:` or
+/// `every t in (a, b):`, `t` a reference — where `every q in path:` names a new point of a set.
+/// The notation, the parser, the colouring and the signs all ask it.
+pub(super) fn runs_at(toks: &[(Tok, Span)], i: usize) -> Option<usize> {
+    let p = |k: usize, c: char| toks.get(k).map(|(t, _)| t) == Some(&Tok::P(c));
+    let past = (word_at(toks, i)? == "every").then(|| past_ref(toks, i + 1))??;
+    if p(past, ':') {
+        return Some(past + 1);
+    }
+    let interval = word_at(toks, past) == Some("in") && p(past + 1, '(');
+    let k = interval.then(|| matching(toks, past + 1))?? + 1;
+    p(k, ':').then_some(k + 1)
+}
+
 /// **A set literal opening at `i`** (§6.21): `{`, one name, `|`, line breaks between them read
 /// past as the lexer reads past them — the token index of the name it binds, or `None`.  The
 /// parser and the colouring both ask it.

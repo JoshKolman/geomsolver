@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use super::lexer::{lex, Tok};
 use super::words::{
     call_named, joint_word, keyword_names, link_word, named_at_line_end, opens_link, over_chain,
-    over_walks, past_args, set_at, trails_decl, word_at, word_definition_at, opens_block, BLOCKS, MODIFIERS,
-    QUALIFIERS,
+    over_walks, past_args, runs_at, set_at, trails_decl, word_at, word_definition_at, opens_block,
+    BLOCKS, MODIFIERS, QUALIFIERS,
 };
 use super::{Span, Ty, MAX_TEXT};
 use crate::constraints::{is_operator, Fixity};
@@ -129,6 +129,9 @@ pub(super) fn tints(toks: &[(Tok, Span)]) -> Vec<Option<Tint>> {
     let mut walks = false;
     // inside a `scenario NAME { … }` (#510 P4), whose body is lines of its own words
     let mut scenario = false;
+    // past the `:` of the last `every t:` (#1924): what runs is a name before it, and no label,
+    // and what follows it is a statement, or a block of them and no group
+    let mut runs = 0;
     for (i, (t, span)) in toks.iter().enumerate() {
         let prev = i.checked_sub(1).map(|j| &toks[j].0);
         // a unit written against its number is one literal to the parser (`20mm`, `90deg`, `1'
@@ -199,6 +202,12 @@ pub(super) fn tints(toks: &[(Tok, Span)]) -> Vec<Option<Tint>> {
                 continue;
             }
             Tok::Ident(w) if binding && w != "over" => Some(Tint::Def),
+            Tok::Ident(_) if runs_at(toks, i).is_some() => {
+                runs = runs_at(toks, i).unwrap_or(0);
+                at = Next::Word;
+                Some(Tint::Word)
+            }
+            Tok::Ident(_) if i + 2 == runs => None,
             Tok::Ident(_) if walks => Some(Tint::Def),
             Tok::Num(_) if hint > 0 => Some(Tint::Seed),
             Tok::Num(_) => Some(Tint::Num),
@@ -241,8 +250,13 @@ pub(super) fn tints(toks: &[(Tok, Span)]) -> Vec<Option<Tint>> {
         }
         // a group's body is no statements (`dims := {width: 20mm}`): its members are labelled
         // values, as a group's written in place as a member is (`{cyl: {bore: 16mm}}`)
-        if matches!(t, Tok::P('{')) && matches!(prev, Some(Tok::Define) | Some(Tok::P(':'))) {
+        if matches!(t, Tok::P('{')) && matches!(prev, Some(Tok::Define) | Some(Tok::P(':')))
+            && i != runs
+        {
             at = Next::Word;
+        }
+        if i + 1 == runs {
+            at = Next::Start;
         }
         out[i] = tint;
     }

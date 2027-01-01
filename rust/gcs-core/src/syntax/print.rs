@@ -298,7 +298,7 @@ fn printable(k: &StmtKind) -> Result<(), PrintError> {
         // a face carried by a map is a definition, written as one (#357)
         StmtKind::Block(b) if b.image.is_some() => Ok(()),
         StmtKind::Block(_) => Err(PrintError { construct: "repeat and cycle blocks" }),
-        StmtKind::ClaimOver(_) => Err(PrintError { construct: "claim-over bodies" }),
+        StmtKind::ClaimOver(_) => Err(PrintError { construct: "statements over what runs" }),
         // a set is as printable as its body, where a call stands in place or is an instance's
         StmtKind::Set(s) => s.lit.body.iter().try_for_each(|st| match &st.kind {
             StmtKind::Instance(_) if st.chained == super::Chained::No => {
@@ -1102,14 +1102,13 @@ fn write_relation(out: &mut String, r: &Relation) {
         out.push_str(" }");
         return;
     }
-    // a limit along a parameter is written in the block that makes it one (#74): bare, it is a
-    // bound, which chooses a root and moves nothing
+    // a limit along a parameter is written under the quantifier that makes it one (#74): bare, it
+    // is a bound, which chooses a root and moves nothing
     if let Some(s) = &r.over {
         let claim = if r.claim { "claim " } else { "" };
-        out.push_str(&format!("{claim}over {} in ({}, {}) {{ ", super::ref_text(&s.formal),
+        out.push_str(&format!("{claim}every {} in ({}, {}): ", super::ref_text(&s.formal),
                               dim(&s.from), dim(&s.to)));
         write_relation(out, &Relation { over: None, claim: false, ..r.clone() });
-        out.push_str(" }");
         return;
     }
     // in its block (#460) a claim's relation is the block's, and says no `claim` of its own

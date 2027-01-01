@@ -272,13 +272,13 @@ arm_at := arm at swing
 
 #[test]
 fn it_is_said_over_a_declared_parameter() {
-    let lines = said(&format!("{SWUNG}claim clear\nclaim over t {{ clear }}\n\
-                               claim over t in (0deg, 20deg) {{ clear [arm_at, post] }}\n"));
+    let lines = said(&format!("{SWUNG}claim clear\nclaim every t: clear\n\
+                               claim every t in (0deg, 20deg): clear [arm_at, post]\n"));
     assert_eq!(lines.iter().map(|l| l[0].as_str()).collect::<Vec<_>>(), [
         "claim clear — holds, 2 solids, 1 pair (0 near): none shares material",
-        "claim over t in (0, 90): clear — refuted, sampled at 37, 2 solids, 1 pair (1 near): 1 \
+        "claim every t in (0, 90): clear — refuted, sampled at 37, 2 solids, 1 pair (1 near): 1 \
          sharing material",
-        "claim over t in (0, 20): clear [arm_at, post] — sampled success (continuous interval \
+        "claim every t in (0, 20): clear [arm_at, post] — sampled success (continuous interval \
          unproven), sampled at 37, 2 solids, 1 pair (0 near): none shares material",
     ]);
     // the closed form of `interference.rs`: from 42.5deg to 47.5deg the post is in by its height
@@ -291,8 +291,8 @@ fn it_is_said_over_a_declared_parameter() {
 #[test]
 fn a_window_past_a_whole_turns_start_is_read_where_it_comes_round() {
     let round = SWUNG.replace("over (0deg, 90deg)", "over (0deg, 360deg)");
-    let lines = said(&format!("{round}claim over t in (320deg, 380deg) {{ clear }}\n\
-                               claim over t in (320deg, 410deg) {{ clear }}\n"));
+    let lines = said(&format!("{round}claim every t in (320deg, 380deg): clear\n\
+                               claim every t in (320deg, 410deg): clear\n"));
     assert!(lines[0][0].contains("sampled success"), "{lines:?}");
     assert!(lines[1][0].contains("refuted") && lines[1][1].contains(" at t = 40"), "{lines:?}");
 }
@@ -317,7 +317,7 @@ fn what_it_is_not_said_of() {
         assert_eq!(d.len(), 1, "{claim}: {d:?}");
     }
     // a frame's roll moves the solids under it and no others: said over what turns the frame
-    let (_, d) = read(&format!("{SWUNG}claim over swing in (0deg, 20deg) {{ clear }}\n"));
+    let (_, d) = read(&format!("{SWUNG}claim every swing in (0deg, 20deg): clear\n"));
     assert!(d.len() == 1 && d[0].contains("`fix(value == t) swing`"), "{d:?}");
 }
 

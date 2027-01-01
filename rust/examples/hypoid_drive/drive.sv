@@ -108,11 +108,11 @@ pinion_turn := frame
 pinion_turn turns(1) pair.pinion_member.ax
 construction gear_crank_turned := gear_side.turns.crank at(under: gear_turn) 0deg
 construction pinion_crank_turned := pinion_side.turns.crank at(under: pinion_turn) 0deg
-claim over gear_turn in (0deg, 360deg) {
+claim every gear_turn in (0deg, 360deg): {
   gear_crank_turned clear(2mm) frame.body
   gear_crank_turned clear(2mm) pair.pinion_member.material
 }
-claim over pinion_turn in (0deg, 360deg) {
+claim every pinion_turn in (0deg, 360deg): {
   pinion_crank_turned clear(2mm) frame.body
   pinion_crank_turned clear(2mm) pair.gear_member.material
 }

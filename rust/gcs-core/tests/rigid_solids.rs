@@ -263,7 +263,7 @@ const CAM: &str = "unit mm\nuse std\nuse std.sets\nuse std.motion (spins)\n\
     peg := solid({q | q in std.sets.Cylinder(bx, r: 5mm)\n  c distance(in: (0mm, 10mm), along: bx) q})\n\
     turn := frame\nturn spins(1) std.top.origin\nfix(value == t) turn\n\
     cam_at := cam at turn\n\
-    claim over t {\n  cam_at clear(1mm) peg\n}\n";
+    claim every t: {\n  cam_at clear(1mm) peg\n}\n";
 
 /// **A placement is its source moved, whatever the source reads** (#412): a solid placed in a
 /// frame its parameter turns is keyed by its source as it is stated and the pose it is placed at
@@ -297,7 +297,7 @@ fn a_placed_solid_whose_source_stands_in_the_world_is_moved_where_stood() {
 fn a_claims_window_about_the_start_of_a_turn_reads_the_solids_placed_there() {
     let judged = |value: &str| {
         let e = crate::common::read(&CAM.replace("90deg)", "360deg)").replace("value == t", value)
-            .replace("over t {", "over t in (300deg, 420deg) {"));
+            .replace("every t: {", "every t in (300deg, 420deg): {"));
         let mut sk = e.sketch.clone();
         assert!(solve::solve(&mut sk, Default::default()).success);
         gcs_core::diagnose::judge_solids(&sk).remove(0)

@@ -125,7 +125,7 @@ horizontal g2
 vertical g3
 wall_f := face(g0, g1, g2, g3)
 wall := solid(std.solids.Prism(wall_f, from: -3mm, to: 0))
-claim over reach in (10mm, 40mm) { arm clear(1mm) wall }
+claim every reach in (10mm, 40mm): arm clear(1mm) wall
 claim arm clear(1mm) wall
 }
 ";
@@ -193,12 +193,12 @@ fn what_is_written_wrong_is_refused() {
     refused(format!("{two}claim aA clear(2mm) sB_\n"), Code::E040, "relates solids");
     // a sweep along something that is not a free variable
     refused(
-        format!("{two}claim over aA in (0deg, 90deg) {{ sA_ clear(2mm) sB_ }}\n"),
+        format!("{two}claim every aA in (0deg, 90deg): sA_ clear(2mm) sB_\n"),
         Code::E040,
         "geometry, not a free variable",
     );
     refused(
-        format!("{two}claim over nope in (0deg, 90deg) {{ sA_ clear(2mm) sB_ }}\n"),
+        format!("{two}claim every nope in (0deg, 90deg): sA_ clear(2mm) sB_\n"),
         Code::E040,
         "not a free variable, a declared parameter or a motion of this drawing",
     );
@@ -224,7 +224,7 @@ component Swing(ax: line, a: point, b: point) {
   arm := Ball(a, r: 2mm)
   post := Ball(b, r: 3mm)
   swung := arm.body at(under: spin) 0deg
-  claim over spin in (0deg, 360deg) { swung clear(1mm) post.body }
+  claim every spin in (0deg, 360deg): swung clear(1mm) post.body
 }
 o := point
 fix((0, 0, 0)) o
@@ -236,7 +236,7 @@ b := point
 fix((0, -15.5, 0)) b
 spindle := line(o, t)
 swing := Swing(spindle, a, b)
-claim over swing.spin in (0deg, 360deg) { swing.swung clear(1mm) swing.post.body }
+claim every swing.spin in (0deg, 360deg): swing.swung clear(1mm) swing.post.body
 claim swing.arm.body clear(1mm) swing.post.body
 ";
 
@@ -275,7 +275,7 @@ fn a_judge_stepped_a_pose_at_a_time_comes_to_the_verdicts() {
     let first = judge.progress(&sk);
     assert_eq!((first.claim, first.claims, first.pose, first.poses), (0, 2, 0, SWEEP_STEPS + 1));
     assert_eq!(first.fraction(), 0.0);
-    assert!(first.doing().starts_with("judging claim over reach"), "{}", first.doing());
+    assert!(first.doing().starts_with("judging claim every reach"), "{}", first.doing());
     assert!(first.doing().ends_with("(1 of 2), pose 1 of 37"), "{}", first.doing());
     let (mut steps, mut last) = (0, 0.0);
     while !judge.step(&sk) {
@@ -450,8 +450,8 @@ swing turns(1) pivot
 fix(value == t) swing
 shown := arm at swing
 claim shown clear(0.5mm) post
-claim over t in (0deg, 90deg) { shown clear(0.5mm) post }
-claim over t { shown clear(0.5mm) post }
+claim every t in (0deg, 90deg): shown clear(0.5mm) post
+claim every t: shown clear(0.5mm) post
 ";
 
 /// A slider-crank whose crank angle is `t`, and a pin on the slider passing a pin on the rail:
@@ -484,7 +484,7 @@ in std.front {
 }
 slider := solid(std.solids.Prism(face(sc), from: 0mm, to: 5mm))
 wall := solid(std.solids.Prism(face(wc), from: 0mm, to: 5mm))
-claim over t in (0deg, 180deg) { slider clear(4mm) wall }
+claim every t in (0deg, 180deg): slider clear(4mm) wall
 ";
 
 #[test]
@@ -549,9 +549,9 @@ fn a_claim_over_a_declared_parameter_follows_its_march() {
 #[test]
 fn a_claim_over_a_declared_parameter_is_refused_outside_it() {
     let base = SWUNG_BY_T.split("claim").next().unwrap();
-    refused(format!("{base}claim over t in (0deg, 120deg) {{ shown clear(0.5mm) post }}\n"),
+    refused(format!("{base}claim every t in (0deg, 120deg): shown clear(0.5mm) post\n"),
             Code::E103, "stretch of its interval, (0deg, 90deg)");
-    refused(format!("{base}claim over nope {{ shown clear(0.5mm) post }}\n"),
+    refused(format!("{base}claim every nope: shown clear(0.5mm) post\n"),
             Code::E103, "names no parameter declared here");
 }
 
@@ -602,7 +602,7 @@ fn a_claim_over_one_frame_says_what_it_leaves_standing() {
     let src = TRAIN.replace("{claim}", "\
 construction sun_at := sun at(under: sun_turn) 0deg
 construction planet_at := planet at(under: planet_turn) 0deg
-claim over sun_turn in (0deg, 60deg) { sun_at clear(1mm) planet_at }
+claim every sun_turn in (0deg, 60deg): sun_at clear(1mm) planet_at
 ");
     let e = read(&src);
     let said: Vec<_> = e.diags.iter()
@@ -613,7 +613,7 @@ claim over sun_turn in (0deg, 60deg) { sun_at clear(1mm) planet_at }
         of `planet_turn`, and a claim over `sun_turn` turns only what is placed under `sun_turn`"),
         "{m}");
     assert!(m.contains("`fix(value == -t) planet_turn`"), "{m}");
-    assert!(m.ends_with("and claim over `t`"), "{m}");
+    assert!(m.ends_with("and claim `every t: …`"), "{m}");
     let [v] = &verdicts(&e)[..] else { panic!("one claim") };
     assert_eq!(v.holds(), Some(false), "the sun's peg runs into the planet's held still");
     for p in v.poses() {
@@ -633,7 +633,7 @@ claim over sun_turn in (0deg, 60deg) { sun_at clear(1mm) planet_at }
 construction sun_at := sun at(under: sun_turn) 0deg
 construction copy := planet at(under: planet_turn) 0deg
 held := solid(copy)
-claim over sun_turn in (0deg, 60deg) {
+claim every sun_turn in (0deg, 60deg): {
   sun_at clear(1mm) planet
   sun_at clear(1mm) held
 }
@@ -652,7 +652,7 @@ fix(value == t) sun_turn
 fix(value == -sun_turn.value) planet_turn
 construction sun_at := sun at sun_turn
 construction planet_at := planet at planet_turn
-claim over t in (0deg, 60deg) { sun_at clear(1mm) planet_at }
+claim every t in (0deg, 60deg): sun_at clear(1mm) planet_at
 ").replace("planet_turn spins(-1) c", "planet_turn spins c");
     let e = read(&src);
     assert!(e.diags.is_empty(), "{:#?}", e.diags);

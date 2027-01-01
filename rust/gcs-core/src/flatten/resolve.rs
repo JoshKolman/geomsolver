@@ -1115,9 +1115,6 @@ fn rewrite(
             if look.find(&c.formal, sc).is_some() {
                 fix(&mut c.formal, bad);
             }
-            if let Some(g) = c.seen_from.as_mut() {
-                fix(g, bad);
-            }
             for inner in &mut c.body {
                 if let StmtKind::Relation(rel) = &mut inner.kind {
                     rewrite_relation(rel, sc, look, bad, &fix);

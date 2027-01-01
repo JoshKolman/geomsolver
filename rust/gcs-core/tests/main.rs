@@ -143,6 +143,7 @@ mod envelope;
 mod evaluated_solid;
 mod every_example;
 mod examples_sv;
+mod every_quantifier;
 mod export_contracts;
 mod expr;
 mod elastica;

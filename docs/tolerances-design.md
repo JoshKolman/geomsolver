@@ -78,7 +78,7 @@ Everything but the claims elaborates today. Run as it is, it shows why this is t
 * **The drawing stands at one end.** The slot is drawn at 19.9 mm, not 20. The nominal appears nowhere.
 * **Each deviation is reported as a motion**: "driven by e1", "followed from −0.1mm to 0.1mm".
 * **The claim must list every deviation.** One left out is held at its start, and the claim can hold.
-* **Its verdict is a sample.** `claim over e1 { … }` says today "holds, read at 165 places and refined".
+* **Its verdict is a sample.** `claim every e1: …` says today "holds, read at 165 places and refined".
 * **No value may read one**, so `bore := 25mm + b` is refused.
 
 ### B. The number carries its limits (chosen)

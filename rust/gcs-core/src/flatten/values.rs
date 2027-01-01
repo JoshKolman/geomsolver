@@ -2349,7 +2349,7 @@ impl<'a> Walk<'a> {
         }
     }
 
-    /// **A claim over measurements in a swept claim's body** (#74), `claim over t { distance(toe,
+    /// **A claim over measurements in a swept claim's body** (#74), `claim every t: { distance(toe,
     /// ground) <= 2mm }`: recorded as a lone one is, and judged at every sample of the sweep the
     /// elaborator gives it — its place in `Expansion::measured_claims`, which the sweep is kept
     /// by.  `None` where it was refused, or recorded by an earlier walk of the body (§6.21).
