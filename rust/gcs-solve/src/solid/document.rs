@@ -392,7 +392,7 @@ impl Holders {
 }
 
 /// What solid `def` is the material of, or a copy of: a body's stock and what is in union with it.
-fn material(def: &SolidDef) -> impl Iterator<Item = u32> + '_ {
+pub(super) fn material(def: &SolidDef) -> impl Iterator<Item = u32> + '_ {
     let (one, on) = match def {
         SolidDef::Body { stock, on, .. } => (Some(*stock), &on[..]),
         def => (copied(def).map(|(source, _)| source), &[][..]),

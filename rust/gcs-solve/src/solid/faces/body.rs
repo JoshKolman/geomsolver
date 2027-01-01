@@ -189,6 +189,8 @@ impl BodyFaces {
         if !crate::solid::EVALUATES {
             return Err(crate::solid::UNEVALUATED.into());
         }
+        // (a tool with no end has none to finish, #1966)
+        crate::solid::endless::held(sk, body)?;
         if readers_of(sk, body).is_empty() {
             return cached(sk, body);
         }

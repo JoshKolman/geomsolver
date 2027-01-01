@@ -633,6 +633,24 @@ placement carries inside the blank; CLI test readers zero the offset.
   What a mirrored instance made is ended, read from outside it, where that reads it: the reflection is a
   step of the use as a placement is (`each_use`'s `Step::Image`).  `tests/endless_members.rs` is the gate,
   each volume its closed form in every order; the kernel's is `a_box_ends_a_set_as_material_does`.
+- **What a tool with no end cuts ends the cut, not the tool** (#1966, `solid::endless`).  A prism through
+  everything, a roll through everything and a set its terms do not close are run, by the evaluator, past
+  the material of the bodies they are applied to.  How far is nothing of the drawing's, so nothing else
+  is made of it:
+  - **A copy or a body made of one is refused unless something ends it** (`endless::unended`, E080 at its
+    declaration, one made of itself E041): a body with an end that it is cut from or kept with, or
+    what it is part of.  `slot cut plate`, `body := solid(slot)` refuses `body`, as it is refused where
+    `slot` cuts nothing (there by the name of `slot`).  The innermost is refused, once; and what the
+    solve leaves open is refused in the same words of the solved drawing (`unended_as_it_stands`).
+  - **No solid with no end of its own is read as one** (`endless::held`), a tool that cuts soundly
+    among them: not evaluated, meshed, drawn, sectioned, exported or written, its volume and `--where`
+    not built, a claim of it undecided, and it is no object (`model::objects`) where only its copies
+    cut.  `Sketch::exact_part` and `export::exact_part` are the part of a body it cuts, which is ended.
+  - **No set reads the whole of one, nor an end of a prism through everything** (`endless::reads`): a
+    sweep of it, a set at a distance from it, one grown, a round at its `near` or `far`, are refused.  Its
+    sides are where they are drawn, and a round along them is the tool's.
+
+  `tests/endless_bodies.rs` is the gate.
 - **A body's own set is made first, and what is in `union` with it is added to that** (#1929,
   `Sketch::join_body`).  `boss union body`, `body := solid({ q | q in a; q in b })`, is
   `(a ∩ b) ∪ boss`.  The set is the declaration's, whole where it is written, and a statement elsewhere
@@ -697,11 +715,12 @@ placement carries inside the blank; CLI test readers zero the offset.
   read again with them ended by the bodies it is itself made of: its operands and the bodies its terms
   read the faces of, all the way down.  **No bound on the other's extent is asked for**, so none has to
   be proved: a field's support is a box to size by, not a proof (`region::general`).  The body with no
-  exact build is refused still, in its own name.  **An end that shows is every body's**: the tool asked
-  for itself, or standing as material, or its faces read, is ended by all it is applied to and refused
-  with any of them, never made short.  Where every body is built nothing is read again, and the solid is
-  the one it was.  A cycle is refused however its tools are ended.  A roll through everything is found
-  by every body's field all the same (`roll::interval`), so a body with no field refuses it.
+  exact build is refused still, in its own name.  **An end that shows is every body's**: the tool
+  standing as material, or its faces read, is ended by all it is applied to and refused with any of
+  them, never made short; asked for itself it is no solid (#1966, above).  Where every body is built
+  nothing is read again, and the solid is the one it was.  A cycle is refused however its tools are
+  ended.  A roll through everything is found by every body's field all the same (`roll::interval`), so a
+  body with no field refuses it.
   `tests/through_inexact.rs` is the gate.
 - **What ends a tool is nothing the body it cuts is made of, and is read past a copy of that body**
   (#1913, `document::Materials`).  A tool with no end of its own (a prism or a roll through
