@@ -2527,6 +2527,8 @@ point whose side of the solid no ray settles is read as nothing.
 `bearing::a_shaft_bears_in_a_bore_of_its_radius_over_the_length_they_share`,
 `bearing::a_cone_bears_in_its_seat_and_a_ball_on_its_washer`,
 `bearing::a_film_a_solve_leaves_is_contact_and_a_thicker_one_is_not`,
+`bearing::a_ring_bears_in_its_groove`, `bearing::a_swept_wall_bears_on_one_of_its_own_curve`,
+`bearing::a_splines_sheet_bears_on_one_of_its_own_curve`,
 `bearing::what_is_not_read_is_never_said_to_bear`.
 
 **A face of one solid bears on a face of another where they lie on one surface, their materials
@@ -2536,14 +2538,21 @@ where they are one to that, so that what is shared is known the better. Each bou
 is cut where it crosses the other's (`query::crossings_in`, else `enclosed_crossings`) and at the
 other's ends, and each piece is in the other face, out of it or along its edge (`face_place`): those
 in, and those along with both faces to the one side, go round what is shared. Its area is the integral
-round them of a form whose rate is area, on a plane, a cylinder, a cone and a sphere, given with how
+round them of a form whose rate is area, on a plane, a cylinder, a cone and a sphere, on a ring cut
+open where no edge comes, on a wall a curve sweeps (its length by its height) and on a spline's sheet (by
+the area under each edge, read along it; #1956), given with how
 far off it may be: the edges' length by the tolerance, and the gaps between the pieces. Under that it is
 an edge or a point shared, and no area.
 
 **What is not read is refused, never said to bear**: pieces that do not close up, a crossing not
-proved, one surface of another kind than the four, and two that may be one and are not known to be (a
-spline's, a sweep's, an affine image's). Two of the plain kinds (`plain`), neither so nearly another
-of them that the faces could not tell, are two surfaces where `same_over` says so.
+proved, one surface of another kind than those, a ring bounded all the way round both its ways, a
+sheet closed on itself or drawn in to a point, and two that may be one and are not known to be. Two
+sheets are known to be one where one curve sweeps both one way, or one net gives both, and by nothing
+less: that their points agree to a tolerance is no proof. Two of the plain kinds (`plain`), neither so
+nearly another of them that the faces could not tell, are two surfaces where `same_over` says so; two
+of any other are where they are shown to stand apart (`apart`), each face's surface halved across its
+parameters and the boxes its enclosure proves standing clear of the other's, past the reach within
+which two may be one (#1956). Shown neither, the two are refused, and why is said.
 
 **How far apart two that do not bear stand is found, not proved** (`least`): the nearest of points
 spread along the edges and over the inside of each, closed on. It is the distance of two points of the

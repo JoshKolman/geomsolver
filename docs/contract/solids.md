@@ -784,9 +784,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`Brep::placed`); the reading is the kernel's (`brep::bearing`, its contract's *A face bears on a
   face where the two share area*).  **Two surfaces are one to `clear::CONTACT`** of the larger
   solid's size, what an assembly's interference takes for contact, and what they share is read to
-  the kernel's own tolerance where they are one to that.  **What is not read never holds**: a body
-  with no exact build, a face nothing is left of, a pose that is no solution, two faces that may lie
-  on one surface the kernel has no reading of — undecided, and why.  A patch unread beside one that
+  the kernel's own tolerance where they are one to that: on a plane, a cylinder, a cone, a ball, a
+  ring, a wall swept along a curve and a spline's sheet (#1956).  **What is not read never holds**: a body
+  with no exact build, a face nothing is left of, a pose that is no solution, two faces neither known
+  to be one surface nor shown to stand apart — undecided, and why.  A patch unread beside one that
   touches leaves the area `at least`.  The claim is of the two faces and nothing else: material the
   solids share elsewhere is `clear`'s to say.  Not read over a sweep (`claims::unswept`).
   `tests/faces_touching.rs` is the gate.
