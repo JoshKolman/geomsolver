@@ -323,7 +323,7 @@ between its two; everything else — the number, a selector, a third entity — 
 the word:
 
 ```sv part
-horizontal line1
+horizontal line1                     // std.place's word: use std.place (horizontal) (1.9)
 radius(25) circle1
 length(6) line1
 fix((0, 0)) p1
@@ -350,7 +350,7 @@ whichever is written first (`l tangent g` is `g tangent l`).
 | `tangent` | infix | line–circle/arc (`at: p1`/`p2` for tangency at that end; `side:` the centre's side, alone or beside `at: p1`; a line and a round in space, or in two views, touch in the round's plane, `side:` looking down its normal, read off the drawing when unsaid); circle/arc–circle/arc (`external: true/false`; where they meet already, `at:` that point, or `at: start`/`end` of an arc written first); arc–line (`at: start`/`end`); spline or curve–line; any path–line `at:` a point a relation holds on the path (below); a line or set to a set (1.13); a plane to a line, circle, arc or curve traced in space `at:` a point held on it — the plane through the point holding the tangent, `T tangent(at: m) k` (1.14, *Developable panels*) |
 | `equal` | infix | two lines (length) or two circles/arcs (radius) |
 | `curvature` | infix | spline or curve and a circle/arc: the osculating circle there |
-| `horizontal`, `vertical` | prefix | a line. Between two points they are `std.place`'s words (1.9): `use std.place (horizontal)`, then `a horizontal b` |
+| `horizontal`, `vertical` | prefix, infix | a line, `horizontal l`, or two points, `a horizontal b`. Words of `std.place`, not of the language (1.9): `use std.place (horizontal, vertical)` reads each both ways |
 | `level(dir)` | infix | two points with the same ordinate along `dir` (an axis, a line, or `u`/`v`), so with no step between them that way: `level(v)` is one height, and `level(u)` one straight above the other; a point and a plane with `u`/`v`. `distance(0, along: …)` is the same row with a number of zero, a dimension |
 | `angle` | infix | two lines, directed (below); in space, an axis and a line or axis, unsigned — or, with `about: a`, directed about axis `a` (below). `l1 angle(l3, l4) l2` equates two angles |
 | `radius` | prefix | a circle or arc |
@@ -672,11 +672,14 @@ A chain writes a run of elements and the relations between them on one line.
 ```text
 CHAIN  ::= LINK (JOINT LINK)* ['->' INFIX* 'close']
 LINK   ::= PREFIX* DECL | REF
-PREFIX ::= a one-operand constraint word         horizontal, vertical, radius(..)
+PREFIX ::= a one-operand constraint word         radius(..), length(..)
+         | a relation word of one operand, defined in the file or imported (1.9)
+                                                 horizontal, vertical
          | step(u: E, dv: E, from: P)            where a line's end stands (below)
 JOINT  ::= '->' INFIX*  |  INFIX+               the marker once, before the words
          | '->' ROUND                            a corner rounded (below)
 INFIX  ::= tangent | equal | any two-operand constraint word
+         | a relation word of two operands, defined in the file or imported (1.9)
 ROUND  ::= round(r: E)  |  '(' NAME ':=' round(r: E) ')'
 ```
 
@@ -705,6 +708,11 @@ right (`p1 -> p2` on a line, `start -> end` counter-clockwise on an arc).
   arc(sense: cw)` turns one way and then the other, and an anonymous link
   may stand in parentheses as a named one does, `(line(a, b)) -> round(r: 4mm) (line(b, c))`
   (0.219).
+- **A relation word of your own, or an imported one, stands where the language's do** (0.408):
+  `hz (l := line(a, b)) -> sq (k := line)` with `hz l := …` and `a sq b := …` defined in the file,
+  `l -> turned(theta: 90deg) (k := line)` under `use std.place (turned)`. A word defined both ways
+  goes with the link it stands before, as `vertical` does. `-> tangent` alone finds the corner by
+  itself: a word whose body says `a tangent b` says the tangency its body states.
 - With no `->`, a bare element keyword is a name (0.239): `p distance(r) axis` relates `p` to the
   formal `axis`, and is E101 where nothing is called so. Write `a equal line()` to declare one there.
 - `equal` is polymorphic (length or radius); `a equal b equal c` is two statements.
@@ -970,6 +978,7 @@ closes and is refused on an open chain. A hole at every edge's midpoint, sized b
 ```sv
 unit mm
 use std
+use std.place (horizontal, vertical)
 in std.front {
   a := point
   b := point hint((60, 0))
@@ -1187,6 +1196,7 @@ if need be, nested by name or in place:
 ```sv
 unit mm
 use std
+use std.place (horizontal)
 
 sizes := {length: 20mm}
 layout := {front: std.front, origin: std.origin}
@@ -1473,6 +1483,7 @@ worked case: a dimension module, a parts module and one module per part.
 
 ```sv
 a horizontal b := a level(v) b                   // std.place
+horizontal l := l.p1 level(v) l.p2               // std.place: the same word of a line
 a above(d) b := b distance(d, along: v) a        // r above(7) q: r stands 7 above q
 l1 flush(d) l2 := {                              // parallel, and d apart
   l1 parallel l2
@@ -2604,6 +2615,7 @@ itself (`face(hole)`).
 unit mm
 use std
 use std.solids
+use std.place (horizontal, vertical)
 
 in std.front {
   a := point
@@ -2870,7 +2882,7 @@ A ring, a rectangle turned whole about a line in its plane:
 ```sv
 unit mm
 use std
-use std.place (horizontal)
+use std.place (horizontal, vertical)
 use std.solids
 
 in std.front {
@@ -4657,6 +4669,7 @@ on it or off it, is swept along it without being drawn again in the frame:
 unit mm
 use std
 use std.stations
+use std.place (horizontal)
 in std.front {
   route := line(std.origin, hint((30, 0)))
   length(30mm) route
@@ -4921,6 +4934,7 @@ Each was run through `solventc`; the DOF and state quoted are what it reported.
 
 ```sv
 use std
+use std.place (horizontal)
 
 in std.front {
   a := point
@@ -4942,6 +4956,7 @@ be: it only says which side of `a` to put `b`.
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 w := 60
 h := 40
@@ -4970,6 +4985,7 @@ reads as the outline.
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 param w := 60
 
@@ -4997,6 +5013,7 @@ give the input another value.
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 param s: Length         // an unknown: declared, no value...
 
@@ -5022,6 +5039,7 @@ The lengths must agree, but nothing says what they are, so one freedom remains. 
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 in std.front {
   a := point
@@ -5048,6 +5066,7 @@ in std.front {
 
 ```sv
 use std
+use std.place (horizontal, vertical)
 
 component Rung(a: point, len: Length) {
   b := point hint((a.x + len, a.y))
@@ -5143,6 +5162,7 @@ with `t coincident(t == 30) f` (DOF 0).
 
 ```sv
 use std
+use std.place (horizontal)
 
 component Unwind(c: circle, datum: line, phase: Angle, u: Angle) {
   t := point
@@ -5328,6 +5348,7 @@ plane tilts 30°. `skew_axes.sv` adds a shaft about each axis.
 unit mm
 use std
 use std.sets
+use std.place (horizontal)
 Ng := 48          // gear teeth
 Np := 24          // pinion teeth
 module := 4mm
@@ -5406,6 +5427,7 @@ centre distance.
 
 ```sv
 use std
+use std.place (horizontal)
 
 in std.front {
   a := point

@@ -1377,11 +1377,16 @@ pub(super) fn rewrite_relation(
     bad: &mut Vec<(Code, Span, String)>,
     fix: &impl Fn(&mut Ref, &mut Vec<(Code, Span, String)>),
 ) {
+    let root = || Scope { prefixes: vec![String::new()], closed: false, ..sc.clone() };
     // the operands a defined word was written with, read where it was written (§9.9);
     // the body holds the same references, so one that names nothing is said there
     if let Some(w) = rel.word.as_mut() {
         for r in w.ops.iter_mut() {
-            if let Some((abs, rest)) = look.find(r, sc) {
+            let found = match super::keys::names_operand(&r.root.text) {
+                true => look.find(r, &root()),
+                false => look.find(r, sc),
+            };
+            if let Some((abs, rest)) = found {
                 r.root = Name { text: abs, span: r.root.span };
                 r.path = rest.into_iter().map(|f| Seg::Field(Name::new(f))).collect();
             }
@@ -1401,8 +1406,7 @@ pub(super) fn rewrite_relation(
     }
     // the point a set's use puts on it (§6.21), by its absolute name
     if let Some(u) = rel.used.as_mut() {
-        let root = Scope { prefixes: vec![String::new()], closed: false, ..sc.clone() };
-        if let Some((abs, rest)) = look.find(&u.point, &root) {
+        if let Some((abs, rest)) = look.find(&u.point, &root()) {
             u.point.root = Name { text: abs, span: u.point.root.span };
             u.point.path = rest.into_iter().map(|f| Seg::Field(Name::new(f))).collect();
         }
