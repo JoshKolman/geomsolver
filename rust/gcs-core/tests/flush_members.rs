@@ -158,6 +158,20 @@ fn members_flush_all_over_are_one() {
     }
 }
 
+/// **Sides flush only where the drawing solves**: the second member's outline seeded up to a millimetre off the
+/// first's, and fixed on it.  The faces are named again where it solves.
+#[test]
+fn sides_flush_only_where_the_drawing_solves() {
+    let member = "in std.top {\n  a1 := point hint((-9, -9))\n  a2 := point hint((9.5, -9.2))\n  \
+        a3 := point hint((9.2, 9.3))\n  a4 := point hint((-9.4, 9.1))\n  \
+        fix((-10, -10)) a1\n  fix((10, -10)) a2\n  fix((10, 10)) a3\n  fix((-10, 10)) a4\n  \
+        k := line(a1, a2)\n  l := line(a2, a3)\n  m := line(a3, a4)\n  n := line(a4, a1)\n}\n\
+        construction moved := solid(std.solids.Prism(face(k, l, m, n), from: -2mm, to: 3mm))\n";
+    for body in orders(&["in plate", "in moved", "in slot"]) {
+        close(volume(&format!("{member}{body}body.slot round(r: 0.5mm) body.plate")), rounded());
+    }
+}
+
 /// **Curved faces flush**: two rods on one axis, the rim of `rod`'s own end rounded.
 #[test]
 fn two_cylinders_on_one_axis() {

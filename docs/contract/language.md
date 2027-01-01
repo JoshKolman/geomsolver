@@ -399,24 +399,29 @@ list of `B`, its left a face (E103 where it is none, a point being asked of one 
 past a face (`a.side`) is E103 on either side of any of them (`values::decide`). Gate:
 `when::a_when_that_asks_of_faces_is_retired`, `when::a_path_past_a_face_is_refused`.
 
-**A face by two names (#1930).** What is asked of a name is asked of the face it names, so two names of
-one face, two members' faces flush with one another ([sets.md](sets.md)), come out alike. `a == b` holds of
-them (`faces::Flush::one`: the same patches of the boundary, and no others), and `c in B` of a name whose
-whole face is among `B`'s (`Flush::among`), a path's, a set's or an `every`'s. Where two faces are flush over a
-part, each name is its own face: neither `==` nor `in` holds, and they meet. A symmetric family given one
-face by two names is one instance (`Walk::face_once`, `flatten/same.rs`), so `round(r) body` rounds an edge
-of both once, and what runs over faces, a set, a block or a word's `A`, has such a face once, by the first
-of its names (`listing`). A name and a round's cap lying on its
-face stay two things. Read where the faces are, in the layer the condition stands in, and again where the
-drawing solves (`flatten::FlushRead`): flush in one place and not in the other, the faces are read again at
-the solve, and E080 says so where that does not settle it. Gate:
-`flush_members::a_condition_over_a_face_of_two`, `flush_members::an_edge_of_two_names_is_rounded_once`. **An edge both of whose faces are both members' is each member's own**
-(`BodyFaces::creases`): two members overlapping and flush on two sides of the overlap do not meet along the
-edge those make, and `foot round(r) plate` rounds the crease alone (`rounds/bracket.sv`), as in either order
-it did. That is of a face going on past the overlap as its own member's; faces wholly one are one face, so
-where two members are flush all over, `plate.faces` are `block.faces` and a round between them is a round of
-each edge. Gate: `flush_members::an_edge_both_sides_of_which_are_both_s_is_each_ones_own`,
-`flush_members::members_flush_all_over_are_one`, `round_lowering::a_round_a_slot_cuts_ends_on_the_slots_sides`.
+**A face by two names (#1930).** What is asked of a name is asked of the face it names, so two names
+of one face, two members' faces flush with one another ([sets.md](sets.md)), come out alike. `a ==
+b` holds of them (`faces::Flush::one`: the same patches of the boundary, and no others), and `c in
+B` of a name whose whole face is among `B`'s (`Flush::among`), a path's, a set's or an `every`'s.
+Where two faces are flush over a part, each name is its own face: neither `==` nor `in` holds, and
+they meet. A symmetric family given one face by two names is one instance (`Walk::face_once`,
+`flatten/same.rs`), so `round(r) body` rounds an edge of both once, and what runs over faces, a set,
+a block or a word's `A`, has such a face once, by the first of its names (`listing`). A name and a
+round's cap lying on its face stay two things. Read where the faces are, in the layer the condition
+stands in, and again where the drawing solves (`flatten::FlushRead`): flush in one place and not in
+the other, the faces are read again at the solve, and E080 says so where that does not settle it.
+Gate: `flush_members::a_condition_over_a_face_of_two`,
+`flush_members::an_edge_of_two_names_is_rounded_once`,
+`flush_members::sides_flush_only_where_the_drawing_solves`.
+
+**An edge both of whose faces are both members' is each member's own** (`BodyFaces::creases`): two
+members overlapping and flush on two sides of the overlap do not meet along the edge those make, and
+`foot round(r) plate` rounds the crease alone (`rounds/bracket.sv`), as in either order it did. That
+is of a face going on past the overlap as its own member's; faces wholly one are one face, so where
+two members are flush all over, `plate.faces` are `block.faces` and a round between them is a round
+of each edge. Gate: `flush_members::an_edge_both_sides_of_which_are_both_s_is_each_ones_own`,
+`flush_members::members_flush_all_over_are_one`,
+`round_lowering::a_round_a_slot_cuts_ends_on_the_slots_sides`.
 
 **Faces that meet ([0.187], #625).** `a meets b` (`Cond::Meets`, made by `parse_condition_in`
 only, refused by `expr::decide`) holds where two faces of one solid share an edge or a corner of
