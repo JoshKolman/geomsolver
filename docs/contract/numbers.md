@@ -109,7 +109,8 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   same drawing used from one in inches.
   **A number is checked wherever it is stated**: a set's body bounds its point and is no row, and
   an interval's high end is no row's number, so `program::regions::of_slot` asks of each what the
-  solve's reading asks of a row's (`units::a_set_and_an_interval_take_a_length_as_a_row_does`).
+  solve's reading asks of a row's (`units::a_set_and_an_interval_take_a_length_as_a_row_does`), and
+  says of one that mixes two what it says of a row's (#1970: `in: (1mm, 3mm + 2deg)`).
   **So is a bound on measurements** (#1952, `Measured::dimension`): a measurement is what it
   measures, `+` and `-` demand agreement, a product and a quotient are what they come to, and the
   two sides are one dimension (`la * distance(p, a) + lb * distance(p, b) >= la * lb`, an area each

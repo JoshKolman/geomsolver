@@ -381,6 +381,7 @@ mod set_chains;
 mod set_picks;
 mod set_regions;
 mod set_mistakes;
+mod library_mistakes;
 mod set_rings;
 mod set_sheets;
 mod set_traces;
