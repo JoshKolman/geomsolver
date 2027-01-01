@@ -12,6 +12,12 @@ the first's alone, so a round between two members with flush sides no longer cha
 (#1930). A member of an `or` with no end of its own, a prism through everything, is ended by a solid the
 whole set is kept within, which was E080 (#1935).
 
+A round filling a concave edge whose face is lower than its ball would touch it is held by the edge that
+face ends at, and stops there (#1931). It was refused (0.406). A chamfer there is refused as before, and so is
+a round no one edge holds to the end of its run. **So a round on a side that runs out to a toe may be refused
+where it was built**, cut along the slope and not as a ball leaves it. `S.reach`, beside `S.ends`, is the set of
+points no farther from an edge than its two faces reach, which `std.rounds` says this with.
+
 `a clear(0mm) b` holds of two solids that touch and share nothing. It was undecided, or refuted of two flat
 ones (#1936).
 

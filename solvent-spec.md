@@ -1106,9 +1106,11 @@ faces that meet. And which faces meet (`meets`) and how a face lies (`parallel`,
 rounds leave it, the faces they made among `part.box`'s, and `part.box.near round(r: 1mm)
 part.box` rounds the top's whole rim, round the arcs of the rounds that came to it, one tangent
 run. **[0.406]** **What fills a concave edge
-stands on both faces, all along its run**: a round or a chamfer that would reach past an edge where
-either ends, with nothing beyond it, would hang in the air there, and is refused (**E080**), naming the
-face, the edge it ends at and how low that is. **[0.149]** **Against the smooth surface**: the ball and
+stands on both faces, all along its run.** **[0.407]** Where a face ends at an edge, with nothing beyond
+it, before the ball would touch it, the ball is held by that edge: a round's fill goes from the edge to
+the ball's touch on the other face, and nothing of it is past the edge. Where no one edge holds the ball
+so to the end of the run, and for every chamfer that would reach past such an edge, it is refused
+(**E080**), naming the face, the edge it ends at and how low that is. **[0.149]** **Against the smooth surface**: the ball and
 the flat stand against each face's `F.smooth` (§6.21), so where a face goes on tangent into another
 — the far face of a plate into its rim's round — a chamfer's leg, or a ball rolled along an edge on
 it, follows it across the seam, and what a concave chamfer adds rests on the round rather than on
@@ -2797,7 +2799,8 @@ nothing too, and is said (**W120**), with why. **[0.403]** Each statement of a c
 judged by itself, in each instance, and one in a `repeat` by all its copies: it is said where it is
 written, naming the instances it makes nothing in.
 
-**Members** **[0.70]**. `S.ends` (where the edge a set is ends, below), `boundary(F.side)` (a face's or a
+**Members** **[0.70]**. `S.ends` (where the edge a set is ends, below), **[0.407]** `S.reach` (how far an edge's
+faces reach, below), `boundary(F.side)` (a face's or a
 set's whole surface), **[0.149]** `F.smooth` (a face's surface carried on across every seam where a
 face of its body goes on from it tangent — the faces named and those, each piece's surface
 beside it, a distance from it or a side of it the one of the piece whose patch is nearest;
@@ -2877,6 +2880,13 @@ normal turns more than a degree from square to the run, off its end, kept on its
 a face lying alongside the run ends nothing.
 `outside` is **E040**: past where an edge ends is no region. `edge` and `seam` are element
 keywords (§19), so a set may not be called so.
+
+**How far an edge's faces reach** **[0.407]**. `p in S.reach`, `S` a set on two faces as for `.ends`, is
+no farther from the edge than those faces reach beside it: short of each convex edge at which one of them,
+or a face going on from it tangent, ends with nothing beyond. The edge itself and where its run ends are
+no such edge. With a face's surface, `{ q | q in boundary(a.smooth); q in S.reach }` is the wall a ball
+beside the edge is held by, so a distance from it is, past the wall's top, the distance from that top
+edge.
 
 **A contact over an interval** **[0.192]**. `p coincident(t in (0, 1)) line(m, n)` holds `p` on
 the line and bounds where: its place `t`, the fraction of the way from `m` to `n`, within the
