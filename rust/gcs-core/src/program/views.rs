@@ -903,6 +903,21 @@ impl Put {
         rings.into_iter().cloned().collect()
     }
 
+    /// What stands of each of those, `puts` the statements they were read from, each with whether it
+    /// says which way things run alone: the thing itself, or of a ring the one its places put on no
+    /// other — a ring by which way things are turned alone is none by where they are put — and the
+    /// ring whole where they say none.
+    fn standing(&self, puts: &[(bool, [BTreeSet<EntRef>; 2])]) -> Vec<BTreeSet<EntRef>> {
+        self.last().into_iter().map(|ring| {
+            let within = puts.iter().filter(|(turns, _)| !turns).map(|(_, sides)| sides)
+                .filter(|sides| sides.iter().flatten().all(|e| ring.contains(e)));
+            match &Put::read(within).last()[..] {
+                [one] => one.clone(),
+                _ => ring,
+            }
+        }).collect()
+    }
+
     /// The things put on two of those, and on nothing else that is.
     fn forks(&self) -> BTreeSet<EntRef> {
         let last = self.last();
@@ -911,6 +926,86 @@ impl Put {
             && under.iter().all(|u| self.under[u].contains(e) || !two(u)))
             .map(|(e, _)| *e).collect()
     }
+}
+
+/// **The rings of things put on one another and held by nothing** (#1937), by what the statements
+/// say and nothing solved: `Put::standing` names no one of them that stands still.  None of what is
+/// tied to a thing held — one fixed, in all its numbers or some, or said of something that stands —
+/// nor to one the drawing places, which what it is drawn from may hold.
+fn rings(sk: &Sketch) -> Vec<BTreeSet<EntRef>> {
+    let placed = Placed::held(sk);
+    if placed.all() {
+        return Vec::new();
+    }
+    let (reads, drawn) = statements(sk);
+    let puts: Vec<(bool, [BTreeSet<EntRef>; 2])> =
+        reads.iter().map(|r| (r.turns, drawn.puts(sk, r, &placed))).collect();
+    let on = Put::read(puts.iter().map(|(_, sides)| sides));
+    let mut ringed = on.standing(&puts);
+    ringed.retain(|ring| ring.len() > 1);
+    if ringed.is_empty() {
+        return ringed;
+    }
+    let stands = |r: &Reads| r.axes.iter().any(|&k| placed.axes[k])
+        || r.planes.iter().any(|&p| placed.planes[p])
+        || r.pts.iter().any(|&p| frame_of(sk, p).is_none_or(|f| placed.planes[f]));
+    let fixed = |e: &EntRef| {
+        let axis = |k: usize| sk.axes[k].d.into_iter().chain(sk.axes[k].a).collect::<Vec<u32>>();
+        let own: Vec<u32> = match (e.kind, sk.frames.get(e.i()).and_then(|f| f.chart.as_ref())) {
+            (EntKind::Frame, Some(c)) => c.o.into_iter().chain(axis(c.u as usize))
+                .chain(axis(c.v as usize)).collect(),
+            (EntKind::Axis, _) => axis(e.i()),
+            _ => Vec::new(),
+        };
+        own.iter().any(|&q| sk.params[q as usize].fixed)
+    };
+    let mut held: BTreeSet<EntRef> = drawn.by.iter().map(|&e| outermost(sk, e, &placed)).collect();
+    held.extend(on.under.keys().filter(|e| fixed(e)));
+    for (_, (_, sides)) in reads.iter().zip(&puts).filter(|(r, _)| stands(r)) {
+        held.extend(sides.iter().flatten());
+    }
+    // and what is tied to one, either way round
+    loop {
+        let before = held.len();
+        for (_, sides) in &puts {
+            if sides.iter().flatten().any(|e| held.contains(e)) {
+                held.extend(sides.iter().flatten());
+            }
+        }
+        if held.len() == before {
+            break;
+        }
+    }
+    ringed.retain(|ring| ring.is_disjoint(&held));
+    ringed
+}
+
+/// W126 for each ring of things put on one another and held by nothing (`rings`), which is solved
+/// all the same, its parts sharing the move between them.  Said once, at the declaration of the
+/// first of them by name: no one of them is first by what the document says, and by where a
+/// statement is written would say it elsewhere in another order.
+pub(super) fn unheld(sk: &Sketch, map: &SourceMap, place: &super::refused::Placing) -> Vec<Diag> {
+    // an instance by its own name, which its frame is keyed by
+    let instances: BTreeMap<EntRef, &str> = map.keys()
+        .filter_map(|(k, e)| Some((e, crate::flatten::frame_instance(k)?))).collect();
+    let called = |e: EntRef| match instances.get(&e) {
+        Some(&n) => crate::vocab::said_path(n).unwrap_or_else(|| n.to_string()),
+        None => map.said(e).unwrap_or_else(|| crate::model::entity_name(e)),
+    };
+    let mut found: Vec<Vec<(String, EntRef)>> = rings(sk).into_iter().map(|ring| {
+        let mut ring: Vec<(String, EntRef)> = ring.into_iter().map(|e| (called(e), e)).collect();
+        ring.sort();
+        ring
+    }).collect();
+    found.sort();
+    found.into_iter().filter_map(|ring| {
+        let names: Vec<String> = ring.iter().map(|(n, _)| format!("`{n}`")).collect();
+        let (last, rest) = names.split_last()?;
+        let (span, stmt, message) = place.said(map.site_of(ring[0].1), format!(
+            "{} and {last} are held only by one another, so nothing says which of them stands \
+             still: hold one of them, as by seating it on `std.origin`", rest.join(", ")));
+        Some(Diag::new(Code::W126, span, stmt, message))
+    }).collect()
 }
 
 /// The numbers that say where the things of `group` stand, and all not placed that rides on them.
@@ -963,15 +1058,7 @@ fn outwards(
         }
         let forks = if std::mem::take(&mut forked) { on.forks() } else { BTreeSet::new() };
         let stands: BTreeSet<EntRef> = if !forks.is_empty() { forks } else {
-            on.last().into_iter().flat_map(|ring| {
-                // a ring by which way things are turned alone is none by where they are put
-                let within = puts.iter().filter(|(turns, _)| !turns).map(|(_, sides)| sides)
-                    .filter(|sides| sides.iter().flatten().all(|e| ring.contains(e)));
-                match &Put::read(within).last()[..] {
-                    [one] => one.clone(),
-                    _ => ring,
-                }
-            }).collect()
+            on.standing(&puts).into_iter().flatten().collect()
         };
         let ring: BTreeSet<u32> = own.iter().filter(|r| ready(r, &at)).filter(|r| {
             let things = drawn.unplaced(r, &at);

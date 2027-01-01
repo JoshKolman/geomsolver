@@ -517,6 +517,12 @@ fn elaborate_calls(p: &Program, incremental: Option<std::rc::Rc<crate::solid::In
                     crate::modules::localize(p, &mut faults);
                     e.diags.extend(faults);
                 }
+                // parts mated round a ring with none held: nothing says which stands still (#1937)
+                if e.ok() {
+                    let mut said = views::unheld(&e.sketch, &e.map, &refused::Placing::new(p));
+                    crate::modules::localize(p, &mut said);
+                    e.diags.extend(said);
+                }
                 // a part is held to being a function of what it is given (#461), judged on a
                 // document that elaborated: over one that did not, its rows are not all there
                 if e.ok() {
