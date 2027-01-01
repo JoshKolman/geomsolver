@@ -15,6 +15,13 @@ const R: f64 = 0.5;
 /// 5, `block` from −2 to 3, `third` from −1 to 4 and `slot` past them all; two rods on one axis, `rod`
 /// from 0 to 5 and `bar` from −2 to 3; then `more`.
 fn drawn(more: &str) -> Elaborated {
+    let (e, said) = read(more);
+    assert!(said.is_empty(), "{more}: {said:?}");
+    e
+}
+
+/// `drawn`, and the code of everything said of it.
+fn read(more: &str) -> (Elaborated, Vec<&'static str>) {
     let e = solved(&format!("unit mm\nuse std\nuse std.solids\nuse std.rounds (round, chamfer)\nin std.top {{\n  \
         p := step(u: -10mm, v: -10mm) (c := line) -> step(u: 10mm) (d := line) ->\n    \
           step(v: 10mm) (e := line) -> step(u: -10mm) (f := line) -> close\n  \
@@ -28,8 +35,8 @@ fn drawn(more: &str) -> Elaborated {
         construction rod := solid(std.solids.Prism(face(rim), from: 0mm, to: 5mm))\n\
         construction bar := solid(std.solids.Prism(face(rim), from: -2mm, to: 3mm))\n{more}\n"));
     let said = solid_diagnostics(&e.sketch, &e.map, &e.program);
-    assert!(e.diags.is_empty() && said.is_empty(), "{more}: {:?} {said:?}", e.diags);
-    e
+    let codes = e.diags.iter().chain(&said).map(|d| d.code.as_str()).collect();
+    (e, codes)
 }
 
 /// The volume of `body` in `drawn(more)`, its STEP and STL written and read back.
@@ -126,13 +133,15 @@ fn faces_flush_over_a_part() {
 
 /// **An edge both of whose faces are both members' is each one's own**, and none where one meets the other:
 /// `plate` and `block` joined go on from one another smoothly all round, and a round between them takes
-/// nothing, though either's sides meet along the stretch the two share.
+/// nothing and says so (W120), though either's sides meet along the stretch the two share.
 #[test]
 fn an_edge_both_sides_of_which_are_both_s_is_each_ones_own() {
     for of in ["q in plate or q in block", "q in block or q in plate"] {
         let body = format!("body := solid({{ q | {of} }})\n");
         for word in ["body.plate round(r: 0.5mm) body.block", "body.block chamfer(d: 0.5mm) body.plate"] {
-            close(volume(&format!("{body}{word}")), 20.0 * 20.0 * 7.0);
+            let (e, said) = read(&format!("{body}{word}"));
+            assert_eq!(said, ["W120"], "{word}");
+            close(gcs_core::brep::props::volume(&rounds::exported(&e, "body")), 20.0 * 20.0 * 7.0);
         }
         // the whole body's round has them, as an edge of either
         close(volume(&format!("{body}round(r: 0.5mm) body")), rounds::rounded_box([20.0, 20.0, 7.0], R));

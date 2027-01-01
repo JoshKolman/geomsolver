@@ -1865,11 +1865,21 @@ impl BodyFaces {
     /// material, so a run ends on such a face, kept on its own side of it, however the face stands:
     /// one turning back over the run at a reflex corner (`ends_at`) — where a side of the run's own
     /// body is no end, the run ending square — and a plane the run's smooth chain ends on beyond a
-    /// seam (`chain_ends`).  A body read off a boundary names no primitive: none is another's.
+    /// seam (`chain_ends`).  A body read off a boundary names no primitive: none is another's.  Where a
+    /// face lies on the boundary of several (#1930), theirs is the one they have a face of alone: the
+    /// piece of a flange's top a boss stands flush in is the flange's top still, and the boss's wall
+    /// another body's.  Of a face with no such primitive, each is.
     fn another_body(&self, c: usize, faces: &[usize]) -> bool {
         let drawn = |i: usize| self.paths[i].of.is_none() && !self.paths[i].route.is_empty();
-        let shared = |f: usize| self.names(f).any(|q| self.names(c).any(|p| p.route == q.route));
-        drawn(c) && faces.iter().all(|&f| drawn(f) && !shared(f))
+        if !drawn(c) || !faces.iter().all(|&f| drawn(f)) {
+            return false;
+        }
+        let routes = |f: usize| self.names(f).map(|p| &p.route).collect::<BTreeSet<_>>();
+        let of: Vec<_> = faces.iter().map(|&f| routes(f)).collect();
+        let alone: BTreeSet<_> = of.iter().filter(|r| r.len() == 1).flatten().collect();
+        let mine = routes(c);
+        mine.iter().all(|r| !alone.contains(r)) && of.iter()
+            .all(|r| r.iter().any(|x| alone.contains(x)) || r.is_disjoint(&mine))
     }
 
     /// Whether a run kept on the side `sign` of face `c` (`σ·side <= 0`) is kept out of the solid
