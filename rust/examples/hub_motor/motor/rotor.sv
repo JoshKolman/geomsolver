@@ -39,8 +39,8 @@ component Magnet(theta: Angle) {
     // the inner corners on their edges' rays, not the lines' far side behind the axle
     std.origin distance(>= 0, along: mc) p1
     std.origin distance(>= 0, along: mc) p2
-    inner := arc(center: std.origin, start: p1, end: p2) hint(r: Rm)
-    outer := arc(center: std.origin, start: p4, end: p3) hint(r: Rr)
+    inner := arc(center: std.origin, start: p1, end: p2)
+    outer := arc(center: std.origin, start: p4, end: p3)
     radius(Rm) inner
     radius(Rr) outer
     side_r := line(p2, p3)
@@ -56,9 +56,9 @@ component Rotor(f: Datums, theta: Angle) {
       m := Magnet(theta: theta)
     }
 
-    bore := circle(center: f.o) hint(r: Rr)
+    bore := circle(center: f.o)
     radius(Rr) bore
-    shell := circle(center: f.o) hint(r: Ro)
+    shell := circle(center: f.o)
     radius(Ro) shell
     ring := solid(std.solids.Prism(face(shell, holes: bore), from: -half, to: half))
   }
@@ -73,7 +73,7 @@ component Rotor(f: Datums, theta: Angle) {
     ring screws about f.o {
       tap := point
       f.o distance(screw_r) tap
-      screw := circle(center: tap) hint(r: tap4 / 2)
+      screw := circle(center: tap)
       radius(tap4 / 2) screw
       private construction tap_radial := line(f.o, tap)
     }

@@ -42,7 +42,7 @@ in std.front {
   horizontal (top := line(t1, t2)) -> tangent
   (a_tl := arc(center: c_tl) hint(r: r)) -> tangent
   vertical (left := line(l1, l2)) -> tangent
-  (a_bl := arc(center: c_bl) hint(r: r)) -> tangent close
+  (a_bl := arc(center: c_bl)) -> tangent close
 
   // one radius, stated once and shared
   a_br equal a_tr equal a_tl equal a_bl

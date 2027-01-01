@@ -36,7 +36,7 @@ component Leg(axle: point, pivot: point, theta: Angle, h: Length) {
   g := 36.7    // knee to heel          — the lower triangle, the foot, with h heel to toe
   i := 49      // knee to toe
 
-  orbit := circle(center: axle) hint(r: m)
+  orbit := circle(center: axle)
   radius(m) orbit
   datum := line(pivot, axle)
   pin := point hint((15, 0))

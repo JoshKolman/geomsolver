@@ -26,7 +26,7 @@ in std.front {
   c2 := point
 
   k1 := radius(10) circle(center: c1) hint(r: 10)
-  k2 := radius(10) circle(center: c2) hint(r: 10)
+  k2 := radius(10) circle(center: c2)
 
   p := point hint((0, 10))
   q := point hint((50, 10))

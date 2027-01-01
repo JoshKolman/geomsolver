@@ -22,7 +22,7 @@ component Sphere(center: point, r: Length) {
   // on the diameter, and the arc's ends both `r` from it: so its middle, said once
   center coincident diameter
   vertical diameter
-  private meridian := arc(center: center, start: bottom, end: top) hint(r: r)
+  private meridian := arc(center: center, start: bottom, end: top)
   radius(r) meridian
   body := solid(std.solids.Revolution(face(meridian, diameter), about: diameter))
 }

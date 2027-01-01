@@ -46,17 +46,17 @@ component Throw(o: point, ax: line, theta: Angle, shape: group) {
   arm := line(o, pin)
   o distance(R) pin
   ax angle(-theta) arm
-  kp := circle(center: pin) hint(r: rp)
+  kp := circle(center: pin)
   radius(rp) kp
   // the eye: the arc of the far side, between the two flank tangents
   el := point hint((pin.x - shape.eye * cos(theta), pin.y + shape.eye * sin(theta)))
   er := point hint((pin.x + shape.eye * cos(theta), pin.y - shape.eye * sin(theta)))
-  eye := arc(center: pin, start: er, end: el) hint(r: shape.eye)
+  eye := arc(center: pin, start: er, end: el)
   radius(shape.eye) eye
   // the rim: an arc about the axis on the far side from the pin, `shape.half_width` either side of the arm
   cl := point hint((o.x - shape.rim * sin(theta + asin(shape.half_width / shape.rim)), o.y - shape.rim * cos(theta + asin(shape.half_width / shape.rim))))
   cr := point hint((o.x - shape.rim * sin(theta - asin(shape.half_width / shape.rim)), o.y - shape.rim * cos(theta - asin(shape.half_width / shape.rim))))
-  rim := arc(center: o, start: cl, end: cr) hint(r: shape.rim)
+  rim := arc(center: o, start: cl, end: cr)
   radius(shape.rim) rim
   cl distance(shape.half_width, side: left) arm
   cr distance(shape.half_width, side: right) arm
@@ -143,13 +143,13 @@ component StarterRing(o: point, arm: line, o_s: point, at: Length) {
   ht := hw - hf * tan(alpha)    // … and at its tip
   hb := hw + 2 * mr * tan(alpha)  // … and at its back, two modules out
   in o.plane {
-    tip := circle(center: o) hint(r: rfw)
+    tip := circle(center: o)
     radius(rfw) tip
-    pitch := circle(center: o) hint(r: rring)
+    pitch := circle(center: o)
     radius(rring) pitch
-    root := circle(center: o) hint(r: rring - hf)
+    root := circle(center: o)
     radius(rring - hf) root
-    bore := circle(center: o) hint(r: rseat)
+    bore := circle(center: o)
     radius(rseat) bore
     // the rack's pitch line, tangent to the pitch circle where throw 1's arm crosses it, and
     // running the way the ring's rim turns there, its two ends either side of the arm (one end
@@ -288,31 +288,31 @@ component Crankshaft(o: point, ax: line, o_s: point, theta: Angle) {
 
   // -- along the axis: the section through cylinder 1 -------------------------------------
   in o.plane {
-    main := circle(center: o) hint(r: rj)
+    main := circle(center: o)
     radius(rj) main
-    path := circle(center: o) hint(r: R)
+    path := circle(center: o)
     radius(R) path
     t1 := Throw(o, ax, theta: theta, shape: throw_dims)
     t2 := Throw(o, ax, theta: theta + 180deg, shape: throw_dims)
     // what the shaft is turned to at either end, seen end on: the nose, the seal journal, the
     // flange and the flywheel, which the solid sweeps along the axis
-    construction nose_c := circle(center: o) hint(r: rnose)
-    construction seal_c := circle(center: o) hint(r: rseal)
-    construction flange_c := circle(center: o) hint(r: rflange)
-    construction flywheel_c := circle(center: o) hint(r: rfw)
+    construction nose_c := circle(center: o)
+    construction seal_c := circle(center: o)
+    construction flange_c := circle(center: o)
+    construction flywheel_c := circle(center: o)
     radius(rnose) nose_c
     radius(rseal) seal_c
     radius(rflange) flange_c
     radius(rfw) flywheel_c
-    construction seat_c := circle(center: o) hint(r: rseat)
-    construction shoulder_c := circle(center: o) hint(r: rsh)
-    construction dish_o := circle(center: o) hint(r: rdo)
-    construction dish_i := circle(center: o) hint(r: rdi)
-    construction face_o := circle(center: o) hint(r: rfo)
-    construction face_i := circle(center: o) hint(r: rfi)
-    construction hub_c := circle(center: o) hint(r: rhub)
-    construction pilot_c := circle(center: o) hint(r: rpilot)
-    construction tap_c := circle(center: o) hint(r: rtap)
+    construction seat_c := circle(center: o)
+    construction shoulder_c := circle(center: o)
+    construction dish_o := circle(center: o)
+    construction dish_i := circle(center: o)
+    construction face_o := circle(center: o)
+    construction face_i := circle(center: o)
+    construction hub_c := circle(center: o)
+    construction pilot_c := circle(center: o)
+    construction tap_c := circle(center: o)
     radius(rseat) seat_c
     radius(rsh) shoulder_c
     radius(rdo) dish_o
@@ -348,7 +348,7 @@ component Crankshaft(o: point, ax: line, o_s: point, theta: Angle) {
       o distance(rbc) bc
       construction spoke := line(o, bc)
       t1.arm angle(-30deg - k * 60deg) spoke
-      construction bolt := circle(center: bc) hint(r: rbolt)
+      construction bolt := circle(center: bc)
       radius(rbolt) bolt
     }
   }

@@ -28,7 +28,7 @@ component Leg(axle: point, pivot: point, theta: Angle, h: Length, i: Length, g: 
   c := 39.3    // pivot to knee         — the rocker
   f := 39.4    // back to heel          — the tie between the triangles
 
-  orbit := circle(center: axle) hint(r: m)
+  orbit := circle(center: axle)
   radius(m) orbit
   datum := line(pivot, axle)
   pin := point hint((7.9, -12.8))
