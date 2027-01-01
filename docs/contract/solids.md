@@ -300,9 +300,24 @@ placement carries inside the blank; CLI test readers zero the offset.
   blank takes one too), so the body's
   faces read by their routes (`joint[1].pad.cd`), and a round over a closed instance's faces in a
   frame rounds them (#760: through it they read as their keys, `#41.1.joint.pad.cd`, which no path
-  names).  A key holds only while it does (`Sketch::shares`): a solid reaching one its instance did
-  not make (a tool joined from outside) or a swept one is its own — but to the exact export, where
-  a closed instance's swept body whose motions are the instance's own is its binding's first
+  names).  A key holds only while it does (`Sketch::shares_where`): a solid reaching one its instance did
+  not make (a tool joined from outside) or a swept one is its own.  **And only between solids the
+  whole drawing leaves made alike** (#1948, `Sketch::alike`): a statement outside the component may
+  join an instance's solid to another of the same instance (`one.boss union one.body`), which
+  reaches nothing foreign and changes that instance alone.  So two solids of one key are one
+  evaluation where they are made of the same operands by the same words, each the other's under its
+  own instance, all the way down, the bodies whose faces they read among them — and where the bodies
+  the solve reads to draw either instance are (`Sketch::sizing`: a driven `volume(…) body`, a
+  driving scenario's), since one changed draws every solid of its instance anew.  The
+  representative is the first by index of those made alike, so of three instances with one changed the
+  other two are one evaluation still, and two changed alike are one.  Every reader goes by it: the
+  evaluation, `exact_solid`, the page's jobs, glTF, `--step` of a solid made of a changed one,
+  `--step-assembly`'s parts and the cut list's rows (`stock::rows`, and so `--flat`); a part's
+  colour is its binding's still.  Gate: `tests/instance_statements.rs`
+  (`a_boss_joined_to_one_instance_is_not_the_others`,
+  `every_statement_changes_the_instance_it_is_said_of`,
+  `a_solid_drawn_by_a_measure_of_a_changed_body_is_its_own`).  To the exact export a
+  swept body is not its own: a closed instance's whose motions are the instance's own is its binding's first
   unmirrored solid's build placed, built once a drawing and tolerance (`Sketch::bound_where`,
   `Caches::swept_exact`, `brep::export::exact`;
   `swept_speed::two_closed_instances_of_a_swept_gear_are_built_once_and_placed`) —
