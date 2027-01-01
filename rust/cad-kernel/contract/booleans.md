@@ -548,7 +548,8 @@ section's run in closed form; `a_split_heals_a_touch_out_of_each_cell`).
 `flush_names::three_members_flush_are_three_names`,
 `flush_names::rods_on_one_axis_share_their_wall`,
 `flush_names::faces_turned_to_one_another_are_none_or_both_s`,
-`flush_names::what_a_round_makes_names_no_face_it_is_laid_on`.
+`flush_names::what_a_round_makes_names_no_face_it_is_laid_on`,
+`flush_names::a_meridians_booleans_name_a_shared_face_by_both`.
 
 Where two operands' faces lie on one surface, one piece stands for both: the first operand's, its
 surface and its sense (#1930). Which operand is first is the order a body's terms are written in, and the
@@ -566,6 +567,10 @@ name covers is then what its operand leaves on the result, in every order, on an
   makes is laid on the faces it rounds and is no operand of theirs (`combined_known`), and a name under no
   solid says nothing of whose face it is.
 - **A face's own name, `solid` and `face`, is the first operand's**, as it was: the one name a file gives it.
+- **A recipe of revolutions built by its meridian names them so too** (#1958, `Recipe::meridian`): where its
+  sections are combined in the plane, a stretch on both boundaries is the edge of a face of both
+  (`planar::boolean_shared`, `recipe::answering`), and is joined to the next only where that answers to the
+  same names. Its faces and their names are those its solids' Booleans give.
 
 ## A given meeting is held to the tolerance where two meetings on a face are crossed, not to a trace's reach
 

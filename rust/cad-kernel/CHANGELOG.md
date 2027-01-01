@@ -18,6 +18,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   changed with the order they were written in. Where only a part of a face is flush with the other
   operand's, that part is a face of its own. `Brep::rename_faces` rewrites every name of a face.
   **Breaking**: a `FaceOrigin` is made by `face` or `under`, no longer field by field (#1930).
+- `Recipe::meridian`, which combines a solid of revolution's sections in the plane, names a face two
+  operands share by both, and parts one shared over a part, as `recipe::build` does. It kept the first
+  operand's name alone (#1958).
 - `recipe::Endless::ConeGrown`: a cone grown by a length, the points within it of the cone, bounded by
   the material it is kept with: a cone further back, rounded by the ball about the first apex, one
   section turned once (#1896).
