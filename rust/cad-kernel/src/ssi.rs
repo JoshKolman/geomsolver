@@ -4021,9 +4021,20 @@ pub(crate) fn trace_landing(a: &Surface,b: &Surface,seeds: &[V],known: &mut Know
     // and the face's cut did not close. A seed a search laid inside a face is no vertex and holds
     // none (#716): a fitted vault's grid had one 2.4e-4 off the crown, which moved there
     let sine = |x: V| norm(cross(unit(a.gradient(x)),unit(b.gradient(x))));
+    // (**and over the surface whose edge it is, where it is a hair past that edge** (#1972): over the
+    // other, which runs on, it settles past the edge by height alone, where the surface runs on straight
+    // and no second order reads the two. Held to the edge, it is read. Only there: two sheets one but for
+    // a rounding read no touch over the first, and over the second would read one in that rounding)
     let touch_at = |q: V| -> Option<Touch> {
         let at = touch_near(a,b,q,tol).or_else(|| touch_near(b,a,q,tol))?;
-        let mut t = touch(a,b,at)?;
+        let (at,mut t) = match touch(a,b,at) {
+            Some(t) => (at,t),
+            None if b.off_patch(at).is_some_and(|d| d > tol.on_curve()) => {
+                let at = touch_near(b,a,q,tol)?;
+                (at,touch(a,b,at)?)
+            }
+            None => return None,
+        };
         if distance(at,q) > 2.*t.radius.max(h0) { return None }
         let vertex = vertices.iter().copied().filter(|&s| distance(s,at) <= tol.on_meeting(sine(s)))
             .min_by(|x,y| distance(*x,at).total_cmp(&distance(*y,at)));

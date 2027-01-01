@@ -328,6 +328,18 @@ ends at it where its heading passes it, and comes to it by halves of the way. Th
 foot of a boss leaning a hair off square touches the boss past the wall's own edge, and their meeting
 crosses that edge `0.04 δ` from the corner the edge ends at.
 
+**A touch a hair past a patch's edge is read over that patch** (#1972, `trace_landing`'s `touch_at`,
+gate `grown_over_an_edge::a_boss_whose_touch_stands_a_hair_past_the_walls_edge_is_grown`). Sought over
+the surface that runs on past the other's edge, a touch a hair past that edge settles by height alone
+anywhere about it, and past the edge the other runs straight on, where no second order reads the two.
+Where the place found has none to read and stands off the other's patch, the touch is sought over that
+patch: it is held to the edge, and its branches are read. Taken from the first alone, the boss `1.9e-4`
+off square had no touch: its march was refused as shallow, and the search that follows a refusal read
+the near touch as a stretch of its own, 0.015 long (`meeting::marched`), the two branches beginning at
+its far end, and the body did not close. Only off the patch: two flanks that are one surface but for a
+rounding read no touch over the first, and over the second one read in that rounding left a spline and
+its hub undecided (in the solver's suite, `contact_claims::a_spline_and_its_hub_of_one_profile_are_clear`).
+
 **A touch is the edge's end where the edge's two crossings beside it are one** (`Known::end`,
 `boolean`'s `at_an_end`): by the edge's rise off the other surface, and not by how far the touch stands
 from the end ([booleans.md](booleans.md), "Two crossings of a surface the edge leaves between are

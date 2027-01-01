@@ -157,6 +157,11 @@ fn a_boss_leaning_a_hair_short_of_square_is_grown() { nearly_square(&[-0.12,-0.0
 #[test]
 fn a_boss_leaning_a_hair_past_square_is_grown() { nearly_square(&[4.5e-4,0.05,0.06,0.112]) }
 
+/// **The touch a hair past the wall's own edge** (#1972): sought over the boss, it settles by height
+/// alone as far past that edge again, where the wall runs on straight and no second order reads the two.
+#[test]
+fn a_boss_whose_touch_stands_a_hair_past_the_walls_edge_is_grown() { nearly_square(&[1.855e-4,1.87e-4,1.9e-4]) }
+
 /// The boss's other side, its touch with the wall passing the corner where the block's top ends: a
 /// meeting from that touch to the corner, shorter than the reach of a touch, lies along no edge that
 /// leaves the corner square to it.

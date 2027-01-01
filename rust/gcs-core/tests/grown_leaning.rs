@@ -345,6 +345,20 @@ fn a_block_with_a_boss_leaning_nearly_square_across_its_edge_is_grown() {
     }
 }
 
+/// A lean whose touch with the wall the foot sweeps stands a hair past that wall's own edge (#1972):
+/// of the faces any lean beside it has, every one named as the body's.
+#[test]
+fn a_block_with_a_boss_leaning_square_to_within_a_hair_is_grown() {
+    for x in [20.000187] {
+        let c = Leaning::boss([20.0, 0.8, 10.0], [x, -1.26, 30.0]);
+        held(&c, "union", 2.0, 400, &|q| block(q).min(c.distance(q)));
+        let e = c.grown("union", 2.0);
+        let brep = &built(&e, 2.0, &format!("x = {x}")).brep;
+        assert_eq!((brep.faces().len(), brep.edges().len()), (32, 85), "x = {x}");
+        assert!(brep.faces().iter().all(|f| f.name.solid == "big.body" && f.name.face == "near"), "x = {x}");
+    }
+}
+
 /// A boss whose end's plane passes a corner of the wall its foot sweeps, a corner the unions before have
 /// cut off that wall's face (#1950).
 #[test]
