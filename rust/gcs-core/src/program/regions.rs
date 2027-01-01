@@ -461,12 +461,27 @@ pub(super) fn measured_term(
     probes: &mut Probes,
     diags: &mut Vec<Diag>,
 ) {
+    let Err((code, at, message)) = measured(sk, res, m, st.span, probes) else { return };
+    // the set read at the point refused bounds nothing, and has said why
+    let points = m.refs().into_iter().filter_map(|r| res.entity(sk, r))
+        .filter(|e| e.kind == EntKind::Point && probes.terms.contains_key(&e.i()));
+    probes.refused.extend(points.map(|e| e.i()).collect::<Vec<_>>());
     // each said once at its statement, however many times a set's body is read
-    let mut refuse = |message: String| {
-        if !diags.iter().any(|d| d.code == Code::E040 && d.span == st.span && d.message == message) {
-            diags.push(Diag::on(Code::E040, st, message))
-        }
-    };
+    if !diags.iter().any(|d| d.code == code && d.span == at && d.message == message) {
+        diags.push(Diag::within(code, at, st.id, message));
+    }
+}
+
+/// `measured_term`'s term put on its probe, or what refuses it, and where.
+fn measured(sk: &Sketch, res: &Resolver, m: &crate::syntax::Measured, span: Span,
+            probes: &mut Probes) -> Result<(), (Code, Span, String)> {
+    let refuse = |message: String| Err((Code::E040, span, message));
+    // its two sides one dimension, as the set's own text was held to where it is written
+    // (`Says::measured`)
+    let agree = || m.dimension(&|text| {
+        let parsed = expr::parse_in(text, sk.units).ok()?;
+        expr::eval_declared(&parsed.body, &sk.declared).ok().map(|a| a.dim)
+    }).map_err(|(at, why)| (Code::E103, at, expr::unhomed(&why).to_string()));
     // an integral is a statement of the drawing, never a set's bound (§6.25)
     let Some(cmp) = m.cmp.filter(|_| !m.integrates()) else {
         return refuse("a set's body bounds measurements at its point, `<=` or `>=`; an integral \
@@ -521,6 +536,7 @@ pub(super) fn measured_term(
             if free.is_some() {
                 return refuse("a region's angle is bounded by a number stated".to_string());
             }
+            agree()?;
             let cmp = if *c > 0.0 { cmp } else { cmp.turned().expect("one-sided") };
             let lo = expr::to_arg_units(SpecKind::Angle, k / c);
             let term = crate::model::RegionTerm::new(
@@ -529,18 +545,9 @@ pub(super) fn measured_term(
                 crate::model::TermNumber::stated(lo),
             );
             probes.terms.get_mut(&p).expect("a probe's terms").push(term);
-            return;
+            return Ok(());
         }
     }
-    // a sum of distances is bounded by a length, a plain number one where it stands ([0.383])
-    let bound = match bound.dim.is_scalar() {
-        true => match bound.taken(crate::units::Dim::LENGTH, "distance") {
-            Ok(b) => b,
-            Err(e) => return refuse(e),
-        },
-        false => bound,
-    };
-    let (k, free) = (bound.c, bound.free.as_ref().filter(|_| bound.m != 0.0));
     let mut probe = None;
     let mut of: Vec<(Target, f64)> = Vec::new();
     for (x, c) in terms {
@@ -586,6 +593,16 @@ pub(super) fn measured_term(
     let Some(p) = probe else {
         return refuse("a bound on measurements measures its point".to_string());
     };
+    // the number is a slot of what the sum comes to, a length where no measurement is weighed by
+    // what has a dimension: a plain one is in the unit of its file there ([0.383])
+    let bound = match agree()? {
+        Some(dim) => match bound.taken(dim, "distance") {
+            Ok(b) => b.as_dim(crate::units::Dim::LENGTH),
+            Err(e) => return refuse(e),
+        },
+        None => bound,
+    };
+    let (k, free) = (bound.c, bound.free.as_ref().filter(|_| bound.m != 0.0));
     for (t, _) in of.iter().filter(|(_, c)| *c == 0.0) {
         if let Target::Set { probe: q, .. } = t {
             probes.idle.entry(p).or_default().push(*q as usize);
@@ -602,9 +619,9 @@ pub(super) fn measured_term(
         }
         let holds = match cmp { Cmp::Ge => 0.0 >= k, Cmp::Le => 0.0 <= k, Cmp::In => false };
         if !holds {
-            refuse("a bound on measurements weighed nothing that holds nowhere".to_string());
+            return refuse("a bound on measurements weighed nothing that holds nowhere".to_string());
         }
-        return;
+        return Ok(());
     }
     let shape = crate::model::RegionShape::Measured { of };
     let number = term_of(bound, SpecKind::Length);
@@ -612,6 +629,7 @@ pub(super) fn measured_term(
     let term =
         crate::model::RegionTerm { name, ..crate::model::RegionTerm::new(shape, cmp, number) };
     probes.terms.get_mut(&p).expect("a probe's terms").push(term);
+    Ok(())
 }
 
 /// A length a region's term states, written `text`: stated, or affine in one unknown.
@@ -798,15 +816,16 @@ pub(super) fn ends_term(w: &crate::syntax::Written, point: EntRef, edge: EntRef,
 
 /// The terms of the sets a region's terms (those stated of `probe`) measure from (#183 F2, F7),
 /// from the points their bodies were applied to, those points held (they stand for no place);
-/// `Err` for a set measured in terms of itself.
+/// `Err` for a set measured in terms of itself, `None` where what is wrong with one was said.
 pub(super) fn fill_sets(sk: &mut Sketch, terms: &mut [crate::model::RegionTerm], probes: &Probes,
-                        probe: usize, depth: usize) -> Result<(), String> {
+                        probe: usize, depth: usize) -> Result<(), Option<String>> {
     use crate::model::{RegionShape, Target};
     if depth > 16 {
-        return Err("a set measured from is measured in terms of itself".to_string());
+        return Err(Some("a set measured from is measured in terms of itself".to_string()));
     }
     // a set's point held and its own terms filled, in turn
-    let held = |q: usize, sk: &mut Sketch| -> Result<Vec<crate::model::RegionTerm>, String> {
+    type Terms = Vec<crate::model::RegionTerm>;
+    let held = |q: usize, sk: &mut Sketch| -> Result<Terms, Option<String>> {
         let mut inner = probes.terms.get(&q).cloned().unwrap_or_default();
         fill_sets(sk, &mut inner, probes, q, depth + 1)?;
         for x in sk.own_params(EntRef::point(q)) {
@@ -814,10 +833,12 @@ pub(super) fn fill_sets(sk: &mut Sketch, terms: &mut [crate::model::RegionTerm],
         }
         Ok(inner)
     };
-    let fill = |t: &mut Target, sk: &mut Sketch| -> Result<(), String> {
+    let fill = |t: &mut Target, sk: &mut Sketch| -> Result<(), Option<String>> {
         if let Target::Set { probe, terms } = t {
             if probes.terms.get(&(*probe as usize)).is_none_or(|t| t.is_empty()) {
-                return Err("a set measured from states nothing of its point".to_string());
+                let said = probes.refused.contains(&(*probe as usize));
+                return Err((!said)
+                    .then(|| "a set measured from states nothing of its point".to_string()));
             }
             *terms = held(*probe as usize, sk)?;
         }

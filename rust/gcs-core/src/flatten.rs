@@ -523,6 +523,9 @@ pub struct Expansion {
     pub misplaced: BTreeMap<Span, String>,
     /// Every region solid's probe, by absolute key: the point its set is applied to (§6.21).
     pub probes: Vec<String>,
+    /// Those of `probes` a statement was refused at, said where it is written: what is read of
+    /// one — a solid, a distance from its set — says nothing more (#1952).
+    pub refused: BTreeSet<String>,
     /// **Some points of sets** ([0.212]): each point a `some` binds, by absolute key (a probe,
     /// among `probes`), the statement binding it under the use it was applied by — the points
     /// one quantifier binds share it, so the elaborator reads them together — and the set's point
@@ -1491,6 +1494,16 @@ struct SetState<'a> {
     broken: BTreeSet<String>,
     /// Whether the names of each set's body were judged (`Walk::set_names`).
     judged: bool,
+    /// How many errors were said, one said already counted again each time: whether a use of a
+    /// set was refused is whether this grew.
+    errors: usize,
+    /// See `Expansion::refused`.
+    refused: BTreeSet<String>,
+    /// Each solid that is a sweep its set says, and that set.
+    swept: BTreeMap<String, String>,
+    /// What a set refused leaves unmade: each solid swept over it, and what a family's call given
+    /// what its body does not take would have made of its own (`Walk::miscalled`).
+    unmade: BTreeSet<String>,
 }
 
 /// A document statement whose `a meets b` read a solid not built where the drawing stands
@@ -1875,6 +1888,8 @@ impl<'a> Walk<'a> {
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(), said: BTreeSet::new(), broken: BTreeSet::new(),
+                errors: 0, refused: BTreeSet::new(),
+                swept: BTreeMap::new(), unmade: BTreeSet::new(),
                 judged: false,
                 of_solids: BTreeSet::new(),
                 made_of: BTreeSet::new(),
@@ -2016,10 +2031,13 @@ impl<'a> Walk<'a> {
     fn once(&mut self, code: Code, span: Span, message: impl Into<String>) {
         if !self.diagnostics.iter().any(|d| d.code == code && d.span == span) {
             self.err(code, span, message);
+        } else {
+            self.sets.errors += 1;
         }
     }
 
     fn diagnostic(&mut self, diag: Diag) {
+        self.sets.errors += usize::from(diag.severity() == crate::program::Severity::Error);
         // a text refused for reading a definition that did not work out says nothing (#824):
         // the definition's own error, where it is written, is the one
         if diag.message.contains(values::UNWORKED) {
@@ -2163,6 +2181,7 @@ impl<'a> Walk<'a> {
             quiet: self.quiet,
             misplaced,
             probes: self.sets.probes,
+            refused: self.sets.refused,
             binders: self.sets.binders,
             ranging: self.sets.ranging,
             sheets: self.sets.sheets,

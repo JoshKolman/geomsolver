@@ -44,6 +44,8 @@ pub(super) struct Site {
     written: Option<String>,
     /// Where the document makes it: the set written out, or the call of a family.
     at: Span,
+    /// The call of a family that makes it, and the scope that stands in.
+    call: Option<std::rc::Rc<(crate::syntax::Instance, Scope)>>,
 }
 
 /// What a set's body is, read once where the set is made (`Site::of`): every question a use asks
@@ -140,6 +142,11 @@ impl Site {
         &self.scope
     }
 
+    /// The call of a family that makes it, and the scope that stands in.
+    pub(super) fn call(&self) -> Option<&(crate::syntax::Instance, Scope)> {
+        self.call.as_deref()
+    }
+
     /// A set made other than by a statement the walk met: a face of a solid (`faces`).
     pub(super) fn new(lit: SetLit, scope: Scope, depth: usize) -> Site {
         Site::of(lowered(lit), scope, depth)
@@ -156,7 +163,7 @@ impl Site {
     fn of(lit: SetLit, scope: Scope, depth: usize) -> Site {
         let shape = BodyShape::of(&lit);
         let at = lit.span;
-        Site { lit, scope, depth, shape, written: None, at }
+        Site { lit, scope, depth, shape, written: None, at, call: None }
     }
 }
 
@@ -327,6 +334,7 @@ impl<'a> Walk<'a> {
         }
         if let StmtKind::Instance(call) = &made.st.kind {
             site.at = call.component.span;
+            site.call = Some(std::rc::Rc::new((call.clone(), made.outer.clone())));
         }
         self.sets.made.insert(abs.clone(), site);
         if !abs.contains('#') {
@@ -516,6 +524,7 @@ impl<'a> Walk<'a> {
                     continue;
                 }
                 let (st, path, sc) = (&*st, path.as_slice(), &*sc);
+                let errors = self.sets.errors;
                 // a set measured from, or where one ends (#183 F2, F7): a point of its own
                 if let Some(made) = self.measured_sets(st, path, sc, &alias) {
                     any = true;
@@ -575,6 +584,9 @@ impl<'a> Walk<'a> {
                 } else {
                     self.expand_use(&su, &alias);
                 }
+                if self.sets.errors > errors {
+                    self.refuse_at(&st.kind, sc, &alias);
+                }
                 next.append(&mut self.out);
                 self.aside.held = 0;
             }
@@ -583,6 +595,20 @@ impl<'a> Walk<'a> {
                 return;
             }
         }
+    }
+
+    /// The points sets are read at that `k`, refused, is stated of (`Expansion::refused`).
+    fn refuse_at(&mut self, k: &StmtKind, sc: &Scope, alias: &BTreeMap<String, String>) {
+        let refs: Vec<&Ref> = match k {
+            StmtKind::Relation(r) => r.form.written().into_iter().flat_map(|w| &w.ops).collect(),
+            StmtKind::Measured(m) => m.refs().into_iter().collect(),
+            _ => return,
+        };
+        let points: Vec<String> = refs.into_iter()
+            .filter_map(|r| self.look(alias).raw(r, sc))
+            .filter(|(abs, rest)| rest.is_empty() && self.sets.probes.contains(abs))
+            .map(|(abs, _)| abs).collect();
+        self.sets.refused.extend(points);
     }
 
     /// **The notation of sets, against a set** (#783): what a statement written in it says once its
@@ -1401,8 +1427,14 @@ impl<'a> Walk<'a> {
             let m = format!("`{word}` grows `{set}` by one distance: `{word}(d) {set}`");
             return self.once(Code::E040, at, m);
         }
+        let errors = self.sets.errors;
         if let Some((other, outside)) = self.side_of_set(abs, alias, su.u.path) {
             return self.reach_across(su, lowered, other, outside, alias);
+        }
+        // what it is a side of was made here, and refused: a family that calls itself without
+        // end is that, and not a set with no surface (#1952)
+        if self.sets.errors > errors {
+            return;
         }
         // a recognised sheet (#645): built exactly as a band, never applied as a body
         if let Some(rails) = self.sheet_rails(&self.sets.made[abs], alias) {
