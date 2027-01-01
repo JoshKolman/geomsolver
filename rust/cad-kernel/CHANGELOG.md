@@ -15,6 +15,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   is read down to where they are one surface. Two of one centre were searched for a meeting to the search's
   limit and refused, and a strip thinner than the tolerance beside the circle was refused as touching along
   no face. `boolean::common`: what two solids share, asked finer where it is refused (#1956).
+- A ball sunk aslant into its own hollow by 16 to 90 tolerances has its seam and its pole: an edge that
+  crosses a surface beside an end where nothing else takes a vertex is cut at the crossing, however near. A Boolean closes a loop ending within its tolerance of a pole along it.
+  `Brep::check` refuses an edge whose pcurve leaps a period of its surface, so a face closed round a pole its
+  loop does not reach (#1978).
 - `bearing::bearing` measures what two faces share on a torus, on a wall a curve sweeps and on a spline's
   sheet, and proves two such faces apart where they are. Two not known to be one surface nor shown apart
   are refused, and why is said (#1956).
