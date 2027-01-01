@@ -586,6 +586,15 @@ pieces, where its run is traced (a post out of a drum of two flush lengths, a le
 of two blocks: `round_lowering::a_round_on_a_curved_side_in_pieces_is_the_round_on_it_whole`).
 Stretches that are all of their run are it uncut (`assemble::creases`): a tooth space chamfered all
 round is one flat. Gate: `rounds_on_swept.rs`.
+**A round of an edge a sweep cuts in the body itself is laid on the body the sweep has cut** (#1979,
+`export::rounds_the_cut`, `on_the_cut`): what reads a face the cut makes acts after it, on the stratum
+without the rounds, as on a body standing on it. Built into the blank before the cut, it was a run along
+an edge the blank has not, cut down to nothing, and no one was told; such a run is refused by name now
+(`recipe::run_rolled`). A round of the blank's own edges is the blank's, cut with it. The page builds such
+a body whole, not by its sectors. Gate: `flush_cutters.rs`.
+**A chamfer whose leg is longer than the radius a face bends by along the edge is not built**: the flat has
+a crease along the evolute, which one net follows only by halving (a tooth space's flank starts at a
+radius of 0.15, and a chamfer of 0.3 misses by 7.3e-6 at the fit's most places, where 0.1 is within 3e-8).
 **Two pieces meeting at a seam end in one plane, the crease's own** (#1874, `BodyFaces::run_cuts`): a
 traced edge's tangent is the crease's only to its fit, so where a run's edge at its end is none a
 section is carried along (`BodyFaces::carried`) and the crease goes on along one that is, a line's

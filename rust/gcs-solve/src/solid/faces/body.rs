@@ -168,7 +168,7 @@ impl BodyFaces {
     }
 
     /// Key and build the stratum from the same drawing with the readers removed.
-    pub(super) fn stratum_of<T>(sk: &Sketch, body: usize,
+    pub(crate) fn stratum_of<T>(sk: &Sketch, body: usize,
         read: impl FnOnce(&Sketch) -> Result<T, String>) -> Result<T, String> {
         let readers = readers_of(sk, body);
         if readers.is_empty() { return read(sk) }

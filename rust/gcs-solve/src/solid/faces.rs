@@ -125,6 +125,30 @@ pub(crate) fn reads_faces_of(sk: &Sketch, i: usize, body: usize) -> bool {
     false
 }
 
+/// The steps the sweeps cutting body `body` are named by from it (`step_through`): what a path of a
+/// face one of them cuts goes on from.
+pub(crate) fn sweep_steps(sk: &Sketch, body: usize) -> Vec<String> {
+    let SolidDef::Body { through, .. } = &sk.solids[body].def else { return Vec::new() };
+    through.iter().filter(|&&c| super::cad::contains_sweep(sk, c as usize))
+        .map(|&c| super::step_through(&sk.solids[body], &sk.solids[c as usize])).collect()
+}
+
+/// Whether solid `i`, one that reads the faces of `body` (`reads_faces_of`), names one that an operand of
+/// it made: by a path going on from one of `steps`, the operands' own (`step_through`).
+pub(crate) fn reads_operand(sk: &Sketch, i: usize, body: usize, steps: &[String]) -> bool {
+    let mut at = i;
+    for _ in 0..=sk.solids.len() {
+        match &sk.solids[at].def {
+            SolidDef::Region { terms, .. } => return terms.iter().flat_map(|t| t.shape.faces())
+                .filter(|f| f.solid as usize == body).flat_map(|f| f.path.paths())
+                .any(|p| steps.iter().any(|s| p.join(".").strip_prefix(s.as_str()).is_some_and(|r| r.starts_with('.')))),
+            SolidDef::Body { stock, .. } if at != body => at = *stock as usize,
+            _ => return false,
+        }
+    }
+    false
+}
+
 /// Whether a term's shape reads the faces of `body`: `body` among the solids of
 /// `RegionShape::entities`, sought without gathering them, and no further than the first.  A
 /// drawing rounded all over asks it of every region for every `cached` key, so the gathering was

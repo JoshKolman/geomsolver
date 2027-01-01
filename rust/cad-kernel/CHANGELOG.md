@@ -17,6 +17,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   refused (#1979).
 - A tool written as a stock cut by a pocket whose boundary has none, a prism cut short, is asked of every
   class of sweep and no longer refused as no pocketed stock (#1979).
+- A rolled run or a flat cut down to nothing is refused by name, and no longer handed back as an empty
+  piece (#1979).
 - `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
   names, for a tool closed by what no node has an end for: a prism between two half-spaces.
   **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).
