@@ -5,6 +5,7 @@ use cad_kernel::boolean::{combined,combined_written,Op};
 use cad_kernel::build::{prism,Profile,ProfileEdge};
 use cad_kernel::geom::{Frame,V};
 use cad_kernel::props::{area,volume};
+use cad_kernel::recipe::{Body,Edge,Named,Node,Recipe,Section,Stroke};
 use cad_kernel::topo::{Brep,FaceOrigin};
 use std::collections::{BTreeMap,BTreeSet};
 use std::f64::consts::PI;
@@ -162,6 +163,76 @@ fn what_a_round_makes_names_no_face_it_is_laid_on() {
     let c = combined(&a,&b,Op::Union,0.).unwrap();
     assert!(c.faces().iter().all(|f| f.name.others().is_empty()));
     assert_eq!(c.faces().len(),4*3+2);
+}
+
+/// A ring about the `z` axis as a recipe draws one: its section from `r0` to `r1` and `z0` to `z1`, its
+/// sides `far` (the lower), `wall`, `near` and `hole`.
+fn ring(id: i64,name: &str,[r0,r1]: [f64;2],[z0,z1]: [f64;2]) -> Named {
+    let c = [[r0,0.,z0],[r1,0.,z0],[r1,0.,z1],[r0,0.,z1]];
+    let sides = ["far","wall","near","hole"].iter().enumerate()
+        .map(|(k,n)| Edge {name:n.to_string(),shape:Stroke::Line {start:c[k],end:c[(k+1)%4]}}).collect();
+    let profile = Section {origin:[0.;3],normal:[0.,1.,0.],loops:vec![sides]};
+    Named {id,name:name.into(),said:None,node:Node::Revolve {profile,origin:[0.;3],axis:Z,angle:2.*PI}}
+}
+/// A body of rings `of`, the first its stock and the rest its set `op`, in the order `o`: built by its
+/// meridian's Booleans in the plane and by its solids', each name's area `want`'s in both.
+fn turned(of: &[Named],o: &[usize],op: Op,v: f64,want: &[(&str,f64)]) -> Brep {
+    let ids: Vec<i64> = o.iter().map(|&k| of[k].id).collect();
+    let (stock,rest) = (ids[0],ids[1..].to_vec());
+    let body = match op {
+        Op::Union => Body {stock,on:rest,..Default::default()},
+        Op::Cut => Body {stock,cut:rest,..Default::default()},
+        Op::Common => Body {stock,bound:rest,..Default::default()},
+    };
+    let mut nodes = of.to_vec();
+    nodes.push(Named {id:9,name:"body".into(),said:None,node:Node::Body(body)});
+    let recipe = Recipe {root:9,nodes};
+    let plane = recipe.meridian([1.,0.,0.]).unwrap().0;
+    for (b,how) in [(&recipe.build().unwrap(),"its solids"),(&plane,"its meridian")] {
+        b.check(1e-9).unwrap();
+        close(volume(b),v,how);
+        held(b,want,&format!("{op:?} of {o:?} by {how}"));
+    }
+    plane
+}
+
+/// **A blank made by its meridian names a shared face as its solids do** (#1958): united, kept in common
+/// and cut, flush all along and over a part, two rings and three, in every order.
+#[test]
+fn a_meridians_booleans_name_a_shared_face_by_both() {
+    let ab = [ring(1,"a",[0.,2.],[0.,5.]),ring(2,"b",[0.,2.],[-2.,3.])];
+    for o in orders(2) {
+        let c = turned(&ab,&o,Op::Common,12.*PI,&[("a.far",4.*PI),("a.wall",12.*PI),("b.near",4.*PI),("b.wall",12.*PI)]);
+        assert_eq!(c.faces().len(),3);
+        // (the wall in three: one's, both's and the other's)
+        let c = turned(&ab,&o,Op::Union,28.*PI,&[("a.near",4.*PI),("a.wall",20.*PI),("b.far",4.*PI),("b.wall",20.*PI)]);
+        assert_eq!(c.faces().len(),5);
+    }
+    let abc = [ab[0].clone(),ab[1].clone(),ring(3,"c",[0.,2.],[-1.,4.])];
+    for o in orders(3) {
+        let c = turned(&abc,&o,Op::Common,12.*PI,
+            &[("a.far",4.*PI),("a.wall",12.*PI),("b.near",4.*PI),("b.wall",12.*PI),("c.wall",12.*PI)]);
+        assert_eq!(c.faces().len(),3);
+        // (no stretch of the wall answers as the next does: b's; b's and c's; all three's; a's and c's; a's)
+        let c = turned(&abc,&o,Op::Union,28.*PI,
+            &[("a.near",4.*PI),("a.wall",20.*PI),("b.far",4.*PI),("b.wall",20.*PI),("c.wall",20.*PI)]);
+        assert_eq!(c.faces().len(),7);
+    }
+    // two cuts of one bore, one the deeper, and one within an end of the stock
+    let cuts = [ring(1,"a",[0.,2.],[0.,5.]),ring(2,"p",[0.,1.],[-1.,2.]),ring(3,"q",[0.,1.],[-1.,4.])];
+    for o in [[0,1,2],[0,2,1]] {
+        turned(&cuts,&o,Op::Cut,16.*PI,
+            &[("a.far",3.*PI),("a.near",4.*PI),("a.wall",20.*PI),("p.wall",4.*PI),("q.near",PI),("q.wall",8.*PI)]);
+    }
+    // a ring that only touches the one it is cut from: the wall they meet in is both's
+    let touched = [ring(1,"a",[0.,2.],[0.,5.]),ring(2,"b",[2.,3.],[0.,5.])];
+    turned(&touched,&[0,1],Op::Cut,20.*PI,&[("a.far",4.*PI),("a.near",4.*PI),("a.wall",20.*PI),("b.hole",20.*PI)]);
+    // and ends flush where the walls are not
+    let ends = [ring(1,"a",[0.,2.],[0.,5.]),ring(2,"b",[0.,3.],[0.,5.])];
+    for o in orders(2) {
+        turned(&ends,&o,Op::Common,20.*PI,&[("a.far",4.*PI),("a.near",4.*PI),("a.wall",20.*PI),("b.far",4.*PI),("b.near",4.*PI)]);
+        turned(&ends,&o,Op::Union,45.*PI,&[("a.far",4.*PI),("a.near",4.*PI),("b.far",9.*PI),("b.near",9.*PI),("b.wall",30.*PI)]);
+    }
 }
 
 /// A face keeps every name through a renaming, a move and a file.
