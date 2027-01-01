@@ -484,10 +484,11 @@ pub fn own_set(sk: &mut Sketch, i: usize) {
 
 /// **The tools through everything that nothing ends** (#737, #1911): a prism or a roll of no end
 /// applied to no body (`applied_to`), or only to bodies of such tools — `{ q | q in slot; q in
-/// other }`, each a prism through everything, ends neither, whichever is written first.  Or one plain
-/// sets close (`document::closed_about`).  One a body
-/// made of it would end is made of itself, which is another refusal's to say (`reaches`).  Asked before
-/// the drawing is solved, so a set whose numbers it is still to find is no reason to refuse one.
+/// other }`, each a prism through everything and the two running one way, ends neither, whichever is
+/// written first.  One that plain sets, or the sides of a prism across it (#1968), close is no such tool
+/// (`document::closed_about`).  One a body made of it would end is made of itself, which is another
+/// refusal's to say (`reaches`).  Asked before the drawing is solved, so a set whose numbers it
+/// is still to find is no reason to refuse one.
 pub fn unended(sk: &Sketch) -> Vec<usize> {
     unended_as(sk, Unsolved::Ended)
 }
@@ -555,9 +556,10 @@ impl Unsolved {
         match self {
             Unsolved::No => close(all().map(|w| w.0)),
             Unsolved::Open => close(all().filter(|w| w.1).map(|w| w.0)),
-            // (a prism has two ends, and no box fewer than four sides)
-            Unsolved::Ended => close(all().map(|w| w.0))
-                || all().any(|w| !w.1) && plain.len() >= 2 && all().count() >= 4,
+            // (a prism has two ends, and no box fewer than four sides; the prism's own sides, said again of
+            // the body it is in, are no more of them, #1968)
+            Unsolved::Ended => close(all().map(|w| w.0)) || all().any(|w| !w.1)
+                && plain.iter().filter(|w| !section.contains(w)).count() >= 2 && all().count() >= 4,
         }
     }
 }
@@ -696,9 +698,10 @@ fn close(ways: impl IntoIterator<Item = V>) -> bool {
     super::field::region::polytope_box(&sides).is_some()
 }
 
-/// **The half-spaces solid `i` is known to lie within by plain sets** (#1953): about a region's half-spaces,
-/// balls, cylinders and cones, and those of everything a body is kept within, or stands on alone.
-/// Never a section's: two prisms through everything end neither.
+/// **The half-spaces solid `i` is known to lie within** (#1953): about a region's half-spaces, balls,
+/// cylinders and cones, and those of everything a body is kept within, or stands on alone.  A prism
+/// through everything's are the four about its section (#1968), so two that cross leave each other no way
+/// out, and two that run one way are left the way they run.
 pub(super) fn planes_of(sk: &Sketch, i: u32) -> Vec<Side> {
     fn into(sk: &Sketch, i: u32, active: &mut Vec<u32>, out: &mut Vec<Side>) {
         let Some(s) = sk.solids.get(i as usize).filter(|_| !active.contains(&i)) else { return };
@@ -717,6 +720,7 @@ pub(super) fn planes_of(sk: &Sketch, i: u32) -> Vec<Side> {
                 for &b in bound { read(b, active, out); }
                 if on.is_empty() { read(*stock, active, out); }
             }
+            SolidDef::Through { .. } => out.extend(planes_about_tool(sk, i as usize).unwrap_or_default()),
             def => if let Some((source, put)) = super::document::copied(def) {
                 let from = out.len();
                 read(source, active, out);
@@ -742,7 +746,10 @@ pub(super) fn planes_about_tool(sk: &Sketch, i: usize) -> Option<Vec<Side>> {
             let b = section_basis(sk, face);
             let held = section_held(sk, face);
             let spans = super::field::section_span(sk, face as usize, b.o, [b.u, b.v]).ok()?;
+            // (a spline is read in chords, and may stand off them: each side goes out by as much)
+            let off = super::field::section_slack(sk, face as usize);
             Some([b.u, b.v].into_iter().zip(spans).flat_map(|(w, [lo, hi])| {
+                let (lo, hi) = (lo - off, hi + off);
                 let at = crate::space::dot(w, b.o);
                 [(w, at + hi), (w.map(|x| -x), -(at + lo))].map(|(n, d)| Side { n, d, held })
             }).collect())

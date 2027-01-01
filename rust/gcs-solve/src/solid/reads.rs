@@ -240,9 +240,18 @@ fn ended_by_reader(sk: &Sketch, copy: u32, source: u32) -> bool {
 /// in the world — the source is read where it is found, and moves with nothing else that is.
 fn ending_reads(sk: &Sketch, tool: u32, body: u32, v: &mut Vec<f64>, poses: &mut Poses,
                 source: &mut dyn FnMut(u32)) {
-    let Ok(ending) = super::document::material_ending(sk, tool as usize, body) else {
+    let Ok((ending, own)) = super::document::material_about(sk, tool as usize, body) else {
         return v.push(UNREAD);
     };
+    // where the tool itself stands in it by a copy, which says how far this use of it goes (#1968)
+    for stood in own.iter().filter(|s| !s.by.is_empty()) {
+        poses.world();
+        v.push(21.);
+        match stood.pose(sk) {
+            Ok(pose) => v.extend(pose.into_iter().flat_map(frame_of).flatten()),
+            Err(_) => v.push(UNREAD),
+        }
+    }
     for stood in ending {
         match stood.pose(sk) {
             Ok(None) => {}

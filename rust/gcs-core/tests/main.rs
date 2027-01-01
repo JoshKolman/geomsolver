@@ -98,6 +98,7 @@ mod correspondence;
 mod counted;
 mod countersink;
 mod crease;
+mod crossing_prisms;
 mod crown_regions;
 mod curve;
 mod curve_contact;

@@ -646,8 +646,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   same one in either order; and again once they have, for a body kept in common by a statement
   (`body := solid(slot)`, `plate common body`), where nothing is in union with the stock but what reads
   the body's faces.  **What nothing ends is refused** (`defined::unended`, E080 at its declaration): a
-  tool applied to no body, or only to bodies of such tools, so two prisms through everything kept in
-  common are both refused, whichever is first.  Both are asked before the drawing is solved, so a set a number still to be
+  tool applied to no body, or only to bodies of such tools that do not end each other, so two prisms
+  through everything that run one way are both refused, whichever is first (two that cross end each
+  other, below).  Both are asked before the drawing is solved, so a set a number still to be
   found sizes (a cylinder with a point stated on it) ends what nothing else does (`defined::Unsolved`).
   **And what an `or` is kept within ends each of its members that has no end** (#1935).  `{ q | q in
   slot or q in block; q in plate }` is `{ q | q in both or q in block; q in plate }`, `both := { q | q in
@@ -672,8 +673,17 @@ placement carries inside the blank; CLI test readers zero the offset.
     drawing.  Before it, only the directions the drawing holds say there is one (`defined::Way`), and a
     tool is refused only where no turning of the others could close it: a line's hint may lie in the
     section it is solved square to.  What the solve then leaves open is refused in the same words
-    (`defined::open_as_it_stands`, `a_direction_the_solve_finds_is_not_read_of_its_hint`).  Another prism's section is
-    no plain set: two prisms through everything still end neither.
+    (`defined::open_as_it_stands`, `a_direction_the_solve_finds_is_not_read_of_its_hint`).
+  - **Two prisms through everything that cross end each other** (#1968).  What they have in common is
+    within the four sides about each, eight planes that leave no way out unless the two run one way, so
+    the sides of a prism are among the planes that close about another it is kept with
+    (`defined::planes_of`), and the box they leave is the one above: found, and no length picked for it.
+    The sides hold a section of straight sides, arcs and conics exactly, and one read in chords (a
+    spline) out past what its chords may leave (`field::section_slack`).  **A prism kept with its own
+    copy, turned**, is ended so too, and goes past the box wherever it stands in the body, by the copy as
+    well as where it is written (`document::material_about`).  Two that run one way, or a prism and
+    its copy moved along it, are refused as what nothing ends is: whether two cross is read of the
+    solved drawing where the drawing does not hold it.  `tests/crossing_prisms.rs` is the gate.
   - **A prism its own set ends one way**, `half := solid({ q | q in Through(sec); q in bot })`, is the
     prism kept in common with `bot`, and is ended the other way as the prism is.
   - **A body whose material has no end is a tool with none** (`document::Holders`): `both := solid({ q | q in
