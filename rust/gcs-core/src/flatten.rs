@@ -60,6 +60,7 @@ mod bound;
 mod members;
 mod lists;
 mod tools;
+mod bounded;
 mod given;
 pub(crate) mod said;
 
@@ -1165,6 +1166,8 @@ struct Walk<'a> {
     /// Each family's instance whose body says a sweep, or a part of one, by absolute name (#737,
     /// `said`): what it says as the scope of the call that made it names it, that scope beside it.
     said: BTreeMap<String, (said::Gathered, Scope)>,
+    /// The formals typed `face` and bound, by absolute name (`bounded`).
+    faced: BTreeSet<String>,
     /// A formal bound to an actual: one name for what another names.  Resolved transitively,
     /// after the walk.
     aliases: Vec<(String, Ref, Scope)>,
@@ -1440,6 +1443,9 @@ struct SetState<'a> {
     /// Those of `probes` a solid's set is read at: its own, and each a statement of that set reads
     /// another at (a `some`'s binder, a complement's point).  A claim's or a measurement's is none.
     of_solids: BTreeSet<String>,
+    /// Those a measurement in a solid's set reads another set at (`measured_sets`), and each point
+    /// that set reads another at in turn: what is in a closed curve there is in its face (`bounded`).
+    measured: BTreeSet<String>,
     /// See `SourceMap::made_of`.
     made_of: BTreeSet<String>,
     /// Where a set's body names what is nothing, said so (`Walk::set_names`).
@@ -1758,6 +1764,7 @@ impl<'a> Walk<'a> {
             solid_names: given_names,
             said: BTreeMap::new(),
             directions: BTreeSet::new(),
+            faced: BTreeSet::new(),
             aliases: Vec::new(),
             on_paths: BTreeSet::new(),
             listed: Vec::new(),
@@ -1816,6 +1823,7 @@ impl<'a> Walk<'a> {
                 shells: Vec::new(),
                 by: BTreeMap::new(), said: BTreeSet::new(),
                 of_solids: BTreeSet::new(),
+                measured: BTreeSet::new(),
                 made_of: BTreeSet::new(),
             },
             developing: Vec::new(),
@@ -2026,6 +2034,8 @@ impl<'a> Walk<'a> {
 
     /// `finish`, and the arguments found to be no group, set or number where one is taken.
     fn finish_found(mut self) -> (Expansion, Found) {
+        // a solid swept from a curve is swept from its face, before a block reads its faces
+        self.bounded_faces();
         self.expand_pending();
         self.expand_fits();
         self.expand_sheets();
@@ -2036,6 +2046,7 @@ impl<'a> Walk<'a> {
         // may hold a block over a chain
         // (a set a body is made with is a solid first, [0.409])
         self.tools();
+        self.bounded_faces();
         self.face_sets();
         self.expand_sets();
         // each development, its set known (#645)
@@ -2046,6 +2057,7 @@ impl<'a> Walk<'a> {
             self.face_sets();
             self.expand_sets();
         }
+        self.bounded_faces();
         self.expand_fits();
         self.expand_sheets();
         self.listed_names();

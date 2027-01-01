@@ -20,6 +20,11 @@ plate`, `{ p | p distance(<= 2mm) std.z } cut plate`.  `B and S` and `B or S` ta
 one membership of a solid was all they read.  A set written in place has no name, so neither has a
 face of it: a message calls it "a face of `plate`", and naming the set names it.
 
+A closed curve given where a set asks for a `face` is the face it bounds, to a solid: `bore` a
+circle, `Through(bore) cut plate` and `solid(Through(bore))` are what they are of `face(bore)`, which
+were E080, "a swept solid is written over a face, and this is a circle".  So a hole is one line, or
+two where its faces are read: `hole := Through(bore)`, `hole cut plate`, then `plate.hole.bore`.
+
 **[0.405] A bound is written one way, whether it drives or is claimed.** `claim a distance(<= 40mm)
 c` was E040 and told to be rewritten `claim distance(a, c) <= 40mm`, so a requirement changed its
 words when it changed its use. `claim` now goes before any bound: an interval, an ordinate, a word

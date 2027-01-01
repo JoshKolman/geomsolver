@@ -256,6 +256,10 @@ pub const TOOL: &str = "#tool";
 /// How the key ends of what is left of such a set past the solids it is outside of (`keys::rest`).
 pub const REST: &str = "#rest";
 
+/// How the key ends of the face a closed curve bounds, where a solid is swept from the curve
+/// (`keys::bounded`), whose name to a reader is the curve's.
+pub const BOUNDED: &str = "#bounded";
+
 /// The set the solid `key` is of, where it was made of one a body is made with (`TOOL`).
 pub fn set_of_tool(key: &str) -> Option<&str> {
     key.strip_suffix(TOOL).map(|set| set.strip_suffix(REST).unwrap_or(set))
@@ -344,6 +348,7 @@ fn path_of(name: &str, labels: bool) -> String {
             continue;
         }
         let part = set_of_tool(part).unwrap_or(part);
+        let part = part.strip_suffix(BOUNDED).unwrap_or(part);
         if copies.is_empty() {
             copies.extend(applied);
         }
@@ -513,7 +518,8 @@ pub fn public_words(message: &str) -> String {
         rest = &rest[at..];
         let len = rest.find(|c: char| !word(c)).unwrap_or(rest.len());
         let token = rest[..len].trim_end_matches('.');
-        let plain = unstationed(token).replace(TOOL, "").replace(REST, "");
+        let plain = unstationed(token).replace(TOOL, "").replace(REST, "")
+            .replace(BOUNDED, "");
         let said = plain.as_str();
         let surface = said.strip_suffix("#surface").filter(|s| !s.is_empty())
             .map(|s| format!("{s}.surface"));

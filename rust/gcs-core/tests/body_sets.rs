@@ -222,3 +222,61 @@ fn a_nameless_union_with_no_end_is_refused() {
     assert!(said[0].contains("the set written here is a prism through everything"), "{said:?}");
     assert!(said.iter().all(|m| !m.contains('#')), "{said:?}");
 }
+
+/// A closed curve given to a `face` formal is, to a solid, the face it bounds, whether the set is
+/// the solid's, a tool of a body, or a term of another set: each word of `std.solids` builds of a
+/// circle what it builds of its face.
+#[test]
+fn a_closed_curve_is_the_face_it_bounds() {
+    for call in ["Through(SEC)", "Prism(SEC, from: 1mm, to: 9mm)",
+                 "std.solids.Between(SEC, along: std.z, from: 1mm, to: 9mm)",
+                 "std.solids.Drafted(SEC, from: 1mm, to: 9mm, draft: 3deg)",
+                 "std.solids.Countersink(SEC, angle: 90deg)"] {
+        let given = |sec: &str| {
+            let call = call.replace("SEC", sec);
+            [format!("{call} cut plate\n"), format!("hole := solid({call})\nhole cut plate\n")]
+                .map(|rest| step(&drawn(&rest), "plate"))
+        };
+        assert_eq!(given("bore"), given("face(bore)"), "{call}");
+    }
+    // its section drawn beside the plate, turned about a line
+    let ring = |sec: &str| step(&drawn(&format!("in std.front {{\n  m := fix((3.5, 2)) point\n  \
+        c := circle(center: m) hint(r: 0.5)\n  e0 := fix((0, 0)) point\n  e1 := fix((0, 1)) point\n  \
+        ax := line(e0, e1)\n}}\nradius(0.5) c\nstd.solids.Revolution({sec}, about: ax) cut plate\n")),
+        "plate");
+    assert_eq!(ring("c"), ring("face(c)"));
+    // named, its face is called by the set and the curve
+    let hole = drawn("hole := Through(bore)\nhole cut plate\n");
+    let solid = drawn("hole := solid(Through(face(bore)))\nhole cut plate\n");
+    assert_eq!(step(&hole, "plate"), step(&solid, "plate"));
+    assert_eq!(faces(&hole, "plate"), faces(&solid, "plate"));
+    // in a set's body, and handed on by a family of the document's
+    let mine = "component Mine(c: face) := { p | p in Prism(c, from: 1mm, to: 3mm) }\nf := face(bore)\n";
+    for (of, rest) in [("part", "part := solid({ p | p in plate; p not in Mine(SEC) })\n"),
+                       ("plate", "Mine(SEC) cut plate\n")] {
+        let given = |sec| step(&drawn(&format!("{mine}{}", rest.replace("SEC", sec))), of);
+        assert_eq!(given("bore"), given("f"), "{rest}");
+    }
+}
+
+/// Anything else a family reads of the curve is the curve's, as it was: its centre, and a drawn
+/// point on it or on the surface it sweeps.
+#[test]
+fn a_curve_given_as_a_face_keeps_its_own_members() {
+    let e = drawn("component Ball(f: face, r: Length) := { p | p distance(<= r) f.center }\n\
+        ball := solid(Ball(bore, r: 1mm))\nq := point hint((1, 0, 3))\nq in boundary(Through(bore))\n\
+        component On(f: face) := { p | p in f }\nt := point in std.top hint((1, 0))\nt in On(bore)\n");
+    assert!((volume(&e, "ball") - 4.0 / 3.0 * PI).abs() < 1e-9);
+    for name in ["q", "t"] {
+        let p = e.sketch.lifted(ent(&e, name).i());
+        assert!((p[0].hypot(p[1]) - 2.0).abs() < 1e-9, "{name}: {p:?}");
+    }
+}
+
+/// A curve with two ends bounds no face.
+#[test]
+fn an_open_curve_is_no_section() {
+    let said = refused("l := line(o, k.center) in std.top\nThrough(l) cut plate\n");
+    assert!(said.iter().any(|m| m.contains("a swept solid is written over a face, and this is a line")),
+            "{said:?}");
+}

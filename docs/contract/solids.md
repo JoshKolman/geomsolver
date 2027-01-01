@@ -67,6 +67,22 @@ reading one names the set, `hole := Through(…)`, then `plate.hole.bore`.  No n
 where the set stands or what it calls: two `Through(…) cut plate` would be told apart by order.
 `tests/body_sets.rs` is the gate.
 
+**A closed curve given to a `face` formal is, to a solid, the face it bounds** (#1923, [0.409],
+`flatten/bounded.rs`): `Through(bore)`, `bore` a circle, is `Through(face(bore))`, in `std.solids`
+and in any family of a document's that asks for a `face`.  `Walk::bounded_faces` makes one hidden
+`face(bore)` a curve, keyed `{curve}#bounded` (`keys::bounded`, called by the curve's name), once the
+walk knows every curve, and reads over it two things alone: a sweep a family says (`Sweep::Prism`,
+`Through`, `Revolve`, whose section comes from a `face` formal or not at all, `said::Reader`), and a
+term of a region solid's (`Walk::in_solid`: a relation or a measurement at the solid's point, or at
+one a measurement there reads another set at), its operand the formal itself (`Walk::faced`).
+**The formal stays bound to the curve.**  Read as the face everywhere, a family taking `f.center`, a
+point in `{ p | p in f }` and a drawn point in `boundary(Through(bore))` would each change or lose
+what they say: a circle is its points, and only what asks for an inside asks for its face.  A set
+written by hand over a circle (`some h: p in bore at(along: n) h`) sweeps the circle, a surface, and
+is refused as a solid; so is a line given as a section, "a swept solid is written over a face"
+(`tests/body_sets.rs`, `a_closed_curve_is_the_face_it_bounds`,
+`a_curve_given_as_a_face_keeps_its_own_members`).
+
 **A body is read by its own name** (#1892, `program/solids/past.rs`): `bore cut part.block`,
 `block` a body `part` is made of, is E080, and `solid(part.block)` E101, for past a solid a path is a
 face.  Each says what the path names (`Past`, which a definition naming one asks too) and what to

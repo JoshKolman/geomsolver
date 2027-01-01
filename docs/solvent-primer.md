@@ -2580,7 +2580,8 @@ k := trace(Par(o).p over u in (-2mm, 2mm))
 **`solid(S)` is the one constructor** (0.199): the points in the set `S`, named or written in
 its brackets — a set literal, `solid({ p | p in ball; … })`, on one line or several, or a call of a family,
 `solid(std.solids.Prism(sec, from: -30mm, to: 0mm))`. A `face(…)` may stand in place as such a
-call's argument (`std.solids.Through(face(hole))`). `solid()` is the empty body (Bodies, below). The
+call's argument (`std.solids.Through(face(hole))`), and a closed curve, a circle say, is the face it
+bounds there (0.409): `std.solids.Through(hole)`. `solid()` is the empty body (Bodies, below). The
 words of `std.solids` (`rust/lib/std/solids.sv`) are sets written in the language's own words:
 
 | written | the points |
@@ -2958,13 +2959,13 @@ It is the plate less the points of `rod`, and `rod` is no part. A set with no en
 cuts a body or is kept in `common` with it, ended by the body; in `union` with one it is E080,
 `` `rod` has no end ``. A face it makes is called by the set (`plate.rod…`). The set may be written
 where it is used, a literal or a call: `{ p | p distance(<= 2mm) std.z } cut plate`,
-`Through(face(bore)) cut plate`. Then it has no name and nor have its faces, so name it where
+`Through(bore) cut plate`, `bore` a circle. Then it has no name and nor have its faces, so name it where
 something reads them: `hole := …`, `hole cut plate`, `plate.hole.bore`.
 
 - **A swept solid takes features directly**: `bore cut stock` makes `stock` the body, keeping its
   face names. Write `body := solid(stock)` only when the bare sweep and the part both need names.
-- **A cutter through the body**: `pinhole := solid(std.solids.Through(face(hole)))` then
-  `pinhole cut body`. `Through` only makes the cutter; every body it is cut from bounds it.
+- **A cutter through the body**: `std.solids.Through(hole) cut body`, `hole` a circle or a face; or
+  `pinhole := std.solids.Through(hole)`, then `pinhole cut body`, where its face is read. `Through` only makes the cutter; every body it is cut from bounds it.
 - **`tip common body`** keeps only what the body has in common with `tip`. Union comes first;
   `cut` and `common` commute.
 - **A union does not put back what a cut takes**, wherever it is written: `hub union part` below

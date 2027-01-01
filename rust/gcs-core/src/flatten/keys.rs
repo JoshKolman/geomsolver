@@ -199,6 +199,12 @@ pub(super) fn run(face: &str, k: usize) -> String {
     format!("{face}#run{k}")
 }
 
+/// The face a closed curve bounds, where a solid is swept from the curve (`bounded`): called by the
+/// curve's name (`vocab::public_path`).
+pub(super) fn bounded(curve: &str) -> String {
+    format!("{curve}{}", crate::vocab::BOUNDED)
+}
+
 /// A face written in place in a solid's statement, by the solid's name: `{solid}#face`.
 pub(super) fn written_face(solid: &str) -> String {
     format!("{solid}#face")

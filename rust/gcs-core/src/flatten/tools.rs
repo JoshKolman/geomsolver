@@ -38,17 +38,10 @@ impl Walk<'_> {
                 self.tool_of(i, &abs);
                 made = true;
             }
-            let (st, _, sc) = &mut self.out[i];
-            let StmtKind::SolidRel(r) = &mut st.kind else { unreachable!("found above") };
-            // read where the statement stands, which a word's body, closed, names no set from
-            let there = format!("{}{solid}", sc.prefix());
+            let StmtKind::SolidRel(r) = &mut self.out[i].0.kind else { unreachable!("found above") };
             r.what = Ref { root: Name { text: solid.clone(), span: r.what.span }, path: Vec::new(),
                            span: r.what.span };
-            if there != solid {
-                let made = Ref { root: Name { text: solid, span: r.what.span }, path: Vec::new(),
-                                 span: r.what.span };
-                self.aliases.push((there, made, Scope::absolute()));
-            }
+            self.named_from(i, &solid);
         }
         made
     }
