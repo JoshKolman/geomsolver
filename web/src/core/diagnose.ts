@@ -45,7 +45,7 @@ export interface Diagnosis {
    * where it is not, and why; the place it is told by, or not told at, in space */
   claimsAlong: { constraint: Constraint; holds: boolean | null; why: string | null;
                  reading: number | null; past: number | null; point: number[] | null }[];
-  /* each bound claimed along a parameter, `claim over t { … }`: whether it holds as read along it,
+  /* each bound claimed along a parameter, `claim every t: …`: whether it holds as read along it,
    * null where it has no answer, and why; one refuted is in the lists above too */
   claimsOver: { constraint: Constraint; holds: boolean | null; why: string | null }[];
   /* each `k minimizes`/`k maximizes` term: what its stationary curve is, and whether that is what the

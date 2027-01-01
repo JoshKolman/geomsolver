@@ -845,7 +845,7 @@ const CRANK: &str = "o := fix((0, 0)) point
 /// where the pin is up, `(20 + 5) / 2` high.
 #[test]
 fn the_least_a_whole_turn_lets_a_guard_stand() {
-    let (sk, d) = solved(&format!("{}over t {{ mid distance(>= 3mm, along: std.z) guard }}\n", doc(
+    let (sk, d) = solved(&format!("{}every t: mid distance(>= 3mm, along: std.z) guard\n", doc(
         "param t: Angle over (0deg, 360deg)", &format!("{CRANK}
         slide := point hint((80, 0))
         fix(y == 5) slide
@@ -864,7 +864,7 @@ fn the_least_a_whole_turn_lets_a_guard_stand() {
 /// The place nearest a pin wherever it is on its turn: its axle.
 #[test]
 fn the_place_nearest_a_whole_turn() {
-    let (sk, d) = solved(&format!("{}over t {{ c distance(<= L) pin }}\n", doc(
+    let (sk, d) = solved(&format!("{}every t: c distance(<= L) pin\n", doc(
         "param t: Angle over (0deg, 360deg)", &format!("{CRANK}\n        c := point hint((3, 9))"))));
     assert!((of(&sk, "L") - 20.0).abs() < 1e-6, "{}", of(&sk, "L"));
     assert_eq!((d.dof, &d.leasts[0].verdict), (0, &Verdict::Least));
@@ -878,7 +878,7 @@ fn a_stance_said_of_the_motion_is_the_stance_said_of_the_path() {
     let src = include_str!("../../examples/generation/level_stride.sv");
     let src = src.replace("band := 0.25mm ", "param L: Length hint(0.25)\nleast L ")
         .replace("every q in path: ground distance(in: (0mm, band), along: std.z) q",
-                 "over t {\n  ground distance(>= 0mm, along: std.z) leg.toe\n  \
+                 "every t: {\n  ground distance(>= 0mm, along: std.z) leg.toe\n  \
                   ground distance(<= L, along: std.z) leg.toe\n}");
     let (sk, d) = solved(&src);
     assert!((of(&sk, "L") - 0.20621).abs() < 1e-5, "{}", of(&sk, "L"));

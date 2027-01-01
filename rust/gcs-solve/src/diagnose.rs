@@ -153,7 +153,7 @@ pub struct Diagnosis {
     /// The claims of every point of a curve, or of some (#1669), each with what it came to and the
     /// place it was told at: proved, refuted, or not told, which is in none of the lists above.
     pub claims_along: Vec<crate::solve::ranged::proved::Judged>,
-    /// The limits claimed along a parameter, `claim over t { … }`, each read all along it as a stated
+    /// The limits claimed along a parameter, `claim every t: …`, each read all along it as a stated
     /// one is (`limits`), which is no proof: one broken is in `claims_violated`, and no other is in a
     /// list above.
     pub claims_over: Vec<crate::limits::Limited>,

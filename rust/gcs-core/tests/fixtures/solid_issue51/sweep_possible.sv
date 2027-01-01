@@ -31,4 +31,4 @@ in std.front {
 }
 otherf := face(otherfp0, otherfp1, otherfp2, otherfp3, -> close)
 other := solid(std.solids.Prism(otherf, from: -1mm, to: 0mm))
-claim over reach in (0.1mm,0.9mm) { result clear(1mm) other }
+claim every reach in (0.1mm,0.9mm): result clear(1mm) other

@@ -1145,7 +1145,7 @@ pub fn values_json<'v>(
 /// **A claim over measurements, judged after the solve** (#940): `claim length(post) <= 96" —
 /// holds: length(post) = 90 in`, what it says, whether it holds where the drawing solved to, and
 /// each measurement and value it reads; or why it has no answer there.  One judged over a sweep
-/// (#74) says where, and at how many places: `claim over t: distance(toe, ground) <= 2mm —
+/// (#74) says where, and at how many places: `claim every t: distance(toe, ground) <= 2mm —
 /// refuted at t = 90 deg, read at 166 places and refined: …`.
 pub fn measured_claim_text(units: crate::units::Units, c: &crate::program::MeasuredJudged)
     -> String
@@ -1154,7 +1154,7 @@ pub fn measured_claim_text(units: crate::units::Units, c: &crate::program::Measu
     let (over, at) = c.swept.as_ref().map_or_else(Default::default, |s| {
         let at = value_text(units, &s.over, &s.at);
         let worst = if matches!(c.holds, Ok(true)) { ", its least room" } else { "" };
-        (format!("over {}{}: ", s.over, crate::follow::held_text(&s.held)),
+        (format!("every {}{}: ", s.over, crate::follow::held_text(&s.held)),
          (format!(" at {at}, read at {} places and refined", s.samples),
           format!(", read at {} places and refined{worst} at {at}", s.samples)))
     });
@@ -3344,7 +3344,7 @@ pub fn claimed_bound_text(sk: &Sketch, id: u32) -> Option<String> {
     Some(format!("it reads {}", bound_read(sk, id, c.reading(sk).filter(|v| v.is_finite())?)))
 }
 
-/// **The limits claimed along a parameter** (`claim over t { … }`), a line each: held, the place it
+/// **The limits claimed along a parameter** (`claim every t: …`), a line each: held, the place it
 /// has least room at, or refuted, the place it fails by most at — read along the parameter as a
 /// stated limit is, and no proof.
 pub fn claims_over_texts(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> String) -> Vec<String> {
@@ -3363,7 +3363,7 @@ pub fn claims_over_texts(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> Strin
             (_, Some(w)) => format!("refuted at {}: it reads {}, {} past its edge", at(w.at),
                                     read(w.reading), read(-w.room)),
         };
-        format!("claim over {}{held}: {what} — {found}", l.over.name)
+        format!("claim every {}{held}: {what} — {found}", l.over.name)
     }).collect()
 }
 

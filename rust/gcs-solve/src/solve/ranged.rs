@@ -10,7 +10,7 @@
 //! rows solved again, and the places found again.  **Between the places found it is read by
 //! sampling**, `SAMPLES` of them, as a claim over a running number is.
 //!
-//! **A limit along a parameter is met by the same exchange** (#74, `limits`): `over t { … }`, its
+//! **A limit along a parameter is met by the same exchange** (#74, `limits`): `every t: …`, its
 //! places the instants it has least room at.  One list of places (`Touch`), a bound's own, a
 //! curve's and an instant's alike, so none is met by breaking another.
 

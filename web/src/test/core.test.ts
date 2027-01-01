@@ -1762,7 +1762,7 @@ test('a bound claimed is judged as it is written, along a parameter too', () => 
     + '  o := fix((0, 0)) point\n  e := fix((5, 0)) point\n  p := point hint((10, 0))\n'
     + '  datum := line(o, e)\n  arm := line(o, p)\n}\nlength(10) arm\ndatum angle(t) arm\n'
     + 'claim o distance(<= 10) p\nclaim length(<= 9) arm\n'
-    + 'claim over t { e distance(<= 15) p }\nclaim over t { e distance(>= 6) p }\n');
+    + 'claim every t: e distance(<= 15) p\nclaim every t: e distance(>= 6) p\n');
   assert.ok(solve(doc.sketch).success);
   const d = diagnose(doc.sketch);
   assert.equal(d.claimsTheorem.length, 1);

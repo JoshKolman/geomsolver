@@ -255,7 +255,7 @@ in std.front {
   a := point hint((3, 5))
 }
 foot := point hint((3, 1, 2))
-//// over t { s distance(>= 25mm) a }    // the slider never nearer than 25mm, all the way round
+//// every t: s distance(>= 25mm) a    // the slider never nearer than 25mm, all the way round
 use std
 //// …
 in std.front {

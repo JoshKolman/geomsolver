@@ -941,7 +941,7 @@ pub struct MeasuredClaim {
     pub cond: crate::expr::Cond,
     /// The numbers it reads by the names it reads them by, worked out where it stands.
     pub env: BTreeMap<String, crate::expr::Aff>,
-    /// The sweep it is judged over, where it stands in a `claim over` (#74): the elaborator's.
+    /// The sweep it is judged over, where it stands in a `claim every t:` (#74): the elaborator's.
     pub over: Option<crate::model::Sweep>,
 }
 

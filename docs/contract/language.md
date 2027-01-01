@@ -327,6 +327,27 @@ body, grouped by that index (`print::claim_blocks`), and refuses a block's state
 (`write_stmt_to`).  What the diagnosis does with one is solver.md's; `tests/claim_witness.rs` is the
 gate.
 
+**`every`, the one "for all"** (#1924, [0.407]): `every t: BODY` and `every t in (a, b): BODY` hold
+all along something that runs, `every q in path: BODY` of every point of a set or a curve, and
+`claim` before any of them judges it and drives nothing.
+- **What it runs over is read off the head, by its marks alone**: a bare name, or one `in` an
+  interval written `(…)`, is a thing in scope that runs (a declared parameter, an unknown, a frame's
+  roll), and a name `in` a reference is a new one, the set's point or face.  `syntax/words.rs`'s
+  `runs_at` is the one test, asked by the notation, the parser, the colouring and the signs.
+- **The body is one statement, or a `{ … }` of them.**  Over what runs, the parser reads it
+  (`P::every`) as `syntax::ClaimOver`, whose rules are [parameters.md](parameters.md)'s where it
+  drives and [solids.md](solids.md)'s where it is claimed; over a curve or a solid a block is as many
+  quantifiers as it has statements ([sets.md](sets.md)).  The printer writes a stated or claimed
+  bound over a stretch as `every t in (a, b): …`.
+- **The frame a claim's solids are seen from is not the quantifier's to say**: it is where each solid
+  is placed, `at(seen_from: g)`, and the claim runs the roll as that solid reads it
+  (`solids::claims::rolled`).  `seen_from` after the name is E001, saying so.
+- **`over` opens no statement**: `over t { … }` and `claim over t { … }`, the spellings through 0.406,
+  are E001 naming `every` (`P::over_retired`), and their block is skipped.  `over` after what runs
+  (`param t: Angle over (a, b)`, `trace(m over t)`, an envelope's) is another word's, and a thing named
+  `over` is one still.
+`tests/every_quantifier.rs` is the gate.
+
 **`when COND { … }`, a block made or not (§12.9, 0.72, #210):** `BlockKind::When`, the condition
 in `Block::count` (`head` its span). The flattener decides it over the scope's `vals`
 (`flatten::values::condition`: E101 a name nothing gives a number, E040 one that is or reads an

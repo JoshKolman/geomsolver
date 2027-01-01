@@ -795,7 +795,7 @@ fn a_claim_over_a_parameter_reads_the_cut_wheels_exact_build_at_every_sample() {
     let src = include_str!("fixtures/star_wheel.sv").replace("claim wheel clear(0.1mm) star",
         "param phase: Angle over (0deg, 10deg)\nidle := frame\nidle turns(1) stem\n\
          fix(value == phase) idle\nconstruction idled := star at idle\n\
-         claim over phase { wheel clear(0.1mm) star }");
+         claim every phase: wheel clear(0.1mm) star");
     let (e, _) = solved(&src);
     let [v] = &gcs_core::diagnose::judge_solids(&e.sketch)[..] else { panic!("one claim") };
     assert_eq!(v.outcome(), gcs_core::diagnose::SolidOutcome::Refuted, "{v:?}");

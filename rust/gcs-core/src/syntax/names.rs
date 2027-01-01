@@ -146,12 +146,14 @@ pub fn name_uses(text: &str) -> Vec<NameUse> {
 }
 
 /// Every name a text binds but as a formal: before a `:=`, a block's or a trace's running number
-/// (after `as`, `over` or `some`), a set's point (before a `|`).  Lexical, as `name_uses` is.
+/// (after `as`, `over`, `some` or `every`), a set's point (before a `|`).  Lexical, as
+/// `name_uses` is.
 pub(crate) fn names_bound(text: &str) -> std::collections::BTreeSet<String> {
     use super::lexer::{lex, Tok};
     let toks = lex(text).0.toks;
     let after = |k: usize| k > 0 && matches!(&toks[k - 1].0, Tok::Ident(w)
-                                             if matches!(w.as_str(), "as" | "over" | "some"));
+                                             if matches!(w.as_str(),
+                                                         "as" | "over" | "some" | "every"));
     toks.iter().enumerate().filter_map(|(k, (t, _))| match t {
         Tok::Ident(s) if after(k)
             || matches!(toks.get(k + 1), Some((Tok::Define | Tok::P('|'), _))) => {

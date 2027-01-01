@@ -233,8 +233,8 @@ fn a_nominal_gap_holds_at_every_pose_it_is_swept_through() {
     let src = format!("{HEAD}use std.motion (turns)\nparam t: Angle over (0deg, 90deg)\n\
         in std.front {{\n  construction pivot := vertical line(std.origin, hint((0, 10)))\n  \
         length(10mm) pivot\n}}\n{}{}swing := frame\nswing turns(1) pivot\nfix(value == t) swing\n\
-        shown := a at swing\nclaim over t {{ shown clear(0.25mm) b }}\n\
-        claim over t {{ shown clear(0.2501mm) b }}\n",
+        shown := a at swing\nclaim every t: shown clear(0.25mm) b\n\
+        claim every t: shown clear(0.2501mm) b\n",
         disc("a", (0.0, 0.0), 8.0, 0.0, 10.0), sleeve("b", (0.0, 0.0), 8.25, 0.0, 10.0));
     let v = verdicts(&src);
     assert_eq!(v[0].outcome(), SolidOutcome::SampledSuccess, "{}", solid_claim_text(&v[0]));

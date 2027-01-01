@@ -814,7 +814,7 @@ fn no_check_leaves_the_claims_about_solids_unjudged_and_says_so() {
     // "this builds" (#762)
     assert!(text.contains(CLAIM_LEFT), "{text}");
     assert!(text.contains("note: no solid was built"), "{text}");
-    assert!(!text.contains("sampling 37 poses") && !text.contains("claim over"), "{text}");
+    assert!(!text.contains("sampling 37 poses") && !text.contains("claim every"), "{text}");
     let out = run(&[path, "--no-check", "--json"]);
     assert_eq!(out.status.code(), Some(0));
     let json = gcs_core::json::parse(&String::from_utf8(out.stdout).unwrap()).unwrap();

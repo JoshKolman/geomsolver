@@ -447,9 +447,9 @@ where a rule came from.
     the march holding it at every station; the point, tangent and curvature contacts' Jacobians
     against differences of their residuals; printing; the refusals.  The drag that stepped
     Jansen's leg went with its free crank (#398 L).
-- **Limits along a parameter drive** (#74, [0.369]): `over t { m distance(>= 3mm) g }`.
-  - **Written**: `syntax::ClaimOver` with `claimed` false (`P::opens_over`), walked away by the
-    flattener (`Walk::walk_limits`): each statement of the body is walked where the block stands,
+- **Limits along a parameter drive** (#74, [0.369]): `every t: m distance(>= 3mm) g`.
+  - **Written**: `syntax::ClaimOver` with `claimed` false (`P::every`, language.md's `every`), walked
+    away by the flattener (`Walk::walk_limits`): each statement of the body is walked where it stands,
     and what it makes carries the stretch (`Relation::over`).  All it makes MUST be bounds
     (`Written::states_bound`), and something must be made, or it is E040: nothing in the body is
     dropped.  `solids::stretch` reads the ends as a swept claim's are.
@@ -483,7 +483,7 @@ where a rule came from.
     neither, or whose bounds all hold, solves to the same bits.
   - **Said** by `report::limits_text`, off `Diagnosis::limits`: read at the solved pose, not kept
     from the drive.
-  - **Claimed** ([0.405]): `claim over t { m distance(>= 3mm) g }` is the same `Constraint` with
+  - **Claimed** ([0.405]): `claim every t: m distance(>= 3mm) g` is the same `Constraint` with
     `claim` set, made by `Walk::walk_claim_over` of each statement of the body that writes a bound,
     over a declared parameter alone; the rest of the body is the swept claim's.  It is no limit:
     `limits::stated`, which all that drives reads, leaves it out, and `limits::claimed` reads it as

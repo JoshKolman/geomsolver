@@ -142,6 +142,10 @@ claim { DECL* CONSTRAINT* }             a claim with witnesses of its own       
 claim CONDITION                         a comparison of the document's values, judged  (1.11)
 claim length(l) <= 96"                  a measurement of the solved drawing compared   (1.11)
 claim every b in S.faces: CONDITION     a condition of each face of a set or a solid   (1.11)
+[claim ]every NAME[ in (E, E)]: BODY    at every value of a thing that runs: a declared parameter,
+                                        or, claimed, an unknown or a frame's roll      (1.11)
+[claim ]every q in CURVE: BODY          of every point of a curve; `claim every q in A: q in B`,
+                                        of a solid. BODY is a statement or `{ statement* }` (1.11)
 fix((E, E[, E])) REF | fix(MEMBER == E, ...) REF   hold an entity's own numbers      (1.4)
 ccw(a, b, c)                            choose a root; adds no equation              (1.5)
 K minimizes E | K maximizes E           a free curve's energy                        (1.10)
@@ -1773,19 +1777,26 @@ solve, count or conflict set; the drawing is identical with it deleted. The diag
 - **consuming** — holds only where the solve landed (the CLI prints `claim independent:`).
 
 Use claims for what a figure was drawn to show (the altitudes concur; the traced path is straight).
-A claim may not own or read an unknown. `claim over rotor_turn in (0deg, 1080deg) { … }` judges at
+**`every` is the one "for all"** (0.407), and `claim` before it judges where it would drive. A bare
+name, or one `in` an interval `(a, b)`, is something already in scope that runs: `every t: …`. A name
+`in` a curve, a solid or a set's faces is a new one: `every q in path: …`. After the `:` stands one
+statement, or a block of them, `every t: { …; … }`. (`over t { … }` and `claim over t { … }`, the
+spellings through 0.406, are E001; `over` after a parameter, a trace or an envelope is as it was.)
+
+A claim may not own or read an unknown. `claim every rotor_turn in (0deg, 1080deg): …` judges at
 sampled poses of a frame's motion, reading solids placed under it, and reports the worst; over an
-unknown (`claim over reach in (0.1mm, 0.9mm) { … }`) it solves at each sampled value, and over a
-declared `param t: Angle over (…)` (`claim over t { … }`, or a stretch, `claim over t in (0deg,
-90deg) { … }`) it stands the drawing at each sampled `t`, a solid drawn in a frame whose value
-reads `t` placed there. Where `t` runs one whole turn the stretch may pass its start, `claim over t
+unknown (`claim every reach in (0.1mm, 0.9mm): …`) it solves at each sampled value, and over a
+declared `param t: Angle over (…)` (`claim every t: …`, or a stretch, `claim every t in (0deg,
+90deg): …`) it stands the drawing at each sampled `t`, a solid drawn in a frame whose value
+reads `t` placed there. Where `t` runs one whole turn the stretch may pass its start, `claim every t
 in (290deg, 410deg)` or `(-70deg, 50deg)`, a turn at most (0.367): a drawing that does not stand
 after a turn where it began has no answer past the end. A refuted sweep says the sample where it
-fails by most. A claim over a frame turns only what is placed under that frame: a solid read at an
-instant of another frame stands still (W117). Frames that turn together, a gear train, are claimed
-over one parameter: `param t: Angle over (0deg, 12deg)`, `fix(value == t) sun_turn` and `fix(value
-== -sun_turn.value * Zs / Zp) planet_turn`, `sun_at := sun.body at sun_turn`, `planet_at :=
-planet.body at planet_turn`, then `claim over t { sun_at clear(0.005mm) planet_at }`.
+fails by most. A claim over a frame turns only what is placed under that frame, or placed `at(under:
+F, seen_from: G)`, whose view the claim then runs in: a solid read at an instant of another frame
+stands still (W117). Frames that turn together, a gear train, are claimed over one parameter: `param
+t: Angle over (0deg, 12deg)`, `fix(value == t) sun_turn` and `fix(value == -sun_turn.value * Zs /
+Zp) planet_turn`, `sun_at := sun.body at sun_turn`, `planet_at := planet.body at planet_turn`, then
+`claim every t: sun_at clear(0.005mm) planet_at`.
 
 **A claim over values.** A design table's figures are claimed as a drawing's facts are:
 `claim handle_stall_torque >= 2Nm`, `claim 2 * ratio > 30 and teeth != 12` — a comparison of the
@@ -1821,8 +1832,8 @@ claim a distance(<= 40mm) c       // the drawing there is, asked whether it does
 ```
 
 `claim` goes before any bound of this section: `in: (a, b)`, `along:`, `length(<= 30mm) l`,
-`radius(>= 3mm) k`, a word or a set that comes to one, and all along a parameter (`claim over
-t { … }`, below). It moves nothing and fails no solve. The CLI says each with what it reads: `claim
+`radius(>= 3mm) k`, a word or a set that comes to one, and all along a parameter (`claim every t:
+…`, below). It moves nothing and fails no solve. The CLI says each with what it reads: `claim
 theorem` where it holds and no freedom of the drawing moves the number, `claim independent` where it
 holds only as the drawing happens to stand, and `claim refuted`. In a `claim { … }` block a bound is E040.
 
@@ -1839,23 +1850,23 @@ the claims about solids, in its worker. A plane has no radius, so
 path that names no face it is W116, and not judged. A copy is named by its index, `b in
 part.pin[1]`; the faces of a set have no numbers.
 
-Over a sweep it is judged at every sample: `claim over t { distance(toe, ground) <= 2mm }`, or over
-an unknown, `claim over reach in (10mm, 40mm) { length(rod) >= 30mm }`, the drawing solved again at
-each. Between samples it closes in on the worst place (0.367): `claim over t: distance(toe, ground)
+Over a sweep it is judged at every sample: `claim every t: distance(toe, ground) <= 2mm`, or over
+an unknown, `claim every reach in (10mm, 40mm): length(rod) >= 30mm`, the drawing solved again at
+each. Between samples it closes in on the worst place (0.367): `claim every t: distance(toe, ground)
 <= 2mm — refuted at t = 91.3 deg, read at 166 places and refined: distance(toe, ground) = 3.1 mm`,
 the place it fails by most at (where it holds, the one with the least room). It is a reading, not a
 proof: a hump that begins and ends between two of those places can be missed. A sweep's body holds
 these, claims about solids and, over a declared parameter, bounds (0.405); an equation there (`l
 parallel m`) is E040, as is a measurement over a frame's roll, which turns solids and no geometry.
 
-**Limits the drawing is moved to meet** (0.369). The same block without `claim` drives:
+**Limits the drawing is moved to meet** (0.369). The same without `claim` drives:
 
 ```sv part
 param t: Angle over (0deg, 360deg)
 param r: Length hint(10mm)          // free: the crank
 param l: Length hint(30mm)          // free: the rod
 …
-over t { s distance(>= 25mm) a }    // the slider never nearer than 25mm, all the way round
+every t: s distance(>= 25mm) a    // the slider never nearer than 25mm, all the way round
 ```
 
 Hinted at 10 and 30 the slider comes to 20mm, so the two numbers move, by the least that does it,
@@ -1864,16 +1875,16 @@ t = 180deg`. What moves is what is declared as a number and given no value (`par
 left free that nothing ties to what `t` moves (a guard's height). A length of the mechanism left out
 altogether is neither, and the limit then has no answer. Limits that hold
 already move nothing. The body holds bounds alone (`distance(>= …)`, `distance(<= …)`,
-`distance(in: (a, b))`, `angle(<= …)`, `p in P`): anything else is E040. `over t in (290deg, 350deg)
-{ … }` holds them over a stretch. Two frees and one place met leave a choice, so another hint gives
-another answer, and the report says so: `limits are met by other numbers too`. One not met fails the
-solve, `limit broken over t: s distance(>= 25mm) a: 20mm at t = 180deg, 5mm short`, with why: no
-number free to move, or the limits that cannot be met beside it. Outside such a block a bound only
-chooses which root is meant (below).
+`distance(in: (a, b))`, `angle(<= …)`, `p in P`): anything else is E040. `every t in (290deg,
+350deg): …` holds them over a stretch, and `every t: { …; … }` is several at once. Two frees and one
+place met leave a choice, so another hint gives another answer, and the report says so: `limits are
+met by other numbers too`. One not met fails the solve, `limit broken over t: s distance(>= 25mm) a:
+20mm at t = 180deg, 5mm short`, with why: no number free to move, or the limits that cannot be met
+beside it. Outside an `every t:` a bound only chooses which root is meant (below).
 
-`claim over t { s distance(>= 25mm) a }` asks the same of the drawing as it solved, moving nothing:
-`claim over t: s distance(>= 25mm) a — refuted at t = 180deg: it reads 20mm, 5mm past its edge`. It is a
-reading along `t`, as the limit is, and not a proof.
+`claim every t: s distance(>= 25mm) a` asks the same of the drawing as it solved, moving nothing:
+`claim every t: s distance(>= 25mm) a — refuted at t = 180deg: it reads 20mm, 5mm past its edge`. It
+is a reading along `t`, as the limit is, and not a proof.
 
 **A claim with witnesses of its own.** Some claims need geometry to be stated at all: "the two
 runs of a belt meet on the line of centres" needs a point on both runs. Declared as ordinary
@@ -1985,7 +1996,7 @@ other, so the drawing is held there: a drag keeps it, and a claim is judged at t
 says `least L: 4.99433m, least near where it is drawn`; hint the drawing toward the least you mean.
 A bound still only rules out: it is `least` that moves, and the bound is where it stops (`held at
 ...` names it). A bound may read `L` with no row beside it, so the least of the largest of several
-is `p distance(<= L) q` for each and `least L`. A bound along a curve or a limit in `over t { … }`
+is `p distance(<= L) q` for each and `least L`. A bound along a curve or a limit in `every t: …`
 may read it too: `every q in path: ground distance(>= 0mm, along: std.z) q`, `every q in path:
 ground distance(<= L, along: std.z) q` and `least L` is the flattest foot the rods left unbound can
 give (`rust/examples/generation/flattest_stride.sv`). Along one, a drawing with
@@ -2012,8 +2023,9 @@ drives: the drawing is moved along whatever freedom it has to the nearest one wh
 keeps the bound, else the solve fails with `a bound does not hold`. So leave something free for it to
 move: a rod unbound, a spline's inner points unplaced. The report gives the place nearest to breaking
 it, and says the curve was read at 240 places and closed on between them, *sampled and not proved*. One
-point of one curve to a statement, and write it outside any `in P { … }` that is not the curve's own
-plane. `rust/examples/generation/level_stride.sv` keeps a leg's foot level so.
+point of one curve to a statement; `every q in path: { …; … }` says each statement of its block of
+every point (0.407), which `some` does not take. Write it outside any `in P { … }` that is not the
+curve's own plane. `rust/examples/generation/level_stride.sv` keeps a leg's foot level so.
 
 **The same, claimed** (0.387): `claim` before it asks of the drawing there is and moves nothing.
 

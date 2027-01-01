@@ -249,7 +249,7 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   as well is the walk's (`values::decided`), where a measurement is E107.
 - **A measurement's names are read as the statement's are**: in the scope it stands in and each
   around it, a formal the geometry its call gave (`claimed::named`, `SourceMap::read_through`).
-- **A swept claim's measurements are judged at its samples** (#74, [0.258]).  In a `claim over`'s
+- **A swept claim's measurements are judged at its samples** (#74, [0.258]).  In a `claim every t:`'s
   body every statement is a claim (`P::in_claims`), so a comparison there is a value claim with or
   without the word, and the walk records it as a lone one's `MeasuredClaim`
   (`Walk::swept_measurement`), its place kept in `ClaimOver::measured`; `solid_claims`, which reads

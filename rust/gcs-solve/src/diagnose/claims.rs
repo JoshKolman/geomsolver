@@ -27,7 +27,7 @@ pub(super) struct Claims {
     pub consuming: Vec<u32>,
     /// Those of a curve's points, each as it came to, filed above too where it is told.
     pub along: Vec<crate::solve::ranged::proved::Judged>,
-    /// Those along a parameter, `claim over t { … }`, each as it was read, one broken filed above.
+    /// Those along a parameter, `claim every t: …`, each as it was read, one broken filed above.
     pub over: Vec<crate::limits::Limited>,
 }
 

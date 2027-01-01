@@ -680,7 +680,7 @@ pub fn describe_solid_claim(sk: &Sketch, c: &SolidClaim) -> String {
     let head = match &c.over {
         None => String::new(),
         Some(s) => format!(
-            "over {} in ({}, {}): ",
+            "every {} in ({}, {}): ",
             s.name(),
             crate::vocab::num(s.from()),
             crate::vocab::num(s.to())

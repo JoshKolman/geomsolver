@@ -4,6 +4,36 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.407] `every` is the one "for all".** What holds all along something that runs was written `over t
+{ … }`, and `claim over t { … }` where it is judged, beside `every q in path: …` for a curve's points
+(#1924). Each is `every` now:
+
+| through 0.406 | now |
+|---|---|
+| `over t { A; B }` | `every t: { A; B }` |
+| `over t { A }` | `every t: A` |
+| `claim over t { … }` | `claim every t: …` |
+| `claim over t in (a, b) { … }` | `claim every t in (a, b): …` |
+
+What each states, drives and reports is what it was, but for the word in the report. `over` at the head
+of a statement is E001 naming `every`; `param t: Angle over (a, b)`, `trace(m over t)` and
+`envelope(… over t in (a, b))` stand.
+
+*Whose name it is.* A bare name, or a name `in` an interval written `(a, b)`, is a thing in scope that
+runs: a declared parameter or, claimed, an unknown or a frame's roll. A name `in` anything else is a
+new one, a point or a face of it. `some t: …` and `some q in A: …` were told apart so already.
+
+*`seen_from` is gone from the quantifier*, E001. `wankel.sv` said it twice, of the rotor (`arc_rotor
+at(seen_from: counter) 0deg`) and again of the claim (`claim over spin seen_from counter in …`), and
+the two had to agree. It says which frame a solid is read in and nothing of what runs, so it stands
+where the solid is placed, and the claim runs the roll as the solids it names are placed. A claim over
+`spin` that named such a solid and left the second out read it standing still, with a W117; it turns.
+
+*A block goes after any `every`*, `every q in path: { A; B }` too, stated or claimed, and says each of
+its statements of every point. Not after `every b in S.faces:`, a condition, which `and` joins; nor
+after `some`, whose block would say that one same point does all of it, which nothing here reads.
+Comparisons of a curve's points are still not read, and say which bound to write.
+
 **[0.405] A bound is written one way, whether it drives or is claimed.** `claim a distance(<= 40mm)
 c` was E040 and told to be rewritten `claim distance(a, c) <= 40mm`, so a requirement changed its
 words when it changed its use. `claim` now goes before any bound: an interval, an ordinate, a word

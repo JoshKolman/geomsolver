@@ -854,13 +854,13 @@ placement carries inside the blank; CLI test readers zero the offset.
   mesh); "no solved valid poses" is a sweep's, whose poses are solved.  `planar_subtraction.rs`'s
   `a_claim_about_a_cut_wheel_reads_its_exact_build`, `solid_claim.rs`'s
   `a_claim_not_measured_at_the_drawing_pose_says_why`.
-  **`claim over crank.theta in (0deg, 360deg) { … }`** sweeps one of the drawing's **free
+  **`claim every crank.theta in (0deg, 360deg): …`** sweeps one of the drawing's **free
   variables** (never a `param` that is a number), reporting the *worst* pose — of a refuted one
   the counterexample with the least room (`SolidVerdict::counterexample`), not the first; it is
   **sampling** at `SWEEP_STEPS` and says so.  **Over a declared parameter** (#633, [0.197]),
-  `claim over t in (a, b) { … }` or `claim over t { … }` (`syntax::ClaimOver::declared`, its ends
+  `claim every t in (a, b): …` or `claim every t: …` (`syntax::ClaimOver::declared`, its ends
   written in by `walk_claim_over`; a stretch outside the parameter's interval, but for a window past
-  the start of a whole turn (numbers.md), or `over n { … }` naming none, E103): a copy of the
+  the start of a whole turn (numbers.md), or `every n: …` naming none, E103): a copy of the
   drawing stood at each sample (`Poses::Stood`, `follow::stand`), which places a solid drawn in a
   frame whose value reads `t` where that value puts it (#697, parameters.md's #398 L); a march
   refused or an instant not reached is a pose failed, saying why. The claim's operands are built
@@ -881,8 +881,12 @@ placement carries inside the blank; CLI test readers zero the offset.
   through the sweep, whatever ratios tie the frames, and elaboration says so at the claim's
   operand (W117, `program/solids/claims.rs`'s `solid_claim`), naming that frame and how to run
   frames together: their values written over one declared parameter, each solid drawn at its
-  frame, the claim over the parameter.  Only a solid it names: a copy placed at an instant inside
-  a body it names is how a pattern is drawn (`hypoid_drive`'s spokes) and stands still because it
+  frame, the claim over the parameter.  **Whose view the roll is in is read off the solids it
+  names** (#1924, [0.407], `rolled`): the frame's own motion where one of them is placed under that,
+  else that motion as the frame they are placed `seen_from:` sees it (`wankel.sv`, `arc_rotor
+  at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.406.
+  Only a solid it names: a copy placed at an instant inside a body it names is how a pattern is drawn
+  (`hypoid_drive`'s spokes) and stands still because it
   is drawn still.  `solid_claim.rs`'s `a_claim_over_one_frame_says_what_it_leaves_standing` (a
   peg against a peg held still, against its closed form) and
   `a_train_tied_to_one_parameter_is_judged_as_it_rolls` (the same pegs turned at their ratio).

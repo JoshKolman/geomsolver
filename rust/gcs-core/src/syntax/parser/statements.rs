@@ -149,6 +149,11 @@ fn stamp_frame(stmts: &mut [Stmt], plane: &Ref, errs: &mut Vec<SynErr>) {
 
 impl<'a> P<'a> {
     fn stmt(&mut self, next_id: &mut u32) -> Option<StmtKind> {
+        // what holds as something runs, before any reader of what it holds (#1924)
+        let claimed = self.peek_word("claim");
+        if words::runs_at(&self.t, self.i + usize::from(claimed)).is_some() {
+            return self.every(claimed, next_id);
+        }
         // `distance(p, f1) + distance(p, f2) <= 10mm`, `2 * distance(p, a) >= …` — a bound on
         // measurements (#183 F3), told from a relation by a comparison outside every bracket —
         // and from a block's header, `when length(l) > 0mm { … }` (#210)
@@ -215,19 +220,11 @@ impl<'a> P<'a> {
                 };
                 self.block(kind, next_id).map(StmtKind::Block)
             }
-            // **`claim over crank.theta in (0deg, 360deg) { … }`** (§9.8): every claim in the
-            // body judged as the drawing runs along one of its own free variables, and the worst
-            // pose reported.  Every claim the language had until now is judged at one pose, and
-            // a fact about a *cycle* — a disc clearing a cylinder mouth, a port's timing — is
-            // not one of those.
-            "claim" if matches!(self.t.get(self.i + 1).map(|(t, _)| t), Some(Tok::Ident(w)) if w == "over") =>
-            {
-                self.i += 1;
-                self.claim_over(true, next_id)
+            // the head `every` took the place of (#1924), which nothing else reads
+            "over" if self.opens_over(self.i) => self.over_retired(false),
+            "claim" if self.word_at(self.i + 1) == Some("over") && self.opens_over(self.i + 1) => {
+                self.over_retired(true)
             }
-            // **`over t { m distance(>= 3mm) g }`** (#74): limits all along a declared parameter,
-            // which the drawing's free numbers move to meet
-            "over" if self.opens_over() => self.claim_over(false, next_id),
             // `claim torque >= 2Nm` — a comparison of the document's values (#596), judged
             // while elaborating
             "claim" if self.value_claim_ahead(self.i + 1) => self.value_claim(),
@@ -373,46 +370,53 @@ impl<'a> P<'a> {
         Some(StmtKind::ValueClaim(crate::syntax::ValueClaim { text, span }))
     }
 
-    /// Whether `over` opens a block here, `over NAME {` or `over NAME in (`, NAME a path: and not a
-    /// relation of something called `over`.
-    fn opens_over(&self) -> bool {
+    /// Whether the `over` at `i` opens a block, as it did through 0.406: `over NAME {`, `over NAME
+    /// in (` or `over NAME seen_from`, and not a relation of something called `over`.
+    fn opens_over(&self, i: usize) -> bool {
         let at = |k: usize| self.t.get(k).map(|(t, _)| t);
-        let word = |k: usize| match at(k) {
-            Some(Tok::Ident(w)) => Some(w.as_str()),
-            _ => None,
+        let Some(k) = self.past_ref(i + 1).filter(|_| self.word_at(i + 1) != Some("in")) else {
+            return false;
         };
-        let mut k = self.i + 1;
-        if word(k).is_none_or(|w| w == "in") { return false }
-        k += 1;
-        while matches!(at(k), Some(Tok::P('.'))) && word(k + 1).is_some() { k += 2 }
-        matches!(at(k), Some(Tok::P('{')))
-            || (word(k) == Some("in") && matches!(at(k + 1), Some(Tok::P('('))))
+        matches!(at(k), Some(Tok::P('{'))) || self.word_at(k) == Some("seen_from")
+            || (self.word_at(k) == Some("in") && matches!(at(k + 1), Some(Tok::P('('))))
     }
 
-    /// `over NAME in (from, to) { … }`, after `claim` where `claimed`: claims judged as the drawing runs
-    /// along one of its free variables (§9.8) — or `claim over t { … }`, over the whole of a
-    /// declared parameter's interval (#633).
-    fn claim_over(&mut self, claimed: bool, next_id: &mut u32) -> Option<StmtKind> {
-        let lo = match claimed {
-            true => self.t[self.i - 1].1.lo as usize,
-            false => self.here().lo as usize,
+    /// `over t { … }` and `claim over t { … }`, the spellings through 0.406 (#1924), refused naming
+    /// `every`, their block passed over.
+    fn over_retired(&mut self, claimed: bool) -> Option<StmtKind> {
+        self.i += usize::from(claimed);
+        let name = self.past_ref(self.i + 1).and_then(|k| {
+            let (lo, hi) = (self.t.get(self.i + 1)?.1.lo, self.t.get(k - 1)?.1.hi);
+            Some(Span::new(lo as usize, hi as usize))
+        });
+        let name = name.and_then(|s| self.src.get(s.lo as usize..s.hi as usize)).unwrap_or("t");
+        let claim = if claimed { "claim " } else { "" };
+        let seen = match self.past_ref(self.i + 1).and_then(|k| self.word_at(k)) {
+            Some("seen_from") => "; whose view a solid is in is said where it is placed, `s := \
+                rotor at(seen_from: housing) 0deg`",
+            _ => "",
         };
-        self.i += 1;
+        self.fail(&format!("`over` opens no statement (#1924): what holds all along something that \
+            runs is `{claim}every {name}: …`, `{claim}every {name} in (a, b): …` over a stretch of \
+            it, and `{{ … }}` after the `:` for more than one statement{seen}"));
+        self.skip_block();
+        None
+    }
+
+    /// **`every t: …`** (§9.6, §9.8, #1924), the `every` next, after `claim` where `claimed`: what
+    /// it holds, one statement or a block of them, all along the whole of a declared parameter's
+    /// interval, or `every NAME in (from, to): …` along that stretch of whatever `NAME` is that
+    /// runs.  Stated, the drawing moves to meet it; claimed, it is judged as the drawing runs.
+    fn every(&mut self, claimed: bool, next_id: &mut u32) -> Option<StmtKind> {
+        let lo = self.here().lo as usize;
+        self.i += 1 + usize::from(claimed);
         let formal = self.refr()?;
-        // over a motion seen from another frame (#383): `claim over m seen_from g in (a, b)`
-        let seen_from = if self.eat_word("seen_from") { Some(self.refr()?) } else { None };
         // its ends left out, a declared parameter's own, which the flattener writes in
-        let declared = seen_from.is_none() && self.peek() == Some(&Tok::P('{'));
+        let declared = !self.eat_word("in");
         let (from, to) = if declared {
             let end = || Arg::Dim { text: String::new(), span: formal.span };
             (end(), end())
         } else {
-            if !self.peek_word("in") {
-                self.fail("a swept claim runs `over NAME in (from, to)`, or over a declared \
-                           parameter's whole interval, `over t { … }`");
-                return None;
-            }
-            self.i += 1;
             if !self.want_p('(') {
                 return None;
             }
@@ -426,22 +430,41 @@ impl<'a> P<'a> {
             }
             (Arg::Dim { text: from, span: fs }, Arg::Dim { text: to, span: ts })
         };
+        if !self.want_p(':') {
+            return None;
+        }
         // every statement of a claim's body is a claim, `claim` written or not
         let around = std::mem::replace(&mut self.in_claims, claimed);
-        let body = self.braced_body(next_id);
+        let body = if self.peek() == Some(&Tok::P('{')) {
+            self.braced_body(next_id).map(|(body, _)| body)
+        } else {
+            self.lone_body(next_id)
+        };
         self.in_claims = around;
-        let (body, _) = body?;
         Some(StmtKind::ClaimOver(ClaimOver {
             claimed,
             formal,
-            seen_from,
             from,
             to,
             declared,
-            body,
+            body: body?,
             measured: Vec::new(),
             span: Span::new(lo, self.prev_hi()),
         }))
+    }
+
+    /// The one statement a head holds with no braces about it, read as one in a body is.
+    fn lone_body(&mut self, next_id: &mut u32) -> Option<Vec<Stmt>> {
+        if self.in_body as usize >= self.limits.max_depth {
+            self.fail(&format!("bodies may not nest more than {} deep", self.limits.max_depth));
+            return None;
+        }
+        let mut body = Vec::new();
+        self.in_body += 1;
+        let read = self.chain_or_one(next_id, &mut body);
+        self.in_body -= 1;
+        read?;
+        Some(body)
     }
 
     /// `X through B` and `X bound B`, the body words' retired spellings, refused naming theirs.
