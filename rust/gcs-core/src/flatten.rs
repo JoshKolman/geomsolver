@@ -1409,6 +1409,9 @@ struct WordState {
     /// application's bound variables.  A ring's representative is judged by the argument as
     /// written (E021), and not again where a body reads the name (#226).
     arguments: BTreeSet<String>,
+    /// The statements a word's body places a point of its own by, claimed with the word's use until
+    /// what the point is in is known (`Walk::memberships`): each by its statement and its scope.
+    placing: BTreeSet<(crate::syntax::StmtId, String)>,
     /// The applications whose body declares something, by prefix: an operand read there may be
     /// built on rather than related, which a ring's instance may not do with its frame's datums
     /// (#566).
@@ -2026,6 +2029,7 @@ impl<'a> Walk<'a> {
     /// `finish`, and the arguments found to be no group, set or number where one is taken.
     fn finish_found(mut self) -> (Expansion, Found) {
         self.expand_pending();
+        self.memberships();
         self.expand_fits();
         self.expand_sheets();
         // what each reading at an instant reads, once every name is known (#391 S2): a solid's

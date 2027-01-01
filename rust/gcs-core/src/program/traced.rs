@@ -1104,7 +1104,7 @@ impl<'v> Lowering<'v> {
         if !matches!(r.kind, CKind::PointOnSpline | CKind::PointOnCurve | CKind::PointOnExtrusion
             | CKind::PointOnTraced) {
             return Err((Code::E103, st.span, format!("a marched body reads `{name}` as its Cauchy \
-                data alone: a point on it at a number of the formals, `p coincident(t == u) \
+                data alone: a point on it at a number of the formals, `p in(t == u) \
                 {name}`")));
         }
         if self.target != super::curves::Target::Init || self.second.is_none() {

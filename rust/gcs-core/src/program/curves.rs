@@ -1044,7 +1044,7 @@ impl<'v> Lowering<'v> {
                         _ => {
                             return Err((st.span, format!("`{name}` must be pinned in a trace \
                                 block, `{name} == u`: a trace block infers nothing, and a point \
-                                anywhere on the run is `coincident` with no `{name}`")))
+                                anywhere on the run is `in` it, with no `{name}`")))
                         }
                     };
                     let p = self.sk.param(0.0, false, name) as u32;

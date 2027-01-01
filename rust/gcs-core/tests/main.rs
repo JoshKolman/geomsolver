@@ -296,6 +296,7 @@ mod plane_lang;
 mod plane_mesh;
 mod plane_normal;
 mod plane_tangent;
+mod point_in;
 mod points_in_space;
 mod ports;
 mod predicates;

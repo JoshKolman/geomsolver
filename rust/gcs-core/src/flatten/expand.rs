@@ -1695,7 +1695,7 @@ impl<'a> Walk<'a> {
         let k = w.args.iter().position(|a| matches!(a, crate::syntax::OpArg::Within { .. }))?;
         let crate::syntax::OpArg::Within { key, cmp, lo, hi } = w.args.remove(k) else { return None };
         if key.text != "t" || w.word.text != "coincident" {
-            let m = format!("an interval is of a contact's place, `p coincident(t in (0, 1)) \
+            let m = format!("an interval is of a contact's place, `p in(t in (0, 1)) \
                              line(m, n)`: `{}` is no contact's `t`", key.text);
             self.err(Code::E040, key.span, m);
             return None;

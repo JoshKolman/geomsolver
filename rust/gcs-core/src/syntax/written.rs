@@ -448,8 +448,8 @@ impl Written {
         }) {
             let word = &self.word.text;
             let instead = match word.as_str() {
-                "coincident" => ": a contact's place is its `t`, `p coincident(t == 0.5) l`, or \
-                    bounded, `p coincident(t in (0, 1)) l`",
+                "coincident" => ": a contact's place is its `t`, `p in(t == 0.5) l`, or \
+                    bounded, `p in(t in (0, 1)) l`",
                 _ => "",
             };
             return Err((at, format!("`{word}` states no number{instead}")));

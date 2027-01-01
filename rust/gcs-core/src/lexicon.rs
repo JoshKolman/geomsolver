@@ -202,8 +202,9 @@ const DOCS: &[(&str, &str)] = &[
     ("plane", "A plane over two axes or lines."),
     ("face", "A planar region bounded by the edges given, in order, with holes."),
     ("solid", "The points of a set, or another body, as a body."),
-    ("coincident", "Two points meet, or a point lies on a line, circle, arc, curve or plane."),
-    ("in", "A point is one of a set's: on a curve or a surface, within a region."),
+    ("coincident", "Two points are one point, or two lines or axes on one line."),
+    ("in", "A point is one of a set's: on a line, a circle, an arc, a curve or a plane, or within a \
+             region. A line lies in a plane."),
     ("distance", "A length between two things: points, a point and a line, two planes. With \
                   along, a signed run; with side, which side of a line."),
     ("tangent", "Two things touch. Order carries meaning: an arc tangent to a line is at the arc's end."),
@@ -246,8 +247,8 @@ const DRAWN: [EntKind; 10] = [
 const PATH: [&str; 5] = ["line", "arc", "circle", "spline", "curve"];
 
 /// The built-in words a statement relates two things with, and what each is for.
-const INFIX: [(&str, &str); 13] = [
-    ("coincident", "Relations"), ("tangent", "Relations"), ("parallel", "Relations"),
+const INFIX: [(&str, &str); 14] = [
+    ("in", "Relations"), ("coincident", "Relations"), ("tangent", "Relations"), ("parallel", "Relations"),
     ("perpendicular", "Relations"), ("equal", "Relations"), ("midpoint", "Relations"),
     ("symmetry", "Relations"), ("level", "Relations"), ("curvature", "Relations"),
     ("project", "Relations"), ("mapped", "Relations"), ("distance", "Dimensions"),
@@ -383,6 +384,10 @@ fn builtin(word: &str, group: &str, fixity: Fixity) -> Option<Entry> {
             for sel in SELECTORS {
                 let pick = |key: &str| sel.iter().find(|(k, _)| *k == key).map(|(_, v)| v.to_string());
                 let Some(k) = infix_op(word, a, b, &pick).filter(|&k| !exotic(k)) else { continue };
+                // between two like things alone, the rest being `in`'s (#1922)
+                if word == "coincident" && k.operator().is_some_and(|(w, _)| w == "in") {
+                    continue;
+                }
                 let (x, y) = (kind_word(a), kind_word(b));
                 // the first selectors that settle it, none before any: what the pair needs said
                 if !e.pairs.iter().any(|(p, q, _)| p == x && q == y) {
@@ -408,6 +413,11 @@ fn builtin(word: &str, group: &str, fixity: Fixity) -> Option<Entry> {
     // a line touches a set, which the flattener reads and no table settles (§6.21)
     if word == "tangent" {
         e.pairs.push(("line".into(), "set".into(), Vec::new()));
+        right.push("set".into());
+    }
+    // and a point is in a set, which it reads too (§6.21)
+    if word == "in" {
+        e.pairs.push(("point".into(), "set".into(), Vec::new()));
         right.push("set".into());
     }
     let shapes: Vec<Shape> = kinds.iter().map(|&k| shape(k, word)).collect();
@@ -497,15 +507,6 @@ fn fix() -> Entry {
     e
 }
 
-/// `p in S`: a point on or in a set (§6.21).
-fn membership() -> Entry {
-    let mut e = Entry::new("in", "in", "", "Relations", Form::Infix, doc_of("in"));
-    e.slots.push(Slot::new("p", Role::Left).kinds(&["point"]));
-    e.slots.push(Slot::new("set", Role::Right).kinds(&["set"]));
-    e.pairs.push(("point".into(), "set".into(), Vec::new()));
-    e
-}
-
 /// An entity declared: its kind's children and the numbers it is seeded with.
 fn declaration(kind: EntKind) -> Entry {
     let word = kind_word(kind);
@@ -573,7 +574,6 @@ fn language() -> Vec<Entry> {
     for (w, g) in PREFIX {
         out.extend(builtin(w, g, Fixity::Prefix));
     }
-    out.push(membership());
     out.push(fix());
     out.push(orientation());
     let mut param = Entry::new("param", "param", "", "Values", Form::Param, doc_of("param"));

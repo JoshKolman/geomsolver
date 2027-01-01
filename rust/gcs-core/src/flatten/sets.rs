@@ -444,6 +444,113 @@ impl<'a> Walk<'a> {
         (!found.is_empty() && !element).then_some((rel, found))
     }
 
+    /// **What a point is in, told once every name is known** (#1922): `p in inst.l`, `l` a line, a
+    /// circle, an arc, a curve, an axis or a plane, is the contact `p coincident inst.l`, which
+    /// `syntax::notation` could not tell from a region's side by its spelling — in a statement and
+    /// in the body of each set made, whose shape is then read again.  A frame that is no plane, a
+    /// solid, a set and a point stay as they were read, for their own readers to say.
+    pub(super) fn memberships(&mut self) {
+        let member = |w: &Written| w.lowered == crate::syntax::Lowered::Set && w.ops.len() == 2
+            && match w.args.as_slice() {
+                [] => w.word.text == "inside",
+                // as a set's body holds it (`Written::lower_side`)
+                [crate::syntax::OpArg::Bound { cmp: Cmp::Le, hi: None, grow: None, .. }] =>
+                    w.word.text == "coincident",
+                _ => false,
+            };
+        fn asked<'s>(st: &'s Stmt, member: &dyn Fn(&Written) -> bool, out: &mut Vec<&'s Ref>) {
+            match &st.kind {
+                StmtKind::Block(b) => b.stmts().for_each(|st| asked(st, member, out)),
+                _ => out.extend(written_of(st).filter(|w| member(w)).map(|w| &w.ops[1])),
+            }
+        }
+        let mut wanted: Vec<(Ref, &Scope)> = Vec::new();
+        for (st, _, sc) in self.out.iter() {
+            wanted.extend(written_of(st).filter(|w| member(w)).map(|w| (w.ops[1].clone(), sc)));
+        }
+        for site in self.sets.made.values() {
+            let mut refs = Vec::new();
+            site.lit.body.iter().for_each(|st| asked(st, &member, &mut refs));
+            wanted.extend(refs.into_iter().map(|r| (r.clone(), &site.scope)));
+        }
+        if wanted.is_empty() {
+            return;
+        }
+        let alias = super::resolve::Lazy::new(self);
+        // each operand by where its name is read, what it reaches past what declares it
+        let mut found: BTreeMap<(String, String), (String, Vec<String>)> = BTreeMap::new();
+        let mut roots: BTreeSet<String> = BTreeSet::new();
+        for (r, sc) in &wanted {
+            let key = (sc.prefix().to_string(), ref_text(r));
+            if found.contains_key(&key) {
+                continue;
+            }
+            let Some((abs, rest)) = self.look(&alias).find(r, sc) else { continue };
+            if self.sets.made.contains_key(&abs) {
+                continue;
+            }
+            roots.insert(abs.clone());
+            found.insert(key, (abs, rest));
+        }
+        let kinds: BTreeMap<&str, (crate::model::EntKind, bool)> = self.out.iter()
+            .filter_map(|(st, ..)| match &st.kind {
+                StmtKind::Decl(d) => Some((d.name.key().text.as_str(), (d.kind, d.bare))),
+                _ => None,
+            }).filter(|(k, _)| roots.contains(*k)).collect();
+        let drawn: BTreeSet<(String, String)> = found.into_iter().filter(|(_, (abs, rest))| {
+            use crate::model::EntKind as K;
+            let own = kinds.get(abs.as_str()).copied();
+            let kind = match (own, rest.is_empty()) {
+                (Some((kind, _)), true) => Some(kind),
+                _ => self.part_kind(abs, rest),
+            };
+            // a frame declared bare is a plane or none by what the drawing says of it
+            let bare = rest.is_empty() && own.is_some_and(|o| o.1);
+            !bare && matches!(kind, Some(K::Line | K::Circle | K::Arc | K::Spline | K::Curve
+                | K::Axis | K::Frame | K::Envelope | K::Meshing))
+        }).map(|(key, _)| key).collect();
+        if drawn.is_empty() {
+            return;
+        }
+        fn told(st: &mut Stmt, prefix: &str, drawn: &BTreeSet<(String, String)>,
+                member: &dyn Fn(&Written) -> bool) -> bool {
+            match &mut st.kind {
+                StmtKind::Block(b) => b.body.iter_mut()
+                    .fold(false, |any, st| told(st, prefix, drawn, member) | any),
+                StmtKind::Relation(r) => {
+                    let Some(w) = r.form.written_mut().filter(|w| member(w)
+                        && drawn.contains(&(prefix.to_string(), ref_text(&w.ops[1])))) else {
+                        return false;
+                    };
+                    w.word.text = "coincident".to_string();
+                    w.args.clear();
+                    true
+                }
+                _ => false,
+            }
+        }
+        for (st, _, sc) in self.out.iter_mut() {
+            if !told(st, sc.prefix(), &drawn, &member) {
+                continue;
+            }
+            // a word's own point placed so is how the word makes it, whatever is claimed of it
+            let placing = sc.pred.written.is_some_and(|id|
+                self.words.placing.contains(&(id, sc.prefix().to_string())));
+            if let (true, StmtKind::Relation(r)) = (placing, &mut st.kind) {
+                r.claim = false;
+            }
+        }
+        for site in self.sets.made.values_mut() {
+            let prefix = site.scope.prefix().to_string();
+            let any = site.lit.body.iter_mut()
+                .fold(false, |any, st| told(st, &prefix, &drawn, &member) | any);
+            if any {
+                let beside = site.shape.beside.take();
+                site.shape = BodyShape { beside, ..BodyShape::of(&site.lit) };
+            }
+        }
+    }
+
     /// Expand every use of a set, each where the walk met it, until none is left.  A use's
     /// expansion may hold a use of another set (a set defined over one), so this runs in rounds;
     /// one still standing after `MAX_DEPTH` of them is a set defined in terms of itself.
@@ -469,6 +576,10 @@ impl<'a> Walk<'a> {
             };
             if !self.out.iter().any(|(st, _, _)| words(st)) {
                 return;
+            }
+            // what the last round's uses made
+            if round > 0 {
+                self.memberships();
             }
             let alias = self.alias_table();
             let out = std::mem::take(&mut self.out);

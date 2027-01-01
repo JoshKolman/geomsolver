@@ -92,7 +92,10 @@ fn solid_claim(
     };
     // a point inside a plane is a bound, and a point against a solid's faces or where an edge
     // ends a region's term, not a claim about solids (§9.6, #183, `constrain`'s one reading)
-    if !matches!(crate::program::relations::shape(sk, res, w), crate::program::relations::Shape::Other) {
+    // — nor is one in something drawn, or a membership that one reading refused (#1922)
+    use crate::program::relations::{member_of, shape, Member, Shape};
+    let drawn = w.lowered.any() && !matches!(member_of(sk, res, w), Member::Other);
+    if drawn || !matches!(shape(sk, res, w), Shape::Other) {
         if let Some(over) = over {
             unswept(sk, st, &format!("this `{}`", w.spelled()), over, diags);
         }
@@ -125,11 +128,10 @@ fn solid_claim(
         match res.lookup(o) {
             Some(e) if e.kind == EntKind::Solid => ends.push(e.idx),
             Some(e) => {
-                // `p in x`, `x` no set, written in the notation of sets (#783): a point on an
-                // entity is `coincident` with it
+                // `p in x`, `x` nothing with points of its own to be one of (#783)
                 let m = if w.lowered.any() {
-                    format!("`{}` relates a point to a set, a face or a solid, and `{}` is {}: a \
-                             point on it is `coincident`", w.spelled(),
+                    format!("`{}` relates a point to a set, a face or a solid, and `{}` is {}",
+                            w.spelled(),
                             crate::syntax::bound_name(&o.root.text).unwrap_or(&o.root.text),
                             e.kind.a())
                 } else {

@@ -8,6 +8,8 @@
 //! | `p not in S` | `p outside S`: its complement |
 //! | `p in a.side`, `p not in a.side` | `p inside a`, `p outside a`: the material side of a face |
 //! | `p in a`, `a` a face | `p coincident a`: the face itself |
+//! | `p in l`, `l` a line, a circle, an arc, a curve, an axis or a plane | `p coincident l` (#1922) |
+//! | `p in(t == 0.4) l`, its place, what turns it | `p coincident(t == 0.4) l`: what a contact takes |
 //! | `p in boundary(S)` | `p coincident S.surface` (of `a.side`, `a.surface`) |
 //! | `boundary(S)` elsewhere | `S.surface`, as above (`a.smooth`'s itself) |
 //! | `p in A or p not in B` | `p outside { p \| p outside A; p inside B }`, in a body |
@@ -56,11 +58,39 @@ struct Names {
     definitions: Vec<(usize, usize)>,
     /// a name, the tokens it is read in, and whether it is a `param`
     declared: Vec<(String, (usize, usize), bool)>,
+    /// a name declared as something drawn a point can be in (`Drawn`), and the tokens it is
+    /// read in
+    drawn: Vec<(String, (usize, usize), Drawn)>,
+}
+
+/// What is drawn and is a set of points without being written as one (#1922): a point is in it,
+/// `p in l`, and it has no inside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Drawn {
+    Line,
+    /// an arc, a circle, a spline, a curve, an axis or a plane
+    Other,
+}
+
+impl Drawn {
+    /// What the word a declaration or a formal's type is written with draws; `None` for a point,
+    /// a face, a solid, a set, and a frame, which is a set only where it is a plane.
+    fn of(w: &str) -> Option<Drawn> {
+        use crate::model::EntKind;
+        match (w, EntKind::parse(w)) {
+            (_, Some(EntKind::Line)) => Some(Drawn::Line),
+            ("path" | "trace", _) => Some(Drawn::Other),
+            (_, Some(EntKind::Circle | EntKind::Arc | EntKind::Spline | EntKind::Curve
+                     | EntKind::Axis | EntKind::Frame | EntKind::Envelope | EntKind::Meshing)) =>
+                Some(Drawn::Other),
+            _ => None,
+        }
+    }
 }
 
 impl Names {
     fn of(t: &[T], encl: &[Option<usize>]) -> Names {
-        let mut n = Names { definitions: Vec::new(), declared: Vec::new() };
+        let mut n = Names { definitions: Vec::new(), declared: Vec::new(), drawn: Vec::new() };
         let mut bodies = BTreeMap::new();
         // the heads first: a word's `a opens(h) l := …` ends in a formal, no declaration
         let mut past = 0;
@@ -92,6 +122,10 @@ impl Names {
                     && encl[k] == Some(i + 2);
                 if let Some(w) = word(t, k).filter(|_| formal) {
                     n.declared.push((w.to_string(), (i, line), false));
+                    let ty = punct(t, k + 1, ':').then(|| word(t, k + 2)).flatten();
+                    if let Some(d) = ty.and_then(Drawn::of) {
+                        n.drawn.push((w.to_string(), (i, line), d));
+                    }
                 }
             }
             n.definitions.push((i, line));
@@ -101,25 +135,48 @@ impl Names {
             a <= k && (a..k).all(|j| !matches!(t[j].0, Tok::Define | Tok::P('{')))
         });
         let mut found = Vec::new();
+        let mut drawn = Vec::new();
+        // the tokens a name declared at `k` is read in: out of the brackets that open no scope
+        let read = |k: usize| {
+            let mut o = encl[k];
+            while let Some(b) = o {
+                if bodies.contains_key(&b) || super::words::set_at(t, b).is_some() {
+                    break;
+                }
+                o = encl[b];
+            }
+            match o {
+                None => (0, t.len()),
+                Some(b) => bodies.get(&b).copied()
+                    .unwrap_or_else(|| (b, close(t, b).unwrap_or(t.len()))),
+            }
+        };
         for k in 0..t.len() {
             let Some(w) = word(t, k) else { continue };
             let field = k > 0 && punct(t, k - 1, '.');
             let param = k > 0 && word(t, k - 1) == Some("param");
+            // a chain's link declares by its kind and its name, `line top(p, q) -> …`
+            if let Some(d) = (k > 0 && !field).then(|| word(t, k - 1)).flatten()
+                .filter(|_| k < 2 || !matches!(t[k - 2].0, Tok::P('.' | ':')))
+                .and_then(Drawn::of).filter(|_| !crate::syntax::reserved_word(w)) {
+                drawn.push((w.to_string(), read(k), d));
+            }
             if param || (!field && t.get(k + 1).map(|x| &x.0) == Some(&Tok::Define) && !heads(k)) {
-                // out of the brackets that open no scope
-                let mut o = encl[k];
-                while let Some(b) = o {
-                    if bodies.contains_key(&b) || super::words::set_at(t, b).is_some() {
-                        break;
-                    }
-                    o = encl[b];
+                found.push((w.to_string(), read(k), param));
+                // past the words that say something of it, `rim := radius(5mm) circle(center: c)`
+                let mut j = k + 2;
+                while word(t, j).is_some_and(|w| crate::model::EntKind::parse(w).is_none())
+                    && (word(t, j + 1).is_some() || punct(t, j + 1, '(')) {
+                    j = match punct(t, j + 1, '(') {
+                        true => close(t, j + 1).map_or(t.len(), |c| c + 1),
+                        false => j + 1,
+                    };
                 }
-                let read = match o {
-                    None => (0, t.len()),
-                    Some(b) => bodies.get(&b).copied()
-                        .unwrap_or_else(|| (b, close(t, b).unwrap_or(t.len()))),
-                };
-                found.push((w.to_string(), read, param));
+                // (`trace(…)` is a call, and no such word)
+                let d = word(t, k + 2).filter(|&w| w == "trace").or(word(t, j)).and_then(Drawn::of);
+                if let Some(d) = d {
+                    drawn.push((w.to_string(), read(k), d));
+                }
             } else if let Some(o) = encl[k].filter(|&o| super::words::set_at(t, o) == Some(k)) {
                 found.push((w.to_string(), (o, close(t, o).unwrap_or(t.len())), false));
             } else if matches!(w, "repeat" | "cycle") {
@@ -133,7 +190,21 @@ impl Names {
             }
         }
         n.declared.extend(found);
+        n.drawn.extend(drawn);
         n
+    }
+
+    /// What is drawn that `name` names where token `at` reads it, by its declaration in the scope
+    /// nearest it; `None` where that declares nothing drawn, or the file does not say.
+    fn drawn(&self, name: &str, at: usize) -> Option<Drawn> {
+        let holds = |&(a, b): &(usize, usize)| a <= at && at < b;
+        let body = self.definitions.iter().copied().filter(holds).max();
+        let seen = |read: &(usize, usize)| holds(read)
+            && body.is_none_or(|d| d.0 <= read.0 && read.1 <= d.1);
+        let nearest = self.declared.iter().map(|(n, read, _)| (n, read))
+            .chain(self.drawn.iter().map(|(n, read, _)| (n, read)))
+            .filter(|(n, read)| *n == name && seen(read)).map(|(_, read)| read.0).max()?;
+        self.drawn.iter().find(|(n, read, _)| n == name && read.0 == nearest).map(|d| d.2)
     }
 
     /// What `name` is where token `at` reads it: a `param` (`true`), anything else declared
@@ -328,6 +399,8 @@ enum Reads {
     Boundary,
     /// a face (`a`, a face formal or a drawn face): on the face
     Face,
+    /// a line, a circle, an arc, a curve, an axis or a plane (#1922): on it
+    Drawn(Drawn),
 }
 
 struct Lowering<'a> {
@@ -551,7 +624,26 @@ impl Lowering<'_> {
         }
         let bare = b == a + 1 && word(t, a).is_some_and(|w| self.kinds.face(w, a));
         self.range(a, b, out);
-        if bare { Reads::Face } else { Reads::Set }
+        match self.drawn(a, b) {
+            _ if bare => Reads::Face,
+            Some(d) => Reads::Drawn(d),
+            None => Reads::Set,
+        }
+    }
+
+    /// What the operand at `[a, b)` names that is drawn and has no inside, where the file says: a
+    /// name it declares, or a standard datum.  One reached through an instance, or a module's, is
+    /// told once every name is known (`flatten::sets`).
+    fn drawn(&self, a: usize, b: usize) -> Option<Drawn> {
+        let t = self.t;
+        let name = word(t, a)?;
+        if b == a + 1 {
+            return self.names.drawn(name, a);
+        }
+        let datum = b == a + 3 && name == "std" && punct(t, a + 1, '.')
+            && word(t, a + 2).is_some_and(|w| matches!(w, "front" | "top" | "side" | "x" | "y"
+                | "z"));
+        datum.then_some(Drawn::Other)
     }
 
     /// `boundary(S)`'s operand `[a, b)` as the surface it names: `S.surface`, a face's material
@@ -750,16 +842,39 @@ impl Lowering<'_> {
             return None;
         }
         let (point, x0, not, at) = self.member_word(i)?;
+        // where on it, `p in(t == 0.4) l`, or what turns it: a contact's own (#1922), which no
+        // region takes
+        let (args, x0) = match punct(t, x0, '(') {
+            true => {
+                let c = close(t, x0)?;
+                (Some((x0, c + 1)), c + 1)
+            }
+            false => (None, x0),
+        };
         let x1 = operand_end(t, x0)?;
         if word(t, x1) == Some("or") {
             return self.disjunction(i, point, hi, out);
         }
         let mut x = Vec::new();
         let reads = self.operand(x0, x1, &mut x);
+        if let Some((a, b)) = args {
+            if not {
+                self.fail(at, "`not in` takes nothing in parentheses: what they say is where on a \
+                    line or a curve a point is");
+            }
+            out.extend(t[i..point].iter().cloned());
+            self.mark(at, reads);
+            out.push(ident("coincident", at));
+            self.range(a, b, out);
+            out.extend(x);
+            return Some(x1);
+        }
         let lowered = match (reads, not) {
             (Reads::Set | Reads::Side, false) => "inside",
             (Reads::Set | Reads::Side, true) => "outside",
-            (Reads::Boundary | Reads::Face, false) => "coincident",
+            (Reads::Boundary | Reads::Face | Reads::Drawn(_), false) => "coincident",
+            // refused where its kind is read, whatever names it (`program::relations::member_of`)
+            (Reads::Drawn(_), true) => "outside",
             (Reads::Boundary, true) => {
                 self.fail(at, "a set's boundary has no inside, so no point is outside it: \
                     `p not in S` is outside the set itself");
@@ -893,7 +1008,7 @@ impl Lowering<'_> {
             let at = t[k + 1].1;
             let lowered = match reads {
                 _ if drawn => "along",
-                Reads::Boundary | Reads::Face => "coincident",
+                Reads::Boundary | Reads::Face | Reads::Drawn(_) => "coincident",
                 _ => "inside",
             };
             out.push(t[k].clone());
