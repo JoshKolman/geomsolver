@@ -29,6 +29,7 @@ fn refused(src: &str, code: Code, needle: &str) {
 const RECT: &str = "\
 unit mm
 use std
+use std.place (horizontal, vertical)
 use std.solids (cut, union, common)
 in std.front {
 a := point
@@ -320,6 +321,7 @@ fn a_body_keeps_what_it_has_in_common_with_each_solid() {
 const PEGS: &str = "\
 unit mm
 use std
+use std.place (horizontal)
 use std.solids (cut, union, common)
 in std.front {
 construction datum := line(std.origin, hint((50, 0)))
@@ -404,7 +406,7 @@ fn a_revolution_turns_about_a_line_in_its_own_plane() {
 unit mm
 use std
 use std.solids (cut, union, common)
-use std.place (horizontal)
+use std.place (horizontal, vertical)
 in std.front {
 p0 := point hint((10, 0))
 p1 := point hint((14, 0))
@@ -550,9 +552,10 @@ fn closing_lines_stay_implicit_across_reconciliation_and_reload() {
         format!("{RECT}quad := face(a, b, c, d, -> close)\n"),
         format!("{RECT}slab := solid(std.solids.Prism(face(a, b, c, d, -> close), from: -2mm, to: 0))\n"),
         format!(
-            "unit mm\nuse std\nuse std.solids (cut, union, common)\ncomponent Patch(f: plane) {{\n{}\
+            "unit mm\nuse std\nuse std.place (horizontal, vertical)\nuse std.solids (cut, union, common)\ncomponent Patch(f: plane) {{\n{}\
              slab := solid(std.solids.Prism(face(a, bc, cd, -> close), from: -2mm, to: 0))\n}}\npart := Patch(std.front)\n",
-            RECT.trim_start_matches("unit mm\nuse std\nuse std.solids (cut, union, common)\n").replace("in std.front", "in f")
+            RECT.trim_start_matches("unit mm\nuse std\nuse std.place (horizontal, vertical)\n\
+                                     use std.solids (cut, union, common)\n").replace("in std.front", "in f")
                 .replace("vertical bc\n", "vertical bc\nhorizontal cd\nvertical da\n"),
         ),
         "\
@@ -1068,14 +1071,15 @@ fn through_extent_refuses_mixed_labels_bad_targets_and_real_cycles() {
 
 #[test]
 fn through_extent_uses_the_cutters_normal_and_target_world_placement() {
-    let src = format!("unit mm\nuse std\nuse std.solids (cut, union, common)\n\
+    let src = format!("unit mm\nuse std\nuse std.place (horizontal, vertical)\nuse std.solids (cut, union, common)\n\
         front := plane(u: std.x, v: std.y)\nfix(origin == (0, 0, 0)) front\n\
         side := plane hint(origin: (0, -80, 0))\nfix(origin == (0, -80, 0)) side\nfix(dir == (1, 0, 0)) side.u\nfix(dir == (0, 0, 1)) side.v\n\
         {}\n\
         in side {{\nhc := point hint((30, -5))\nh := circle(center: hc) hint(r: 2)\nhf := face(h)\n}}\n\
         stock := solid(std.solids.Prism(sec, from: -10mm, to: 0))\nbody := solid(stock)\n\
         tool := solid(std.solids.Through(hf))\ntool cut body\n",
-        RECT.replace("unit mm\nuse std\nuse std.solids (cut, union, common)\n", "").replace("in std.front", "in front"));
+        RECT.replace("unit mm\nuse std\nuse std.place (horizontal, vertical)\n\
+                      use std.solids (cut, union, common)\n", "").replace("in std.front", "in front"));
     let mut e = read(&src);
     assert!(src.contains("std.solids.Through(hf)"));
     let explicit = read(&src.replace("std.solids.Through(hf)",
@@ -1519,6 +1523,7 @@ fn a_face_runs_along_the_stretch_of_a_curve_between_two_points_held_on_it() {
 const HYPERBOLOID: &str = "\
 unit mm
 use std
+use std.place (horizontal, vertical)
 use std.solids
 component Hyperbola(near: point, far: point, a: Length, u: Angle) {
   q := point

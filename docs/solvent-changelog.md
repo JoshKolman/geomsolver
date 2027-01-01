@@ -4,6 +4,20 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.409] A relation word stands in a chain.** A word a file defines or imports is written where a
+word of the language's is, before a link, `hz (l := line(a, b)) -> (k := line)`, or at a joint, `l ->
+turned(theta: 90deg) (k := line)`, with its parameters (#1926). It was E001 at the word and then E103
+or E101 at a name beside it. A mistake in its use, a word not imported among them, is said at the
+word in the chain. A word used in another word's body, or in a set's, took the outer use's operands
+for its own: a report named the wrong ones, and `q in S` was E040 where `S` used a word of one line.
+
+`horizontal l` and `vertical l` of a line are words of `std.place`, as `a horizontal b` of two points
+has been since 0.48: `horizontal l := l.p1 level(v) l.p2`. The language has neither, so a file that
+writes one says `use std.place (horizontal, vertical)`, which reads each of a line and of two
+points; without it the word is E102, naming that line. A drawing keeps its coordinates, its freedom
+and its wording, `implied: horizontal l`. `midpoint` stays the language's: its row is twice
+`coincident(t == 0.5)`'s, and a drawing with freedom left would settle at another pose.
+
 **[0.408] `every` is the one "for all".** What holds all along something that runs was written `over t
 { … }`, and `claim over t { … }` where it is judged, beside `every q in path: …` for a curve's points
 (#1924). Each is `every` now:

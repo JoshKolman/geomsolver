@@ -95,8 +95,10 @@ no `Constraint` holds one** (#108), so a row met without its source — a grafte
 `flatten::word_faults` (closure E101, a reserved word or a builtin of the fixity E071 —
 `constraints::builtin_word` — names twice E001) is asked of
 every definition (`program/words.rs`) and blocks its expansion. A body is one relation or several
-with their declarations (#103); none is defined in a body. `horizontal`/`vertical` between points
-live in `rust/lib/std/place.sv`; the printer writes `level(v)` (`print::ordinate_text`).
+with their declarations (#103); none is defined in a body. `horizontal` and `vertical` live in
+`rust/lib/std/place.sv`, each twice: **one name, a line or two points, told by fixity** (words are
+keyed by spelling and fixity, and an import of the name brings both, #1926). The core has neither;
+the printer writes `level(v)` (`print::ordinate_text`).
 `tests/relation_words.rs` is the gate. E071 is a component defined twice in one file, the document's
 own included (a value twice is E001). `std.front` needs the document's own `use std` — a
 definition's body, its file's ([0.167]). A drawn callout drops a module path
@@ -128,7 +130,9 @@ bound variable an alias of the use's operand; one naming nothing is E101 once at
 `apply` (a dimension that is a parameter put at its argument for `written` and
 `edit::word_dimension`, every other at an empty span; the body walked per `walks`; every relation
 the application made stamped with the use's id/span/path, claim, placement when it makes one
-relation, word spans at the use, and `Worded`, the outermost use's).  `syntax::Relation::of`
+relation, word spans at the use, and `Worded`, the outermost use's, its operands by their
+absolute names: a word used in the body has operands of its own,
+`relation_words::a_word_in_a_body_leaves_the_outer_use_its_operands`).  `syntax::Relation::of`
 builds a relation with nothing but its form.  Words: `WordDef::body` is `Vec<Stmt>` (one relation, or `{ … }` of relations and
 declarations, and [0.222] equations of integrals, §9.12 — what an equation measures and is over
 read as entities and what its numbers read as numbers, `param_kinds`; a claimed use claims them
