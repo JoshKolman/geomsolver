@@ -725,7 +725,6 @@ fn a_clearance_below_the_faceting_is_read_finer_until_it_settles() {
 #[test]
 fn a_shaft_in_its_bore_is_settled_below_the_faceting() {
     let text = gcs_core::report::solid_claim_text;
-    let facets = 2.0 * gcs_core::clear::sagitta(gcs_core::solid::REPORT_UNIT);
     let small = shaft("7.9998", "shaft clear(0.0001mm) collar");
     assert_eq!(small.holds(), Some(true), "{}", text(&small));
     let short = shaft("7.9998", "shaft clear(0.0003mm) collar");
@@ -737,15 +736,13 @@ fn a_shaft_in_its_bore_is_settled_below_the_faceting() {
     }
     let wide = shaft("8.0002", "shaft clear(0mm) collar");
     assert_eq!(wide.holds(), Some(false), "{}", text(&wide));
-    assert!(wide.measured().unwrap() < 0.0, "{}", text(&wide));
-    wide.poses()[0].evaluation().unwrap().finer().expect("read finer").unwrap();
+    let deep = -wide.measured().unwrap();
+    assert!(deep > 1.9e-4 && deep < 2.001e-4, "{deep}: {}", text(&wide));
 
     let touching = shaft("8", "shaft clear(0mm) collar");
-    assert_eq!(touching.holds(), None, "{}", text(&touching));
-    let to = touching.poses()[0].evaluation().unwrap().finer().expect("read finer").unwrap();
-    assert!(to < facets / 100.0, "{to} against {facets}");
-    assert!(text(&touching).contains("read finer near the closest approach to within"),
-            "{}", text(&touching));
+    // in contact, and decided by the exact solids (#1936), nothing meshed again
+    assert_eq!(touching.holds(), Some(true), "{}", text(&touching));
+    assert!(touching.poses()[0].evaluation().unwrap().finer().is_none(), "{}", text(&touching));
 }
 
 /// **Reading finer does not lose a solid within another**: two walls that nowhere meet are as far

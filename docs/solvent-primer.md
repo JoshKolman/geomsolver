@@ -1948,7 +1948,8 @@ where it is false the claim is not made at all.
 Three claims relate two solids: `claim every q in bore: q in stock` (every point of `bore` in
 `stock`; `claim bore inside stock` through 0.205), `claim disc clear(2mm) cyl`, `claim head
 fits(0.15mm) trap`. `clear(d)` is at least `d`, so a gap between parallel planes or coaxial
-cylinders may be claimed at the very figure drawn. The report gives the measurement — or, of a
+cylinders may be claimed at the very figure drawn. `clear(0mm)` asks no room, only that the two share
+no material: two that touch hold it, and two that share a thousandth of a micrometre do not. The report gives the measurement — or, of a
 `clear` whose solids' boxes alone stand far enough apart, that bound: `holds, at least 19.9988 apart
 by their boxes`, nothing measured (claim more to have the distance) — and one within the faceting
 of any other round face is **undecided**. A `clear` that is, is first read again finer
@@ -2024,7 +2025,9 @@ material, how deep and between which faces, deepest first.
       deepest at (11.9619, 15.0007, 8.46147), between filled[1][0].round and head.far
 ```
 
-Two that touch are clear, where `a clear(0mm) b` asks that they stand apart. A pair with a press
+Two that touch are clear, as they are by `a clear(0mm) b`, which is stricter of a film of material:
+here one no thicker than a millionth of the larger solid, what a solve leaves between two faces it put
+together, is contact. A pair with a press
 claim of its own, `bush clear(-0.03mm) eye`, is held to that one. A drawing's or an instance's bodies are
 those no other solid is made of, so a body is not held clear of its own cutter or stock, nor of
 anything `construction`: mark so a part drawn at rest beside its placed copy (`arm_at := arm at
@@ -2296,6 +2299,8 @@ n coincident b.origin                // DOF 0
 
 Stacked parts are drawn so. Two planes lying on one another are warned
 (W113) where a relation reads points drawn in each; a mate on a part's `std` is not one.
+Parts mated round a ring (`a` on `b`, `b` on `c`, `c` on `a`) with none of them held are warned
+(W126): nothing says which stands still, so seat one on `std.origin`.
 `solventc --where P` lists `P.x`, `P.y`, `P.z` (where it stands) and `P.u`, `P.v`, `P.n`
 (and `P.normal`, where the document reads it).
 
@@ -2502,9 +2507,10 @@ drawing; it means what its uses say:
   a call is E103.
 - Statements in one body are a conjunction (an intersection): `{ p | p in ball; p coincident
   std.front }` is the circle the front cuts from `ball`, and a point drawn in the front meets the
-  plane's statement by being there. `or` joins memberships in a body, a union: `{ p | p in a or p
-  in b }`; for a drawn point it is a choice of root, not a body, and refused. A culprit reads as
-  the use (`l tangent boundary(shaft)`), never the body's rows.
+  plane's statement by being there. A set defined in terms of itself, through others or not (`a`
+  what is not in `b`, `b` what is not in `a`), says nothing, and is E041. `or` joins memberships
+  in a body, a union: `{ p | p in a or p in b }`; for a drawn point it is a choice of root, not a
+  body, and refused. A culprit reads as the use (`l tangent boundary(shaft)`), never the body's rows.
 - A set's body is read in space wherever its point is drawn, so `side:` or `sense:` in one is an
   error.
 - **A set whose body is a circle's is the circle**: `k := { p | p coincident std.front; p
@@ -3073,6 +3079,10 @@ body's are (`body.bore.hole`).
   — `bored := solid(ring)`, `hole cut bored`, `part := solid(bored)`, `hub union part` — or cut a
   bore that leaves the hub's place.  A union that adds any material of its own the cuts leave (a
   boss bored through, standing proud of the plate) says nothing, nor one nothing cuts.
+- **A set written in the declaration is a body already made**: with `body := solid({ p | p in stock; p
+  not in bore })`, or `{ p | p in a; p in b }`, `boss union body` adds the boss to what the set makes, so
+  it fills the bore and stands outside `b`, whichever member is written first. What a statement says,
+  `bore cut body` or `b common body`, acts on the boss too.
 - **Draw what is added over the faces of what the body is made of**, not over the body's own: a set
   read from `low.near`, or from `bracket.faces` on a body a file gives, is joined with the other
   terms and cut like them. One read from `part.low.near` or `part.faces` acts on the body the others
@@ -3797,6 +3807,7 @@ They are written in Solvent (`rust/lib/std/rounds.sv`), from region bodies you c
 | `angle(a, b, at: p) <= 180deg` | at a convex edge (the material's angle there) |
 | `p in crease.ends` | stopped by the faces the edge ends on (none at a tangent seam the round goes on across; an edge in pieces, the nearest piece's) |
 | `meeting := { q \| q in boundary(a.side); q in boundary(b.side); q in crease.ends }` | where the surfaces meet, short of where the edge ends |
+| `wall := { q \| q in boundary(a.smooth); q in crease.reach }` | the surface of `a` no farther than `a` reaches beside the edge: short of a convex edge it ends at with nothing beyond, so `c distance(>= r) wall` is, past a low wall's top, the distance from that top edge |
 | `repeat a in A { others := { b \| b in B.faces; b != a }`, then `repeat b in others { … } }` | a copy per pair of faces that differ |
 | `{ c \| c in A.faces; c in B; c != a }` | the faces of `A` that are among `B`'s, and not `a` |
 | `{ b \| b in B.faces; b != a; b meets a }` | those that share an edge or a corner with `a` |
@@ -3810,7 +3821,7 @@ They are written in Solvent (`rust/lib/std/rounds.sv`), from region bodies you c
 | `when a meets b { … }` | E100: a `when` asks nothing of faces; name the set and `repeat` over it (0.316) |
 | `taken := solid(run)`, `taken cut A.body` | a solid of a set, cut from the body `A`'s faces are of |
 
-`.ends`, `.surface` and `.body` are members only past a set or a solid where nothing declared
+`.ends`, `.reach`, `.surface` and `.body` are members only past a set or a solid where nothing declared
 takes the name. A drawn point may not read a bare face (draw on `.surface`), though a drawn curve may
 (`score in block.near`, Sketching on a face), and a bound on
 measurements stands only in a region's body. In a region's own body,

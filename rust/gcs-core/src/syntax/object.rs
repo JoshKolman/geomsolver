@@ -140,7 +140,7 @@ crate::choice!(Arg { Ref(a0), Num(a0), Int(a0), Bool(a0), Word(a0), Dim { text, 
     whose }, SeedExpr { text, pinned, span }, Tie { name, seed, m, c, span } });
 crate::record!(Ref { root, path, span });
 crate::choice!(Seg { Field(a0), Index(a0), Member(a0), Faces(a0, a1), Opposite });
-crate::choice!(Member { Ends, Surface, Body, Smooth });
+crate::choice!(Member { Ends, Surface, Body, Smooth, Reach });
 crate::record!(Branch { key, value });
 crate::choice!(Lowered { No, Set, Side, Every });
 crate::record!(Measurement { measure, args, at, along, span });

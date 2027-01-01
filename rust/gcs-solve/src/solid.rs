@@ -90,6 +90,7 @@ mod static_boundary;
 pub use static_boundary::{static_solid,indexed,indexed_faces,primitive_triangles,StaticSolid,static_solid_at_unit};
 pub use document::{applied_to,built_on,evaluation_operands,region_unknowns,operand_paths,past_step,reaches,unmakeable,body_reached,
                    operands_reached,route_past,step_between,step_labels,step_through,uses,Use};
+pub(crate) use document::ends_nowhere;
 use document::{frame_origin,resolve_at};
 mod field;
 pub use field::region as region_field;
