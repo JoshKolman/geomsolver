@@ -98,6 +98,8 @@ pub(crate) fn bearing_read(name: &str) -> String {
 /// as one absolute name, and the faces one names.
 pub(super) trait Names {
     fn stands(&self, name: &str) -> Option<String>;
+    /// Whether two names, by what each stands for, are names of one face (#1930).
+    fn one_face(&self, a: &str, b: &str) -> bool;
     fn faces(&self, name: &str) -> Option<Vec<String>>;
     /// Whether the face `me` (by what its name stands for) is among those `name` names — `None`
     /// where `name` names no faces, as `faces`; each face looked up by its name rather than every
@@ -393,7 +395,8 @@ fn holds(
                     op.text()
                 )));
             }
-            (stands(x)? == stands(y)?) == (*op == Cmp::Eq)
+            let (p, q) = (stands(x)?, stands(y)?);
+            (p == q || names.one_face(&p, &q)) == (*op == Cmp::Eq)
         }
         Cond::Cmp(..) => {
             numbers(c, env, scope, names)?;

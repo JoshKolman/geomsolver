@@ -2941,6 +2941,44 @@ impl Walk<'_> {
         })
     }
 
+    /// Which of solid `solid`'s names are names of one face, read in `layer` (#1930): none where its
+    /// boundary is not read.  That it was asked is kept, to be read again where the drawing solves.
+    fn flush(&self, solid: &str, listed: &super::Listed, layer: usize) -> Option<&crate::solid::faces::Flush> {
+        let layered = self.faces.given.get(solid)?.read.as_ref().ok()?;
+        debug_assert!(listed.read.is_ok());
+        self.faces.flush.borrow_mut().entry((solid.to_string(), layer)).or_insert(self.faces.at);
+        Some(layered.flush(layer))
+    }
+
+    /// Whether two names, each by what it stands for, name one face of a solid (#1930), read in the
+    /// layer the prefix `at` stands in: two operands' faces flush with one another.
+    pub(super) fn one_face(&self, a: &str, b: &str, at: &str) -> bool {
+        let (Some((solid, ra, pa, listed)), Some((other, rb, pb, _))) = (self.face(a), self.face(b)) else {
+            return false;
+        };
+        let layer = listed.layers.layer(at, &[pa, pb]);
+        solid == other && self.flush(solid, listed, layer).is_some_and(|f| f.one(ra, rb))
+    }
+
+    /// Whether the whole of the face `me` stands for is among the faces `of` of `solid` (#1930), none
+    /// of which goes by its name.
+    pub(super) fn lies_among<'s>(&self, me: &str, solid: &str, of: impl IntoIterator<Item = &'s str>, at: &str) -> bool {
+        let Some((home, face, path, listed)) = self.face(me).filter(|f| f.0 == solid) else { return false };
+        let layer = listed.layers.layer(at, &[path]);
+        self.flush(home, listed, layer).is_some_and(|f| f.among(face, of))
+    }
+
+    /// The one name of the face `abs` stands for, where it stands for a face of several, read in the
+    /// layer the prefix `at` stands in: what an instance given it is told by (`same`).
+    pub(super) fn face_once(&self, abs: String, at: &str) -> String {
+        let Some((solid, face, path, listed)) = self.face(&abs) else { return abs };
+        let layer = listed.layers.layer(at, &[path]);
+        match self.flush(solid, listed, layer).map(|f| f.first(face)).filter(|f| *f != face) {
+            Some(first) => format!("{solid}.{first}"),
+            None => abs,
+        }
+    }
+
     /// **The faces a set left out unasked, being apart from the one it asks `meets` of, kept**
     /// (#994): `face` and `apart` as `apart_from` gives them, of the set `q` over
     /// `listed` — one `Pruned`, its list of faces the one every set listing them alike shares, and
@@ -3264,6 +3302,8 @@ impl super::values::Names for Asked<'_, '_> {
         }
         stands
     }
+
+    fn one_face(&self, a: &str, b: &str) -> bool { self.walk.one_face(a, b, self.scope.prefix()) }
 
     fn faces(&self, name: &str) -> Option<Vec<String>> {
         self.ask(name, |r, sc, alias| self.walk.faces_named(r, sc, alias))

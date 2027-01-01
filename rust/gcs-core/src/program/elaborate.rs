@@ -330,6 +330,7 @@ fn expand(
     }
     cx.map.private_names = expansion.private_names.clone();
     cx.map.apart = std::mem::take(&mut expansion.apart);
+    cx.map.flush = std::mem::take(&mut expansion.flush);
     cx.map.pruned = std::mem::take(&mut expansion.pruned);
     cx.map.unmade = std::mem::take(&mut expansion.unmade);
     cx.map.along = std::mem::take(&mut expansion.along);

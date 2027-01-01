@@ -399,6 +399,18 @@ list of `B`, its left a face (E103 where it is none, a point being asked of one 
 past a face (`a.side`) is E103 on either side of any of them (`values::decide`). Gate:
 `when::a_when_that_asks_of_faces_is_retired`, `when::a_path_past_a_face_is_refused`.
 
+**A face by two names (#1930).** What is asked of a name is asked of the face it names, so two names of
+one face, two members' faces flush with one another ([sets.md](sets.md)), come out alike. `a == b` holds of
+them (`faces::Flush::one`: the same patches of the boundary, and no others), and `c in B` of a name whose
+whole face is among `B`'s (`Flush::among`), a path's, a set's or an `every`'s. Where two faces are flush over a
+part, each name is its own face: neither `==` nor `in` holds, and they meet. A symmetric family given one
+face by two names is one instance (`Walk::face_once`, `flatten/same.rs`), so `round(r) body` rounds an edge
+of both once. A block over faces still runs over names, both of them. A name and a round's cap lying on its
+face stay two things. Read where the faces are, in the layer the condition stands in, and again where the
+drawing solves (`flatten::FlushRead`): flush in one place and not in the other, the faces are read again at
+the solve, and E080 says so where that does not settle it. Gate:
+`flush_members::a_condition_over_a_face_of_two`, `flush_members::an_edge_of_two_names_is_rounded_once`.
+
 **Faces that meet ([0.187], #625).** `a meets b` (`Cond::Meets`, made by `parse_condition_in`
 only, refused by `expr::decide`) holds where two faces of one solid share an edge or a corner of
 its stratum. The elaborator reads it as it names a solid's faces (`solids_and_surfaces`), where the

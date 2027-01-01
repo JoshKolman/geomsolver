@@ -1671,12 +1671,18 @@ impl<'a> Walk<'a> {
             }
             let place = |solid: &str, f: &str| self.faces.index.get(solid)?.get(f).copied();
             let (solid, k) = self.face(me).map_or(("", None), |(s, f, ..)| (s, place(s, f)));
-            return self.in_set(&abs, solid, k);
+            let held = self.in_set(&abs, solid, k)?;
+            let set = self.faces.sets.get(&abs)?.as_ref()?;
+            return Some(held || self.lies_among(me, &set.solid, set.faces.iter().map(String::as_str), sc.prefix()));
         }
         let listed = self.faces.given.get(&abs)?;
         let face = me.strip_prefix(abs.as_str()).and_then(|f| f.strip_prefix('.'));
         let k = face.and_then(|f| self.faces.index.get(&abs)?.get(f).copied());
-        Some(k.is_some_and(|k| listed.paths[k].listed_by(rest, sc.prefix())))
+        if k.is_some_and(|k| listed.paths[k].listed_by(rest, sc.prefix())) {
+            return Some(true);
+        }
+        let of: Vec<String> = listed.paths.iter().filter(|p| p.listed_by(rest, sc.prefix())).map(|p| p.text()).collect();
+        Some(self.lies_among(me, &abs, of.iter().map(String::as_str), sc.prefix()))
     }
 
     /// The face a path runs on past, as the path has it (`a` of `a.side`): where it names no
