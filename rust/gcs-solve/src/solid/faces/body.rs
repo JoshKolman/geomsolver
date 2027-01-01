@@ -7,7 +7,7 @@ use crate::brep::topo::EdgeCurve;
 use crate::model::{FaceRef, Sketch};
 use crate::fmath::Det;
 use crate::space::{add, cross, distance, dot, lerp, norm, scale, sub};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 use super::{cached, readers_of, without, FacePath};
 
@@ -80,6 +80,8 @@ pub struct BodyFaces {
     /// Beside `paths`, each face's names in the other operands it lies on the boundary of (#1930): none for
     /// a face of one.
     also: Vec<Vec<FacePath>>,
+    /// Each name a face answers to, and the faces that do, where some face has several (`creases`).
+    whole: std::sync::OnceLock<Vec<(FacePath, BTreeSet<usize>)>>,
     /// Whether each face is a round's or a chamfer's cap (`lowering::CAPS`): where a piece the
     /// lowering table builds ends on a face of the body, its end on that face's surface.
     caps: Vec<bool>,
@@ -249,7 +251,7 @@ impl BodyFaces {
         let shells = joined.labels();
         let caps = vec![false; loc.b.faces().len()];
         let also = vec![Vec::new(); loc.b.faces().len()];
-        let mut faces = BodyFaces { loc, mm, origin, paths, also, caps, convex: Vec::new(), size, edges, bounding,
+        let mut faces = BodyFaces { loc, mm, origin, paths, also, whole: Default::default(), caps, convex: Vec::new(), size, edges, bounding,
             reach, shells, seams: Vec::new(), chains: Vec::new(), surfaces: Default::default(),
             areas: Vec::new(), radii: Vec::new(), rims: Vec::new(),
             named: Default::default(), stratum: None, id: next_id() };
@@ -765,6 +767,47 @@ impl BodyFaces {
         ea.intersection(&eb).copied().filter(|&e| !shared || between(e))
             .filter(|&e| matches!(self.loc.b.edges()[e as usize].curve, EdgeCurve::Curve(_)))
             .collect()
+    }
+
+    /// **The edges along which a face `a` of a body's meets a face `b`**, each all the faces of its name:
+    /// what a round or a chamfer between them goes along (#1930).  `edges_between`, but for the edges
+    /// with both operands on either side: where two operands are flush on both faces of an edge, it is an
+    /// edge of the one and an edge of the other, and no edge where one goes on from the other.  A face is
+    /// what it covers, so one face of two names is either operand's.
+    pub fn creases(&self, a: &[usize], b: &[usize]) -> Vec<u32> {
+        let edges = self.edges_between(a, b);
+        let several = |fs: &[usize]| fs.iter().any(|&f| self.also.get(f).is_some_and(|x| !x.is_empty()));
+        if edges.is_empty() || !several(a) || !several(b) {
+            return edges;
+        }
+        let whole = self.whole.get_or_init(|| {
+            let mut of: BTreeMap<&FacePath, BTreeSet<usize>> = BTreeMap::new();
+            for fi in (0..self.paths.len()).filter(|&fi| !self.caps[fi]) {
+                self.names(fi).for_each(|p| { of.entry(p).or_default().insert(fi); });
+            }
+            of.into_iter().map(|(p, fs)| (p.clone(), fs)).collect()
+        });
+        let named = |fs: &[usize]| -> Vec<Vec<&str>> {
+            let fs: BTreeSet<usize> = fs.iter().copied().filter(|&f| !self.caps[f]).collect();
+            whole.iter().filter(|(_, own)| *own == fs).map(|(p, _)| p.segments().collect()).collect()
+        };
+        let (named_a, named_b) = (named(a), named(b));
+        if named_a.is_empty() || named_b.is_empty() {
+            return edges;
+        }
+        // whether face `f` is on the operand `of` (the path as far as it)
+        let on = |f: usize, of: &[&str]| self.names(f).any(|p| {
+            let mut mine = p.segments();
+            of.iter().all(|s| mine.next() == Some(*s))
+        });
+        // the operands two names part at, and whether the edge of `f` and `g` is one of each
+        let each_s = |m: &[&str], n: &[&str], f: usize, g: usize| {
+            let k = m.iter().zip(n).take_while(|(x, y)| x == y).count();
+            k < m.len() && k < n.len() && on(f, &n[..=k]) && on(g, &m[..=k])
+        };
+        edges.into_iter().filter(|&e| self.faces_of(e).iter().any(|&f| a.contains(&f)
+            && self.faces_of(e).iter().any(|&g| g != f && b.contains(&g)
+                && named_a.iter().any(|m| named_b.iter().any(|n| !each_s(m, n, f, g)))))).collect()
     }
 
     /// The point of edges `es` nearest `p`: its edge, its place (millimetres), and its distance

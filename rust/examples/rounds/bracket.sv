@@ -41,7 +41,7 @@ component Post(x: Length, y: Length, d: Length, z0: Length, z1: Length) {
 
 component Bracket(r: Length, start: Length) {
   plate := Block(x0: 0mm, x1: 6mm, y0: -20mm, y1: 20mm, z0: 0mm, z1: 60mm)
-  foot := Block(x0: 6mm, x1: 28mm, y0: -20mm, y1: 20mm, z0: 0mm, z1: 6mm)
+  foot := Block(x0: 5mm, x1: 28mm, y0: -20mm, y1: 20mm, z0: 0mm, z1: 6mm)
   body := solid(plate.body)
   foot.body union body
   // a slot along the foot, through it, its near end reaching into the plate's base

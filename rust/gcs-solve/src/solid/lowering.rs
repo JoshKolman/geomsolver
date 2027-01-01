@@ -660,7 +660,7 @@ fn hung_over(sk: &Sketch, body: &super::faces::BodyFaces, f: &Faces, section: Se
     }
     let groups: Vec<Vec<usize>> = f.faces.iter().map(|r| body.faces(r)).collect();
     let (at, [on, next, own, over]) = f.pairs().iter().find_map(|&[i, j]| {
-        body.runs(&body.edges_between(&groups[i], &groups[j])).iter()
+        body.runs(&body.creases(&groups[i], &groups[j])).iter()
             .filter(|run| body.convex(run[0]) == Some(false)).find_map(|run| body.run_ends(run).into_iter()
                 .find_map(|(p, _, vid)| Some((p, body.hangs_over(run, vid)?))))
     })?;
@@ -794,7 +794,7 @@ fn seams_beside(body: &super::faces::BodyFaces, f: &Faces, section: Section) -> 
             continue;
         }
         let creases: Vec<u32> = f.pairs().iter().filter(|p| p.contains(&k))
-            .flat_map(|&[i, j]| body.edges_between(&groups[i], &groups[j])).collect();
+            .flat_map(|&[i, j]| body.creases(&groups[i], &groups[j])).collect();
         let at: Vec<u32> = creases.iter().flat_map(|&e| body.ends(e)).collect();
         let seams: Vec<u32> = body.edges_between(&own, &beyond).into_iter()
             .filter(|&s| !body.ends(s).iter().any(|v| at.contains(v))).collect();
@@ -938,7 +938,7 @@ fn beside_edges(body: &super::faces::BodyFaces, f: &Faces, section: Section) -> 
     let groups: Vec<Vec<usize>> = f.faces.iter().map(|r| body.faces(r)).collect();
     let mut out = Vec::new();
     for &[i, j] in f.pairs() {
-        for e in body.edges_between(&groups[i], &groups[j]) {
+        for e in body.creases(&groups[i], &groups[j]) {
             let &[fa, fb] = body.faces_of(e) else { continue };
             if body.convex(e) != Some(f.within) {
                 continue;

@@ -262,7 +262,7 @@ impl SetDistance {
                 [one] => SetDistance::Patch(Arc::new(Reading { body, faces: one.faces.clone(), smooth: one.smooth,
                     chains: one.chains.clone(), held: Vec::new() })),
                 [a, b] => SetDistance::Edges {
-                    edges: body.edges_between(&a.faces, &b.faces),
+                    edges: body.creases(&a.faces, &b.faces),
                     faces: a.faces.iter().chain(&b.faces).copied().collect(),
                     body,
                 },

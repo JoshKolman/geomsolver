@@ -124,6 +124,31 @@ fn faces_flush_over_a_part() {
     }
 }
 
+/// **An edge both of whose faces are both members' is each one's own**, and none where one meets the other:
+/// `plate` and `block` joined go on from one another smoothly all round, and a round between them takes
+/// nothing, though either's sides meet along the stretch the two share.
+#[test]
+fn an_edge_both_sides_of_which_are_both_s_is_each_ones_own() {
+    for of in ["q in plate or q in block", "q in block or q in plate"] {
+        let body = format!("body := solid({{ q | {of} }})\n");
+        for word in ["body.plate round(r: 0.5mm) body.block", "body.block chamfer(d: 0.5mm) body.plate"] {
+            close(volume(&format!("{body}{word}")), 20.0 * 20.0 * 7.0);
+        }
+        // the whole body's round has them, as an edge of either
+        close(volume(&format!("{body}round(r: 0.5mm) body")), rounds::rounded_box([20.0, 20.0, 7.0], R));
+    }
+}
+
+/// **Members flush all over are one**: kept in common, every side of `plate` is the side of `block` and no
+/// more, so a round between the two is a round of every edge.
+#[test]
+fn members_flush_all_over_are_one() {
+    for body in orders(&["in plate", "in block"]) {
+        let v = volume(&format!("{body}body.plate round(r: 0.5mm) body.block"));
+        close(v, rounds::rounded_box([20.0, 20.0, 3.0], R));
+    }
+}
+
 /// **Curved faces flush**: two rods on one axis, the rim of `rod`'s own end rounded.
 #[test]
 fn two_cylinders_on_one_axis() {
