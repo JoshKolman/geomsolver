@@ -1,6 +1,6 @@
 //! **"For all" is one word** (#1924): `every t: …` all along something that runs, `every q in path:
 //! …` of every point of a set or a curve, and `claim` before either judges it and moves nothing.
-//! `over t { … }`, as the first was written through 0.407, is refused naming it.  What each says is
+//! `over t { … }`, as the first was written through 0.408, is refused naming it.  What each says is
 //! held elsewhere (`limits`, `claimed_bounds`, `claim`, `ranged_bounds`, `claims_along`); here, that
 //! it is said the one way.
 

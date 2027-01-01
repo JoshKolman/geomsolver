@@ -331,7 +331,7 @@ body, grouped by that index (`print::claim_blocks`), and refuses a block's state
 (`write_stmt_to`).  What the diagnosis does with one is solver.md's; `tests/claim_witness.rs` is the
 gate.
 
-**`every`, the one "for all"** (#1924, [0.408]): `every t: BODY` and `every t in (a, b): BODY` hold
+**`every`, the one "for all"** (#1924, [0.409]): `every t: BODY` and `every t in (a, b): BODY` hold
 all along something that runs, `every q in path: BODY` of every point of a set or a curve, and
 `claim` before any of them judges it and drives nothing.
 - **What it runs over is read off the head, by its marks alone**: a bare name, or one `in` an
@@ -346,7 +346,7 @@ all along something that runs, `every q in path: BODY` of every point of a set o
 - **The frame a claim's solids are seen from is not the quantifier's to say**: it is where each solid
   is placed, `at(seen_from: g)`, and the claim runs the roll as that solid reads it
   (`solids::claims::rolled`).  `seen_from` after the name is E001, saying so.
-- **`over` opens no statement**: `over t { … }` and `claim over t { … }`, the spellings through 0.407,
+- **`over` opens no statement**: `over t { … }` and `claim over t { … }`, the spellings through 0.408,
   are E001 naming `every` (`P::over_retired`), and their block is skipped.  `over` after what runs
   (`param t: Angle over (a, b)`, `trace(m over t)`, an envelope's) is another word's, and a thing named
   `over` is one still.
@@ -1092,7 +1092,7 @@ built-in, measure or element word) standing whole as the argument, read by the k
 holding the call has its `next_id` (`in_place_args`: a definition, a bare call, or a call itself
 written in place, so one inside another's nests), held in its text (`Chained::InPlace`)
 (`applied::a_set_formal_takes_a_set_written_in_place`), and as an operand of a word a file
-defines ([0.410], `P::operand_in_place`, [solids.md](solids.md)) — and a `group` formal no named set; each refusal is E103 at the argument
+defines ([0.411], `P::operand_in_place`, [solids.md](solids.md)) — and a `group` formal no named set; each refusal is E103 at the argument
 (`Checks::groups`, checked in `resolve` against `sets` / `group_names`). **A group is a value**
 (#594, [0.184]): `small := sizes`, a definition whose text names a group (`Walk::group_named`:
 the body's, a group formal, one under the scope's prefixes, a bare import, or the file's), is
@@ -1278,7 +1278,7 @@ before ports 0.9 s to 0.4 s.
   the number, not that the number is seed-class** — so a **callout placement keeps its bare `at`**:
   inert, but nothing in the solve path writes one (`callout::drag`/`callout::reset` are a person
   acting).
-- **A radius nothing seeds, stated, starts there** ([0.407], #1925: `radius(E) c`;
+- **A radius nothing seeds, stated, starts there** ([0.408], #1925: `radius(E) c`;
   `entities::stated_radii`, held on `Deferred::Radius`).  Read once everything is built and **before
   any relation is settled**: a tangency's side and a place along a circle are read off the radius.
   `E` over the numbers known and the seeds its unknowns are declared with (`stated_length`); one over

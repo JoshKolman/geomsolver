@@ -724,7 +724,7 @@ right (`p1 -> p2` on a line, `start -> end` counter-clockwise on an arc).
   arc(sense: cw)` turns one way and then the other, and an anonymous link
   may stand in parentheses as a named one does, `(line(a, b)) -> round(r: 4mm) (line(b, c))`
   (0.219).
-- **A relation word of your own, or an imported one, stands where the language's do** (0.409):
+- **A relation word of your own, or an imported one, stands where the language's do** (0.410):
   `hz (l := line(a, b)) -> sq (k := line)` with `hz l := …` and `a sq b := …` defined in the file,
   `l -> turned(theta: 90deg) (k := line)` under `use std.place (turned)`. A word defined both ways
   goes with the link it stands before, as `vertical` does. `-> tangent` alone finds the corner by
@@ -1812,11 +1812,11 @@ solve, count or conflict set; the drawing is identical with it deleted. The diag
 - **consuming** — holds only where the solve landed (the CLI prints `claim independent:`).
 
 Use claims for what a figure was drawn to show (the altitudes concur; the traced path is straight).
-**`every` is the one "for all"** (0.408), and `claim` before it judges where it would drive. A bare
+**`every` is the one "for all"** (0.409), and `claim` before it judges where it would drive. A bare
 name, or one `in` an interval `(a, b)`, is something already in scope that runs: `every t: …`. A name
 `in` a curve, a solid or a set's faces is a new one: `every q in path: …`. After the `:` stands one
 statement, or a block of them, `every t: { …; … }`. (`over t { … }` and `claim over t { … }`, the
-spellings through 0.407, are E001; `over` after a parameter, a trace or an envelope is as it was.)
+spellings through 0.408, are E001; `over` after a parameter, a trace or an envelope is as it was.)
 
 A claim may not own or read an unknown. `claim every rotor_turn in (0deg, 1080deg): …` judges at
 sampled poses of a frame's motion, reading solids placed under it, and reports the worst; over an
@@ -2127,7 +2127,7 @@ keeps the bound, else the solve fails with `a bound does not hold`. So leave som
 move: a rod unbound, a spline's inner points unplaced. The report gives the place nearest to breaking
 it, and says the curve was read at 240 places and closed on between them, *sampled and not proved*. One
 point of one curve to a statement; `every q in path: { …; … }` says each statement of its block of
-every point (0.408), which `some` does not take. Write it outside any `in P { … }` that is not the
+every point (0.409), which `some` does not take. Write it outside any `in P { … }` that is not the
 curve's own plane. `rust/examples/generation/level_stride.sv` keeps a leg's foot level so.
 
 **The same, claimed** (0.387): `claim` before it asks of the drawing there is and moves nothing.
@@ -2609,7 +2609,7 @@ bound; a round's radius may read an unknown of the drawing (`r: 0.3 * mn`).
 
 **Retired** (0.205), each refused naming its replacement: `inside` and `outside` (`in`, `not in`),
 `coincident` of a point and what it is in (`in`; a set since 0.205, a line, a round, a curve, an axis
-or a plane since 0.411), `boundary(S.side)` (`boundary(S)`), `side:` on a distance from a set
+or a plane since 0.412), `boundary(S.side)` (`boundary(S)`), `side:` on a distance from a set
 with an inside, `std.sets.Offset` (`{ q | q distance(<= d) S }`), and a sphere's or a cone's one number read
 as a bound: `p in std.sets.Sphere(c, r)` is on the sphere, and the ball is `std.sets.Ball`.
 
@@ -2716,7 +2716,7 @@ k := trace(Par(o).p over u in (-2mm, 2mm))
 its brackets — a set literal, `solid({ p | p in ball; … })`, on one line or several, or a call of a family,
 `solid(std.solids.Prism(sec, from: -30mm, to: 0mm))`. A `face(…)` may stand in place as such a
 call's argument (`std.solids.Through(face(hole))`), and a closed curve, a circle say, is the face it
-bounds there (0.410): `std.solids.Through(hole)`. `solid()` is the empty body (Bodies, below). The
+bounds there (0.411): `std.solids.Through(hole)`. `solid()` is the empty body (Bodies, below). The
 words of `std.solids` (`rust/lib/std/solids.sv`) are sets written in the language's own words:
 
 | written | the points |
@@ -3082,7 +3082,7 @@ body: `solid({ p | p in stock; p not in bore })` is `body` above to the byte, an
 solid in such a set is named whole (`p in stock`), and the faces are named through them as a
 body's are (`body.bore.hole`).
 
-**What a word cuts, joins or keeps is any set** (0.410), so a set used for nothing else needs no
+**What a word cuts, joins or keeps is any set** (0.411), so a set used for nothing else needs no
 `solid(…)` round it:
 
 ```sv

@@ -19,7 +19,7 @@ x }` adds a disjunct to the body `B`'s stock and `B and { p | p not in x }` / `B
 }` a conjunct, said where `B` is not declared; the parser reads the one membership the
 set states (`P::joined`, the notation's `inside`/`outside` it was lowered to, `BodyWord::of_joined`) into
 the body rule's term, `SolidRel`, and any other set as itself kept in common, or in union
-([0.410], below; through 0.409 refused naming the three forms); the lookahead
+([0.411], below; through 0.410 refused naming the three forms); the lookahead
 is `words::joined_at`, which the notation asks too.  `std.solids` defines `x cut B := B and { p |
 p not in x }`, `x union B` and `x common B` over it (`rust/lib/std/solids.sv`), so `bore cut body` is a word applied
 (`flatten::words`), its statement identity the use's, reaching the same `SolidRel`, and everything
@@ -38,7 +38,7 @@ marked `Lowered::Every`, judged as before; the printer and the report write it a
 `every` outside a claim is refused.
 `tests/body_words.rs` is the gate.
 
-**A body word's operand is any set** (#1923, [0.410], `flatten/tools.rs`): the body rule is over
+**A body word's operand is any set** (#1923, [0.411], `flatten/tools.rs`): the body rule is over
 solids, so `Walk::tools`, before any set is used, makes one of each set a `SolidRel` names:
 `solid(S)`, `construction`, keyed `{S}#tool` (`keys::tool`), walked by `Walk::body` as a
 declaration a document writes is, in the scope whose words the set says itself in.  So a set that
@@ -69,7 +69,7 @@ Through(…)`, then `plate.hole.bore`.  No name is made up from where the set st
 two `Through(…) cut plate` would be told apart by order.
 `tests/body_sets.rs` is the gate.
 
-**A closed curve given to a `face` formal is, to a solid, the face it bounds** (#1923, [0.410],
+**A closed curve given to a `face` formal is, to a solid, the face it bounds** (#1923, [0.411],
 `flatten/bounded.rs`): `Through(bore)`, `bore` a circle, is `Through(face(bore))`, in `std.solids`
 and in any family of a document's that asks for a `face`.  `Walk::bounded_faces` makes one hidden
 `face(bore)` a curve, keyed `{curve}#bounded` (`keys::bounded`, called by the curve's name), once the
@@ -1033,9 +1033,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   operand (W117, `program/solids/claims.rs`'s `solid_claim`), naming that frame and how to run
   frames together: their values written over one declared parameter, each solid drawn at its
   frame, the claim over the parameter.  **Whose view the roll is in is read off the solids it
-  names** (#1924, [0.408], `rolled`): the frame's own motion where one of them is placed under that,
+  names** (#1924, [0.409], `rolled`): the frame's own motion where one of them is placed under that,
   else that motion as the frame they are placed `seen_from:` sees it (`wankel.sv`, `arc_rotor
-  at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.407.
+  at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.408.
   Only a solid it names: a copy placed at an instant inside a body it names is how a pattern is drawn
   (`hypoid_drive`'s spokes) and stands still because it
   is drawn still.  `solid_claim.rs`'s `a_claim_over_one_frame_says_what_it_leaves_standing` (a

@@ -95,7 +95,7 @@ an ordinate. An envelope's or a meshing's operand may be `boundary(S)` (`flatten
 app writes parses to what it read; a sketch on a face writes `in boundary(F.side)`.
 `tests/notation.rs` is the gate.
 
-**One word for membership** (#1922, [0.411]): `p in X` for every `X` a point is in — a line, an axis, a
+**One word for membership** (#1922, [0.412]): `p in X` for every `X` a point is in — a line, an axis, a
 circle, an arc, a spline, a curve and a plane besides a set, a face and a solid — and `l in P`, a line
 or an axis in a plane.  A name is one set after `in`, `every` and `some` alike: a line the infinite
 line, an arc the arc alone, a circle the whole circle, and the piece between two points
@@ -581,10 +581,10 @@ set: `notation::every` sends it there where what follows the `:` is no membershi
 is containment, `inside`), and `notation::claimed` reads `claim` of the statement a word opens or
 stands in, never of the one before it.  `tests/claims_along.rs` is the gate.
 A `q` over a set that is a stretch of one curve between that curve's own ends (`std.sets.Segment`)
-ranges over that curve, and the set is what is said ([0.411]): the line its body draws is reported by
+ranges over that curve, and the set is what is said ([0.412]): the line its body draws is reported by
 the set as the author wrote it (`ranging::between_its_ends`), its bounds are `q`'s range and no rows, and it
 is not noted as undrawn.  A set whose own bounds cut its curve elsewhere is **E040**.
-**A block after it** ([0.408], #1924), `every q in path: { A; B }`, stated or claimed, is a quantifier
+**A block after it** ([0.409], #1924), `every q in path: { A; B }`, stated or claimed, is a quantifier
 of each statement in it (`notation::each`): the head is written again before each, so each is
 its own row, its own line of the report and its own statement to edit.  Containment takes
 one too (`claim every q in a: { q in b; q in c }`).  Not so a set's faces, whose conditions `and`

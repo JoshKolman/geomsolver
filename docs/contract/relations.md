@@ -152,7 +152,7 @@ came from.
   `length(…)` and not the operand, which in a block's copy is a minted name.  The infix `a distance(d) b` is unchanged.  `tests/refusals.rs` and
   `tests/tangent_at.rs` (`length_of_any_path`) are the gate.
 
-- **A word a file defines stands in a chain as the language's do** ([0.409], #1926).  The words a
+- **A word a file defines stands in a chain as the language's do** ([0.410], #1926).  The words a
   file may write bare — those it defines, each with its fixity, and the names its `use` lines read —
   are read off its tokens once (`syntax::words::Words`), and the parser's lookaheads (`chain_starts`,
   `joint_words`, `link`) and the colouring ask that one answer: `leads`, a word before the element

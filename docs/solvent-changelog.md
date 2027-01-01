@@ -4,7 +4,7 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.411] One word for membership: `p in X`, `X` anything a point is in.** A point was `coincident`
+**[0.412] One word for membership: `p in X`, `X` anything a point is in.** A point was `coincident`
 with a line, a circle, an arc, a curve, an axis or a plane and `in` a set, a face or a solid, so a
 name was a set of points after one word and not after the other (#1922). `in` now takes all of them,
 and a line or an axis in a plane, `l in P`. `coincident` is between two like things: two points, two
@@ -41,7 +41,7 @@ is a solid whose own points are put on a face.
 
 `scripts/membership_in_notation.py` rewrites a document, a page or a Rust file's strings.
 
-**[0.410] A body word takes a set.** The three words of `std.solids` were defined over a set, `x cut
+**[0.411] A body word takes a set.** The three words of `std.solids` were defined over a set, `x cut
 B := B and { p | p not in x }`, and only a solid could be `x`. A set the document names may be now:
 `rod := { p | p distance(<= 2mm) std.z }`, then `rod cut plate` or `plate and { p | p not in rod }`,
 which were E040 at the word's own body and then E101 (#1923). The solid is the one `solid({ p | p in
@@ -62,7 +62,7 @@ circle, `Through(bore) cut plate` and `solid(Through(bore))` are what they are o
 were E080, "a swept solid is written over a face, and this is a circle".  So a hole is one line, or
 two where its faces are read: `hole := Through(bore)`, `hole cut plate`, then `plate.hole.bore`.
 
-**[0.409] A relation word stands in a chain.** A word a file defines or imports is written where a
+**[0.410] A relation word stands in a chain.** A word a file defines or imports is written where a
 word of the language's is, before a link, `hz (l := line(a, b)) -> (k := line)`, or at a joint, `l ->
 turned(theta: 90deg) (k := line)`, with its parameters (#1926). It was E001 at the word and then E103
 or E101 at a name beside it. A mistake in its use, a word not imported among them, is said at the
@@ -76,11 +76,11 @@ points; without it the word is E102, naming that line. A drawing keeps its coord
 and its wording, `implied: horizontal l`. `midpoint` stays the language's: its row is twice
 `coincident(t == 0.5)`'s, and a drawing with freedom left would settle at another pose.
 
-**[0.408] `every` is the one "for all".** What holds all along something that runs was written `over t
+**[0.409] `every` is the one "for all".** What holds all along something that runs was written `over t
 { … }`, and `claim over t { … }` where it is judged, beside `every q in path: …` for a curve's points
 (#1924). Each is `every` now:
 
-| through 0.407 | now |
+| through 0.408 | now |
 |---|---|
 | `over t { A; B }` | `every t: { A; B }` |
 | `over t { A }` | `every t: A` |
@@ -106,7 +106,7 @@ its statements of every point. Not after `every b in S.faces:`, a condition, whi
 after `some`, whose block would say that one same point does all of it, which nothing here reads.
 Comparisons of a curve's points are still not read, and say which bound to write.
 
-**[0.407] A stated radius is its own seed.** A circle whose radius is stated, `radius(25) k`, started at
+**[0.408] A stated radius is its own seed.** A circle whose radius is stated, `radius(25) k`, started at
 radius 1 unless `hint(r: 25)` said the number again, and where the drawing had a freedom left it landed
 elsewhere (#1925). `radius(E)` starts the radius at `E` where no `hint(r: …)` is written, `E` read as a
 seed is. A written hint wins. A bound or a claim seeds nothing, but for what a `claim { … }` block

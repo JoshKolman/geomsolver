@@ -242,7 +242,7 @@ its own `in` or an `in` block draws in a plane, is the same twin. `Walk::drawn_i
 head of `resolve` so the memberships read first know it, makes the statement the twin's
 declaration (`Walk::twin`, shared with `twins_of`), std's datums read from `StandardDatums`
 (`Walk::datums`). The plane named first, `q coincident gear.M`, kept the row
-through 0.410 and is refused now. The row stays for a
+through 0.411 and is refused now. The row stays for a
 point only its instance's `in` puts in a view (in space to its component:
 `two_planes.rs::a_point_its_instance_puts_in_a_view_keeps_the_row`), a claim, a derivative, a set's application, a ring's statement, the point's own
 plane and a line's minted end (`l.p1`); a point in space is `planes::incidences`'. `project`

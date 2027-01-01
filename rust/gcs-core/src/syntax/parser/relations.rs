@@ -214,7 +214,7 @@ impl<'a> P<'a> {
         Some(words::matching(&self.t, open)? + 1)
     }
 
-    /// **A defined word whose first operand is a set written in place** ([0.410], §9.9):
+    /// **A defined word whose first operand is a set written in place** ([0.411], §9.9):
     /// `Through(bore) cut plate`, `{ p | … } cut plate` — the operand, a word that is neither an
     /// operator of the language nor one its grammar keeps, and its other operand, which a
     /// component's call standing alone never has after it.
