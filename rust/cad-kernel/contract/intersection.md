@@ -259,7 +259,8 @@ passage of radius 17 and flanged at each end, to its closed form) are the gate.
 
 ## A crossing no curve leaves is the whole of the meeting there
 
-**Gate:** `grown_over_an_edge::a_boss_leaning_across_an_edge_is_grown_to_the_points_within_reach`.
+**Gate:** `grown_over_an_edge::a_boss_leaning_across_an_edge_is_grown_to_the_points_within_reach`,
+`grown_over_an_edge::a_boss_whose_plane_passes_a_corner_cut_off_the_wall_is_grown`.
 
 **A crossing no curve leaves is the whole of the meeting there** (`boolean`'s `traced_meeting_with`,
 #1914): a patch may come to the other face at its corner alone, as the wall a leaning boss's foot
@@ -273,6 +274,12 @@ traced"). Two things hold it:
 - one no march leaves is an edge's crossing already seeded where it stands within `Tol::near` of it,
   or where every point between them is on both surfaces and both patches by that same reach. It is
   known from then on, and the search goes on for the rest. Any other is refused as before.
+
+**So is an edge's crossing past the face, on both patches** (#1950, `Crossings::past_face`). The search
+walks each face's patch, and a union before may have cut the patch's corner off the face: the crossing
+there is read outside it, seeds no march, and stood nowhere for the meeting found to be told by. It is
+kept, and the meeting found at it is known as at any other. The plane of a boss's end, passing the
+corner of the wall the boss's foot sweeps, met that wall at the corner alone, and the body was refused.
 
 ## A march that steps across a touch on a face's edge ends at the touch, not where it landed
 
@@ -305,6 +312,26 @@ directions are read for it at the corner a face's patch ends at. The change of s
 rounding (`TURNED`, a tolerance either side of it): along an edge the two touch all along the sine is
 rounding alone, and a ball's wall rolled on to a rib's round off its side was ended nowhere a branch
 crosses (`seam_ends::a_foot_whose_ball_stands_on_a_ribs_round_at_its_low_end_is_rounded`).
+
+## A touch past a patch's edge does not end a march on that patch
+
+**Gate:** `grown_over_an_edge::a_boss_leaning_a_hair_past_square_is_grown`,
+`grown_over_an_edge::a_boss_leaning_a_hair_short_of_square_is_grown`.
+
+**A touch past a patch's edge does not end a march on that patch** (#1950, `ssi::trace_landing`): the
+meeting there ends where it crosses the edge. Sought over the patch, the touch is held at the edge's
+nearest place to it, and a march ahead of it, the two surfaces nearly parallel, ended there. Held so, the
+two still meet there at a sine, which says how far past the edge the touch is; on the edge itself they
+are parallel, and the march ends at it as at any other. Past it by more than `ON_CURVE` tolerances, with
+another vertex ahead nearer than it, the march goes on by `∇a × ∇b`, however small, to that vertex; it
+ends at it where its heading passes it, and comes to it by halves of the way. The wall swept from the
+foot of a boss leaning a hair off square touches the boss past the wall's own edge, and their meeting
+crosses that edge `0.04 δ` from the corner the edge ends at.
+
+**A touch is the edge's end where the edge's two crossings beside it are one** (`Known::end`,
+`boolean`'s `at_an_end`): by the edge's rise off the other surface, and not by how far the touch stands
+from the end ([booleans.md](booleans.md), "Two crossings of a surface the edge leaves between are
+two").
 
 ## A definite touch is alone by its own orders, not by the faces' size
 

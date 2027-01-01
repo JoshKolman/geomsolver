@@ -1298,6 +1298,38 @@ other stood from it, as any merged edge does. (Benchy's `band` held the meeting 
 cylinder, crossing at 5°, as two fits 8.3 tolerances apart along the cylinder, each under one off both faces. They were laid as two
 edges, and the cut was refused in one order of its statements and not in another, #1350.)
 
+## Two crossings of a surface the edge leaves between are two
+
+**Gate:** `grown_over_an_edge::a_boss_leaning_a_hair_short_of_square_is_grown`,
+`grown_over_an_edge::a_boss_leaning_a_hair_past_square_is_grown`,
+`grown_over_an_edge::a_boss_whose_touch_passes_the_corner_of_the_wall_is_grown`.
+
+**Two crossings of a surface by one edge are two where the edge leaves the surface by more than the
+tolerance between them** (#1950, `Arrangement::leaves`), however near they stand and however near the
+edge stays: it goes out through the surface at one and back at the other. Under the tolerance they are
+one. That is read along the edge, and no distance between the two decides it. A boss of radius 4
+leaning `δ` in 20 off square to the edge its foot crosses has its seam rise off the wall that foot
+sweeps and come back, 9 tolerances off at 0.12 and one at 0.04 (it goes as `δ²`), between the seam's
+foot and where the wall's other meeting with the boss crosses it. So:
+
+- a flat root beside an exact crossing stays its own (`flat_roots`), and so does a root beside the
+  edge's end (`at_its_ends`);
+- a saddle's touch is between the two crossings only where it is neither (`at_a_saddle`);
+- a meeting's curve that passes one of the two within `ON_CURVE` tolerances takes the other from no
+  farther, whatever the angle the surfaces meet at there (`points_on`);
+- a touch, or the end of a traced branch, beside the edge's end is that end where the edge keeps
+  within `Tol::both` of the other surface as far as it stands from it, and the edge has no second
+  crossing (`at_an_end`). A second crossing counts where the edge leaves the end as steeply as it comes
+  to that one: through a touch it leaves as the square.
+
+**A meeting lies along an edge only where its feet run along it** (`along_an_edge`): beside a touch the
+reach of a vertex is no bound, and a curve shorter than it stands within it of every edge there. From
+the touch to the corner of the wall, 0.0065 along the wall's foot, one was taken for the wall's side,
+square to it.
+
+**Not yet**: about `δ = 1.9e-4` of that boss the near touch is read as a stretch of its own 0.015 long
+(`meeting::marched`), and the body is refused, "two of its cells joined round an edge".
+
 ## Two crossings either side of a saddle are the touch between them
 
 **Gate:** `pokes::a_rings_inner_side_a_few_tolerances_through_a_cubes_walls_is_cut`.
