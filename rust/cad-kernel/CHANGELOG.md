@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+**Bodies shelled where their bores cross, fills held by the edge of a low wall, and lighter meshes.** The
+five of brep-bench's cases 0.45.2 refused, all shells, are built, and the meshes of its cases have 29% fewer
+triangles to the same sag.
+
 - Two spline sheets swept straight along one way are one surface where they sweep one curve, however
   long each is: a splined shaft and the shorter hub cut by its profile, refused before as coinciding,
   are met, united and cut (#1936).
