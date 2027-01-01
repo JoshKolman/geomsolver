@@ -715,8 +715,9 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
         bound = Some((crate::constraints::Bound { cmp: crate::syntax::Cmp::Ge, hi: None }, None));
     }
     // a claim's block draws what it asks of by equations, and a bound states none; one of a curve's
-    // points is said in its own words (`ranging::range`)
-    if witness.is_some() && r.bound.is_some() && !super::ranging::reads(cx, &args) {
+    // points is said in its own words (`ranging::range`), and where on a curve a witness is, an
+    // arc's own ends among them, is judged with the block (`diagnose::witnessed`)
+    if witness.is_some() && r.bound.is_some() && !ckind.places() && !super::ranging::reads(cx, &args) {
         let message = "a `claim { … }` block draws what it asks of by its equations, and a bound \
                        states none: claim it by itself, `claim a distance(<= 40mm) b`".to_string();
         cx.diags.push(Diag::on(Code::E040, st, message));

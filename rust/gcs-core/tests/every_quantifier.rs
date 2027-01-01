@@ -251,3 +251,26 @@ fn a_deletion_or_a_new_number_leaves_the_rest_as_it_read() {
         assert_eq!(n.text, src.replace("80mm", "75mm"), "{s}");
     }
 }
+
+/// **A set written in place at a block's head is one set** (#1924): each statement is of its
+/// points, and is told by its text; one deleted leaves the rest as they read.
+#[test]
+fn a_block_over_a_set_written_in_place_reads_it_once() {
+    let block = "claim every q in std.sets.Segment(rod.p1, rod.p2): {\n  q distance(<= 60mm) e\n  \
+        q distance(<= 30mm) e\n}";
+    let (e, d) = run(block);
+    let said = gcs_core::report::claims_over_texts(&e.sketch, &d, &|id| gcs_core::io::describe_with(
+        e.sketch.constraint(id).unwrap(), e.map.word_of(id), &|r| e.map.said(r)));
+    assert_eq!((d.claims_theorem.len() + d.claims_consuming.len(), d.claims_violated.len()), (1, 1), "{said:?}");
+    let id = d.claims_violated[0];
+    let out = gcs_core::edit::remove(&e, &e.program, &e.sketch, &[], &[id]);
+    assert_eq!(out.refused, None);
+    assert!(!out.text.contains("30mm") && out.text.contains("q distance(<= 60mm) e"), "{}", out.text);
+    let (e, d) = run(&out.text[CRANK.len()..]);
+    assert!(d.claims_violated.is_empty());
+    // the first deleted, the set is the second's
+    let (first, _) = run(block);
+    let id = first.sketch.constraints.iter().find(|c| c.ranged.is_some()).expect("the first").id;
+    let out = gcs_core::edit::remove(&first, &first.program, &first.sketch, &[], &[id]);
+    assert_eq!((out.refused, read(&out.text).sketch.constraints.len()), (None, e.sketch.constraints.len()));
+}

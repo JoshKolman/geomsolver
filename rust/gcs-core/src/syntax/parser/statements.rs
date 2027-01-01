@@ -2298,9 +2298,8 @@ impl<'a> P<'a> {
                 self.bound += 1;
             }
             let domain = if in_place {
-                let in_place = self.hoist_in_place(next_id)?;
-                let by = in_place.by.clone();
-                held.extend(in_place.hosted(crate::syntax::StmtId(0)));
+                let (by, made) = self.head_in_place(next_id)?;
+                held.extend(made.into_iter().flat_map(|m| m.hosted(crate::syntax::StmtId(0))));
                 by
             } else {
                 self.refr()?
@@ -2433,18 +2432,34 @@ impl<'a> P<'a> {
     /// piece `inside` the face: the piece its own statement, as a set used in place is.
     fn piece_on_face(&mut self, next_id: &mut u32, out: &mut Vec<Stmt>) -> Option<()> {
         let claimed = self.eat_word("claim");
-        let lo = self.here().lo as usize;
-        let left = self.hoist_in_place(next_id)?;
+        // a block's stands where the statement it says does, past the piece it is said of
+        let lo = self.here().lo.max(self.t[self.i - usize::from(claimed)].1.lo) as usize;
+        let (by, left) = self.head_in_place(next_id)?;
         let word = self.ident()?;
-        let ops = vec![left.by.clone(), self.refr()?];
+        let ops = vec![by, self.refr()?];
         let infix = crate::constraints::Fixity::Infix;
         let mut rel = self.relation_tail(word, infix, ops, Vec::new(), lo)?;
         rel.claim = claimed;
         let span = Span::new(lo, self.prev_hi());
         let id = self.mint_stmt(next_id, span)?;
-        out.extend(left.hosted(id));
+        out.extend(left.into_iter().flat_map(|m| m.hosted(id)));
         out.push(Stmt { id, kind: StmtKind::Relation(rel), span, chained: Chained::No });
         Some(())
+    }
+
+    /// The set written in place that a quantifier runs over, at the token here: one statement
+    /// however many a block says of its points (`notation::each`), which reads its head again
+    /// before each.  Its reference, and the statement where it is the first to read it.
+    fn head_in_place(&mut self, next_id: &mut u32) -> Option<(Ref, Option<InPlace>)> {
+        let at = self.here().lo;
+        if let Some((by, past)) = self.heads.get(&at).cloned() {
+            self.i += past;
+            return Some((by, None));
+        }
+        let from = self.i;
+        let made = self.hoist_in_place(next_id)?;
+        self.heads.insert(at, (made.by.clone(), self.i - from));
+        Some((made.by.clone(), Some(made)))
     }
 
     /// **A set or a call written in place** where a name could stand (#103, #737), at the token

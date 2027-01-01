@@ -510,6 +510,7 @@ fn every_point_of_a_segment_is_claimed_on_a_face() {
         plate(&format!("{claim}\n")).replacen("use std\n", "use std\nuse std.sets\n", 1);
     for (claim, said) in [
         ("claim every q in std.sets.Segment(s1, s2): q in body.near", "std.sets.Segment(s1, s2)"),
+        ("claim every q in std.sets.Segment(s1, s2): { q in body.near }", "std.sets.Segment(s1, s2)"),
         ("s := std.sets.Segment(s1, s2)\nclaim every q in s: q in body.near", "s"),
     ] {
         let (_, sk, v) = judged(&sets(claim));

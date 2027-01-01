@@ -383,14 +383,18 @@ fn turned(axis: &str) -> String {
 
 /// **E061 waits for a plane the solve places** (#252): a point drawn in the front and in a plane
 /// seeded as the front is judged where that plane comes to stand, not where it started.  Turned
-/// up to the top, the two meet on the x axis and the point is there; turned onto the front, they
-/// are parallel, said at the point once the solve has left them so.
+/// up to the top, the two meet on the x axis and the point is there; turned onto the front from
+/// where it leans, they are parallel, said at the point once the solve has left them so.  One that
+/// starts as the front and stays there is one plane with it, which the point is in.
 #[test]
 fn a_twin_across_a_plane_the_solve_places_is_judged_where_it_stands() {
     let e = solved(&turned("y"));
     let o = e.sketch.world_point(ent(&e, "O").i());
     assert!((o[0] - 5.0).abs() < 1e-9 && o[1].abs() < 1e-9 && o[2].abs() < 1e-9, "{o:?}");
-    let src = turned("z");
+    let e = solved(&turned("z"));
+    assert!(e.sketch.world_point(ent(&e, "O").i())[1].abs() < 1e-9);
+    let src = turned("z").replace("n := plane\n",
+        "n := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 1, 2)))\n");
     let mut e = read(&src);
     solve(&mut e.sketch, SolveOpts::default());
     let d = gcs_core::program::solid_diagnostics(&e.sketch, &e.map, &e.program);

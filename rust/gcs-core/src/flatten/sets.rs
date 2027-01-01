@@ -505,7 +505,9 @@ impl<'a> Walk<'a> {
         let found: BTreeSet<usize> = self.out.iter().enumerate().filter_map(|(i, (st, _, sc))| {
             let w = written_of(st).filter(|w| sided(w))?;
             let (abs, rest) = self.look(&alias).find(&side(&w.ops[1]), sc)?;
-            (rest.is_empty() && !abs.contains('#') && self.names.contains(&abs)).then_some(i)
+            // (a key is no name of the source's, but one in a copy of a `repeat` stands under one)
+            let own = !abs.rsplit('.').next().is_some_and(|last| last.contains('#'));
+            (rest.is_empty() && own && self.names.contains(&abs)).then_some(i)
         }).collect();
         drop(alias);
         for (i, (st, ..)) in self.out.iter_mut().enumerate() {

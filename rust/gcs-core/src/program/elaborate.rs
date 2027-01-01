@@ -1143,6 +1143,8 @@ fn place_planes(
     }
     // a point drawn in planes that never meet is on none of them at once (§6.7): judged of the
     // planes placed, and of the rest where the solve leaves them (`views::degenerate`)
+    // and tied as the planes stand, two of them as one among them (`Sketch::one_plane`)
+    cx.sk.hold_twins();
     planes::parallel_twins(&cx.sk, &cx.map, &placed, &mut cx.diags);
     // a ring's copies where their representatives' seeds put them, whatever a seed said of a copy
     cx.sk.settle_turns();

@@ -16,13 +16,16 @@ between two points is `std.sets.Segment(a, b)`. A circle is the whole circle and
 `p in w` holds `p` to the arc as `p coincident(t in (0, 1)) w` did, where `p coincident w` held it to the
 whole circle. A point meant on the rest of it is put in the circle, drawn: `k := circle(center:
 w.center)`, `k equal w`, `p in k`. `claim p in w` is one claim, which a point on the circle and off the
-arc refutes; the contact and the bound of `claim p in(t in (a, b)) w` are one claim too, and were two.
+arc refutes; the contact and the bound of `claim p in(t in (a, b)) w` are one claim too, and were two. In a `claim { … }` block a witness may be in an arc, or in a stretch of a
+line or a curve, and no other bound. A traced component's point in an arc is E103 naming the circle:
+its rows are equations, and it was on the whole circle.
 
 Refused, each naming what to write (E040): `p coincident l` and the rest of a point and what it is in,
 either way round, and `l coincident P`; `p in q` of two points and `l1 in l2`, which are `coincident`;
 `P in p`; `p not in l`, a line having no inside; `every q in l` and `some q in l`, `l` a line, naming the
 segment. With `P coincident p`, plane first, goes the way to hold a plane on a point drawn in another
-by a row: `p in P` draws the point in `P` too.
+by a row: `p in P` draws the point in `P` too. Where the two planes stand as one and either is free to
+turn, the point is in both wherever they come to stand; that was E061.
 
 A reading along `std.sets.Segment(a, b)`, or along a set named, is reported by that name. It spoke of
 the line the set draws inside as `L1`, added two lines about the segment's own ends and said the set was
@@ -49,7 +52,7 @@ plate; p not in rod })` builds. The definitions in `std.solids` are unchanged.
 
 A set with no end may cut a body or be kept in `common` with it, and each body ends it. That holds
 of a solid of one too: `r := solid(rod)`, then `r cut plate`, was E080. In `union` with a body a set
-with no end is refused by its name, E080. The set is no part, so no report or export lists it, and a
+with no end is refused by its name, E080, whatever bodies it is outside of. The set is no part, so no report or export lists it, and a
 face it makes is called by the set, `plate.hole.bore`.
 
 A word a file defines takes a set **written in place** on either side: `Through(face(bore)) cut

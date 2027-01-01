@@ -960,6 +960,18 @@ impl<'v> Lowering<'v> {
         if self.target == Target::Rate {
             admissible(&r).map_err(|m| (st.span, m))?;
         }
+        // the block's rows are equations, and an arc's ends are a bound: its circle is said
+        let on = r.written.filter(|w| w.lowered == crate::syntax::Lowered::Set && w.ops.len() == 2)
+            .map(|w| &w.ops[1]).filter(|_| r.kind == CKind::PointOnCircle);
+        let arc = on.filter(|on| scope.get(&on.root.text).and_then(|&e| follow(sk, e, &on.path).ok())
+            .is_some_and(|e| e.kind == EntKind::Arc));
+        if let Some(arc) = arc.map(crate::syntax::ref_text) {
+            return Err((st.span, format!(
+                "a traced component's rows are equations, and where the arc `{arc}` ends is a bound: \
+                 draw the circle it is part of, `k := circle(center: {arc}.center)` with `{arc} \
+                 equal k`, and say the point is in `k`"
+            )));
+        }
         let spec = r.kind.spec();
         if r.kind.gauge() {
             return Err((

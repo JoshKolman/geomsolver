@@ -475,3 +475,46 @@ fn an_instance_named_as_a_set_is_told_its_body() {
     let (p, _, _) = gcs_core::library::parse_linked(&src("body", "k.body"));
     assert_eq!(gcs_core::program::elaborate(&p).errors().count(), 0);
 }
+
+/// **What is named where it stands is put in a set as any name is** (#1922), on either side.
+#[test]
+fn an_element_named_in_the_membership_is_what_it_names() {
+    const DRAWN: &str = "unit mm\nuse std\na := point in std.top hint((1, 1))\n\
+        b := point in std.top hint((4, 1))\nk := radius(3mm) circle(center: a) in std.top\n";
+    for (named, apart) in [
+        ("(q := point in std.top hint((1, 3))) in k", "q := point in std.top hint((1, 3))\nq in k"),
+        ("(m := line(hint((1, 1)), hint((2, 3)))) in std.top",
+         "m := line(hint((1, 1)), hint((2, 3)))\nm in std.top"),
+        ("q := point in std.top\nq in (m := line(a, b))",
+         "q := point in std.top\nm := line(a, b)\nq in m"),
+        ("q := point in std.top\nq in(t == 0.4) (m := line(a, b))",
+         "q := point in std.top\nm := line(a, b)\nq in(t == 0.4) m"),
+    ] {
+        let (x, y) = (read(&format!("{DRAWN}{named}\n")), read(&format!("{DRAWN}{apart}\n")));
+        assert_eq!(kinds(&x), kinds(&y), "{named}");
+        assert_eq!(x.sketch.params.len(), y.sketch.params.len(), "{named}");
+    }
+}
+
+/// A name a component declares `side` is read by it in a `repeat`'s copy too, where the notation
+/// took the `.side` for a face's.
+#[test]
+fn a_side_a_component_declares_is_its_own_in_a_copy() {
+    let e = read("unit mm\nuse std\ncomponent L(o: point, r: Length) {\n  in std.top { side := \
+        circle(center: o); radius(r) side }\n}\nin std.top { o := fix((0mm, 0mm)) point }\n\
+        repeat 2 as i { b := L(o, r: 4mm); s := point in std.top; s in b.side }\n");
+    assert_eq!(kinds(&e).iter().filter(|k| **k == CKind::PointOnCircle).count(), 2);
+}
+
+/// A traced component's rows are equations, and an arc's ends a bound, so a point of its in an arc
+/// is refused, naming the circle: silently the whole of it, it was.
+#[test]
+fn a_traced_point_is_in_a_circle_and_no_arc() {
+    let src = |on: &str| format!("unit mm\nuse std\ncomponent K(o: point, a: point, w: arc, u: \
+        Angle) {{\n  m := line(o, a)\n  n := point hint((-1mm, -3mm))\n{on}\n  n0 := line(o, n)\n  \
+        m angle(u) n0\n}}\nin std.top {{\n  o := fix((0mm, 0mm)) point\n  a := fix((3mm, 0mm)) \
+        point\n  b := fix((0mm, 3mm)) point\n  w := arc(o, a, b)\n}}\n\
+        c := trace(K(o, a, w).n over u in (180deg, 260deg))\n");
+    crate::common::refused(&src("  n in w"), "E103", "where the arc `w` ends is a bound", "n in w");
+    read(&src("  k := circle(center: w.center)\n  w equal k\n  n in k"));
+}

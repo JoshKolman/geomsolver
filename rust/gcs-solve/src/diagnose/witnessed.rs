@@ -11,6 +11,11 @@
 //!   witnesses (`G_p dp + G_w dw = 0`).  That is `rank [J_m 0; G_p G_w] = rank J_m + rank G_w`
 //!   — and with no witness it is §9.7's own test, the claim's rows adding no rank.
 //! - **consuming**: a witness does, but only at this pose of the drawing.
+//!
+//! **A bound a block may state is where on a curve its point is** (`CKind::places`, #1922): an
+//! arc's own ends, `m in w`, or `m in(t in (0.2, 0.5)) l`.  The witnesses' solve is steered within
+//! it as the drawing's is, it is read where they land, and its row is counted with the rest: a
+//! place some freedom of the drawing moves is one the claim keeps at this pose.
 
 use super::*;
 use super::claims::claim_holds;
@@ -54,24 +59,38 @@ pub(super) fn judge(
     extent: f64,
     rank: Option<usize>,
 ) -> Verdict {
-    // the block's witnesses' numbers that its rows read: each a number the drawing holds
-    let owned: BTreeSet<u32> = sk.roles.iter()
-        .filter(|(_, r)| r.witness == Some(w))
-        .flat_map(|(&e, _)| sk.own_params(e))
-        .collect();
-    let mut unknowns: Vec<u32> = sk.constraints.iter()
-        .filter(|c| c.witness == Some(w))
-        .flat_map(|c| c.params(sk))
-        .filter(|p| owned.contains(p))
-        .collect();
-    unknowns.sort_unstable();
-    unknowns.dedup();
+    // the block's witnesses' numbers that its rows read: each a number the drawing holds, or where
+    // in space a witness drawn in a plane is, which a row read there reads of it
+    let mut owned: BTreeSet<u32> = BTreeSet::new();
+    for (&e, _) in sk.roles.iter().filter(|(_, r)| r.witness == Some(w)) {
+        owned.extend(sk.own_params(e));
+        let lift = (e.kind == EntKind::Point).then(|| sk.lift_of(e.i())).flatten();
+        owned.extend(lift.into_iter().flat_map(|k| sk.lifts[k].x));
+    }
+    // those, and those the witnesses' own intrinsic rows tie them to
+    let stated = |c: &Constraint| c.witness == Some(w);
+    let own = |c: &Constraint, of: &BTreeSet<u32>| {
+        c.is_intrinsic() && c.rows_in(sk) > 0 && c.params(sk).iter().any(|p| of.contains(p))
+    };
+    let mut unknowns: BTreeSet<u32> = BTreeSet::new();
+    loop {
+        let read: BTreeSet<u32> = sk.constraints.iter().filter(|c| stated(c) || own(c, &unknowns))
+            .flat_map(|c| c.params(sk)).filter(|p| owned.contains(p)).collect();
+        if read.len() == unknowns.len() {
+            break;
+        }
+        unknowns = read;
+    }
+    // the rows the witnesses are solved by, and judged by
+    let rows: Vec<Constraint> = sk.constraints.iter().filter(|c| stated(c) || own(c, &unknowns))
+        .map(|c| Constraint { claim: false, witness: None, ..c.clone() }).collect();
+    let unknowns: Vec<u32> = unknowns.into_iter().collect();
+    let edge = crate::solve::bound_tol(sk);
     // what each number is to a size: the scratch copy below has the drawing's own
     let sizes = Sizes::of(sk);
     if unknowns.is_empty() {
-        let mine = sk.constraints.iter().filter(|c| c.witness == Some(w));
         let x = sk.get_x();
-        if !mine.clone().all(|c| claim_holds(sk, &x, c, tol, extent, &sizes)) {
+        if !rows.iter().all(|c| holds(sk, &x, c, [tol, edge], extent, &sizes)) {
             return Verdict::Violated;
         }
     } else {
@@ -80,17 +99,13 @@ pub(super) fn judge(
         let all = std::mem::take(&mut sk.constraints);
         let mut scratch = sk.clone();
         sk.constraints = all;
-        let reads = |c: &Constraint| c.params(sk).iter().any(|p| unknowns.binary_search(p).is_ok());
-        scratch.constraints = sk.constraints.iter()
-            .filter(|c| c.witness == Some(w) || (c.is_intrinsic() && reads(c) && c.rows_in(sk) > 0))
-            .map(|c| Constraint { claim: false, witness: None, ..c.clone() })
-            .collect();
+        scratch.constraints = rows.clone();
         for (i, p) in scratch.params.iter_mut().enumerate() {
             p.fixed = unknowns.binary_search(&(i as u32)).is_err();
         }
         System::new(&scratch).solve(&mut scratch, SolveOpts::default());
         let x = scratch.get_x();
-        if !scratch.constraints.iter().all(|c| claim_holds(&scratch, &x, c, tol, extent, &sizes)) {
+        if !scratch.constraints.iter().all(|c| holds(&scratch, &x, c, [tol, edge], extent, &sizes)) {
             return Verdict::Violated;
         }
         for &p in &unknowns {
@@ -99,7 +114,11 @@ pub(super) fn judge(
     }
     let Some(rank_m) = rank else { return Verdict::Theorem };
     let z = sys.z0(sk);
-    let block: Vec<&Constraint> = sk.constraints.iter().filter(|c| c.witness == Some(w)).collect();
+    // (a number in space the drawing solves for too has a column each side, the block's how far the
+    // witness is from where the drawing leaves it)
+    let block: Vec<Constraint> =
+        rows.into_iter().map(|c| Constraint { bound: None, ..c }).collect();
+    let block: Vec<&Constraint> = block.iter().collect();
     let (jc, _) = sys.conditioned_over(sk, &z, &block, &unknowns);
     // the block's rows stand after the drawing's, its witnesses' columns after the free ones
     let n = jc.rows() - block.iter().map(|c| c.rows_in(sk)).sum::<usize>();
@@ -110,5 +129,14 @@ pub(super) fn judge(
         Verdict::Consuming
     } else {
         Verdict::Theorem
+    }
+}
+
+/// Whether row `c` of a block holds at `x`: an equation within `tol`, a bound within `edge`.
+fn holds(sk: &Sketch, x: &[f64], c: &Constraint, [tol, edge]: [f64; 2], extent: f64, sizes: &Sizes)
+    -> bool {
+    match c.bound {
+        Some(_) => crate::solve::claim_reading(sk, c, edge).is_some_and(|r| r.holds),
+        None => claim_holds(sk, x, c, tol, extent, sizes),
     }
 }

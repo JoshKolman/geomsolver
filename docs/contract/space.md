@@ -229,7 +229,12 @@ solve leaves it, `views::degenerate`'s twin row, #252): its rows, `Owner::Twin` 
 derived again by `hold_twins` and by every copy), the twin on the point's plane and `Project`, and
 the point on the twin's plane — left out where a stated row holds it there, or a line the plane is
 built along (`Chart::along`, `Sketch::built_through`) ends at the point or has it stated on it, a
-dependency the structural count cannot see (#88). The crown's normal section N is square so. A point is read where its reader
+dependency the structural count cannot see (#88). **Two planes that stand as one, either free to move,
+hold the point as one place** (`Sketch::one_plane`, [0.412]): they meet on no line, so its twin is
+coincident with it in space, which holds however they come to turn — a plane dropped on the view
+through a point of it (`edit::add_datum`, `a in v0`). Two held so are parallel, E061, and so are two a
+solve turns parallel from where they met. Gates: `two_planes.rs`,
+`edit_datums.rs::a_plane_through_points_of_the_plane_drawn_on_is_dropped_on_it`. The crown's normal section N is square so. A point is read where its reader
 is drawn: `planes::memberships` puts a twin in a drawn element's slot (`Sketch::twin_in`,
 `replace_point`), `reading::read_twins` in a relation's before `in_space`. A twin goes by its
 point's name (`SourceMap::twin_of`, read by `name_of`/`writable_name`; never filed in `names`, so

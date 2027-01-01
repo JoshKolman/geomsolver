@@ -289,3 +289,28 @@ fn an_open_curve_is_no_section() {
     assert!(said.iter().any(|m| m.contains("a swept solid is written over a face, and this is a line")),
             "{said:?}");
 }
+
+/// A drawn point is in no swept face, by a curve given for it as by the face itself: read over the
+/// curve, it would be on the rim.
+#[test]
+fn a_drawn_point_is_in_no_sweep_of_a_curve() {
+    for section in ["bore", "disc"] {
+        for st in ["claim ins in hole", "ins in hole", "ins not in hole"] {
+            let said = refused(&format!("disc := face(bore)\nhole := Through({section})\nins := point in std.top hint((1, 0))\n{st}\n"));
+            assert!(said.iter().any(|m| m.contains("`ins` is a drawn point")), "{section} {st}: {said:?}");
+        }
+    }
+}
+
+/// What a set is outside of ends nothing: in `union` with a body, or a solid alone, one with no
+/// other end is refused; within a ball it has one.
+#[test]
+fn a_set_outside_a_solid_has_no_end_by_it() {
+    let bodies = "construction tool := solid(Prism(face(bore), from: 0mm, to: 5mm))\n";
+    for st in ["{ p | p not in tool; p distance(<= 5mm) std.z } union plate",
+               "s := solid({ p | p not in tool; p distance(<= 5mm) std.z })"] {
+        let said = refused(&format!("{bodies}{st}\n"));
+        assert!(said.iter().any(|m| m.starts_with("E080") && m.contains("has no end")), "{st}: {said:?}");
+    }
+    drawn(&format!("{bodies}s := solid({{ p | p not in tool; p distance(<= 9mm) std.origin }})\n"));
+}

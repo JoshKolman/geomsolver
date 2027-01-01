@@ -268,6 +268,11 @@ fn signed_end(t: &[T], j: usize) -> Option<usize> {
     if punct(t, j, '-') { super::words::past_ref(t, j) } else { past_ref(t, j) }
 }
 
+/// Past an element named where it stands at `j`, `(q := point)`, in a membership as in any chain.
+fn link_end(t: &[T], j: usize) -> Option<usize> {
+    super::words::named_link_at(t, j).then(|| close(t, j).map(|c| c + 1))?
+}
+
 /// Past the `.name` and `[…]` steps from `j`.
 fn steps(t: &[T], mut j: usize) -> Option<usize> {
     loop {
@@ -602,8 +607,9 @@ impl Lowering<'_> {
     /// none the notation lowers.
     fn statement(&mut self, i: usize, hi: usize, out: &mut Vec<T>) -> Option<usize> {
         let t = self.t;
-        // `-l in P`, a line turned round, opens a membership alone
-        if punct(t, i, '-') {
+        // `-l in P`, a line turned round, and `(q := point) in k`, one named where it stands, open a
+        // membership alone
+        if punct(t, i, '-') || link_end(t, i).is_some() {
             return self.membership(i, hi, out);
         }
         match word(t, i)? {
@@ -683,9 +689,15 @@ impl Lowering<'_> {
             let (k, open) = super::words::past_signs(t, a);
             return Some(self.drawn(k, b - open).unwrap_or(Drawn::Other));
         }
+        // (one named where it stands, by that name; one named nothing, `line(a, b)`, by its word)
+        let link = link_end(t, a) == Some(b);
+        let a = a + usize::from(link);
         let name = word(t, a)?;
-        if b == a + 1 {
+        if link || b == a + 1 {
             return self.names.drawn(name, a);
+        }
+        if punct(t, a + 1, '(') {
+            return Drawn::of(name);
         }
         let datum = b == a + 3 && name == "std" && punct(t, a + 1, '.')
             && word(t, a + 2).is_some_and(|w| matches!(w, "front" | "top" | "side" | "x" | "y"
@@ -877,10 +889,12 @@ impl Lowering<'_> {
         };
         // `A inside B`, the claim word, its span the membership's `in`, marked so the printer
         // writes the claim back as written
-        // (a block's, all of it where the statement it was made of stands)
+        // (a block's, all of it where the statement it was made of stands — but for a set written
+        // in place, which is its text)
+        let named = past_ref(t, i + 3) == Some(a1);
         out.extend(t[i + 3..a1].iter().map(|x| match held {
-            Some((k, _)) => (x.0.clone(), Span::at(t[k].1.lo as usize)),
-            None => x.clone(),
+            Some((k, _)) if named => (x.0.clone(), Span::at(t[k].1.lo as usize)),
+            _ => x.clone(),
         }));
         self.words.insert(t[s + 1].1.lo, Lowered::Every);
         out.push(ident("inside", t[s + 1].1));
@@ -991,14 +1005,14 @@ impl Lowering<'_> {
         let (point, x0, not, at) = self.member_word(i)?;
         // where on it, `p in(t == 0.4) l`, or what turns it: a contact's own (#1922), which no
         // region takes
-        let (args, x0) = match punct(t, x0, '(') {
+        let (args, x0) = match punct(t, x0, '(') && link_end(t, x0).is_none() {
             true => {
                 let c = close(t, x0)?;
                 (Some((x0, c + 1)), c + 1)
             }
             false => (None, x0),
         };
-        let x1 = operand_end(t, x0)?;
+        let x1 = link_end(t, x0).or_else(|| operand_end(t, x0))?;
         if word(t, x1) == Some("or") {
             return self.disjunction(i, point, hi, out);
         }
@@ -1044,7 +1058,7 @@ impl Lowering<'_> {
     /// it was `not in`, and the word's span.
     fn member_word(&self, i: usize) -> Option<(usize, usize, bool, Span)> {
         let t = self.t;
-        let point = signed_end(t, i)?;
+        let point = link_end(t, i).or_else(|| signed_end(t, i))?;
         match (word(t, point), word(t, point + 1)) {
             (Some("in"), _) => Some((point, point + 1, false, t[point].1)),
             (Some("not"), Some("in")) => {

@@ -65,8 +65,8 @@ pub(super) fn judge(
     }
     plain(sk, sys, tol, numeric, &mut out);
     bounded(sk, sys, numeric, &mut out);
-    placed(sk, &mut out);
     blocks(sk, sys, tol, numeric, &mut out);
+    placed(sk, &mut out);
     along(sk, &mut out);
     out.over = crate::limits::claimed(sk);
     out.violated.extend(out.over.iter().filter(|l| l.places.is_ok() && !l.holds()).map(|l| l.id));
@@ -77,13 +77,14 @@ pub(super) fn judge(
 /// `claim p in(t in (0.2, 0.5)) l`, are two rows each and one statement, which holds where both do —
 /// so it has one verdict, the worse of the two, said of the row that tells it: of the contact
 /// where that fails, or where the bound is no more than the arc's own ends and is kept; else of the
-/// bound, which says the whole statement and what it reads.
+/// bound, which says the whole statement and what it reads.  In a `claim { … }` block both have the
+/// block's verdict, and the one statement is said once there too.
 fn placed(sk: &Sketch, out: &mut Claims) {
-    let claimed: Vec<&Constraint> =
-        sk.constraints.iter().filter(|c| c.claim && c.witness.is_none()).collect();
+    let claimed: Vec<&Constraint> = sk.constraints.iter().filter(|c| c.claim).collect();
     for pair in claimed.windows(2) {
         let [on, place] = pair else { continue };
-        if !place.kind.places() || on.kind.places() || on.entities() != place.entities() {
+        if !place.kind.places() || on.kind.places() || on.entities() != place.entities()
+            || on.witness != place.witness {
             continue;
         }
         let rank = |id: u32| match () {

@@ -764,7 +764,9 @@ drew `m` again, say what they said. *Non-normative:* an end a line mints and doe
 **E040**; two planes that are parallel meet on no line, **E061**. **[0.81]** Parallel where
 they stand: judged once the statements about planes have placed them, before the solve, and of a
 plane they leave only seeded, where the solve leaves it — a station plane seeded as the front and
-turned by the solve square to a guide in the front is no contradiction. Only a point is drawn in
+turned by the solve square to a guide in the front is no contradiction. **[0.412]** Two planes that
+stand as one, either of them free to turn or move, hold `O` as one place in space, which is in both
+however they come to stand: a plane laid on the front through a point of it. Only a point is drawn in
 several planes (a line is, when its ends are; **E040** otherwise). Where a plane is itself built
 along a line `O` is on — an end of it, or stated on it — the plane already holds `O`, and the
 elaborator states nothing more.
@@ -3545,7 +3547,8 @@ verdict:
 * **consuming** — one does, but only at this pose.
 
 A block holds declarations, relations of what it declares, and `when` blocks of those (§12.9);
-anything else in it is an error. Its relations are claims, under every rule above. A statement
+anything else in it is an error. **[0.412]** The one bound among them is where on a curve a point is
+(`m in(t in (0, 0.5)) l`, and an arc's own ends, `m in w`). Its relations are claims, under every rule above. A statement
 outside a block, a claim of another block included, MUST NOT name its witness (**E040**). A
 claim that holds only under a condition on the document's numbers is written inside a `when`
 (§12.9): `when rb != ra { claim { … } }` is not made at all where the condition is false.

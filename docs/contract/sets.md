@@ -143,6 +143,10 @@ line, an arc the arc alone, a circle the whole circle, and the piece between two
   - **An axis or a line turned round is in, and holds points, as it was** (`p in -std.x`, `-l in P`):
     the notation reads the sign with the reference (`notation::signed_end`), and what it names is
     drawn, whatever it is reached through.  `tests/opposites.rs` is the gate.
+  - **An element named where it stands** is in, and holds points, by its name (`notation::link_end`):
+    `(q := point) in k`, `q in (m := line(a, b))`.
+  - **In a traced component an arc holds no point**: the block's rows are equations and the arc's ends
+    a bound, so `n in w` is refused, naming the circle (`curves::Lowering::relation`).
   - **A face of a solid by its path** is one there, in a set's body: `q in block.near` is on the
     face, bounded by its edges, as `q in a` is of a formal `a: face`, and `q in block.near.side` on
     the side its material is on.  `q not in block.near` is E040 naming `.side`,
@@ -619,7 +623,8 @@ the set as the author wrote it (`ranging::between_its_ends`), its bounds are `q`
 is not noted as undrawn.  A set whose own bounds cut its curve elsewhere is **E040**.
 **A block after it** ([0.410], #1924), `every q in path: { A; B }`, stated or claimed, is a quantifier
 of each statement in it (`notation::each`): the head is written again before each, so each is
-its own row, its own line of the report and its own statement to edit.  Containment takes
+its own row, its own line of the report and its own statement to edit.  A set written in place there
+is one set, hoisted for the first and read by the rest (`P::head_in_place`).  Containment takes
 one too (`claim every q in a: { q in b; q in c }`).  Not so a set's faces, whose conditions `and`
 joins; nor `some`, whose statements would have to be true of one same point, which no reading does;
 nor a quantifier of two points.  Each is E001 with what to write.

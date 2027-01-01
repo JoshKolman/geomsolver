@@ -73,7 +73,11 @@ impl Walk<'_> {
                 if !swept && !self.face_formal(r, sc) {
                     continue;
                 }
-                if !swept && !*term.get_or_insert_with(|| self.in_solid(st, sc, &alias)) {
+                // what is inside a curve is its face's to say, of a drawn point too, which is then
+                // refused as it is of the face written out: read over the curve, it would be on it
+                let side = || matches!(&st.kind, StmtKind::Relation(r)
+                    if r.form.written().is_some_and(|w| w.side().is_some()));
+                if !swept && !*term.get_or_insert_with(|| side() || self.in_solid(st, sc, &alias)) {
                     break;
                 }
                 found.extend(curve(r, sc).map(|c| (i, k, c)));

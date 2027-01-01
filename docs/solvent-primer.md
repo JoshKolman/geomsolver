@@ -1870,7 +1870,8 @@ claim a distance(<= 40mm) c       // the drawing there is, asked whether it does
 `radius(>= 3mm) k`, a word or a set that comes to one, and all along a parameter (`claim every t:
 …`, below). It moves nothing and fails no solve. The CLI says each with what it reads: `claim
 theorem` where it holds and no freedom of the drawing moves the number, `claim independent` where it
-holds only as the drawing happens to stand, and `claim refuted`. In a `claim { … }` block a bound is E040.
+holds only as the drawing happens to stand, and `claim refuted`. In a `claim { … }` block a bound is E040,
+but for where on a curve its point is, `m in(t in (0, 0.5)) l`.
 
 `distance(a, b, along: d)` is how far `b` is from `a` along `d`, an axis or a line, and is signed:
 `claim distance(second, slot, along: std.front.u) >= 0.05mm`. Write the plane's axis in full.

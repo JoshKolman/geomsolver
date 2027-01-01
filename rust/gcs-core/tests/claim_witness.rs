@@ -265,3 +265,29 @@ in std.front {
     };
     assert_eq!(blocks(&again), blocks(&sk), "{text}");
 }
+
+/// A quarter of a circle of 4 about `a`, from `b` to `c`, and a block's witness in it.
+fn quarter(block: &str) -> Diagnosis {
+    judged(&format!("unit mm\nuse std\nin std.top {{\na := fix((0mm, 0mm)) point\n\
+        b := fix((4mm, 0mm)) point\nc := fix((0mm, 4mm)) point\nw := arc(a, b, c)\n\
+        claim {{ m := point hint((2mm, 3mm)); {block} }}\n}}\n")).2
+}
+
+/// **A block's witness is in an arc as any point is** (#1922): on its circle and between its ends,
+/// one claim with the rest of the block and said once.  One in a stretch of it likewise.
+#[test]
+fn a_witness_is_in_an_arc_between_its_ends() {
+    for (block, holds) in [
+        ("m in w; m distance(3mm) b", true),
+        ("m in w; m distance(4mm) a", true),
+        // on the circle, and past the arc's end
+        ("m in w; m distance(7mm) b", false),
+        ("m in(t in (0.4, 0.6)) w; m distance(3mm) b", true),
+        ("m in(t in (0.1, 0.3)) w; m distance(3mm) b", false),
+    ] {
+        let d = quarter(block);
+        let (held, refuted) = (d.claims_theorem.len(), d.claims_violated.len());
+        assert_eq!((held, refuted), if holds { (2, 0) } else { (0, 2) }, "{block}");
+        assert!(d.claims_consuming.is_empty(), "{block}");
+    }
+}

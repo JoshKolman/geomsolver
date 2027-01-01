@@ -56,7 +56,9 @@ is a cut of its own and the rest, `{S}#rest`, is what is kept.
 (`solid::defined::kept_endless`, `cutting`), so `rod cut plate` is `solid({ p | p in plate; p not in
 rod })`: the same surfaces, edges and corners in the STEP file, but for which edge one loop is
 counted from.  Never one some body has for material (`cutting`), which is refused by its name, as
-is a set in union whose every statement is `p not in` a solid (`taken_apart`).
+is a set in union whose every statement is `p not in` a solid (`taken_apart`).  What a set is outside
+of ends nothing, so one is refused too where its other statements close nothing, in `union` or a solid
+by itself (`defined::only_outside`, asked where the region is read).
 **Written in place, a set is an operand** on either side of any word a file defines
 (`P::operand_in_place`, `in_place_end`: a set literal or a call to a component, hoisted `#s…`/`#i…`
 for the statement as an argument's is), so `Through(face(bore)) cut plate`; the lookahead
@@ -76,7 +78,9 @@ and in any family of a document's that asks for a `face`.  `Walk::bounded_faces`
 walk knows every curve, and reads over it two things alone: a sweep a family says (`Sweep::Prism`,
 `Through`, `Revolve`, whose section comes from a `face` formal or not at all, `said::Reader`), and a
 term of a region solid's (`Walk::in_solid`: a relation or a measurement at the solid's point, or at
-one a measurement there reads another set at), its operand the formal itself (`Walk::faced`).
+one a measurement there reads another set at), its operand the formal itself (`Walk::faced`).  A side
+read of a drawn point (`ins in Through(bore)`) is read over the face too, and refused as the face's is
+(E040): over the curve it would hold the point on the rim.
 **The formal stays bound to the curve.**  Read as the face everywhere, a family taking `f.center`, a
 point in `{ p | p in f }` and a drawn point in `boundary(Through(bore))` would each change or lose
 what they say: a circle is its points, and only what asks for an inside asks for its face.  A set

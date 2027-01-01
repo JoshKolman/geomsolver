@@ -588,3 +588,21 @@ fn sketching_on_a_splines_loft_end_stays_where_it_is_clicked() {
     let (o, n) = lying(&loft, "body", "body.end", Some([13., 45., 2.]));
     assert!(len(sub(o, [13., 45., 2.])) < 1e-6 && along(n, [0., 1., 0.]), "{o:?} {n:?}");
 }
+
+/// **A plane dropped through points of the plane being drawn on stands on it** (#1922): the two are
+/// one plane until something turns it, and the points are in both.  Each is still the plane's to
+/// pass through as it is turned.
+#[test]
+fn a_plane_through_points_of_the_plane_drawn_on_is_dropped_on_it() {
+    for from in [&["a"][..], &["c"], &["a", "b", "c"]] {
+        let (text, e) = drop(EntKind::Frame, from, Some("std.front"));
+        for p in from {
+            assert!(on_plane(&e, "v0", point(&e, p)), "{text}");
+        }
+        assert!(along(plane(&e, "v0").0, [0.0, 1.0, 0.0]), "{text}");
+    }
+    let (text, _) = drop(EntKind::Frame, &["a"], Some("std.front"));
+    let mut e = build(&format!("{text}v0.u parallel std.x\nv0.v parallel std.y\n"));
+    assert!(solve::solve(&mut e.sketch, Default::default()).success, "{text}");
+    assert!(along(plane(&e, "v0").0, [0.0, 0.0, 1.0]) && on_plane(&e, "v0", point(&e, "a")));
+}

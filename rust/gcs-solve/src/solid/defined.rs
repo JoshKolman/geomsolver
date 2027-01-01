@@ -328,6 +328,19 @@ pub fn endless(sk: &Sketch, i: usize) -> bool {
     open(sk, terms)
 }
 
+/// **Whether region solid `i` is outside bodies and within nothing that ends it** (#1923): each
+/// body it is outside of set aside, no term or ones that close no region, and no other body to end
+/// it — `{ p | p not in tool; p distance(<= 5mm) std.z }` taken by itself or in union with a body.
+pub(crate) fn only_outside(sk: &Sketch, i: usize) -> bool {
+    let Some(SolidDef::Region { terms, .. }) = sk.solids.get(i).map(|s| &s.def) else {
+        return false;
+    };
+    let rest: Vec<RegionTerm> = terms.iter()
+        .filter(|t| !matches!(whole(t), Some((_, Cmp::Ge)))).cloned().collect();
+    rest.len() < terms.len() && (rest.is_empty() || open(sk, &rest))
+        && !in_common(sk, i) && !cutting(sk, i)
+}
+
 /// Whether `terms` are half-spaces, balls, cylinders and cones that close no region.
 fn open(sk: &Sketch, terms: &[RegionTerm]) -> bool {
     !terms.is_empty() && terms.iter().all(|t| match t.shape {
