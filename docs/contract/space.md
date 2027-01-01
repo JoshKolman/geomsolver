@@ -230,7 +230,7 @@ derived again by `hold_twins` and by every copy), the twin on the point's plane 
 the point on the twin's plane — left out where a stated row holds it there, or a line the plane is
 built along (`Chart::along`, `Sketch::built_through`) ends at the point or has it stated on it, a
 dependency the structural count cannot see (#88). **Two planes that stand as one, either free to move,
-hold the point as one place** (`Sketch::one_plane`, [0.412]): they meet on no line, so its twin is
+hold the point as one place** (`Sketch::one_plane`, [0.413]): they meet on no line, so its twin is
 coincident with it in space, which holds however they come to turn — a plane dropped on the view
 through a point of it (`edit::add_datum`, `a in v0`). Two held so are parallel, E061, and so are two a
 solve turns parallel from where they met. Gates: `two_planes.rs`,
@@ -247,7 +247,7 @@ its own `in` or an `in` block draws in a plane, is the same twin. `Walk::drawn_i
 head of `resolve` so the memberships read first know it, makes the statement the twin's
 declaration (`Walk::twin`, shared with `twins_of`), std's datums read from `StandardDatums`
 (`Walk::datums`). The plane named first, `q coincident gear.M`, kept the row
-through 0.411 and is refused now. The row stays for a
+through 0.412 and is refused now. The row stays for a
 point only its instance's `in` puts in a view (in space to its component:
 `two_planes.rs::a_point_its_instance_puts_in_a_view_keeps_the_row`), a claim, a derivative, a set's application, a ring's statement, the point's own
 plane and a line's minted end (`l.p1`); a point in space is `planes::incidences`'. `project`

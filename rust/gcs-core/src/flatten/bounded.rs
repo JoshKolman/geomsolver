@@ -1,4 +1,4 @@
-//! **A closed curve given to a `face` formal is, to a solid, the face it bounds** ([0.411]):
+//! **A closed curve given to a `face` formal is, to a solid, the face it bounds** ([0.412]):
 //! `Through(bore)`, `bore` a circle, builds what `Through(face(bore))` does.  Which name is a curve
 //! is known once the walk is done, wherever the curve is drawn, so the face is made here: one
 //! hidden `face(bore)` a curve (`keys::bounded`), however many sets are given it, and the side it
@@ -44,8 +44,8 @@ fn read_mut(k: &mut StmtKind) -> Vec<&mut Ref> {
 
 impl Walk<'_> {
     /// Each sweep a family says over a curve, and each term of a region solid's over one, read
-    /// over the curve's face.
-    pub(super) fn bounded_faces(&mut self) {
+    /// over the curve's face.  `standing`, the aliases as they are, where a caller has them.
+    pub(super) fn bounded_faces(&mut self, standing: Option<&BTreeMap<String, String>>) {
         if self.faced.is_empty() {
             return;
         }
@@ -58,9 +58,10 @@ impl Walk<'_> {
         if curves.is_empty() {
             return;
         }
-        let alias = super::resolve::Lazy::new(self);
+        let lazy = super::resolve::Lazy::new(self);
+        let alias: &dyn super::resolve::Aliases = match standing { Some(t) => t, None => &lazy };
         let curve = |r: &Ref, sc: &Scope| {
-            let (abs, _) = self.look(&alias).raw(r, sc).filter(|(_, rest)| rest.is_empty())?;
+            let (abs, _) = self.look(alias).raw(r, sc).filter(|(_, rest)| rest.is_empty())?;
             curves.get(abs.as_str()).map(|&at| (abs, at))
         };
         // each to be read over a face: the statement, its `k`th reference, and the curve
@@ -77,13 +78,13 @@ impl Walk<'_> {
                 // refused as it is of the face written out: read over the curve, it would be on it
                 let side = || matches!(&st.kind, StmtKind::Relation(r)
                     if r.form.written().is_some_and(|w| w.side().is_some()));
-                if !swept && !*term.get_or_insert_with(|| side() || self.in_solid(st, sc, &alias)) {
+                if !swept && !*term.get_or_insert_with(|| side() || self.in_solid(st, sc, alias)) {
                     break;
                 }
                 found.extend(curve(r, sc).map(|c| (i, k, c)));
             }
         }
-        drop(alias);
+        drop(lazy);
         for (i, k, (abs, at)) in found {
             let face = self.bounded(&abs, at);
             if let Some(r) = read_mut(&mut self.out[i].0.kind).into_iter().nth(k) {

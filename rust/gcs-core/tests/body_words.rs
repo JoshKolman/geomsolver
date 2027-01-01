@@ -63,7 +63,7 @@ fn a_body_word_is_imported_by_name() {
     assert!(e.ok(), "{said:?}");
 }
 
-/// The primitive takes any set written in place ([0.411]): `and` keeps what is in it, each solid it
+/// The primitive takes any set written in place ([0.412]): `and` keeps what is in it, each solid it
 /// is outside of cut, and `or` joins it.
 #[test]
 fn the_primitive_takes_any_set() {

@@ -681,6 +681,7 @@ fn sound(sk: &Sketch, i: usize, unit: f64) -> Result<Vec<u32>, String> {
     let s = &sk.solids[i];
     let mut on = Vec::new();
     let fail = |why: &str| format!("`{}`: {why}", s.name);
+    if let Some(why) = defined::open_as_it_stands(sk, i) { return Err(why) }
     let face = match &s.def {
         SolidDef::Swept { motion, roll, .. } => {
             if let Roll::Stated(r) = roll {

@@ -3,7 +3,8 @@
 //! facets of two faces on one surface cross.
 //!
 //! The kernel's common of the two exact B-reps decides it, as it does an assembly's pairs
-//! (`assembly`), and is asked once the facets leave it open.
+//! (`assembly`), and is asked once the facets leave it open; refused, it is asked finer, never
+//! coarser (`boolean::common`, #1956).
 //! - **Nothing in it is a proof that they are disjoint to within `SHARED` of the kernel's
 //!   tolerances**: that is what the Boolean answers for (the kernel's contract, *Two solids with
 //!   nothing in common…*), and it is what the verdict says its measurement is known to.
@@ -60,8 +61,7 @@ pub(super) fn read(
     let size = xa.brep.size().max(other.size());
     let (la, lb) = (Located::new(&xa.brep, tolerance(size)), Located::new(&other, tolerance(size)));
     let model = |p: V| p.map(|x| x / mm);
-    let common = boolean::combined(&xa.brep, &other, boolean::Op::Common, 0.0)
-        .map_err(|e| e.to_string())?;
+    let common = boolean::common(&xa.brep, &other).map_err(|e| e.to_string())?;
     if common.faces().is_empty() {
         // no farther apart than a point of one is from the other, each brought nearer the other's
         let apart = |p: V, q: V| crate::space::norm(crate::space::sub(p, q));
@@ -103,7 +103,7 @@ fn foot(l: &Located, p: V, size: f64) -> V {
 /// The widest ball found in the two solids `la` and `lb` read: of those halfway between the feet on
 /// each boundary of a point of what they share, `common`, which is across it where it is a film.
 fn ball(common: &Brep, la: &Located, lb: &Located, size: f64) -> Result<Option<(V, f64)>, String> {
-    let mut across: Vec<(f64, V)> = pressed::points(common, 0.0, size)?.into_iter().map(|p| {
+    let mut across: Vec<(f64, V)> = pressed::some_points(common, 0.0, size)?.into_iter().map(|p| {
         let (x, y) = (foot(la, p, size), foot(lb, p, size));
         (crate::space::norm(crate::space::sub(x, y)), std::array::from_fn(|k| x[k].midpoint(y[k])))
     }).collect();

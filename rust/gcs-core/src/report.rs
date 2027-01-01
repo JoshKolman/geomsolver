@@ -1727,7 +1727,7 @@ fn asked_by(n: &str, asked: &dyn Fn(&str) -> bool) -> bool {
     asked(n) || (n.contains('#') && asked(&crate::program::public_path(n)))
 }
 
-/// **How far past the ends of a line a point in it stands** ([0.412]): a line is the infinite line
+/// **How far past the ends of a line a point in it stands** ([0.413]): a line is the infinite line
 /// (`p in l`), and keeps the two points it is drawn between, so a point past them is said so where
 /// its place is asked for.  One line for each line `asked` is stated in and is off the piece of.
 pub fn past_ends(sk: &Sketch, map: &crate::program::SourceMap, asked: &str) -> Vec<String> {

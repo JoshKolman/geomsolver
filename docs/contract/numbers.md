@@ -110,12 +110,24 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   **A number is checked wherever it is stated**: a set's body bounds its point and is no row, and
   an interval's high end is no row's number, so `program::regions::of_slot` asks of each what the
   solve's reading asks of a row's (`units::a_set_and_an_interval_take_a_length_as_a_row_does`).
+  **So is a bound on measurements** (#1952, `Measured::dimension`): a measurement is what it
+  measures, `+` and `-` demand agreement, a product and a quotient are what they come to, and the
+  two sides are one dimension (`la * distance(p, a) + lb * distance(p, b) >= la * lb`, an area each
+  side).  A side that measures nothing is a *slot* of the other's dimension, which a plain number
+  fills in the unit of its file (`distance(p, o) <= 3`); beside a measurement it is an *operand*,
+  and does not mix (`distance(p, o) + 3 <= 40mm` is E103).  Asked where the set is written, used or
+  not (`Says::measured`), and again where the bound is made a region's term (`regions::measured`).
+  `tests/set_mistakes.rs` is the gate.
   **A traced body's numbers are checked alike.**  They are tapes, which carry no dimension, and
   their names have no value yet, so each is asked what it is before it is compiled:
   `expr::dimension`, `eval`'s rules over dimensions alone, its names as the component declares
   them and a coordinate or a radius a length (`program::curves::Dims`), for a computed point, a
   dimension, a seed, a stated place and a rate's component (a length over what the body runs
-  over).  Only where it takes a number to say, `t ^ n` over a length, is nothing said.
+  over).  Only where it takes a number to say, `t ^ n` over a length, is nothing said.  **A
+  mistake of the body's own is said in its own code** (#1952): what the expansion refuses carries
+  the code it has where the body is drawn, a relation of kinds it does not relate is E040, and E103
+  is what only a curve refuses; it is said once however many curves are of the body
+  (`curves::refused`).
   `tests/traced_dimensions.rs` is the gate.
   **The asymmetry between `Dim::fits` and `Dim::agree` is the design.**  A *context* (a slot, a
   function's argument) may take a bare number; two *operands* may not mix: `90 / N + ivp` is an

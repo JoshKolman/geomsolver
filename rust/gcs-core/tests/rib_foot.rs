@@ -138,7 +138,7 @@ fn the_feet_beside_it_are_as_they_were() {
 
 /// A rib down onto a barrel of 40, its top ending at `end`, `rib.top`'s edges rounded by `rounds`, and
 /// the foot of `on` all round it (#1886).
-fn flush(end: &str, rounds: &str, on: &str) -> String {
+pub fn flush(end: &str, rounds: &str, on: &str) -> String {
     format!("unit mm\nuse std\nuse std.solids (union)\nuse std.rounds (round)\n\
         in std.front {{\n  \
           sec := step(v: 40mm) (n0 := line) -> step(u: 140mm) (side := line) ->\n    \
@@ -150,7 +150,7 @@ fn flush(end: &str, rounds: &str, on: &str) -> String {
         body := solid(nose)\nrib union body\n{on} round(r: 2mm) body.nose\n")
 }
 
-const TOP: &str = "rib.top round(r: 2mm) rib.near\nrib.top round(r: 2mm) rib.far\n";
+pub const TOP: &str = "rib.top round(r: 2mm) rib.near\nrib.top round(r: 2mm) rib.far\n";
 
 /// Why `src`'s `body` is refused.
 fn refusal(src: &str) -> String { crate::common::rounds::refused(&solved(src), "body") }

@@ -402,41 +402,63 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
 /// nothing gives.
 pub(crate) fn closes(sk: &Sketch, terms: &[RegionTerm]) -> bool {
     use crate::solid::field::region::{polytope_box, Measure};
-    let mut planes: Vec<(V, f64)> = Vec::new();
     if terms.iter().any(|t| t.cmp != Cmp::Ge && matches!(measure_of(sk, &t.shape), Ok(Some(Measure::Point(_))))) {
         return true;
     }
+    let mut planes: Vec<(V, f64)> = Vec::new();
     for t in terms {
-        let (Ok(s), Ok(Some(m))) = (t.stood(sk), measure_of(sk, &t.shape)) else { return false };
-        let lo = s.lo;
-        // the most its measure may be, and the least
-        let most = (t.cmp != Cmp::Ge).then(|| t.hi.unwrap_or(lo));
-        let least = (t.cmp != Cmp::Le).then_some(lo);
-        match m {
-            Measure::Line { a, d } => if let Some(r) = most {
-                let (e1, e2) = across(d);
-                planes.extend([e1, e2, scale(e1, -1.0), scale(e2, -1.0)].map(|e| (e, dot(e, a) + r)));
-            },
-            Measure::Cone { .. } if s.grow != 0.0 || s.first != 0.0 => {}
-            Measure::Cone { a, d } => {
-                // outside a cone wider than square is within the one the other way
-                let within = [most.map(|v| (d, v)), least.map(|v| (scale(d, -1.0), std::f64::consts::PI - v))];
-                for (d, half) in within.into_iter().flatten().filter(|&(_, h)| h <= CLOSING) {
-                    let (e1, e2) = across(d);
-                    planes.extend([e1, e2, scale(e1, -1.0), scale(e2, -1.0)].map(|e| {
-                        let n = sub(e, scale(d, half.dtan()));
-                        (n, dot(n, a))
-                    }));
-                }
-            }
-            Measure::Ordinate { o, n } => {
-                planes.extend(most.map(|v| (n, dot(n, o) + v)));
-                planes.extend(least.map(|v| (scale(n, -1.0), -(dot(n, o) + v))));
-            }
-            _ => {}
+        if t.stood(sk).is_err() {
+            return false;
         }
+        let Some(of) = planes_about(sk, t) else { return false };
+        planes.extend(of);
     }
     polytope_box(&planes).is_some()
+}
+
+/// The planes about what `t`, a half-space, a ball, a cylinder or a cone, lies within, each the
+/// side `n · x <= d`: a ball's six, a cylinder's and a cone's four about its line, a half-space's
+/// own, each where the term's number stands, offset and all — at nothing for a number the drawing is
+/// still to find, which leaves every direction but a cone's.  `None` for any other shape, and one
+/// that is not there to measure.
+pub(crate) fn planes_about(sk: &Sketch, t: &RegionTerm) -> Option<Vec<(V, f64)>> {
+    use crate::solid::field::region::Measure;
+    let m = measure_of(sk, &t.shape).ok()??;
+    let stood = t.stood(sk).ok();
+    let moved = stood.map_or(0.0, |s| s.first + s.grow);
+    let lo = stood.map_or(0.0, |s| s.lo);
+    // the most its measure may be, and the least
+    let most = (t.cmp != Cmp::Ge).then(|| t.hi.unwrap_or(lo) + moved);
+    let least = (t.cmp != Cmp::Le).then_some(lo + moved);
+    let about = |a: V, d: V, r: f64| {
+        let (e1, e2) = across(d);
+        [e1, e2, scale(e1, -1.0), scale(e2, -1.0)].map(|e| (e, dot(e, a) + r)).to_vec()
+    };
+    let mut planes: Vec<(V, f64)> = Vec::new();
+    match m {
+        Measure::Point(c) => if let Some(r) = most {
+            planes.extend(about(c, [0.0, 0.0, 1.0], r));
+            planes.extend([1.0, -1.0].map(|s| ([0.0, 0.0, s], s * c[2] + r)));
+        },
+        Measure::Line { a, d } => planes.extend(most.into_iter().flat_map(|r| about(a, d, r))),
+        Measure::Cone { a, d } => if stood.is_some() && moved == 0.0 {
+            // outside a cone wider than square is within the one the other way
+            let within = [most.map(|v| (d, v)), least.map(|v| (scale(d, -1.0), std::f64::consts::PI - v))];
+            for (d, half) in within.into_iter().flatten().filter(|&(_, h)| h <= CLOSING) {
+                let (e1, e2) = across(d);
+                planes.extend([e1, e2, scale(e1, -1.0), scale(e2, -1.0)].map(|e| {
+                    let n = sub(e, scale(d, half.dtan()));
+                    (n, dot(n, a))
+                }));
+            }
+        },
+        Measure::Ordinate { o, n } => {
+            planes.extend(most.map(|v| (n, dot(n, o) + v)));
+            planes.extend(least.map(|v| (scale(n, -1.0), -(dot(n, o) + v))));
+        }
+        _ => {}
+    }
+    Some(planes)
 }
 
 /// The widest cone, half its angle, that a plane across it ends within the box a meridian is folded

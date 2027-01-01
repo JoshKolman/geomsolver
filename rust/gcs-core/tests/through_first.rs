@@ -29,10 +29,10 @@ const CHAMFER: &str = "body.slot chamfer(d: 0.5mm) body.plate\n";
 fn drawn(rest: &str) -> String { format!("{DRAWN}{PLATE}{BLOCK}{SLOT}{rest}") }
 
 /// `body` of the points in every one of `terms`, written in that order.
-fn set(terms: &[&str]) -> String { format!("body := solid({{ q | {} }})\n", terms.join("; ")) }
+pub fn set(terms: &[&str]) -> String { format!("body := solid({{ q | {} }})\n", terms.join("; ")) }
 
 /// Every order of `of`.
-fn orders<'a>(of: &[&'a str]) -> Vec<Vec<&'a str>> {
+pub fn orders<'a>(of: &[&'a str]) -> Vec<Vec<&'a str>> {
     if of.len() < 2 {
         return vec![of.to_vec()];
     }
@@ -43,7 +43,7 @@ fn orders<'a>(of: &[&'a str]) -> Vec<Vec<&'a str>> {
     }).collect()
 }
 
-fn close(v: f64, want: f64, of: &str) { assert!((v - want).abs() < 1e-6 * want, "{v} against {want}\n{of}"); }
+pub fn close(v: f64, want: f64, of: &str) { assert!((v - want).abs() < 1e-6 * want, "{v} against {want}\n{of}"); }
 
 /// The issue's document in both orders, with the slot through everything and with ends, the body
 /// written below its members and above them; with a chamfer, and with neither.
@@ -267,7 +267,7 @@ fn a_union_reads_the_same_body_in_either_order() {
 }
 
 /// `text`'s elaboration, refused, and its errors.
-fn refused(text: &str) -> (Elaborated, gcs_core::syntax::Program, Vec<String>) {
+pub fn refused(text: &str) -> (Elaborated, gcs_core::syntax::Program, Vec<String>) {
     let (p, errs, linked) = gcs_core::library::parse_linked(text);
     assert!(errs.is_empty() && linked.is_empty(), "{errs:?} {linked:?}\n{text}");
     let e = elaborate(&p);
@@ -291,7 +291,7 @@ fn acyclic(e: &Elaborated, text: &str) {
 
 /// Everything a front end asks of a drawing, asked of `e`, whose solids `none` are refused: each reader
 /// comes to an end, and a build of one refused says so by its name.
-fn read_through(e: &mut Elaborated, p: &gcs_core::syntax::Program, none: &[&str], text: &str) {
+pub fn read_through(e: &mut Elaborated, p: &gcs_core::syntax::Program, none: &[&str], text: &str) {
     acyclic(e, text);
     let says = |why: &str| none.iter().any(|n| why.contains(&format!("`{n}`")));
     let sk = &e.sketch;
@@ -344,8 +344,8 @@ fn a_prism_nothing_ends_is_refused_by_name_and_read_by_nothing() {
     bodies.extend(["q in slot or q in block", "q in block or q in slot"].map(|t| set(&[t])));
     // kept with a set of no end a union is ended by nothing
     bodies.extend(orders(&["q in slot or q in block", "q in low"]).iter().map(|t| format!("{low}{}", set(t))));
-    // nor is one declared a solid of its own, whatever keeps that
-    bodies.push(format!("both := solid({{ q | q in slot or q in block }})\n{}", set(&["q in both", "q in plate"])));
+    // nor is one declared a solid of its own, where nothing keeps that
+    bodies.push(format!("{low}both := solid({{ q | q in slot or q in block }})\n{}", set(&["q in both", "q in low"])));
     let readers = [
         "", "body.e round(r: 0.5mm) body.f\n", "body.slot.e chamfer(d: 0.5mm) body.slot.f\n",
         "big := std.rounds.Grown(body, d: 1mm)\nplate union big.body\n",
@@ -372,8 +372,10 @@ fn a_prism_nothing_ends_is_refused_by_name_and_read_by_nothing() {
     }
     // nor by another prism through everything
     for terms in orders(&["q in slot or q in block", "q in across"]) {
-        let (_, _, said) = refused(&drawn(&format!("construction across := solid(std.solids.Through(face(sec)))\n{}", set(&terms))));
+        let text = drawn(&format!("construction across := solid(std.solids.Through(face(sec)))\n{}", set(&terms)));
+        let (mut e, p, said) = refused(&text);
         assert!(said.iter().any(|s| s.starts_with("E080 `slot` is a prism")), "{said:?}");
+        read_through(&mut e, &p, &["slot"], &text);
     }
 }
 

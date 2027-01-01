@@ -89,7 +89,8 @@ pub fn past_the_end(r: f64) -> f64 {
 /// touching it between its middle's height and its corners', which was built with its back bare up to
 /// 40 and its radius and then refused (#1915), rests on the end's top edge in the middle and touches the
 /// end beside it, as one over its corners rests on the edge all along (#1931).  One touching the end 5 µm
-/// over its corners, where its own section is not past the rib's side when the edge ends, is refused.
+/// over its corners is held by the edge to just past them, and by the end from there until its own section
+/// is past the rib's side (#1957).
 #[test]
 fn a_foot_past_a_ribs_end_lower_in_its_middle_than_at_its_corners_is_held_by_its_edge() {
     let foot = |on: &str, r: f64| rib(100.0, &format!("{on} round(r: {r}mm) body.nose"));
@@ -98,16 +99,13 @@ fn a_foot_past_a_ribs_end_lower_in_its_middle_than_at_its_corners_is_held_by_its
         assert!((got - want).abs() < 1e-5, "{r}: {got}, {want} before");
     }
     let bare = props::volume(&exported(&solved(&rib(100.0, "")), "body"));
-    for r in [0.51, 0.55, 0.6, 0.65, 0.69, 0.7, 2.0] {
+    for r in [0.51, 0.55, 0.6, 0.65, 0.69, 0.7, 0.705, 0.75, 2.0] {
         let [all, near, far, high, end] = ["body.rib", "body.rib.near", "body.rib.far", "body.rib.r1", "body.rib.end"]
             .map(|on| stands(&foot(on, r), [100.0, 0.0, 40.5], [1.0, 0.0, 0.0]) - bare);
         let want = past_the_end(r);
         assert!((end - want).abs() < 3e-5, "{r}: {end}, {want} by its balls");
         assert!((all - near - far - high - end).abs() < 1e-5, "{r}: {all} all round, {near}, {far}, {high} and {end} by its runs");
     }
-    let why = refused(&solved(&foot("body.rib", 0.705)), "body");
-    assert!(why.contains("its ball, of radius 0.705mm, is larger than `rib.end` can hold: `rib.end` ends at its edge \
-        with `rib.top` 0.5mm off `nose.side` at [100mm, 0mm, 40.5mm]"), "{why}");
 }
 
 /// The same end's chamfer: its flat stood in the air as the round did.
@@ -123,19 +121,21 @@ fn a_chamfer_past_a_ribs_end_lower_in_its_middle_is_refused() {
 
 /// The end leaning, its crease with the barrel no line or circle: the round is rolled and the flat
 /// fitted, by the kernel, which asks the same of both.  A round its edge holds, in its middle (0.4) or all
-/// along, is what its balls leave (integrated apart, over columns square to the end, to 2e-4: #1931);
-/// one that comes off the edge's end before its own section is past the rib's side is refused, as a flat is.
+/// along, is what its balls leave (integrated apart, over columns square to the end, to 2e-4: #1931; by
+/// rows along the rib to 1e-5, those of 0.6 and over: #1957), however much higher than its radius it would
+/// touch the end; a flat its edge ends under is refused.
 #[test]
-fn a_foot_past_a_leaning_ribs_end_is_held_by_its_edge_or_refused() {
+fn a_foot_past_a_leaning_ribs_end_is_held_by_its_edge_and_a_flat_refused() {
     let n = [40.5, 0.0, -20.0];
     let end = |word: &str| rib(80.0, &format!("body.rib.end {word} body.nose"));
     let bare = props::volume(&exported(&solved(&rib(80.0, "")), "body"));
     stands(&end("chamfer(0.4mm)"), [100.0, 0.0, 40.5], n);
-    for (r, want) in [(0.3, 0.42806), (0.4, 0.74755), (0.5, 1.03218)] {
+    for (r, want, within) in [(0.3, 0.42806, 2e-4), (0.4, 0.74755, 2e-4), (0.5, 1.03218, 2e-4), (0.6, 1.242986, 2e-5),
+        (1.0, 1.797076, 2e-5), (2.0, 2.623232, 2e-5)] {
         let got = stands(&end(&format!("round(r: {r}mm)")), [100.0, 0.0, 40.5], n) - bare;
-        assert!((got - want).abs() < 2e-4, "{r}: {got}, {want} by its balls");
+        assert!((got - want).abs() < within, "{r}: {got}, {want} by its balls");
     }
-    for word in ["chamfer(0.6mm)", "round(r: 2mm)", "chamfer(2mm)"] {
+    for word in ["chamfer(0.6mm)", "chamfer(2mm)"] {
         let why = refused(&solved(&end(word)), "body");
         assert!(why.contains("rib.end") && (why.contains("can hold")), "{word}: {why}");
     }

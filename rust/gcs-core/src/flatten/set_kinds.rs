@@ -15,8 +15,8 @@ use super::values::value_aff;
 use crate::constraints::{kind_matches, SpecKind};
 use crate::model::EntKind;
 use crate::program::{self, Code};
-use crate::syntax::{hidden, ref_text, Arg, Cmp, Lowered, Measured, Name, OpArg, Ref, Seg, StmtKind,
-                    Written, OPPOSITE};
+use crate::syntax::{hidden, ref_text, Arg, Cmp, Component, Instance, Kid, Lowered, Measured, Name,
+                    OpArg, Ref, Seg, Stmt, StmtKind, Ty, Written, OPPOSITE};
 use crate::units::Dim;
 
 /// What a name in a set's body is.
@@ -95,10 +95,7 @@ impl Says<'_, '_, '_> {
         if *root == self.lit.bound.text {
             return Some(EntKind::Point);
         }
-        self.lit.body.iter().find_map(|st| match &st.kind {
-            StmtKind::Decl(d) if d.name.key().text == root && d.carried.is_none() => Some(d.kind),
-            _ => None,
-        })
+        drawn_in(&self.lit.body, root)
     }
 
     /// What a relation in the language's own words is given, held to what it asks for.
@@ -180,6 +177,44 @@ impl Says<'_, '_, '_> {
         a.dim.require(dim, slot).err()
     }
 
+    /// `r`, given for the formal `f` of the library's set `comp`, `wants` the kind it is declared:
+    /// said where it is another, and the body relates nothing of that kind (#1952).  A kind the
+    /// body takes as well is taken: an axis for a line, a ball about a line.
+    pub(super) fn asked(&self, inst: &Instance, comp: &Component, (f, wants): (&str, EntKind),
+                        r: &Ref) {
+        let (Some(lit), What::Drawn(is)) = (&comp.set, self.what(r)) else { return };
+        // (a closed curve given for a face is read as the one it bounds, `Walk::bounded_faces`)
+        if is == wants || wants == EntKind::Face && matches!(is, EntKind::Circle | EntKind::Curve) {
+            return;
+        }
+        // what a name in the body is, `Err` where it is a part `is` has none of
+        let kind = |r: &Ref| -> Result<Option<EntKind>, ()> {
+            let root = &r.root.text;
+            let declared = || comp.formals.iter().find(|x| x.name.text == *root)
+                .and_then(|x| match x.ty { Ty::Ent(k) => Some(k), _ => None });
+            let root = match *root == f {
+                true => Some(is),
+                false if *root == lit.bound.text => Some(EntKind::Point),
+                false => declared().or_else(|| drawn_in(&lit.body, root)),
+            };
+            let Some(root) = root else { return Ok(None) };
+            let rest: Option<Vec<String>> = r.path.iter().map(|s| match s {
+                Seg::Field(f) => Some(f.text.clone()),
+                _ => None,
+            }).collect();
+            let Some(rest) = rest else { return Ok(None) };
+            match past(root, &rest) {
+                Ok(k) => Ok(Some(k)),
+                Err((k, at)) if may_have(k, &rest[at]) => Ok(None),
+                Err(_) => Err(()),
+            }
+        };
+        if lit.body.iter().any(|st| refuses(&st.kind, &kind)) {
+            self.say(r.span, Code::E040, format!("`{}` is {}, and `{f}` of `{}` is {}", ref_text(r),
+                                                 is.a(), inst.component.text, wants.a()));
+        }
+    }
+
     /// `r`, which stands where something drawn is wanted: said, where it is known to be nothing
     /// drawn, and whether it was.
     pub(super) fn drawn_thing(&self, r: &Ref) -> bool {
@@ -233,6 +268,13 @@ impl Says<'_, '_, '_> {
         if m.integrates() {
             return;
         }
+        // its two sides one dimension (#1952): the number a sum of distances is bounded by is a
+        // length, as the number of the word `distance` is
+        let units = self.walk.units;
+        let dims = m.dimension(&|text| value_aff(text, self.vals, units).ok().map(|a| a.dim));
+        if let Err((at, why)) = dims {
+            self.say(at, Code::E103, why);
+        }
         let bound = |r: &Ref| r.path.is_empty() && r.root.text == self.lit.bound.text;
         for x in m.lhs.measures().into_iter().chain(m.rhs.measures()) {
             if x.measure != crate::expr::Measure::Distance || !x.args.iter().any(bound) {
@@ -282,6 +324,53 @@ impl Says<'_, '_, '_> {
             }
             _ => {}
         }
+    }
+}
+
+/// The kind of what `body` declares by the name `root`.
+fn drawn_in(body: &[Stmt], root: &str) -> Option<EntKind> {
+    body.iter().find_map(|st| match &st.kind {
+        StmtKind::Decl(d) if d.name.key().text == root && d.carried.is_none() => Some(d.kind),
+        _ => None,
+    })
+}
+
+/// Whether the statement `k` of a set's body relates nothing of the kinds `kind` says its names
+/// are, each settled as `Says::kinds` settles one.
+fn refuses(k: &StmtKind, kind: &dyn Fn(&Ref) -> Result<Option<EntKind>, ()>) -> bool {
+    match k {
+        StmtKind::Relation(rel) => {
+            let Some(w) = rel.form.written() else { return false };
+            let along = w.args.iter().any(|a| matches!(a, OpArg::Named(n, Arg::Ref(r))
+                if n.text == "along" && r.direction_word().is_none() && match kind(r) {
+                    Ok(k) => k.is_some_and(|k| !kind_matches(SpecKind::Along, k)),
+                    Err(()) => true,
+                }));
+            let Ok(kinds) = w.ops.iter().map(kind).collect::<Result<Option<Vec<_>>, ()>>() else {
+                return true;
+            };
+            let Some(kinds) = kinds else { return along };
+            if w.lowered.any() {
+                // (nothing is in a point, and nothing outside what is drawn: `Says::membership`)
+                let beyond = w.lowered == Lowered::Side || w.member() == Some(Cmp::Ge);
+                return along || matches!(kinds[..], [_, is] if is == EntKind::Point
+                                                            || beyond && is.holds_points());
+            }
+            let of = |r: &Ref| kind(r).ok().flatten();
+            let plain = w.rates.is_empty() && !kinds.contains(&EntKind::Face);
+            along || plain && program::settle(w, &of).is_err()
+        }
+        StmtKind::Measured(m) => m.refs().into_iter().any(|r| match kind(r) {
+            Ok(k) => k.is_some_and(|k| k != EntKind::Face && !program::measured_from(k)),
+            Err(()) => true,
+        }),
+        // (each is drawn from points)
+        StmtKind::Decl(d) if matches!(d.kind, EntKind::Line | EntKind::Arc | EntKind::Circle) =>
+            d.children.iter().flatten().flat_map(Kid::refs).any(|r| match kind(r) {
+                Ok(k) => k.is_some_and(|k| k != EntKind::Point),
+                Err(()) => true,
+            }),
+        _ => false,
     }
 }
 

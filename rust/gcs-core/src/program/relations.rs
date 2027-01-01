@@ -627,13 +627,6 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
                 Some((if here { o.span } else { st.span }, whole_instance(cx, o)?))
             }));
             let named = past.is_none().then(whole).flatten();
-            if named.is_some() {
-                // the set it was asked of is refused with it, said once
-                let points = r.form.written().into_iter().flat_map(|w| &w.ops)
-                    .filter_map(|o| cx.res.entity(&cx.sk, o)).filter(|e| e.kind == EntKind::Point);
-                let probes = points.map(|e| e.i()).collect::<Vec<_>>();
-                cx.probes.refused.extend(probes);
-            }
             let (span, message) = past.or(named).unwrap_or(why);
             cx.diags.push(Diag::within(Code::E040, span, st.id, message));
             return None;

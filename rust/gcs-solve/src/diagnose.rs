@@ -963,10 +963,16 @@ fn standing_warnings(sk: &Sketch, refusals: bool) -> Vec<String> {
                                   crate::solid::UNEVALUATED));
         }
     } else if refusals {
+        let said: std::collections::BTreeSet<String> = sk.solids.iter()
+            .filter(|s| matches!(s.def, crate::model::SolidDef::Empty))
+            .map(|s| format!("`{}`: {}", s.name, crate::model::EMPTY)).collect();
         for (i, s) in sk.solids.iter().enumerate() {
             // (one that is nothing was said where it is declared)
             if !matches!(s.def, crate::model::SolidDef::Body { .. } | crate::model::SolidDef::Empty) {
-                if let Err(message) = crate::solid::validate(sk, i) { warnings.push(message); }
+                if let Err(message) = crate::solid::validate(sk, i) {
+                    // nor is it said again of each solid made over it, or ended by what is (#1953)
+                    if !said.contains(&message) { warnings.push(message); }
+                }
             }
         }
     }

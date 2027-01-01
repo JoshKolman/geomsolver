@@ -19,7 +19,7 @@ x }` adds a disjunct to the body `B`'s stock and `B and { p | p not in x }` / `B
 }` a conjunct, said where `B` is not declared; the parser reads the one membership the
 set states (`P::joined`, the notation's `inside`/`outside` it was lowered to, `BodyWord::of_joined`) into
 the body rule's term, `SolidRel`, and any other set as itself kept in common, or in union
-([0.411], below; through 0.410 refused naming the three forms); the lookahead
+([0.412], below; through 0.411 refused naming the three forms); the lookahead
 is `words::joined_at`, which the notation asks too.  `std.solids` defines `x cut B := B and { p |
 p not in x }`, `x union B` and `x common B` over it (`rust/lib/std/solids.sv`), so `bore cut body` is a word applied
 (`flatten::words`), its statement identity the use's, reaching the same `SolidRel`, and everything
@@ -38,7 +38,7 @@ marked `Lowered::Every`, judged as before; the printer and the report write it a
 `every` outside a claim is refused.
 `tests/body_words.rs` is the gate.
 
-**A body word's operand is any set** (#1923, [0.411], `flatten/tools.rs`): the body rule is over
+**A body word's operand is any set** (#1923, [0.412], `flatten/tools.rs`): the body rule is over
 solids, so `Walk::tools`, before any set is used, makes one of each set a `SolidRel` names:
 `solid(S)`, `construction`, keyed `{S}#tool` (`keys::tool`), walked by `Walk::body` as a
 declaration a document writes is, in the scope whose words the set says itself in.  So a set that
@@ -55,8 +55,9 @@ is a cut of its own and the rest, `{S}#rest`, is what is kept.
 **A set with no end is ended by the bodies it cuts** as by those it is kept in common with
 (`solid::defined::kept_endless`, `cutting`), so `rod cut plate` is `solid({ p | p in plate; p not in
 rod })`: the same surfaces, edges and corners in the STEP file, but for which edge one loop is
-counted from.  Never one some body has for material (`cutting`), which is refused by its name, as
-is a set in union whose every statement is `p not in` a solid (`taken_apart`).  What a set is outside
+counted from.  One some body has for material is ended only as that body is, by what it is cut from
+or kept with (#1953, `held_about`), and by no other the set cuts: in union with a body that stands by
+itself it is refused by its name, as is a set in union whose every statement is `p not in` a solid (`taken_apart`).  What a set is outside
 of ends nothing, so one is refused too where its other statements close nothing, in `union` or a solid
 by itself (`defined::only_outside`, asked where the region is read).
 **Written in place, a set is an operand** on either side of any word a file defines
@@ -71,7 +72,7 @@ Through(…)`, then `plate.hole.bore`.  No name is made up from where the set st
 two `Through(…) cut plate` would be told apart by order.
 `tests/body_sets.rs` is the gate.
 
-**A closed curve given to a `face` formal is, to a solid, the face it bounds** (#1923, [0.411],
+**A closed curve given to a `face` formal is, to a solid, the face it bounds** (#1923, [0.412],
 `flatten/bounded.rs`): `Through(bore)`, `bore` a circle, is `Through(face(bore))`, in `std.solids`
 and in any family of a document's that asks for a `face`.  `Walk::bounded_faces` makes one hidden
 `face(bore)` a curve, keyed `{curve}#bounded` (`keys::bounded`, called by the curve's name), once the
@@ -352,9 +353,24 @@ placement carries inside the blank; CLI test readers zero the offset.
   blank takes one too), so the body's
   faces read by their routes (`joint[1].pad.cd`), and a round over a closed instance's faces in a
   frame rounds them (#760: through it they read as their keys, `#41.1.joint.pad.cd`, which no path
-  names).  A key holds only while it does (`Sketch::shares`): a solid reaching one its instance did
-  not make (a tool joined from outside) or a swept one is its own — but to the exact export, where
-  a closed instance's swept body whose motions are the instance's own is its binding's first
+  names).  A key holds only while it does (`Sketch::shares_where`): a solid reaching one its instance did
+  not make (a tool joined from outside) or a swept one is its own.  **And only between solids the
+  whole drawing leaves made alike** (#1948, `Sketch::alike`): a statement outside the component may
+  join an instance's solid to another of the same instance (`one.boss union one.body`), which
+  reaches nothing foreign and changes that instance alone.  So two solids of one key are one
+  evaluation where they are made of the same operands by the same words, each the other's under its
+  own instance, all the way down, the bodies whose faces they read among them — and where the bodies
+  the solve reads to draw either instance are (`Sketch::sizing`: a driven `volume(…) body`, a
+  driving scenario's), since one changed draws every solid of its instance anew.  The
+  representative is the first by index of those made alike, so of three instances with one changed the
+  other two are one evaluation still, and two changed alike are one.  Every reader goes by it: the
+  evaluation, `exact_solid`, the page's jobs, glTF, `--step` of a solid made of a changed one,
+  `--step-assembly`'s parts and the cut list's rows (`stock::rows`, and so `--flat`); a part's
+  colour is its binding's still.  Gate: `tests/instance_statements.rs`
+  (`a_boss_joined_to_one_instance_is_not_the_others`,
+  `every_statement_changes_the_instance_it_is_said_of`,
+  `a_solid_drawn_by_a_measure_of_a_changed_body_is_its_own`).  To the exact export a
+  swept body is not its own: a closed instance's whose motions are the instance's own is its binding's first
   unmirrored solid's build placed, built once a drawing and tolerance (`Sketch::bound_where`,
   `Caches::swept_exact`, `brep::export::exact`;
   `swept_speed::two_closed_instances_of_a_swept_gear_are_built_once_and_placed`) —
@@ -639,12 +655,37 @@ placement carries inside the blank; CLI test readers zero the offset.
   within that has an end, as a body of its own pushed past the last solid under the body's name
   (`trimmed`'s way), which ends it as it ends any tool kept with it and names its faces as they were
   (`body.slot.e`).  So in every order of the `or` and of the set, and for what the statements keep
-  (`plate common body`).  An `or` with such a member that nothing with an end is kept with — alone, or a
-  solid of its own, `both := solid({ q | q in slot or q in block })`, whatever keeps that — is refused at
-  the member's declaration.  So is one kept with, or joined to, a plain set (`q in rod`, a cylinder):
-  that is no Boolean of solids, no exact construction is made of it, and the set made a solid (`rod :=
-  solid(…)`) is one.
-  `tests/through_first.rs` is the gate.
+  (`plate common body`).  `tests/through_first.rs` is the gate.
+- **A member with no end is ended by whatever its set is kept within that has one, a plain set too**
+  (#1953).  Four readings make it so, each of the whole set and none of the order it is written in:
+  - **A set that names a solid whole is a body of solids**, however many `or`s and terms that read no
+    face it has (`defined::trimmed`): the first `or` its stock and what is in union with it, every other
+    a body pushed and kept in common with it, its plain terms one region so kept (`low`, a ball), a plain
+    set that is a member of an `or` a region pushed.  An `or` with a member outside a solid, `q in a
+    or q not in b`, is outside `b` less `a`, so it is cut and adds nothing.  A set that reads a face, and
+    one of plain sets alone, stay the region they are.
+  - **Plain sets with no end of their own end what they close about** (`document::closings`): two
+    half-spaces across a prism through everything, a cylinder lying across it.  The prism's four sides,
+    each where its section is, and the planes about every plain set the bodies it is material of are
+    kept within leave a box (`polytope_box`), and the prism is run past that, the recipe's `Use::reach`.
+    No length stands in for none: where they leave a way out there is no box.  The box is read of the solved
+    drawing.  Before it, only the directions the drawing holds say there is one (`defined::Way`), and a
+    tool is refused only where no turning of the others could close it: a line's hint may lie in the
+    section it is solved square to.  What the solve then leaves open is refused in the same words
+    (`defined::open_as_it_stands`, `a_direction_the_solve_finds_is_not_read_of_its_hint`).  Another prism's section is
+    no plain set: two prisms through everything still end neither.
+  - **A prism its own set ends one way**, `half := solid({ q | q in Through(sec); q in bot })`, is the
+    prism kept in common with `bot`, and is ended the other way as the prism is.
+  - **A body whose material has no end is a tool with none** (`document::Holders`): `both := solid({ q | q in
+    slot or q in block })` is ended by what it is cut from or kept in common with, itself or by a
+    copy, and so are its members (`each_use`).  A body has an end where anything it is kept within has,
+    or *all* it is made of (`defined::Ends`).
+
+  **What nothing ends is refused once, at the member** (E080), or at the solid whose own set is a prism
+  ended one way, and no warning of the diagnosis says it again of what is made over it or ended by it.
+  What a mirrored instance made is ended, read from outside it, where that reads it: the reflection is a
+  step of the use as a placement is (`each_use`'s `Step::Image`).  `tests/endless_members.rs` is the gate,
+  each volume its closed form in every order; the kernel's is `a_box_ends_a_set_as_material_does`.
 - **A body's own set is made first, and what is in `union` with it is added to that** (#1929,
   `Sketch::join_body`).  `boss union body`, `body := solid({ q | q in a; q in b })`, is
   `(a ∩ b) ∪ boss`.  The set is the declaration's, whole where it is written, and a statement elsewhere
@@ -836,9 +877,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   (`Brep::placed`); the reading is the kernel's (`brep::bearing`, its contract's *A face bears on a
   face where the two share area*).  **Two surfaces are one to `clear::CONTACT`** of the larger
   solid's size, what an assembly's interference takes for contact, and what they share is read to
-  the kernel's own tolerance where they are one to that.  **What is not read never holds**: a body
-  with no exact build, a face nothing is left of, a pose that is no solution, two faces that may lie
-  on one surface the kernel has no reading of — undecided, and why.  A patch unread beside one that
+  the kernel's own tolerance where they are one to that: on a plane, a cylinder, a cone, a ball, a
+  ring, a wall swept along a curve and a spline's sheet (#1956).  **What is not read never holds**: a body
+  with no exact build, a face nothing is left of, a pose that is no solution, two faces neither known
+  to be one surface nor shown to stand apart — undecided, and why.  A patch unread beside one that
   touches leaves the area `at least`.  The claim is of the two faces and nothing else: material the
   solids share elsewhere is `clear`'s to say.  Not read over a sweep (`claims::unswept`).
   `tests/faces_touching.rs` is the gate.
@@ -933,13 +975,15 @@ placement carries inside the blank; CLI test readers zero the offset.
   is stated*), and that is the far end of the interval reported, its near end the gap between two
   points found.  **A common that holds something proves nothing by itself**: what refutes is a ball
   in both solids, its middle found in the common and its radius read there off each exact
-  boundary, and it is what is said, how deep and where.  A common refused, or with no such ball wider
+  boundary, and it is what is said, how deep and where.  A common refused is asked finer
+  (`boolean::common`, #1956), and one a strip of which is too thin to mesh is read by its other faces.
+  One refused still, or with no such ball wider
   than the kernel's tolerance, decides nothing, and the claim is then read finer, its verdict saying
   why it was not decided exactly.  A contact is not certified, there being no room to prove
   (`GeometricEvidence::touching`).  Nor is a depth said that is mostly what the facets stray: one they
   refute is read so too, but of two a motion carries, which are asked at every pose.  Two flat solids, whose facets are their surfaces, are read by their facets,
   to the rounding of placing them.  `clear(d)` of `d` over 0 is read as it was.  `contact_claims.rs`
-  is the gate: a plane, a cylinder, a cone, a line, a point; a micrometre and a thousandth of one
+  is the gate: a plane, a cylinder, a cone, a ball's seat, a line, a point; a micrometre and a thousandth of one
   over and under; a press at its depth; a contact a solve makes.
   **A claim that holds is proved too, or says what is not** (#61, [0.349],
   `diagnose::certified_solids`; asked by `DiagnoseOptions::certify`, as a theorem's margin is,
@@ -1097,9 +1141,9 @@ placement carries inside the blank; CLI test readers zero the offset.
   operand (W117, `program/solids/claims.rs`'s `solid_claim`), naming that frame and how to run
   frames together: their values written over one declared parameter, each solid drawn at its
   frame, the claim over the parameter.  **Whose view the roll is in is read off the solids it
-  names** (#1924, [0.410], `rolled`): the frame's own motion where one of them is placed under that,
+  names** (#1924, [0.411], `rolled`): the frame's own motion where one of them is placed under that,
   else that motion as the frame they are placed `seen_from:` sees it (`wankel.sv`, `arc_rotor
-  at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.409.
+  at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.410.
   Only a solid it names: a copy placed at an instant inside a body it names is how a pattern is drawn
   (`hypoid_drive`'s spokes) and stands still because it
   is drawn still.  `solid_claim.rs`'s `a_claim_over_one_frame_says_what_it_leaves_standing` (a

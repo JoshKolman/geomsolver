@@ -137,7 +137,7 @@ builds a relation with nothing but its form.  Words: `WordDef::body` is `Vec<Stm
 declarations, and [0.222] equations of integrals, §9.12 — what an equation measures and is over
 read as entities and what its numbers read as numbers, `param_kinds`; a claimed use claims them
 and each carries the use's text as its `head`), applied synchronously in the walk's Relation arm (`Walk::apply_word`; numbers
-bound in the closure's `vals`, selector words substituted; `applying_words` for E003); sets:
+bound in the closure's `vals`, selector words substituted; `applying_words` for E003, and E103 past `MAX_DEPTH`); sets:
 `expand_use`.  A set may be written in place on the right of `in`/`tangent`/`distance(…)`
 (`P::inline_set_use`, hoisted by `P::hoist_in_place` as a statement under a key the source
 cannot write, `Chained::InPlace` naming the relation that holds it (#745), described by its
@@ -331,7 +331,7 @@ body, grouped by that index (`print::claim_blocks`), and refuses a block's state
 (`write_stmt_to`).  What the diagnosis does with one is solver.md's; `tests/claim_witness.rs` is the
 gate.
 
-**`every`, the one "for all"** (#1924, [0.410]): `every t: BODY` and `every t in (a, b): BODY` hold
+**`every`, the one "for all"** (#1924, [0.411]): `every t: BODY` and `every t in (a, b): BODY` hold
 all along something that runs, `every q in path: BODY` of every point of a set or a curve, and
 `claim` before any of them judges it and drives nothing.
 - **What it runs over is read off the head, by its marks alone**: a bare name, or one `in` an
@@ -346,7 +346,7 @@ all along something that runs, `every q in path: BODY` of every point of a set o
 - **The frame a claim's solids are seen from is not the quantifier's to say**: it is where each solid
   is placed, `at(seen_from: g)`, and the claim runs the roll as that solid reads it
   (`solids::claims::rolled`).  `seen_from` after the name is E001, saying so.
-- **`over` opens no statement**: `over t { … }` and `claim over t { … }`, the spellings through 0.409,
+- **`over` opens no statement**: `over t { … }` and `claim over t { … }`, the spellings through 0.410,
   are E001 naming `every` (`P::over_retired`), and their block is skipped.  `over` after what runs
   (`param t: Angle over (a, b)`, `trace(m over t)`, an envelope's) is another word's, and a thing named
   `over` is one still.
@@ -1033,9 +1033,30 @@ the place it is said at, neither being told by where a statement is written
 makes one and where the document holds it
 (`a_ring_of_mates_is_said_of_each_instance_and_where_the_document_holds_it`). It is read off the
 statements with nothing solved: a part fixed, said of something held, or tied to one that is, and a
-part tied to a point in space the drawing places, make it no ring
-(`mates_that_say_which_part_stands_are_no_ring`). *Not settled*: parts mated through a station the
-drawing places (a point `raised` from one of them) keep their seeds. **A frame said to run one way alone is carried
+part tied to a point in space that is held, or that more than its parts is said of, make it no ring
+(`mates_that_say_which_part_stands_are_no_ring`). **A point placed from a part is put on it, and
+stands in its turn** (#1955, `views::Stations`): the part, then the point, then what is put on the
+point, so the document's order makes no difference
+(`a_part_mated_through_a_point_placed_from_another_starts_alike_whatever_the_order`,
+`parts_mated_through_a_chain_of_points_start_alike_from_the_first`). It is any point the document
+holds nowhere that a statement ties to a part, in space or drawn in a part not placed, read from
+what is said of it over points, lines, axes and planes and never from the word
+(`a_point_placed_by_plain_relations_is_put_on_the_part_they_read`). A point drawn in a part is put
+on that part. An axis it is raised along runs through what is on it, so it is put on that
+(`views::threaded`). Of a part and a point each put on the other, the part stands. A point put on
+nothing stands where it is seeded and the parts come to it; one nothing seeds is put instead on
+what is put on it (`parts_put_on_a_point_placed_from_neither_come_to_it_where_it_is_seeded`). A
+point that something more is said of (it is on a curve, say) stands only where its part puts it,
+and a plane on a point that no part is tied to keeps its seed, as above. On a part that is held it
+is the same, and the held part starts as it did
+(`a_part_on_a_point_placed_from_a_held_part_starts_on_it`). A ring that closes through such a point
+is the same fault, and W126 names its parts
+(`a_ring_of_mates_through_points_placed_from_the_parts_is_said`). What a part draws that reads none
+of the numbers that place it, a bore's radius, is no reason to give its mates up
+(`what_is_drawn_in_a_part_does_not_keep_its_mates_from_placing_it`). *Not settled*: a part whose
+mates leave it a freedom they bend (a distance to a point, a z that leans with an x only square to
+an axis) ends at one of several answers by order, and so do two parts a point is placed from both
+of. **A frame said to run one way alone is carried
 round whole** by the least turn that does it (`views::carry`), and about that way to where another
 of its axes is said to run, its axes placed only together: one left at its seed could stand
 balanced against the one that had turned onto it
@@ -1147,7 +1168,7 @@ built-in, measure or element word) standing whole as the argument, read by the k
 holding the call has its `next_id` (`in_place_args`: a definition, a bare call, or a call itself
 written in place, so one inside another's nests), held in its text (`Chained::InPlace`)
 (`applied::a_set_formal_takes_a_set_written_in_place`), and as an operand of a word a file
-defines ([0.411], `P::operand_in_place`, [solids.md](solids.md)) — and a `group` formal no named set; each refusal is E103 at the argument
+defines ([0.412], `P::operand_in_place`, [solids.md](solids.md)) — and a `group` formal no named set; each refusal is E103 at the argument
 (`Checks::groups`, checked in `resolve` against `sets` / `group_names`). **A group is a value**
 (#594, [0.184]): `small := sizes`, a definition whose text names a group (`Walk::group_named`:
 the body's, a group formal, one under the scope's prefixes, a bare import, or the file's), is
@@ -1333,7 +1354,7 @@ before ports 0.9 s to 0.4 s.
   the number, not that the number is seed-class** — so a **callout placement keeps its bare `at`**:
   inert, but nothing in the solve path writes one (`callout::drag`/`callout::reset` are a person
   acting).
-- **A radius nothing seeds, stated, starts there** ([0.409], #1925: `radius(E) c`;
+- **A radius nothing seeds, stated, starts there** ([0.410], #1925: `radius(E) c`;
   `entities::stated_radii`, held on `Deferred::Radius`).  Read once everything is built and **before
   any relation is settled**: a tangency's side and a place along a circle are read off the radius.
   `E` over the numbers known and the seeds its unknowns are declared with (`stated_length`); one over

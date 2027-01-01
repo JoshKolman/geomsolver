@@ -475,7 +475,7 @@ changelog](../solvent-changelog.md)) says where a rule came from.
   (`System::conditioned_over`, a column per witness unknown after the free ones) — every motion
   the drawing allows is followed by one of the witnesses; with no witness it is the lone claim's
   test — and *consuming* otherwise.  Every row of the block is filed under the one verdict.
-  A witness's place on a curve is the one bound a block states (`CKind::places`, [0.412]), an arc's
+  A witness's place on a curve is the one bound a block states (`CKind::places`, [0.413]), an arc's
   own ends (`m in w`) or a stretch (`m in(t in (0.2, 0.5)) l`): the witnesses' solve is steered within
   it, it is judged as `claim_reading` judges one, and its row is counted in the ranks, so a place the
   drawing moves is consuming.  Where a witness is in space (`LiftE`) is its own number too.

@@ -1495,3 +1495,152 @@ fn a_part_said_to_run_one_way_alone_is_turned_the_least_it_takes() {
         assert!(near(at[0], [30.0, 0.0, 40.0]) && near(at[1], q), "{mate}: {at:?}");
     }
 }
+
+/// `mated_in_orders`, its documents reading the words a point is placed from a part by.
+fn stationed(parts: usize, mates: &[&str]) -> Vec<String> {
+    mated_in_orders(parts, mates).into_iter().map(|src| {
+        src.replace("(seats)", "(seats, raised, offset, coords, above, right_of, on_v)")
+    }).collect()
+}
+
+/// `q` put on the point `st`, its z along `p`'s x and its x along `p`'s z.
+const ON_ST: &str = "q seats(turn: 0deg, up: p.std.x, east: p.std.z) st\n";
+
+#[test]
+fn a_part_mated_through_a_point_placed_from_another_starts_alike_whatever_the_order() {
+    // (#1955) `p` is put on nothing and stands where it is drawn, its z the world's z; the point is
+    // put on it, and `q` on the point, by what each statement says and whatever word says it
+    for (point, said, st) in [
+        ("st := point\n", "st raised(d: 25mm, along: p.std.z) p.std.origin\n", [0.0, 0.0, 25.0]),
+        ("st := point hint((1, 2, 3))\n", "st raised(d: 25mm, along: p.std.z) p.std.origin\n",
+         [0.0, 0.0, 25.0]),
+        // off its origin, and along a direction of the world's
+        ("st := point\n", "st raised(d: 25mm, along: std.x) p.q\n", [55.0, 0.0, 40.0]),
+        ("st := point\n", "st coincident p.q\n", [30.0, 0.0, 40.0]),
+        // drawn in the part, seeded and not
+        ("in p.std.front {\n  st := point\n}\n",
+         "in p.std.front {\n  st offset(dx: 20mm, dy: 5mm) p.q\n}\n", [50.0, 0.0, 45.0]),
+        ("in p.std.front {\n  st := point hint((3, 4))\n}\n",
+         "in p.std.front {\n  st offset(dx: 20mm, dy: 5mm) p.q\n}\n", [50.0, 0.0, 45.0]),
+        ("in p.std.front {\n  st := point hint((3, 4))\n}\n",
+         "in p.std.front {\n  st above(d: 20mm) p.q\n}\n", [30.0, 0.0, 60.0]),
+        ("in p.std.front {\n  st := point hint((3, 4))\n}\n",
+         "in p.std.front {\n  st right_of(d: 20mm) p.q\n}\n", [50.0, 0.0, 40.0]),
+        ("in p.std.front {\n  st := point hint((3, 4))\n}\n",
+         "st coords(du: 20mm, dv: 5mm) p.std.front\n", [20.0, 0.0, 5.0]),
+        ("in p.std.front {\n  st := point hint((3, 4))\n}\n", "st on_v(d: 20mm) p.std.front\n",
+         [0.0, 0.0, 20.0]),
+    ] {
+        let at = stand_alike(&stationed(2, &[point, said, ON_ST]), &["p.q", "st", "q.q"], 6);
+        let q = [st[0] + 40.0, st[1], st[2] + 30.0];
+        assert!(near(at[0], [30.0, 0.0, 40.0]) && near(at[1], st) && near(at[2], q),
+                "{point}{said}: {at:?}");
+    }
+}
+
+#[test]
+fn a_point_placed_by_plain_relations_is_put_on_the_part_they_read() {
+    // (#1955) by its steps along the part's axes, each a statement, and by the line to it
+    let steps = ["st := point hint((1, 2, 30))\n",
+                 "p.std.origin distance(25mm, along: p.std.x) st\n\
+                  p.std.origin distance(15mm, along: p.std.y) st\n\
+                  p.std.origin distance(5mm, along: p.std.z) st\n", ON_ST];
+    let line = ["st := point hint((1, 2, 30))\nl := line(p.std.origin, st)\n",
+                "l parallel(sense: same) p.std.z\np.std.origin distance(25mm) st\n", ON_ST];
+    for (mates, st) in [(steps, [25.0, 15.0, 5.0]), (line, [0.0, 0.0, 25.0])] {
+        let at = stand_alike(&stationed(2, &mates), &["p.q", "st"], 6);
+        assert!(near(at[0], [30.0, 0.0, 40.0]) && near(at[1], st), "{mates:?}: {at:?}");
+    }
+}
+
+#[test]
+fn parts_mated_through_a_chain_of_points_start_alike_from_the_first() {
+    // (#1955) a point placed from a point placed from `p`; and a part on a point placed from a part
+    // on a point placed from it
+    let two = ["st := point\ntt := point hint((4, 5, 6))\n",
+               "st raised(d: 25mm, along: p.std.z) p.std.origin\n",
+               "tt raised(d: 10mm, along: p.std.x) st\n",
+               "q seats(turn: 0deg, up: p.std.x, east: p.std.z) tt\n"];
+    let at = stand_alike(&stationed(2, &two), &["p.q", "st", "tt", "q.q"], 6);
+    assert!(near(at[0], [30.0, 0.0, 40.0]) && near(at[1], [0.0, 0.0, 25.0])
+            && near(at[2], [10.0, 0.0, 25.0]) && near(at[3], [50.0, 0.0, 55.0]), "{at:?}");
+    let parts = ["st := point\ntt := point\n",
+                 "st raised(d: 25mm, along: p.std.z) p.std.origin\n", ON_ST,
+                 "tt raised(d: 10mm, along: q.std.x) q.q\n\
+                  r seats(turn: 0deg, up: q.std.x, east: q.std.z) tt\n"];
+    let at = stand_alike(&stationed(3, &parts), &["p.q", "q.q", "tt"], 6);
+    assert!(near(at[0], [30.0, 0.0, 40.0]) && near(at[1], [40.0, 0.0, 55.0])
+            && near(at[2], [40.0, 0.0, 65.0]), "{at:?}");
+}
+
+#[test]
+fn parts_put_on_a_point_placed_from_neither_come_to_it_where_it_is_seeded() {
+    // (#1955) a point put on nothing stands where the document seeds it, and the parts come; where
+    // it seeds none, it is the parts that say where it is, and `p`, put on no other, stands
+    let on = ["p.std.origin coincident st\n",
+              "q.std.origin coincident st\nq.std.z parallel(sense: same) p.std.x\n\
+               q.std.x parallel(sense: same) p.std.z\n"];
+    for (point, at) in [("st := point hint((1, 2, 3))\n", [1.0, 2.0, 3.0]),
+                        ("st := point\n", [0.0, 0.0, 0.0])] {
+        let found = stand_alike(&stationed(2, &[point, on[0], on[1]]), &["st", "p.q", "q.q"], 6);
+        let off = |by: [f64; 3]| [at[0] + by[0], at[1] + by[1], at[2] + by[2]];
+        assert!(near(found[0], at) && near(found[1], off([30.0, 0.0, 40.0]))
+                && near(found[2], off([40.0, 0.0, 30.0])), "{point}: {found:?}");
+    }
+}
+
+#[test]
+fn a_part_on_a_point_placed_from_a_held_part_starts_on_it() {
+    // (#1955) the held part starts where its seat puts it; `q` is put on the point, its turn about
+    // its z left free; and where the part's own turn is left free, it stands by what is said of it
+    let st = ["st := point\n", "st raised(d: 25mm, along: p.std.z) p.std.origin\n",
+              "q.std.origin coincident st\nq.std.z parallel(sense: same) p.std.x\n"];
+    let held = "p seats(turn: 0deg, up: std.x, east: std.z) std.origin\n";
+    let at = stand_alike(&stationed(2, &[held, st[0], st[1], st[2]]), &["p.q", "st"], 1);
+    assert!(near(at[0], [40.0, 0.0, 30.0]) && near(at[1], [25.0, 0.0, 0.0]), "{at:?}");
+    let free = "p.std.origin coincident std.origin\np.std.x parallel(sense: same) std.y\n";
+    let at = stand_alike(&stationed(2, &[free, st[0], st[1], st[2]]), &["p.q", "st", "q.q"], 2);
+    assert!(near(at[0], [0.0, 30.0, 40.0]) && near(at[1], [0.0, 0.0, 25.0]), "{at:?}");
+}
+
+#[test]
+fn what_is_drawn_in_a_part_does_not_keep_its_mates_from_placing_it() {
+    // (#1955) a bore whose radius the solve finds says nothing of where its part stands: the mates
+    // were given up for it, and the parts shared out the move by the order of their rows
+    let bored = |src: &String| src.replace("    g := line(std.origin, q)\n",
+        "    g := line(std.origin, q)\n    bore := circle(center: std.origin)\n    \
+         radius(5mm) bore\n");
+    let straight = ["q seats(turn: 0deg, up: p.std.x, east: p.std.z) p.std.origin\n"];
+    let through = ["st := point\n", "st raised(d: 25mm, along: p.std.z) p.std.origin\n", ON_ST];
+    for (mates, q) in [(&straight[..], [40.0, 0.0, 30.0]), (&through[..], [40.0, 0.0, 55.0])] {
+        let sources: Vec<String> = stationed(2, mates).iter().map(bored).collect();
+        let at = stand_alike(&sources, &["p.q", "q.q"], 6);
+        assert!(near(at[0], [30.0, 0.0, 40.0]) && near(at[1], q), "{mates:?}: {at:?}");
+    }
+}
+
+#[test]
+fn a_ring_of_mates_through_points_placed_from_the_parts_is_said() {
+    // (#1955) each put on a point placed from the other: neither says it stands, as where each is
+    // put on the other itself, and the parts are named and not the points
+    let st = "st := point\nst raised(d: 25mm, along: p.std.z) p.std.origin\n\
+              q.std.origin coincident st\n";
+    let ring = format!("{st}tt := point\ntt raised(d: 25mm, along: q.std.z) q.std.origin\n\
+                        p.std.origin coincident tt\n");
+    let held = format!("{ring}p.std.z parallel(sense: same) std.x\n");
+    let fixed = ring.replace("st := point\n", "st := point\nfix((1mm, 2mm, 3mm)) st\n");
+    for (mates, rings) in [(ring.as_str(), 1), (st, 0), (held.as_str(), 0), (fixed.as_str(), 0)] {
+        let mates: Vec<&str> = mates.split_inclusive('\n').collect();
+        let all = stationed(2, &mates);
+        let said = gcs_core::par::map(&all.iter().step_by(13).collect::<Vec<_>>(), |src| {
+            let e = build(src);
+            assert!(e.ok(), "{:?}\n{src}", e.diags);
+            rings_said(&e, src)
+        });
+        for said in said {
+            assert!(said.len() == rings && said.iter().all(|(words, at)| {
+                words.starts_with("`p` and `q` are held only") && at == "p := Part()"
+            }), "{mates:?}: {said:?}");
+        }
+    }
+}

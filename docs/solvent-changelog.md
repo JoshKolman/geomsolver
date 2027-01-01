@@ -4,7 +4,7 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.412] One word for membership: `p in X`, `X` anything a point is in.** A point was `coincident`
+**[0.413] One word for membership: `p in X`, `X` anything a point is in.** A point was `coincident`
 with a line, a circle, an arc, a curve, an axis or a plane and `in` a set, a face or a solid, so a
 name was a set of points after one word and not after the other (#1922). `in` now takes all of them,
 and a line or an axis in a plane, `l in P`. `coincident` is between two like things: two points, two
@@ -44,7 +44,7 @@ is a solid whose own points are put on a face.
 
 `scripts/membership_in_notation.py` rewrites a document, a page or a Rust file's strings.
 
-**[0.411] A body word takes a set.** The three words of `std.solids` were defined over a set, `x cut
+**[0.412] A body word takes a set.** The three words of `std.solids` were defined over a set, `x cut
 B := B and { p | p not in x }`, and only a solid could be `x`. A set the document names may be now:
 `rod := { p | p distance(<= 2mm) std.z }`, then `rod cut plate` or `plate and { p | p not in rod }`,
 which were E040 at the word's own body and then E101 (#1923). The solid is the one `solid({ p | p in
@@ -65,11 +65,11 @@ circle, `Through(bore) cut plate` and `solid(Through(bore))` are what they are o
 were E080, "a swept solid is written over a face, and this is a circle".  So a hole is one line, or
 two where its faces are read: `hole := Through(bore)`, `hole cut plate`, then `plate.hole.bore`.
 
-**[0.410] `every` is the one "for all".** What holds all along something that runs was written `over t
+**[0.411] `every` is the one "for all".** What holds all along something that runs was written `over t
 { … }`, and `claim over t { … }` where it is judged, beside `every q in path: …` for a curve's points
 (#1924). Each is `every` now:
 
-| through 0.409 | now |
+| through 0.410 | now |
 |---|---|
 | `over t { A; B }` | `every t: { A; B }` |
 | `over t { A }` | `every t: A` |
@@ -95,7 +95,7 @@ its statements of every point. Not after `every b in S.faces:`, a condition, whi
 after `some`, whose block would say that one same point does all of it, which nothing here reads.
 Comparisons of a curve's points are still not read, and say which bound to write.
 
-**[0.409] A stated radius is its own seed.** A circle whose radius is stated, `radius(25) k`, started at
+**[0.410] A stated radius is its own seed.** A circle whose radius is stated, `radius(25) k`, started at
 radius 1 unless `hint(r: 25)` said the number again, and where the drawing had a freedom left it landed
 elsewhere (#1925). `radius(E)` starts the radius at `E` where no `hint(r: …)` is written, `E` read as a
 seed is. A written hint wins. A bound or a claim seeds nothing, but for what a `claim { … }` block
@@ -108,6 +108,41 @@ of the start: the rod's arcs start through their hinted places, and it comes to 
 6.590, within the reading's own error. Found by it: a part mated a quarter turn from where it is
 seeded (`u.std.x parallel std.y`) never solved where nothing else was left to move it, and now starts
 leant toward what it is mated to.
+
+**[0.409] What is said of one instance is said of it alone, and a bound compares like with like.** A solid
+joined to, cut from or kept with one instance's from outside its component changed every other instance's
+too, or was lost, with nothing said (#1948). In a set, `distance(q, o) <= 30deg` was a ball of 30 mm and is
+E103: the two sides of a bound on what is measured are one dimension. **So a plain number beside a
+measurement, `distance(q, o) + 3 <= 40mm`, is an error**, and `3mm` is written; one that is a whole side
+reads as before. A library's set given what its body does not take is E040 at the argument, used or not, and
+limits on a number in a set are E103, used or not. A mistake in a traced body has its own code, where every
+one was E103. What follows from a set refused is not said again (#1952).
+
+A chain of sets with no ring is read: over 31 sets deep it was refused as defined in terms of itself
+(E003). What limit there is, 2048 deep, is said as one, E103, and so is a set that comes to more than
+200,000 statements (#1951).
+
+A member of a set with no end of its own is ended by sets of points too, where they close about it, and a
+solid of its own with no end by what it is cut from or kept with. Both were E080 (#1953).
+
+Parts mated through a point placed from one of them start and solve alike, whatever the order of their
+statements, and a ring of mates that closes through such points is warned of (W126). A point placed from
+two parts at once still keeps to their order (#1955).
+
+A gear's blank names a face two of its members share by each of them, in any order, as any other body does. A
+round, a chamfer or a set given the second's name took nothing, and said nothing (#1958).
+
+A round over a low face may be held by the edges of both faces at once, and on past the end of its run where
+the edge lets its ball go there. Both were E080 (#1957). One whose ball would stand in another wall behind
+the edge was built, and is E080, naming the wall. `distance(c, wall) <= 0mm` of a set bounded by `S.reach` is
+the surface, where it was all that is behind it (#1931).
+
+`clear(0mm)` of a ball a hair into a seat of its own radius is decided, and `touches` reads a ring in its
+groove and a wall on another of the same curve (#1956).
+
+A body shrunk over an acute inside edge, as the foot of a leaning boss, is built: its distance took the
+wrong sign there and the build was refused (#1949). So is one grown whose boss leans a hair off square to
+the edge it crosses, or whose face only just meets a blend (#1950).
 
 **[0.408] A relation word stands in a chain.** A word a file defines or imports is written where a
 word of the language's is, before a link, `hz (l := line(a, b)) -> (k := line)`, or at a joint, `l ->
