@@ -402,6 +402,7 @@ mod solid_motion;
 mod solid_regressions;
 mod solid_sweep;
 mod solid_sweeps_examples;
+mod set_then_union;
 mod solids_as_sets;
 mod through_copies;
 mod through_first;

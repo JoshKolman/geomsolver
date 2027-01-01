@@ -400,7 +400,7 @@ pub fn evaluation_operands(sk: &Sketch, i: usize) -> Result<Vec<u32>, String> {
 
 /// Whether solid `i` has no end of its own, and is ended by the bodies it is applied to: a prism
 /// through everything (#737), a set kept with a body (#953, #1870), a roll through everything (#271).
-pub(super) fn ends_nowhere(sk: &Sketch, i: usize) -> bool {
+pub(crate) fn ends_nowhere(sk: &Sketch, i: usize) -> bool {
     match sk.solids[i].def {
         SolidDef::Through { .. } | SolidDef::Swept { roll: Roll::Through, .. } => true,
         SolidDef::Region { .. } => super::defined::kept_endless(sk, i),

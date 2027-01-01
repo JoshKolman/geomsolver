@@ -3062,6 +3062,10 @@ body's are (`body.bore.hole`).
   — `bored := solid(ring)`, `hole cut bored`, `part := solid(bored)`, `hub union part` — or cut a
   bore that leaves the hub's place.  A union that adds any material of its own the cuts leave (a
   boss bored through, standing proud of the plate) says nothing, nor one nothing cuts.
+- **A set written in the declaration is a body already made**: with `body := solid({ p | p in stock; p
+  not in bore })`, or `{ p | p in a; p in b }`, `boss union body` adds the boss to what the set makes, so
+  it fills the bore and stands outside `b`, whichever member is written first. What a statement says,
+  `bore cut body` or `b common body`, acts on the boss too.
 - **Draw what is added over the faces of what the body is made of**, not over the body's own: a set
   read from `low.near`, or from `bracket.faces` on a body a file gives, is joined with the other
   terms and cut like them. One read from `part.low.near` or `part.faces` acts on the body the others

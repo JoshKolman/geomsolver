@@ -593,6 +593,37 @@ placement carries inside the blank; CLI test readers zero the offset.
   that is no Boolean of solids, no exact construction is made of it, and the set made a solid (`rod :=
   solid(…)`) is one.
   `tests/through_first.rs` is the gate.
+- **A body's own set is made first, and what is in `union` with it is added to that** (#1929,
+  `Sketch::join_body`).  `boss union body`, `body := solid({ q | q in a; q in b })`, is
+  `(a ∩ b) ∪ boss`.  The set is the declaration's, whole where it is written, and a statement elsewhere
+  says something of the body it declares: read as the body rule's own lists, the set put its first
+  member in the stock and its second in the commons, and the boss was kept within whichever came
+  second.  A set read as a region, and `solid(made)` of a body made before, were always read so.
+  Word by word:
+  - **`union`**: added to what the set makes, whether its members are kept (`q in b`), left out (`q not
+    in c`), several (`q in a or q in b`) or a set that reads no face (`q in low`, `trimmed`).  A boss
+    fills what `q not in c` leaves out.
+  - **`cut` and `common`**: act on the set and on every union, as on any body: `(set ∪ unions) ∖ cuts ∩
+    commons`.  With no union they commute with the set's own members, so nothing is set apart.
+  - **A round, a chamfer, and whatever else reads the body's faces**: read the body as the set and the
+    statements make it, and act after them, fills then cuts (`faces::stratum`).  A round's fill is a
+    union that is no reason to set the set apart.
+  - **A tool through everything**: a member of the set is ended by the set's other members and never
+    goes through the boss; one a statement cuts with is ended by both.  One that is a member may not
+    be in `union` with the body too: E041, as where a statement cuts with it.
+  - **A member a statement says again** (`b common body`, `c cut body`, `a union body`) is the
+    statement's, and acts on the boss as well.
+  - **A set that holds another such body** reads it as made, all its statements among it.
+  - **`solid(plate)`, `{ q | q in plate }`, `solid()` and a union of solids alone** have no member to
+    hold an order with, and keep the body rule as it is: unions first, then cuts, then commons.
+  Nothing is ordered by where a statement stands, above the declaration or below it.  `SolidE::own`
+  counts the set's members at the head of each of a body's lists (`defined::own_set`, after
+  `stock_ended` has ended the stock, so both read one set); the first union that reads no face of the
+  body moves them to a body of its name, its stock (`Sketch::make_own_set`), which adds no step to a
+  face's route: `body.a.near` and `body.boss.far` are called what they were.  It is no layer of the
+  body's rounds (`faces::layer_bodies`).  `preview_body` joins by the same step.
+  `tests/set_then_union.rs` is the gate, each case in every order of its members and statements
+  against a sum of boxes.
 - **A refused solid is nothing, and names no solid** (#1911, `SolidDef::Empty`).  One the elaborator
   refuses once it is declared — a tool nothing ends, an empty body nothing joins, a solid made of
   itself (E041) — keeps its place and its name, and its definition is `Empty`: no operand, no entity,

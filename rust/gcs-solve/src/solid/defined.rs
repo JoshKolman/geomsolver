@@ -196,6 +196,10 @@ pub fn stock_ended(sk: &mut Sketch, i: usize) {
         return;
     }
     let by = bound[k];
+    // ended by a statement's, its own set has no end alone, so no order of the two is kept (#1929)
+    if k >= sk.solids[i].own[2] as usize {
+        sk.solids[i].own = [0; 3];
+    }
     if let [_] = united[..] {
         let SolidDef::Body { stock, bound, .. } = &mut sk.solids[i].def else { unreachable!("a body") };
         // the rest of them stand as they were written
@@ -208,13 +212,22 @@ pub fn stock_ended(sk: &mut Sketch, i: usize) {
             return m;
         }
         let def = SolidDef::Body { stock: by, on: Vec::new(), through: Vec::new(), bound: vec![m] };
-        sk.solids.push(crate::model::SolidE { material: None, def, ..sk.solids[i].clone() });
+        sk.solids.push(crate::model::SolidE { material: None, def, own: [0; 3], ..sk.solids[i].clone() });
         sk.solids.len() as u32 - 1
     }).collect();
     let SolidDef::Body { stock, on, .. } = &mut sk.solids[i].def else { unreachable!("a body") };
     *stock = members.remove(0);
     members.extend(late);
     *on = members;
+}
+
+/// **What a body's own set says, told from what statements will join to it** (#1929,
+/// `SolidE::own`): every member solid `i` has now is its set's.  Asked once the sets are built and
+/// before the body rule.
+pub fn own_set(sk: &mut Sketch, i: usize) {
+    if let SolidDef::Body { on, through, bound, .. } = &sk.solids[i].def {
+        sk.solids[i].own = [on, through, bound].map(|s| s.len() as u32);
+    }
 }
 
 /// **The tools through everything that nothing ends** (#737, #1911): a prism or a roll of no end

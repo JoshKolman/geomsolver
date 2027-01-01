@@ -52,6 +52,8 @@ pub(super) fn solids(
         // before the body rule puts anything on the stock, so what it adds is added to the same
         // body whichever of the set's members is written first (#1911)
         crate::solid::defined::stock_ended(sk, i);
+        // and what is put in `union` with it, to the body those make (#1929)
+        crate::solid::defined::own_set(sk, i);
     }
     body_rule(doc, sk, res, map, body, skip, diags);
     // one membership of a whole solid, `solid({ p | p in S })`, is `S`'s body, as `solid(S)` is,
@@ -325,14 +327,17 @@ fn body_rule(
         // **a swept solid that takes a feature is the body over its own sweep**: the name keeps
         // its index, so everything already reading it (a `through:` extent, a body's operand, a
         // view) reads the whole object, and the sweep moves to a stock of the same name, so a
-        // face is called what it was (`plate.near`) whether or not anything stands on it
-        if let Some(stock) = sk.as_body(b.i()) {
-            map.also_made(b, EntRef::solid(stock));
-        }
+        // face is called what it was (`plate.near`) whether or not anything stands on it; and a
+        // body's own set, of two members or more, moves so under what is in `union` with it (#1929)
+        let solids = sk.solids.len();
         // **the statement that would close a cycle is the one refused**, where it is written —
         // so a gesture writing it is refused at the gesture (#162 F4) — and the body is left as
         // the statements before it made it
-        if let Err(why) = sk.join_body(b.i(), word, a.i()) {
+        let joined = sk.join_body(b.i(), word, a.i());
+        for made in solids..sk.solids.len() {
+            map.also_made(b, EntRef::solid(made));
+        }
+        if let Err(why) = joined {
             diags.push(Diag::within(Code::E041, at, st.id, why));
             continue;
         }
