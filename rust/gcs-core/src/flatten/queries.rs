@@ -784,6 +784,7 @@ impl Walk<'_> {
     /// set's own condition is but of no face asking: once every set is made, for its lists to be
     /// had, and the claim kept for the drawing solved (`Expansion::face_claims`).
     pub(super) fn claim_faces(&mut self) {
+        self.faces.claiming = true;
         for c in std::mem::take(&mut self.aside.claims) {
             let vals = Vals::over(c.scope.vals.clone());
             let mark = std::mem::replace(&mut self.faces.at, c.at);
@@ -827,6 +828,7 @@ impl Walk<'_> {
             }
             self.faces.at = mark;
         }
+        self.faces.claiming = false;
     }
 
     fn waits(&mut self, q: &Query, solid: String) {
@@ -1041,7 +1043,8 @@ impl Walk<'_> {
 
     /// The faces `rest` read past `abs` names, asked under the prefix `at`: a solid's by a path
     /// (`FacePath::listed_by`), or a set's.  `None` where it names no faces, or none yet.  A face two of
-    /// the names are of is listed once, by the first of them (#1930): a set holds a thing once.
+    /// the names are of is listed once, by the first of them (#1930): a set holds a thing once.  A claim's
+    /// list has each name, told apart where the claim is judged (`EveryRead::each`).
     pub(super) fn listing(&self, abs: &str, rest: &[String], at: &str) -> Option<Listing> {
         let rest = self.past_faces(abs, rest);
         if let Some(set) = self.faces.sets.get(abs) {
@@ -1054,7 +1057,7 @@ impl Walk<'_> {
         let mut met = BTreeSet::new();
         let faces: Vec<String> = paths.iter().filter(|f| f.listed_by(rest, at))
             .map(|f| (given.layers.layer(at, &[f]), f.text()))
-            .filter(|(layer, f)| self.flush(abs, given, *layer).and_then(|x| x.shared(f))
+            .filter(|(layer, f)| self.faces.claiming || self.flush(abs, given, *layer).and_then(|x| x.shared(f))
                 .is_none_or(|face| met.insert((*layer, face))))
             .map(|(_, f)| f).collect();
         let nothing = faces.is_empty().then(|| names_no_face(abs, rest, paths)).flatten();

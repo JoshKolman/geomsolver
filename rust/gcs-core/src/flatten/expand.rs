@@ -2946,7 +2946,9 @@ impl Walk<'_> {
     pub(super) fn flush(&self, solid: &str, listed: &super::Listed, layer: usize) -> Option<&crate::solid::faces::Flush> {
         let layered = self.faces.given.get(solid)?.read.as_ref().ok()?;
         debug_assert!(listed.read.is_ok());
-        self.faces.flush.borrow_mut().entry((solid.to_string(), layer)).or_insert(self.faces.at);
+        if !self.faces.claiming {
+            self.faces.flush.borrow_mut().entry((solid.to_string(), layer)).or_insert(self.faces.at);
+        }
         Some(layered.flush(layer))
     }
 

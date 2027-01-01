@@ -1598,6 +1598,9 @@ struct FaceState {
     apart: BTreeSet<Apart>,
     /// See `Expansion::flush`: by the solid and its layer, the statement that asked first.
     flush: std::cell::RefCell<BTreeMap<(String, usize), Span>>,
+    /// Whether the claims over faces are read (`claim_faces`): each is judged where the drawing solves and
+    /// selects nothing here, so what it asks of flush faces is not kept to be read again.
+    claiming: bool,
     /// See `Expansion::pruned`.
     pruned: Vec<Pruned>,
     /// Each list of faces a `Pruned` holds, once, with the order it was first met in (#994):

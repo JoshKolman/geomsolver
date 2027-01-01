@@ -106,12 +106,13 @@ impl EveryRead {
         Ok(None)
     }
 
-    /// Each face of its list there is any of, by place, with whether its condition holds of it:
+    /// Each face of its list there is any of, once however many names it goes by, by place, with whether its condition holds of it:
     /// `None` where it cannot be read of it.
     pub fn each<'r>(&'r self, lists: &'r [List], pose: &'r dyn Pose)
         -> impl Iterator<Item = (usize, Option<bool>)> + 'r {
         let at = Reading { names: &self.names, lists, pose };
-        lists[self.over].faces.iter().enumerate().filter_map(move |(k, f)| at.there(f)
+        let list = &lists[self.over].faces;
+        list.iter().enumerate().filter_map(move |(k, f)| (at.there(f) && !at.again(&list[..k], f))
             .then(|| (k, at.holds(&self.cond, &mut vec![(self.bound.as_str(), f)]))))
     }
 
@@ -160,6 +161,12 @@ impl<'r> Reading<'r> {
     fn one(&self, p: &FaceAt, q: &FaceAt) -> bool {
         p.name == q.name || p.solid == q.solid && self.pose.solid(&p.solid)
             .is_some_and(|s| s.flush(p.layer.max(q.layer)).one(&p.face, &q.face))
+    }
+
+    /// Whether one of the names `before` is the face `f`'s too.
+    fn again(&self, before: &[FaceAt], f: &FaceAt) -> bool {
+        self.pose.solid(&f.solid).is_some_and(|s| s.flush(f.layer).shared(&f.face).is_some())
+            && before.iter().any(|g| self.one(g, f))
     }
 
     /// Whether `c` holds, `None` where it cannot be read.

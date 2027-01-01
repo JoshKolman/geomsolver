@@ -409,8 +409,10 @@ they meet. A symmetric family given one face by two names is one instance (`Walk
 a block or a word's `A`, has such a face once, by the first of its names (`listing`). A name and a
 round's cap lying on its face stay two things. Read where the faces are, in the layer the condition
 stands in, and again where the drawing solves (`flatten::FlushRead`): flush in one place and not in
-the other, the faces are read again at the solve, and E080 says so where that does not settle it.
-Gate: `flush_members::a_condition_over_a_face_of_two`,
+the other, the faces are read again at the solve, and E080 says so where that does not settle it. A
+claim over faces is judged by itself there, of each face once (`EveryRead::each`), and leaves
+nothing to be read again: no solid is built for it where none is asked for. Gate:
+`flush_members::a_condition_over_a_face_of_two`,
 `flush_members::an_edge_of_two_names_is_rounded_once`,
 `flush_members::sides_flush_only_where_the_drawing_solves`.
 

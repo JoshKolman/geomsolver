@@ -248,6 +248,11 @@ fn a_condition_over_a_face_of_two() {
             claim every a in sides: a in body.plate.faces\nclaim every a in sides: a in body.block.faces\n\
             claim every a in body.plate.faces: area(a) >= 48mm^2\n\
             claim every a in body.block.faces: a == body.block.near or a in body.plate.faces"));
+        // a claim asks it of each face once, whoever's it is
+        let e = drawn(&format!("{body}claim every a in body.faces: area(a) > 1mm^2"));
+        let [claim] = &e.face_claims[..] else { panic!("one claim") };
+        let judged = gcs_core::program::judge_faces(&e.sketch, &e.map, claim);
+        assert_eq!((judged.holds, judged.of), (Ok(true), 6), "{body}");
     }
 }
 
