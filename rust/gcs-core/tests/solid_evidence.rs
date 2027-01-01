@@ -200,7 +200,7 @@ fn empty_boundaries_are_explicitly_unbounded_and_cannot_certify() {
     let src = fixture()
         .replace("claim every", "removed := solid(result)\nresult cut removed\nclaim every")
         .replace("use std.solids\n", "use std.solids (cut)\n")
-        .replace("{ result clear(1mm) other }", "{ removed clear(1mm) other }");
+        .replace(": result clear(1mm) other", ": removed clear(1mm) other");
     let v = verdict(&src);
     assert_eq!(v.outcome(), SolidOutcome::Indeterminate);
     assert_eq!(v.valid_samples().count(), 37);
