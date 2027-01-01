@@ -2923,12 +2923,16 @@ pub fn solid_claim_text(v: &crate::diagnose::SolidVerdict) -> String {
         .measurement()
         .and_then(crate::clear::Measurement::interval)
     {
-        text += &format!(
-            ", measured {} (interval [{}, {}])",
-            crate::syntax::num(v.measured().unwrap_or_else(|| i.midpoint())),
-            crate::syntax::num(i.lower()),
-            crate::syntax::num(i.upper())
-        );
+        let (lower, upper) = (crate::syntax::num(i.lower()), crate::syntax::num(i.upper()));
+        // an overlap whose depth the facets know only to an interval has no figure of its own (#1967)
+        let loose = v.representative().and_then(|p| p.evaluation().ok())
+            .is_some_and(crate::clear::GeometricEvidence::loosely_deep);
+        text += &match v.measured().filter(|_| !loose) {
+            Some(d) => {
+                format!(", measured {} (interval [{lower}, {upper}])", crate::syntax::num(d))
+            }
+            None => format!(", measured only to the interval [{lower}, {upper}]"),
+        };
     }
     // two told apart by their boxes were not measured, and what is known is said as that (#1888)
     if let Some(d) = v.measurement().and_then(crate::clear::Measurement::at_least) {
