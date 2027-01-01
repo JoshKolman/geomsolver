@@ -2485,7 +2485,7 @@ bound; a round's radius may read an unknown of the drawing (`r: 0.3 * mn`).
 
 **Retired** (0.205), each refused naming its replacement: `inside` and `outside` (`in`, `not in`),
 `coincident` of a point and what it is in (`in`; a set since 0.205, a line, a round, a curve, an axis
-or a plane since 0.410), `boundary(S.side)` (`boundary(S)`), `side:` on a distance from a set
+or a plane since 0.411), `boundary(S.side)` (`boundary(S)`), `side:` on a distance from a set
 with an inside, `std.sets.Offset` (`{ q | q distance(<= d) S }`), and a sphere's or a cone's one number read
 as a bound: `p in std.sets.Sphere(c, r)` is on the sphere, and the ball is `std.sets.Ball`.
 
