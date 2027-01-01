@@ -937,8 +937,8 @@ placement carries inside the blank; CLI test readers zero the offset.
   other.  **The facets' search bounds that ball far more loosely than the film is thick**
   (`clear::overlap`: no cell of it is as thin), so the middle of its interval is no depth.  Where the
   interval is off by more than a hundredth of its middle (`GeometricEvidence::loosely_deep`), a
-  clearance of any `d` the facets refute is read of the exact solids too, its verdict unmoved.  What
-  is then measured is a ball found in both and climbed to the widest near it (`contact::climbed`), and
+  clearance of any `d` the facets refute is read of the exact solids too, and where those share
+  material the depth is theirs, its verdict unmoved.  What is then measured is a ball found in both and climbed to the widest near it (`contact::climbed`), and
   **the interval's far end is proved** (`contact::no_wider`): the middle of a ball of radius `r` in
   both stands in each shrunk by `r`, so where the kernel's common of the two so shrunk holds nothing
   there is none, to `SHARED`.  Each is shrunk from some of its faces and not all: a middle another

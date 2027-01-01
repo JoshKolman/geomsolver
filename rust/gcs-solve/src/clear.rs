@@ -484,12 +484,8 @@ fn deeper_known(
         return None;
     }
     let read = contact::read(a, b, None, known, a.to_local(solid::WorldPoint(near.at_a)).0).ok()?;
-    // one of no room asked is refuted by what the two share and by nothing else
-    if read.apart && no_room(&found.requirement) {
-        return None;
-    }
-    Some(in_contact(found.clone(), a, &a.relative(b, None).1, read))
-        .filter(|e| e.holds() == Some(false))
+    // (two that share nothing have no depth to read: what refutes them is the room asked)
+    (!read.apart).then(|| in_contact(found.clone(), a, &a.relative(b, None).1, read))
 }
 
 /// Whether a clearance is asked of nothing, which two that touch have: `clear(0)`.
