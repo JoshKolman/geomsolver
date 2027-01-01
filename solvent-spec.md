@@ -1,6 +1,6 @@
 # Solvent: A Declarative Language for Constrained Geometry
 
-**Specification, Draft 0.406 — December 2026**
+**Specification, Draft 0.407 — December 2026**
 
 What changed in each draft, newest first, is the
 [language changelog](docs/solvent-changelog.md); a **[0.n]** mark in the text below points at
@@ -467,7 +467,7 @@ c := circle(center: o) hint(r: 25)
 
 These are seed-class (§4.2, §4.3) and semantically inert (P3). They are the primitive form; §11's `hint` statement remains, for the case it is actually good at.
 
-**[0.406] A stated radius is its own seed.** Where `radius(E)` states a circle's radius, or an arc's,
+**[0.407] A stated radius is its own seed.** Where `radius(E)` states a circle's radius, or an arc's,
 and no `hint(r: …)` seeds it, the radius starts at `E`: `rim := radius(size) circle(center: o)` says
 the number once. `E` is read as a seed is, over the numbers known and the seeds of the unknowns it
 names, never over a solved value; where it names an unknown nothing seeds it says nothing here.

@@ -1234,7 +1234,7 @@ before ports 0.9 s to 0.4 s.
   the number, not that the number is seed-class** — so a **callout placement keeps its bare `at`**:
   inert, but nothing in the solve path writes one (`callout::drag`/`callout::reset` are a person
   acting).
-- **A radius nothing seeds, stated, starts there** ([0.406], #1925: `radius(E) c`;
+- **A radius nothing seeds, stated, starts there** ([0.407], #1925: `radius(E) c`;
   `entities::stated_radii`, held on `Deferred::Radius`).  Read once everything is built and **before
   any relation is settled**: a tangency's side and a place along a circle are read off the radius.
   `E` over the numbers known and the seeds its unknowns are declared with (`stated_length`); one over

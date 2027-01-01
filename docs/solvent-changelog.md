@@ -4,7 +4,7 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.406] A stated radius is its own seed.** A circle whose radius is stated, `radius(25) k`, started at
+**[0.407] A stated radius is its own seed.** A circle whose radius is stated, `radius(25) k`, started at
 radius 1 unless `hint(r: 25)` said the number again, and where the drawing had a freedom left it landed
 elsewhere (#1925). `radius(E)` starts the radius at `E` where no `hint(r: …)` is written, `E` read as a
 seed is. A written hint wins. A bound or a claim seeds nothing, but for what a `claim { … }` block
