@@ -280,8 +280,9 @@ fn a_rounded_body_is_kept_with_a_cylinder() {
 }
 
 /// **A half-space's node refused is said by its solid** (#1869): no document reaches it, so a
-/// body is made of what a convex edge's fill is lowered to, nothing, and its half-space asked for
-/// alone.  The name is what its statement is found by (`program::refusal_site`).
+/// body is made of what a convex edge's fill is lowered to, nothing, and asked for: its half-space,
+/// asked for alone, has no end and is refused as that (#1966).  The name is what its statement is
+/// found by (`program::refusal_site`).
 #[test]
 fn a_half_space_with_no_material_is_said_by_its_solid() {
     use gcs_core::model::SolidDef;
@@ -292,8 +293,10 @@ fn a_half_space_with_no_material_is_said_by_its_solid() {
     let SolidDef::Body { stock, bound, .. } = &mut e.sketch.solids[half].def else { panic!("`half` is a body") };
     *stock = fill;
     let region = bound[0] as usize;
-    let why = e.sketch.exact_solid(region).err().expect("bounded by nothing");
+    let why = e.sketch.exact_solid(half).err().expect("bounded by nothing");
     assert!(why.starts_with("`half`: ") && why.contains("no material"), "{why}");
+    let why = e.sketch.exact_solid(region).err().expect("a half-space alone");
+    assert!(why.starts_with("`half` has no end"), "{why}");
 }
 
 /// A ring of bore 10 and rim 40, and a square block 60 across, both 20 high from the page's
