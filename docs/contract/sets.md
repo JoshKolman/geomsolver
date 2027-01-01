@@ -1262,6 +1262,26 @@ obtuse, tangent seams, a cusp, corners where both kinds of edge meet, a notch's 
 boss's ellipse, each against a distance worked out apart from the boundary, whichever order the faces
 are asked in; `grown_leaning::a_boss_is_shrunk_over_the_acute_side_of_its_foot` and
 `a_boss_shrunk_over_its_foot_is_meshed_from_its_field` the bodies built and meshed.
+**An edge is convex or concave where it is asked, not all along it** (#1975,
+`BodyFaces::signed_distance`, `BodyFaces::turns`): two walls that pass through each other's tangent
+plane where they meet turn their edge from the one to the other.  A mitred elbow's ellipse is convex
+round the outside of the bend and concave in its throat.  The kernel's Booleans part an edge there,
+where the two surfaces touch, and a loft's wall ends on its edge and says its own side; but a body
+given by a file has the ellipse whole, and some swept bodies have such edges too (the bore of
+`solid_sweeps/folded_ring.sv`).  Read by its middle, the distance had the other sign all through the
+throat.  The distance at an edge is signed by its two faces at the nearest point: outside between
+their outward normals, inside between those turned about.  Where the point is between neither (the
+foot found on a sheet is not the nearest there is), or the normals cancel but for their rounding (a
+cusp), the solid is asked at the point.  And an edge that turns is convex from neither side in what
+is said of the faces' shape (`Reading::convex_pieces`, `BodyFaces::bulging`, `is_convex`): taken for
+convex, the elbow's walls were two whole cylinders' common part, and the elbow shrunk was meshed
+closed with both its ends missing.  The material's angle is read at the point asked.
+`tests/turning_edges.rs` is the gate: elbows given and united, of three bends, held round their
+mitre and about its two turns to a search of the boundary; one grown and shrunk with the edge's
+middle convex, concave and where it turns; sets of points kept by their distance from it; and a
+loft's twisted wall; and `body_sides::the_distance_from_a_cusp_aslant_is_signed_as_the_material_is`
+the cusp.  Not yet so: the kernel's offset reads such an edge at one place, so an exact build of that
+elbow grown or shrunk can be refused by its field, in the gate's words.
 Refused by name, the field's: the reach of only some of a body's faces, a body a term of which
 reads its faces (a round), and what the kernel's offset refuses, in its words.  The native host
 refuses an `offset` node by name.  `tests/grown.rs` is the gate (a block, a post, a hex bar and a
