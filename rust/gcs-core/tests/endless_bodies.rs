@@ -80,7 +80,7 @@ fn the_innermost_is_refused_once() {
 /// a prism is.
 #[test]
 fn no_other_tool_ends_what_is_made_of_it() {
-    let roll = "tc := point hint((8, 0, 0))\nfix((8, 0, 0)) tc\nball := std.sets.Sphere(tc, r: 2mm)\n\
+    let roll = "tc := point hint((8, 0, 0))\nfix((8, 0, 0)) tc\nball := std.sets.Ball(tc, r: 2mm)\n\
         mo := point hint((16, 0, 0))\nmt := point hint((16, 1, 0))\nfix((16, 0, 0)) mo\nfix((16, 1, 0)) mt\n\
         mid := line(mo, mt)\nr := frame\nr turns(1) mid\nconstruction b := solid(ball)\n\
         tool := solid({ q | some t: q in b at(under: r) t })\ntool cut plate";
@@ -223,4 +223,24 @@ fn a_body_the_solve_leaves_open_is_refused_then() {
     close(built(&solved(&square), "body"), 3200.0, &square);
     let said = told(&text("parallel(sense: same) std.x"));
     assert!(said.len() == 1 && said[0].starts_with("E080 `body` has no end"), "{said:?}");
+}
+
+/// A tool and its own copy turned across it end each other (#1968), whatever the tool cuts, and a body
+/// of either alone is refused: a prism's own sides, put round by a copy, end no more of it.
+#[test]
+fn a_tool_and_its_turned_copy_are_a_body_and_neither_alone_is() {
+    let turned = "turned := slot at(under: m) 90deg";
+    for of in orders(&["both := solid({ q | q in slot; q in turned })", turned, "slot cut plate"]) {
+        let text = drawn(&[&[SLOT, PLATE][..], &of, &["body := solid(both)"]].concat());
+        let e = solved(&text);
+        for (name, v) in [("both", 16.0 * 40.0 * 40.0), ("body", 16.0 * 40.0 * 40.0), ("plate", 400.0)] {
+            close(built(&e, name), v, &text);
+        }
+        // (the copy written alone is itself a solid with no end, so only what is asked of stands)
+        for (keep, made, last) in [("", "solid(slot)", "other"), (turned, "solid(turned)", "turned")] {
+            let text = text.replace("both := solid({ q | q in slot; q in turned })", "").replace(turned, keep)
+                .replace("body := solid(both)", &format!("other := {made}"));
+            refuses(&text, last);
+        }
+    }
 }

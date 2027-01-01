@@ -24,6 +24,10 @@ pub fn general(sk: &Sketch, solid: usize) -> Result<crate::solid::field::RegionF
     };
     // a set kept in common with a body may have the body's end, not one of its own (#953, #1870)
     let bounded = !crate::solid::defined::kept_endless(sk, solid);
+    if terms.is_empty() && !bounded {
+        // all of space, less what the body it is the stock of leaves out (#1968)
+        return Ok(crate::solid::field::RegionField::everywhere());
+    }
     let made = field_of(sk, &s.name, terms, bounded, &mut Vec::new(), &mut Boxes::new())?;
     // what it is outside of ends nothing, though it is a body read (#1923)
     if bounded && made.support().is_none() && crate::solid::defined::only_outside(sk, solid) {
