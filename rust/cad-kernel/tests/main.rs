@@ -84,6 +84,7 @@ mod fillet_definition;
 mod fits_between;
 mod fmath;
 mod flush_end;
+mod flush_names;
 mod foot_over_fillet;
 mod grazed_walls;
 mod grown_over_an_edge;

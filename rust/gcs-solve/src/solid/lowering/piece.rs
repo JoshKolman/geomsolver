@@ -75,7 +75,7 @@ pub(super) fn build(body: &crate::solid::faces::BodyFaces, f: &Faces, section: S
         };
         let along = f.pairs().iter().map(|&[i, j]| {
             let own = body.edges_between(&[ids[i]], &[ids[j]]);
-            let es = body.runs(&body.edges_between(&groups[i], &groups[j])).into_iter()
+            let es = body.runs(&body.creases(&groups[i], &groups[j])).into_iter()
                 .find(|run| own.iter().any(|e| run.contains(e))).unwrap_or(own);
             ([i, j], es)
         }).collect();
@@ -100,7 +100,7 @@ pub(super) fn build(body: &crate::solid::faces::BodyFaces, f: &Faces, section: S
         // (#962), and not where one piece of it does
         for &[i, j] in f.pairs() {
             let own = body.edges_between(&[ids[i]], &[ids[j]]);
-            let es = body.runs(&body.edges_between(&groups[i], &groups[j])).into_iter()
+            let es = body.runs(&body.creases(&groups[i], &groups[j])).into_iter()
                 .find(|run| own.iter().any(|e| run.contains(e))).unwrap_or(own);
             let faces: Vec<usize> = groups[i].iter().chain(&groups[j]).copied().collect();
             bounds.extend(ends_at_all(body, &body.end_faces(&es, &faces, Some(section.size()))));
@@ -357,7 +357,7 @@ fn run(body: &crate::solid::faces::BodyFaces, ga: &[usize], gb: &[usize], within
     let whole = rolls != Rolls::Own;
     // the kernel's tolerance over the body (`geom::tolerance` of its box's diagonal)
     let tol = { let (lo, hi) = body.bounds(); crate::brep::geom::tolerance(distance(lo, hi)) };
-    let edges = body.edges_between(ga, gb);
+    let edges = body.creases(ga, gb);
     // an edge's two faces, `ga`'s first; none where it is not between two
     let ordered = |e: u32| match *body.faces_of(e) {
         [f0, f1] => Some(if ga.contains(&f0) { (f0, f1) } else { (f1, f0) }),

@@ -532,7 +532,7 @@ cell from its boundary is of the cell's shell.
 split's and an arrangement's alike), so the cells either side are classified apart; then, in a
 Boolean's or a split's result or a swept solid's, an edge a meeting laid — a touch, or another
 operand's surface crossing a face where none of that operand is kept — is no edge wherever one face
-of an operand is kept on both sides of it: that face's pieces joined again across it, and a slit
+of an operand is kept on both sides of it, answering to the same names (the rule below): that face's pieces joined again across it, and a slit
 left inside it closed, so the result is the manifold B-rep it would be had the meeting never been
 laid, its faces whole and touching where they touch. A meeting bounding a face kept on one side only
 stays an edge, and an operand's own edge (a seam) is never taken out
@@ -540,6 +540,32 @@ stays an edge, and an operand's own edge (a seam) is never taken out
 on a block united and cut either way; `a_hole_whose_caps_touch_the_bore_and_the_rim_is_cut_whole`,
 the V-twin disc's set-screw hole, its caps tangent to the bore and the rim, at twelve angles, to its
 section's run in closed form; `a_split_heals_a_touch_out_of_each_cell`).
+
+## A face on the boundary of two written operands answers to both names, and is parted where one of them ends
+
+**Gate:** `flush_names::the_sides_two_members_share_are_faces_of_both`,
+`flush_names::a_face_flush_over_a_part_is_parted_there`,
+`flush_names::three_members_flush_are_three_names`,
+`flush_names::rods_on_one_axis_share_their_wall`,
+`flush_names::faces_turned_to_one_another_are_none_or_both_s`,
+`flush_names::what_a_round_makes_names_no_face_it_is_laid_on`.
+
+Where two operands' faces lie on one surface, one piece stands for both: the first operand's, its
+surface and its sense (#1930). Which operand is first is the order a body's terms are written in, and the
+body is the same set in every order, so the piece takes the other's name beside its own
+(`FaceOrigin::others`, each name once and in order), and the names another Boolean gave either. What each
+name covers is then what its operand leaves on the result, in every order, on any kind of surface.
+
+- **Where only a part of a face is on the other operand, that part is a face.** A name given to the whole
+  face would cover what the other operand never bounded, and by one order alone. So `heal` joins the pieces
+  of a face again only where they answer to the same names. A boss standing on the plane its plate stands on
+  leaves a disc of both in the plate's underside.
+- **Faces turned to one another.** Two operands joined back to back leave no face where they meet. A cut that
+  only touches a face leaves it a face of both: the cut's boundary is its complement's.
+- **Only an operand a statement writes gives its name** (`combined_written`). What a round or a chamfer
+  makes is laid on the faces it rounds and is no operand of theirs (`combined_known`), and a name under no
+  solid says nothing of whose face it is.
+- **A face's own name, `solid` and `face`, is the first operand's**, as it was: the one name a file gives it.
 
 ## A given meeting is held to the tolerance where two meetings on a face are crossed, not to a trace's reach
 

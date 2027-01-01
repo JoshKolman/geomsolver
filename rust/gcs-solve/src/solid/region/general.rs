@@ -171,7 +171,7 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
                 // the material's angle is at an edge, two faces of one body meeting (#961)
                 let [ra, rb] = <[_; 2]>::try_from(crate::solid::faces::one_body(sk, &[a, b], read)
                     .map_err(named)?).ok().expect("two readings");
-                let edges = ra.body.edges_between(&ra.faces, &rb.faces);
+                let edges = ra.body.creases(&ra.faces, &rb.faces);
                 let body = ra.body.clone();
                 let (cmp, lo, hi) = (t.cmp, lo, t.hi.unwrap_or(lo));
                 reads_faces = true;

@@ -12,6 +12,7 @@ use crate::model::{FaceRef, RegionShape, RegionTerm, Sketch, SolidDef, Target};
 use std::collections::BTreeSet;
 
 mod body;
+mod flush;
 mod layers;
 mod lays;
 mod meets;
@@ -19,6 +20,7 @@ mod path;
 pub(crate) use body::along_run;
 pub use body::{not_one_body, one_body, reading, BodyFaces, Bound, EndBy, Level, Read, Reading};
 pub(crate) use body::TANGENT;
+pub use flush::Flush;
 pub use layers::layer;
 pub use lays::Lays;
 pub use meets::{Meeting, Meets};
@@ -391,7 +393,7 @@ impl ListedFaces {
         // each patch under its face's name, in one pass over the stratum
         let mut by_name: std::collections::BTreeMap<(&[String], &str), Vec<usize>> =
             Default::default();
-        for (k, p) in read.paths().iter().enumerate() {
+        for (k, p) in (0..read.paths().len()).flat_map(|k| read.names(k).map(move |p| (k, p))) {
             by_name.entry((&p.route, &p.face)).or_default().push(k);
         }
         let faces = listed.iter().map(|f| {
@@ -496,7 +498,7 @@ fn layer_bodies(sk: &Sketch, body: usize) -> Vec<usize> {
 #[derive(Clone, Debug)]
 pub struct Layered {
     /// Each layer's reading, the lowest first.
-    layers: Vec<(Meets, Lays, std::sync::Arc<ListedFaces>)>,
+    layers: Vec<(Meets, Lays, Flush, std::sync::Arc<ListedFaces>)>,
 }
 
 impl Layered {
@@ -508,13 +510,13 @@ impl Layered {
             return Err(Unread::Unbuilt(super::UNEVALUATED.into()));
         }
         let layers = (0..layers.bodies.len()).map(|k| {
-            layers.read(sk, listed, k).map(|l| (Meets::of(&l), Lays::of(&l), std::sync::Arc::new(l)))
+            layers.read(sk, listed, k).map(|l| (Meets::of(&l), Lays::of(&l), Flush::of(&l), std::sync::Arc::new(l)))
         }).collect::<Result<Vec<_>, _>>()?;
         Ok(Layered { layers })
     }
 
     /// Layer `layer`'s reading (the top's, past it).
-    fn at(&self, layer: usize) -> &(Meets, Lays, std::sync::Arc<ListedFaces>) { &self.layers[layer.min(self.layers.len() - 1)] }
+    fn at(&self, layer: usize) -> &(Meets, Lays, Flush, std::sync::Arc<ListedFaces>) { &self.layers[layer.min(self.layers.len() - 1)] }
 
     /// Which faces meet in layer `layer`.
     pub fn meets(&self, layer: usize) -> &Meets { &self.at(layer).0 }
@@ -522,8 +524,11 @@ impl Layered {
     /// How each face lies in layer `layer`.
     pub fn lays(&self, layer: usize) -> &Lays { &self.at(layer).1 }
 
+    /// Which names are names of one face in layer `layer` (#1930).
+    pub fn flush(&self, layer: usize) -> &Flush { &self.at(layer).2 }
+
     /// The faces themselves in layer `layer`, which a point is on or off (`ListedFaces::through`).
-    pub fn faces(&self, layer: usize) -> &ListedFaces { &self.at(layer).2 }
+    pub fn faces(&self, layer: usize) -> &ListedFaces { &self.at(layer).3 }
 }
 
 /// `BodyFaces::read`, remembered against what it reads (`Caches::faces`): the stratum, so

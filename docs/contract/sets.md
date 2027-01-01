@@ -643,7 +643,13 @@ reference (`model::FaceRef { solid, path, surface }`: `pad.plate.near`, `pad.bos
 halves — then the face's own name); `FacePath::matches` (segments from the first, never a
 suffix; [0.157] a step written without an index naming a copy's, `drill` for `drill[1]`
 and `drill[0][1]`, never `drill[1]` for `drill[1][0]`, `same_step`) is the one rule, read by `BodyFaces::faces` and the flattener's `face_links`, and
-`face_paths` enumerates the same walk with `SolidE::caps`, the one cap table. **An operand's step
+`face_paths` enumerates the same walk with `SolidE::caps`, the one cap table. **A face on the boundary of
+two operands answers to both names** (#1930, `BodyFaces::names`, the kernel's `FaceOrigin::others`): the one it
+is said by is the first written member's (`BodyFaces::paths`), and a reference by any reads it, so
+`body.plate.faces` is the part of the body's boundary on `plate`'s in whatever order the members stand. It
+holds of a flat face and a curved one, of any number of members flush together, of a member taken away
+(`not in`), whose boundary is its complement's, and over a part of a face, which is then a face of its own;
+faces of two joined members turned to one another are no face of the body. Gate: `tests/flush_members.rs`. **An operand's step
 is its path as the body's scope writes it** ([0.203], #760; `document::step_through`, over two
 written names `step_between`, the one reading — `operand_primitives`, `past_step`, the layers'
 labels, the recipe's per-body `steps` the kernel names faces by (a node has no step of its own),

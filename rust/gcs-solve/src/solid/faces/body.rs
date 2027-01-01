@@ -7,7 +7,7 @@ use crate::brep::topo::EdgeCurve;
 use crate::model::{FaceRef, Sketch};
 use crate::fmath::Det;
 use crate::space::{add, cross, distance, dot, lerp, norm, scale, sub};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 use super::{cached, readers_of, without, FacePath};
 
@@ -77,6 +77,11 @@ pub struct BodyFaces {
     origin: V,
     /// Each face's name as the body names it, beside `loc.b.faces`.
     paths: Vec<FacePath>,
+    /// Beside `paths`, each face's names in the other operands it lies on the boundary of (#1930): none for
+    /// a face of one.
+    also: Vec<Vec<FacePath>>,
+    /// Each name a face answers to, and the faces that do, where some face has several (`creases`).
+    whole: std::sync::OnceLock<Vec<(FacePath, BTreeSet<usize>)>>,
     /// Whether each face is a round's or a chamfer's cap (`lowering::CAPS`): where a piece the
     /// lowering table builds ends on a face of the body, its end on that face's surface.
     caps: Vec<bool>,
@@ -178,8 +183,17 @@ impl BodyFaces {
             crate::solid::exact::build_stratum(from, body, true)
         }.map_err(|e| format!("`{name}`'s faces: {e}"))?;
         let primitives = crate::solid::document::operand_primitives(from, body);
-        let paths = ex.named.iter().map(|(of, face)| {
-            FacePath::new(primitives.get(of).map_or(of.as_str(), |(route, _)| route.as_str()), face)
+        let path = |of: &str, face: &str| {
+            FacePath::new(primitives.get(of).map_or(of, |(route, _)| route.as_str()), face)
+        };
+        let paths: Vec<FacePath> = ex.named.iter().map(|(of, face)| path(of, face)).collect();
+        // (two operands drawn by one name give a face on both one path)
+        let also = ex.brep.faces().iter().zip(&paths).map(|(f, own)| {
+            let mut more: Vec<FacePath> = Vec::new();
+            for p in f.name.others().iter().map(|n| path(&n.solid, &n.face)) {
+                if p != *own && !more.contains(&p) { more.push(p); }
+            }
+            more
         }).collect();
         // a round's or a chamfer's cap: a face the table's construction names `far`, `near`,
         // `start` or `end`, of a region over the body's faces it recognises (`face_paths`' rule),
@@ -195,6 +209,7 @@ impl BodyFaces {
         }).collect();
         let mut faces = BodyFaces::of(ex, paths);
         faces.caps = caps;
+        faces.also = also;
         Ok(BodyFaces { stratum, ..faces })
     }
 
@@ -237,7 +252,8 @@ impl BodyFaces {
         }
         let shells = joined.labels();
         let caps = vec![false; loc.b.faces().len()];
-        let mut faces = BodyFaces { loc, mm, origin, paths, caps, convex: Vec::new(), size, edges, bounding,
+        let also = vec![Vec::new(); loc.b.faces().len()];
+        let mut faces = BodyFaces { loc, mm, origin, paths, also, whole: Default::default(), caps, convex: Vec::new(), size, edges, bounding,
             reach, shells, seams: Vec::new(), chains: Vec::new(), surfaces: Default::default(),
             areas: Vec::new(), radii: Vec::new(), rims: Vec::new(), nappes: Vec::new(),
             named: Default::default(), stratum: None, id: next_id() };
@@ -264,8 +280,15 @@ impl BodyFaces {
         self.chains = smooth.labels().0;
     }
 
-    /// Each face's name as the body names it, beside its boundary's faces (`brep`).
+    /// Each face's name as the body names it, beside its boundary's faces (`brep`): the one it is
+    /// said by, where it answers to several (`names`).
     pub fn paths(&self) -> &[FacePath] { &self.paths }
+
+    /// **Every name face `fi` answers to** (#1930): the one it is said by, then its name in each other
+    /// operand it lies on the boundary of.
+    pub fn names(&self, fi: usize) -> impl Iterator<Item = &FacePath> {
+        self.paths.get(fi).into_iter().chain(self.also.get(fi).into_iter().flatten())
+    }
 
     /// Face `fi` as a refusal names it: its path as the document reads it, in backticks, or a
     /// face of a body a file gives as one of its faces (`vocab::face_quoted`).
@@ -485,7 +508,7 @@ impl BodyFaces {
         if let Some(fs) = self.named.lock().ok().and_then(|m| m.get(&f.path).cloned()) {
             return fs;
         }
-        let fs = (0..self.paths.len()).filter(|&i| self.paths[i].named_by(&f.path)).collect();
+        let fs = (0..self.paths.len()).filter(|&i| self.names(i).any(|p| p.named_by(&f.path))).collect();
         let fs = self.with_caps(fs);
         if let Ok(mut m) = self.named.lock() {
             m.insert(f.path.clone(), fs.clone());
@@ -500,7 +523,7 @@ impl BodyFaces {
     /// then truly gone (a corner's fan beside them carries no name, being no face of the cutter's).
     pub fn unnamed_over(&self, f: &FaceRef) -> Option<[String; 2]> {
         f.path.paths().iter().flat_map(|path| (1..path.len()).rev().map(move |k| (path, &path[..k]))).find_map(|(path, prefix)| {
-            let mut lengths = self.paths.iter().filter(|p| p.matches(prefix)).map(|p| p.segments().count()).peekable();
+            let mut lengths = self.paths.iter().chain(self.also.iter().flatten()).filter(|p| p.matches(prefix)).map(|p| p.segments().count()).peekable();
             lengths.peek()?;
             lengths.all(|n| n == prefix.len()).then(|| [path.join("."), prefix.join(".")])
         })
@@ -547,6 +570,9 @@ impl BodyFaces {
         }
         out
     }
+
+    /// Whether face `fi` is a round's or a chamfer's cap (`caps`).
+    pub(crate) fn is_cap(&self, fi: usize) -> bool { self.caps[fi] }
 
     /// The caps round `fi` ends in (`caps`): those sharing an edge with it that its own operand left,
     /// lying on the faces it ends on and no more than the round's own flat ends.
@@ -777,9 +803,54 @@ impl BodyFaces {
             fs.iter().flat_map(|&fi| self.edges[fi].iter().copied()).collect()
         };
         let (ea, eb) = (of(a), of(b));
-        ea.intersection(&eb).copied()
+        // (a patch of both, a face of two operands', bounds the two apart only where another is beyond)
+        let shared = a != b && a.iter().any(|f| b.contains(f));
+        let between = |e: u32| self.faces_of(e).iter()
+            .any(|f| a.contains(f) && self.faces_of(e).iter().any(|g| g != f && b.contains(g)));
+        ea.intersection(&eb).copied().filter(|&e| !shared || between(e))
             .filter(|&e| matches!(self.loc.b.edges()[e as usize].curve, EdgeCurve::Curve(_)))
             .collect()
+    }
+
+    /// **The edges along which a face `a` of a body's meets a face `b`**, each all the faces of its name:
+    /// what a round or a chamfer between them goes along (#1930).  `edges_between`, but for the edges
+    /// with both operands on either side: where two operands are flush on both faces of an edge, it is an
+    /// edge of the one and an edge of the other, and no edge where one goes on from the other.  A face is
+    /// what it covers, so one face of two names is either operand's.
+    pub fn creases(&self, a: &[usize], b: &[usize]) -> Vec<u32> {
+        let edges = self.edges_between(a, b);
+        let several = |fs: &[usize]| fs.iter().any(|&f| self.also.get(f).is_some_and(|x| !x.is_empty()));
+        if edges.is_empty() || !several(a) || !several(b) {
+            return edges;
+        }
+        let whole = self.whole.get_or_init(|| {
+            let mut of: BTreeMap<&FacePath, BTreeSet<usize>> = BTreeMap::new();
+            for fi in (0..self.paths.len()).filter(|&fi| !self.caps[fi]) {
+                self.names(fi).for_each(|p| { of.entry(p).or_default().insert(fi); });
+            }
+            of.into_iter().map(|(p, fs)| (p.clone(), fs)).collect()
+        });
+        let named = |fs: &[usize]| -> Vec<Vec<&str>> {
+            let fs: BTreeSet<usize> = fs.iter().copied().filter(|&f| !self.caps[f]).collect();
+            whole.iter().filter(|(_, own)| *own == fs).map(|(p, _)| p.segments().collect()).collect()
+        };
+        let (named_a, named_b) = (named(a), named(b));
+        if named_a.is_empty() || named_b.is_empty() {
+            return edges;
+        }
+        // whether face `f` is on the operand `of` (the path as far as it)
+        let on = |f: usize, of: &[&str]| self.names(f).any(|p| {
+            let mut mine = p.segments();
+            of.iter().all(|s| mine.next() == Some(*s))
+        });
+        // the operands two names part at, and whether the edge of `f` and `g` is one of each
+        let each_s = |m: &[&str], n: &[&str], f: usize, g: usize| {
+            let k = m.iter().zip(n).take_while(|(x, y)| x == y).count();
+            k < m.len() && k < n.len() && on(f, &n[..=k]) && on(g, &m[..=k])
+        };
+        edges.into_iter().filter(|&e| self.faces_of(e).iter().any(|&f| a.contains(&f)
+            && self.faces_of(e).iter().any(|&g| g != f && b.contains(&g)
+                && named_a.iter().any(|m| named_b.iter().any(|n| !each_s(m, n, f, g)))))).collect()
     }
 
     /// The point of edges `es` nearest `p`: its edge, its place (millimetres), and its distance
@@ -1838,16 +1909,26 @@ impl BodyFaces {
 
     /// **Whether face `c` is another body's than every one of `faces`** (#994): each a face of a
     /// primitive the document drew (`FacePath::route`, none a round made, `FacePath::of`), and
-    /// `c`'s another primitive than each of theirs — a boss's wall unioned onto a flange, a cutter's
+    /// `c` on the boundary of none of their primitives — a boss's wall unioned onto a flange, a cutter's
     /// wall cut from it, beside the flange's top and side.  A round never takes another body's
     /// material, so a run ends on such a face, kept on its own side of it, however the face stands:
     /// one turning back over the run at a reflex corner (`ends_at`) — where a side of the run's own
     /// body is no end, the run ending square — and a plane the run's smooth chain ends on beyond a
-    /// seam (`chain_ends`).  A body read off a boundary names no primitive: none is another's.
+    /// seam (`chain_ends`).  A body read off a boundary names no primitive: none is another's.  Where a
+    /// face lies on the boundary of several (#1930), theirs is the one they have a face of alone: the
+    /// piece of a flange's top a boss stands flush in is the flange's top still, and the boss's wall
+    /// another body's.  Of a face with no such primitive, each is.
     fn another_body(&self, c: usize, faces: &[usize]) -> bool {
-        let p = &self.paths[c];
-        let drawn = |q: &FacePath| q.of.is_none() && !q.route.is_empty();
-        drawn(p) && faces.iter().all(|&f| drawn(&self.paths[f]) && self.paths[f].route != p.route)
+        let drawn = |i: usize| self.paths[i].of.is_none() && !self.paths[i].route.is_empty();
+        if !drawn(c) || !faces.iter().all(|&f| drawn(f)) {
+            return false;
+        }
+        let routes = |f: usize| self.names(f).map(|p| &p.route).collect::<BTreeSet<_>>();
+        let of: Vec<_> = faces.iter().map(|&f| routes(f)).collect();
+        let alone: BTreeSet<_> = of.iter().filter(|r| r.len() == 1).flatten().collect();
+        let mine = routes(c);
+        mine.iter().all(|r| !alone.contains(r)) && of.iter()
+            .all(|r| r.iter().any(|x| alone.contains(x)) || r.is_disjoint(&mine))
     }
 
     /// Whether a run kept on the side `sign` of face `c` (`σ·side <= 0`) is kept out of the solid

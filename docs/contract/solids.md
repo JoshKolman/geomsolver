@@ -1355,6 +1355,12 @@ placement carries inside the blank; CLI test readers zero the offset.
   A name whose face a boolean ate is a *fact the report carries*, never an error.
   E080 a face that is not a loop on one plane, E081 a revolution's axis, E082 a face a body no
   longer has.  A section cut across its own view is the drawing's to refuse (`drawing::render`).
+- **A face of two members has one name where there is room for one** (#1930): the first written member's.
+  A STEP file's `ADVANCED_FACE`, a glTF group, a mesh's groups, an edge's two faces and a callout's feature
+  are each the face once, by that name, so a file's names are what they were. What is asked by a name
+  (`--where`, `positions_where`) answers under every name the face has (`EvaluatedSolid::shared_areas`), and the
+  solid's own area counts it once. Gate: `flush_members::a_face_is_measured_under_each_name`,
+  `flush_members::a_file_names_a_face_once`.
 - **A solid is called by the name the language reads it by** (#904 A14, `Sketch::solid_name`):
   a block's copy by its index on the declaration it holds (`vocab::public_path`) — the `pin` copy
   1 of a `repeat` in an instance `box` makes is `box.pin[1]`, the `body` of an instance `planet`

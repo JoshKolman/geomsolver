@@ -13,6 +13,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   are met, united and cut (#1936).
 - `boolean::SHARED`: how deep, in tolerances, two solids whose common holds nothing may yet share
   material. What a verdict that two solids are disjoint may state (#1936).
+- A face on the boundary of two of a body's operands answers to both their names (`FaceOrigin::others`),
+  whichever comes first. It had the first's alone, so what was rounded between two members with flush sides
+  changed with the order they were written in. Where only a part of a face is flush with the other
+  operand's, that part is a face of its own. `Brep::rename_faces` rewrites every name of a face.
+  **Breaking**: a `FaceOrigin` is made by `face` or `under`, no longer field by field (#1930).
 - `recipe::Endless::ConeGrown`: a cone grown by a length, the points within it of the cone, bounded by
   the material it is kept with: a cone further back, rounded by the ball about the first apex, one
   section turned once (#1896).
