@@ -96,7 +96,8 @@ One drawn as a circle states it once, as a dimension does, and may (`Says::drawn
 **A set refused is refused once** (#1952).  What refuses a statement at a set's point says why where
 it is written, and the point is noted (`Expansion::refused`, `Probes::refused`, whoever refused it:
 the expansion of a use, a relation settled, a bound on measurements): a region solid of it, or a
-distance from it, which has then nothing to read, adds nothing.  A family that calls itself without
+distance from it, which has then nothing to read, adds nothing, nor does what reads that solid
+(`solids::note`, for `solids::said_once`).  A family that calls itself without
 end is its E103 alone, and not besides a set with no surface to measure from.  Of `p in x`, `p` a
 point, what is wrong is `x`, and it is named.  A set given for a direction, `along: pts`, is no
 direction, and that is all that is said of it.  Gate: `set_mistakes`.

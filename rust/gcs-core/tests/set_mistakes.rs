@@ -162,6 +162,21 @@ fn what_a_sets_point_is_refused_is_said_once() {
                                two measured are not multiplied")]);
 }
 
+/// A solid whose set was refused is not there to be read, and what reads it does not say so.
+#[test]
+fn what_reads_the_solid_of_a_refused_set_says_nothing() {
+    let own = "component F(c: point, r: Length) := { p | p in F(c, r: r + 1mm) }\nparam m: Scalar\n";
+    for set in ["{ q | distance(q, o) <= 30deg }", "{ q | m * distance(q, o) <= 3mm }",
+                "F(o, r: 1mm)", "std.sets.Ball(ring, r: 3mm)", "std.sets.Ball(o, r: 2deg)"] {
+        for read in ["p cut t", "t cut p", "claim p clear(1mm) t", "claim t clear(1mm) p",
+                     "u := solid(p)", "u := solid({ q | q in p })"] {
+            let says = said(&format!("use std.solids (cut)\n{own}t := solid(std.sets.Ball(o, r: \
+                                      2mm))\np := solid({set})\n{read}"));
+            assert_eq!(says.len(), 1, "{set}, {read}: {says:?}");
+        }
+    }
+}
+
 /// A family that calls itself without end is that alone, however it is read.
 #[test]
 fn a_family_without_end_is_said_once() {

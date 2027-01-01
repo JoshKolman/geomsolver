@@ -666,7 +666,8 @@ fn what_is_written_wrong_is_refused_where_it_is_written() {
     refused(&format!("{RECT}bad := line(a, -> close)\n"), Code::E100, "not a loop");
     refused(&format!("{RECT}bad := face(a, -> close, ab)\n"), Code::E100, "last thing in the list");
     // a swept solid over something that is not a face
-    refused(&format!("{RECT}bad := solid(std.solids.Prism(ab, from: -3mm, to: 0))\n"), Code::E080, "written over a face");
+    refused(&format!("{RECT}bad := solid(std.solids.Prism(ab, from: -3mm, to: 0))\n"), Code::E040,
+            "`section` of `std.solids.Prism` is a face");
     // a body made of what is not a solid
     refused(&format!("{RECT}bad := solid(sec)\n"), Code::E080, "made of solids");
     // a prism swept nowhere

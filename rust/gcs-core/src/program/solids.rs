@@ -179,7 +179,7 @@ fn build_solids(
                 sk.lines.truncate(first_line);
                 sk.solid(SolidDef::Empty, &d.name.key().text);
                 refused.insert(e);
-                note_refused(res, e, &diags[said..]);
+                note_refused(res, e, diags, said);
                 strike(res, probes, e);
             }
         }
@@ -203,7 +203,7 @@ fn build_solids(
         let (faces, lines, solids) = (sk.faces.len(), sk.lines.len(), sk.solids.len());
         let said = diags.len();
         let again = build_solid(sk, res, map, d, st, probes, diags);
-        note(res, names, &diags[said..]);
+        note(res, names, diags, said);
         debug_assert!(again.is_none(), "a solid over a refused one was built");
         sk.faces.truncate(faces);
         sk.lines.truncate(lines);
@@ -472,15 +472,22 @@ fn names_of(res: &Resolver, e: EntRef) -> Vec<String> {
     res.of.iter().filter(|(_, x)| **x == e).map(|(n, _)| n.clone()).collect()
 }
 
-/// Solid `e` refused, its refusal said by `said` — nothing noted where nothing was.
-fn note_refused(res: &mut Resolver, e: EntRef, said: &[Diag]) {
+/// Solid `e` refused, its refusal said by what of `diags` is from `said` on.
+fn note_refused(res: &mut Resolver, e: EntRef, diags: &[Diag], said: usize) {
     let names = names_of(res, e);
-    note(res, names, said);
+    note(res, names, diags, said);
 }
 
-fn note(res: &mut Resolver, names: Vec<String>, said: &[Diag]) {
-    let at: Vec<_> = said.iter().filter(|d| d.severity() == super::Severity::Error)
-        .map(|d| (d.code, d.span)).collect();
+/// The solid of `names` refused: where it says nothing of its own, its set was refused before it
+/// (`Probes::refused`, #1952), and that is among what was said till then.  Nothing noted where
+/// nothing was said.
+fn note(res: &mut Resolver, names: Vec<String>, diags: &[Diag], said: usize) {
+    let errors = |of: &[Diag]| -> Vec<_> {
+        of.iter().filter(|d| d.severity() == super::Severity::Error).map(|d| (d.code, d.span))
+            .collect()
+    };
+    let own = errors(&diags[said..]);
+    let at = if own.is_empty() { errors(&diags[..said]) } else { own };
     if !at.is_empty() {
         res.refused.extend(names.into_iter().map(|n| (n, at.clone())));
     }
