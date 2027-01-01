@@ -89,25 +89,30 @@ fn covered(foot: V,a: V,d: f64) -> f64 {
     x*y*z+2.*(x*y+y*z+z*x)*d+PI*(x+y+z)*d*d+4.*PI*d.powi(3)/3.+more
 }
 
+/// What is grown, held to the distance from the two at points beside its boundary.
+fn placed(g: &Brep,foot: V,a: V,d: f64,says: &str) {
+    let at = Located::new(&g,1e-7);
+    let (lo,hi) = g.bounds();
+    let mut asked = 0;
+    const N: usize = 60;
+    for i in 0..N { for j in 0..N { for k in 0..N {
+        let p: V = [(i,0),(j,1),(k,2)].map(|(n,c)| lo[c]-1.+(hi[c]-lo[c]+2.)*(n as f64+0.37)/N as f64);
+        let off = off_block(p).min(off_boss(p,foot,a))-d;
+        // beside its boundary, where a square edge would tell
+        if off.abs() > 0.6*d.min(1.) || off.abs() < 1e-5 || (i+j+k)%7 != 0 { continue }
+        asked += 1;
+        assert_eq!(at.solid_place(p),if off < 0. { Place::In } else { Place::Out },"{says}: {p:?}, {off} off");
+    }}}
+    assert!(asked > 500,"{asked} points read");
+}
+
 #[test]
 fn a_boss_leaning_across_an_edge_is_grown_to_the_points_within_reach() {
     // along the edge, across it, both ways, its foot off the block, and over the edge past its top
     for (foot,to,d) in [([20.,2.,10.],[26.,2.,30.],1.),([20.,2.,10.],[26.,2.,30.],3.),([20.,2.,10.],[21.,2.,30.],2.),
         ([20.,2.,10.],[26.,5.,30.],2.),([20.,1.,10.],[20.,4.,30.],3.),([20.,-1.,10.],[26.,-1.,30.],2.),([20.,10.,10.],[60.,10.,30.],2.)] {
         let (g,a) = across(foot,to,d);
-        let at = Located::new(&g,1e-7);
-        let (lo,hi) = g.bounds();
-        let mut asked = 0;
-        const N: usize = 60;
-        for i in 0..N { for j in 0..N { for k in 0..N {
-            let p: V = [(i,0),(j,1),(k,2)].map(|(n,c)| lo[c]-1.+(hi[c]-lo[c]+2.)*(n as f64+0.37)/N as f64);
-            let off = off_block(p).min(off_boss(p,foot,a))-d;
-            // beside its boundary, where a square edge would tell
-            if off.abs() > 0.6*d.min(1.) || off.abs() < 1e-5 || (i+j+k)%7 != 0 { continue }
-            asked += 1;
-            assert_eq!(at.solid_place(p),if off < 0. { Place::In } else { Place::Out },"{foot:?} to {to:?} by {d}: {p:?}, {off} off");
-        }}}
-        assert!(asked > 500,"{asked} points read");
+        placed(&g,foot,a,d,&format!("{foot:?} to {to:?} by {d}"));
         let (got,want) = (volume(&g),covered(foot,a,d));
         assert!((got-want).abs() <= 1e-6*want,"{foot:?} to {to:?} by {d}: {got} against {want}");
     }
@@ -126,6 +131,22 @@ fn a_boss_leaning_square_across_an_edge_is_grown() {
         let text = write(&g,"grown",1e-4,Fit::Exact).unwrap_or_else(|e| panic!("{foot:?} to {to:?} by {d}: {e}"));
         let back: f64 = read(&text).unwrap_or_else(|e| panic!("{foot:?} to {to:?} by {d}: {e}")).iter().map(|r| volume(&r.brep)).sum();
         assert!((back-got).abs() <= 1e-6*got,"{foot:?} to {to:?} by {d}: read back as {back}, not {got}");
+    }
+}
+
+/// **A plane that comes to a wall at a corner already cut off the wall's face** (#1950): the boss's
+/// end stands in a plane through the corner of the wall its foot sweeps, and the unions before have
+/// taken that corner from the wall's face, so the edge's crossing there is off the face and the
+/// plane meets the wall at no curve.
+#[test]
+fn a_boss_whose_plane_passes_a_corner_cut_off_the_wall_is_grown() {
+    for (foot,to,d) in [([20.,-2.,10.],[17.,4.,30.],3.),([20.,-2.,10.],[17.,4.,30.],1.5),
+        ([20.,-1.22,10.],[14.97,4.72,30.],3.),([20.,-1.22,10.],[14.97,4.72,30.],2.6)] {
+        let (g,a) = across(foot,to,d);
+        let says = format!("{foot:?} to {to:?} by {d}");
+        placed(&g,foot,a,d,&says);
+        let (got,want) = (volume(&g),covered(foot,a,d));
+        assert!((got-want).abs() <= 2e-6*want,"{says}: {got} against {want}");
     }
 }
 

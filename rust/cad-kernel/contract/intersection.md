@@ -259,7 +259,8 @@ passage of radius 17 and flanged at each end, to its closed form) are the gate.
 
 ## A crossing no curve leaves is the whole of the meeting there
 
-**Gate:** `grown_over_an_edge::a_boss_leaning_across_an_edge_is_grown_to_the_points_within_reach`.
+**Gate:** `grown_over_an_edge::a_boss_leaning_across_an_edge_is_grown_to_the_points_within_reach`,
+`grown_over_an_edge::a_boss_whose_plane_passes_a_corner_cut_off_the_wall_is_grown`.
 
 **A crossing no curve leaves is the whole of the meeting there** (`boolean`'s `traced_meeting_with`,
 #1914): a patch may come to the other face at its corner alone, as the wall a leaning boss's foot
@@ -273,6 +274,12 @@ traced"). Two things hold it:
 - one no march leaves is an edge's crossing already seeded where it stands within `Tol::near` of it,
   or where every point between them is on both surfaces and both patches by that same reach. It is
   known from then on, and the search goes on for the rest. Any other is refused as before.
+
+**So is an edge's crossing past the face, on both patches** (#1950, `Crossings::past_face`). The search
+walks each face's patch, and a union before may have cut the patch's corner off the face: the crossing
+there is read outside it, seeds no march, and stood nowhere for the meeting found to be told by. It is
+kept, and the meeting found at it is known as at any other. The plane of a boss's end, passing the
+corner of the wall the boss's foot sweeps, met that wall at the corner alone, and the body was refused.
 
 ## A march that steps across a touch on a face's edge ends at the touch, not where it landed
 

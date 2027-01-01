@@ -1954,6 +1954,10 @@ fn parted(boxes: &Sides<Vec<Box3>>,parts: &[usize],near: f64) -> Sides<Vec<Vec<u
 struct Crossings {
     /// each face's vertices where an edge of another crosses it, or crosses its boundary
     on_face: Sides<Vec<Vec<u32>>>,
+    /// each face's points where an edge of another crosses its surface past the face: no vertex of
+    /// it, and nothing is traced from one; where the surface's patch meets the other's there alone,
+    /// that is the whole of their meeting (`traced_meeting_with`, #1950)
+    past_face: Sides<Vec<Vec<V>>>,
     /// each face's edges of another operand lying in its surface (`Meets::Along`), working indices
     along_face: Sides<Vec<Vec<usize>>>,
     /// each root an edge meets a face at by its distance from the surface, at a vertex of its own
@@ -2345,6 +2349,7 @@ impl<'a> Arrangement<'a> {
         let n = self.solids.0.len();
         let mut found = Crossings {
             on_face: Sides::new(n,|s| vec![Vec::new();self.solids[s].faces().len()]),
+            past_face: Sides::new(n,|s| vec![Vec::new();self.solids[s].faces().len()]),
             along_face: Sides::new(n,|s| vec![Vec::new();self.solids[s].faces().len()]),
             loose: Vec::new(),
             beside: vec![Vec::new();self.edges.len()],
@@ -2589,7 +2594,7 @@ impl<'a> Arrangement<'a> {
                         if let Some(p) = self.on_shared_rim(&planes,(s,&bounded[s][i],e.tol()),(other,fi,&bounded[other]),q) { (q,place) = (p,Place::On); }
                     }
                     self.say.meets(s,i,c,fi,f,q,touch,place);
-                    if place == Place::Out { continue }
+                    if place == Place::Out { found.past_face[other][fi].push(q); continue }
                     found.stands_off |= foot.is_some_and(|f| distance(f,q) > tol.length());
                     let fresh = self.pool.pts.len();
                     let v = self.pool.at(q);
@@ -3741,7 +3746,13 @@ impl<'a> Arrangement<'a> {
                     other => other?,
                 };
                 if more.is_empty() {
-                    if let Some(&s) = seeds.iter().find(|&&s| !interior.contains(&s) && one(s,p)) {
+                    // (**or a crossing past the face** (#1950): a wall cut short of its patch's corner
+                    // by what was united before it is met at that corner all the same, the search
+                    // walking the patch and not the face, and no seed stands there)
+                    let past = &crossings.past_face;
+                    let past = past[ob][fb].iter().chain(&past[oa][fa]).filter(|&&s| [sa,sb].iter()
+                        .all(|f| f.implicit(s).abs() <= tol.on_curve() && f.off_patch(s).unwrap_or(0.) <= tol.on_curve()));
+                    if let Some(&s) = seeds.iter().filter(|s| !interior.contains(s)).chain(past).find(|&&s| one(s,p)) {
                         alone.push(s);
                         continue
                     }

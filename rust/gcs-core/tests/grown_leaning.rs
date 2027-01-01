@@ -299,6 +299,17 @@ fn a_block_with_a_boss_leaning_square_across_its_edge_is_grown_and_shrunk() {
     });
 }
 
+/// A boss whose end's plane passes a corner of the wall its foot sweeps, a corner the unions before have
+/// cut off that wall's face (#1950).
+#[test]
+fn a_block_with_a_boss_whose_plane_passes_a_cut_corner_is_grown() {
+    for (foot, to, d) in [([20.0, -1.22, 10.0], [14.97, 4.72, 30.0], 3.0),
+                          ([20.0, -2.0, 10.0], [17.0, 4.0, 30.0], 3.0)] {
+        let c = Leaning::boss(foot, to);
+        held(&c, "union", d, 400, &|q| block(q).min(c.distance(q)));
+    }
+}
+
 /// The boss a cone makes about the upright line through (20, 10): its apex at the height `apex`,
 /// opening up it (`up` 1) or down it (-1) by `half` degrees, kept between `span` from the apex.
 #[derive(Clone, Copy)]

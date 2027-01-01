@@ -74,6 +74,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A boss leaning square to an edge of the block it crosses is grown and shrunk. Where the wall its foot
   sweeps touches the boss, at the boss's own seam, their meeting stopped short of the touch and the
   boss was left uncut: it was refused for two cells of the arrangement joined round an edge (#1933).
+- A body grown where a plane passes the corner of a blend, the corner already cut off the blend's face,
+  is built. It was refused, "a blend and a plane meet … in a curve that could not be traced" (#1950).
 - An edge that runs along the side a written wall closes on is written with its pcurve, which says
   which side it is at: the file of a plate's leaning hole, grown, was refused by its own check, a loop
   read a whole turn out (#1933).
