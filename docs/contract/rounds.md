@@ -1743,7 +1743,8 @@ into its side, the round coming down to the floor where the side's edge ends), t
 it short of the run's end, and a piece carried on along the side's plane stood off the round past it:
 0.025 mm² bare at 0.2 beside a rib half proud of a barrel, 0.18 on a plate, and within the gate's bar
 at its probes. `stood` reads such a seam as it reads an edge, parted exactly, and where the face beyond
-it is off the touch by more than the kernel's slack the run's own construction is refused; the ball is
+it has fallen away from the touch by more than the kernel's slack the run's own construction is refused
+(a hollow, rising over the touch, leaves nothing bare: `stands_within` reads the ball there); the ball is
 then rolled along the whole crease (`Rolls::Whole`), on over the round, and covers it. A flat has no
 such roll and is refused, by the seam and how far off it the flat meets the next face.
 

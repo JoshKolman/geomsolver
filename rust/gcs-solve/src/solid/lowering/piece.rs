@@ -859,9 +859,11 @@ fn stood(body: &crate::solid::faces::BodyFaces, edge: u32, pieces: &[Piece], sec
                         if !holds(p(0.5 * (s[0] + s[1]))) {
                             continue;
                         }
-                        // (a seam: how far the face beyond it has left the touch, the most of it)
+                        // (a seam: how far the face beyond it has fallen away from the touch, the most of
+                        // it; one rising over the touch, a hollow, leaves nothing bare, and whether the
+                        // ball stands clear of it is `stands_within`'s)
                         if seam {
-                            let off = |t: f64| -body.side(g, touching(p(t))).abs();
+                            let off = |t: f64| -body.side(g, touching(p(t)));
                             let (t, off) = lowest(off, [s[0], s[1]]);
                             if -off > slack {
                                 let why = leaves(body, section, [f, g], -off, p(t), units);
