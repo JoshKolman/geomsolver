@@ -239,3 +239,16 @@ fn the_words_are_coloured() {
         .map(|(_, s)| &src[s.lo as usize..s.hi as usize]).collect();
     assert_eq!(words, ["hz", "sq", "sq", "hz", "sq"]);
 }
+
+/// **Two words before one link are two, whichever way each may stand**: `hz ten (l := line)` where
+/// `ten` relates two things as well.
+#[test]
+fn two_words_stand_before_one_link() {
+    let src = |body: &str| format!(
+        "use std\nhz l := l.p1 level(v) l.p2\na hz b := a level(v) b\nten l := length(10) l\n\
+         a ten b := a equal b\nin std.front {{\n{body}\n}}\n"
+    );
+    for one in ["  l := hz ten line", "  hz ten (l := line)", "  hz ten (l := line) -> (k := line)"] {
+        assert_eq!(said(&read(&src(one)))[..2], ["hz l", "ten l"], "{one}");
+    }
+}

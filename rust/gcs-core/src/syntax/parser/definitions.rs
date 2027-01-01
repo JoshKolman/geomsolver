@@ -145,6 +145,10 @@ impl<'a> P<'a> {
         if self.defined_prefix_ahead() {
             return true;
         }
+        // two words before the link they state something of, `l := hz ten line`
+        if words::leads(&self.t, self.i, &self.words) {
+            return false;
+        }
         let Some(j) = self.past_ref(self.i) else { return false };
         let Some(w) = self.word_at(j) else { return false };
         if is_operator(w) || reserved_word(w) {
