@@ -89,7 +89,7 @@ fn an_axis_off_the_faces_plane_turns_it_or_sweeps_nothing() {
 fn an_axis_the_solve_places_is_read_where_it_is_evaluated() {
     // through a point of the front, parallel to z: in the plane once solved
     let placed = build(&format!("{DRAWN}up := axis hint(dir: (0.3, 0.2, 1))\nup parallel std.z\n\
-        q0 coincident up\nring := solid(std.solids.Revolution(face(ab, bc, cd, da), about: up))\n"));
+        q0 in up\nring := solid(std.solids.Revolution(face(ab, bc, cd, da), about: up))\n"));
     assert!(near(volume(&placed, "ring"), pappus(8.0, 2.0 * PI), 2e-3));
     // free to turn anywhere, it is refused only where it is evaluated off the plane
     let free = build(&format!("{DRAWN}up := axis hint(dir: (0, 1, 0))\n\

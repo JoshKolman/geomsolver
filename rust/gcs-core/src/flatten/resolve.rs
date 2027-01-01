@@ -198,7 +198,12 @@ pub(super) struct Lazy<'w, 'a> {
     walk: &'w Walk<'a>,
     /// Each entry's first-pass reading, by its index in `Walk::aliases`, once read.
     first: RefCell<BTreeMap<usize, Option<String>>>,
+    /// How many entries are being read, each asked for by the one before it.
+    within: std::cell::Cell<usize>,
 }
+
+/// How many entries `Lazy` follows one within another before it reads what is left in order.
+const FOLLOWED: usize = 64;
 
 /// The first pass as it stands on reaching entry `before`: the entries made before it.
 struct Before<'l, 'w, 'a> {
@@ -221,7 +226,7 @@ impl Aliases for Lazy<'_, '_> {
 impl<'w, 'a> Lazy<'w, 'a> {
     pub(super) fn new(walk: &'w Walk<'a>) -> Self {
         walk.index_aliases();
-        Lazy { walk, first: RefCell::default() }
+        Lazy { walk, first: RefCell::default(), within: std::cell::Cell::new(0) }
     }
 
     /// The last of `key`'s entries before entry `before` that the first pass resolves, as it
@@ -233,14 +238,22 @@ impl<'w, 'a> Lazy<'w, 'a> {
     }
 
     /// Entry `j` as the first pass reads it: what its reference finds among the names and the
-    /// entries before it.
+    /// entries before it.  A long chain of them, a set over a set over a set (#1951), is no deeper on
+    /// the stack than `FOLLOWED`: an entry reads those before it alone, so all of them are then read
+    /// in order, each finding what it asks for read.
     fn first(&self, j: usize) -> Option<String> {
         if let Some(v) = self.first.borrow().get(&j) {
             return v.clone();
         }
+        let within = self.within.get();
+        self.within.set(within + 1);
+        if within == FOLLOWED {
+            (0..j).for_each(|k| { self.first(k); });
+        }
         let (_, r, sc) = &self.walk.aliases[j];
         let v = self.walk.reading(&Before { lazy: self, before: j }, r, sc);
         self.first.borrow_mut().insert(j, v.clone());
+        self.within.set(within);
         v
     }
 
@@ -862,7 +875,7 @@ pub(super) fn past(mut kind: EntKind, rest: &[String]) -> Result<EntKind, (EntKi
         kind = match (kind, field.as_str()) {
             // turned round, it is what it was (#1897)
             (EntKind::Axis | EntKind::Line, crate::syntax::OPPOSITE) => kind,
-            (EntKind::Frame, "u" | "v" | NORMAL) => EntKind::Axis,
+            (EntKind::Frame, "u" | "v" | "axis" | NORMAL) => EntKind::Axis,
             (k, f) if k.fields().iter().any(|(n, t)| {
                 *n == f && matches!(t, crate::model::Field::Child)
             }) => EntKind::Point,
@@ -1192,9 +1205,6 @@ fn rewrite(
         StmtKind::ClaimOver(c) => {
             if look.find(&c.formal, sc).is_some() {
                 fix(&mut c.formal, bad);
-            }
-            if let Some(g) = c.seen_from.as_mut() {
-                fix(g, bad);
             }
             for inner in &mut c.body {
                 if let StmtKind::Relation(rel) = &mut inner.kind {
@@ -2360,7 +2370,7 @@ impl<'a> Walk<'a> {
                 // what a `path` formal was given, named by the formal in its component's body
                 let on = |r: &Ref| r.path.is_empty()
                     && given.contains(&format!("{}{}", sc.prefix(), r.root.text));
-                if r.form.written().is_some_and(|w| w.word.text == "coincident"
+                if r.form.written().is_some_and(|w| w.contact()
                     && w.ops.iter().any(on)) {
                     self.on_paths.insert((st.id, path.clone()));
                 }

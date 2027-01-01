@@ -39,7 +39,7 @@ in std.top {
   E := point hint((100, 0))
   construction east := line(O, E)
   O horizontal E
-  E coincident rim
+  E in rim
 }
 
 // the gnomon, in the side plane: the style from the centre to the tip T, rising at the latitude,
@@ -64,7 +64,7 @@ sky := sun.EquinoxSun(O, style, east, noon_sun, r: 40mm)
 // square to its normal, out to the rim on the side away from the sun
 repeat 2 * hours + 1 as i {
   tip := point in std.top hint(at: rim, bearing: 90deg + (hours - i) * 15deg)
-  tip coincident rim
+  tip in rim
   hour := line(O, tip)
   hour perpendicular sky.normal[12 - hours + i]
 }
@@ -72,8 +72,8 @@ repeat 2 * hours + 1 as i {
 // the longest day's first and last light
 dawn := point in std.top hint(at: rim, bearing: 210deg)
 dusk := point in std.top hint(at: rim, bearing: 330deg)
-dawn coincident rim
-dusk coincident rim
+dawn in rim
+dusk in rim
 first_light := line(O, dawn)
 last_light := line(O, dusk)
 first_light angle(90deg + tilt) style

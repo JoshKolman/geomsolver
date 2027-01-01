@@ -2,7 +2,7 @@
 // space: a point placed by its three ordinates as `u` runs from 0 to 1, `turns` turns of radius
 // `r` about `z` rising `pitch` a turn. Handed to a `path` formal it is a guide like a line or a
 // spline: `std.stations.On` stands a plane square to it where `u` is the family's `s`
-// (`m coincident(t == s) g`, the trace's own formal), steps along it to read its tangent
+// (`m in(t == s) g`, the trace's own formal), steps along it to read its tangent
 // (`hint(at: m, along: g)`), and turns the plane only as the guide makes it: the frame is
 // integrated from where the family stands drawn, its `u` square to `up` there and nowhere held
 // to it after, so along a twisted guide the plane stays square to the wire.

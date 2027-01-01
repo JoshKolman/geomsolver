@@ -493,7 +493,7 @@ pub enum StmtKind {
     /// A body operation (§6.9): `cut` subtracts, `union` unites, `common` intersects.
     /// Relations are folded into the stock body after declarations are built.
     SolidRel(SolidRel),
-    /// `claim over crank.theta in (0deg, 360deg) { … }` — the claims in the body, judged as the
+    /// `claim every crank.theta in (0deg, 360deg): { … }` — the claims in the body, judged as the
     /// drawing runs along one of its own free variables (§9.8).  Structure-class: it says how the
     /// claims inside it are judged and asserts nothing itself.
     ClaimOver(ClaimOver),
@@ -580,19 +580,17 @@ pub struct Integral {
     pub span: Span,
 }
 
-/// `claim over NAME in (a, b) { … }`, or `over NAME in (a, b) { … }`, whose bounds the drawing's
-/// free numbers move to meet (#74).
+/// `claim every NAME in (a, b): …`, or `every NAME in (a, b): …`, whose bounds the drawing's
+/// free numbers move to meet (#74): one statement, or a block of them, all along what runs (#1924).
 #[derive(Clone, Debug)]
 pub struct ClaimOver {
-    /// Whether `claim` was written: its body is judged.  `over t { … }` without it states limits,
+    /// Whether `claim` was written: its body is judged.  `every t: …` without it states limits,
     /// each a relation carrying the stretch (`Relation::over`), and the block is walked away.
     pub claimed: bool,
     pub formal: Ref,
-    /// The frame the motion is seen from, `claim over m seen_from g in (a, b) { … }` (#383).
-    pub seen_from: Option<Ref>,
     pub from: Arg,
     pub to: Arg,
-    /// Written `claim over t { … }`, with no interval: a declared parameter's own, which the
+    /// Written `claim every t: …`, with no interval: a declared parameter's own, which the
     /// flattener writes into `from` and `to` (#633).
     pub declared: bool,
     pub body: Vec<Stmt>,
@@ -610,7 +608,7 @@ impl ClaimOver {
     }
 }
 
-/// **The stretch a bound is a limit all along** (§9.6, #74): `over t { m distance(>= 3mm) g }`,
+/// **The stretch a bound is a limit all along** (§9.6, #74): `every t: m distance(>= 3mm) g`,
 /// over a declared parameter's own interval or the part of it written.
 #[derive(Clone, Debug)]
 pub struct Stretch {
@@ -1954,7 +1952,7 @@ pub struct Relation {
     /// space, so the relation is the one in space wherever its operands are drawn
     /// (`program::reading::in_space`).
     pub space: bool,
-    /// Written in an `over t { … }` block (#74): its bound is a limit all along the stretch.  Set
+    /// Written under `every t:` (#74): its bound is a limit all along the stretch.  Set
     /// by the flattener, which walks the block away.
     pub over: Option<Box<Stretch>>,
     /// Written inside `initially { … }` (#339 D2, D3): a row of a body's home alone — a traced

@@ -73,8 +73,8 @@ component CylinderHead(cycle: Angle) {
                           std.side.origin.y + deck + gasket + (D / 2 - vs) * tan(va)))
     seat_e := point hint((std.side.origin.x - vs,
                           std.side.origin.y + deck + gasket + (D / 2 - vs) * tan(va)))
-    seat_i coincident roof_r
-    seat_e coincident roof_l
+    seat_i in roof_r
+    seat_e in roof_l
     std.side.origin distance(vs, along: u) seat_i
     std.side.origin distance(-vs, along: u) seat_e
     cam_i := point hint((std.side.origin.x + camx, std.side.origin.y + camh + gasket))
@@ -86,8 +86,8 @@ component CylinderHead(cycle: Angle) {
     seat_i distance(stem + rb) cam_i
     seat_e distance(stem + rb) cam_e
     // the camshaft journals, hidden behind the lobes, which the camshafts (`Camshaft`) ride in
-    j_i := circle(center: cam_i) hint(r: rcamj)
-    j_e := circle(center: cam_e) hint(r: rcamj)
+    j_i := circle(center: cam_i)
+    j_e := circle(center: cam_e)
     radius(rcamj) j_i
     radius(rcamj) j_e
     // what the casting is cut by, drawn only for its solid: the cam box open above the split line
@@ -220,8 +220,8 @@ component CylinderHead(cycle: Angle) {
                                           std.top.origin.y - ybolt))
       bolt_ip offset(dx: front + 25mm + j * P, dy: ybolt) std.top.origin
       bolt_ep offset(dx: front + 25mm + j * P, dy: -ybolt) std.top.origin
-      construction bolt_i := circle(center: bolt_ip) hint(r: rbolt)
-      construction bolt_e := circle(center: bolt_ep) hint(r: rbolt)
+      construction bolt_i := circle(center: bolt_ip)
+      construction bolt_e := circle(center: bolt_ep)
       radius(rbolt) bolt_i
       radius(rbolt) bolt_e
       private bolt_ib := solid(std.solids.Prism(face(bolt_i), from: deck + gasket - 1mm, to: camh + gasket - dpocket))
@@ -234,7 +234,7 @@ component CylinderHead(cycle: Angle) {
       pc right_of(d: front + 25mm + P / 2 + i * P) std.top.origin
       plug := circle(center: pc) hint(r: 7mm)
       radius(7) plug
-      construction barrel := circle(center: pc) hint(r: D / 2)
+      construction barrel := circle(center: pc)
       radius(D / 2) barrel
       // the combustion chamber over this bore: the roof's section run across the bore, kept
       // within the bore's own outline, so the roof's planes meet the bore's wall; and the plug's
@@ -248,8 +248,8 @@ component CylinderHead(cycle: Angle) {
       repeat 2 as k {
         vi := engine.parts.At(pc, dx: (2 * k - 1) * vx, dy: vs)
         ve := engine.parts.At(pc, dx: (2 * k - 1) * vx, dy: -vs)
-        intake := circle(center: vi.p) hint(r: div / 2)
-        exhaust := circle(center: ve.p) hint(r: dev / 2)
+        intake := circle(center: vi.p)
+        exhaust := circle(center: ve.p)
         radius(div / 2) intake
         radius(dev / 2) exhaust
       }
@@ -316,7 +316,7 @@ component Camshaft(journal: circle, ref: line, c_s: point, intake: Int, cycle: A
       construction ghost := engine.valvetrain.Lobe(journal.center, ref,
                                                    phi: 180deg + (cj - center) / 2, dn: nose)
     }
-    construction core := circle(center: journal.center) hint(r: rcams)
+    construction core := circle(center: journal.center)
     radius(rcams) core
     construction cap := engine.parts.Box(journal.center, x0: -(rcamj + camcap), y0: 0mm,
                                          x1: rcamj + camcap, y1: rcamj + camcap)

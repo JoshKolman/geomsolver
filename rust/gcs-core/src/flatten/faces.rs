@@ -277,6 +277,7 @@ impl Walk<'_> {
         {
             return;
         }
+        self.pieces();
         let alias = self.alias_table();
         // each operand naming a solid's face: where it stands, the solid, and the path past it
         let mut wanted: Vec<(usize, usize, Span, String, Vec<String>, Option<String>)> = Vec::new();
@@ -447,7 +448,7 @@ impl Walk<'_> {
     /// operand `k` the face `{abs}.{rest}` itself and its other a line, an arc, a circle or a
     /// spline — whether it is one, so nothing more is to be read of it here.
     ///
-    /// Claimed, `claim every q in score: q in F` or `claim score in F`, it is a claim read off
+    /// Claimed, `claim score in F`, it is a claim read off
     /// the exact face (`model::OnFace`), and nothing is made of it.  Stated, it is that as well,
     /// and lays the curve in the plane the face lies on: a line by its ends, a spline by its
     /// control points, and a circle or an arc by its centre and the plane it is drawn in, each an
@@ -477,11 +478,19 @@ impl Walk<'_> {
             None => format!("{abs}.{}", rest.join(".")),
         };
         let said = public_path(&named);
+        let piece = self.sets.pieces.contains_key(&curve);
         let mut refuse = |m: String| {
             self.once(Code::E040, span, m);
             self.checks.refused.push(span);
             true
         };
+        // **a line is the infinite line** (#1922): what is asked of every point is asked of a piece
+        if kind == EntKind::Line && w.lowered == Lowered::Every && !piece {
+            let l = ref_text(&w.ops[0]);
+            return refuse(format!("`{l}` is the whole of a line, which runs on both ways, and what \
+                holds of its points is asked of a piece of it: `claim every q in \
+                std.sets.Segment({l}.p1, {l}.p2): q in {said}` is the piece drawn"));
+        }
         if !matches!(kind, EntKind::Line | EntKind::Circle | EntKind::Arc | EntKind::Spline) {
             return refuse(format!("`{}` is {}, which is not yet read on a face: a line, an arc, a \
                 circle or a spline is", public_path(&curve), kind.a()));
@@ -490,7 +499,7 @@ impl Walk<'_> {
         let claim = r.claim;
         if !claim {
             // the plane it is laid in, or why the face has none to lay it in
-            let checked = format!("; where it lies is checked by `claim every q in {}: q in {said}`",
+            let checked = format!("; where it lies is checked by `claim {} in {said}`",
                                   ref_text(&score));
             let one = self.image_of(abs, &sc);
             let key = format!("{named}{}{one}", Member::Surface.key());
@@ -500,7 +509,7 @@ impl Walk<'_> {
                 self.checks.refused.push(span);
                 self.once(Code::E040, span, format!("`{said}` is a face of a body a file \
                     gives, which nothing drawn is laid on yet: draw `{0}` where the face is, and say so \
-                    by `claim every q in {0}: q in {said}`", ref_text(&score)));
+                    by `claim {0} in {said}`", ref_text(&score)));
                 return true;
             }
             if !self.sets.made.contains_key(&key) {
@@ -570,6 +579,59 @@ impl Walk<'_> {
             }
         }
         true
+    }
+
+    /// **The piece of a line a claim puts on a face** (#1922), `claim every q in
+    /// std.sets.Segment(a, b): q in body.far` or a name for that set: the line the set draws, which
+    /// the face is read along between its ends, called what the source calls the set.
+    fn pieces(&mut self) {
+        let claimed = |st: &Stmt| match &st.kind {
+            StmtKind::Relation(r) => r.form.written().filter(|w| w.lowered == Lowered::Every)
+                .map(|w| (w.ops[0].clone(), w.ops[1].clone())),
+            _ => None,
+        };
+        if self.sets.made.is_empty() || !self.out.iter().any(|(st, ..)| claimed(st).is_some()) {
+            return;
+        }
+        let alias = super::resolve::Lazy::new(self);
+        let found: Vec<(usize, String, String)> = self.out.iter().enumerate()
+            .filter_map(|(i, (st, _, sc))| {
+                let (set, face) = claimed(st)?;
+                let (abs, rest) = self.look(&alias).raw(&set, sc)?;
+                let site = self.sets.made.get(&abs).filter(|_| rest.is_empty())?;
+                let [line, a, b] = site.segment(self.units)?;
+                let (line, rest) = self.look(&alias).raw(line, site.scope())?;
+                // drawn from the one end to the other, and no further
+                let ends = self.out.iter().find_map(|(st, _, sc)| match &st.kind {
+                    StmtKind::Decl(d) if d.kind == EntKind::Line && d.name.key().text == line =>
+                        Some(d.children.iter().flatten().map(|k| match k {
+                            Kid::Ref(r) => self.look(&alias).raw(r, sc).map(dotted),
+                            _ => None,
+                        }).collect::<Vec<_>>()),
+                    _ => None,
+                })?;
+                let between = [a, b].map(|r| self.look(&alias).raw(r, site.scope()).map(dotted));
+                if !rest.is_empty() || ends != between || between[0].is_none() {
+                    return None;
+                }
+                // (what the face names is judged where it is written, the line being the walk's)
+                self.look(&alias).find(&face, sc)?;
+                let said = match abs.contains('#') {
+                    true => self.set_written(&set),
+                    false => public_path(&abs),
+                };
+                Some((i, line, said))
+            }).collect();
+        drop(alias);
+        for (i, line, said) in found {
+            self.out[i].2 = Scope { found: true, closed: false, ..self.out[i].2.clone() };
+            if let StmtKind::Relation(r) = &mut self.out[i].0.kind {
+                if let Some(w) = r.form.written_mut() {
+                    w.ops[0] = Ref::dotted(&line, w.ops[0].span);
+                }
+            }
+            self.sets.pieces.insert(line, said);
+        }
     }
 
     /// **A curve in a set of faces** (#993): `score in wall` is in the faces `{abs}.{rest}` holds,

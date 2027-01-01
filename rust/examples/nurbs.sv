@@ -35,7 +35,7 @@ in std.front {
   // a bead riding the curve, free to slide along it: wherever it goes it is `r` from the centre,
   // and the claim says so — proved, because the curve is the circle, not sampled near it
   bead := point hint((22mm, 20mm))
-  bead coincident quarter
+  bead in quarter
   claim bead distance(r) o
 
   // the same control points with no weights: the polynomial cubic swells past the circle, and the
@@ -52,7 +52,7 @@ in std.front {
   fix((50mm, r)) m3
   plain := spline(m0, m1, m2, m3)
   slider := point hint((72mm, 20mm))
-  slider coincident plain
+  slider in plain
   claim slider distance(r) p
 
   // the dome: the weighted quarter and its two radii, turned about the upright one — a hemisphere,

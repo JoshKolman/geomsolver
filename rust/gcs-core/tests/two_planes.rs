@@ -90,8 +90,8 @@ fn a_plane_on_two_lines_through_the_point_stands_at_it_once() {
 #[test]
 fn a_plane_on_two_axes_held_through_one_point_stands_at_it() {
     let axes = "unit mm\nuse std\nx0 := point\nfix((0mm, 0mm, 50mm)) x0\n\
-                ax := axis hint(dir: (1, 0, 0))\nax parallel std.x\nx0 coincident ax\n\
-                ay := axis hint(dir: (0, 1, 0))\nay parallel std.y\nx0 coincident ay\n";
+                ax := axis hint(dir: (1, 0, 0))\nax parallel std.x\nx0 in ax\n\
+                ay := axis hint(dir: (0, 1, 0))\nay parallel std.y\nx0 in ay\n";
     let over = format!("{axes}lvl := plane(u: ax, v: ay)\n");
     let seven = format!("{axes}lvl := plane\nlvl.origin coincident x0\n\
                          lvl.u parallel(sense: same) std.x\nlvl.v parallel(sense: same) std.y\n");
@@ -111,7 +111,7 @@ fn a_plane_on_two_axes_held_through_one_point_stands_at_it() {
     assert_eq!(e.sketch.frames[lvl].stands_at, Some(ent(&e, "x0").i() as u32));
     // and one axis the world's, the other held through the world's origin by a statement
     let mixed = "unit mm\nuse std\nay := axis hint(dir: (0, 1, 0))\nay parallel std.y\n\
-                 std.origin coincident ay\nlvl := plane(u: std.x, v: ay)\n";
+                 std.origin in ay\nlvl := plane(u: std.x, v: ay)\n";
     let mut e = solved(mixed);
     let d = diagnose(&mut e.sketch, DiagnoseOptions::default());
     assert_eq!((d.n_equations, d.structural_rank), (d.n_params, d.n_params), "{mixed}");
@@ -185,7 +185,7 @@ fn a_plane_built_through_the_point_says_nothing_more() {
     let on = format!(
         "unit mm\nuse std\nuse std.solids\nin std.top {{\n  o := point hint((0, 0))\n  M := point hint((40, 0))\n  \
          gen := line(o, M)\n}}\nfix((0, 0)) o\nfix((40, 0)) M\n{folded}\
-         O := point hint((20, 0)) in std.top, F\nO distance(15) M\nO coincident gen\n"
+         O := point hint((20, 0)) in std.top, F\nO distance(15) M\nO in gen\n"
     );
     let end = format!(
         "unit mm\nuse std\nuse std.solids\no := point hint((0, 0)) in std.top\nfix((0, 0)) o\n\
@@ -259,7 +259,7 @@ fn deleting_a_plane_keeps_the_others() {
 }
 
 /// **A point drawn in one plane, said on another, is drawn in that one too** (§6.7, #211):
-/// `O coincident G` of a point drawn in the top is `O := point in std.top, G` said as a
+/// `O in G` of a point drawn in the top is `O := point in std.top, G` said as a
 /// relation — drawn in `G` by a twin, read there by what is drawn there, and no row of its own.
 #[test]
 fn a_point_said_on_another_plane_is_drawn_there() {
@@ -267,7 +267,7 @@ fn a_point_said_on_another_plane_is_drawn_there() {
                  k := arc(center: O, start: b, end: t)\n  q := point hint((30, 5))\n}\n\
                  O distance(25) q\n";
     let mut written = solved(&format!("{FOLDED}O := point hint((10, 0)) in std.top, G\n{drawn}"));
-    let mut e = solved(&format!("{FOLDED}O := point hint((10, 0)) in std.top\nO coincident G\n\
+    let mut e = solved(&format!("{FOLDED}O := point hint((10, 0)) in std.top\nO in G\n\
                                  {drawn}"));
     assert_eq!(kinds(&e), vec![CKind::Distance]);
     let (o, g) = (ent(&e, "O").i(), ent(&e, "G").i());
@@ -291,7 +291,7 @@ fn a_point_said_on_another_plane_is_drawn_there() {
 fn a_point_another_component_draws_is_drawn_in_this_ones_plane() {
     let src = format!(
         "{FOLDED}component Gear(p: plane) {{\n  M := point hint((20, 0)) in p\n}}\n\
-         component Pinion(q: plane, gear: group) {{\n  gear.M coincident q\n  in q {{\n    \
+         component Pinion(q: plane, gear: group) {{\n  gear.M in q\n  in q {{\n    \
          t := point hint((20, 8))\n    l := line(gear.M, t)\n  }}\n  gear.M level(std.x) t\n  \
          gear.M distance(8mm) t\n}}\n\
          gear := Gear(std.top)\npinion := Pinion(G, gear)\nfix(x == 20) gear.M\n"
@@ -314,18 +314,15 @@ fn a_point_another_component_draws_is_drawn_in_this_ones_plane() {
 /// drawn in the plane, its one plane (§6.7 [0.54]).
 #[test]
 fn a_claim_or_a_point_in_space_is_no_twin() {
-    let e = read(&format!("{FOLDED}O := point hint((10, 0)) in std.top\nG coincident O\n"));
-    assert!(e.sketch.twins.is_empty());
-    assert_eq!(kinds(&e), vec![CKind::PointOnPlane]);
     let e = read(&format!("{FOLDED}O := point hint((10, 0)) in std.top\n\
                            V := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 1, 0))) \
-                           hint(origin: (10, 0, 0))\nV coincident O\n"));
+                           hint(origin: (10, 0, 0))\nO in V\n"));
     assert!(e.ok(), "a plane through the point, lying on its own: {:?}", e.diags);
     let e = read(&format!("{FOLDED}O := point hint((10, 0)) in std.top\nfix((10, 0)) O\n\
-                           claim O coincident G\n"));
+                           claim O in G\n"));
     assert!(e.sketch.twins.is_empty());
     assert!(e.sketch.constraints.iter().any(|c| c.claim));
-    let e = read(&format!("{FOLDED}O := point\nO coincident G\n"));
+    let e = read(&format!("{FOLDED}O := point\nO in G\n"));
     assert!(e.sketch.twins.is_empty());
     assert_eq!(e.sketch.plane_of(ent(&e, "O").i()), Some(ent(&e, "G").i()));
 }
@@ -333,7 +330,7 @@ fn a_claim_or_a_point_in_space_is_no_twin() {
 /// Deleting the plane takes the statement that drew the point there, and leaves it in its own.
 #[test]
 fn deleting_the_plane_a_point_was_said_on_takes_the_statement() {
-    let e = read(&format!("{FOLDED}O := point hint((10, 0)) in std.top\nO coincident G\n"));
+    let e = read(&format!("{FOLDED}O := point hint((10, 0)) in std.top\nO in G\n"));
     let g = ent(&e, "G");
     let out = edit::remove(&e, &e.program, &e.sketch, &[g], &[]);
     assert!(!out.text.contains("coincident"), "{}", out.text);
@@ -347,7 +344,7 @@ fn deleting_the_plane_a_point_was_said_on_takes_the_statement() {
 fn a_projection_reads_each_point_in_its_own_plane() {
     let src = format!(
         "{FOLDED}O := point hint((10, 0)) in std.top\nfix((10, 0)) O\n\
-         m := point hint((10, 0)) in G\nm coincident std.top\nO project m\n"
+         m := point hint((10, 0)) in G\nm in std.top\nO project m\n"
     );
     let mut e = solved(&src);
     assert!(kinds(&e).contains(&CKind::Project), "{:?}", kinds(&e));
@@ -365,7 +362,7 @@ fn a_projection_reads_each_point_in_its_own_plane() {
 #[test]
 fn a_point_its_instance_puts_in_a_view_keeps_the_row() {
     let src = format!(
-        "{FOLDED}component Foot(p: plane) {{\n  f := point hint((10, 0))\n  f coincident p\n  \
+        "{FOLDED}component Foot(p: plane) {{\n  f := point hint((10, 0))\n  f in p\n  \
          std.origin distance(10mm, along: std.x) f\n}}\n\
          foot := Foot(std.top) in G\n"
     );
@@ -378,7 +375,7 @@ fn a_point_its_instance_puts_in_a_view_keeps_the_row() {
 /// A plane the solve turns — `n.v` along a line to a point in space, which nothing places before
 /// the solve — so its seed, the front's attitude, says nothing about where it stands.
 fn turned(axis: &str) -> String {
-    format!("unit mm\nuse std\nuse std.solids\nq := point hint(x: 0, y: 5, z: 1)\nq coincident std.{axis}\n\
+    format!("unit mm\nuse std\nuse std.solids\nq := point hint(x: 0, y: 5, z: 1)\nq in std.{axis}\n\
              std.origin distance(5mm) q\nn := plane\nn.origin coincident std.origin\n\
              n.u parallel std.x\nn.v parallel (l := line(std.origin, q))\n\
              O := point hint((5, 0)) in n, std.front\nstd.origin distance(5mm, along: std.x) O\n")
@@ -386,14 +383,18 @@ fn turned(axis: &str) -> String {
 
 /// **E061 waits for a plane the solve places** (#252): a point drawn in the front and in a plane
 /// seeded as the front is judged where that plane comes to stand, not where it started.  Turned
-/// up to the top, the two meet on the x axis and the point is there; turned onto the front, they
-/// are parallel, said at the point once the solve has left them so.
+/// up to the top, the two meet on the x axis and the point is there; turned onto the front from
+/// where it leans, they are parallel, said at the point once the solve has left them so.  One that
+/// starts as the front and stays there is one plane with it, which the point is in.
 #[test]
 fn a_twin_across_a_plane_the_solve_places_is_judged_where_it_stands() {
     let e = solved(&turned("y"));
     let o = e.sketch.world_point(ent(&e, "O").i());
     assert!((o[0] - 5.0).abs() < 1e-9 && o[1].abs() < 1e-9 && o[2].abs() < 1e-9, "{o:?}");
-    let src = turned("z");
+    let e = solved(&turned("z"));
+    assert!(e.sketch.world_point(ent(&e, "O").i())[1].abs() < 1e-9);
+    let src = turned("z").replace("n := plane\n",
+        "n := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 1, 2)))\n");
     let mut e = read(&src);
     solve(&mut e.sketch, SolveOpts::default());
     let d = gcs_core::program::solid_diagnostics(&e.sketch, &e.map, &e.program);

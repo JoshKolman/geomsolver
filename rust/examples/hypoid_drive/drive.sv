@@ -108,11 +108,11 @@ pinion_turn := frame
 pinion_turn turns(1) pair.pinion_member.ax
 construction gear_crank_turned := gear_side.turns.crank at(under: gear_turn) 0deg
 construction pinion_crank_turned := pinion_side.turns.crank at(under: pinion_turn) 0deg
-claim over gear_turn in (0deg, 360deg) {
+claim every gear_turn in (0deg, 360deg): {
   gear_crank_turned clear(2mm) frame.body
   gear_crank_turned clear(2mm) pair.pinion_member.material
 }
-claim over pinion_turn in (0deg, 360deg) {
+claim every pinion_turn in (0deg, 360deg): {
   pinion_crank_turned clear(2mm) frame.body
   pinion_crank_turned clear(2mm) pair.gear_member.material
 }
@@ -125,8 +125,8 @@ interface Perpendicular { on_a: point, on_b: point, span: line }
 component Crossing(a: line, b: line) {
   on_a := point
   on_b := point
-  on_a coincident a
-  on_b coincident b
+  on_a in a
+  on_b in b
   span := line(on_a, on_b)
   span perpendicular a
   span perpendicular b
@@ -246,7 +246,7 @@ component Spokes(ax: line, o: point, across: line, lo: Length, hi: Length, width
 // is.
 component Crank(ax: line, foot: point, toward: line, across: line, m: group) {
   center := point
-  center coincident ax
+  center in ax
   foot distance(m.crank, along: ax) center
   pin_at := point
   construction arm := line(center, pin_at)
@@ -297,10 +297,10 @@ component Crank(ax: line, foot: point, toward: line, across: line, m: group) {
   normal_r := point
   edge_l := point
   edge_r := point
-  normal_l coincident face_on
-  normal_r coincident face_on
-  edge_l coincident face_on
-  edge_r coincident face_on
+  normal_l in face_on
+  normal_r in face_on
+  edge_l in face_on
+  edge_r in face_on
   center distance(1mm) normal_l
   center distance(1mm) normal_r
   center distance(1mm) edge_l

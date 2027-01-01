@@ -31,15 +31,15 @@ ax1 := axis
 ax2 := axis
 fix(dir == (0, 0, 1)) ax1
 fix(dir == (0, 0, 1)) ax2
-c1 coincident ax1
-c2 coincident ax2
+c1 in ax1
+c2 in ax2
 
 // the plane of action: along the axes, the transverse line of action at alpha to the line of
 // centres, touching the pinion's base cylinder at its origin
 P := plane hint(origin: (8, 18, 0))
 P.v parallel std.z
 P.u perpendicular std.z
-P.origin coincident std.top
+P.origin in std.top
 spoke := line(c1, P.origin)
 spoke perpendicular P.u
 length(rb1) spoke

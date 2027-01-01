@@ -52,8 +52,8 @@ component BendStation(fold: line, out: line, left: line, right: line, upright: p
   in fold.p1.plane {
     a0 := point hint(at: fold.p1, toward: fold.p2, by: 0.02)
     b0 := point hint(at: fold.p2, toward: fold.p1, by: 0.02)
-    a0 coincident left
-    b0 coincident right
+    a0 in left
+    b0 in right
     fold.p1 distance((s - 0.5) * long, along: out) a0
     fold.p1 distance((s - 0.5) * long, along: out) b0
   }
@@ -120,10 +120,10 @@ component Bend(blank: solid, fold: line, left: line, right: line, angle: Angle,
     n1 := point hint(at: fold.p2, toward: fold.p1, by: 0.02)
     f1 := point hint(at: fold.p2, toward: fold.p1, by: 0.03)
     f0 := point hint(at: fold.p1, toward: fold.p2, by: 0.03)
-    n0 coincident left
-    n1 coincident right
-    f0 coincident left
-    f1 coincident right
+    n0 in left
+    n1 in right
+    f0 in left
+    f1 in right
     fold.p1 distance(-long / 2, along: out) n0
     fold.p1 distance(-long / 2, along: out) n1
     fold.p1 distance(long / 2, along: out) f0
@@ -146,8 +146,8 @@ component Bend(blank: solid, fold: line, left: line, right: line, angle: Angle,
   in fold.p1.plane {
     near_corner := point hint(at: fold.p1, toward: fold.p2, by: 0.02)
     far_corner := point hint(at: fold.p1, toward: fold.p2, by: 0.03)
-    near_corner coincident left
-    far_corner coincident left
+    near_corner in left
+    far_corner in left
     fold.p1 distance(setback - long / 2, along: out) near_corner
     fold.p1 distance(long / 2 - setback, along: out) far_corner
   }
@@ -317,7 +317,7 @@ component Bead(blank: solid, rib: line, depth: Length, punch: Length, die: Lengt
   }
   pole := axis hint(dir: (0, 0, 1))
   pole parallel(sense: same) up
-  h coincident pole
+  h in pole
   // one side of it, and the end at `rib.p1`; the rest is the same turned half round the middle
   pressed := face(crest, foot, edge, under_foot, under_crest, middle)
   flat := face(s0, f0, f1, s1, -> close)
@@ -421,10 +421,10 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     m := point hint((0, depth))
     slant := line(g1, g2)
     s level(across.v) g1
-    g2 coincident far
+    g2 in far
     slant perpendicular middle
-    m coincident slant
-    m coincident middle
+    m in slant
+    m in middle
     k distance(depth) m
     lower := line(s, g1)
     upper := line(g2, f)
@@ -454,10 +454,10 @@ component Gusset(blank: solid, on: Elbow, at: point, depth: Length, width: Lengt
     s level(across.u) e2
     j level(across.v) e2
     f level(far) e3
-    e5 coincident far
+    e5 in far
     g2 distance(die, along: far) e5
     e5 level(far) e4
-    e4 coincident out_far
+    e4 in out_far
     round_out := arc(center: c, start: e2, end: e3)
     l0 := line(s, e0)
     l1 := line(e0, e1)

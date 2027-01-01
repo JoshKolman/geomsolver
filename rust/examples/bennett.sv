@@ -32,10 +32,10 @@ ha := axis hint(dir: (0, 0, 1))
 hb := axis hint(dir: (0, -0.64, 0.77))
 hc := axis hint(dir: (0.5, 0.5, 0.5))
 hd := axis hint(dir: (0.9, 0, 0.3))
-a coincident ha
-b coincident hb
-c coincident hc
-d coincident hd
+a in ha
+b in hb
+c in hc
+d in hd
 
 // the first bar held still, its first hinge upright and its corners in the front plane
 fix((0, 0, 0)) a

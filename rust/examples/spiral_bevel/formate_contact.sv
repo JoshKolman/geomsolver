@@ -42,8 +42,8 @@ component PinionFlank(gear: Cone, pinion: Shaft, mill: Mill, gear_turn: frame, p
   s := std.motion.Screw(pinion.ax, pinion_turn, seen_from: gear_turn)
   i0 := point hint((0, 19, 12))
   i1 := point hint((9, 16, 12))
-  i0 coincident s.isa
-  i1 coincident s.isa
+  i0 in s.isa
+  i1 in s.isa
   gear.O level(s.isa) i0
   i0 distance(10mm, along: s.isa) i1
   isa := line(i0, i1)
@@ -76,12 +76,12 @@ component Contact(O: point, shaft: line, spine: line, isa: line, quarter: frame,
   gen := line(a, x)
   ab angle(half) gen
   f := point hint((35, 39, -6))
-  f coincident ab
+  f in ab
   normal := line(f, x)
   normal perpendicular gen
   // the normal square to the sliding
   h := point hint((54, 0, 10))
-  h coincident isa
+  h in isa
   h level(isa) x
   v := point hint((67, 5, 10))
   v coincident(under: quarter, t == 90deg) x

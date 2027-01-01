@@ -38,10 +38,10 @@ in std.front {
   (bottom := line(b2, b1)) -> tangent
   (a_right := arc(center: c2) hint(r: r)) -> tangent
   horizontal (top := line(t2, t1)) -> tangent
-  (a_left := arc(center: c1) hint(r: r)) -> tangent close
+  (a_left := arc(center: c1)) -> tangent close
 
   h1 := radius(hole_r) circle(center: c1) hint(r: hole_r)
-  h2 := radius(hole_r) circle(center: c2) hint(r: hole_r)
+  h2 := radius(hole_r) circle(center: c2)
 
   a_left equal a_right
   radius(r) a_left

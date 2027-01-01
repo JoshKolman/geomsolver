@@ -14,7 +14,7 @@
 //
 // The gauge is such a point.  It is drawn in a plane square to the front, standing on the line
 // 1.9 mm above the gear's centre, measured 20.58 mm across and 3 mm deep into the face: a point
-// off the front plane, which `gauge coincident flank` puts on the flank in space.  That is the one
+// off the front plane, which `gauge in flank` puts on the flank in space.  That is the one
 // equation that fixes the free corner, so the rack's pressure angle comes out of the solve (20
 // degrees, to the gauge's two places).  Drag the gauge across and the rack leans to follow.
 //
@@ -89,7 +89,7 @@ fix(dir == (1, 0, 0)) gauge_view.u
 fix(dir == (0, 1, 0)) gauge_view.v
 gauge := point in gauge_view hint((20.6, 3))
 gauge coords(du: 20.58mm, dv: 3mm) gauge_view
-gauge coincident flank
+gauge in flank
 
 gear := solid(blank)
 bore cut gear

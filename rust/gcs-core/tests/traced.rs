@@ -92,14 +92,14 @@ fn traced_named(e: &gcs_core::program::Elaborated, name: &str) -> usize {
 fn a_curve_traced_in_space_is_the_helix_its_body_states() {
     let src = format!("{AXES}{HELIX}\
 q := point hint((-5, 0.5, 1.4))
-q coincident k
+q in k
 o distance(1.5mm, along: zl) q
 q2 := point hint((-5, -5, 2))
 tl := line(q, q2)
 k tangent(at: q) tl
 q distance(10mm) q2
 w := point hint((0, 5, 0.7))
-w coincident h
+w in h
 o distance(0.75mm, along: zl) w
 ");
     let e = solved(&src);
@@ -142,7 +142,7 @@ fn torus(phi: f64, s: f64) -> ([f64; 3], [f64; 3], [f64; 3]) {
 fn a_surface_traced_in_space_is_the_torus_its_body_states() {
     let src = format!("{AXES}{TORUS}\
 p := point hint((30, 9, 3))
-p coincident(u == 20, s == 50) T
+p in(u == 20, s == 50) T
 n1 := point hint((40, 14, 9))
 nl := line(p, n1)
 T perpendicular(at: p) nl
@@ -192,16 +192,16 @@ T curvature(at: p) osc
 fn traced_contacts_agree_with_finite_differences() {
     let src = format!("{AXES}{HELIX}{TORUS}\
 q := point hint((-5, 0.5, 1.4))
-q coincident k
+q in k
 q2 := point hint((-5, -5, 2))
 tl := line(q, q2)
 k tangent(at: q) tl
 cc := point hint((0, 0, 1))
 k curvature(at: q) cc
 w := point hint((0, 5, 0.7))
-w coincident h
+w in h
 p := point hint((30, 9, 3))
-p coincident T
+p in T
 n1 := point hint((40, 14, 9))
 nl := line(p, n1)
 T perpendicular(at: p) nl

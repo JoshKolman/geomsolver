@@ -82,7 +82,7 @@ fix((6, 3, 2)) d1
 dl := line(c, d1)
 g := trace(Grow(c, x1, y1, z1, d1, L: 20mm).p over s in (0mm, 30mm))
 h := point hint((26, 13, 9))
-h coincident g
+h in g
 c distance(30mm, along: dl) h
 ");
     let e = build(&src);
@@ -128,7 +128,7 @@ component Saddle(c: point, x1: point, y1: point, z1: point, u: Angle) {{
 {AXES}
 w := trace(Saddle(c, x1, y1, z1).p over u in (0deg, 360deg))
 h := point hint((5, 8, 2))
-h coincident w
+h in w
 c distance(5mm, along: xa) h
 h2 := point hint((0, 13, 1))
 tl := line(h, h2)
@@ -166,7 +166,7 @@ h distance(10mm) h2
 /// from the source is on the front at the optical length the closed form gives it.
 const SHORT: &str = "\
 h := point hint((-40, 0, 1))
-h coincident wave
+h in wave
 c distance(-40mm, along: xa) h
 c level(za) h
 ";

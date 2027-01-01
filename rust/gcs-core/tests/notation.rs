@@ -229,7 +229,7 @@ fn what_the_operand_is_decides_the_rest() {
             "E040", "`coincident` against a set is retired", "coincident");
     refused(&src("ball := std.sets.Ball(c, r: 10mm)\nk := point hint((15, 1, 0))\nk distance(3mm, side: outside) ball"),
             "E040", "`side: outside` is retired", "side");
-    refused(&src("k := point hint((5, 1, 0))\nk in std.top"), "E040", "`p coincident P`", "k in std.top");
+    refused(&src("k := point hint((5, 1, 0))\nk coincident std.top"), "E040", "`k in std.top`", "coincident");
 }
 
 #[test]

@@ -34,7 +34,7 @@ in std.front {
   rod := line(b, s)
   length(r) crank
   length(l) rod
-  s coincident rail
+  s in rail
   rail angle(t) crank            // the driver: held for every t
 
   m := point

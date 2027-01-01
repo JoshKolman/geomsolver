@@ -309,7 +309,7 @@ body := solid({ p | some s: p in Tube(ring, std.z).f at s })
 ";
     let said = refused(closed);
     assert!(said.iter().any(|m| m.contains("closed chain")), "{said:?}");
-    let pinned = "  f := face(k)\n  w := point\n  w coincident(t == s) rail\n";
+    let pinned = "  f := face(k)\n  w := point\n  w in(t == s) rail\n";
     let other = PIPE.replace("  f := face(k)\n", pinned)
         .replace("component Tube(g: path, up: axis", "component Tube(g: path, rail: line, up: axis")
         .replace("Tube(route, std.z", "Tube(route, l0, std.z");

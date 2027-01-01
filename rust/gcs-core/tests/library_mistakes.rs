@@ -138,6 +138,14 @@ fn what_is_given_no_entity_is_that_alone() {
 /// A circle for a point was said by each statement of the body, in the library's text.
 #[test]
 fn a_call_is_given_the_kind_its_body_asks_for() {
+    // (a set of a circle's points is the circle, and a solid is the inside of a set: #1922)
+    let on = "component On(b: solid) := { q | q in b }\n";
+    told(&format!("{on}k := On(ring)"), &[]);
+    told("component Of(b: solid) { on := { q | q in b }\n  s := solid(on) }\nk := Of(ring)",
+         &[("ring", "E040 `ring` is a circle, and `b` of `Of` is a solid")]);
+    // (a closed curve stands for the face it bounds, handed on or not: #1923)
+    told("component Slab(f: face, h: Length) { s := solid(std.solids.Prism(f, from: 0mm, to: h)) }\n\
+          s0 := Slab(ring, h: 2mm)\ns1 := solid(std.solids.Prism(ring, from: 0mm, to: 2mm))", &[]);
     for (call, f, of, is) in [
         ("std.Turned(ring, a)", "o", "std.Turned", "a point"),
         ("std.rounds.Grown(ring, d: 2mm)", "B", "std.rounds.Grown", "a solid"),
@@ -151,7 +159,7 @@ fn a_call_is_given_the_kind_its_body_asks_for() {
     own("component Ww(c: point) { in std.front { z := point\n  z near(2mm) c } }\nhh := Ww(ring)",
         &[("ring", "E040 `ring` is a circle, and `c` of `Ww` is a point")]);
     told("component Ll(c: line) { in std.front { z := point hint((3mm, 0mm))\n  \
-          z coincident c } }\nhh := Ll(std.x)", &[]);
+          z in c } }\nhh := Ll(std.x)", &[]);
     // what a `when` that does not hold would make of it is nothing
     told("component Mm(c: point, r: Length) {\n  when r > 1mm { in std.front { z := point\n    \
           z distance(r) c } }\n}\nhh := Mm(ring, r: 0mm)", &[]);

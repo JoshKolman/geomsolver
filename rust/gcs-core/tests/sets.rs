@@ -112,13 +112,13 @@ fn a_set_written_in_place_reads_the_names_around_it() {
 }
 
 /// A plane met by a body is said of a point drawn in it already: the body is a predicate, true of
-/// that point there, so it states no row — where `m coincident std.front` said directly asks
+/// that point there, so it states no row — where `m in std.front` said directly asks
 /// nothing (E061).  A sphere met with the front plane is the circle the front cuts from it.
 #[test]
 fn a_plane_in_a_body_holds_of_a_point_drawn_in_it() {
     let m = "m := point hint((10, 35)) in std.front
 ";
-    let src = with(&format!("{m}m in {{ p | p in ball; p coincident std.front }}"));
+    let src = with(&format!("{m}m in {{ p | p in ball; p in std.front }}"));
     let e = read(&src);
     let sk = solved(&e);
     let got = norm(sub(at(&sk, &e, "m"), at(&sk, &e, "c")));
@@ -128,7 +128,7 @@ fn a_plane_in_a_body_holds_of_a_point_drawn_in_it() {
     // and a family whose body says so, the instance's point drawn in its plane
     let ring = "component Ring(on: plane, center: point, r: Length) := { p |
                   p in std.sets.Sphere(center, r: r)
-  p coincident on
+  p in on
 }
 ";
     let src = with(&format!("{ring}{m}m in Ring(std.front, c, r: 12)"));
@@ -137,8 +137,8 @@ fn a_plane_in_a_body_holds_of_a_point_drawn_in_it() {
     assert!((norm(sub(at(&sk, &e, "m"), at(&sk, &e, "c"))) - 12.0).abs() < 1e-9);
     assert_eq!(dof(&with(m)) - dof(&src), 1);
     // said of the point directly, it is still asked of nothing
-    refused(&with(&format!("{m}m coincident std.front")), "E061", "m is drawn in std.front",
-            "m coincident std.front");
+    refused(&with(&format!("{m}m in std.front")), "E061", "m is drawn in std.front",
+            "m in std.front");
 }
 
 /// A circle as a family whose centre is a point formal drawn in its plane (§5 [0.95]).
@@ -146,7 +146,7 @@ const CIRCLE: &str = "\
 unit mm
 use std
 component Circle(on: plane, center: point in on, r: Length) := { p |
-  p coincident on
+  p in on
   p distance(r) center
 }
 ";
@@ -499,7 +499,7 @@ fn a_tangency_finds_an_unbound_half_angle() {
 fn footed(view: &str) -> String {
     format!(
         "in std.front {{\n  sx := line\n  fix((0, 0)) sx.p1\n  fix((50, 50)) sx.p2\n}}\n\
-         foot := {{ p |\n  q := point hint((10, 10)){view}\n  q coincident sx\n  \
+         foot := {{ p |\n  q := point hint((10, 10)){view}\n  q in sx\n  \
          g := line(p, q)\n  g perpendicular sx\n  p distance(4) q\n}}\n"
     )
 }

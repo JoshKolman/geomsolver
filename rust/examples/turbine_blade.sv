@@ -268,8 +268,8 @@ in std.top {
   radius(hole_arc) drill_line
   repeat holes as i {
     c := point
-    c coincident(t == i / (holes - 1)) drill_line
-    bore := circle(center: c) hint(r: hole_d / 2)
+    c in(t == i / (holes - 1)) drill_line
+    bore := circle(center: c)
     radius(hole_d / 2) bore
     drill := solid(std.solids.Prism(face(bore), from: -root_depth - 1mm, to: span + 1mm))
     drill cut blade

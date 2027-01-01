@@ -18,13 +18,13 @@ use components.parts
 // flywheel is drawn in it, so every number below is the part's own.
 component Flywheel(f: group) {
   in f.axes {
-    rim := circle(center: f.axes.origin) hint(r: rfw)
+    rim := circle(center: f.axes.origin)
     radius(rfw) rim
-    bore := circle(center: f.axes.origin) hint(r: dhub / 2)
+    bore := circle(center: f.axes.origin)
     radius(dhub / 2) bore
     se := point hint((0mm, -rfw))
     ssa := line(f.axes.origin, se)
-    se coincident rim
+    se in rim
     ssa perpendicular f.axes.u
     se distance(>= 0, along: v) f.axes.origin   // square to `u`, on its right
     screw_axes := std.Turned(f.axes.origin, se)

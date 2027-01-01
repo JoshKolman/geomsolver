@@ -224,6 +224,54 @@ impl Walk<'_> {
 /// The kinds a body's names are, as far as they are known, and the numbers a `when` of it reads.
 type Kinds = BTreeMap<String, EntKind>;
 
+/// What a thing of the kind `is` is read as by a formal declared a `wants`: a closed curve given
+/// for a face is the face it bounds (`Walk::bounded_faces`).
+fn read_for(wants: EntKind, is: EntKind) -> EntKind {
+    match is {
+        EntKind::Circle | EntKind::Curve if wants == EntKind::Face => wants,
+        _ => is,
+    }
+}
+
+/// Whether a solid `body` makes is of a set of points in a line, a curve or a plane, itself or
+/// through the sets that read it: `{ c | c in B }` of a circle `B` is the circle, which a point may
+/// be in (#1922) and which has no inside to be a solid's (`program::regions`).
+fn made_of_no_inside(body: &[Stmt], kind: &dyn Fn(&Ref) -> Option<EntKind>) -> bool {
+    let mut reached: Vec<&str> = body.iter().filter_map(|st| match &st.kind {
+        StmtKind::Decl(d) if d.kind == EntKind::Solid => Some(d),
+        _ => None,
+    }).flat_map(|d| d.children.iter().flatten().flat_map(crate::syntax::Kid::refs))
+        .map(|r| r.root.text.as_str()).collect();
+    let mut at = 0;
+    while let Some(&name) = reached.get(at) {
+        at += 1;
+        let set = body.iter().find_map(|st| match &st.kind {
+            StmtKind::Set(s) if s.name.text == name => Some(s),
+            _ => None,
+        });
+        for st in set.into_iter().flat_map(|s| &s.lit.body) {
+            let refs: Vec<&Ref> = match &st.kind {
+                StmtKind::Relation(rel) => {
+                    let Some(w) = rel.form.written() else { continue };
+                    if w.member() == Some(crate::syntax::Cmp::Le)
+                        && w.ops.get(1).and_then(kind).is_some_and(|k| k.holds_points()) {
+                        return true;
+                    }
+                    w.ops.iter().collect()
+                }
+                StmtKind::Measured(m) => m.refs(),
+                _ => continue,
+            };
+            for r in refs {
+                if !reached.contains(&r.root.text.as_str()) {
+                    reached.push(&r.root.text);
+                }
+            }
+        }
+    }
+    false
+}
+
 impl Walk<'_> {
     /// **Which formals of `comp` are `given` a kind of thing its body relates nothing of** (#1952,
     /// #1970), and the kind each is declared: what its statements would be refused for, in the
@@ -237,7 +285,7 @@ impl Walk<'_> {
         let drawn = |k: EntKind| matches!(k, EntKind::Point | EntKind::Line | EntKind::Circle
             | EntKind::Arc | EntKind::Axis | EntKind::Frame | EntKind::Spline);
         let other: Vec<(&String, EntKind, EntKind)> = given.iter().filter(|(_, is)| drawn(**is))
-            .filter_map(|(f, is)| Some((f, *is, *kinds.get(f)?)))
+            .filter_map(|(f, is)| kinds.get(f).map(|&wants| (f, read_for(wants, *is), wants)))
             .filter(|(_, is, wants)| is != wants).collect();
         if other.is_empty() || self.takes(comp, kinds.clone(), vals, 0).is_err() {
             return Vec::new();
@@ -295,6 +343,9 @@ impl Walk<'_> {
                 Err(_) => Err(()),
             }
         };
+        if made_of_no_inside(body, &|r| kind(r).ok().flatten()) {
+            return Err(Refused);
+        }
         for st in body {
             match &st.kind {
                 StmtKind::Relation(rel) => {
@@ -330,11 +381,9 @@ impl Walk<'_> {
                         let (Some(f), crate::syntax::InstVal::Ref(r)) = (f, &a.value) else {
                             continue;
                         };
-                        if !own.contains_key(&f.name.text) {
-                            continue;
-                        }
+                        let Some(&wants) = own.get(&f.name.text) else { continue };
                         match kind(r).map_err(|()| Refused)? {
-                            Some(k) => inner.insert(f.name.text.clone(), k),
+                            Some(k) => inner.insert(f.name.text.clone(), read_for(wants, k)),
                             None => inner.remove(&f.name.text),
                         };
                     }

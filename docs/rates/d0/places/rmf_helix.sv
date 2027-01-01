@@ -31,7 +31,7 @@ component Square(a: Length, b: Length, phi: Angle) {
   rad := line(foot, m)
   tg := axis
   fix(dir == (-sin(phi) * cos(atan(b / a)), cos(phi) * cos(atan(b / a)), sin(atan(b / a)))) tg
-  tg coincident m
+  m in tg
   f := plane hint(origin: (a * cos(phi), a * sin(phi), b * phi / 1rad))
   f.origin coincident m
   f.u perpendicular tg

@@ -283,13 +283,17 @@ pub(super) fn tie_twins(sk: &mut Sketch, map: &SourceMap, diags: &mut Vec<Diag>)
 /// A point drawn in two planes that are parallel, where they stand once placed: they meet on no
 /// line, so the point can be on both only were they one (E061, the rule `project` states).
 /// Judged only of planes turned as the statements say (`placed`, from `views::place`): one that
-/// merely starts at its seed is judged where the solve leaves it (`views::degenerate`).
+/// merely starts at its seed is judged where the solve leaves it (`views::degenerate`), and two
+/// that stand as one, either free to move, hold the point as one place (`Sketch::one_plane`).
 pub(super) fn parallel_twins(sk: &Sketch, map: &SourceMap, placed: &[bool], diags: &mut Vec<Diag>) {
     let placed = |pl: usize| placed.get(pl).copied().unwrap_or(false);
     for (&p, ts) in &sk.twins {
         let Some(first) = sk.plane_of(p).filter(|&pl| placed(pl)) else { continue };
         for &t in ts {
             let Some(other) = sk.plane_of(t).filter(|&q| q != first && placed(q)) else { continue };
+            if sk.one_plane(p, t) {
+                continue;
+            }
             diags.extend(twin_parallel(sk, map, p, first, other));
         }
     }
@@ -406,7 +410,7 @@ pub(super) fn incidences(
         }
         let Some(w) = r.form.written() else { continue };
         if r.claim || r.initially || r.reads_rate() || r.along.is_some()
-            || !matches!(w.word.text.as_str(), "coincident" | "tangent")
+            || !(w.contact() || w.word.text == "tangent")
             || w.ops.len() != 2 || w.bound().is_some()
         {
             continue;

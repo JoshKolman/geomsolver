@@ -59,7 +59,7 @@ path := trace(bar.P over t)
 // the dwell arc: a circle osculating the coupler curve at 170°, of the radius the link will have
 in std.front {
   k := point hint((11.6, 11.9))
-  osc := circle(center: k) hint(r: 25)
+  osc := circle(center: k)
   path curvature(t == 170) osc
   radius(25) osc
 }

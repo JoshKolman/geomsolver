@@ -67,7 +67,7 @@ horizontal g2
 vertical g3
 wall_f := face(g0, g1, g2, g3)
 wall := solid(std.solids.Prism(wall_f, from: -3mm, to: 0))
-claim over reach in (10mm, 40mm) { arm clear(1mm) wall }
+claim every reach in (10mm, 40mm): arm clear(1mm) wall
 claim arm clear(1mm) wall
 }
 ";
@@ -137,7 +137,7 @@ fn timings_count_work_done_again_and_rank_by_own_time() {
     // the swept claim re-places the arm at each of its poses: one row, counted
     assert!(most > 1, "work done again is counted on its row");
     let lines = timings.lines(usize::MAX);
-    assert!(lines.iter().any(|(l, _)| l.contains("judged claim over reach")), "{lines:?}");
+    assert!(lines.iter().any(|(l, _)| l.contains("judged claim every reach")), "{lines:?}");
     assert!(lines.iter().any(|(l, _)| l.contains(" (×")), "{lines:?}");
     assert!(timings.heading().starts_with("solids, claims and parts, slowest first"));
     // a judgement is an object, not a stage: no stage was run here

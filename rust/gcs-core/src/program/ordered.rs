@@ -53,7 +53,7 @@ pub(super) fn ordered(body: Vec<Stmt>, needs: Needs) -> Vec<Stmt> {
     let mut contacts: BTreeMap<(&str, &str), Vec<usize>> = BTreeMap::new();
     for (i, st) in body.iter().enumerate() {
         if let StmtKind::Relation(r) = &st.kind {
-            let Some(w) = r.form.written().filter(|w| w.word.text == "coincident") else { continue };
+            let Some(w) = r.form.written().filter(|w| w.contact()) else { continue };
             if let [p, on] = &w.ops[..] {
                 contacts.entry((&p.root.text, &on.root.text)).or_default().push(i);
                 contacts.entry((&on.root.text, &p.root.text)).or_default().push(i);

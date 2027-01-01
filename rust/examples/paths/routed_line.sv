@@ -41,7 +41,7 @@ length(straight) l4
 length(straight) l6
 radius(bend) k3
 radius(bend) k5
-d coincident std.top
+d in std.top
 l2 parallel std.y
 l4 parallel std.z
 l6 parallel std.x

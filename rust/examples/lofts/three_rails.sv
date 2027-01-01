@@ -17,9 +17,9 @@ component Tri(ra: path, rb: path, rc: path, prof: face, from: point, to: point, 
   pa := point in st.n
   pb := point in st.n
   pc := point in st.n
-  pa coincident ra
-  pb coincident rb
-  pc coincident rc
+  pa in ra
+  pb in rb
+  pc in rc
   sec := prof mapped(from -> pa, to -> pb, third -> pc) in st.n
 }
 

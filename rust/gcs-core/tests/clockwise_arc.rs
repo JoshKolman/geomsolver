@@ -72,7 +72,7 @@ fn touched(at: &str, t: &str) -> String {
   bow tangent(at: {at}) l
   length(8mm) l
   m := point hint((16, -2))
-  m coincident(t == {t}) bow")
+  m in(t == {t}) bow")
 }
 
 fn solved(src: &str) -> (Elaborated, Diagnosis) {
@@ -227,7 +227,7 @@ in std.top {{
   fix(y == 0mm) q2
   k := arc(center: q1, start: q0, end: q2, sense: cw)
   m := point hint((5, 4))
-  m coincident(t == 0.5) k
+  m in(t == 0.5) k
   {more}
 }}
 "));
@@ -262,8 +262,8 @@ in std.top {
   radius(10mm) b
   construction j1 := line(c2, c3)
   construction j2 := line(c1, c3)
-  p coincident j1
-  r coincident j2
+  p in j1
+  r in j2
 }
 lens := solid(std.solids.Prism(loop, from: 0mm, to: 5mm))
 ";

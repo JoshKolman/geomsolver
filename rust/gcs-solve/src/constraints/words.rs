@@ -251,6 +251,10 @@ pub fn infix_op(word: &str, a: EntKind, b: EntKind, sel: &dyn Fn(&str) -> Option
         sel("about").is_some() && (matches!((a, b), (Line, Line)) || axes(a, b))
     };
     Some(match word {
+        // a point in a line, a circle, an arc, a curve or a plane (#1922): the incidence below of
+        // two unlike things, which is what that word lowers to
+        "in" => return infix_op("coincident", a, b, sel)
+            .filter(|k| k.operator().is_some_and(|(w, _)| w == "in")),
         // incidence, and two points being one: what it means is the kinds of its operands
         "coincident" => match (a, b) {
             // a point as a moving frame sees it, carried by the motion `under:` names (#326): to

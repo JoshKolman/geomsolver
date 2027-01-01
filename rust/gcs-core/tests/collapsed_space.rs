@@ -31,7 +31,7 @@ fn a_line_held_at_a_point_is_not_square_in_space() {
         ("la perpendicular lb", CKind::Perpendicular3),
         ("la parallel lb", CKind::Parallel3),
         ("lb parallel la", CKind::Parallel3),
-        ("lb.p2 coincident la", CKind::PointOnLine3),
+        ("lb.p2 in la", CKind::PointOnLine3),
         ("la perpendicular std.side", CKind::LinePerpendicularPlane),
     ] {
         let mut e = read(&format!("{HELD}{stmt}\n"));
@@ -101,7 +101,7 @@ fn a_line_held_at_a_point_is_not_tangent_in_space() {
     let collapsed = "unit mm\nuse std\n\
                      in std.side {\n  c := point\n  fix((0, 0)) c\n  \
                      p := point\n  fix((0, 5)) p\n  k := circle(center: c)\n  \
-                     p coincident k\n}\n\
+                     p in k\n}\n\
                      in std.front {\n  la := line(hint((3, 4)), hint((8, 6)))\n  \
                      fix((3, 4)) la.p1\n  la.p2 coincident la.p1\n}\n\
                      k tangent(at: p) la\n";
@@ -116,7 +116,7 @@ fn a_line_held_at_a_point_is_not_tangent_in_space() {
     let control = "unit mm\nuse std\n\
                    in std.side {\n  c := point\n  fix((0, 0)) c\n  \
                    p := point hint((2, 4))\n  k := circle(center: c)\n  \
-                   radius(5mm) k\n  p coincident k\n}\n\
+                   radius(5mm) k\n  p in k\n}\n\
                    in std.front {\n  la := line(hint((0, 0)), hint((1, 9)))\n  \
                    fix((0, 0)) la.p1\n  length(10mm) la\n}\n\
                    k tangent(at: p) la\n";

@@ -30,7 +30,7 @@ in std.front {
 
   // one pin, at the pitch point where the pitch circles touch
   pc := point hint((10, 0))
-  pc coincident pitch1
+  pc in pitch1
   o1 horizontal pc
   pin := circle(center: pc) hint(r: 2)
   radius(rp) pin

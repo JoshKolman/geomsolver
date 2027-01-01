@@ -945,11 +945,11 @@ fn a_plain_number_is_asked_for_and_a_unit_refused() {
         ("row", "15deg", "Length", "Angle"),
     ] {
         let saying = [&*format!("`t` is {want}"), &*format!("this is {is}"), "E103"];
-        of(&format!("p coincident(t == {t}) {on}"), &saying);
-        of(&format!("p coincident {on} hint(t: {t})"), &saying);
+        of(&format!("p in(t == {t}) {on}"), &saying);
+        of(&format!("p in {on} hint(t: {t})"), &saying);
         // (and at either end of the interval it is held in)
-        of(&format!("p coincident(t in (0, {t})) {on}"), &saying);
-        of(&format!("p coincident(t in ({t}, 90)) {on}"), &saying);
+        of(&format!("p in(t in (0, {t})) {on}"), &saying);
+        of(&format!("p in(t in ({t}, 90)) {on}"), &saying);
     }
     let many = "repeat 3 as i { q := point hint((i, 3)) }\n  ";
     of("repeat 3mm as i { q := point hint((i, 3)) }", &["E103", "a count is a plain number", "Length"]);
@@ -973,18 +973,18 @@ fn a_plain_number_is_asked_for_and_a_unit_refused() {
         of(line, &["E040", "takes one number", "is a second"]);
     }
     for line in [
-        "p coincident(t == 0.5) l",
-        "p coincident(t == 5mm / 10mm) l",
-        "p coincident(t == 0.5) k",
-        "p coincident(t == 0.5) s",
-        "p coincident(t == 15deg) rim",
-        "p coincident(t == 15) rim",
-        "p coincident(t == 5mm) row",
-        "p coincident(t == 5) row",
-        "p coincident(t in (0deg, 15deg)) rim",
-        "p coincident(t in (0, 5mm)) row",
+        "p in(t == 0.5) l",
+        "p in(t == 5mm / 10mm) l",
+        "p in(t == 0.5) k",
+        "p in(t == 0.5) s",
+        "p in(t == 15deg) rim",
+        "p in(t == 15) rim",
+        "p in(t == 5mm) row",
+        "p in(t == 5) row",
+        "p in(t in (0deg, 15deg)) rim",
+        "p in(t in (0, 5mm)) row",
         "repeat 90deg / 30deg as i { q := point hint((i, 3)) }",
-        "repeat 3 as i { q := point hint((i, 3)) }\n  q[2mm / 1mm] coincident l",
+        "repeat 3 as i { q := point hint((i, 3)) }\n  q[2mm / 1mm] in l",
         "fix(dir == (0, 0, 2mm)) ax",
         "l equal m",
     ] {

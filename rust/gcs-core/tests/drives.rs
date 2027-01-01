@@ -259,7 +259,7 @@ fn a_drive_refuses_what_it_cannot_mean() {
     // constant ratio (an envelope in space generated under one is held, #398 G)
     let s = said("wall := surface(ball, meridian)\n\
         contact := meshing(wall, wall over t in (0deg, 30deg), under: follower, seen_from: cam)\n\
-        p := point hint((3, 0, 21))\np coincident contact\n");
+        p := point hint((3, 0, 21))\np in contact\n");
     assert!(s.len() == 1 && s[0].starts_with("E061") && s[0].contains("`follower` is driven"),
             "{s:?}");
 }
@@ -459,12 +459,12 @@ fn a_driven_points_rate_is_its_laws() {
 fn bulb(extra: &str) -> String {
     let p = off_the_path();
     cam(&format!("in std.front {{\n  lo := point hint((0, 17))\n  hi := point hint((0, 23))\n  \
-        lo coincident stem\n  hi coincident stem\n  \
+        lo in stem\n  hi in stem\n  \
         sleeve := arc(center: r0, start: lo, end: hi)\n  axle := line(lo, hi)\n}}\n\
         bulb := solid(std.solids.Revolution(face(sleeve, axle), about: axle))\n\
         skin := surface(bulb, sleeve)\n\
         tube := envelope(skin over t, under: follower, seen_from: cam)\n\
-        P := point\nfix(({}, {}, {})) P\nP coincident tube\n{extra}", p[0], p[1], p[2]))
+        P := point\nfix(({}, {}, {})) P\nP in tube\n{extra}", p[0], p[1], p[2]))
 }
 
 /// Where `bulb`'s tests stand their point: off the path at 60° by 2 mm outward in the cam's plane
