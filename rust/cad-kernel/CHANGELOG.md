@@ -8,6 +8,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+## [0.46.0] - 2027-01-01
+
 **Bodies shelled where their bores cross, fills held by the edge of a low wall, and lighter meshes.** The
 five of brep-bench's cases 0.45.2 refused, all shells, are built, and the meshes of its cases have 29% fewer
 triangles to the same sag.
