@@ -80,9 +80,7 @@ impl Sketch {
             return false;
         }
         let (a, b) = (self.basis(f), self.basis(g));
-        let apart = crate::space::dot(a.normal(), crate::space::sub(b.o, a.o)).abs();
-        crate::space::norm(crate::space::cross(a.normal(), b.normal())) <= ONE
-            && apart <= ONE * (1.0 + self.extent())
+        a.coplanar(&b, ONE) || a.coplanar(&b, ONE * (1.0 + self.extent()))
     }
 
     /// Each point with twins held on each twin's plane (§6.7), but where the plane already holds

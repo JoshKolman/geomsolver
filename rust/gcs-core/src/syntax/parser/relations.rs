@@ -204,14 +204,7 @@ impl<'a> P<'a> {
         if words::set_at(&self.t, i).is_some() {
             return Some(words::matching(&self.t, i)? + 1);
         }
-        let dotted = self.call_at(i)?;
-        let own = |w: &str| is_operator(w) || crate::syntax::reserved_word(w) || w == "rate"
-            || w == "hint";
-        if !dotted && self.word_at(i).is_none_or(own) {
-            return None;
-        }
-        let open = (i..self.t.len()).find(|&k| self.t[k].0 == Tok::P('('))?;
-        Some(words::matching(&self.t, open)? + 1)
+        self.past_call(i).filter(|_| self.component_call_at(i))
     }
 
     /// **A defined word whose first operand is a set written in place** ([0.411], §9.9):

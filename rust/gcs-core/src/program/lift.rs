@@ -121,9 +121,8 @@ pub fn to_program(sk: &Sketch) -> Program {
         .filter(|c| c.along.is_none() && !c.kind.of_source()).collect();
     // a contact whose place is bounded is one statement with its bound, `p in(t in (0, 1))
     // k`, which says both (#109)
-    let said = |i: usize| stated.get(i + 1).is_some_and(|b| b.kind.places()
+    let said = |i: usize| stated.get(i + 1).is_some_and(|b| b.bounds_place_of(stated[i])
         && stated[i].kind.operator().is_some_and(|(w, _)| matches!(w, "coincident" | "in"))
-        && !stated[i].kind.places() && stated[i].entities() == b.entities()
         && stated[i].free.is_none());
     let whole = (0..stated.len()).filter(|&i| !said(i)).map(|i| stated[i]);
     let mut along_curves = Vec::new();

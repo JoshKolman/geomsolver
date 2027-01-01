@@ -193,13 +193,13 @@ pub(super) fn settle(cx: &mut Elab<'_>) {
         // **a line is the infinite line** (#1922), and no bound holds of all of that
         if let Some(l) = b.on.filter(|&l| runs_on(&cx.sk, b, l)) {
             let name = |p| cx.map.said(EntRef::point(p)).unwrap_or_else(|| "a".into());
-            let line = cx.sk.lines[l.i()].clone();
+            let [p1, p2] = cx.sk.line_ends(l.i());
             let (word, said) = (if b.every { "every" } else { "some" },
                                 b.set.clone().or_else(|| cx.map.said(l)).unwrap_or_default());
             cx.diags.push(Diag::within(Code::E040, b.at.0, b.at.1, format!(
                 "`{said}` is the whole of a line, which runs on both ways, and what holds of its \
                  points is asked of a piece of it: `{word} q in std.sets.Segment({}, {})` is the \
-                 piece drawn", name(line.p1 as usize), name(line.p2 as usize))));
+                 piece drawn", name(p1), name(p2))));
         }
         let (Some(on), Some(set)) = (b.on, &b.set) else { continue };
         let cut = b.turns || cx.sk.constraints.iter()

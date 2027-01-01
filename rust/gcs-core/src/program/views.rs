@@ -572,6 +572,7 @@ impl Placed {
         // a point a motion carries to a stated roll stands where the point it carries does, so a
         // valued frame's axes stand once its rest does (`Sketch::seed_carried` puts it there)
         let images: BTreeMap<usize, usize> = sk.constraints.iter()
+            .filter(|_| along.iter().any(|&(r, _)| !self.axes[r]))
             .filter(|c| c.kind == CKind::CarriedPoint && c.states_rows() && c.stated_roll())
             .map(|c| (c.args[0].ent().i(), c.args[1].ent().i()))
             .collect();

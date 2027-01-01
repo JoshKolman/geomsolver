@@ -81,6 +81,7 @@ pub(super) fn motions(sk: &mut Sketch, res: &mut Resolver, map: &SourceMap, body
                 _ if (w.contact() || w.word.text == "parallel") && w.ops.len() == 2 && w.args.iter().all(|a| {
                     matches!(a, OpArg::Named(k, _) if k.text == "sense")
                 }) => {
+                    let contact = w.contact();
                     let (a, b) = (ent(&w.ops[0]), ent(&w.ops[1]));
                     // held along a named chain of lines and arcs, a path of its links (#880)
                     let chain = match (a, b) {
@@ -88,7 +89,7 @@ pub(super) fn motions(sk: &mut Sketch, res: &mut Resolver, map: &SourceMap, body
                         (_, Some(b)) if b == axis => res.chain(sk, &w.ops[0]),
                         _ => None,
                     };
-                    if let (true, Some((links, closed))) = (w.contact(), chain) {
+                    if let (true, Some((links, closed))) = (contact, chain) {
                         let rail = Rail { links, chain: true, closed, reversed: false };
                         held.guide = Some((rail, st.id));
                         continue;
@@ -100,20 +101,20 @@ pub(super) fn motions(sk: &mut Sketch, res: &mut Resolver, map: &SourceMap, body
                     };
                     let path = matches!(other.kind, EntKind::Arc | EntKind::Spline | EntKind::Curve)
                         || super::relations::traced_curve(sk, other);
-                    match (if w.contact() { "coincident" } else { "parallel" }, other.kind) {
+                    match (contact, other.kind) {
                         // an axis held along a path: the frame rides along it (#398 C)
-                        ("coincident", _) if path => {
+                        (true, _) if path => {
                             held.guide = Some((Rail::one(other), st.id));
                         }
                         // a line is a turn's axis, unless a `path` formal was given it and the
                         // joint turns and slides by nothing about it (#880, below)
-                        ("coincident", EntKind::Line) => {
+                        (true, EntKind::Line) => {
                             held.line = Some(other.i());
                             held.given = on_paths.contains(&(st.id, st.path.clone()))
                                 .then_some(st.id);
                         }
-                        ("coincident", EntKind::Point) => held.point = Some(other.i()),
-                        ("parallel", EntKind::Axis | EntKind::Line) => held.parallel = Some(other),
+                        (true, EntKind::Point) => held.point = Some(other.i()),
+                        (false, EntKind::Axis | EntKind::Line) => held.parallel = Some(other),
                         _ => {}
                     }
                 }

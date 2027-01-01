@@ -593,13 +593,13 @@ impl Walk<'_> {
         if self.sets.made.is_empty() || !self.out.iter().any(|(st, ..)| claimed(st).is_some()) {
             return;
         }
-        let alias = self.alias_table();
+        let alias = super::resolve::Lazy::new(self);
         let found: Vec<(usize, String, String)> = self.out.iter().enumerate()
             .filter_map(|(i, (st, _, sc))| {
                 let (set, face) = claimed(st)?;
                 let (abs, rest) = self.look(&alias).raw(&set, sc)?;
                 let site = self.sets.made.get(&abs).filter(|_| rest.is_empty())?;
-                let [line, a, b] = site.segment()?;
+                let [line, a, b] = site.segment(self.units)?;
                 let (line, rest) = self.look(&alias).raw(line, site.scope())?;
                 // drawn from the one end to the other, and no further
                 let ends = self.out.iter().find_map(|(st, _, sc)| match &st.kind {
@@ -622,6 +622,7 @@ impl Walk<'_> {
                 };
                 Some((i, line, said))
             }).collect();
+        drop(alias);
         for (i, line, said) in found {
             self.out[i].2 = Scope { found: true, closed: false, ..self.out[i].2.clone() };
             if let StmtKind::Relation(r) = &mut self.out[i].0.kind {

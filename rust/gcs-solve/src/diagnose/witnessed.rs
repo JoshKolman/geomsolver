@@ -72,9 +72,11 @@ pub(super) fn judge(
     let own = |c: &Constraint, of: &BTreeSet<u32>| {
         c.is_intrinsic() && c.rows_in(sk) > 0 && c.params(sk).iter().any(|p| of.contains(p))
     };
+    let near: Vec<&Constraint> =
+        sk.constraints.iter().filter(|c| stated(c) || own(c, &owned)).collect();
     let mut unknowns: BTreeSet<u32> = BTreeSet::new();
     loop {
-        let read: BTreeSet<u32> = sk.constraints.iter().filter(|c| stated(c) || own(c, &unknowns))
+        let read: BTreeSet<u32> = near.iter().filter(|c| stated(c) || own(c, &unknowns))
             .flat_map(|c| c.params(sk)).filter(|p| owned.contains(p)).collect();
         if read.len() == unknowns.len() {
             break;
@@ -82,8 +84,8 @@ pub(super) fn judge(
         unknowns = read;
     }
     // the rows the witnesses are solved by, and judged by
-    let rows: Vec<Constraint> = sk.constraints.iter().filter(|c| stated(c) || own(c, &unknowns))
-        .map(|c| Constraint { claim: false, witness: None, ..c.clone() }).collect();
+    let rows: Vec<Constraint> = near.iter().filter(|c| stated(c) || own(c, &unknowns))
+        .map(|&c| Constraint { claim: false, witness: None, ..c.clone() }).collect();
     let unknowns: Vec<u32> = unknowns.into_iter().collect();
     let edge = crate::solve::bound_tol(sk);
     // what each number is to a size: the scratch copy below has the drawing's own

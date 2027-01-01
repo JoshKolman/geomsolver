@@ -446,7 +446,6 @@ pub(super) fn member_of(sk: &Sketch, res: &Resolver, w: &crate::syntax::Written)
 /// contact.  None where the statement says the place itself, where it states a derivative, or at
 /// a point no row places.
 fn within_arc(cx: &Elab<'_>, r: &Relation) -> Option<Relation> {
-    use crate::syntax::{Arg, Name, OpArg, RelationForm};
     let w = r.form.written().filter(|w| w.lowered == crate::syntax::Lowered::Set)?;
     if !matches!(w.word.text.as_str(), "inside" | "coincident") || r.along.is_some()
         || !(w.args.is_empty() || w.side().is_some()) || !w.rates.is_empty() {
@@ -459,14 +458,10 @@ fn within_arc(cx: &Elab<'_>, r: &Relation) -> Option<Relation> {
         return None;
     }
     let at = w.word.span;
-    let marker = Name { text: crate::syntax::WITHIN.into(), span: at };
     let mut within = w.clone();
-    within.word.text = "coincident".into();
-    within.args = vec![OpArg::Dim("0".into(), at),
-                       OpArg::Bound { cmp: crate::syntax::Cmp::In, span: at,
-                                      hi: Some(("1".into(), at)), grow: None },
-                       OpArg::Named(marker, Arg::Word("t".into()))];
-    Some(Relation { form: RelationForm::Written(within), ..r.clone() })
+    within.to_within(crate::syntax::Name { text: "t".into(), span: at }, crate::syntax::Cmp::In,
+                     ("0".into(), at), Some(("1".into(), at)));
+    Some(Relation { form: crate::syntax::RelationForm::Written(within), ..r.clone() })
 }
 
 /// `constrain`, but for what it came to recorded against the set's use that stated it.
@@ -495,35 +490,27 @@ fn settled(cx: &mut Elab<'_>, r: &Relation, st: &Stmt) -> Option<u32> {
     // solid, is on the face (`p in a.side` its material's side); `p in P`, `P` a plane, is no
     // side of it
     if let Some(w) = r.form.written().filter(|w| w.lowered == crate::syntax::Lowered::Set) {
-        let word = w.word.text.as_str();
-        match &shape {
-            Shape::Face { face, .. } if !face.path.is_whole() && !face.surface && !face.smooth
-                && w.args.is_empty() && matches!(word, "inside" | "outside") =>
-            {
-                if word == "outside" {
-                    let m = "a face has no inside, so nothing is outside it: off the side its \
-                             material is on is `p not in a.side`";
-                    cx.diags.push(Diag::on(Code::E040, st, m.to_string()));
-                    return None;
-                }
-                let mut on = w.clone();
-                on.word.text = "coincident".to_string();
-                let r = Relation { form: crate::syntax::RelationForm::Written(on), ..r.clone() };
-                return settled(cx, &r, st);
-            }
-            _ => {}
+        let contact = || {
+            let mut on = w.clone();
+            on.to_contact();
+            Relation { form: crate::syntax::RelationForm::Written(on), ..r.clone() }
+        };
+        let face = matches!(&shape, Shape::Face { face, .. } if !face.path.is_whole()
+            && !face.surface && !face.smooth) && w.args.is_empty();
+        if face && w.word.text == "outside" {
+            let m = "a face has no inside, so nothing is outside it: off the side its \
+                     material is on is `p not in a.side`";
+            cx.diags.push(Diag::on(Code::E040, st, m.to_string()));
+            return None;
+        }
+        if face && w.word.text == "inside" {
+            return settled(cx, &contact(), st);
         }
         // **and against what is drawn** (#1922): `p in l` is on the line, on the circle, on the
         // arc and no more of its circle, in the plane — said here where only a name's own kind
         // tells it (a formal's, a path's)
         match member_of(&cx.sk, &cx.res, w) {
-            Member::Drawn => {
-                let mut on = w.clone();
-                on.word.text = "coincident".to_string();
-                on.args.clear();
-                let r = Relation { form: crate::syntax::RelationForm::Written(on), ..r.clone() };
-                return settled(cx, &r, st);
-            }
+            Member::Drawn => return settled(cx, &contact(), st),
             Member::Refused(m) => {
                 say_once(&mut cx.diags, w.word.span, st.id, m);
                 return None;

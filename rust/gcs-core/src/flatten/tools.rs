@@ -8,7 +8,7 @@
 //! Its name is the set's (`keys::tool`, which `vocab::public_path` leaves out), so a face it puts
 //! in a body is called by the set: `plate.hole.bore`.  A set written in place has no name, and
 //! neither has a face of it: a report calls one a face of the body.
-use super::{keys, Scope, Walk};
+use super::{apply::local, keys, Scope, Walk};
 use crate::syntax::{BodyWord, Chained, Cmp, Decl, DeclName, Kid, Name, Ref, SolidRel, Stmt, StmtKind, Sweep};
 
 impl Walk<'_> {
@@ -39,8 +39,7 @@ impl Walk<'_> {
                 made = true;
             }
             let StmtKind::SolidRel(r) = &mut self.out[i].0.kind else { unreachable!("found above") };
-            r.what = Ref { root: Name { text: solid.clone(), span: r.what.span }, path: Vec::new(),
-                           span: r.what.span };
+            r.what = local(solid.clone(), r.what.span);
             self.named_from(i, &solid);
         }
         made
@@ -83,22 +82,20 @@ impl Walk<'_> {
             let left = site.without(|k| out.iter().any(|(j, _)| *j == k));
             if r.word == BodyWord::Union {
                 if left.is_none() {
-                    let why = format!("`{}` has no end: bound it all round (a ball, two planes, …)",
-                                      crate::vocab::public_path(&set));
+                    let why = crate::solid::region::no_end(&crate::vocab::public_path(&set));
                     let at = st.span;
                     drop(alias);
                     self.once(crate::program::Code::E080, at, why);
                 }
                 continue;
             }
-            let named = |name: &str, at: crate::syntax::Span| Ref {
-                root: Name { text: name.to_string(), span: at }, path: Vec::new(), span: at };
             let mut terms: Vec<SolidRel> = out.iter().map(|(_, x)| SolidRel {
-                word: BodyWord::Cut, what: named(x, r.what.span), body: named(&body, r.body.span), span: r.span,
+                word: BodyWord::Cut, what: local(x, r.what.span), body: local(&body, r.body.span),
+                span: r.span,
             }).collect();
             if left.is_some() {
-                terms.push(SolidRel { word: BodyWord::Common, what: named(&rest, r.what.span),
-                                      body: named(&body, r.body.span), span: r.span });
+                terms.push(SolidRel { word: BodyWord::Common, what: local(&rest, r.what.span),
+                                      body: local(&body, r.body.span), span: r.span });
             }
             let mut stated: Vec<_> = terms.into_iter().map(|r| {
                 let st = Stmt { kind: StmtKind::SolidRel(r), ..st.clone() };
@@ -126,15 +123,14 @@ impl Walk<'_> {
         let scope = [self.said.get(abs).map(|(_, sc)| sc), Some(self.sets.made[abs].scope())]
             .into_iter().flatten().find(|sc| abs.starts_with(sc.prefix())).cloned()
             .unwrap_or_else(Scope::absolute);
-        let local = abs[scope.prefix().len()..].to_string();
-        let name = DeclName::Key(Name { text: keys::tool(&local), span: crate::syntax::Span::at(at.lo as usize) });
+        let here = abs[scope.prefix().len()..].to_string();
+        let name = DeclName::Key(Name { text: keys::tool(&here), span: crate::syntax::Span::at(at.lo as usize) });
         let mut d = Decl::point(name, [0.0; 2], None);
         d.kind = crate::model::EntKind::Solid;
         (d.seed, d.seed_text) = (Vec::new(), Vec::new());
         // (scaffolding, whether or not it stands: never a part of its own)
         d.annotations.roles.construction = true;
-        d.children = vec![vec![Kid::Ref(Ref { root: Name { text: local, span: at }, path: Vec::new(),
-                                              span: at })]];
+        d.children = vec![vec![Kid::Ref(local(here, at))]];
         d.sweep = Some(Sweep::Body);
         let made = Stmt { id, kind: StmtKind::Decl(d), span, chained: Chained::No };
         let mut vals = (*scope.vals).clone();

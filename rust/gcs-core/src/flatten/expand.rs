@@ -1613,12 +1613,7 @@ impl<'a> Walk<'a> {
         let bounded = within.map(|(key, cmp, lo, hi)| {
             let mut bounded = r2.clone();
             if let Some(w) = bounded.form.written_mut() {
-                let marker = Name { text: crate::syntax::WITHIN.into(), span: key.span };
-                w.args = vec![crate::syntax::OpArg::Dim(lo.0, lo.1),
-                              crate::syntax::OpArg::Bound { cmp, span: key.span, hi,
-                                                            grow: None },
-                              crate::syntax::OpArg::Named(marker,
-                                                          crate::syntax::Arg::Word(key.text))];
+                w.to_within(key, cmp, lo, hi);
             }
             bounded
         });

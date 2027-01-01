@@ -143,7 +143,7 @@ impl Site {
     /// The line whose piece the set is, and the points it is between, where it is one:
     /// `std.sets.Segment`'s body, whose line is drawn beside it.  Whether those are the line's own
     /// ends is its reader's to ask, who knows what each names.
-    pub(super) fn segment(&self) -> Option<[&Ref; 3]> {
+    pub(super) fn segment(&self, units: crate::units::Units) -> Option<[&Ref; 3]> {
         let says: Vec<&Written> = self.lit.body.iter().map(written_of).collect::<Option<_>>()?;
         let bound = self.lit.bound.text.as_str();
         let line = says.iter().find(|w| w.contact() && w.ops.len() == 2
@@ -154,7 +154,7 @@ impl Site {
                 && matches!(w.bound(), Some((c, None)) if c == cmp)
                 && w.args.iter().any(|a| matches!(a, crate::syntax::OpArg::Named(n,
                     crate::syntax::Arg::Ref(r)) if n.text == "along" && ref_text(r) == ref_text(line)))
-                && w.dim().is_some_and(|(n, _)| matches!(crate::expr::bare(n).trim(), "0" | "0mm"))
+                && w.dim().is_some_and(|(n, _)| crate::program::written_zero(n, units))
         }).map(|w| &w.ops[0]);
         let ends = [from(Cmp::Ge)?, from(Cmp::Le)?];
         (says.len() == 3).then_some([line, ends[0], ends[1]])
@@ -322,6 +322,16 @@ struct Reached {
 }
 
 impl SetState<'_> {
+    /// The point `made`, read with the solid's point `of`, or in its place, is read for a solid as
+    /// that one is.
+    fn read_as(&mut self, of: &str, made: &str) {
+        for points in [&mut self.of_solids, &mut self.measured] {
+            if points.contains(of) {
+                points.insert(made.to_string());
+            }
+        }
+    }
+
     /// The solid `by`, or a point of it, is made with the set `set`: every instance making the set
     /// and not `by`, however deep each stands, is noted by what its names start with
     /// (`SourceMap::made_of`).  An instance that is itself a set is one.
@@ -529,38 +539,28 @@ impl<'a> Walk<'a> {
     /// And `p coincident l`, as the source wrote it, is refused where it stands (`Written::retired`),
     /// before a passage reads it as the contact it was.
     pub(super) fn memberships(&mut self) {
-        let member = |w: &Written| w.lowered == crate::syntax::Lowered::Set && w.ops.len() == 2
-            && match w.args.as_slice() {
-                [] => w.word.text == "inside",
-                // as a set's body holds it (`Written::lower_side`)
-                [crate::syntax::OpArg::Bound { cmp: Cmp::Le, hi: None, grow: None, .. }] =>
-                    w.word.text == "coincident",
-                _ => false,
-            };
-        let like = |w: &Written| w.lowered == crate::syntax::Lowered::Like && w.ops.len() == 2;
-        // `p not in S`, as it was written or as a set's body holds it
-        let beyond = |w: &Written| w.lowered == crate::syntax::Lowered::Set && w.ops.len() == 2
-            && matches!(w.side(), Some((Cmp::Ge, None)));
+        use crate::syntax::Lowered;
+        let put = |w: &Written, cmp: Cmp| w.lowered == Lowered::Set && w.member() == Some(cmp);
+        let member = |w: &Written| put(w, Cmp::Le);
+        let beyond = |w: &Written| put(w, Cmp::Ge);
+        let like = |w: &Written| w.lowered == Lowered::Like && w.ops.len() == 2;
         self.named_side();
         // the operands whose kinds tell it
-        let told_by = |w: &Written| match () {
-            _ if member(w) => w.ops.clone(),
-            _ if like(w) || beyond(w) => w.ops.clone(),
-            _ => Vec::new(),
-        };
-        fn asked(st: &Stmt, told_by: &dyn Fn(&Written) -> Vec<Ref>, out: &mut Vec<Ref>) {
+        fn asked<'s>(st: &'s Stmt, asks: &dyn Fn(&Written) -> bool, out: &mut Vec<&'s Ref>) {
             match &st.kind {
-                StmtKind::Block(b) => b.stmts().for_each(|st| asked(st, told_by, out)),
-                _ => out.extend(written_of(st).into_iter().flat_map(told_by)),
+                StmtKind::Block(b) => b.stmts().for_each(|st| asked(st, asks, out)),
+                _ => out.extend(written_of(st).filter(|w| asks(w)).into_iter().flat_map(|w| &w.ops)),
             }
         }
-        let mut wanted: Vec<(Ref, &Scope)> = Vec::new();
+        let asks = |w: &Written| member(w) || like(w) || beyond(w);
+        let mut wanted: Vec<(&Ref, &Scope)> = Vec::new();
         for (st, _, sc) in self.out.iter() {
-            wanted.extend(written_of(st).into_iter().flat_map(told_by).map(|r| (r, sc)));
+            wanted.extend(written_of(st).filter(|w| asks(w)).into_iter().flat_map(|w| &w.ops)
+                .map(|r| (r, sc)));
         }
         for site in self.sets.made.values() {
             let mut refs = Vec::new();
-            site.lit.body.iter().for_each(|st| asked(st, &told_by, &mut refs));
+            site.lit.body.iter().for_each(|st| asked(st, &asks, &mut refs));
             wanted.extend(refs.into_iter().map(|r| (r, &site.scope)));
         }
         if wanted.is_empty() {
@@ -571,7 +571,7 @@ impl<'a> Walk<'a> {
         let mut found: BTreeMap<(String, String), (String, Vec<String>)> = BTreeMap::new();
         let mut roots: BTreeSet<String> = BTreeSet::new();
         let mut formals: BTreeSet<(String, String)> = BTreeSet::new();
-        for (r, sc) in &wanted {
+        for &(r, sc) in &wanted {
             let key = (sc.prefix().to_string(), ref_text(r));
             if found.contains_key(&key) {
                 continue;
@@ -615,10 +615,8 @@ impl<'a> Walk<'a> {
                 return None;
             }
             let own = kinds.get(abs.as_str()).copied();
-            let kind = match (own, rest.is_empty()) {
-                (Some((kind, _)), true) => Some(kind),
-                _ => self.part_kind(&abs, &rest),
-            };
+            let kind = own.map(|(k, _)| k).or_else(|| self.datum_kind(&abs))
+                .and_then(|k| super::resolve::past(k, &rest).ok());
             // a frame declared bare is a plane or none by what the drawing says of it
             let bare = rest.is_empty() && own.is_some_and(|o| o.1);
             kind.filter(|_| !bare).map(|k| (key, k))
@@ -641,8 +639,8 @@ impl<'a> Walk<'a> {
                 if let (Some(a), Some(b)) = two {
                     if let Some(m) = w.like_things(a, b) {
                         refused.push((w.word.span, m));
-                        w.word.text = "coincident".to_string();
-                        w.lowered = crate::syntax::Lowered::No;
+                        w.to_contact();
+                        w.lowered = Lowered::No;
                         return false;
                     }
                 }
@@ -652,20 +650,22 @@ impl<'a> Walk<'a> {
                 refused.push((w.word.span, format!("a face has no inside, so no point is outside it: \
                     off the side its material is on is `{} not in {}.side`", ref_text(&w.ops[0]),
                     public_path(&ref_text(&w.ops[1])))));
-                w.lowered = crate::syntax::Lowered::Side;
+                w.lowered = Lowered::Side;
                 return false;
             }
             if member(w) && (kind(&w.ops[1]).is_some_and(K::holds_points)
                 || bound.is_some() && face(&w.ops[1])) {
-                w.word.text = "coincident".to_string();
-                w.args.clear();
+                w.to_contact();
                 return true;
             }
             let two = w.ops.get(..2).filter(|_| like(w)).map(|o| (kind(&o[0]), kind(&o[1])));
             if let Some((Some(a), Some(b))) = two {
-                if let Some(m) = w.retired(a, b) {
+                let why = w.retired(a, b);
+                // judged, and asked no more: between two like things it is the contact it says
+                w.lowered = Lowered::No;
+                if let Some(m) = why {
                     refused.push((w.word.span, m));
-                    w.lowered = crate::syntax::Lowered::Set;
+                    w.lowered = Lowered::Set;
                     // and read on as the membership it names, the point or the line first
                     if b == K::Point || a == K::Frame {
                         w.ops.swap(0, 1);
@@ -855,7 +855,6 @@ impl<'a> Walk<'a> {
     /// Whether it stands: not where it is refused.
     fn notation(&mut self, st: &mut Stmt, sc: &Scope, alias: &BTreeMap<String, String>)
         -> bool {
-        use crate::syntax::OpArg;
         let StmtKind::Relation(r) = &mut st.kind else { return true };
         let Some(w) = r.form.written_mut() else { return true };
         if !matches!(w.word.text.as_str(), "inside" | "outside" | "coincident" | "distance")
@@ -876,24 +875,12 @@ impl<'a> Walk<'a> {
         let no_inside = format!("`{name}` has no inside, so nothing is outside it: a point not in \
             a region is `p not in R` — the ball `std.sets.Ball(c, r)`, not the sphere");
         match word.as_str() {
-            "inside" | "outside" if w.lowered.any() && k == 1 && !region && w.args.is_empty() => {
-                if word == "outside" {
+            _ if k == 1 && !region && w.member().is_some() => {
+                if w.member() == Some(Cmp::Ge) {
                     self.once(Code::E040, at, no_inside);
                     return false;
                 }
-                w.word.text = "coincident".to_string();
-            }
-            // a membership a set's body holds is lowered once more as the set is made
-            // (`Written::lower_side`): `p in S` there is `p coincident(<=) S`
-            "coincident" if w.lowered.any() && k == 1 && !region
-                && matches!(w.args.as_slice(), [OpArg::Bound { hi: None, grow: None, .. }]) =>
-            {
-                let OpArg::Bound { cmp, .. } = &w.args[0] else { unreachable!("a bound") };
-                if *cmp != crate::syntax::Cmp::Le {
-                    self.once(Code::E040, at, no_inside);
-                    return false;
-                }
-                w.args.clear();
+                w.to_contact();
             }
             "coincident" if !w.lowered.any() && k == 1 && !w.ops[0].root.text.contains('#') => {
                 let m = format!("`coincident` against a set is retired (#783): a point in `{name}` \
@@ -1008,12 +995,7 @@ impl<'a> Walk<'a> {
                     Some((abs, rest)) if rest.is_empty() => {
                         if !self.sets.binders.contains_key(&abs) {
                             self.sets.probes.push(abs.clone());
-                            if self.sets.of_solids.contains(&owner) {
-                                self.sets.of_solids.insert(abs.clone());
-                            }
-                            if self.sets.measured.contains(&owner) {
-                                self.sets.measured.insert(abs.clone());
-                            }
+                            self.sets.read_as(&owner, &abs);
                             self.sets.binders.insert(abs, (group.clone(), owner.clone()));
                         }
                     }
@@ -1101,12 +1083,7 @@ impl<'a> Walk<'a> {
         let key = format!("{}{local}", sc.prefix());
         self.names.insert(key.clone());
         self.sets.probes.push(key.clone());
-        if self.sets.of_solids.contains(&point) {
-            self.sets.of_solids.insert(key.clone());
-        }
-        if self.sets.measured.contains(&point) {
-            self.sets.measured.insert(key.clone());
-        }
+        self.sets.read_as(&point, &key);
         let at = st.span;
         let mut out = Vec::new();
         let point = probe(key, Span::at(at.lo as usize));

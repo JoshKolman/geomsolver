@@ -457,6 +457,7 @@ impl<'a> Walk<'a> {
                     // (which a curve may be given to, `bounded`)
                     if f.ty == Ty::Ent(crate::model::EntKind::Face) {
                         self.faced.insert(key.clone());
+                        self.faced_names.insert(f.name.text.clone());
                     }
                     self.words.arguments.insert(key.clone());
                     self.aliases.push((key, r.clone(), scope.clone()));

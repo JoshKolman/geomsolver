@@ -1205,6 +1205,8 @@ struct Walk<'a> {
     said: BTreeMap<String, (said::Gathered, Scope)>,
     /// The formals typed `face` and bound, by absolute name (`bounded`).
     faced: BTreeSet<String>,
+    /// The names of those, as their families write them.
+    faced_names: BTreeSet<String>,
     /// A formal bound to an actual: one name for what another names.  Resolved transitively,
     /// after the walk.
     aliases: Vec<(String, Ref, Scope)>,
@@ -1833,6 +1835,7 @@ impl<'a> Walk<'a> {
             said: BTreeMap::new(),
             directions: BTreeSet::new(),
             faced: BTreeSet::new(),
+            faced_names: BTreeSet::new(),
             aliases: Vec::new(),
             on_paths: BTreeSet::new(),
             listed: Vec::new(),

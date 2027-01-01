@@ -33,7 +33,7 @@ pub fn general(sk: &Sketch, solid: usize) -> Result<crate::solid::field::RegionF
 }
 
 /// Why region solid `name` is refused where its terms close nothing.
-fn no_end(name: &str) -> String {
+pub fn no_end(name: &str) -> String {
     format!("`{name}` has no end: bound it all round (a ball, two planes, …)")
 }
 

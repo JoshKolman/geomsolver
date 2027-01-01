@@ -390,13 +390,10 @@ impl<'a> P<'a> {
     /// `every`, their block passed over.
     fn over_retired(&mut self, claimed: bool) -> Option<StmtKind> {
         self.i += usize::from(claimed);
-        let name = self.past_ref(self.i + 1).and_then(|k| {
-            let (lo, hi) = (self.t.get(self.i + 1)?.1.lo, self.t.get(k - 1)?.1.hi);
-            Some(Span::new(lo as usize, hi as usize))
-        });
-        let name = name.and_then(|s| self.src.get(s.lo as usize..s.hi as usize)).unwrap_or("t");
+        let past = self.past_ref(self.i + 1)?;
+        let name = &self.src[self.t[self.i + 1].1.lo as usize..self.t[past - 1].1.hi as usize];
         let claim = if claimed { "claim " } else { "" };
-        let seen = match self.past_ref(self.i + 1).and_then(|k| self.word_at(k)) {
+        let seen = match self.word_at(past) {
             Some("seen_from") => "; whose view a solid is in is said where it is placed, `s := \
                 rotor at(seen_from: housing) 0deg`",
             _ => "",
@@ -691,10 +688,17 @@ impl<'a> P<'a> {
     }
 
     /// The token past the call at `j` (`inv(a)`, `lib.inv(a)`), where one stands there.
-    fn past_call(&self, j: usize) -> Option<usize> {
+    pub(super) fn past_call(&self, j: usize) -> Option<usize> {
         self.call_at(j)?;
         let open = (j..self.t.len()).find(|&k| self.t[k].0 == Tok::P('('))?;
         words::matching(&self.t, open).map(|close| close + 1)
+    }
+
+    /// Whether the call at `j` is a component's: not a word of the language's own (`hint(…)`).
+    pub(super) fn component_call_at(&self, j: usize) -> bool {
+        self.call_at(j).is_some_and(|dotted| dotted || self.word_at(j).is_some_and(|w| {
+            !crate::syntax::reserved_word(w) && !crate::constraints::is_operator(w)
+        }))
     }
 
     /// Whether the token here begins a call an arithmetic sign follows, or a comparison, which
@@ -2238,11 +2242,7 @@ impl<'a> P<'a> {
             true => match self.close_at(j + 1) { Some(c) => c + 1, None => return false },
             false => j + 1,
         };
-        // a call is a component's: not a word of the language's own (`hint(…)`)
-        let call = self.call_at(right).is_some_and(|dotted| {
-            dotted || self.word_at(right).is_some_and(|w| !crate::syntax::reserved_word(w) && !crate::constraints::is_operator(w))
-        });
-        self.set_at(right) || call
+        self.set_at(right) || self.component_call_at(right)
     }
 
     /// The `)` closing the `(` at token `i`, on its statement.

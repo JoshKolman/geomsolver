@@ -250,6 +250,36 @@ impl Written {
             || self.lowered == Lowered::Set && self.word.text == "inside" && self.args.is_empty()
     }
 
+    /// Whether it puts its first operand in its second (`Le`), `p in X`, or out of it (`Ge`), `p not
+    /// in X`, as it is written or as a set's body holds it (`lower_side`).
+    pub fn member(&self) -> Option<Cmp> {
+        if !self.lowered.any() || self.ops.len() != 2 {
+            return None;
+        }
+        match (self.word.text.as_str(), self.args.as_slice()) {
+            ("inside", []) => Some(Cmp::Le),
+            ("outside", []) => Some(Cmp::Ge),
+            ("coincident", [OpArg::Bound { cmp, hi: None, grow: None, .. }]) if *cmp != Cmp::In =>
+                Some(*cmp),
+            _ => None,
+        }
+    }
+
+    /// Made the contact it is, of something drawn or a face.
+    pub fn to_contact(&mut self) {
+        self.word.text = "coincident".to_string();
+        self.args.clear();
+    }
+
+    /// Made the bound on its contact's place: `key`, where on what holds its point that is, between
+    /// `lo` and `hi` (`WITHIN`).
+    pub fn to_within(&mut self, key: Name, cmp: Cmp, lo: (String, Span), hi: Option<(String, Span)>) {
+        let (marker, span) = (Name { text: WITHIN.into(), span: key.span }, key.span);
+        self.word.text = "coincident".to_string();
+        self.args = vec![OpArg::Dim(lo.0, lo.1), OpArg::Bound { cmp, span, hi, grow: None },
+                         OpArg::Named(marker, Arg::Word(key.text))];
+    }
+
     /// Which side of its second operand's surface it puts its point on (§9.6, §6.21), read in
     /// `lower_side`'s one form: the bound on the signed distance from the surface toward its
     /// outside, and that distance where one is written (`-(d)` for `side: inside`).  `None` for a

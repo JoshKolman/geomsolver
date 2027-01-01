@@ -389,7 +389,7 @@ fn face_said(sk: &Sketch, map: &SourceMap, fi: usize, fault: &crate::solid::Face
 /// said before it as well.
 fn named_once(message: &str) -> &str {
     message.split_once(": ")
-        .filter(|(name, why)| why.strip_prefix(name).is_some_and(|w| w.starts_with(" has no end")))
+        .filter(|(name, why)| why.strip_prefix(name).is_some_and(|w| w.starts_with(' ')))
         .map_or(message, |(_, why)| why)
 }
 

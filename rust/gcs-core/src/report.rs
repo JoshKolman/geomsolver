@@ -1733,7 +1733,7 @@ fn asked_by(n: &str, asked: &dyn Fn(&str) -> bool) -> bool {
 pub fn past_ends(sk: &Sketch, map: &crate::program::SourceMap, asked: &str) -> Vec<String> {
     use crate::{expr, space};
     let called = |e: EntRef| map.names.get(&e).into_iter().flatten()
-        .any(|n| n == asked || crate::program::public_path(n) == asked);
+        .any(|n| asked_by(n, &|x| x == asked));
     let mut out = BTreeSet::new();
     for c in &sk.constraints {
         if c.claim || !matches!(c.kind, CKind::PointOnLine | CKind::PointOnLine3

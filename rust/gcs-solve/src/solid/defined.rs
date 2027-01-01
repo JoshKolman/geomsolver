@@ -316,16 +316,14 @@ fn cutting(sk: &Sketch, i: usize) -> bool {
 /// (`region::general`) and built over those bodies' material (`bounded::kept`).  One its own
 /// terms close is the region it is, kept in common or cut as any solid is.
 pub fn kept_endless(sk: &Sketch, i: usize) -> bool {
-    kept_half(sk, i) || endless(sk, i) && (in_common(sk, i) || cutting(sk, i))
-}
-
-/// Whether region solid `i` is a set of half-spaces, balls, cylinders and cones, within them or
-/// outside, that has no end of its own (`region::closes`).
-pub fn endless(sk: &Sketch, i: usize) -> bool {
     let Some(SolidDef::Region { terms, .. }) = sk.solids.get(i).map(|s| &s.def) else {
         return false;
     };
-    open(sk, terms)
+    // (the bodies asked first, which is a scan, and the terms' own closing once)
+    let common = in_common(sk, i);
+    let half = || !terms.is_empty()
+        && terms.iter().all(|t| matches!(t.shape, RegionShape::Plane { .. }));
+    common && half() || (common || cutting(sk, i)) && open(sk, terms)
 }
 
 /// **Whether region solid `i` is outside bodies and within nothing that ends it** (#1923): each

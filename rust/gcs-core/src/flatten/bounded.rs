@@ -11,7 +11,7 @@
 //!
 //! A curve that comes round is a circle, or a curve of the drawing's; one of those with two ends
 //! bounds no face, which its face says.  A chain that closes is a face already.
-use super::{keys, Scope, Walk};
+use super::{apply::local, keys, Scope, Walk};
 use crate::model::EntKind;
 use crate::syntax::{Chained, Decl, DeclName, Kid, Name, Ref, Span, Stmt, StmtKind, Sweep};
 use std::collections::BTreeMap;
@@ -87,7 +87,7 @@ impl Walk<'_> {
         for (i, k, (abs, at)) in found {
             let face = self.bounded(&abs, at);
             if let Some(r) = read_mut(&mut self.out[i].0.kind).into_iter().nth(k) {
-                *r = Ref { root: Name { text: face.clone(), span: r.span }, path: Vec::new(), span: r.span };
+                *r = local(face.clone(), r.span);
             }
             self.named_from(i, &face);
         }
@@ -95,7 +95,9 @@ impl Walk<'_> {
 
     /// Whether `r`, written in `sc`, is a `face` formal itself.
     pub(super) fn face_formal(&self, r: &Ref, sc: &Scope) -> bool {
-        r.path.is_empty() && sc.prefixes.iter()
+        // (one is held under its instance's name and its own, so by its own first)
+        let named = || r.root.text.rsplit('.').next().is_some_and(|n| self.faced_names.contains(n));
+        r.path.is_empty() && named() && sc.prefixes.iter()
             .map(|p| format!("{p}{}", r.root.text))
             .find(|k| self.faced.contains(k) || self.names.contains(k))
             .is_some_and(|k| self.faced.contains(&k))
@@ -107,11 +109,11 @@ impl Walk<'_> {
         if self.names.insert(key.clone()) {
             let (st, path, scope) = &self.out[at];
             let nowhere = Span::at(st.span.lo as usize);
-            let name = |text: &str| Name { text: text.to_string(), span: nowhere };
-            let mut d = Decl::point(DeclName::Key(name(&key)), [0.0; 2], None);
+            let name = Name { text: key.clone(), span: nowhere };
+            let mut d = Decl::point(DeclName::Key(name), [0.0; 2], None);
             d.kind = EntKind::Face;
             (d.seed, d.seed_text) = (Vec::new(), Vec::new());
-            d.children = vec![vec![Kid::Ref(Ref { root: name(abs), path: Vec::new(), span: nowhere })]];
+            d.children = vec![vec![Kid::Ref(local(abs, nowhere))]];
             let made = Stmt { id: st.id, kind: StmtKind::Decl(d), span: st.span, chained: Chained::No };
             let scope = Scope { prefixes: vec![String::new()], closed: false, ..scope.clone() };
             let one = (made, path.clone(), scope);
@@ -126,8 +128,7 @@ impl Walk<'_> {
         let (st, _, sc) = &self.out[i];
         let there = format!("{}{key}", sc.prefix());
         if there != key {
-            let span = st.span;
-            let made = Ref { root: Name { text: key.to_string(), span }, path: Vec::new(), span };
+            let made = local(key, st.span);
             self.aliases.push((there, made, Scope::absolute()));
         }
     }

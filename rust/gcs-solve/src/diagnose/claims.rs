@@ -83,8 +83,7 @@ fn placed(sk: &Sketch, out: &mut Claims) {
     let claimed: Vec<&Constraint> = sk.constraints.iter().filter(|c| c.claim).collect();
     for pair in claimed.windows(2) {
         let [on, place] = pair else { continue };
-        if !place.kind.places() || on.kind.places() || on.entities() != place.entities()
-            || on.witness != place.witness {
+        if !place.bounds_place_of(on) {
             continue;
         }
         let rank = |id: u32| match () {
