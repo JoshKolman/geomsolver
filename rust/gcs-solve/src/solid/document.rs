@@ -354,11 +354,13 @@ impl Holders {
 
     /// The half-spaces that close `tool` where it is material of a body: those about the tool, and
     /// those each body it is in is kept within (`defined::planes_of`), the nearest body first, until
-    /// they leave it no way out — each such set once, where the tool itself stands.
-    fn closed(&self, sk: &Sketch) -> Vec<Vec<super::defined::Side>> {
+    /// they leave it no way out as `unsolved` reads them — each such set once, where the tool itself stands.
+    fn closed(&self, sk: &Sketch, unsolved: super::defined::Unsolved) -> Vec<Vec<super::defined::Side>> {
+        use super::defined::Side;
         let mut out = Vec::new();
         let own = super::defined::planes_about_tool(sk, self.tool as usize);
         let Some(own) = own.filter(|_| !self.of.is_empty()) else { return out };
+        let about = own.len();
         let mut pending = vec![(self.tool, None::<crate::envelope::Motion>, own, 0usize)];
         while let Some((at, pose, planes, deep)) = pending.pop() {
             if deep > sk.solids.len() { continue }
@@ -374,10 +376,11 @@ impl Holders {
                 }
                 let mut planes = planes.clone();
                 for side in super::defined::planes_of(sk, p) {
-                    let side = pose.map_or(side, |q| super::defined::moved(side, q.inverse()));
+                    let side = pose.map_or(side, |q| side.moved(q.inverse()));
                     if !planes.contains(&side) { planes.push(side); }
                 }
-                if super::defined::close(planes.iter().map(|&(n, _)| n)) {
+                let ways: Vec<_> = planes.iter().map(Side::way).collect();
+                if unsolved.closes(&ways[about..], &ways[..about]) {
                     if !out.contains(&planes) { out.push(planes); }
                 } else if self.bodies.contains(&p) {
                     pending.push((p, pose, planes, deep + 1));
@@ -399,7 +402,12 @@ fn material(def: &SolidDef) -> impl Iterator<Item = u32> + '_ {
 
 /// Whether the plain sets about the bodies `tool` is material of leave it no way out (#1953).
 pub(crate) fn closed_about(sk: &Sketch, tool: usize) -> bool {
-    !Holders::of(sk, tool).closed(sk).is_empty()
+    closes_about(sk, tool, super::defined::Unsolved::No)
+}
+
+/// `closed_about`, what the solve may still turn read as `unsolved` says.
+pub(super) fn closes_about(sk: &Sketch, tool: usize, unsolved: super::defined::Unsolved) -> bool {
+    !Holders::of(sk, tool).closed(sk, unsolved).is_empty()
 }
 
 /// **What the plain sets about the bodies `tool` is material of leave of it** (#1953), each a box where
@@ -407,9 +415,8 @@ pub(crate) fn closed_about(sk: &Sketch, tool: usize) -> bool {
 /// solid has an end for, as far out as the section reaches between them.  Where they leave nothing
 /// of it, the box is its own section's: there is nothing to end.
 pub(crate) fn closings(sk: &Sketch, tool: usize) -> Vec<Box3> {
-    use crate::solid::field::region::polytope_box;
-    Holders::of(sk, tool).closed(sk).into_iter().filter_map(|planes| {
-        let b = polytope_box(&planes).or_else(|| super::defined::section_box(sk, tool))?;
+    Holders::of(sk, tool).closed(sk, super::defined::Unsolved::No).into_iter().filter_map(|planes| {
+        let b = super::defined::box_of(&planes).or_else(|| super::defined::section_box(sk, tool))?;
         Some(Box3 { lo: b.map(|r| r[0]), hi: b.map(|r| r[1]) })
     }).collect()
 }

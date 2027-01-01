@@ -374,15 +374,7 @@ fn unended(sk: &mut Sketch, body: &[&Stmt], diags: &mut Vec<Diag>) {
         if !said.insert(name.clone()) {
             continue;
         }
-        let why = match sk.solids[i].def {
-            SolidDef::Through { .. } => format!(
-                "`{name}` is a prism through everything, which only the bodies it is cut from \
-                 bound: cut it from one (`{name} cut body`), or bound it by two ordinates"),
-            _ => format!(
-                "`{name}` is what a body occupies under a motion at any roll, which only the \
-                 bodies it is cut from bound: cut it from one (`{name} cut body`), or bound the \
-                 roll, `some t in (a, b)`"),
-        };
+        let why = crate::solid::defined::unended_why(sk, i);
         diags.push(Diag::new(Code::E080, declared_at(body, &name), None, why));
         for s in sk.solids.iter_mut().filter(|s| s.name == name) {
             s.def = SolidDef::Empty;

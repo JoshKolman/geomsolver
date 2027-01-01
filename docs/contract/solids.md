@@ -601,7 +601,10 @@ placement carries inside the blank; CLI test readers zero the offset.
     each where its section is, and the planes about every plain set the bodies it is material of are
     kept within leave a box (`polytope_box`), and the prism is run past that, the recipe's `Use::reach`.
     No length stands in for none: where they leave a way out there is no box.  The box is read of the solved
-    drawing; whether there will be one, of the directions alone, before it.  Another prism's section is
+    drawing.  Before it, only the directions the drawing holds say there is one (`defined::Way`), and a
+    tool is refused only where no turning of the others could close it: a line's hint may lie in the
+    section it is solved square to.  What the solve then leaves open is refused in the same words
+    (`defined::open_as_it_stands`, `a_direction_the_solve_finds_is_not_read_of_its_hint`).  Another prism's section is
     no plain set: two prisms through everything still end neither.
   - **A prism its own set ends one way**, `half := solid({ q | q in Through(sec); q in bot })`, is the
     prism kept in common with `bot`, and is ended the other way as the prism is.

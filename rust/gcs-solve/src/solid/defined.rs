@@ -266,14 +266,15 @@ fn plain(sk: &mut Sketch, i: usize, probe: u32, terms: Vec<RegionTerm>) -> Optio
     let [face] = sections.iter().filter_map(section).collect::<Vec<_>>()[..] else {
         return Some(SolidDef::Region { probe, terms });
     };
-    let mut about: Vec<V> = Vec::new();
+    let mut about: Vec<Way> = Vec::new();
     for t in &rest {
-        let Some(planes) = super::region::planes_about(sk, t) else {
+        let Some(sides) = sides_about(sk, t) else {
             return Some(SolidDef::Region { probe, terms });
         };
-        about.extend(planes.into_iter().map(|(n, _)| n));
+        about.extend(sides.iter().map(Side::way));
     }
-    if close(about.into_iter().chain(section_ways(sk, face))) {
+    // split only where no solve closes it: its directions may be the drawing's to turn yet
+    if Unsolved::Ended.closes(&about, &section_ways(sk, face)) {
         return Some(SolidDef::Region { probe, terms });
     }
     let stock = pushed(sk, i, SolidDef::Through { face });
@@ -355,7 +356,7 @@ fn held_about(sk: &Sketch, i: usize) -> bool {
 /// ends a member known to have none.
 pub fn stock_ended(sk: &mut Sketch, i: usize) {
     let Some(SolidDef::Body { stock, on, bound, .. }) = sk.solids.get(i).map(|s| &s.def) else { return };
-    let about: Vec<V> = planes_of(sk, i as u32).into_iter().map(|(n, _)| n).collect();
+    let about: Vec<Way> = planes_of(sk, i as u32).iter().map(Side::way).collect();
     let all = |t| through(sk, t);
     let ended = |s: u32, unsolved| Ends { sk, unsolved, none: &all, every: true }.at(s, &about);
     let [on, _, late, _] = super::faces::stratum(sk, i, on.iter().copied(), []);
@@ -435,14 +436,40 @@ pub fn own_set(sk: &mut Sketch, i: usize) {
 /// made of it would end is made of itself, which is another refusal's to say (`reaches`).  Asked before
 /// the drawing is solved, so a set whose numbers it is still to find is no reason to refuse one.
 pub fn unended(sk: &Sketch) -> Vec<usize> {
+    unended_as(sk, Unsolved::Ended)
+}
+
+/// Why solid `i` is refused on the drawing as it stands, a tool through everything that nothing ends there
+/// (`unended`), in the same words: the solve may leave a set open that its hints did not tell of.
+pub(super) fn open_as_it_stands(sk: &Sketch, i: usize) -> Option<String> {
+    let any = Ends { sk, unsolved: Unsolved::No, none: &|t| through(sk, t), every: false };
+    let ended = || super::applied_to(sk, i).iter().any(|&b| any.at(b, &[])) || super::document::closed_about(sk, i);
+    (through(sk, i) && !ended() && unended_as(sk, Unsolved::No).contains(&i)).then(|| unended_why(sk, i))
+}
+
+/// Why tool `i`, which nothing ends, is refused.
+pub fn unended_why(sk: &Sketch, i: usize) -> String {
+    let name = &sk.solids[i].name;
+    match sk.solids[i].def {
+        SolidDef::Through { .. } => format!(
+            "`{name}` is a prism through everything, which only the bodies it is cut from \
+             bound: cut it from one (`{name} cut body`), or bound it by two ordinates"),
+        _ => format!(
+            "`{name}` is what a body occupies under a motion at any roll, which only the \
+             bodies it is cut from bound: cut it from one (`{name} cut body`), or bound the \
+             roll, `some t in (a, b)`"),
+    }
+}
+
+fn unended_as(sk: &Sketch, unsolved: Unsolved) -> Vec<usize> {
     let mut left: Vec<usize> = (0..sk.solids.len())
         .filter(|&i| through(sk, i) && !super::reaches(sk, i as u32, i as u32)).collect();
     loop {
         // one ended by a body may be what ends the next
         let ended: Vec<usize> = left.iter().copied().filter(|&t| {
             // (one of which a part has an end ends it there: what has none is refused itself, and once)
-            let ends = Ends { sk, unsolved: Unsolved::Ended, none: &|o| left.contains(&o), every: false };
-            super::applied_to(sk, t).iter().any(|&b| ends.at(b, &[])) || super::document::closed_about(sk, t)
+            let ends = Ends { sk, unsolved, none: &|o| left.contains(&o), every: false };
+            super::applied_to(sk, t).iter().any(|&b| ends.at(b, &[])) || super::document::closes_about(sk, t, unsolved)
         }).collect();
         if ended.is_empty() {
             return left;
@@ -458,8 +485,24 @@ fn through(sk: &Sketch, i: usize) -> bool {
 
 /// What a set is taken for whose terms may close it or not, by a number the drawing is still to find: a
 /// cylinder's planes, where a point stated on one sets how far off it stands.
+/// So are half-spaces whose directions the drawing may still turn (`Way`): a plane drawn square to a line
+/// stands where its hint left it until the solve.  `No` is for a solved drawing, or one read as it stands.
 #[derive(Clone, Copy, PartialEq)]
-enum Unsolved { Open, Ended }
+pub(super) enum Unsolved { Open, Ended, No }
+
+impl Unsolved {
+    /// Whether half-spaces facing `plain`, plain sets', and `section`, a prism's own, leave no way out.
+    pub(super) fn closes(self, plain: &[Way], section: &[Way]) -> bool {
+        let all = || plain.iter().chain(section);
+        match self {
+            Unsolved::No => close(all().map(|w| w.0)),
+            Unsolved::Open => close(all().filter(|w| w.1).map(|w| w.0)),
+            // (a prism has two ends, and no box fewer than four sides)
+            Unsolved::Ended => close(all().map(|w| w.0))
+                || all().any(|w| !w.1) && plain.len() >= 2 && all().count() >= 4,
+        }
+    }
+}
 
 /// **Whether a solid has an end**: what is neither a tool `none` says has none nor a set its terms do not
 /// close (`open`), `unsolved` one they are not yet known to.  A body has one where anything it is kept
@@ -475,39 +518,40 @@ struct Ends<'a> {
 impl Ends<'_> {
     /// Whether solid `i` has one within half-spaces whose normals are `about`, kept there by a body it
     /// is part of: a prism through everything between two across it has, and they no solid's.
-    fn at(&self, i: u32, about: &[V]) -> bool {
+    fn at(&self, i: u32, about: &[Way]) -> bool {
         self.within(i, about.to_vec(), &mut BTreeMap::new())
     }
 
     /// `within`, solid `o` as solid `by` reads it, the half-spaces said where `by` stands.
-    fn read(&self, o: u32, by: u32, about: &[V], met: &mut BTreeMap<(u32, Vec<[u64; 3]>), bool>) -> bool {
+    fn read(&self, o: u32, by: u32, about: &[Way], met: &mut Met) -> bool {
         let about = match super::document::read_by(self.sk, o, by).map(|p| p.inverse()) {
-            Some(back) => about.iter().map(|&n| back.vector(n)).collect(),
+            Some(back) => about.iter().map(|&(n, _)| (back.vector(n), false)).collect(),
             None => about.to_vec(),
         };
         self.within(o, about, met)
     }
 
-    fn within(&self, i: u32, mut about: Vec<V>, met: &mut BTreeMap<(u32, Vec<[u64; 3]>), bool>) -> bool {
+    fn within(&self, i: u32, mut about: Vec<Way>, met: &mut Met) -> bool {
         let Ends { sk, unsolved, none, every } = *self;
         let Some(SolidE { def, .. }) = sk.solids.get(i as usize) else { return false };
         // met again, and while it is being asked, what is made of itself, which has none of its own
-        let key = (i, about.iter().map(|n| n.map(f64::to_bits)).collect());
+        let key = (i, about.iter().map(|(n, held)| (n.map(f64::to_bits), *held)).collect());
         if let Some(&known) = met.get(&key) {
             return known;
         }
         met.insert(key.clone(), false);
         let ended = if none(i as usize) {
-            matches!(def, SolidDef::Through { face } if close(about.into_iter().chain(section_ways(sk, *face))))
+            matches!(def, SolidDef::Through { face } if unsolved.closes(&about, &section_ways(sk, *face)))
         } else if let Some((source, put)) = super::document::copied(def) {
             let back = put.pose(sk).ok().map(|p| p.inverse());
-            let about: Vec<V> = back.map_or(Vec::new(), |p| about.iter().map(|&n| p.vector(n)).collect());
+            let about: Vec<Way> = back.map_or(Vec::new(),
+                |p| about.iter().map(|&(n, _)| (p.vector(n), false)).collect());
             self.read(source, i, &about, met)
         } else {
             match def {
                 SolidDef::Body { stock, on, bound, .. } => {
-                    for (n, _) in planes_of(sk, i) {
-                        if !about.contains(&n) { about.push(n); }
+                    for way in planes_of(sk, i).iter().map(Side::way) {
+                        if !about.contains(&way) { about.push(way); }
                     }
                     let [on, ..] = super::faces::stratum(sk, i as usize, on.iter().copied(), []);
                     bound.iter().any(|&b| self.read(b, i, &about, met)) || {
@@ -522,7 +566,10 @@ impl Ends<'_> {
                         .any(|&(s, _)| self.read(s, i, &about, met)),
                     None if open(sk, terms) =>
                         unsolved == Unsolved::Ended && terms.iter().any(|t| t.stood(sk).is_err())
-                            || close(about.into_iter().chain(planes_of(sk, i).into_iter().map(|(n, _)| n))),
+                            || {
+                                about.extend(planes_of(sk, i).iter().map(Side::way));
+                                unsolved.closes(&about, &[])
+                            },
                     None => true,
                 },
                 SolidDef::Empty => false,
@@ -536,22 +583,58 @@ impl Ends<'_> {
 
 /// Whether solid `i`, a body, has an end whatever it is cut from or kept with.
 pub(super) fn ends_itself(sk: &Sketch, i: u32) -> bool {
-    Ends { sk, unsolved: Unsolved::Open, none: &|t| through(sk, t), every: true }.at(i, &[])
+    Ends { sk, unsolved: Unsolved::No, none: &|t| through(sk, t), every: true }.at(i, &[])
 }
 
-/// A half-space, `n · x <= d`.
-pub(super) type Side = (V, f64);
+/// Which way a half-space faces, and whether that is held: the drawing's relations turn it no further,
+/// and no copy or image carries it by what they may.
+pub(super) type Way = (V, bool);
 
-/// `side` moved by `by`.
-pub(super) fn moved((n, d): Side, by: crate::envelope::Motion) -> Side {
-    let n = by.vector(n);
-    (n, d + crate::space::dot(n, by.point([0.0; 3])))
+/// What `Ends` has answered, by the solid and the half-spaces about it.
+type Met = BTreeMap<(u32, Vec<([u64; 3], bool)>), bool>;
+
+/// A half-space, `n · x <= d`, and whether the way it faces is held (`Way`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Side { pub n: V, pub d: f64, pub held: bool }
+
+impl Side {
+    pub(super) fn way(&self) -> Way { (self.n, self.held) }
+
+    /// It carried by `by`, a copy's placement or an image's.
+    pub(super) fn moved(self, by: crate::envelope::Motion) -> Side {
+        let n = by.vector(self.n);
+        Side { n, d: self.d + crate::space::dot(n, by.point([0.0; 3])), held: false }
+    }
+}
+
+/// The box `sides` leave, where they leave one (`polytope_box`).
+pub(super) fn box_of(sides: &[Side]) -> Option<[[f64; 2]; 3]> {
+    let planes: Vec<(V, f64)> = sides.iter().map(|s| (s.n, s.d)).collect();
+    super::field::region::polytope_box(&planes)
+}
+
+/// Whether both axes of frame `f` are held: the ways it faces, wherever it stands.
+fn turned_no_more(sk: &Sketch, f: usize) -> bool {
+    sk.frames[f].chart.as_ref().is_none_or(|c|
+        [c.u, c.v].iter().all(|&a| sk.direction_held(EntRef::axis(a as usize))))
+}
+
+/// The half-spaces about a plain set (`region::planes_about`).
+fn sides_about(sk: &Sketch, t: &RegionTerm) -> Option<Vec<Side>> {
+    let held = match t.shape {
+        RegionShape::Cylinder { about } => sk.direction_held(about),
+        RegionShape::Cone { axis } => sk.direction_held(EntRef::line(axis as usize)),
+        RegionShape::Plane { along, .. } if along.kind == EntKind::Frame => turned_no_more(sk, along.i()),
+        RegionShape::Plane { along, .. } => sk.direction_held(along),
+        _ => true,
+    };
+    Some(super::region::planes_about(sk, t)?.into_iter().map(|(n, d)| Side { n, d, held }).collect())
 }
 
 /// **Whether half-spaces whose normals are `ways` leave no way out**: what they have in common, wherever
 /// each stands, has an end (`polytope_box`).
-pub(super) fn close(ways: impl IntoIterator<Item = V>) -> bool {
-    let sides: Vec<Side> = ways.into_iter().filter_map(crate::space::normalised).map(|n| (n, 1.0)).collect();
+fn close(ways: impl IntoIterator<Item = V>) -> bool {
+    let sides: Vec<(V, f64)> = ways.into_iter().filter_map(crate::space::normalised).map(|n| (n, 1.0)).collect();
     super::field::region::polytope_box(&sides).is_some()
 }
 
@@ -566,12 +649,12 @@ pub(super) fn planes_of(sk: &Sketch, i: u32) -> Vec<Side> {
             let from = out.len();
             into(sk, o, active, out);
             if let Some(image) = super::document::read_by(sk, o, i) {
-                for side in &mut out[from..] { *side = moved(*side, image) }
+                for side in &mut out[from..] { *side = side.moved(image) }
             }
         };
         match &s.def {
             SolidDef::Region { terms, .. } =>
-                out.extend(terms.iter().filter_map(|t| super::region::planes_about(sk, t)).flatten()),
+                out.extend(terms.iter().filter_map(|t| sides_about(sk, t)).flatten()),
             SolidDef::Body { stock, on, bound, .. } => {
                 for &b in bound { read(b, active, out); }
                 if on.is_empty() { read(*stock, active, out); }
@@ -580,7 +663,7 @@ pub(super) fn planes_of(sk: &Sketch, i: u32) -> Vec<Side> {
                 let from = out.len();
                 read(source, active, out);
                 match put.pose(sk) {
-                    Ok(pose) => for side in &mut out[from..] { *side = moved(*side, pose) },
+                    Ok(pose) => for side in &mut out[from..] { *side = side.moved(pose) },
                     Err(_) => out.truncate(from),
                 }
             },
@@ -599,10 +682,11 @@ pub(super) fn planes_about_tool(sk: &Sketch, i: usize) -> Option<Vec<Side>> {
     match sk.solids[i].def {
         SolidDef::Through { face } => {
             let b = section_basis(sk, face);
+            let held = section_held(sk, face);
             let spans = super::field::section_span(sk, face as usize, b.o, [b.u, b.v]).ok()?;
             Some([b.u, b.v].into_iter().zip(spans).flat_map(|(w, [lo, hi])| {
                 let at = crate::space::dot(w, b.o);
-                [(w, at + hi), (w.map(|x| -x), -(at + lo))]
+                [(w, at + hi), (w.map(|x| -x), -(at + lo))].map(|(n, d)| Side { n, d, held })
             }).collect())
         }
         SolidDef::Region { .. } => Some(planes_of(sk, i as u32)),
@@ -611,9 +695,14 @@ pub(super) fn planes_about_tool(sk: &Sketch, i: usize) -> Option<Vec<Side>> {
 }
 
 /// The ways the four of `planes_about_tool` face, for a section.
-fn section_ways(sk: &Sketch, face: u32) -> [V; 4] {
-    let b = section_basis(sk, face);
-    [b.u, b.v, b.u.map(|x| -x), b.v.map(|x| -x)]
+fn section_ways(sk: &Sketch, face: u32) -> [Way; 4] {
+    let (b, held) = (section_basis(sk, face), section_held(sk, face));
+    [b.u, b.v, b.u.map(|x| -x), b.v.map(|x| -x)].map(|w| (w, held))
+}
+
+/// Whether the plane face `face` is drawn in is turned no more.
+fn section_held(sk: &Sketch, face: u32) -> bool {
+    sk.faces.get(face as usize).and_then(|f| f.plane).is_none_or(|p| turned_no_more(sk, p as usize))
 }
 
 /// The plane face `face` is drawn in.
@@ -630,8 +719,8 @@ pub(super) fn section_box(sk: &Sketch, i: usize) -> Option<[[f64; 2]; 3]> {
     let n = section_basis(sk, face).normal();
     let at = crate::space::dot(n, section_basis(sk, face).o);
     let mut sides = planes_about_tool(sk, i)?;
-    sides.extend([(n, at), (n.map(|x| -x), -at)]);
-    super::field::region::polytope_box(&sides)
+    sides.extend([(n, at), (n.map(|x| -x), -at)].map(|(n, d)| Side { n, d, held: true }));
+    box_of(&sides)
 }
 
 /// **Whether region solid `i` is ended by the body it is kept in common with, and by nothing of

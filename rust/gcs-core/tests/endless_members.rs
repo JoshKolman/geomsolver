@@ -278,6 +278,37 @@ fn a_mirrored_instances_member_is_ended_outside_it() {
     }
 }
 
+/// **Two half-spaces close about a prism where the solve turns them, not where a hint left them**: along a
+/// line hinted to lie in the prism's own section and stood square to it by its relations, they end
+/// it, by name or as the section written there, alone and in an `or`; and hinted square but left
+/// lying in it, they end nothing, which is refused once the drawing is solved, and once.
+#[test]
+fn a_direction_the_solve_finds_is_not_read_of_its_hint() {
+    let line = |hinted: &str, stood: &str| format!("lo := point hint((0, 0, 0))\nlt := point hint({hinted})\n\
+        fix((0, 0, 0)) lo\nll := line(lo, lt)\nll {stood}\nlength(10mm) ll\n\
+        under := std.sets.HalfSpace(lo, ll, d: 0mm)\nover := std.sets.HalfSpace(lo, ll, d: 5mm)\n");
+    let square = line("(10, 1, 0)", "parallel(sense: same) std.z");
+    for (term, want) in [("q in slot", 3200.0), (OR, BETWEEN), ("q in std.solids.Through(face(s))", 3200.0)] {
+        for of in orders(&[term, "q not in under", "q in over"]) {
+            let text = with(&format!("{square}{}", set(&of)));
+            holds(&text, want);
+        }
+    }
+    let lying = line("(1, 0, 10)", "parallel(sense: same) std.x");
+    for of in orders(&["q in slot", "q not in under", "q in over"]) {
+        let text = with(&format!("{lying}{}", set(&of)));
+        let (p, errs, linked) = gcs_core::library::parse_linked(&text);
+        assert!(errs.is_empty() && linked.is_empty(), "{errs:?} {linked:?}\n{text}");
+        let e = gcs_core::program::elaborate(&p);
+        assert_eq!(e.errors().count(), 0, "{text}");
+        let sk = crate::common::solved(&e);
+        let said = gcs_core::program::solid_diagnostics(&sk, &e.map, &p);
+        let said: Vec<String> = said.iter().map(|d| format!("{} {}", d.code.as_str(), d.message)).collect();
+        assert_eq!(said.iter().filter(|d| d.starts_with('E')).count(), 1, "{said:?}\n{text}");
+        assert!(said[0].contains("`slot`"), "{said:?}\n{text}");
+    }
+}
+
 /// **What has no end is refused once, at the member, and nothing warned of beside it**: kept within
 /// nothing; within another prism through everything; within one half-space, or two that leave it a way
 /// out; an `or` of its own that nothing keeps, or only put in `union`; a prism its own set ends one
