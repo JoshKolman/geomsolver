@@ -76,8 +76,8 @@ fn the_innermost_is_refused_once() {
     refuses(&drawn(&[SLOT, PLATE, "slot cut plate", "inner := slot at(under: m) 90deg", "body := solid(inner)"]), "inner");
 }
 
-/// A half-space and a cylinder, sets with no end kept with a plate or cut from it, and a roll
-/// through everything, as a prism is.
+/// A half-space and a cylinder, sets with no end kept with a plate, and a roll through everything, as
+/// a prism is.
 #[test]
 fn no_other_tool_ends_what_is_made_of_it() {
     let roll = "tc := point hint((8, 0, 0))\nfix((8, 0, 0)) tc\nball := std.sets.Sphere(tc, r: 2mm)\n\
@@ -86,9 +86,13 @@ fn no_other_tool_ends_what_is_made_of_it() {
         tool := solid({ q | some t: q in b at(under: r) t })\ntool cut plate";
     for tool in ["tool := solid(std.sets.HalfSpace(std.origin, std.z, d: 3mm))\ntool common plate",
                  "tool := solid(std.sets.Cylinder(std.z, r: 3mm))\ntool common plate",
-                 "tool := solid(std.sets.Cylinder(std.z, r: 3mm))\ntool cut plate", roll] {
+                 roll] {
         refuses(&drawn(&[PLATE, tool, "body := solid(tool)"]), "body");
     }
+    // a plain set cut from one body and made into another is no tool (#1923): refused itself, once
+    let said = told(&drawn(&[PLATE, "tool := solid(std.sets.Cylinder(std.z, r: 3mm))\ntool cut plate",
+                             "body := solid(tool)"]));
+    assert!(said.len() == 1 && said[0].starts_with("E080 `tool` has no end"), "{said:?}");
 }
 
 /// Each of two instances of a component refuses its own, and a mirrored one its.
