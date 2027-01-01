@@ -1,6 +1,6 @@
 //! **A curve on a face of a solid** (#1394, §6.9 [0.303]): a drawn line, arc, circle or spline,
 //! and the face — bounded by its edges — it lies in.  What `score in plate.body.far` states and
-//! `claim every q in score: q in plate.body.far` claims.  The rows that lay the curve in the
+//! `claim score in plate.body.far` claims.  The rows that lay the curve in the
 //! face's surface are the drawing's constraints; that it stays within the face's edges is no
 //! equation, and is read off the exact face once the drawing is solved (`solid::on_face`).
 

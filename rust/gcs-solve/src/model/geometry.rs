@@ -67,6 +67,22 @@ impl Sketch {
         self.derive(super::Owner::Twin(p as u32, t as u32));
     }
 
+    /// **Whether the planes `p` and `t` are drawn in stand as one** where something may yet turn or
+    /// move either: a plane dropped through a point of the plane being drawn on, seeded where that
+    /// one is.  They meet on no line, and one point is in both: the two are one place in space, by
+    /// its three coordinates, which holds wherever the planes come to stand.  Two held so are
+    /// parallel, and refused as any two are (E061).
+    pub fn one_plane(&self, p: usize, t: usize) -> bool {
+        const ONE: f64 = 1e-9;
+        let (Some(f), Some(g)) = (self.plane_of(p), self.plane_of(t)) else { return false };
+        let free = |f: usize| self.frame_params(f).iter().any(|&q| !self.params[q as usize].fixed);
+        if !free(f) && !free(g) {
+            return false;
+        }
+        let (a, b) = (self.basis(f), self.basis(g));
+        a.coplanar(&b, ONE) || a.coplanar(&b, ONE * (1.0 + self.extent()))
+    }
+
     /// Each point with twins held on each twin's plane (§6.7), but where the plane already holds
     /// it: a plane built along a line (`Chart::along`) holds the line's ends and any point stated
     /// on it, and a row saying so again would be a dependency the structural count cannot see

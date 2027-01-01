@@ -52,20 +52,20 @@ component Half(bent: Int = 1) {
     // each bend's line, and beside each the plate stops 2 short of it
     f0 := point hint((48, 0))
     f1 := point hint((48, 70))
-    f0 coincident low
-    f1 coincident high
+    f0 in low
+    f1 in high
     side_fold := vertical line(f0, f1)
     p3 distance(2mm, along: u) f1
     g0 := point hint((30, 96))
     g1 := point hint((10, 96))
-    g0 coincident ear_right
-    g1 coincident ear_left
+    g0 in ear_right
+    g1 in ear_left
     ear_fold := horizontal line(g0, g1)
     p5 distance(2mm, along: v) g0
     h0 := point hint((8, 30))
     h1 := point hint((0, 30))
-    h0 coincident tab_right
-    h1 coincident middle
+    h0 in tab_right
+    h1 in middle
     tab_fold := horizontal line(h0, h1)
     w3 distance(2mm, along: v) h0
   }

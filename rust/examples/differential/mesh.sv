@@ -24,6 +24,4 @@ gear_turn turns(1) std.z
 fix(value == -spider_teeth.N / side_teeth.N * spider_turn.value) gear_turn
 spider_at := spider.body at spider_turn
 gear_at := gear.body at gear_turn
-claim over t {
-  spider_at clear(0.02mm) gear_at
-}
+claim every t: spider_at clear(0.02mm) gear_at

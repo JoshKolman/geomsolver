@@ -72,16 +72,16 @@ mplug_nose_l := 16mm
 // -- how they are drawn ------------------------------------------------------------------------
 // A washer or a bearing face on: two circles about `c`.
 component Ring(c: point, id: Length, od: Length) {
-  outer := circle(center: c) hint(r: od / 2)
+  outer := circle(center: c)
   radius(od / 2) outer
-  inner := circle(center: c) hint(r: id / 2)
+  inner := circle(center: c)
   radius(id / 2) inner
 }
 
 // A nut or a bolt's head face on: the hex, with the bore through it.
 component Nut(c: point, ref: line, af: Length, bore: Length, phase: Angle) {
   hex := std.shapes.Hex(c, ref, af: af, phase: phase)
-  hole := circle(center: c) hint(r: bore / 2)
+  hole := circle(center: c)
   radius(bore / 2) hole
 }
 

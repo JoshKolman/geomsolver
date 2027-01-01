@@ -34,7 +34,7 @@ component Skew(offset: Length) {
   t := axis hint(dir: (0.87, 0, 0.5))
   t perpendicular std.y
   side := plane(u: t, v: std.y)
-  side.origin coincident std.front
+  side.origin in std.front
   in side {
     pax := line(hint((0, 10)), hint((60, 12)))
     pax.p1 level(u) side
@@ -48,7 +48,7 @@ flip := axis
 fix(dir == (0.6, 0, 0.8)) flip
 fix(origin == (0mm, 0mm, 0mm)) flip
 k := Skew(offset: 17.5mm)
-k.std.origin coincident std.x
+k.std.origin in std.x
 k.gax parallel(sense: opposite) std.x
 k.pax perpendicular flip
 std.origin distance(30mm, along: std.x) k.pax.p1
@@ -86,7 +86,7 @@ fix(dir == (0.162790697674, 0, 0.986660377)) flip
 fix(origin == (0mm, -40mm, 0mm)) flip
 ";
 const MATE: &str = "\
-pair.std.origin coincident std.y
+pair.std.origin in std.y
 pair.gear_member.ax parallel(sense: same) std.y
 pair.pinion_member.ax perpendicular flip
 pair.pinion_member.ax.p1 distance(<= 0mm, along: std.x) pair.pinion_member.ax.p2

@@ -29,7 +29,7 @@ component StarOutline(top: plane, s: StarSizes) {
       hub distance(s.waist / 2 + s.fillet_r) fillet_c
       line(fillet_c, tip_c) equal line(fillet_c, next.tip_c)
       ccw(hub, tip_c, fillet_c)
-      apex coincident(t == s.span / (s.span - 2 * s.tip_r)) line(hub, tip_c)
+      apex in(t == s.span / (s.span - 2 * s.tip_r)) line(hub, tip_c)
       p1 := point hint((tip_c.x, s.tip_r))
       p2 := point hint((fillet_c.x - 0.2 * s.fillet_r, fillet_c.y - 0.98 * s.fillet_r))
       p3 := point hint((fillet_c.x - 0.98 * s.fillet_r, fillet_c.y - 0.2 * s.fillet_r))

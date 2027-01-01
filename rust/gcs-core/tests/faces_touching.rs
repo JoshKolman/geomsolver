@@ -389,7 +389,7 @@ fn what_touches_nothing_is_refused_at_the_operand() {
         refused(&doc(said), "E040", needle, at);
     }
     refused(&doc("param t: Angle over (0deg, 90deg)\n\
-                  claim over t in (0deg, 90deg) { base.near touches top.far }"),
+                  claim every t in (0deg, 90deg): base.near touches top.far"),
             "E040", "one face touching another is neither", "base.near touches top.far");
 }
 

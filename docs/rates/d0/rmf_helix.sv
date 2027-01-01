@@ -25,7 +25,7 @@ component Helix(a: Length, b: Length, phi: Angle) {
   fix((a * cos(phi), a * sin(phi), b * phi / 1rad)) m
   tg := axis
   fix(dir == (-sin(phi) * cos(atan(b / a)), cos(phi) * cos(atan(b / a)), sin(atan(b / a)))) tg
-  tg coincident m
+  m in tg
 }
 
 component Minimal(m: point, tg: axis, up: axis, s: Angle) {

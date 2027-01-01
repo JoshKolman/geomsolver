@@ -72,7 +72,7 @@ component HoleCircle(f: Datums, n: Int, r: Length, d: Length, phase: Angle) {
     ring n about f.o {
       c := point
       f.o distance(r) c
-      hole := circle(center: c) hint(r: d / 2)
+      hole := circle(center: c)
       radius(d / 2) hole
       private construction radial := line(f.o, c)
     }

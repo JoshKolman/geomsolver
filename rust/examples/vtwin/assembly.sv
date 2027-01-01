@@ -83,4 +83,4 @@ side := components.side_view.SideView(so, crank.pin, plate.pivots.r, bankR.span_
 // (each bank says its own piston clears its own bore).  The two rods ride the pin side by side and
 // touch, a clearance of nothing, so none is claimed of them
 claim crank.bodies.disc clear(1mm) plate.body
-claim over t { bankR.bodies.cylinder clear(10mm) bankL.bodies.cylinder }
+claim every t: bankR.bodies.cylinder clear(10mm) bankL.bodies.cylinder

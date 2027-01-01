@@ -43,7 +43,7 @@ in std.front {
   lo := point hint((rim_radius + 1mm, -groove_half_width))
   root := point hint((rim_radius - groove_depth, 0mm))
   hi := point hint((rim_radius + 1mm, groove_half_width))
-  root coincident mid_axis
+  root in mid_axis
   root distance(groove_depth, side: left) de
   lo distance(1mm, side: right) de
   lo symmetry(mid_axis) hi

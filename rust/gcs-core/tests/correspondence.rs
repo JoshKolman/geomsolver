@@ -71,7 +71,7 @@ const TRIANGLE: &str = "in end_plane {
   fix((10mm, -10mm)) t1
   fix((0mm, 10mm)) t2
   half := line(t2, t0)
-  m coincident(t == 0.5) half
+  m in(t == 0.5) half
 }
 ";
 
@@ -89,8 +89,8 @@ component Blade(g: line, up: axis, port: line, starboard: line, prof: face, from
   st := std.stations.On(g, up: up, s: s)
   l := point in st.n
   r := point in st.n
-  l coincident port
-  r coincident starboard
+  l in port
+  r in starboard
   sec := std.stations.Similar(prof, from, to, st.n, l, r)
 }
 
@@ -151,9 +151,9 @@ component Tri(ra: path, rb: path, rc: path, prof: face, from: point, to: point, 
   pa := point in st.n
   pb := point in st.n
   pc := point in st.n
-  pa coincident ra
-  pb coincident rb
-  pc coincident rc
+  pa in ra
+  pb in rb
+  pc in rc
   sec := std.stations.Affine(prof, from, to, third, st.n, pa, pb, pc)
 }
 

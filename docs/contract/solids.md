@@ -16,9 +16,10 @@ a swept solid may only be `cut`. `coincident` between two solids is refused.
 
 **The body words are words of `std.solids`, over a primitive** (#783 P3, [0.206]): `B or { p | p in
 x }` adds a disjunct to the body `B`'s stock and `B and { p | p not in x }` / `B and { p | p in x
-}` a conjunct, said where `B` is not declared; the parser reads one membership of a solid in the
-set (`P::joined`, the notation's `inside`/`outside` it was lowered to, `BodyWord::of_joined`) into
-the body rule's term, `SolidRel`, and refuses any other set naming the three forms; the lookahead
+}` a conjunct, said where `B` is not declared; the parser reads the one membership the
+set states (`P::joined`, the notation's `inside`/`outside` it was lowered to, `BodyWord::of_joined`) into
+the body rule's term, `SolidRel`, and any other set as itself kept in common, or in union
+([0.412], below; through 0.411 refused naming the three forms); the lookahead
 is `words::joined_at`, which the notation asks too.  `std.solids` defines `x cut B := B and { p |
 p not in x }`, `x union B` and `x common B` over it (`rust/lib/std/solids.sv`), so `bore cut body` is a word applied
 (`flatten::words`), its statement identity the use's, reaching the same `SolidRel`, and everything
@@ -36,6 +37,58 @@ marked `Lowered::Every`, judged as before; the printer and the report write it a
 `print::notation_text`, `describe_solid_claim`); `claim a inside b` is refused naming it, and
 `every` outside a claim is refused.
 `tests/body_words.rs` is the gate.
+
+**A body word's operand is any set** (#1923, [0.412], `flatten/tools.rs`): the body rule is over
+solids, so `Walk::tools`, before any set is used, makes one of each set a `SolidRel` names:
+`solid(S)`, `construction`, keyed `{S}#tool` (`keys::tool`), walked by `Walk::body` as a
+declaration a document writes is, in the scope whose words the set says itself in.  So a set that
+says a sweep (`Through(sec)`) is that sweep and any other a region, and the elaborator is told
+nothing new.  One set is one solid however many bodies it is a term of, made at its `union` where it
+has one, for that is the statement a set with no end is refused at.  The pass runs again past the
+blocks a chain or a solid's faces stand for, which state terms too.
+**The name is the set's**: `vocab::public_path` leaves `#tool` out, so a face is `plate.hole.bore`
+whether `hole` is a set or a solid.  `construction`, it is never an object (`model::objects`): in no
+report, export, cut list or picture.
+**A set outside solids is taken apart** (`Walk::taken_apart`): what is within several statements is
+within each, so of a set kept in common, `{ p | p not in a; p not in b; … }`, each `p not in` a solid
+is a cut of its own and the rest, `{S}#rest`, is what is kept.
+**A set with no end is ended by the bodies it cuts** as by those it is kept in common with
+(`solid::defined::kept_endless`, `cutting`), so `rod cut plate` is `solid({ p | p in plate; p not in
+rod })`: the same surfaces, edges and corners in the STEP file, but for which edge one loop is
+counted from.  One some body has for material is ended only as that body is, by what it is cut from
+or kept with (#1953, `held_about`), and by no other the set cuts: in union with a body that stands by
+itself it is refused by its name, as is a set in union whose every statement is `p not in` a solid (`taken_apart`).  What a set is outside
+of ends nothing, so one is refused too where its other statements close nothing, in `union` or a solid
+by itself (`defined::only_outside`, asked where the region is read).
+**Written in place, a set is an operand** on either side of any word a file defines
+(`P::operand_in_place`, `in_place_end`: a set literal or a call to a component, hoisted `#s…`/`#i…`
+for the statement as an argument's is), so `Through(face(bore)) cut plate`; the lookahead
+(`defined_use_ahead`) wants the word and its other operand after it, which a call standing alone
+never has.  `B and S` and `B or S` take `S` whole the same way, and the printer writes each back
+where it stood.  **It has no name, and nor have its faces**: a message calls it "the set written
+here", a second in the same message "another set written in place" (`vocab::public_words`), and a
+face of it "a face of `plate`", never the key; a document reading one names the set, `hole :=
+Through(…)`, then `plate.hole.bore`.  No name is made up from where the set stands or what it calls:
+two `Through(…) cut plate` would be told apart by order.
+`tests/body_sets.rs` is the gate.
+
+**A closed curve given to a `face` formal is, to a solid, the face it bounds** (#1923, [0.412],
+`flatten/bounded.rs`): `Through(bore)`, `bore` a circle, is `Through(face(bore))`, in `std.solids`
+and in any family of a document's that asks for a `face`.  `Walk::bounded_faces` makes one hidden
+`face(bore)` a curve, keyed `{curve}#bounded` (`keys::bounded`, called by the curve's name), once the
+walk knows every curve, and reads over it two things alone: a sweep a family says (`Sweep::Prism`,
+`Through`, `Revolve`, whose section comes from a `face` formal or not at all, `said::Reader`), and a
+term of a region solid's (`Walk::in_solid`: a relation or a measurement at the solid's point, or at
+one a measurement there reads another set at), its operand the formal itself (`Walk::faced`).  A side
+read of a drawn point (`ins in Through(bore)`) is read over the face too, and refused as the face's is
+(E040): over the curve it would hold the point on the rim.
+**The formal stays bound to the curve.**  Read as the face everywhere, a family taking `f.center`, a
+point in `{ p | p in f }` and a drawn point in `boundary(Through(bore))` would each change or lose
+what they say: a circle is its points, and only what asks for an inside asks for its face.  A set
+written by hand over a circle (`some h: p in bore at(along: n) h`) sweeps the circle, a surface, and
+is refused as a solid; so is a line given as a section, "a swept solid is written over a face"
+(`tests/body_sets.rs`, `a_closed_curve_is_the_face_it_bounds`,
+`a_curve_given_as_a_face_keeps_its_own_members`).
 
 **A body is read by its own name** (#1892, `program/solids/past.rs`): `bore cut part.block`,
 `block` a body `part` is made of, is E080, and `solid(part.block)` E101, for past a solid a path is a
@@ -1079,13 +1132,13 @@ placement carries inside the blank; CLI test readers zero the offset.
   mesh); "no solved valid poses" is a sweep's, whose poses are solved.  `planar_subtraction.rs`'s
   `a_claim_about_a_cut_wheel_reads_its_exact_build`, `solid_claim.rs`'s
   `a_claim_not_measured_at_the_drawing_pose_says_why`.
-  **`claim over crank.theta in (0deg, 360deg) { … }`** sweeps one of the drawing's **free
+  **`claim every crank.theta in (0deg, 360deg): …`** sweeps one of the drawing's **free
   variables** (never a `param` that is a number), reporting the *worst* pose — of a refuted one
   the counterexample with the least room (`SolidVerdict::counterexample`), not the first; it is
   **sampling** at `SWEEP_STEPS` and says so.  **Over a declared parameter** (#633, [0.197]),
-  `claim over t in (a, b) { … }` or `claim over t { … }` (`syntax::ClaimOver::declared`, its ends
+  `claim every t in (a, b): …` or `claim every t: …` (`syntax::ClaimOver::declared`, its ends
   written in by `walk_claim_over`; a stretch outside the parameter's interval, but for a window past
-  the start of a whole turn (numbers.md), or `over n { … }` naming none, E103): a copy of the
+  the start of a whole turn (numbers.md), or `every n: …` naming none, E103): a copy of the
   drawing stood at each sample (`Poses::Stood`, `follow::stand`), which places a solid drawn in a
   frame whose value reads `t` where that value puts it (#697, parameters.md's #398 L); a march
   refused or an instant not reached is a pose failed, saying why. The claim's operands are built
@@ -1106,8 +1159,12 @@ placement carries inside the blank; CLI test readers zero the offset.
   through the sweep, whatever ratios tie the frames, and elaboration says so at the claim's
   operand (W117, `program/solids/claims.rs`'s `solid_claim`), naming that frame and how to run
   frames together: their values written over one declared parameter, each solid drawn at its
-  frame, the claim over the parameter.  Only a solid it names: a copy placed at an instant inside
-  a body it names is how a pattern is drawn (`hypoid_drive`'s spokes) and stands still because it
+  frame, the claim over the parameter.  **Whose view the roll is in is read off the solids it
+  names** (#1924, [0.411], `rolled`): the frame's own motion where one of them is placed under that,
+  else that motion as the frame they are placed `seen_from:` sees it (`wankel.sv`, `arc_rotor
+  at(seen_from: counter) 0deg`), which was written again after the claim's `over` through 0.410.
+  Only a solid it names: a copy placed at an instant inside a body it names is how a pattern is drawn
+  (`hypoid_drive`'s spokes) and stands still because it
   is drawn still.  `solid_claim.rs`'s `a_claim_over_one_frame_says_what_it_leaves_standing` (a
   peg against a peg held still, against its closed form) and
   `a_train_tied_to_one_parameter_is_judged_as_it_rolls` (the same pegs turned at their ratio).
@@ -1719,7 +1776,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   is the gate: `solid_loft`, `solid_elbow`, `solid_bend` and `solid_twist` at their closed forms off
   the B-rep to 1e-9, their walls by name and kind, `std.stations.On` agreeing with each kind's word.
 - **A guide in space** (#363 S1, [0.122]): a curve traced in space is a `path`, so a station
-  stands on it by `m coincident(t == s) g`, `g tangent(at: m) tl` and a plane square to `tl`
+  stands on it by `m in(t == s) g`, `g tangent(at: m) tl` and a plane square to `tl`
   turned by `Minimal`'s rate from a home square to `up` — the frame integrated, as along
   `std.stations.OnHelix` — which is `std.stations.On` itself since [0.123] (S2: a frame holding `v`
   along `up` at every station leaned its plane off square to a twisted tangent, silently).  `On`

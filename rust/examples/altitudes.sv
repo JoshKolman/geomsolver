@@ -37,9 +37,9 @@ in std.front {
 
   // two of these place P; the third is the theorem
   P := point hint((15, 8))
-  P coincident alt_a
-  P coincident alt_b
-  P coincident alt_c
+  P in alt_a
+  P in alt_b
+  P in alt_c
 
   fix((0, 0)) A
   fix((40, 0)) B

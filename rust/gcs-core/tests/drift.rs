@@ -215,7 +215,7 @@ component Inner(o: point, dims: group) {
 component Joined(o: point, dims: group) {
   i := Inner(o, dims)
   p := point
-  p coincident i.c
+  p in i.c
 }
 ";
     assert!(of("W206", src).is_empty(), "{:?}", lint(src));

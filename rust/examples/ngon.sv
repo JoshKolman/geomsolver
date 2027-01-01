@@ -22,7 +22,7 @@ component Ngon(n: Int, side: Length, heading: Angle) {
   c := circle hint(r: r0)
   ring n about c.center {
     p := point hint(at: c, bearing: heading - 90deg - 180deg / n)
-    p coincident c
+    p in c
     (s := line(p)) ->
   }
   // one side sized, and the radius follows — a dimensioned radius would let the sides collapse

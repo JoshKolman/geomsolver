@@ -33,7 +33,7 @@ component Unwind(c: circle, datum: line, phase: Angle, u: Angle) {
   p := point hint((c.center.x + c.r * (cos(u + phase) + u / 1rad * sin(u + phase)), c.center.y + c.r * (sin(u + phase) - u / 1rad * cos(u + phase))))
   rad := line(c.center, t)
   s := line(t, p)
-  t coincident c
+  t in c
   rad perpendicular s
   datum angle(u + phase) rad
   t distance(c.r * u / 1rad) p
@@ -254,7 +254,7 @@ fn rank_of(e: &mut Elaborated) -> (i64, usize) {
 #[test]
 fn a_tangent_at_a_point_of_a_curve_is_regular_where_the_pinned_pair_is_not() {
     for (curve, tol) in [(INVOLUTE, 1e-5), (UNWIND, 1e-3)] {
-        let src = at_point(curve, "m coincident(t == 45) inv", "inv tangent(at: m) l");
+        let src = at_point(curve, "m in(t == 45) inv", "inv tangent(at: m) l");
         let mut e = build(&src);
         assert_eq!(rank_of(&mut e), (0, 0));
         fd_jacobian(&e.sketch, tol);
@@ -270,7 +270,7 @@ fn a_tangent_at_a_point_of_a_curve_is_regular_where_the_pinned_pair_is_not() {
         assert_eq!(owned.len(), 2);
         assert_eq!(owned[0], owned[1], "the tangent's place is the contact's");
 
-        let pinned = at_point(curve, "m coincident(t == 45) inv", "inv tangent(t == 45) l");
+        let pinned = at_point(curve, "m in(t == 45) inv", "inv tangent(t == 45) l");
         let mut e = build(&pinned);
         assert_eq!(rank_of(&mut e), (0, 1), "the pinned pair restates the point");
     }
@@ -280,7 +280,7 @@ fn a_tangent_at_a_point_of_a_curve_is_regular_where_the_pinned_pair_is_not() {
 /// distance from the base centre solves to the involute's own tangent there.
 #[test]
 fn a_tangent_at_a_point_shares_a_free_contacts_place_stated_after_it() {
-    let contact = "m coincident inv hint(t: 40)\no distance(28) m";
+    let contact = "m in inv hint(t: 40)\no distance(28) m";
     let src = at_point(INVOLUTE, "inv tangent(at: m) l", contact);
     let mut e = build(&src);
     assert_eq!(rank_of(&mut e), (0, 0));

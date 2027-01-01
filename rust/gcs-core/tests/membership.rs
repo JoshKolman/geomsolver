@@ -28,13 +28,13 @@ fn off_side(sk: &Sketch, e: &Elaborated, n: &str) -> f64 {
     dot(sub(p, [0.0, 0.0, 0.0]), [1.0, 0.0, 0.0]).abs()
 }
 
-/// `p coincident side` is `p := point in side`: the point is drawn in the plane, two unknowns
+/// `p in side` is `p := point in side`: the point is drawn in the plane, two unknowns
 /// and no row, and every relation over it reads as it would there.
 #[test]
 fn coincident_with_a_plane_is_membership() {
     let said_in = read(&format!("{SIDE}p := point hint((30, 5)) in side\np distance(25) a\n"));
     let said_on =
-        read(&format!("{SIDE}p := point hint((30, 5))\np coincident side\np distance(25) a\n"));
+        read(&format!("{SIDE}p := point hint((30, 5))\np in side\np distance(25) a\n"));
     let side = Some(ent(&said_in, "side").i());
     assert_eq!(plane_of(&said_in, "p"), side);
     assert_eq!(plane_of(&said_on, "p"), side);
@@ -46,21 +46,21 @@ fn coincident_with_a_plane_is_membership() {
     let sk = solved(&said_on);
     assert!(off_side(&sk, &said_on, "p") < 1e-9);
     // read either way round
-    let flipped = read(&format!("{SIDE}p := point\nside coincident p\n"));
+    let flipped = read(&format!("{SIDE}p := point\np in side\n"));
     assert_eq!(plane_of(&flipped, "p"), side);
     assert!(kinds(&flipped).is_empty());
 }
 
-/// A line is its ends: `l coincident P` draws each one in `P`.
+/// A line is its ends: `l in P` draws each one in `P`.
 #[test]
 fn a_line_on_a_plane_is_drawn_in_it() {
-    let e = read(&format!("{SIDE}l := line(hint((0, 0)), hint((20, 10)))\nl coincident side\n"));
+    let e = read(&format!("{SIDE}l := line(hint((0, 0)), hint((20, 10)))\nl in side\n"));
     let side = Some(ent(&e, "side").i());
     assert_eq!(plane_of(&e, "l.p1"), side);
     assert_eq!(plane_of(&e, "l.p2"), side);
     assert!(kinds(&e).is_empty());
     // an end already in the plane is in it: the other joins it
-    let e = read(&format!("{SIDE}l := line(a, hint((20, 10)))\nl coincident side\n"));
+    let e = read(&format!("{SIDE}l := line(a, hint((20, 10)))\nl in side\n"));
     assert_eq!(plane_of(&e, "l.p2"), side);
     assert!(kinds(&e).is_empty());
 }
@@ -84,7 +84,7 @@ fn the_order_of_two_planes_says_nothing() {
         assert_eq!(drawn[0], drawn[1], "{a}; {b}");
         docs
     };
-    for e in both("p := point", "p coincident side", "p coincident std.top") {
+    for e in both("p := point", "p in side", "p in std.top") {
         assert_eq!(plane_of(&e, "p"), None);
         assert_eq!(kinds(&e), vec![CKind::PointOnPlane; 2]);
         let sk = solved(&e);
@@ -92,16 +92,16 @@ fn the_order_of_two_planes_says_nothing() {
         assert!(sk.world_point(ent(&e, "p").i())[2].abs() < 1e-9);
     }
     let line = "l := line";
-    for e in both(line, "l coincident side", "l.p1 coincident std.top") {
+    for e in both(line, "l in side", "l.p1 in std.top") {
         assert_eq!((plane_of(&e, "l.p1"), plane_of(&e, "l.p2")), (None, None));
     }
     // and one plane said twice of a point, of it and of its line, is said once
     let line = "l := line(hint((0, 0)), hint((20, 10)))";
-    for e in both(line, "l coincident side", "l.p1 coincident side") {
+    for e in both(line, "l in side", "l.p1 in side") {
         assert_eq!(plane_of(&e, "l.p1"), Some(ent(&e, "side").i()));
         assert!(kinds(&e).is_empty());
     }
-    let e = read(&format!("{SIDE}b := point hint((5, 5)) in std.front\nb coincident side\n"));
+    let e = read(&format!("{SIDE}b := point hint((5, 5)) in std.front\nb in side\n"));
     assert!(kinds(&e).is_empty());
     assert_eq!(e.sketch.twins.get(&ent(&e, "b").i()).map(Vec::len), Some(1));
 }
@@ -114,11 +114,11 @@ fn a_point_said_to_stand_in_space_keeps_the_row() {
         ("p := point hint(x: 3, y: 4, z: 5)", ""),
         ("p := point", "fix((0, 4, 5)) p"),
     ] {
-        let e = read(&format!("{SIDE}{decl}\np coincident side\n{more}\n"));
+        let e = read(&format!("{SIDE}{decl}\np in side\n{more}\n"));
         assert_eq!(plane_of(&e, "p"), None, "{decl} {more}");
         assert_eq!(kinds(&e), vec![CKind::PointOnPlane], "{decl} {more}");
     }
-    let e = read(&format!("{SIDE}p := point\nclaim p coincident side\n"));
+    let e = read(&format!("{SIDE}p := point\nclaim p in side\n"));
     assert_eq!(plane_of(&e, "p"), None);
 }
 
@@ -127,14 +127,14 @@ fn a_point_said_to_stand_in_space_keeps_the_row() {
 #[test]
 fn a_sets_plane_draws_the_point_it_is_used_on() {
     let e = read(&format!(
-        "{SIDE}q := point\nq in {{ p | p coincident side; p distance(12) std.origin }}\n"
+        "{SIDE}q := point\nq in {{ p | p in side; p distance(12) std.origin }}\n"
     ));
     assert_eq!(plane_of(&e, "q"), Some(ent(&e, "side").i()));
     assert_eq!(kinds(&e), vec![CKind::Distance3]);
     let sk = solved(&e);
     assert!(off_side(&sk, &e, "q") < 1e-9);
     let e = read(&format!("{SIDE}q := point hint((0, 30)) in side\n\
-                           q in {{ p | p coincident side; p distance(12) a }}\n"));
+                           q in {{ p | p in side; p distance(12) a }}\n"));
     assert_eq!(e.sketch.circles.len(), 1);
     assert_eq!(kinds(&e), vec![CKind::Radius, CKind::PointOnCircle]);
 }
@@ -142,14 +142,14 @@ fn a_sets_plane_draws_the_point_it_is_used_on() {
 /// What a circle is drawn about may be put on its plane by `coincident`: it is drawn there.
 #[test]
 fn a_circle_about_a_point_on_a_plane_is_drawn_in_it() {
-    let e = read(&format!("{SIDE}o := point\no coincident side\nk := circle(center: o) hint(r: 5)\n"));
+    let e = read(&format!("{SIDE}o := point\no in side\nk := circle(center: o) hint(r: 5)\n"));
     assert_eq!(plane_of(&e, "o"), Some(ent(&e, "side").i()));
 }
 
 /// A solve written back says the point's two coordinates in its plane, and reads back the same.
 #[test]
 fn a_written_pose_keeps_the_point_in_its_plane() {
-    let src = format!("{SIDE}p := point\np coincident side\np distance(25) a\n");
+    let src = format!("{SIDE}p := point\np in side\np distance(25) a\n");
     let e = read(&src);
     let sk = solved(&e);
     let text = edit::commit_seeds(&e, &sk, &e.program).text;
@@ -162,24 +162,22 @@ fn a_written_pose_keeps_the_point_in_its_plane() {
 /// A circle centred on the front plane's origin, written as `circle` or as a set, with a point
 /// on it and a disc swept from it.
 fn disc(circle: &str) -> String {
-    // a point on a circle drawn is `coincident` with it, on a set `in` it (#783)
-    let on = if circle.starts_with("k := circle") { "coincident" } else { "in" };
     format!(
         "unit mm\nuse std\nuse std.solids\nuse std.sets\no := point in std.front\nfix((0, 0)) o\n{circle}\n\
-         q := point hint((20, 10)) in std.front\nq {on} k\n\
+         q := point hint((20, 10)) in std.front\nq in k\n\
          f := face(k)\ndisc := solid(std.solids.Prism(f, from: -4mm, to: 0))\n"
     )
 }
 
 const WRITTEN: &str = "k := circle(center: o) hint(r: 25)\nradius(25) k";
-const AS_SET: &str = "k := { p | p coincident std.front; p distance(25) o }";
+const AS_SET: &str = "k := { p | p in std.front; p distance(25) o }";
 
 /// What a sketch's figures and constraints are, read in order: kinds, entities and numbers.
 fn said(sk: &Sketch) -> Vec<String> {
     sk.constraints.iter().map(|c| format!("{:?} {:?}", c.kind, c.args)).collect()
 }
 
-/// **A circle written as a set is the circle** (#105): `{ p | p coincident P; p distance(r) o }`
+/// **A circle written as a set is the circle** (#105): `{ p | p in P; p distance(r) o }`
 /// elaborates to what `circle(center: o)` with `radius(r)` does — the same entities, rows and
 /// topology, decomposed alike, solved alike, its radius drawn `R25`, dragged alike and swept to
 /// the same solid, exported to the same file.
@@ -223,7 +221,7 @@ fn a_circle_written_as_a_set_is_the_circle() {
 #[test]
 fn an_instance_of_a_family_of_circles_is_the_circle() {
     let family = "component Round(center: point, on: plane, r: Length) := { p |\n  \
-                  p coincident on\n  p distance(r) center\n}\nk := Round(o, std.front, r: 25)";
+                  p in on\n  p distance(r) center\n}\nk := Round(o, std.front, r: 25)";
     let set = read(&disc(family));
     let written = read(&disc(WRITTEN));
     assert_eq!(set.sketch.topology_key(), written.sketch.topology_key());
@@ -254,13 +252,13 @@ fn a_set_circles_radius_is_edited_where_the_set_writes_it() {
 fn a_set_that_is_no_circle_here_stays_a_set() {
     let on_line = read(&format!(
         "{SIDE}l := line(hint((0, 0)), hint((40, 0))) in side\nfix((0, 0)) l.p1\nfix((40, 0)) l.p2\n\
-         k := {{ p | p coincident l; p distance(25) a }}\nq := point hint((30, 0)) in side\n\
+         k := {{ p | p in l; p distance(25) a }}\nq := point hint((30, 0)) in side\n\
          q in k\n"));
     assert!(on_line.sketch.circles.is_empty());
     assert_eq!(kinds(&on_line), vec![CKind::PointOnLine, CKind::Distance]);
     let off = read(&format!(
         "{SIDE}c := point hint((5, 0)) in std.front\nfix((5, 0)) c\n\
-         k := {{ p | p coincident side; p distance(13) c }}\nq := point\nq in k\n"));
+         k := {{ p | p in side; p distance(13) c }}\nq := point\nq in k\n"));
     assert!(off.sketch.circles.is_empty());
     assert_eq!(plane_of(&off, "q"), Some(ent(&off, "side").i()));
     assert_eq!(kinds(&off), vec![CKind::Distance3]);
@@ -285,8 +283,8 @@ fn a_line_tangent_to_a_set_circle_touches_it() {
 /// says where it is drawn, and a clause beside it would say it twice.
 #[test]
 fn a_gesture_writes_no_clause_a_coincident_says() {
-    let src = format!("{SIDE}p := point hint((3, 4))\np coincident side\n\
-                       l := line(hint((0, 0)), hint((20, 10)))\nl coincident side\n");
+    let src = format!("{SIDE}p := point hint((3, 4))\np in side\n\
+                       l := line(hint((0, 0)), hint((20, 10)))\nl in side\n");
     let mut e = read(&src);
     let mut sk = solved(&e);
     let p = ent(&e, "p").i();
@@ -309,7 +307,7 @@ fn a_gesture_writes_no_clause_a_coincident_says() {
 fn a_point_on_a_spline_in_a_plane_is_drawn_in_it() {
     let src = format!("{SIDE}in side {{\n  k := point hint((0, 0))\n  k2 := point hint((30, 0))\n\
                        k3 := point hint((40, 20))\n  g := spline(a, k, k2, k3)\n}}\n\
-                       p := point hint((20, 10))\np coincident g hint(t: 0.5)\n");
+                       p := point hint((20, 10))\np in g hint(t: 0.5)\n");
     let mut e = read(&src);
     assert_eq!(plane_of(&e, "p"), Some(ent(&e, "side").i()));
     assert_eq!(kinds(&e), vec![CKind::PointOnSpline]);
@@ -351,7 +349,7 @@ fn a_set_circles_text_stands_through_a_solve_and_a_gesture() {
 fn a_gesture_naming_an_in_place_set_circle_is_refused() {
     let mut e = read("unit mm\nuse std\nuse std.sets\no := point in std.front\nfix((0, 0)) o\n\
         q := point hint((20, 10)) in std.front\n\
-        q in { p | p coincident std.front; p distance(25) o }\n");
+        q in { p | p in std.front; p distance(25) o }\n");
     let mut sk = solved(&e);
     assert_eq!(sk.circles.len(), 1, "the in-place set is drawn as a circle");
     let r = sk.circles[0].radius as usize;
@@ -369,10 +367,10 @@ fn a_gesture_naming_an_in_place_set_circle_is_refused() {
 #[test]
 fn a_set_circle_is_made_per_instance_and_per_copy() {
     let e = read("unit mm\nuse std\nuse std.sets\n\
-        component Hub(o: point, on: plane) {\n  k := { p | p coincident on; p distance(5) o }\n}\n\
+        component Hub(o: point, on: plane) {\n  k := { p | p in on; p distance(5) o }\n}\n\
         a := point hint((0, 0)) in std.front\nb := point hint((20, 0)) in std.front\n\
         h1 := Hub(a, std.front)\nh2 := Hub(b, std.front)\n\
-        repeat 2 {\n  m := { p | p coincident std.front; p distance(3) a }\n}\n");
+        repeat 2 {\n  m := { p | p in std.front; p distance(3) a }\n}\n");
     assert_eq!(e.sketch.circles.len(), 4);
     for n in ["h1.k", "h2.k"] {
         assert_eq!(ent(&e, n).kind, gcs_core::model::EntKind::Circle);
@@ -391,16 +389,16 @@ fn a_set_on_a_set_is_no_circle() {
 }
 
 /// Whether a set is a circle is judged once every membership is in, those another set's use draws
-/// included (`lowering`, #140): `o coincident on`, `on` a set on the front plane, is what draws
-/// `o` there, and so what makes `k` the circle about it — as `o coincident std.front` would.
+/// included (`lowering`, #140): `o in on`, `on` a set on the front plane, is what draws
+/// `o` there, and so what makes `k` the circle about it — as `o in std.front` would.
 #[test]
 fn a_centre_another_sets_use_draws_is_a_circle() {
     let doc = |o: &str| format!(
-        "unit mm\nuse std\nuse std.sets\non := {{ p | p coincident std.front }}\no := point\n{o}\n\
-         k := {{ p | p coincident std.front; p distance(25) o }}\n\
+        "unit mm\nuse std\nuse std.sets\non := {{ p | p in std.front }}\no := point\n{o}\n\
+         k := {{ p | p in std.front; p distance(25) o }}\n\
          q := point hint((20, 10)) in std.front\nq in k\n");
     let by_set = read(&doc("o in on"));
-    let said = read(&doc("o coincident std.front"));
+    let said = read(&doc("o in std.front"));
     let front = Some(ent(&by_set, "std.front").i());
     assert_eq!(plane_of(&by_set, "o"), front);
     assert_eq!(by_set.sketch.circles.len(), 1);
@@ -418,9 +416,9 @@ fn a_centre_another_sets_use_draws_is_a_circle() {
 #[test]
 fn a_refusal_is_final() {
     let e = read("unit mm\nuse std\nuse std.sets\na := point\nfix((0, 3, 0)) a\n\
-        k1 := { p | p coincident std.front; p distance(5) a }\n\
+        k1 := { p | p in std.front; p distance(5) a }\n\
         q := point\nq in k1\n\
-        k2 := { p | p coincident std.front; p distance(3) q }\n\
+        k2 := { p | p in std.front; p distance(3) q }\n\
         s := point\ns in k2\n");
     assert!(e.sketch.circles.is_empty());
     let front = Some(ent(&e, "std.front").i());
@@ -433,13 +431,13 @@ fn a_refusal_is_final() {
     assert!((d(at("s"), at("q")) - 3.0).abs() < 1e-6);
 }
 
-/// A mirror image stands where its original puts it, so `star coincident P` cannot draw it in `P`:
+/// A mirror image stands where its original puts it, so `star in P` cannot draw it in `P`:
 /// it is a row, which stands `P` through it — of a point, and of each end of a line (#141).
 #[test]
 fn a_mirror_image_on_a_plane_is_a_row() {
     let doc = |body: &str| format!(
         "unit mm\nuse std\n{body}P := plane hint(origin: (0, 0, 9))\nfix(dir == (0, 0, 1)) P.v\n\
-         star coincident P\n");
+         star in P\n");
     let on = |e: &Elaborated, points: &[[f64; 3]]| {
         let sk = solved(e);
         let f = ent(e, "P").i();
@@ -476,4 +474,47 @@ fn an_instance_named_as_a_set_is_told_its_body() {
     }
     let (p, _, _) = gcs_core::library::parse_linked(&src("body", "k.body"));
     assert_eq!(gcs_core::program::elaborate(&p).errors().count(), 0);
+}
+
+/// **What is named where it stands is put in a set as any name is** (#1922), on either side.
+#[test]
+fn an_element_named_in_the_membership_is_what_it_names() {
+    const DRAWN: &str = "unit mm\nuse std\na := point in std.top hint((1, 1))\n\
+        b := point in std.top hint((4, 1))\nk := radius(3mm) circle(center: a) in std.top\n";
+    for (named, apart) in [
+        ("(q := point in std.top hint((1, 3))) in k", "q := point in std.top hint((1, 3))\nq in k"),
+        ("(m := line(hint((1, 1)), hint((2, 3)))) in std.top",
+         "m := line(hint((1, 1)), hint((2, 3)))\nm in std.top"),
+        ("q := point in std.top\nq in (m := line(a, b))",
+         "q := point in std.top\nm := line(a, b)\nq in m"),
+        ("q := point in std.top\nq in(t == 0.4) (m := line(a, b))",
+         "q := point in std.top\nm := line(a, b)\nq in(t == 0.4) m"),
+    ] {
+        let (x, y) = (read(&format!("{DRAWN}{named}\n")), read(&format!("{DRAWN}{apart}\n")));
+        assert_eq!(kinds(&x), kinds(&y), "{named}");
+        assert_eq!(x.sketch.params.len(), y.sketch.params.len(), "{named}");
+    }
+}
+
+/// A name a component declares `side` is read by it in a `repeat`'s copy too, where the notation
+/// took the `.side` for a face's.
+#[test]
+fn a_side_a_component_declares_is_its_own_in_a_copy() {
+    let e = read("unit mm\nuse std\ncomponent L(o: point, r: Length) {\n  in std.top { side := \
+        circle(center: o); radius(r) side }\n}\nin std.top { o := fix((0mm, 0mm)) point }\n\
+        repeat 2 as i { b := L(o, r: 4mm); s := point in std.top; s in b.side }\n");
+    assert_eq!(kinds(&e).iter().filter(|k| **k == CKind::PointOnCircle).count(), 2);
+}
+
+/// A traced component's rows are equations, and an arc's ends a bound, so a point of its in an arc
+/// is refused, naming the circle: silently the whole of it, it was.
+#[test]
+fn a_traced_point_is_in_a_circle_and_no_arc() {
+    let src = |on: &str| format!("unit mm\nuse std\ncomponent K(o: point, a: point, w: arc, u: \
+        Angle) {{\n  m := line(o, a)\n  n := point hint((-1mm, -3mm))\n{on}\n  n0 := line(o, n)\n  \
+        m angle(u) n0\n}}\nin std.top {{\n  o := fix((0mm, 0mm)) point\n  a := fix((3mm, 0mm)) \
+        point\n  b := fix((0mm, 3mm)) point\n  w := arc(o, a, b)\n}}\n\
+        c := trace(K(o, a, w).n over u in (180deg, 260deg))\n");
+    crate::common::refused(&src("  n in w"), "E103", "where the arc `w` ends is a bound", "n in w");
+    read(&src("  k := circle(center: w.center)\n  w equal k\n  n in k"));
 }

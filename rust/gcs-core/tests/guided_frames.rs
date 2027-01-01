@@ -250,7 +250,7 @@ fn a_frame_along_a_path_refuses_what_it_cannot_mean() {
     let said = |below: &str| crate::common::lenient::read(&format!("{PATHS}{below}")).1;
     let frame = "n := plane(u: hint(dir: std.x), v: hint(dir: std.z))\n";
     let s = said(&format!("{frame}cubic coincident n.axis\nfix(ratio == 0.5, advance == 0mm) n\n\
-        m := point\nm coincident(t == 0) cubic\nn.origin coincident m\n"));
+        m := point\nm in(t == 0) cubic\nn.origin coincident m\n"));
     let torsion = |m: &String| m.starts_with("E080") && m.contains("turns 0.5 of its path's");
     assert!(s.iter().any(torsion), "{s:?}");
     let s = said(&format!("{frame}cubic coincident n.axis\nfix(ratio == 0, advance == 2mm) n\n"));

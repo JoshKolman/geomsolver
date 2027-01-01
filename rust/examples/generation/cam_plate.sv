@@ -72,4 +72,4 @@ fix(dir == (1, 0, 0)) level.u
 fix(dir == (0, 1, 0)) level.v
 gauge := point in level hint((15, 3))
 fix(y == 3) gauge
-gauge coincident flank
+gauge in flank

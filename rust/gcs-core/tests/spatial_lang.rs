@@ -29,7 +29,7 @@ in std.front {
 t := axis hint(dir: (0.87, 0, 0.5))
 t perpendicular std.y
 side := plane(u: t, v: std.y)
-side.origin coincident std.front
+side.origin in std.front
 in side {
   pax := line(hint((0, 10)), hint((60, 12)))
   pax.p1 level(u) side
@@ -196,7 +196,7 @@ in std.front {{
 top := plane hint(origin: (0, 0, 30))
 fix(dir == (1, 0, 0)) top.u
 fix(dir == (0, 1, 0)) top.v
-top coincident m
+m in top
 ");
     for h in [8.0, -3.5] {
         let e = read(&doc(h));
@@ -221,11 +221,11 @@ use std
 p0 := point hint((42.55, -0.36)) in std.front
 c0 := circle(center: p0) hint(r: 17.3) in std.front
 p1 := point hint((42.55, 16.95)) in std.front
-p1 coincident c0
+p1 in c0
 {held}
 v0 := plane(u: hint(dir: (1, -0.1, -0.1)), v: hint(dir: (-0.1, -1, -0.1))) hint(origin: (5, -5, 21))
 l1 := line(p0, p1) in std.front
-p1 coincident v0
+p1 in v0
 {}
 ", if plane_first { "v0 perpendicular l1" } else { "l1 perpendicular v0" });
     for (held, plane_first) in [("p1 level(u) p0", true), ("fix((48, 15)) p1", false)] {
@@ -309,7 +309,7 @@ use std
 t := axis hint(dir: (0.94, 0, 0.34))
 t perpendicular std.y
 side := plane(u: t, v: std.y)
-side.origin coincident std.front
+side.origin in std.front
 in std.front {
   a := point hint((30, 40))
   fix((30, 40)) a
@@ -378,7 +378,7 @@ component Plate() {
 }
 down := axis
 down parallel(sense: opposite) std.z
-std.origin coincident down
+std.origin in down
 plate := Plate()
 plate seats(turn: 180deg, up: down, east: std.x) std.origin
 in std.front { q := point hint((-20mm, 30mm)) }
@@ -485,7 +485,7 @@ fn a_relation_to_what_a_seated_part_draws_is_still_said() {
     let seat = "bar seats(turn: 0deg, up: std.z, east: std.x) pin\n";
     for (mates, what) in [
         ("q distance(40mm) pin\nq distance(30mm) bar.k\n", "`bar.std.front` lies on `std.front`"),
-        ("q coincident bar.c\n", "`bar.std.front` lies on `std.front`"),
+        ("q in bar.c\n", "`bar.std.front` lies on `std.front`"),
         ("other.std.z parallel(sense: same) std.z\nother.std.x parallel(sense: same) std.x\n\
           other.k coincident bar.k\n", "`other.std.front` lies on `bar.std.front`"),
     ] {
@@ -711,19 +711,19 @@ fn each_word_across_planes_is_the_relation_in_space() {
         ("la perpendicular lb", CKind::Perpendicular3),
         ("la parallel lb", CKind::Parallel3),
         ("la equal lb", CKind::EqualLength3),
-        ("a coincident lb", CKind::PointOnLine3),
+        ("a in lb", CKind::PointOnLine3),
         ("la coincident lb", CKind::LineOnLine3),
         ("a midpoint lb", CKind::Midpoint3),
         ("a symmetry(lb) la.p1", CKind::Symmetric3),
-        ("a coincident cb", CKind::PointOnCircle3),
+        ("a in cb", CKind::PointOnCircle3),
         // a line touching a round drawn in another plane: in the round's plane, a radius off it
         ("la tangent cb", CKind::TangentLineCircle3),
         // a plane is a place in space whatever plane the point is drawn in
-        ("s coincident std.side", CKind::PointOnPlane),
-        ("la coincident std.side", CKind::LineOnPlane),
+        ("s in std.side", CKind::PointOnPlane),
+        ("la in std.side", CKind::LineOnPlane),
         // an axis and a plane
-        ("s coincident r", CKind::PointOnAxis),
-        ("r coincident q", CKind::AxisOnPlane),
+        ("s in r", CKind::PointOnAxis),
+        ("r in q", CKind::AxisOnPlane),
         ("r parallel q", CKind::AxisParallelPlane),
         ("r perpendicular q", CKind::AxisPerpendicularPlane),
         // a drawn line square to a plane, written either way round
@@ -734,13 +734,13 @@ fn each_word_across_planes_is_the_relation_in_space() {
         ("q distance(5) std.top", CKind::PlaneDistance),
         // within one plane, the plane's words
         ("a distance(30) la.p1", CKind::Distance),
-        ("b coincident lb", CKind::PointOnLine),
+        ("b in lb", CKind::PointOnLine),
         ("la angle(60deg) la", CKind::Angle),
     ] {
         assert_eq!(settles(stmt), kind, "{stmt}");
     }
     // a point drawn in one plane said on another is drawn there too, a twin and no row (§6.7)
-    let e = read(&format!("{TWO_VIEWS}a coincident std.side\n"));
+    let e = read(&format!("{TWO_VIEWS}a in std.side\n"));
     assert!(e.sketch.user_constraints().is_empty());
     assert_eq!(e.sketch.twins.get(&ent(&e, "a").i()).map(Vec::len), Some(1));
     // an ordinate is one kind in or out of a plane: a coordinate in its own plane, how far along
@@ -799,7 +799,7 @@ fn a_word_with_no_meaning_in_space_is_refused_across_planes() {
     // an unsigned angle cannot say which way two lines run alike
     refused_as("la angle(0deg) lb", "E040", "parallel", "0deg");
     // a point on its own plane
-    refused_as("b coincident std.side", "E061", "every point of a view is on it", "b coincident std.side");
+    refused_as("b in std.side", "E061", "every point of a view is on it", "b in std.side");
 }
 
 /// A sphere is the library's (`std.sets.Sphere`): a centre and a radius read by the instance's

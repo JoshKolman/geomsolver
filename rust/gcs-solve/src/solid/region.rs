@@ -13,7 +13,7 @@ use std::rc::Rc;
 pub(super) mod general;
 mod meridian;
 pub mod offsets;
-pub use general::general;
+pub use general::{general, no_end};
 pub(crate) use general::{closes, line_of, measure_at, measure_of, planes_about};
 pub use meridian::{Meridian, Refusal};
 pub(crate) use meridian::face_polys;

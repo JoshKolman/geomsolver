@@ -43,27 +43,27 @@ in std.front {
 
   // the place s1, on the closed form
   place := Pull(c: c, v: -75mm, s: s1)
-  place.p coincident(t == s1) cf
+  place.p in(t == s1) cf
   k := point
   tc := line(place.p, k)
   length(10mm) tc
   cf tangent(at: place.p) tc
   claim tc parallel place.tl                    // the rate rows: p runs along the tension
   end := point
-  end coincident(t == 150mm) cf
+  end in(t == 150mm) cf
   claim end coincident b                         // the flow from a reaches b
 
   // today's free curve, through the closed form
   rope := curve(a, b)
   length(150mm) rope
   n := point
-  n coincident rope
+  n in rope
   n level(u) place.p
   claim n coincident place.p
   low := point
-  low coincident(t == 75mm) cf
+  low in(t == 75mm) cf
   m := point
-  m coincident rope
+  m in rope
   m level(u) low
   claim m coincident low
 }

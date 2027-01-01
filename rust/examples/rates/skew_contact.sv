@@ -53,8 +53,8 @@ worm turns(1) worm_shaft
 twist := std.motion.Screw(std.x, worm, seen_from: wheel)
 i0 := point hint((0, 59, 0))
 i1 := point hint((10, 59, 0))
-i0 coincident twist.isa
-i1 coincident twist.isa
+i0 in twist.isa
+i1 in twist.isa
 O level(twist.isa) i0
 i0 distance(10mm, along: twist.isa) i1
 isa := line(i0, i1)
@@ -76,7 +76,7 @@ component Contact(O: point, shaft: line, F: point, isa: line, sliding: frame, wo
   f level(normal) x
   // ...square to the sliding there
   h := point hint((4, 59, 0))
-  h coincident isa
+  h in isa
   h level(isa) x
   v := point hint((4, 59 - sigma / 1mm, -11))
   v coincident(under: sliding, t == 90deg) x

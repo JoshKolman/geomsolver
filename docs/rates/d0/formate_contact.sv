@@ -31,16 +31,16 @@ component Action(cone: set, gear: frame, pinion: frame, phi: Angle, s: Scalar) {
   T tangent(at: y) cone
   T.normal reciprocal(seen_from: pinion) gear   // (1): the meshing law, read in the gear
   r := point
-  r coincident T.normal
+  r in T.normal
   x distance(s * 20mm, along: T.u) y            // σ: a place along the line, in the flank
 }
 
 component Contact(action: surface, line0: curve, pinion: frame, gear: frame, phi: Angle,
                   sigma: Scalar) {
   x := point
-  x coincident action                           // the surface of action: the free function
+  x in action                           // the surface of action: the free function
   initially {
-    x coincident(t == sigma) line0              // the Cauchy data: the line at the home phase
+    x in(t == sigma) line0                      // the Cauchy data: the line at the home phase
   }
   k := point
   nl := line(x, k)

@@ -149,6 +149,11 @@ fn stamp_frame(stmts: &mut [Stmt], plane: &Ref, errs: &mut Vec<SynErr>) {
 
 impl<'a> P<'a> {
     fn stmt(&mut self, next_id: &mut u32) -> Option<StmtKind> {
+        // what holds as something runs, before any reader of what it holds (#1924)
+        let claimed = self.peek_word("claim");
+        if words::runs_at(&self.t, self.i + usize::from(claimed)).is_some() {
+            return self.every(claimed, next_id);
+        }
         // `distance(p, f1) + distance(p, f2) <= 10mm`, `2 * distance(p, a) >= …` — a bound on
         // measurements (#183 F3), told from a relation by a comparison outside every bracket —
         // and from a block's header, `when length(l) > 0mm { … }` (#210)
@@ -165,6 +170,11 @@ impl<'a> P<'a> {
         }
         if !block && !claim && self.compared_ahead() && self.measures_ahead() {
             return self.measured().map(StmtKind::Measured);
+        }
+        // `Through(bore) cut plate`, `{ p | … } cut plate` ([0.412]): a word a file defines, its
+        // first operand a set written in place
+        if !block && self.defined_use_ahead() {
+            return self.relation().map(StmtKind::Relation);
         }
         let Some(Tok::Ident(w)) = self.peek().cloned() else {
             self.fail("a statement starts with a word");
@@ -215,19 +225,11 @@ impl<'a> P<'a> {
                 };
                 self.block(kind, next_id).map(StmtKind::Block)
             }
-            // **`claim over crank.theta in (0deg, 360deg) { … }`** (§9.8): every claim in the
-            // body judged as the drawing runs along one of its own free variables, and the worst
-            // pose reported.  Every claim the language had until now is judged at one pose, and
-            // a fact about a *cycle* — a disc clearing a cylinder mouth, a port's timing — is
-            // not one of those.
-            "claim" if matches!(self.t.get(self.i + 1).map(|(t, _)| t), Some(Tok::Ident(w)) if w == "over") =>
-            {
-                self.i += 1;
-                self.claim_over(true, next_id)
+            // the head `every` took the place of (#1924), which nothing else reads
+            "over" if self.opens_over(self.i) => self.over_retired(false),
+            "claim" if self.word_at(self.i + 1) == Some("over") && self.opens_over(self.i + 1) => {
+                self.over_retired(true)
             }
-            // **`over t { m distance(>= 3mm) g }`** (#74): limits all along a declared parameter,
-            // which the drawing's free numbers move to meet
-            "over" if self.opens_over() => self.claim_over(false, next_id),
             // `claim torque >= 2Nm` — a comparison of the document's values (#596), judged
             // while elaborating
             "claim" if self.value_claim_ahead(self.i + 1) => self.value_claim(),
@@ -373,46 +375,50 @@ impl<'a> P<'a> {
         Some(StmtKind::ValueClaim(crate::syntax::ValueClaim { text, span }))
     }
 
-    /// Whether `over` opens a block here, `over NAME {` or `over NAME in (`, NAME a path: and not a
-    /// relation of something called `over`.
-    fn opens_over(&self) -> bool {
+    /// Whether the `over` at `i` opens a block, as it did through 0.410: `over NAME {`, `over NAME
+    /// in (` or `over NAME seen_from`, and not a relation of something called `over`.
+    fn opens_over(&self, i: usize) -> bool {
         let at = |k: usize| self.t.get(k).map(|(t, _)| t);
-        let word = |k: usize| match at(k) {
-            Some(Tok::Ident(w)) => Some(w.as_str()),
-            _ => None,
+        let Some(k) = self.past_ref(i + 1).filter(|_| self.word_at(i + 1) != Some("in")) else {
+            return false;
         };
-        let mut k = self.i + 1;
-        if word(k).is_none_or(|w| w == "in") { return false }
-        k += 1;
-        while matches!(at(k), Some(Tok::P('.'))) && word(k + 1).is_some() { k += 2 }
-        matches!(at(k), Some(Tok::P('{')))
-            || (word(k) == Some("in") && matches!(at(k + 1), Some(Tok::P('('))))
+        matches!(at(k), Some(Tok::P('{'))) || self.word_at(k) == Some("seen_from")
+            || (self.word_at(k) == Some("in") && matches!(at(k + 1), Some(Tok::P('('))))
     }
 
-    /// `over NAME in (from, to) { … }`, after `claim` where `claimed`: claims judged as the drawing runs
-    /// along one of its free variables (§9.8) — or `claim over t { … }`, over the whole of a
-    /// declared parameter's interval (#633).
-    fn claim_over(&mut self, claimed: bool, next_id: &mut u32) -> Option<StmtKind> {
-        let lo = match claimed {
-            true => self.t[self.i - 1].1.lo as usize,
-            false => self.here().lo as usize,
+    /// `over t { … }` and `claim over t { … }`, the spellings through 0.410 (#1924), refused naming
+    /// `every`, their block passed over.
+    fn over_retired(&mut self, claimed: bool) -> Option<StmtKind> {
+        self.i += usize::from(claimed);
+        let past = self.past_ref(self.i + 1)?;
+        let name = &self.src[self.t[self.i + 1].1.lo as usize..self.t[past - 1].1.hi as usize];
+        let claim = if claimed { "claim " } else { "" };
+        let seen = match self.word_at(past) {
+            Some("seen_from") => "; whose view a solid is in is said where it is placed, `s := \
+                rotor at(seen_from: housing) 0deg`",
+            _ => "",
         };
-        self.i += 1;
+        self.fail(&format!("`over` opens no statement (#1924): what holds all along something that \
+            runs is `{claim}every {name}: …`, `{claim}every {name} in (a, b): …` over a stretch of \
+            it, and `{{ … }}` after the `:` for more than one statement{seen}"));
+        self.skip_block();
+        None
+    }
+
+    /// **`every t: …`** (§9.6, §9.8, #1924), the `every` next, after `claim` where `claimed`: what
+    /// it holds, one statement or a block of them, all along the whole of a declared parameter's
+    /// interval, or `every NAME in (from, to): …` along that stretch of whatever `NAME` is that
+    /// runs.  Stated, the drawing moves to meet it; claimed, it is judged as the drawing runs.
+    fn every(&mut self, claimed: bool, next_id: &mut u32) -> Option<StmtKind> {
+        let lo = self.here().lo as usize;
+        self.i += 1 + usize::from(claimed);
         let formal = self.refr()?;
-        // over a motion seen from another frame (#383): `claim over m seen_from g in (a, b)`
-        let seen_from = if self.eat_word("seen_from") { Some(self.refr()?) } else { None };
         // its ends left out, a declared parameter's own, which the flattener writes in
-        let declared = seen_from.is_none() && self.peek() == Some(&Tok::P('{'));
+        let declared = !self.eat_word("in");
         let (from, to) = if declared {
             let end = || Arg::Dim { text: String::new(), span: formal.span };
             (end(), end())
         } else {
-            if !self.peek_word("in") {
-                self.fail("a swept claim runs `over NAME in (from, to)`, or over a declared \
-                           parameter's whole interval, `over t { … }`");
-                return None;
-            }
-            self.i += 1;
             if !self.want_p('(') {
                 return None;
             }
@@ -426,22 +432,41 @@ impl<'a> P<'a> {
             }
             (Arg::Dim { text: from, span: fs }, Arg::Dim { text: to, span: ts })
         };
+        if !self.want_p(':') {
+            return None;
+        }
         // every statement of a claim's body is a claim, `claim` written or not
         let around = std::mem::replace(&mut self.in_claims, claimed);
-        let body = self.braced_body(next_id);
+        let body = if self.peek() == Some(&Tok::P('{')) {
+            self.braced_body(next_id).map(|(body, _)| body)
+        } else {
+            self.lone_body(next_id)
+        };
         self.in_claims = around;
-        let (body, _) = body?;
         Some(StmtKind::ClaimOver(ClaimOver {
             claimed,
             formal,
-            seen_from,
             from,
             to,
             declared,
-            body,
+            body: body?,
             measured: Vec::new(),
             span: Span::new(lo, self.prev_hi()),
         }))
+    }
+
+    /// The one statement a head holds with no braces about it, read as one in a body is.
+    fn lone_body(&mut self, next_id: &mut u32) -> Option<Vec<Stmt>> {
+        if self.in_body as usize >= self.limits.max_depth {
+            self.fail(&format!("bodies may not nest more than {} deep", self.limits.max_depth));
+            return None;
+        }
+        let mut body = Vec::new();
+        self.in_body += 1;
+        let read = self.chain_or_one(next_id, &mut body);
+        self.in_body -= 1;
+        read?;
+        Some(body)
     }
 
     /// `X through B` and `X bound B`, the body words' retired spellings, refused naming theirs.
@@ -457,23 +482,26 @@ impl<'a> P<'a> {
         None
     }
 
-    /// `B and { p | p not in x }`, `B and { p | p in x }`, `B or { p | p in x }` (#783 P3): more
-    /// of the open body `B`'s set, said where `B` is not declared — a conjunct (`and`), what is
-    /// cut from it or what it keeps in common, or a disjunct (`or`), what is in union with it.
-    /// The body is the points of its stock or of anything in union with it, and of every
-    /// conjunct: `(stock ∪ unions) ∖ cuts ∩ commons`, a formula, never an order of statements.
-    /// One membership of a solid is read in the set for now; it is the body rule's term
-    /// (`SolidRel`), which the printer writes back as the primitive.
+    /// **More of the open body `B`'s set, said where `B` is not declared** (#783 P3): `B and S`, a
+    /// conjunct, `B or S`, a disjunct, `S` any set written in place ([0.412]).  The body is the
+    /// points of its stock or of anything in union with it, and of every conjunct: `(stock ∪
+    /// unions) ∖ cuts ∩ commons`, a formula, never an order of statements.  Each is the body
+    /// rule's term (`SolidRel`), which the printer writes back as the primitive: `B and { p | p
+    /// not in x }` takes `x` away and `{ p | p in x }` keeps or joins it, `x` a name or a set
+    /// written in place in turn, and any other `S` is itself what is kept or joined.
     fn joined(&mut self, next_id: &mut u32) -> Option<StmtKind> {
         let lo = self.here().lo as usize;
         let body = self.refr()?;
         let or = self.word_at(self.i) == Some("or");
         self.i += 1;
+        let open = self.i;
         let lit = self.set_lit(next_id)?;
-        // the membership, lowered by the notation (`syntax::notation`): `p in x` is `p inside x`
-        let member = match lit.body.as_slice() {
-            [Stmt { kind: StmtKind::Relation(r), .. }] => r.form.written().filter(|w| {
-                w.lowered == crate::syntax::Lowered::Set
+        let past = self.i;
+        // the one membership, lowered by the notation (`syntax::notation`): `p in x` is `p inside x`
+        let mut own = lit.body.iter().filter(|st| !matches!(st.chained, Chained::InPlace(_)));
+        let member = match (own.next(), own.next()) {
+            (Some(Stmt { kind: StmtKind::Relation(r), .. }), None) => r.form.written().filter(|w| {
+                w.lowered == crate::syntax::Lowered::Set && w.args.is_empty()
                     && matches!(w.ops.as_slice(), [p, _] if p.path.is_empty()
                                 && p.root.text == lit.bound.text)
             }),
@@ -487,11 +515,22 @@ impl<'a> P<'a> {
             };
             BodyWord::of_joined(or, not).map(|word| (word, w.ops[1].clone()))
         });
-        let Some((word, what)) = read else {
-            self.fail_at(lit.span, "more of a body's set is one membership of a solid: `B and { \
-                p | p not in x }` (what `x cut B` is), `B and { p | p in x }` (`x common B`), or \
-                `B or { p | p in x }` (`x union B`)");
-            return None;
+        let (word, what) = match read {
+            // a named one, or a set written in place in the membership: hoisted for this statement
+            Some((word, what)) => {
+                if what.root.text.starts_with('#') {
+                    let at = (open..past).find(|&k| self.t[k].1.lo == what.root.span.lo)?;
+                    self.in_place.push(at);
+                }
+                (word, what)
+            }
+            // any other set, whole: what the body keeps in common, or has in union
+            None => {
+                self.in_place.push(open);
+                let root = Name { text: format!("#s{}", lit.span.lo), span: lit.span };
+                let word = if or { BodyWord::Union } else { BodyWord::Common };
+                (word, Ref { span: root.span, root, path: Vec::new() })
+            }
         };
         self.end_of_stmt();
         Some(StmtKind::SolidRel(SolidRel { word, what, body, span: Span::new(lo, self.prev_hi()) }))
@@ -649,10 +688,17 @@ impl<'a> P<'a> {
     }
 
     /// The token past the call at `j` (`inv(a)`, `lib.inv(a)`), where one stands there.
-    fn past_call(&self, j: usize) -> Option<usize> {
+    pub(super) fn past_call(&self, j: usize) -> Option<usize> {
         self.call_at(j)?;
         let open = (j..self.t.len()).find(|&k| self.t[k].0 == Tok::P('('))?;
         words::matching(&self.t, open).map(|close| close + 1)
+    }
+
+    /// Whether the call at `j` is a component's: not a word of the language's own (`hint(…)`).
+    pub(super) fn component_call_at(&self, j: usize) -> bool {
+        self.call_at(j).is_some_and(|dotted| dotted || self.word_at(j).is_some_and(|w| {
+            !crate::syntax::reserved_word(w) && !crate::constraints::is_operator(w)
+        }))
     }
 
     /// Whether the token here begins a call an arithmetic sign follows, or a comparison, which
@@ -1448,6 +1494,12 @@ impl<'a> P<'a> {
             || along(self.i) || (self.peek_word("claim") && along(self.i + 1)) {
             return self.points(next_id, out);
         }
+        // every point of a piece of a line on a face, the piece written in place (#1922)
+        let k = self.i + usize::from(self.peek_word("claim"));
+        if self.past_call(k).is_some_and(|j| self.word_at(j) == Some("inside")
+            && self.lowered_word(self.t[j].1) == crate::syntax::Lowered::Every) {
+            return self.piece_on_face(next_id, out);
+        }
         if self.inline_set_ahead() {
             return self.inline_set_use(next_id, out);
         }
@@ -2190,11 +2242,7 @@ impl<'a> P<'a> {
             true => match self.close_at(j + 1) { Some(c) => c + 1, None => return false },
             false => j + 1,
         };
-        // a call is a component's: not a word of the language's own (`hint(…)`)
-        let call = self.call_at(right).is_some_and(|dotted| {
-            dotted || self.word_at(right).is_some_and(|w| !crate::syntax::reserved_word(w) && !crate::constraints::is_operator(w))
-        });
-        self.set_at(right) || call
+        self.set_at(right) || self.component_call_at(right)
     }
 
     /// The `)` closing the `(` at token `i`, on its statement.
@@ -2229,10 +2277,18 @@ impl<'a> P<'a> {
             let mut var = self.ident()?;
             let mut word = self.ident()?;
             // of a drawn curve's points (#74): the word the notation marked it by, and a key of its
-            // own, so another statement may bind the same name; one written in place is a set, whose
-            // `some` is read in a solid's own and refused here by the elaborator
+            // own, so another statement may bind the same name; and a membership of the point's is
+            // a set's `some`, read in a solid's own and refused here by the elaborator
             let in_place = self.set_ahead() || self.call_at(self.i).is_some();
-            if word.text == "along" && in_place && !every {
+            let member = || {
+                let end = match self.set_ahead() {
+                    true => words::matching(&self.t, self.i).map(|c| c + 1),
+                    false => self.past_call(self.i),
+                };
+                let on = end.and_then(|j| self.past_ref(j + 1));
+                matches!(on.and_then(|j| self.word_at(j)), Some("inside" | "coincident"))
+            };
+            if word.text == "along" && in_place && !every && member() {
                 word.text = "inside".to_string();
             } else if word.text == "along" {
                 use crate::syntax::Binds;
@@ -2242,9 +2298,8 @@ impl<'a> P<'a> {
                 self.bound += 1;
             }
             let domain = if in_place {
-                let in_place = self.hoist_in_place(next_id)?;
-                let by = in_place.by.clone();
-                held.extend(in_place.hosted(crate::syntax::StmtId(0)));
+                let (by, made) = self.head_in_place(next_id)?;
+                held.extend(made.into_iter().flat_map(|m| m.hosted(crate::syntax::StmtId(0))));
                 by
             } else {
                 self.refr()?
@@ -2371,6 +2426,40 @@ impl<'a> P<'a> {
         out.extend(right.hosted(id));
         out.push(Stmt { id, kind: StmtKind::Relation(rel), span, chained: Chained::No });
         Some(())
+    }
+
+    /// `claim every q in std.sets.Segment(a, b): q in body.far`, lowered by the notation to the
+    /// piece `inside` the face: the piece its own statement, as a set used in place is.
+    fn piece_on_face(&mut self, next_id: &mut u32, out: &mut Vec<Stmt>) -> Option<()> {
+        let claimed = self.eat_word("claim");
+        // a block's stands where the statement it says does, past the piece it is said of
+        let lo = self.here().lo.max(self.t[self.i - usize::from(claimed)].1.lo) as usize;
+        let (by, left) = self.head_in_place(next_id)?;
+        let word = self.ident()?;
+        let ops = vec![by, self.refr()?];
+        let infix = crate::constraints::Fixity::Infix;
+        let mut rel = self.relation_tail(word, infix, ops, Vec::new(), lo)?;
+        rel.claim = claimed;
+        let span = Span::new(lo, self.prev_hi());
+        let id = self.mint_stmt(next_id, span)?;
+        out.extend(left.into_iter().flat_map(|m| m.hosted(id)));
+        out.push(Stmt { id, kind: StmtKind::Relation(rel), span, chained: Chained::No });
+        Some(())
+    }
+
+    /// The set written in place that a quantifier runs over, at the token here: one statement
+    /// however many a block says of its points (`notation::each`), which reads its head again
+    /// before each.  Its reference, and the statement where it is the first to read it.
+    fn head_in_place(&mut self, next_id: &mut u32) -> Option<(Ref, Option<InPlace>)> {
+        let at = self.here().lo;
+        if let Some((by, past)) = self.heads.get(&at).cloned() {
+            self.i += past;
+            return Some((by, None));
+        }
+        let from = self.i;
+        let made = self.hoist_in_place(next_id)?;
+        self.heads.insert(at, (made.by.clone(), self.i - from));
+        Some((made.by.clone(), Some(made)))
     }
 
     /// **A set or a call written in place** where a name could stand (#103, #737), at the token

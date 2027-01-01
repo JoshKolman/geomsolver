@@ -57,7 +57,7 @@ horizontal g2
 vertical g3
 wall_f := face(g0, g1, g2, g3)
 wall := solid(std.solids.Prism(wall_f, from: -3mm, to: 0))
-claim over reach in (10mm, 40mm) { arm clear(1mm) wall }
+claim every reach in (10mm, 40mm): arm clear(1mm) wall
 claim arm clear(40mm) wall
 }
 `;
@@ -78,7 +78,7 @@ test('the stepped judge says where it stands and comes to the report\'s verdicts
   const doc = solved(SLIDING);
   const claims = doc.claims();
   assert.equal(claims.length, 2);
-  assert.match(claims[0].text, /^claim over reach/);
+  assert.match(claims[0].text, /^claim every reach/);
   // where each was written is the document's to say, by its statement
   const at = doc.spanOfStatement(claims[1].stmt)!;
   assert.equal(doc.text.slice(at.lo, at.hi), 'claim arm clear(40mm) wall');
@@ -88,7 +88,7 @@ test('the stepped judge says where it stands and comes to the report\'s verdicts
   const first = judge.progress();
   assert.equal(first.fraction, 0);
   assert.equal(first.stmt, claims[0].stmt);
-  assert.match(first.doing, /^judging claim over reach .* \(1 of 2\), pose 1 of 37$/);
+  assert.match(first.doing, /^judging claim every reach .* \(1 of 2\), pose 1 of 37$/);
   let steps = 1;
   while (!judge.step()) steps++;
   assert.equal(steps, 38, 'a pose a step: the travel\'s 37 and the pose\'s one');
@@ -147,7 +147,7 @@ in std.top {
   long := line(p, r)
 }
 score in disc.far
-claim every k in long: k in disc.far
+claim long in disc.far
 `);
   const claims = doc.claims();
   assert.deepEqual(claims.map((c) => c.text), ['score in disc.far', 'claim long in disc.far']);

@@ -1,7 +1,7 @@
 // A bottle through three round sections, ruled and smooth (#243 L7): body, shoulder and neck,
 // radii 30, 28 and 12 at heights 0, 60 and 90. Several sections are joined by **rails**: one
 // rail a corresponding corner, its places in order, and each station's rim stands where its rail
-// meets the station's plane (`rim := point in st.n, front`, `rim coincident rail`).
+// meets the station's plane (`rim := point in st.n, front`, `rim in rail`).
 //   ruled: the rail is the chain of lines through the rims, `rims`, and the guide the axis cut
 //     at the shoulder, `axis`; a family runs every chain it is given in step, link by link, so
 //     the loft is ruled piecewise in `s`, section k at s = k, and the shoulder is an edge;
@@ -26,10 +26,10 @@ apart := 80mm
 component Ring(g: path, rail: path, s: Scalar) {
   st := std.stations.On(g, up: std.y, s: s)
   rim := point in st.n, std.front
-  rim coincident rail
+  rim in rail
   in st.n {
     k := circle(center: st.n.origin)
-    rim coincident k
+    rim in k
   }
   f := face(k)
 }

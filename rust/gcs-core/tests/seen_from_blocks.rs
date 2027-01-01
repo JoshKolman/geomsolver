@@ -199,7 +199,7 @@ fn a_block_refuses_what_contradicts_it_or_stands_still() {
 fn an_envelope_in_space_and_a_meshing_in_a_block_are_seen_from_its_frame() {
     let flank = "pinion_flank := envelope(boundary(flank) over t in (-40deg, 40deg), FRAMES)\n";
     let mesh = "contact := meshing(pinion_flank, boundary(flank) over t in (-20deg, 20deg), FRAMES)\n";
-    let held = "Q := point hint((0, 48, 0))\nQ coincident(t == 0deg) contact\n";
+    let held = "Q := point hint((0, 48, 0))\nQ in(t == 0deg) contact\n";
     let (under, seen) = ("under: gear_turn", "under: gear_turn, seen_from: pinion_turn");
     let written = format!("{}{}{}{held}", crate::meshing::MESH, flank.replace("FRAMES", seen),
                           mesh.replace("FRAMES", seen));

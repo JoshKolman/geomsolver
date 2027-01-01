@@ -121,7 +121,7 @@ pub(super) fn fold(sk: &Sketch, solid: usize) -> Result<Meridian, Refusal> {
         [step.start(), step.end()].iter().any(|p| p[0] >= reach - tol || p[1].abs() >= reach - tol)
     });
     if touches {
-        let why = format!("`{}` has no end: bound it all round (a ball, two planes, …)", s.name);
+        let why = super::no_end(&s.name);
         return Err(Refusal { why, outright: true });
     }
     // the half-plane's direction: square to the axis, toward the world axis least along it

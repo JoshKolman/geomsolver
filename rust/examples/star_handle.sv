@@ -29,10 +29,10 @@ in std.front {
     line(notch, tip) equal line(notch, next.tip)
     // the spans, over the rounds: each arc's middle
     tip_end := point
-    tip_end coincident(t == 0.5) tip_round
+    tip_end in(t == 0.5) tip_round
     hub distance(span / 2) tip_end
     waist_end := point
-    waist_end coincident(t == 0.5) fillet
+    waist_end in(t == 0.5) fillet
     hub distance(waist / 2) waist_end
     // the arm and the notch after it; the last round, at the brace, rounds the next arm's tip
     (side := line(tip, notch)) -> (fillet := round(r: fillet_r))

@@ -68,7 +68,7 @@ component OnCone(o: point, top: point, s: point, spin: frame, half: Angle, d: Le
   cn := line(p, w)
   nl := line(p, k)
   gen angle(half) ax                         // p on the cone
-  w coincident ax
+  w in ax
   cn perpendicular gen                       // cn: the cone's normal at p
   length(10mm) nl
   nl perpendicular cn                        // the front's normal in the tangent plane...

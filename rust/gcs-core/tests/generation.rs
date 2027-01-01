@@ -42,18 +42,18 @@ component RackFlank(pitch: circle, datum: line, alpha: Angle, s0: Length, u: Ang
   tl := line(P, Q)
   fl := line(T, q)
   nl := line(P, N)
-  P coincident pitch                                  // the pitch point, on the pitch circle...
+  P in pitch                                  // the pitch point, on the pitch circle...
   datum angle(u) rad                          // ...at the roll
   P distance(10) Q
   rad perpendicular tl                        // the rack's pitch line, tangent there
-  T coincident tl
+  T in tl
   T distance(s0 - pitch.r * u / 1rad) rad // rolled without slipping
   T distance(10) q
   rad angle(alpha) fl                         // the flank, at the pressure angle
   P distance(10) N
   nl perpendicular fl                         // the normal from the instant centre...
-  p coincident nl
-  p coincident fl                                     // ...meets the flank where it cuts
+  p in nl
+  p in fl                                     // ...meets the flank where it cuts
 }
 in std.front {
 o := point
@@ -147,15 +147,15 @@ component RackTip(pitch: circle, datum: line, st: Length, ht: Length, rf: Length
   tl := line(P, Q)
   round := circle(center: C) hint(r: rf)
   cut := line(P, C)
-  P coincident pitch
+  P in pitch
   datum angle(u) rad
   P distance(10) Q
   rad perpendicular tl
   C distance(st - pitch.r * u / 1rad) rad // along the pitch line, rolled without slipping
   C distance(ht) tl                           // and below it: the left of P to Q is the centre
   radius(rf) round
-  p coincident round
-  p coincident cut                                    // the normal from the instant centre
+  p in round
+  p in cut                                    // the normal from the instant centre
 }
 ";
 
@@ -274,7 +274,7 @@ cut := envelope(flank over t in (-25deg, 25deg), under: rack, seen_from: blank)
 in std.front {
 g := point hint((31, -3))
 fix((31.5, -3)) g
-g coincident cut hint(t: 5)
+g in cut hint(t: 5)
 }
 ";
     let mut e = build(&src);
@@ -989,7 +989,7 @@ in std.front {{
 o1 distance(0, along: v) c0
 g := point hint(({0}, {1}))
 fix(({0}, {1})) g
-g coincident conj hint(t: 0)
+g in conj hint(t: 0)
 m := point hint(({0}, {1}))
 n := point hint(({0}, 5))
 m distance(5) n
@@ -1181,7 +1181,7 @@ fn coupler_pair(reach: &str, more: &str) -> String {
 #[test]
 fn a_traced_line_cuts_as_its_line() {
     let e = build(&format!("{RACK}component Along(a: point, b: point, s: Length) {{\n  l := line(a, b)\n  \
-        p := point hint((a.x + s, a.y + 0.4 * s))\n  p coincident l\n  a distance(s, along: u) p\n  }}\n\
+        p := point hint((a.x + s, a.y + 0.4 * s))\n  p in l\n  a distance(s, along: u) p\n  }}\n\
         {RACK_MOTION}path := trace(Along(f0, f1).p over s in (-60mm, 60mm))\n\
         cut := envelope(path over t in (-25deg, 25deg), under: rack, seen_from: blank)\n\
         same := envelope(flank over t in (-25deg, 25deg), under: rack, seen_from: blank)\n"));
@@ -1200,7 +1200,7 @@ fn contacts(g: (f64, f64)) -> String {
 in std.front {{
 g := point hint(({0}, {1}))
 fix(({0}, {1})) g
-g coincident(t == 0) conj
+g in(t == 0) conj
 m1 := point hint(({0}, {1}))
 n1 := point hint(({0}, 5))
 m1 distance(5) n1
@@ -1322,7 +1322,7 @@ fn a_coupler_curves_cut_is_one_wherever_its_linkage_stands() {
 /// said of what is held to it.
 #[test]
 fn a_followed_point_that_does_not_move_cuts_nothing() {
-    let src = followed_pair("5", "in std.front {\ng := point hint((20, 0))\ng coincident conj\n}\n")
+    let src = followed_pair("5", "in std.front {\ng := point hint((20, 0))\ng in conj\n}\n")
         .replace("lobe := trace(m over u)", "lobe := trace(q over u)");
     let (prog, errs) = crate::common::parse(&src);
     assert!(errs.is_empty(), "{errs:?}");

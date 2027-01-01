@@ -65,20 +65,20 @@ component Frame(bb: point, axle: point) {
     // where the top tube and the seat stays meet the seat tube, `cluster` below its top, and
     // where the top and down tubes meet the head tube, 25 mm in from its ends
     cluster_c := point
-    cluster_c coincident seat_ax
+    cluster_c in seat_ax
     seat_top distance(cluster) cluster_c
     top_head := point
-    top_head coincident head_ax
+    top_head in head_ax
     head_top distance(25mm) top_head
     down_head := point
-    down_head coincident head_ax
+    down_head in head_ax
     head_bottom distance(25mm) down_head
     bb distance(>= 0mm, along: seat_ax) cluster_c
     head_top distance(>= 0mm, along: head_ax) top_head
     head_bottom distance(<= 0mm, along: head_ax) down_head
     // where the seat stays meet the seat tube, `stay_below` under the top tube
     stay_c := point
-    stay_c coincident seat_ax
+    stay_c in seat_ax
     cluster_c distance(stay_below) stay_c
     bb distance(>= 0mm, along: seat_ax) stay_c
     cluster_c distance(<= 0mm, along: seat_ax) stay_c

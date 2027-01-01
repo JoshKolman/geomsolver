@@ -132,8 +132,8 @@ component Span(k1: circle, k2: circle, side: Scalar) {
 a := point hint(at: k1, bearing: atan2(k2.center.y - k1.center.y, k2.center.x - k1.center.x) + side * 90deg)
 b := point hint(at: k2, bearing: atan2(k2.center.y - k1.center.y, k2.center.x - k1.center.x) + side * 90deg)
 s := line(a, b)
-a coincident k1
-b coincident k2
+a in k1
+b in k2
 s tangent k1
 s tangent k2
 }
@@ -587,16 +587,16 @@ fn every_line_station_solves_over_the_one_library() {
 fn a_point_stated_on_a_path_starts_there() {
     let src = "use std\nin std.front {\n\
                a := point\nfix((10, 0)) a\nb := point\nfix((0, 10)) b\nc := point\nfix((0, 0)) c\n\
-               far := point\nlast := line(c, far)\ntwice := point\ntwice coincident(t == 0.5) last\n\
-               l := line(a, b)\non := point\non coincident(t == 0.25) l\n\
-               far coincident(t == 0.5) l\n\
-               k := arc(center: c, start: a, end: b)\nround := point\nround coincident(t == 0.25) k\n\
+               far := point\nlast := line(c, far)\ntwice := point\ntwice in(t == 0.5) last\n\
+               l := line(a, b)\non := point\non in(t == 0.25) l\n\
+               far in(t == 0.5) l\n\
+               k := arc(center: c, start: a, end: b)\nround := point\nround in(t == 0.25) k\n\
                w := arc(center: c, start: b, end: a, sense: cw)\nback := point\n\
-               back coincident(t == 0.25) w\n\
+               back in(t == 0.25) w\n\
                d := point\nfix((20, 0)) d\ns := spline(c, a, b, d)\nmid := point\n\
-               mid coincident(t == 0.5) s\nany := point\nany coincident l\n\
-               part := point\npart coincident(t in (0.25, 0.75)) l\n\
-               bend := point\nbend coincident(t in (0.25, 0.75)) k\n}\n";
+               mid in(t == 0.5) s\nany := point\nany in l\n\
+               part := point\npart in(t in (0.25, 0.75)) l\n\
+               bend := point\nbend in(t in (0.25, 0.75)) k\n}\n";
     let e = read(src);
     let near = |name: &str, x: f64, y: f64| {
         let p = xy(&e, name);
@@ -663,5 +663,98 @@ fn a_station_on_an_arc_faces_out_from_its_centre() {
         let u = e.sketch.basis(e.map.ent_named("st.n").expect("the station's plane").i()).u;
         let out = deg.to_radians();
         assert!((u[0] - out.cos()).abs() + (u[1] - out.sin()).abs() < 1e-9, "at {s}: {u:?}");
+    }
+}
+
+/// Where the one circle or arc `k` of a document drawn in the front view starts, its radius.
+fn starts(body: &str) -> f64 {
+    let e = read(&format!("unit mm\nuse std\n{body}\n"));
+    e.sketch.radius_value(e.map.ent_named("k").expect("a `k`"))
+}
+
+/// **A stated radius is its own seed** (#1925): the drawing has a freedom left, and lands where it
+/// does with the number written twice, to the bit, whichever of the two is written first.
+#[test]
+fn a_stated_radius_starts_there() {
+    let lands = |seed: &str, radius_first: bool| {
+        let (circle, radius) = (format!("k := circle(center: b){seed}\n"), "radius(25) k\n");
+        let (one, two) = if radius_first { (radius, "") } else { ("", radius) };
+        let e = read(&format!("unit mm\nuse std\nin std.front {{\na := fix((0, 0)) point\n\
+            b := point hint((40, 0))\n{one}{circle}p := point hint((20, 5))\nl := line(a, p)\n\
+            {two}l tangent k\np in k\na distance(60) b\n}}\n"));
+        assert_eq!(e.sketch.radius_value(e.map.ent_named("k").unwrap()), 25.0);
+        let mut sk = e.sketch.clone();
+        assert!(gcs_core::solve::solve(&mut sk, Default::default()).success);
+        sk.point_xy(e.map.ent_named("p").unwrap().i())
+    };
+    let twice = lands(" hint(r: 25)", false);
+    assert!((twice.0 - 50.7629).abs() < 1e-4 && (twice.1 - 19.9532).abs() < 1e-4, "{twice:?}");
+    assert_eq!(lands("", false), twice);
+    assert_eq!(lands("", true), twice);
+}
+
+/// The number is read as a seed is: over constants, a component's numbers and the seeds of the
+/// unknowns it names, in the unit it is written in.  An unknown nothing seeds says nothing.
+#[test]
+fn a_stated_radius_is_read_over_seeds() {
+    let front = |stated: &str| starts(&format!("w := 8mm\nparam m: Length hint(3)\n\
+        param n: Length\nin std.front {{\nk := circle(center: hint((0, 0)))\n{stated}\n}}"));
+    assert_eq!(front("radius(2 * w + 1mm) k"), 17.0);
+    assert!((front("radius(1in) k") - 25.4).abs() < 1e-12);
+    assert_eq!(front("radius(2 * m + 1mm) k"), 7.0);
+    assert_eq!(front("radius(n) k"), 1.0);
+    // a component's number, and a word of the document that states one
+    let e = read("unit mm\nuse std\ncomponent Hole(o: point, d: Length) {\n\
+        rim := circle(center: o)\nrim across(d) o\n}\n\
+        k across(d) o := { radius(d / 2) k }\n\
+        in std.front {\no := fix((0, 0)) point\n}\nh := Hole(o, d: 12mm)\n");
+    assert_eq!(e.sketch.radius_value(e.map.ent_named("h.rim").unwrap()), 6.0);
+}
+
+/// Only an equation says what the radius is: a hint written wins, a bound and a claim seed
+/// nothing, and of two that differ (a conflict) the first said starts it.
+#[test]
+fn only_an_equation_seeds_a_radius() {
+    let front = |seed: &str, stated: &str| starts(&format!(
+        "in std.front {{\nk := circle(center: hint((0, 0))){seed}\n{stated}\n}}"));
+    assert_eq!(front(" hint(r: 10)", "radius(25) k"), 10.0);
+    assert_eq!(front("", "claim radius(25) k"), 1.0);
+    assert_eq!(front("", "radius(>= 25mm) k"), 1.0);
+    assert_eq!(front("", "radius(<= 25mm) k"), 1.0);
+    assert_eq!(front("", "radius(25) k\nradius(30) k"), 25.0);
+    // but a claim's witness is solved by what its block states of it
+    assert_eq!(starts("in std.front {\no := fix((0, 0)) point\nclaim {\n\
+        k := circle(center: o)\nradius(25) k\n}\n}"), 25.0);
+}
+
+/// **An arc drawn through places starts through them, and one that is not at the radius stated.**
+/// Its centre and its start say a radius where each has a place: read at its seeds, the arc then
+/// passes through its own start, which a solid over it is built on.  Where one of the two has
+/// none, or both are one place, the stated one is all there is.
+#[test]
+fn an_arc_with_no_places_starts_at_its_stated_radius() {
+    let arc = |kids: &str| starts(&format!("in std.front {{\nk := arc({kids})\nradius(25) k\n}}"));
+    assert_eq!(arc("center: hint((0, 0)), start: hint((10, 0)), end: hint((0, 10))"), 10.0);
+    assert_eq!(arc("center: hint((0, 0)), end: hint((0, 10))"), 25.0);
+    assert_eq!(arc("start: hint((10, 0)), end: hint((0, 10))"), 25.0);
+    assert_eq!(arc("center: hint((0, 0)), start: hint((0, 0)), end: hint((0, 10))"), 25.0);
+}
+
+/// A place read off a stated radius reads it, wherever each is written.
+#[test]
+fn a_seed_reads_a_stated_radius() {
+    let e = read("unit mm\nuse std\nin std.front {\no := point hint((5, 0))\n\
+        q := point hint((k.center.x + k.r, 0))\nk := circle(center: o)\nradius(25) k\n}\n");
+    assert_eq!(xy(&e, "q"), (30.0, 0.0));
+}
+
+/// A `ring`'s copies start at the radius its body states, as their representative does.
+#[test]
+fn a_rings_circles_start_at_the_radius_stated() {
+    let e = read("unit mm\nuse std\nin std.front {\no := fix((0, 0)) point\n\
+        ring 5 about o {\nc := point hint((40, 0))\nh := circle(center: c)\nradius(6) h\n}\n}\n");
+    assert_eq!(e.sketch.circles.len(), 5);
+    for i in 0..5 {
+        assert_eq!(e.sketch.radius_value(gcs_core::model::EntRef::circle(i)), 6.0, "copy {i}");
     }
 }

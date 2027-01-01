@@ -31,6 +31,6 @@ in std.front {
   fix((100mm, 0mm)) b
   hang := Chain(c: hint(30mm), v: hint(-75mm), s: 0mm)
   hang.p coincident a                        // the home: the chain leaves a
-  b coincident(t == 150mm) chain             // ...and reaches b after its length
+  b in(t == 150mm) chain                     // ...and reaches b after its length
 }
 chain := trace(hang.p over s in (0mm, 150mm))
