@@ -48,11 +48,14 @@ pub(super) fn solids(
     // those solids, kept in common with a region of the rest (#953), that region pushed past every
     // solid the document declares: never between two of them, where every solid declared after
     // would stand one further on than the terms already read of it say (#993's review, D1)
-    for i in 0..sk.solids.len() {
+    let declared = sk.solids.len();
+    for i in 0..declared {
         crate::solid::defined::trimmed(sk, i);
-        // before the body rule puts anything on the stock, so what it adds is added to the same
-        // body whichever of the set's members is written first (#1911)
-        crate::solid::defined::stock_ended(sk, i);
+    }
+    // before the body rule puts anything on the stock, so what it adds is added to the same
+    // body whichever of the set's members is written first (#1911)
+    stocks_ended(sk);
+    for i in 0..declared {
         // and what is put in `union` with it, to the body those make (#1929)
         crate::solid::defined::own_set(sk, i);
     }
@@ -62,6 +65,9 @@ pub(super) fn solids(
     for i in 0..sk.solids.len() {
         crate::solid::defined::membership(sk, i);
     }
+    // a body kept in common with what ends its stock, by the statements (`plate common body`)
+    stocks_ended(sk);
+    unended(sk, body, diags);
     layers(sk, map, diags);
     made_of_itself(sk, body, diags);
     // nor of its own faces, which are there only once it is made (#993)
@@ -345,26 +351,34 @@ fn body_rule(
         map.joined.entry((b.i(), a.i()))
             .or_insert(super::Site { stmt: st.id, span: st.span, path: super::InstPath(st.path.clone()) });
     }
-    // a body kept in common with what ends its stock, by the statements (`plate common body`)
-    for i in 0..sk.solids.len() {
+}
+
+/// Each body ended by what its set is kept within (`defined::stock_ended`), the ones that makes among
+/// them.
+fn stocks_ended(sk: &mut Sketch) {
+    let mut i = 0;
+    while i < sk.solids.len() {
         crate::solid::defined::stock_ended(sk, i);
+        i += 1;
     }
-    // a body swept over its whole roll, or a section through everything, that nothing bounds —
-    // cut from no body with an end, nor kept in common with one, itself or by a copy: refused where
-    // it is declared
+}
+
+/// A body swept over its whole roll, or a section through everything, that nothing bounds — cut from
+/// no body with an end, nor kept in common with one or with plain sets that close it, itself, by a
+/// copy or as part of a body: refused where it is declared, once, a solid its own set is made of
+/// (`defined::trimmed`) by its name.
+fn unended(sk: &mut Sketch, body: &[&Stmt], diags: &mut Vec<Diag>) {
+    let mut said = BTreeSet::new();
     for i in crate::solid::defined::unended(sk) {
         let name = sk.solids[i].name.clone();
-        let why = match sk.solids[i].def {
-            SolidDef::Through { .. } => format!(
-                "`{name}` is a prism through everything, which only the bodies it is cut from \
-                 bound: cut it from one (`{name} cut body`), or bound it by two ordinates"),
-            _ => format!(
-                "`{name}` is what a body occupies under a motion at any roll, which only the \
-                 bodies it is cut from bound: cut it from one (`{name} cut body`), or bound the \
-                 roll, `some t in (a, b)`"),
-        };
+        if !said.insert(name.clone()) {
+            continue;
+        }
+        let why = crate::solid::defined::unended_why(sk, i);
         diags.push(Diag::new(Code::E080, declared_at(body, &name), None, why));
-        sk.solids[i].def = SolidDef::Empty;
+        for s in sk.solids.iter_mut().filter(|s| s.name == name) {
+            s.def = SolidDef::Empty;
+        }
     }
 }
 

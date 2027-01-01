@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
+  names, for a tool closed by what no node has an end for: a prism between two half-spaces.
+  **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).
 - Two spline sheets swept straight along one way are one surface where they sweep one curve, however
   long each is: a splined shaft and the shorter hub cut by its profile, refused before as coinciding,
   are met, united and cut (#1936).

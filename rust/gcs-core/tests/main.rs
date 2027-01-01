@@ -125,6 +125,7 @@ mod drag;
 mod dragged_parts;
 mod drawing;
 mod drawn_mesh;
+mod endless_members;
 mod epicyclic;
 mod frame_cluster;
 mod part_units;
