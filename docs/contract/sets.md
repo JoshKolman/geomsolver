@@ -80,7 +80,9 @@ a library's (`Walk::documents_own`), and the solid it leaves unmade is not calle
   defined over itself, and nothing ends it by then": it may have no end, so the count ends it, and one that
   ends sooner is read.  One that calls itself twice comes to more than `MAX_FLAT` and is refused as that.
 - `MAX_DEPTH` words, or components, each applied in the last's body, E103: those are walked on the stack.
-- `regions::MAX_WITHIN` (16) sets each left out of the next, or measured from, E040.
+- `regions::MAX_WITHIN` (64) sets each left out of the next, or measured from, E040: a region is worked out
+  through each on the stack, in about 3 KB each.  The work is as their number, the box of a set left out
+  being read once for the set and for what leaves it out in turn (`solid/region/general.rs`, `Boxes`).
 
 A walk that follows sets or statements from one to another does it in a loop or stops at `MAX_DEPTH`.
 Gate: `set_chains`, on a stack of a megabyte, the wasm module's.

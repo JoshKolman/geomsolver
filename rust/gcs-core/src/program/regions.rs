@@ -817,7 +817,7 @@ pub(super) fn ends_term(w: &crate::syntax::Written, point: EntRef, edge: EntRef,
 /// How deep a set may be one another leaves out or measures from, `{ q | q not in { r | r in a; r not
 /// in b } }` over a set of that kind in turn: a region is worked out through each, on the stack, and
 /// none is in terms of itself (`flatten::set_rings`).
-const MAX_WITHIN: usize = 16;
+const MAX_WITHIN: usize = 64;
 
 /// The terms of the sets a region's terms (those stated of `probe`) measure from (#183 F2, F7),
 /// from the points their bodies were applied to, those points held (they stand for no place);

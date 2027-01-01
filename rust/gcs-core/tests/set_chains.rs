@@ -252,8 +252,24 @@ fn a_family_within_itself_is_ended() {
                  "E041 `a` is defined in terms of itself");
 }
 
-/// The other limits a chain may meet are said as limits: relation words defined by one another, and
-/// sets each left out of the next.
+/// Sets each left out of the next, `a0` a ball of 9 and a ball of 3 left out at every one: the work
+/// is as their number, where it doubled with each (#1971), and what they come to is the same.
+#[test]
+fn sets_left_out_of_one_another_are_worked_out_once() {
+    let out = "{ q | q not in { r | r in $; r not in std.sets.Ball(std.origin, r: 3mm) } }";
+    let solid = format!("b := solid({{ q | q in {BALL}; q in $ }})");
+    for (n, r) in [(2, 3.0), (3, 9.0), (40, 3.0), (41, 9.0), (62, 3.0)] {
+        let v = volume(chain(n, out, &solid));
+        assert!((v - ball(r)).abs() < 1e-6 * v, "{n}: {v} for {}", ball(r));
+    }
+    refused_once(chain(80, out, &solid), "more than 64 deep here, each within the last");
+    // and past both limits each is said as one, and nothing else of it
+    let said = errors(chain(MAX_SETS, out, &solid));
+    assert!(said.len() == 2 && said[0].contains(&format!("more than {MAX_SETS} deep"))
+            && said[1].contains("more than 64 deep"), "{said:?}");
+}
+
+/// The other limits a chain may meet are said as limits: relation words defined by one another.
 #[test]
 fn a_limit_is_said_as_a_limit() {
     let words = |n: usize| {
@@ -263,10 +279,6 @@ fn a_limit_is_said_as_a_limit() {
                  q w{}(5mm) p\n", defs.join("\n"), n - 1)
     };
     assert_eq!(errors(words(20)), [""; 0]);
-    let out = "{ q | q not in { r | r in $; r not in std.sets.Ball(std.origin, r: 3mm) } }";
-    let solid = format!("b := solid({{ q | q in {BALL}; q in $ }})");
-    assert_eq!(errors(chain(15, out, &solid)), [""; 0]);
-    refused_once(chain(30, out, &solid), "more than 16 deep here, each within the last");
     // (on the suite's own stack: an unoptimised application takes more than the module's)
     for n in [34, 1000] {
         let (prog, errs) = parse(&words(n));
