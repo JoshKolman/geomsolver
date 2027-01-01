@@ -825,8 +825,8 @@ struct Known<'k> {
     broken: &'k BTreeSet<String>,
     /// The names bound to what a call or a use wrote (`WordState::arguments`).
     arguments: &'k BTreeSet<String>,
-    /// Set where a reference names nothing that was said elsewhere, or reads past what an
-    /// interface declares: the relation is not stated, so it is not said again.
+    /// Set where a reference names nothing, said there or elsewhere: the relation is not stated,
+    /// so it is not said again.
     unresolved: &'k std::cell::Cell<bool>,
     /// What each reference reading a member `normal` reads it of — see `Expansion::normals`.
     normals: &'k std::cell::RefCell<BTreeSet<String>>,
@@ -1084,10 +1084,8 @@ fn rewrite(
             quiet.borrow_mut().insert(r.span);
         }
         None => {
-            // past what an interface declares (§8.1 [0.84]): said here, and only here
-            let past = look.raw(r, sc)
-                .is_some_and(|(t, rest)| !rest.is_empty() && sc.typed.contains_key(&t));
-            unresolved.set(unresolved.get() || past);
+            // said here, and only here: what would be stated of it has nothing to relate (#1970)
+            unresolved.set(true);
             let (code, why) = look.missing(r, sc);
             bad.push((code, r.span, why))
         }
@@ -1391,6 +1389,24 @@ fn shadowed(
             "`{word}` is a direction word and also the name of a direction here: `{said}` reads it \
              as the word, so name the direction otherwise"))
     })
+}
+
+/// An `along:` of a traced body that names nothing, in the words and at the place it is refused in
+/// where the body is drawn (`program::relations`): the block's reader knows its own names alone,
+/// and cannot tell it from a direction in space (#1970).
+fn undirected_along(st: &Stmt, sc: &Scope, look: Lookup) -> Option<(Code, Span, String)> {
+    use crate::syntax::{Arg, OpArg};
+    let StmtKind::Relation(rel) = &st.kind else { return None };
+    let w = rel.form.written()?;
+    // (a standard datum is a direction, in space)
+    let (key, r) = w.args.iter().find_map(|a| match a {
+        OpArg::Named(n, Arg::Ref(r)) if n.text == "along" => Some((n, r)),
+        _ => None,
+    }).filter(|(_, r)| r.direction_word().is_none() && r.root.text != "std"
+        && look.find(r, sc).is_none())?;
+    let what = ref_text(r);
+    let at = crate::constraints::retired_word(&what).map_or(r.span, |_| key.span);
+    Some((Code::E040, at, crate::program::no_direction(&what, Some(w))))
 }
 
 /// A relation's references rewritten (`rewrite`): a defined word's operands as written, a
@@ -2318,6 +2334,7 @@ impl<'a> Walk<'a> {
         let turned = super::opposites::Turned { directions: &directions, read: &opposites,
                                                 said: &unturned };
         let mut flat = Vec::with_capacity(out.len());
+        let (mut left_out, mut traced) = (BTreeSet::new(), false);
         let normals = std::cell::RefCell::new(std::mem::take(&mut self.normals));
         let charts = std::cell::RefCell::new(std::mem::take(&mut self.charts));
         let joints = std::cell::RefCell::new(std::mem::take(&mut self.joints));
@@ -2367,6 +2384,10 @@ impl<'a> Walk<'a> {
                 hit: &hit, probed: None, faces: &faces, turned: &turned,
             };
             bad.extend(shadowed(&st, &sc, look, &directions));
+            let along = undirected_along(&st, &sc, look);
+            if self.sym.is_some() && along.is_some() {
+                unresolved.set(true);
+            }
             rewrite(&mut st.kind, &sc, known, &mut bad, &seen);
             if let StmtKind::Decl(d) = &st.kind {
                 // a centre the circle names, or `None` for one it mints (`c.center`)
@@ -2427,11 +2448,29 @@ impl<'a> Walk<'a> {
                     Some(at) if code == Code::E111 && !inside => at,
                     _ => span,
                 };
-                self.err(code, span, msg);
+                // (said of an argument already, or of the same words in another copy)
+                let diag = Diag::new(code, span, None, msg);
+                match self.diagnostics.iter().any(|d| (d.code, d.span) == (code, span)
+                                                  && d.message == diag.message) {
+                    true => self.sets.errors += 1,
+                    false => self.diagnostic(diag),
+                }
             }
             // a relation reading what was said to name nothing is not stated: stated, it would
-            // say so again
+            // say so again.  What its number is, is the word's to say whatever it relates, and that
+            // its direction is none (#1970)
             if unresolved.get() && !matches!(st.kind, StmtKind::Decl(_)) {
+                let written = match &st.kind {
+                    StmtKind::Relation(r) => r.form.written(),
+                    _ => None,
+                };
+                for (at, why) in written.map(|w| self.misstated(w)).unwrap_or_default() {
+                    self.once(Code::E103, at, why);
+                }
+                if let Some((code, at, why)) = along {
+                    self.once(code, at, why);
+                }
+                left_out.insert(sc.owner.clone());
                 continue;
             }
             // nor is anything a refused file leaves unmade, a declaration among them: what else
@@ -2443,6 +2482,7 @@ impl<'a> Walk<'a> {
             // a curve of a drawn instance's point: the point's name is absolute now, and the
             // instance it belongs to is the innermost one whose component has the formal
             if let StmtKind::Decl(Decl { curve: Some(c), .. }) = &mut st.kind {
+                traced = true;
                 // (a face family's side is named by what made it, `Walk::swept_side`)
                 let named = c.of.is_some();
                 if let (CurveTarget::Drawn(r), true) = (&c.target, clean && !named) {
@@ -2481,6 +2521,9 @@ impl<'a> Walk<'a> {
         }
         let waiting = faces.waiting();
         self.faces = state;
+        if traced {
+            self.checks.left_out.extend(left_out);
+        }
         self.faces.repeats.extend(waiting.iter().map(|w| w.solid.clone()));
         self.faces.waiting.extend(waiting);
         self.judge_arguments(&alias, &mut judged);
@@ -2524,6 +2567,7 @@ impl<'a> Walk<'a> {
         unmade.extend(self.sets.unplaced.iter().cloned());
         if unmade.is_empty() && failed.is_empty() && self.sets.said.is_empty()
             && self.sets.broken.is_empty() && !self.standard.given.any_several()
+            && self.checks.unstated.is_empty()
             && !faces.waits_on(out.iter().map(|o| &o.0.kind)) {
             return unmade;
         }
@@ -3123,17 +3167,23 @@ impl<'a> Walk<'a> {
 
     /// Whether `kind` declares a curve over an instance given what is no number
     /// (`Checks::refused_numbers`), or over one whose body gives a call of its own one — unless
-    /// for an unknown it reads, which the curve reads as a column and says for itself.
+    /// for an unknown it reads, which the curve reads as a column and says for itself — or one a
+    /// relation was left out of (`Checks::unstated`), or along a parameter of a drawing one was.
     fn over_unread(&self, kind: &StmtKind) -> bool {
         let StmtKind::Decl(Decl { curve: Some(c), .. }) = kind else { return false };
         let of = c.of.clone().or_else(|| match &c.target {
             CurveTarget::Drawn(r) => self.owner_of(&ref_text(r), &c.swept.text),
             CurveTarget::Anon(..) => None,
         });
-        of.is_some_and(|of| !of.instance.is_empty() && self.checks.refused_numbers.iter().any(|n| {
+        // (a point followed along a declared parameter is the whole drawing's, no instance's)
+        let whole = of.as_ref().is_none_or(|o| o.instance.is_empty());
+        if whole && matches!(c.target, CurveTarget::Drawn(_)) {
+            return !self.checks.unstated.is_empty();
+        }
+        of.is_some_and(|of| !of.instance.is_empty() && (self.checks.refused_numbers.iter().any(|n| {
             let formal = n.strip_prefix(&of.instance);
             formal.is_some_and(|f| !f.contains('.') || !self.checks.over_unknown.contains(n))
-        }))
+        }) || self.checks.unstated.iter().any(|n| n.starts_with(&of.instance))))
     }
 
     /// The instance a curve of the point `abs` is a curve *of*: the innermost drawn instance

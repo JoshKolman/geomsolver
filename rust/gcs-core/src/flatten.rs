@@ -60,6 +60,7 @@ mod framed;
 mod threads;
 mod on_chain;
 mod bound;
+mod asked;
 mod members;
 mod lists;
 mod given;
@@ -1365,6 +1366,12 @@ struct Checks {
     /// Those among them whose text is a number once an unknown of the drawing it reads is: what
     /// a curve over an instance holding the call reads as its column (`Walk::over_unread`).
     over_unknown: BTreeSet<String>,
+    /// The instances (`leg.`, the document `""`) an earlier walk left a relation out of, one of its
+    /// operands naming nothing (#1970, `expand_faces`): no curve is traced over one, which would be
+    /// told what is left free in it.
+    unstated: BTreeSet<String>,
+    /// Those this walk finds.
+    left_out: BTreeSet<String>,
     /// A `path` formal's alias key, where it was given and the formal's name: resolved with the
     /// rest (`resolve`) into `Expansion::kinds`.
     paths: Vec<(String, Span, String)>,
@@ -1711,16 +1718,19 @@ pub fn expand_faces(
     // made leaves another call an argument that names nothing
     // — and a number argument that is none likewise (#1854), read above the call and from outside
     // it by what the first walk had not yet found refused
-    let (mut void, mut unread) = (BTreeSet::new(), BTreeSet::new());
+    // — and a curve over an instance a relation was left out of likewise (#1970)
+    let (mut void, mut unread, mut unstated) = <(BTreeSet<_>, BTreeSet<_>, BTreeSet<_>)>::default();
     loop {
         let mut w = Walk::new(prog, units, None);
         w.checks.void = void.clone();
         w.checks.unread = unread.clone();
+        w.checks.unstated = unstated.clone();
         let (expansion, found) = expand_root(w, prog, unlowered, named);
-        let known = void.len() + unread.len();
+        let known = void.len() + unread.len() + unstated.len();
         void.extend(found.voided);
         unread.extend(found.unread);
-        if void.len() + unread.len() == known {
+        unstated.extend(found.unstated);
+        if void.len() + unread.len() + unstated.len() == known {
             return expansion;
         }
     }
@@ -1732,6 +1742,8 @@ struct Found {
     voided: BTreeSet<String>,
     /// See `Checks::refused_numbers`.
     unread: BTreeSet<String>,
+    /// See `Checks::left_out`.
+    unstated: BTreeSet<String>,
 }
 
 /// The walk `w` of a program's root, and the arguments it found refused.
@@ -2166,6 +2178,7 @@ impl<'a> Walk<'a> {
         let found = Found {
             voided: std::mem::take(&mut self.checks.voided),
             unread: std::mem::take(&mut self.checks.refused_numbers),
+            unstated: std::mem::take(&mut self.checks.left_out),
         };
         (Expansion {
             private_names: std::rc::Rc::unwrap_or_clone(self.private_names),

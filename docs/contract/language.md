@@ -1348,6 +1348,11 @@ before ports 0.9 s to 0.4 s.
   document again with the formals found void (`Checks::void`), the instance's body not walked,
   its numbers `Vals::fail`ed and its name among what a refusal leaves unmade, so what reads it is
   quiet too.  A document with no such argument is walked once.
+  **A relation with an operand that names nothing is not stated**, so the name is all that is said,
+  but for a number no operand could make right and an `along:` that is no direction.
+  No curve is traced over what one was left out of (`Checks::unstated`), which would be told what is
+  left free in it.
+  `tests/library_mistakes.rs` is the gate.
   `module_params` exports values to importing root bodies, and they are constants of the importing file's definitions ([0.160]). `tests/seeds.rs` and `tests/closed_scopes.rs` are the gates.
 - **Elaboration is linear in the instances** (#403).  The root's numbers in force hold every
   instance's by name (`P0.w`), and every statement emitted carries the table of its body, so
