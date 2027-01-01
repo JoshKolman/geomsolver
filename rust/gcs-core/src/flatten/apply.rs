@@ -131,7 +131,13 @@ impl<'a> Walk<'a> {
         // a named use's (`rim := A round(r) B`) is under its label, which its faces' routes read
         let prefix = match &u.rel.name {
             Some(label) => keys::labelled(u.scope.prefix(), &label.text, id.0, n),
-            None => keys::application(u.scope.prefix(), id.0, n),
+            None => match keys::rooted(u.scope.prefix()) {
+                Some(root) => {
+                    self.words.rooted += 1;
+                    keys::application(root, id.0, keys::ROOTED + self.words.rooted)
+                }
+                None => keys::application(u.scope.prefix(), id.0, n),
+            },
         };
         let mut scope = closure.clone();
         scope.pred.written = None;
