@@ -85,6 +85,12 @@ a library's (`Walk::documents_own`), and the solid it leaves unmade is not calle
   through each on the stack, in about 3 KB each.  The work is as their number, the box of a set left out
   being read once for the set and for what leaves it out in turn (`solid/region/general.rs`, `Boxes`).
 
+**No nesting a document may have runs out of a megabyte of stack** (#1971), the wasm module's.  What
+recurses by nesting (`Walk::body` and what it calls that walks a body again) holds only what it needs while
+the next level is walked: whatever else a level works out is worked out in a function of its own that is
+never inlined (`body_opened`, `instance_opened`, `word_opened`), and what it hands back is boxed.  A new
+step in one of those bodies goes in such a function too.
+
 **Groups that name one another** (`values::nested_members`) are read with each name's members followed once
 they are known, in time as the names there are, and are refused past `MAX_FLAT` of them, E103.
 

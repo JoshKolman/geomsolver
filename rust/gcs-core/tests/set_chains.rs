@@ -269,7 +269,9 @@ fn sets_left_out_of_one_another_are_worked_out_once() {
             && said[1].contains("more than 64 deep"), "{said:?}");
 }
 
-/// The other limits a chain may meet are said as limits: relation words defined by one another.
+/// The other limits a chain may meet are said as limits: relation words, and components, defined
+/// by one another.  Each is applied within the last, on the stack, and the deepest there may be fits
+/// on a megabyte (#1971): where it is built, and where it is refused.
 #[test]
 fn a_limit_is_said_as_a_limit() {
     let words = |n: usize| {
@@ -278,14 +280,16 @@ fn a_limit_is_said_as_a_limit() {
         format!("{}\np := point hint((1, 1)) in std.front\nq := point hint((3, 1)) in std.front\n\
                  q w{}(5mm) p\n", defs.join("\n"), n - 1)
     };
-    assert_eq!(errors(words(20)), [""; 0]);
-    // (on the suite's own stack: an unoptimised application takes more than the module's)
+    let components = |n: usize| {
+        let mut defs = vec![format!("{HEAD}component C0(c: point) {{ l := line(c, std.origin) }}")];
+        defs.extend((1..n).map(|i| format!("component C{i}(c: point) {{ k := C{}(c) }}", i - 1)));
+        format!("{}\np := point hint((1, 1)) in std.front\nk := C{}(p)\n", defs.join("\n"), n - 1)
+    };
+    assert_eq!(errors(words(32)), [""; 0]);
+    assert_eq!(errors(components(32)), [""; 0]);
     for n in [34, 1000] {
-        let (prog, errs) = parse(&words(n));
-        assert!(errs.is_empty());
-        let said: Vec<String> = elaborate(&prog).errors().map(|d| d.message.clone()).collect();
-        let says = "relation words are more than 32 deep";
-        assert!(matches!(&said[..], [m] if m.contains(says)), "{said:?}");
+        refused_once(words(n), "relation words are more than 32 deep");
+        refused_once(components(n), "nested more than 32 deep");
     }
 }
 
