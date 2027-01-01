@@ -269,7 +269,7 @@ fn a_depth_known_only_to_an_interval_is_said_so() {
         to := point\nfix((40, 0)) to\nte := point\nfix((50, 0)) te\n\
         tp := point hint((50, 0))\ndatum := line(to, te)\narm := line(to, tp)\n}}\n\
         length(10mm) arm\ndatum angle(t) arm\n{}{}\
-        claim over t {{\n  a clear(0mm) b\n}}\n", disc("a", "top", (0., 0.), 8.1, 0., 30.),
+        claim every t: a clear(0mm) b\n", disc("a", "top", (0., 0.), 8.1, 0., 30.),
         turned("b", &[(8., 10.), (20., 10.), (20., 20.), (8., 20.)])));
     assert!(e.diags.is_empty(), "{:#?}", e.diags);
     let v = &judge_solids(&e.sketch)[0];
