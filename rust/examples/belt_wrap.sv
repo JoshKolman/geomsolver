@@ -28,9 +28,9 @@ in std.front {
 
   // each run's ends are seeded for the side it passes on; the chain threads them into the arcs
   (bottom := line(hint((-2, -10)), hint((60, -24)))) -> tangent
-  radius(R) (big := arc(center: c2) hint(r: R)) -> tangent
+  radius(R) (big := arc(center: c2)) -> tangent
   (top := line(hint((60, 24)), hint((-2, 10)))) -> tangent
-  radius(r) (small := arc(center: c1) hint(r: r)) -> tangent close
+  radius(r) (small := arc(center: c1)) -> tangent close
 
   length(wrap) big
 

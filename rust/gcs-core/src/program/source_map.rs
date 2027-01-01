@@ -54,6 +54,9 @@ pub struct SourceMap {
     /// Each entity whose name another now takes (`moved`), to that one: a spline over points in
     /// space, a free curve between them (#138), which a row still reads and is called by it.
     pub(crate) read_as: BTreeMap<EntRef, EntRef>,
+    /// Each curve a set draws of its own to say what it is, to the set as the source calls it
+    /// (`every q in std.sets.Segment(a, b): …`, #1922): the curve is said by the set's name.
+    pub(crate) set_of: BTreeMap<EntRef, String>,
     /// The numbers held by a `fix` the root does not state at its top level — a component's,
     /// `std.Turn` holding the joint of a frame the root declared: said where they are, so a
     /// reconcile never writes them again at the root (`edit::reconcile`'s gauges).
@@ -309,6 +312,9 @@ impl SourceMap {
     /// `name_of` as a reader is told it (`vocab::said_path`): what every report and message says,
     /// never a key.
     pub fn said(&self, e: EntRef) -> Option<String> {
+        if let Some(set) = self.set_of.get(&e) {
+            return Some(set.clone());
+        }
         // a point bound along a curve (#74) goes by the name its statement binds
         self.name_of(e).and_then(|n| match crate::syntax::bound_name(n) {
             Some(q) => Some(q.rsplit('.').next().unwrap_or(q).to_string()),
@@ -563,6 +569,6 @@ crate::choice!(Made { Ent(a0), Con(a0), Gauge });
 crate::record!(Site { stmt, span, path });
 crate::record!(WordUse { word, ops, args, sets });
 crate::record!(SourceMap { private_names, called, of_entity, of_constraint, words, names, writable, by_name, made,
-    drawn, twin_of, image_of, read_as, held_within, instances, unfaced, apart, flush, pruned, unmade, along, every, unread,
+    drawn, twin_of, image_of, read_as, set_of, held_within, instances, unfaced, apart, flush, pruned, unmade, along, every, unread,
     unbuilt, sets, made_of, holds, chosen, unseen,
     unseeded, joined, loose; counted });

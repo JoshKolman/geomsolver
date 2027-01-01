@@ -61,7 +61,7 @@ crate::choice!(StmtKind { Decl(a0), Chain(a0), Relation(a0), Branch(a0), Instanc
 crate::record!(NamedChain { annotations, name, links, closed });
 crate::record!(Minimize { curve, maximize, terms, span });
 crate::record!(Integral { coef, point, tangent, curvature, body, body_span, span });
-crate::record!(ClaimOver { claimed, formal, seen_from, from, to, declared, body, measured, span });
+crate::record!(ClaimOver { claimed, formal, from, to, declared, body, measured, span });
 crate::record!(ValueClaim { text, span });
 crate::record!(SolidRel { word, what, body, span });
 crate::record!(Instance { annotations, name, component, args, span, membership, class, mirror });
@@ -142,7 +142,7 @@ crate::record!(Ref { root, path, span });
 crate::choice!(Seg { Field(a0), Index(a0), Member(a0), Faces(a0, a1), Opposite });
 crate::choice!(Member { Ends, Surface, Body, Smooth, Reach });
 crate::record!(Branch { key, value });
-crate::choice!(Lowered { No, Set, Side, Every });
+crate::choice!(Lowered { No, Set, Side, Like, Every });
 crate::record!(Measurement { measure, args, at, along, span });
 crate::record!(Use { name, span, names });
 crate::record!(Item { kind, span });

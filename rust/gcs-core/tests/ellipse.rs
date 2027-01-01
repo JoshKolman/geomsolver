@@ -54,7 +54,7 @@ fn rim_at(u: f64, a: f64, b: f64) -> ((f64, f64), f64) {
 
 #[test]
 fn a_point_solves_onto_the_rim_at_its_eccentric_angle() {
-    let mut e = build(&format!("{ELLIPSE}in std.front {{\np := point hint((11, 9))\np coincident e hint(t: 80)\n}}\n"));
+    let mut e = build(&format!("{ELLIPSE}in std.front {{\np := point hint((11, 9))\np in e hint(t: 80)\n}}\n"));
     fd_jacobian(&e.sketch, 1e-5);
     let r = solve(&mut e.sketch, SolveOpts::default());
     assert!(r.success, "{}", r.message);
@@ -128,7 +128,7 @@ fn a_circle_solves_onto_the_osculating_circle() {
 #[test]
 fn the_rim_turns_with_its_tilt() {
     let turned = ELLIPSE.replace("tilt: 0deg", "tilt: 90deg");
-    let mut e = build(&format!("{turned}in std.front {{\np := point hint((11, 9))\np coincident e hint(t: 80)\n}}\n"));
+    let mut e = build(&format!("{turned}in std.front {{\np := point hint((11, 9))\np in e hint(t: 80)\n}}\n"));
     let r = solve(&mut e.sketch, SolveOpts::default());
     assert!(r.success, "{}", r.message);
     let (x, y) = at(&e, "p");

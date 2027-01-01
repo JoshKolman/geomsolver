@@ -42,7 +42,7 @@ fn unknown(e: &Elaborated, name: &str) -> f64 {
 fn passing() -> String {
     let (x, y) = midpoint(25.0, 90.0);
     four_bar(&format!("in std.front {{\n  q := point\n  fix(({x}, {y})) q\n  \
-        q coincident(t == 90) coupler\n}}\n"))
+        q in(t == 90) coupler\n}}\n"))
 }
 
 /// **A rod solves so the coupler curve passes a stated point.**  The rocker's length is no number
@@ -91,7 +91,7 @@ fn swung(extra: &str) -> String {
         c := point hint((40, 25))\n  fix((0, 0)) a\n  a level(v) d\n  a distance(g) d\n  \
         a distance(10) b\n  b distance(35) c\n  c distance(25) d\n  ground := line(a, d)\n  \
         crank := line(a, b)\n  ground angle(t) crank\n}}\npath := trace(c over t)\n\
-        in std.front {{\n  y := point hint((35, 24))\n  y coincident(t == 90deg) path\n  \
+        in std.front {{\n  y := point hint((35, 24))\n  y in(t == 90deg) path\n  \
         s := line(d, y)\n  ground angle(100deg) s\n{extra}}}\n")
 }
 
@@ -162,7 +162,7 @@ fn a_relation_held_to_a_followed_trace_prints_back() {
     let (mut prog, errs) = crate::common::parse(&src);
     assert!(errs.is_empty(), "{errs:?}");
     let printed = gcs_core::syntax::render_flat(&mut prog).unwrap().to_string();
-    assert!(printed.contains("coincident(t == 90) coupler"), "{printed}");
+    assert!(printed.contains("in(t == 90) coupler"), "{printed}");
     assert_eq!(unknown(&solved(&printed), "k"), unknown(&solved(&src), "k"));
 }
 
@@ -207,16 +207,16 @@ fn a_trace_runs_past_the_span_it_starts_on() {
         p2 := fix((20mm, -5mm)) point\n  p3 := fix((30mm, 10mm)) point\n  \
         p4 := fix((40mm, 0mm)) point\n  p5 := fix((50mm, 20mm)) point\n  \
         g := spline(p0, p1, p2, p3, p4, p5)\n  m := point\n  c := point hint((0mm, 5mm))\n  \
-        y := point hint((40mm, 11mm))\n}\nm coincident(t == t) g\n\
+        y := point hint((40mm, 11mm))\n}\nm in(t == t) g\n\
         m distance(5mm, along: v) c\nm distance(0mm, along: u) c\nk := trace(c over t)\n\
-        y coincident(t == 2.6) k\n");
+        y in(t == 2.6) k\n");
     let y = e.sketch.point_xy(e.map.ent_named("y").expect("drawn").i());
     let g = e.map.ent_named("g").expect("drawn").i();
     let p = gcs_core::curve::point_at(&e.sketch, g, 2.6);
     assert!((y.0 - p.0).abs() < 1e-9 && (y.1 - p.1 - 5.0).abs() < 1e-9, "{y:?} above {p:?}");
 }
 
-/// **A contact pinned at the parameter moves with it** (`m coincident(t == t) g`), though no
+/// **A contact pinned at the parameter moves with it** (`m in(t == t) g`), though no
 /// number's text reads it: the point `c` hung on `m` is traced from the ledge and not from where
 /// `m` stood at the start, with another number of `t` beside the pin and with the pin alone.
 #[test]
@@ -225,8 +225,8 @@ fn a_place_pinned_at_the_parameter_runs_with_it() {
         let e = solved(&format!("unit mm\nuse std\nparam t: Scalar over (0, 1)\nin std.front {{\n  \
             a := fix((0mm, 0mm)) point\n  b := fix((40mm, 0mm)) point\n  g := line(a, b)\n  \
             m := point\n  c := point hint((10mm, 5mm))\n  y := point hint((25mm, 5mm))\n}}\n\
-            m coincident(t == t) g\nm distance({rise}, along: v) c\n\
-            m distance(10mm, along: u) c\nk := trace(c over t)\ny coincident(t == 0.5) k\n"));
+            m in(t == t) g\nm distance({rise}, along: v) c\n\
+            m distance(10mm, along: u) c\nk := trace(c over t)\ny in(t == 0.5) k\n"));
         let y = e.sketch.point_xy(e.map.ent_named("y").expect("drawn").i());
         assert!((y.0 - at[0]).abs() < 1e-9 && (y.1 - at[1]).abs() < 1e-9, "{rise}: {y:?}");
         let march = followed(&e.sketch, "t");
@@ -302,7 +302,7 @@ fn stopping(l: [f64; 2], at: f64) -> String {
         a distance(30) b\n  b distance({}) c\n  c distance({}) d\n  bc := line(b, c)\n  \
         m midpoint bc\n  ground := line(a, d)\n  crank := line(a, b)\n  ground angle(t) crank\n}}\n\
         path := trace(m over t)\n\
-        in std.front {{\n  q := point\n  q coincident(t == {at:?}) path\n}}\n", l[0], l[1])
+        in std.front {{\n  q := point\n  q in(t == {at:?}) path\n}}\n", l[0], l[1])
 }
 
 /// Where that crank stops, in degrees: the far pins as far apart as coupler and rocker reach.

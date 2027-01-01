@@ -63,17 +63,29 @@ fn a_body_word_is_imported_by_name() {
     assert!(e.ok(), "{said:?}");
 }
 
-/// The primitive takes one membership of a solid in the set for now, and says so otherwise.
+/// The primitive takes any set written in place ([0.412]): `and` keeps what is in it, each solid it
+/// is outside of cut, and `or` joins it.
 #[test]
-fn the_primitive_reads_one_membership() {
-    for (statement, why) in [
-        ("body and { p | p distance(<= 1mm) o }", "one membership of a solid"),
-        ("body or { p | p not in bore }", "one membership of a solid"),
-        ("body and { p | p in bore; p in boss }", "one membership of a solid"),
+fn the_primitive_takes_any_set() {
+    let pi = std::f64::consts::PI;
+    for (statement, want) in [
+        // the boss stands in front of the stock: nothing is left
+        ("body and { p | p in bore; p in boss }", 0.0),
+        ("body and { p | p distance(>= 5mm) o; p distance(<= 50mm) o; p not in boss }",
+            72_000.0 - 2.0 / 3.0 * pi * 125.0),
+        ("body and { p | p not in bore; p not in boss }", 72_000.0 - pi * 25.0 * 30.0),
+        // the bore stands out of the stock by 10 on both sides
+        ("body or { p | p in bore; p not in stock }", 72_000.0 + pi * 25.0 * 20.0),
     ] {
-        let (_, said) = lenient::read(&format!("{PARTS}body := solid(stock)\n{statement}\n"));
-        assert!(said.iter().any(|m| m.contains(why)), "`{statement}`: {said:?}");
+        let (mut e, said) = lenient::read(&format!("{PARTS}body := solid(stock)\n{statement}\n"));
+        assert!(e.ok(), "`{statement}`: {said:?}");
+        gcs_core::solve::solve(&mut e.sketch, Default::default());
+        let got = volume(&e, "body");
+        assert!((got - want).abs() < 1e-6 * 72_000.0, "`{statement}`: {got}, {want} expected");
     }
+    // outside the bore alone has no end, and a union is not ended by what it joins
+    let (_, said) = lenient::read(&format!("{PARTS}body := solid(stock)\nbody or {{ p | p not in bore }}\n"));
+    assert!(said.iter().any(|m| m.contains("the set written here has no end")), "{said:?}");
 }
 
 /// The Boolean gesture writes the word and names it in the file's `use std.solids`: added to a

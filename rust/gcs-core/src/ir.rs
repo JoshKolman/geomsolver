@@ -172,7 +172,6 @@ pub(crate) struct ResolvedRelation<'a> {
 #[derive(Clone, Debug)]
 pub struct ClaimOver {
     pub formal: Ref,
-    pub seen_from: Option<Ref>,
     pub from: Arg,
     pub to: Arg,
     pub body: Vec<Statement>,
@@ -211,7 +210,7 @@ impl Statement {
             S::Scenario(sc) => Operation::Scenario(sc),
             S::Beam(b) => Operation::Beam(b),
             S::ClaimOver(c) => Operation::ClaimOver(ClaimOver {
-                formal: c.formal, seen_from: c.seen_from, from: c.from, to: c.to, span: c.span,
+                formal: c.formal, from: c.from, to: c.to, span: c.span,
                 measured: c.measured,
                 body: c.body.into_iter().map(|s| Self::lower(s, path.clone())).collect::<Result<_, _>>()?,
             }),

@@ -105,11 +105,11 @@ component EngineBlock() {
     pr_l distance(2 * kw) pr_r
     // the main bearing behind the section: the shell round the journal, hidden, and the cap
     // below the parting line at the crank's axis
-    shell := circle(center: std.side.origin) hint(r: rmb)
+    shell := circle(center: std.side.origin)
     radius(rmb) shell
     c_l := point hint((std.side.origin.x - (rmb + capd), std.side.origin.y))
     c_r := point hint((std.side.origin.x + (rmb + capd), std.side.origin.y))
-    cap := arc(center: std.side.origin, start: c_l, end: c_r) hint(r: rmb + capd)
+    cap := arc(center: std.side.origin, start: c_l, end: c_r)
     radius(rmb + capd) cap
     parting := line(c_l, c_r)
     std.side.origin horizontal c_l
@@ -238,8 +238,8 @@ component EngineBlock() {
       wr1 := point hint((ax.p.x + D / 2, ax.p.y + deck - wall))
       wall_l := line(wl0, wl1)
       wall_r := line(wr0, wr1)
-      wl0 coincident dl
-      wr0 coincident dl
+      wl0 in dl
+      wr0 in dl
       ax.p distance(-D / 2, along: u) wl0
       ax.p distance(D / 2, along: u) wr0
       ax.p distance(-D / 2, along: u) wl1
@@ -248,7 +248,7 @@ component EngineBlock() {
       wr0 distance(-wall, along: v) wr1
       // the core plug in the side over it
       pc := engine.parts.At(ax.p, dx: 0mm, dy: zplug)
-      plug := circle(center: pc.p) hint(r: rplug)
+      plug := circle(center: pc.p)
       radius(rplug) plug
     }
     // the five bulkheads and their main bearings
@@ -273,9 +273,9 @@ component EngineBlock() {
     repeat 4 as i {
       c := point hint((std.top.origin.x + front + 25mm + P / 2 + i * P, std.top.origin.y))
       std.top.origin horizontal c
-      bore := circle(center: c) hint(r: D / 2)
+      bore := circle(center: c)
       radius(D / 2) bore
-      barrel := circle(center: c) hint(r: rbar)
+      barrel := circle(center: c)
       radius(rbar) barrel
     }
     // the water jacket's opening in the deck, round the barrels
@@ -289,8 +289,8 @@ component EngineBlock() {
     repeat 5 as j {
       hb_n := engine.parts.At(std.top.origin, dx: front + 25mm + j * P, dy: hb)
       hb_s := engine.parts.At(std.top.origin, dx: front + 25mm + j * P, dy: -hb)
-      head_bolt_n := circle(center: hb_n.p) hint(r: rhb)
-      head_bolt_s := circle(center: hb_s.p) hint(r: rhb)
+      head_bolt_n := circle(center: hb_n.p)
+      head_bolt_s := circle(center: hb_s.p)
       radius(rhb) head_bolt_n
       radius(rhb) head_bolt_s
     }
@@ -302,15 +302,15 @@ component EngineBlock() {
                                        std.top.origin.y - ybolt))
       pb_n offset(dx: front + 25mm + P / 2 + k * P, dy: ybolt) std.top.origin
       pb_s offset(dx: front + 25mm + P / 2 + k * P, dy: -ybolt) std.top.origin
-      construction pan_bolt_n := circle(center: pb_n) hint(r: rbolt)
-      construction pan_bolt_s := circle(center: pb_s) hint(r: rbolt)
+      construction pan_bolt_n := circle(center: pb_n)
+      construction pan_bolt_s := circle(center: pb_s)
       radius(rbolt) pan_bolt_n
       radius(rbolt) pan_bolt_s
     }
     construction dc := point hint((std.top.origin.x + xdrain, std.top.origin.y))
     dc right_of(d: xdrain) std.top.origin
-    construction drain_boss := circle(center: dc) hint(r: rboss)
-    construction drain := circle(center: dc) hint(r: rdrain)
+    construction drain_boss := circle(center: dc)
+    construction drain := circle(center: dc)
     radius(rboss) drain_boss
     radius(rdrain) drain
   }
@@ -344,7 +344,7 @@ component EngineBlock() {
     construction bay3 := point hint((std.side.origin.x - rbay, std.side.origin.y))
     bay0 offset(dx: -rbay, dy: rail - 1mm) std.side.origin
     bay1 offset(dx: rbay, dy: rail - 1mm) std.side.origin
-    construction bay_arch := arc(center: std.side.origin, start: bay2, end: bay3) hint(r: rbay)
+    construction bay_arch := arc(center: std.side.origin, start: bay2, end: bay3)
     radius(rbay) bay_arch
     std.side.origin horizontal bay2
     std.side.origin horizontal bay3

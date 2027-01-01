@@ -24,11 +24,11 @@ component Ring(g: path, middles: path, rims: path, s: Scalar) {
   st := std.stations.On(g, up: std.y, s: s)
   c := point in st.n, std.front
   rim := point in st.n, std.front
-  c coincident middles
-  rim coincident rims
+  c in middles
+  rim in rims
   in st.n {
     k := circle(center: c)
-    rim coincident k
+    rim in k
   }
   f := face(k)
 }

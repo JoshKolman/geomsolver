@@ -32,7 +32,7 @@ in std.front {
 
     // the hinges of a spoke stay in line with the hub, and the spokes where they are
     construction spoke := line(std.front.origin, outer)
-    claim inner coincident spoke
+    claim inner in spoke
     claim spoke angle(bend) next.spoke
   }
 

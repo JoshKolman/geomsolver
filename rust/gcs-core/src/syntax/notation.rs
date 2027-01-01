@@ -8,6 +8,8 @@
 //! | `p not in S` | `p outside S`: its complement |
 //! | `p in a.side`, `p not in a.side` | `p inside a`, `p outside a`: the material side of a face |
 //! | `p in a`, `a` a face | `p coincident a`: the face itself |
+//! | `p in l`, `l` a line, a circle, an arc, a curve, an axis or a plane | `p coincident l` (#1922) |
+//! | `p in(t == 0.4) l`, its place, what turns it | `p coincident(t == 0.4) l`: what a contact takes |
 //! | `p in boundary(S)` | `p coincident S.surface` (of `a.side`, `a.surface`) |
 //! | `boundary(S)` elsewhere | `S.surface`, as above (`a.smooth`'s itself) |
 //! | `p in A or p not in B` | `p outside { p \| p outside A; p inside B }`, in a body |
@@ -22,8 +24,12 @@
 //! | `some h: p in F at(along: n) h` | `p inside F`: the prism through a face |
 //! | `not some h: p in F at(along: n) h` | `p outside F`: what is not in it |
 //! | `some q in A, r in B: p in X` | `some q inside A, r inside B: p inside X` ([0.212]) |
+//! | `every q in path: { A; B }` | `every q in path: A`, and `every q in path: B` (#1924) |
 //! | `p distance(…) { q \| q not in S }` | `p distance(…, side: inside) S` |
 //! | `n := x at f`, `f` a frame | `n := x in f`: drawn in the jointed frame at its value |
+//!
+//! `every t: …` over a declared parameter, `every t in (a, b): …` over a stretch of what runs
+//! (#1924), is the parser's as it stands, the statements it holds lowered here where they stand.
 //!
 //! The relation words a lowering makes are recorded by span (`Text::words`), so the relation
 //! the parser reads from them knows it was written in the set notation (`Written::lowered`): what
@@ -33,7 +39,7 @@
 
 use super::lexer::Tok;
 use super::words::{word_at as word, QUALIFIERS};
-use super::{Lowered, Member, Span, SynErr};
+use super::{Binds, Lowered, Member, Span, SynErr};
 use std::collections::{BTreeMap, BTreeSet};
 
 type T = (Tok, Span);
@@ -56,11 +62,22 @@ struct Names {
     definitions: Vec<(usize, usize)>,
     /// a name, the tokens it is read in, and whether it is a `param`
     declared: Vec<(String, (usize, usize), bool)>,
+    /// a name declared as something drawn a point can be in (`draws`), and the tokens it is
+    /// read in
+    drawn: Vec<(String, (usize, usize))>,
+}
+
+/// Whether the word a declaration or a formal's type is written with draws something that is a set
+/// of points without being written as one (#1922): a point is in it, `p in l`, and it has no inside.
+/// Not a point, a face, a solid or a set.
+fn draws(w: &str) -> bool {
+    matches!(w, "path" | "trace")
+        || crate::model::EntKind::parse(w).is_some_and(crate::model::EntKind::holds_points)
 }
 
 impl Names {
     fn of(t: &[T], encl: &[Option<usize>]) -> Names {
-        let mut n = Names { definitions: Vec::new(), declared: Vec::new() };
+        let mut n = Names { definitions: Vec::new(), declared: Vec::new(), drawn: Vec::new() };
         let mut bodies = BTreeMap::new();
         // the heads first: a word's `a opens(h) l := …` ends in a formal, no declaration
         let mut past = 0;
@@ -92,6 +109,10 @@ impl Names {
                     && encl[k] == Some(i + 2);
                 if let Some(w) = word(t, k).filter(|_| formal) {
                     n.declared.push((w.to_string(), (i, line), false));
+                    let ty = punct(t, k + 1, ':').then(|| word(t, k + 2)).flatten();
+                    if ty.is_some_and(draws) {
+                        n.drawn.push((w.to_string(), (i, line)));
+                    }
                 }
             }
             n.definitions.push((i, line));
@@ -101,25 +122,47 @@ impl Names {
             a <= k && (a..k).all(|j| !matches!(t[j].0, Tok::Define | Tok::P('{')))
         });
         let mut found = Vec::new();
+        let mut drawn = Vec::new();
+        // the tokens a name declared at `k` is read in: out of the brackets that open no scope
+        let read = |k: usize| {
+            let mut o = encl[k];
+            while let Some(b) = o {
+                if bodies.contains_key(&b) || super::words::set_at(t, b).is_some() {
+                    break;
+                }
+                o = encl[b];
+            }
+            match o {
+                None => (0, t.len()),
+                Some(b) => bodies.get(&b).copied()
+                    .unwrap_or_else(|| (b, close(t, b).unwrap_or(t.len()))),
+            }
+        };
         for k in 0..t.len() {
             let Some(w) = word(t, k) else { continue };
             let field = k > 0 && punct(t, k - 1, '.');
             let param = k > 0 && word(t, k - 1) == Some("param");
+            // a chain's link declares by its kind and its name, `line top(p, q) -> …`
+            if k > 0 && !field && word(t, k - 1).is_some_and(draws)
+                && (k < 2 || !matches!(t[k - 2].0, Tok::P('.' | ':')))
+                && !crate::syntax::reserved_word(w) {
+                drawn.push((w.to_string(), read(k)));
+            }
             if param || (!field && t.get(k + 1).map(|x| &x.0) == Some(&Tok::Define) && !heads(k)) {
-                // out of the brackets that open no scope
-                let mut o = encl[k];
-                while let Some(b) = o {
-                    if bodies.contains_key(&b) || super::words::set_at(t, b).is_some() {
-                        break;
-                    }
-                    o = encl[b];
+                found.push((w.to_string(), read(k), param));
+                // past the words that say something of it, `rim := radius(5mm) circle(center: c)`
+                let mut j = k + 2;
+                while word(t, j).is_some_and(|w| crate::model::EntKind::parse(w).is_none())
+                    && (word(t, j + 1).is_some() || punct(t, j + 1, '(')) {
+                    j = match punct(t, j + 1, '(') {
+                        true => close(t, j + 1).map_or(t.len(), |c| c + 1),
+                        false => j + 1,
+                    };
                 }
-                let read = match o {
-                    None => (0, t.len()),
-                    Some(b) => bodies.get(&b).copied()
-                        .unwrap_or_else(|| (b, close(t, b).unwrap_or(t.len()))),
-                };
-                found.push((w.to_string(), read, param));
+                // (`trace(…)` is a call, and no such word)
+                if word(t, k + 2) == Some("trace") || word(t, j).is_some_and(draws) {
+                    drawn.push((w.to_string(), read(k)));
+                }
             } else if let Some(o) = encl[k].filter(|&o| super::words::set_at(t, o) == Some(k)) {
                 found.push((w.to_string(), (o, close(t, o).unwrap_or(t.len())), false));
             } else if matches!(w, "repeat" | "cycle") {
@@ -133,7 +176,21 @@ impl Names {
             }
         }
         n.declared.extend(found);
+        n.drawn.extend(drawn);
         n
+    }
+
+    /// Whether `name` names something drawn where token `at` reads it, by its declaration in the
+    /// scope nearest it; not where that declares nothing drawn, or the file does not say.
+    fn drawn(&self, name: &str, at: usize) -> bool {
+        let holds = |&(a, b): &(usize, usize)| a <= at && at < b;
+        let body = self.definitions.iter().copied().filter(holds).max();
+        let seen = |read: &(usize, usize)| holds(read)
+            && body.is_none_or(|d| d.0 <= read.0 && read.1 <= d.1);
+        let nearest = self.declared.iter().map(|(n, read, _)| (n, read))
+            .chain(self.drawn.iter().map(|(n, read)| (n, read)))
+            .filter(|(n, read)| *n == name && seen(read)).map(|(_, read)| read.0).max();
+        self.drawn.iter().any(|(n, read)| n == name && Some(read.0) == nearest)
     }
 
     /// What `name` is where token `at` reads it: a `param` (`true`), anything else declared
@@ -188,6 +245,16 @@ fn past_ref(t: &[T], j: usize) -> Option<usize> {
     steps(t, j + 1)
 }
 
+/// Past a reference at `j`, after any sign an axis or a line is turned round by (#1897).
+fn signed_end(t: &[T], j: usize) -> Option<usize> {
+    if punct(t, j, '-') { super::words::past_ref(t, j) } else { past_ref(t, j) }
+}
+
+/// Past an element named where it stands at `j`, `(q := point)`, in a membership as in any chain.
+fn link_end(t: &[T], j: usize) -> Option<usize> {
+    super::words::named_link_at(t, j).then(|| close(t, j).map(|c| c + 1))?
+}
+
 /// Past the `.name` and `[…]` steps from `j`.
 fn steps(t: &[T], mut j: usize) -> Option<usize> {
     loop {
@@ -202,8 +269,11 @@ fn steps(t: &[T], mut j: usize) -> Option<usize> {
 }
 
 /// Past an operand at `j`: a set written in place, `boundary(…)`, a call with what follows it
-/// (`Station(g, s).f`), or a reference.
+/// (`Station(g, s).f`), or a reference, an axis or a line turned round among them (`-std.x`).
 fn operand_end(t: &[T], j: usize) -> Option<usize> {
+    if punct(t, j, '-') {
+        return signed_end(t, j);
+    }
     if super::words::set_at(t, j).is_some() {
         return Some(close(t, j)? + 1);
     }
@@ -328,6 +398,8 @@ enum Reads {
     Boundary,
     /// a face (`a`, a face formal or a drawn face): on the face
     Face,
+    /// a line, a circle, an arc, a curve, an axis or a plane (#1922): on it
+    Drawn,
 }
 
 struct Lowering<'a> {
@@ -337,6 +409,8 @@ struct Lowering<'a> {
     encl: Vec<Option<usize>>,
     words: BTreeMap<u32, Lowered>,
     errs: Vec<SynErr>,
+    /// where the one statement an `every t:` holds opens, which nothing before it says
+    held: Option<usize>,
 }
 
 /// Lower the set notation in `toks` and refuse the spellings it retires (#783).
@@ -349,11 +423,18 @@ pub(super) fn lower(toks: Vec<T>) -> Text {
         encl,
         words: BTreeMap::new(),
         errs: Vec::new(),
+        held: None,
     };
     l.retired();
     let mut out = Vec::with_capacity(toks.len());
     l.range(0, toks.len(), &mut out);
-    let Lowering { words, errs, .. } = l;
+    let Lowering { mut words, errs, .. } = l;
+    // `coincident` as the source writes it, told from one a passage makes (#1922)
+    for (tok, at) in &toks {
+        if matches!(tok, Tok::Ident(w) if w == "coincident") {
+            words.entry(at.lo).or_insert(Lowered::Like);
+        }
+    }
     Text { toks: out, words, errs }
 }
 
@@ -365,17 +446,26 @@ impl Lowering<'_> {
     /// A quantifier binds a fresh name, or ranges over a declared `param`, and never hides
     /// anything else in scope (#783): the name at `k` refused where it does, `point` where it
     /// binds a point of a set, which a `param` is not.
-    fn fresh(&mut self, k: usize, point: bool) {
+    fn fresh(&mut self, k: usize, point: bool, by: Binds) {
         let Some(name) = word(self.t, k) else { return };
         let m = match self.names.at(name, k) {
             None => return,
             Some(true) if !point => return,
-            _ if point => format!("`{name}` is declared already where `some {name}` binds a point: \
-                a quantifier's point takes a name of its own"),
+            _ if point => format!("`{name}` is declared already where `{} {name}` binds a point: \
+                a quantifier's point takes a name of its own", by.word()),
             _ => format!("`{name}` is declared already where `some {name}` runs: a quantifier \
                 takes a name of its own, or runs over a declared `param {name}: … over (a, b)`"),
         };
         self.fail(self.t[k].1, m);
+    }
+
+    /// Whether the token at `i` stands in what `every t: …` holds, in its block or alone.
+    fn along(&self, i: usize) -> bool {
+        let t = self.t;
+        let start = (0..=i).rev().find(|&k| starts(t, k)).unwrap_or(0);
+        let head = start + usize::from(word(t, start) == Some("claim"));
+        super::words::runs_at(t, head).is_some_and(|k| k < i)
+            || self.encl[start].is_some_and(|o| punct(t, o, '{') && self.along(o))
     }
 
     /// The relation word lowered at `at`, its operand read as `reads`: a face's side marks it
@@ -448,7 +538,7 @@ impl Lowering<'_> {
     fn claimed(&self, i: usize) -> bool {
         let t = self.t;
         let start = (0..=i).rev().find(|&k| starts(t, k)).unwrap_or(0);
-        // or in a claim's block, `claim over r in (a, b) { a inside b }`
+        // or in a claim's block, `claim every r in (a, b): { a clear(1mm) b }`
         word(t, start) == Some("claim")
             || self.encl[start].is_some_and(|o| punct(t, o, '{') && self.claimed(o))
     }
@@ -470,7 +560,7 @@ impl Lowering<'_> {
         let t = self.t;
         let mut i = lo;
         while i < hi {
-            if starts(t, i) {
+            if starts(t, i) || self.held == Some(i) {
                 if let Some(next) = self.statement(i, hi, out) {
                     i = next;
                     continue;
@@ -499,7 +589,14 @@ impl Lowering<'_> {
     /// none the notation lowers.
     fn statement(&mut self, i: usize, hi: usize, out: &mut Vec<T>) -> Option<usize> {
         let t = self.t;
+        // `-l in P`, a line turned round, and `(q := point) in k`, one named where it stands, open a
+        // membership alone
+        if punct(t, i, '-') || link_end(t, i).is_some() {
+            return self.membership(i, hi, out);
+        }
         match word(t, i)? {
+            "claim" if self.block(i + 1).is_some() => self.each(i + 1, true, out),
+            "every" if !self.in_set(i) && self.block(i).is_some() => self.each(i, false, out),
             "claim" if word(t, past_ref(t, i + 1).unwrap_or(i + 1)) == Some("inside") => None,
             w if (w == "claim" || QUALIFIERS.contains(&w)) && i + 1 < hi => {
                 let mut held = Vec::new();
@@ -509,7 +606,7 @@ impl Lowering<'_> {
                 Some(next)
             }
             // a condition is the expression reader's (`expr::parse_cond`): `when w not in A`
-            "when" | "repeat" | "cycle" | "claim_over" => None,
+            "when" | "repeat" | "cycle" => None,
             // a joining word defined as a name is the parser's to refuse (#952)
             w if super::words::JOINERS.contains(&w)
                 && t.get(i + 1).is_some_and(|x| x.0 == Tok::Define) => None,
@@ -517,8 +614,13 @@ impl Lowering<'_> {
             // are lowered where they stand, past its `|`
             _ if super::words::joined_at(t, i) => None,
             "some" => self.some(i, false, out),
+            // what holds as something runs (#1924): the parser's, past the `:` of its head (and no
+            // condition of a set's point, which `every` refuses)
+            "every" if !self.in_set(i) && super::words::runs_at(t, i).is_some() => {
+                Some(self.runs(i, out))
+            }
             // what holds of every point of a solid (#783 P3): claimed, one solid within another
-            "every" if word(t, i + 1).is_some() => Some(self.every(i, out)),
+            "every" if word(t, i + 1).is_some() => Some(self.every(i, None, out)),
             // the complement of the prism through a face, `not some h: p in F at(along: n) h`
             "not" if word(t, i + 1) == Some("some") => self.some(i + 1, true, out),
             _ => self.placement(i, out).or_else(|| self.membership(i, hi, out)).or_else(|| {
@@ -545,13 +647,42 @@ impl Lowering<'_> {
                 return Reads::Boundary;
             }
         }
-        if suffix(t, a, b, "side") {
+        // (`std.side`, and `b.std.side` of a part, is the side plane)
+        if suffix(t, a, b, "side") && word(t, b - 3) != Some("std") {
             self.range(a, b - 2, out);
             return Reads::Side;
         }
         let bare = b == a + 1 && word(t, a).is_some_and(|w| self.kinds.face(w, a));
         self.range(a, b, out);
-        if bare { Reads::Face } else { Reads::Set }
+        match () {
+            _ if bare => Reads::Face,
+            _ if self.drawn(a, b) => Reads::Drawn,
+            _ => Reads::Set,
+        }
+    }
+
+    /// Whether the operand at `[a, b)` names what is drawn and has no inside, where the file says: a
+    /// name it declares, or a standard datum.  One reached through an instance, or a module's, is
+    /// told once every name is known (`flatten::sets`).
+    fn drawn(&self, a: usize, b: usize) -> bool {
+        let t = self.t;
+        // turned round, it is an axis or a line, whatever it is reached through
+        if punct(t, a, '-') {
+            return true;
+        }
+        // (one named where it stands, by that name; one named nothing, `line(a, b)`, by its word)
+        let link = link_end(t, a) == Some(b);
+        let a = a + usize::from(link);
+        let Some(name) = word(t, a) else { return false };
+        if link || b == a + 1 {
+            return self.names.drawn(name, a);
+        }
+        if punct(t, a + 1, '(') {
+            return draws(name);
+        }
+        b == a + 3 && name == "std" && punct(t, a + 1, '.')
+            && word(t, a + 2).is_some_and(|w| matches!(w, "front" | "top" | "side" | "x" | "y"
+                | "z"))
     }
 
     /// `boundary(S)`'s operand `[a, b)` as the surface it names: `S.surface`, a face's material
@@ -586,17 +717,103 @@ impl Lowering<'_> {
         }
     }
 
-    /// `every q in A: q in B`, claimed (#783 P3): every point of the solid `A` in `B`, one solid
-    /// within another, or of the drawn curve `A` on the face `B` (#1394) — the claim the solid claims judge (§9.8, `A inside B`), measured and never
-    /// acting.  Read in a claim only, where it states nothing: a statement that every value of a
-    /// running number, or every acceptable part, satisfies something is the tolerances' (#783).
-    fn every(&mut self, i: usize, out: &mut Vec<T>) -> usize {
+    /// `every t: …` or `every t in (a, b): …` (#1924): its head as it stands, to past the `:` and
+    /// the line breaks after it, as a point's quantifier runs on; what it holds is read next.
+    fn runs(&mut self, i: usize, out: &mut Vec<T>) -> usize {
         let t = self.t;
-        let end = statement_end(t, i);
+        let past = super::words::runs_at(t, i).unwrap_or(i + 1);
+        out.extend(t[i..past].iter().cloned());
+        let mut k = past;
+        while matches!(t.get(k).map(|x| &x.0), Some(Tok::Nl)) {
+            k += 1;
+        }
+        self.held = Some(k);
+        k
+    }
+
+    /// The block after `every q in A:`, `every` at `i`: past `A`, and where it opens.
+    fn block(&self, i: usize) -> Option<(usize, usize)> {
+        let t = self.t;
+        (word(t, i) == Some("every") && word(t, i + 2) == Some("in")).then_some(())?;
+        let past = operand_end(t, i + 3).filter(|&k| punct(t, k, ':'))?;
+        let open = (past + 1..t.len()).find(|&k| t[k].0 != Tok::Nl)?;
+        (punct(t, open, '{') && super::words::set_at(t, open).is_none()).then_some((past, open))
+    }
+
+    /// **A block after `every q in A:`** (#1924), `every` at `i`, says each of its statements of
+    /// every point, so it is as many quantifiers: the head, after `claim` where it is `claimed`,
+    /// is written again before each, where that statement starts, so taking one out takes no other.
+    fn each(&mut self, i: usize, claimed: bool, out: &mut Vec<T>) -> Option<usize> {
+        let t = self.t;
+        let (past, open) = self.block(i)?;
+        let end = close(t, open).unwrap_or(t.len());
+        if suffix(t, i + 3, past, "faces") {
+            self.fail(t[open].1, "what is claimed of every face of a set is one condition: join \
+                two with `and`, `claim every b in S.faces: area(b) >= 1mm^2 and radius(b) <= 3mm`");
+            return Some(end + 1);
+        }
+        let mut k = open + 1;
+        let mut said = false;
+        while k < end {
+            if t[k].0 == Tok::Nl {
+                k += 1;
+                continue;
+            }
+            let next = statement_end(t, k).max(k + 1);
+            let at = Span::at(t[k].1.lo as usize);
+            if said {
+                out.push((Tok::Nl, at));
+            }
+            said = true;
+            if claimed {
+                out.push(ident("claim", at));
+            }
+            self.every(i, Some((k, next)), out);
+            k = next;
+        }
+        Some(end + 1)
+    }
+
+    /// Whether what `every q in path:` says of its point, from `s` to `end`, is a comparison, which
+    /// is read of a set's faces and of no curve's points: refused with the bound that says it.
+    fn compared(&mut self, mut s: usize, end: usize) -> bool {
+        let t = self.t;
+        while s < end && t[s].0 == Tok::Nl {
+            s += 1;
+        }
+        let compared = compares(t, s);
+        if compared {
+            self.fail(t[s].1, "what holds of every point of a curve is a bound of the point, `every \
+                q in path: q distance(<= 2mm) l`, stated or claimed: a comparison is claimed of a \
+                set's faces, `claim every b in S.faces: area(b) >= 1mm^2`");
+        }
+        compared
+    }
+
+    /// `every q in A: q in B`, claimed (#783 P3): every point of the solid `A` in `B`, one solid
+    /// within another, or of the drawn curve `A` on the face `B` (#1394) — the claim the
+    /// solid claims judge (§9.8, `A inside B`), measured and never acting.  Read in a claim
+    /// only, where it states nothing: a statement that every value of a running number,
+    /// or every acceptable part, satisfies something is the tolerances' (#783).
+    /// What it says, `held` tokens, is one statement of a block's where the head stands over one
+    /// (`each`), and else what follows the `:`.
+    fn every(&mut self, i: usize, held: Option<(usize, usize)>, out: &mut Vec<T>) -> usize {
+        let t = self.t;
+        let end = held.map_or_else(|| statement_end(t, i), |h| h.1);
+        if past_ref(t, i + 1).and_then(|k| word(t, k)) == Some("seen_from") {
+            self.fail(t[i].1, "whose view a solid is in is said where it is placed, `s := rotor \
+                at(seen_from: housing) 0deg`, and the quantifier says what runs: `claim every spin \
+                in (0deg, 360deg): s clear(1mm) case`");
+            return end;
+        }
         let shape = "`every` reads one solid within another, or a curve on a face, claimed, `claim \
             every q in a: q in b`, asks a bound of a curve's points, `claim every q in path: q \
             distance(<= 2mm) l`, or asks a condition of each of a set's faces, `claim every b in \
             S.faces: area(b) >= 1mm^2`, where `S` alone is points";
+        // the token past `every q in A`, its `:`, and where what it says starts
+        // (a piece of a line written in place, `std.sets.Segment(a, b)`, #1922)
+        let head = (word(t, i + 2) == Some("in")).then(|| operand_end(t, i + 3)).flatten()
+            .filter(|&a1| punct(t, a1, ':')).map(|a1| (a1, held.map_or(a1 + 1, |h| h.0)));
         if !self.claimed(i) {
             let faces = past_ref(t, i + 3).is_some_and(|a1| suffix(t, i + 3, a1, "faces"));
             if self.in_set(i) || faces {
@@ -607,7 +824,10 @@ impl Lowering<'_> {
                     curve is stated to lie on a face by naming the two, `score in body.far`");
                 return end;
             }
-            return self.points(i, out);
+            if head.is_some_and(|(_, s)| self.compared(s, end)) {
+                return end;
+            }
+            return self.points(i, held, out);
         }
         // of a set of faces (#993): a condition, read by the expressions' parser as a set's is
         let faces = word(t, i + 1).filter(|_| word(t, i + 2) == Some("in"))
@@ -618,34 +838,39 @@ impl Lowering<'_> {
         }
         let parsed = (|| {
             let q = word(t, i + 1)?;
-            (word(t, i + 2) == Some("in")).then_some(())?;
-            let a1 = past_ref(t, i + 3)?;
-            punct(t, a1, ':').then_some(())?;
-            (word(t, a1 + 1) == Some(q) && word(t, a1 + 2) == Some("in")).then_some(())?;
-            let b1 = past_ref(t, a1 + 3)?;
-            (b1 == end).then_some((a1, b1))
+            let (a1, s) = head?;
+            (word(t, s) == Some(q) && word(t, s + 1) == Some("in")).then_some(())?;
+            let b1 = past_ref(t, s + 2)?;
+            (b1 == end).then_some((a1, s, b1))
         })();
-        let Some((a1, b1)) = parsed else {
+        let Some((a1, s, b1)) = parsed else {
             // of a drawn curve's points (#1669), what the statement says of them, asked: any
             // relation but a membership of the point's, and no comparison, which is a face's
             let q = word(t, i + 1);
-            let of = (i > 0 && word(t, i - 1) == Some("claim") && word(t, i + 2) == Some("in"))
-                .then(|| operand_end(t, i + 3)).flatten()
-                .is_some_and(|x1| punct(t, x1, ':')
-                    && !(word(t, x1 + 1) == q && word(t, x1 + 2) == Some("in"))
-                    && !compares(t, x1 + 1));
-            if of {
-                return self.points(i, out);
+            let of = head.is_some_and(|(_, s)| !(word(t, s) == q && word(t, s + 1) == Some("in")));
+            // (a block's is said where its statement stands)
+            let at = held.map_or(t[i].1, |h| t[h.0].1);
+            if head.is_some_and(|(_, s)| self.compared(s, end)) {
+                return end;
             }
-            self.fail(t[i].1, shape);
+            if of && (i > 0 && word(t, i - 1) == Some("claim") || self.along(i)) {
+                return self.points(i, held, out);
+            }
+            self.fail(at, shape);
             return end;
         };
         // `A inside B`, the claim word, its span the membership's `in`, marked so the printer
         // writes the claim back as written
-        out.extend(t[i + 3..a1].iter().cloned());
-        self.words.insert(t[a1 + 2].1.lo, Lowered::Every);
-        out.push(ident("inside", t[a1 + 2].1));
-        out.extend(t[a1 + 3..b1].iter().cloned());
+        // (a block's, all of it where the statement it was made of stands — but for a set written
+        // in place, which is its text)
+        let named = past_ref(t, i + 3) == Some(a1);
+        out.extend(t[i + 3..a1].iter().map(|x| match held {
+            Some((k, _)) if named => (x.0.clone(), Span::at(t[k].1.lo as usize)),
+            _ => x.clone(),
+        }));
+        self.words.insert(t[s + 1].1.lo, Lowered::Every);
+        out.push(ident("inside", t[s + 1].1));
+        out.extend(t[s + 2..b1].iter().cloned());
         b1
     }
 
@@ -750,16 +975,39 @@ impl Lowering<'_> {
             return None;
         }
         let (point, x0, not, at) = self.member_word(i)?;
-        let x1 = operand_end(t, x0)?;
+        // where on it, `p in(t == 0.4) l`, or what turns it: a contact's own (#1922), which no
+        // region takes
+        let (args, x0) = match punct(t, x0, '(') && link_end(t, x0).is_none() {
+            true => {
+                let c = close(t, x0)?;
+                (Some((x0, c + 1)), c + 1)
+            }
+            false => (None, x0),
+        };
+        let x1 = link_end(t, x0).or_else(|| operand_end(t, x0))?;
         if word(t, x1) == Some("or") {
             return self.disjunction(i, point, hi, out);
         }
         let mut x = Vec::new();
         let reads = self.operand(x0, x1, &mut x);
+        if let Some((a, b)) = args {
+            if not {
+                self.fail(at, "`not in` takes nothing in parentheses: what they say is where on a \
+                    line or a curve a point is");
+            }
+            out.extend(t[i..point].iter().cloned());
+            self.mark(at, reads);
+            out.push(ident("coincident", at));
+            self.range(a, b, out);
+            out.extend(x);
+            return Some(x1);
+        }
         let lowered = match (reads, not) {
             (Reads::Set | Reads::Side, false) => "inside",
             (Reads::Set | Reads::Side, true) => "outside",
-            (Reads::Boundary | Reads::Face, false) => "coincident",
+            (Reads::Boundary | Reads::Face | Reads::Drawn, false) => "coincident",
+            // refused where its kind is read, whatever names it (`program::relations::member_of`)
+            (Reads::Drawn, true) => "outside",
             (Reads::Boundary, true) => {
                 self.fail(at, "a set's boundary has no inside, so no point is outside it: \
                     `p not in S` is outside the set itself");
@@ -782,7 +1030,7 @@ impl Lowering<'_> {
     /// it was `not in`, and the word's span.
     fn member_word(&self, i: usize) -> Option<(usize, usize, bool, Span)> {
         let t = self.t;
-        let point = past_ref(t, i)?;
+        let point = link_end(t, i).or_else(|| signed_end(t, i))?;
         match (word(t, point), word(t, point + 1)) {
             (Some("in"), _) => Some((point, point + 1, false, t[point].1)),
             (Some("not"), Some("in")) => {
@@ -865,17 +1113,24 @@ impl Lowering<'_> {
     /// **A statement of the drawing's** (#74), `every q in path: q distance(<= 2mm) l` or `some q in
     /// path: …`, is of the points of a curve: its membership lowered to `along`, which no source
     /// writes between two operands, so the parser tells the two apart.
-    fn points(&mut self, i: usize, out: &mut Vec<T>) -> usize {
+    fn points(&mut self, i: usize, held: Option<(usize, usize)>, out: &mut Vec<T>) -> usize {
         let t = self.t;
         let mut end = statement_end(t, i);
         let every = word(t, i) == Some("every");
         let drawn = every || !self.in_set(i);
         let shape = match drawn {
             true => "`every q in path: …` and `some q in path: …` say what holds of the points of a \
-                curve: a bound of `q`, `every q in path: q distance(<= 2mm) l`",
+                curve: a bound of `q`, `every q in path: q distance(<= 2mm) l`; what holds all \
+                along something that runs is `every t: …`",
             false => "`some` binds points of sets before the membership it reads them in: `some q \
                 in A, r in B: p in Segment(q, r)`",
         };
+        if drawn && self.along(i) {
+            self.fail(t[i].1, "what holds of a curve's points all along a parameter is stated of \
+                neither yet: `every t: …` takes a bound on what is drawn, `every t: tip \
+                distance(<= 20mm) e`");
+            return end;
+        }
         out.push(t[i].clone());
         let mut k = i + 1;
         loop {
@@ -887,13 +1142,13 @@ impl Lowering<'_> {
                 self.fail(t[k + 1].1, shape);
                 return end;
             };
-            self.fresh(k, true);
+            self.fresh(k, true, if every { Binds::Every } else { Binds::Some });
             let mut x = Vec::new();
             let reads = self.operand(k + 2, x1, &mut x);
             let at = t[k + 1].1;
             let lowered = match reads {
                 _ if drawn => "along",
-                Reads::Boundary | Reads::Face => "coincident",
+                Reads::Boundary | Reads::Face | Reads::Drawn => "coincident",
                 _ => "inside",
             };
             out.push(t[k].clone());
@@ -919,6 +1174,19 @@ impl Lowering<'_> {
             if !more {
                 break;
             }
+        }
+        if let Some(h) = held {
+            (k, end) = h;
+        } else if punct(t, k, '{') && super::words::set_at(t, k).is_none() {
+            self.fail(t[k].1, "a block is said of every point of one curve, `every q in path: { … \
+                }`: `some`, and a quantifier of two points, take one statement");
+            return end;
+        }
+        // (one reads it already, and a quantifier within a quantifier is read nowhere)
+        if drawn && (word(t, k) == Some("every") || word(t, k) == Some("some")) {
+            self.fail(t[k].1, "one quantifier at a time: what holds of a curve's points is a bound \
+                on the point it binds, `every q in path: q distance(<= 2mm) l`");
+            return end;
         }
         if drawn && !(k..end).any(|j| word(t, j) == word(t, i + 1)) {
             self.fail(t[k].1, shape);
@@ -947,7 +1215,7 @@ impl Lowering<'_> {
                     in S` of the set `S` the quantifier makes");
                 return Some(statement_end(t, i));
             }
-            return Some(self.points(i, out));
+            return Some(self.points(i, None, out));
         }
         let shape = "`some` reads one instant of a running number: `some t in (a, b): p in X \
             at(under: m) t`, `some s: p in F at s` or `some h: p in F at(along: n) h`";
@@ -998,7 +1266,7 @@ impl Lowering<'_> {
                 over is the one `X` is read at: `some {var}: p in X at(…) {var}`"));
             return Some(statement_end(t, i));
         }
-        self.fresh(i + 1, false);
+        self.fresh(i + 1, false, Binds::Some);
         let end = v + 1;
         let mut x = Vec::new();
         let reads = self.operand(x0, x1, &mut x);

@@ -206,7 +206,7 @@ hand), `…::a_followed_coupler_curve_cuts_its_conjugate`, `…::a_traced_line_c
 **One engine for a prism's side (#70):** `side := surface(prism, edge: e)` names a prism's side
 too; its `envelope` under a motion keeping the prism's view is built with the drawing
 (`generated::extruded_envelopes`, after memberships, before relations) as `e`'s planar envelope
-marked `CurveE::extrusion`, the face in a view that stands where drawn. `p coincident
+marked `CurveE::extrusion`, the face in a view that stands where drawn. `p in
 flank` from any view is `CKind::PointOnExtrusion` (`FamilyKernel::Extrusion`, consts
 `kernels::EXTRUSION_FRAME` then the contact's; `Sketch::extrusion_frame`). The export builds a
 prism cutter's sheet the same way: `brep::sweep::extruded` (the kernel's `brep::swept::extruded`,
@@ -6557,8 +6557,8 @@ is admitted by rows P1–P5 (`solid::planar_class`): the pocket's inner envelope
 `Section` and its material a `Region` the kernel reads off the tool's B-rep, #721 F1d, its refusals typed
 `Seen`/`Row` and said by `envelope::planar`; over a formula or generated source: contact roots per sample,
 kept where inside every pose, corners where an image recurs), built as the blank in common with
-its prism (`brep::sweep::planar`), metered as envelope × slab (`accuracy::Planar`). `claim over
-MOTION` advances the placements under it (`Sweep::motion`). A profile field's walls are boxed
+its prism (`brep::sweep::planar`), metered as envelope × slab (`accuracy::Planar`). `claim every
+MOTION: …` advances the placements under it (`Sweep::motion`). A profile field's walls are boxed
 (`Boxes`); `ssi` cuts an extrusion square in closed form and `boolean` gives its iso edges straight
 pcurves. `rust/examples/wankel/`, `fixtures::wankel`, `tests/{bore,planar_envelope,wankel}.rs`.
 

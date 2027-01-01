@@ -20,8 +20,8 @@ use super::*;
 /// person may perfectly well omit, and a solve moves it anyway.  There is
 /// then no span to splice, so the clause is written out whole at the point the parser recorded
 /// for it (`Decl::hint_span`) — one splice, and the statement around it untouched.  Leaving it
-/// alone instead would mean a drawing whose pose its source cannot express. A driving radius
-/// dimension already records that scalar, so it does not need an automatically added hint.
+/// alone instead would mean a drawing whose pose its source cannot express.  A radius the document
+/// states is its own seed (`entities::stated_radii`), so none is written for it.
 ///
 /// `Kind::Numeric`, always: a seed is not a statement, so nothing recompiles.
 pub fn commit_seeds(e: &Elaborated, sk: &Sketch, prog: &Program) -> Edit {
@@ -44,7 +44,8 @@ pub(super) fn commit(e: &Elaborated, sk: &Sketch, prog: &Program, kept: &mut BTr
     // one made is `SourceMap::ents_made_by`, whose order — the declaration's own entity first,
     // then the children it minted — is what `reconcile` reads too, so neither the entity index
     // nor the find-by-kind that re-derived the parent is needed.
-    let radii = dimensioned_radii(sk);
+    let unknowns = unknown_seeds(sk, prog, &e.map, kept);
+    let radii = dimensioned_radii(sk, kept);
     let statements = seeded_statements(prog);
     let mut edits = Vec::new();
     for (st, nested) in statements {
@@ -63,19 +64,23 @@ pub(super) fn commit(e: &Elaborated, sk: &Sketch, prog: &Program, kept: &mut BTr
         kept.extend(e.map.ents_made_by(st.id).flat_map(|r| sk.own_params(r)));
         edits.extend(pose.splices(nested, kept));
     }
-    edits.extend(unknown_seeds(sk, prog, &e.map, kept));
+    edits.extend(unknowns);
     if edits.is_empty() {
         return Edit::none(prog, None);
     }
     Edit::spliced(prog, edits, Kind::Numeric)
 }
 
-/// What a driving radius dimension holds: it already records the scalar.  Hints are kept for
-/// free radii and claims, which do not determine it, and so are hints the author wrote.
-fn dimensioned_radii(sk: &Sketch) -> BTreeSet<EntRef> {
+/// What a driving radius dimension states: the scalar starts there, so nothing of it is recorded —
+/// one over an unknown where that unknown's own seed is written (`kept`), which it is read over.
+/// A claim or a bound does not say what the radius is, and a hint the author wrote wins over what
+/// is stated, so both are written back.
+fn dimensioned_radii(sk: &Sketch, kept: &BTreeSet<u32>) -> BTreeSet<EntRef> {
+    // (an unknown nothing seeds that solved to 0 is left without a seed)
+    let recorded = |p: u32| kept.contains(&p) && sk.params[p as usize].value != 0.0;
     sk.constraints.iter()
         .filter(|c| c.kind == crate::constraints::CKind::Radius
-            && c.acts() && c.free.is_none())
+            && c.acts() && c.free.is_none_or(|f| recorded(f.param)))
         .map(|c| c.args[0].ent()).collect()
 }
 

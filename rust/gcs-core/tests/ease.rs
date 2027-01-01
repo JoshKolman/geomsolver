@@ -28,7 +28,7 @@ pinion_flank := envelope(boundary(flank) over t in (-40deg, 40deg), under: gear_
 contact := meshing(pinion_flank, boundary(flank) over t in (-20deg, 20deg), under: gear_turn, seen_from: pinion_turn, ease: M,
                    along: lengthwise, profile: {profile}, lengthwise: {lengthwise})
 Q := point hint((0, 48, 0))
-Q coincident(t == 0deg) contact
+Q in(t == 0deg) contact
 ", crate::meshing::MESH)
 }
 
@@ -114,7 +114,7 @@ fn lags_stated_at_two_phases_solve_the_ease() {
     let held = |name: &str, s: &Sample| {
         let [x, y, z] = s.position;
         format!("{name} := point hint(({x}, {y}, {z}))\n\
-                 {name} coincident(t == {}deg, lag == {}) contact\n", s.place.phase, s.place.lag)
+                 {name} in(t == {}deg, lag == {}) contact\n", s.place.phase, s.place.lag)
     };
     let src = format!("{}{}{}", eased("kp / 1mm", "kl / 1mm").replacen("use std.motion (turns)\n", unknowns, 1),
                       held("R", &ends[0]), held("S", &ends[1]));

@@ -16,7 +16,7 @@ const NAMED: &str = "use std\nuse std.place (horizontal)\n\
     component Rig(o: point) {\n  ball := { p | p distance(10mm) o }\n  q := point in std.front hint((8, 0))\n  \
       h := line(o, q)\n  horizontal h\n  q in ball\n  \
       rim := { p | p distance(<= 4mm) o }\n  s := point in std.front hint((3, 0))\n  \
-      s coincident h\n  s in boundary(rim)\n}\n\
+      s in h\n  s in boundary(rim)\n}\n\
     o := point in std.front\nfix((0, 0)) o\ne := point in std.front\nfix((60, 0)) e\n\
     u := Rig(o)\nv := Rig(e)\n\
     k := { p | p distance(<= 25mm) o }\na := point in std.front hint((0, 25))\na in boundary(k)\n\
@@ -68,7 +68,7 @@ fn what_is_picked_writes_as_it_is_named() {
                        y := point in std.front hint((-40, -30))\nl := line(x, y)\n");
     let (e, sk) = read_solved(&src);
     for set in sk.set_uses.iter().filter(|u| set_name(u).is_some()).map(|u| u.set.as_str()) {
-        let on = write(&e, "in", &[("p", "x"), ("set", set)]);
+        let on = write(&e, "in", &[("p", "x"), ("q", set)]);
         assert_eq!(on.refused, None, "{set}");
         assert!(on.text.ends_with(&format!("x in {set}\n")), "{}", on.text);
         let line = gcs_core::lexicon::entry(None, "tangent").unwrap();

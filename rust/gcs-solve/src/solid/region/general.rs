@@ -24,7 +24,17 @@ pub fn general(sk: &Sketch, solid: usize) -> Result<crate::solid::field::RegionF
     };
     // a set kept in common with a body may have the body's end, not one of its own (#953, #1870)
     let bounded = !crate::solid::defined::kept_endless(sk, solid);
-    field_of(sk, &s.name, terms, bounded, &mut Vec::new(), &mut Boxes::new())
+    let made = field_of(sk, &s.name, terms, bounded, &mut Vec::new(), &mut Boxes::new())?;
+    // what it is outside of ends nothing, though it is a body read (#1923)
+    if bounded && made.support().is_none() && crate::solid::defined::only_outside(sk, solid) {
+        return Err(no_end(&s.name));
+    }
+    Ok(made)
+}
+
+/// Why region solid `name` is refused where its terms close nothing.
+pub fn no_end(name: &str) -> String {
+    format!("`{name}` has no end: bound it all round (a ball, two planes, …)")
 }
 
 /// The box of each set a term is outside of, where it has one, by where its terms stand
@@ -395,7 +405,7 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
         }
         None if reads_faces || !bounded => None,
         None => {
-            return Err(format!("`{name}` has no end: bound it all round (a ball, two planes, …)"))
+            return Err(no_end(name))
         }
     };
     Ok(crate::solid::field::RegionField::new(out, support))

@@ -16,8 +16,7 @@ in std.top {
   hole := circle(center: c) hint(r: 2.5)
   radius(2.5mm) hole
 }
-drill := solid(std.solids.Prism(face(hole), from: -5mm, to: 25mm))
-drill cut block
+std.solids.Prism(hole, from: -5mm, to: 25mm) cut block
 
 // the block bought in, less the bore and the hole: under 21.4 cm³
 claim volume(<= 21400 * 1mm^3) block

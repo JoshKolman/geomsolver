@@ -112,10 +112,10 @@ in std.front {
 o := point hint((0, 0))
 k := circle(center: o) hint(r: 20)
 p := point hint((20, 0))
-claim p coincident k
+claim p in k
 q := point hint((25, 8))
 s := spline(o, p, q, o, p, q, o)
-claim q coincident s
+claim q in s
 }
 ";
     let (prog, errs) = crate::common::parse(src);
@@ -239,7 +239,7 @@ o := point
 p := point hint((20, 0))
 q := point hint((25, 8))
 s := spline(o, p, q, o, p, q, o)
-q coincident s
+q in s
 fix((0, 0)) o
 }
 ",
@@ -549,7 +549,7 @@ fn crank(claims: &str) -> String {
         horizontal datum\n  datum angle(t) arm\n}}\n{claims}\n")
 }
 
-/// **A claim over measurements is judged over a sweep** (#74): `claim over t { distance(tip,
+/// **A claim over measurements is judged over a sweep** (#74): `claim every t: { distance(tip,
 /// ground) >= 2mm }` reads the drawing at each sample as it is followed, `claim` written before
 /// it or not, and reports the sample it fails by most at, or where it holds the one with the
 /// least room.
@@ -557,20 +557,20 @@ fn crank(claims: &str) -> String {
 fn a_swept_claim_judges_what_the_drawing_measures() {
     let said = |claims: &str| judged(&crank(claims));
     assert_eq!(said("claim distance(tip, ground) >= 2mm\n\
-                     claim over t { distance(tip, ground) >= low }\n\
-                     claim over t in (0deg, 90deg) { claim distance(tip, ground) >= low }\n\
-                     claim over t { distance(tip, ground) >= 0.5mm }\n\
-                     claim over t in (0deg, 90deg) { distance(tip, ground) <= 30mm and \
-                     angle(datum, arm) <= 45deg }"), [
+                     claim every t: distance(tip, ground) >= low\n\
+                     claim every t in (0deg, 90deg): claim distance(tip, ground) >= low\n\
+                     claim every t: distance(tip, ground) >= 0.5mm\n\
+                     claim every t in (0deg, 90deg): distance(tip, ground) <= 30mm and \
+                     angle(datum, arm) <= 45deg"), [
         "claim distance(tip, ground) >= 2mm — holds: distance(tip, ground) = 11 mm",
-        "claim over t: distance(tip, ground) >= low — refuted at t = 270 deg, read at 206 places \
+        "claim every t: distance(tip, ground) >= low — refuted at t = 270 deg, read at 206 places \
          and refined: \
          distance(tip, ground) = 1 mm, low = 2 mm",
-        "claim over t: distance(tip, ground) >= low — holds, read at 78 places and refined, its least room at \
+        "claim every t: distance(tip, ground) >= low — holds, read at 78 places and refined, its least room at \
          t = 0 deg: distance(tip, ground) = 11 mm, low = 2 mm",
-        "claim over t: distance(tip, ground) >= 0.5mm — holds, read at 206 places and refined, its least room \
+        "claim every t: distance(tip, ground) >= 0.5mm — holds, read at 206 places and refined, its least room \
          at t = 270 deg: distance(tip, ground) = 1 mm",
-        "claim over t: distance(tip, ground) <= 30mm and angle(datum, arm) <= 45deg — refuted at t \
+        "claim every t: distance(tip, ground) <= 30mm and angle(datum, arm) <= 45deg — refuted at t \
          = 90 deg, read at 78 places and refined: distance(tip, ground) = 21 mm, angle(datum, arm) = 90 deg",
     ]);
 }
@@ -580,9 +580,9 @@ fn a_swept_claim_judges_what_the_drawing_measures() {
 #[test]
 fn a_swept_claim_finds_the_worst_place_between_its_samples() {
     let (prog, errs) = crate::common::parse(&crank(
-        "claim over t in (0deg, 350deg) { distance(tip, ground) <= 20.9999999mm }\n\
-         claim over t in (0deg, 350deg) { distance(tip, ground) <= 21mm }\n\
-         claim over t in (0deg, 350deg) { distance(tip, ground) >= 1.0000001mm }"));
+        "claim every t in (0deg, 350deg): distance(tip, ground) <= 20.9999999mm\n\
+         claim every t in (0deg, 350deg): distance(tip, ground) <= 21mm\n\
+         claim every t in (0deg, 350deg): distance(tip, ground) >= 1.0000001mm"));
     assert!(errs.is_empty(), "{errs:?}");
     let mut e = gcs_core::program::elaborate(&prog);
     assert!(gcs_core::solve::solve(&mut e.sketch, Default::default()).success);
@@ -605,9 +605,9 @@ fn a_swept_claim_finds_the_worst_place_between_its_samples() {
 #[test]
 fn a_swept_claims_window_passes_the_start_of_a_whole_turn() {
     let said = judged(&crank(
-        "claim over t in (290deg, 410deg) { distance(tip, ground) <= 15mm }\n\
-         claim over t in (-70deg, 50deg) { distance(tip, ground) <= 15mm }\n\
-         claim over t in (260deg, 380deg) { distance(tip, ground) >= 0.5mm }"));
+        "claim every t in (290deg, 410deg): distance(tip, ground) <= 15mm\n\
+         claim every t in (-70deg, 50deg): distance(tip, ground) <= 15mm\n\
+         claim every t in (260deg, 380deg): distance(tip, ground) >= 0.5mm"));
     // 11 + 10 sin 50°, and the bottom of the turn
     assert!(said[0].contains("refuted at t = 410 deg") && said[0].contains("= 18.6604 mm"), "{said:?}");
     assert!(said[1].contains("refuted at t = 50 deg") && said[1].contains("= 18.6604 mm"), "{said:?}");
@@ -615,8 +615,8 @@ fn a_swept_claims_window_passes_the_start_of_a_whole_turn() {
                               1 mm"), "{said:?}");
     // geared two to one, the arm stands half a turn on where the parameter ends
     let geared = |claims: &str| crank(claims).replace("angle(t)", "angle(t / 2)");
-    let said = judged(&geared("claim over t in (290deg, 410deg) { distance(tip, ground) <= 25mm }\n\
-                               claim over t in (290deg, 360deg) { distance(tip, ground) <= 25mm }"));
+    let said = judged(&geared("claim every t in (290deg, 410deg): distance(tip, ground) <= 25mm\n\
+                               claim every t in (290deg, 360deg): distance(tip, ground) <= 25mm"));
     assert!(said[0].contains("no answer") && said[0].contains("the drawing does not come round: at \
             t = 360deg it does not stand where it did at t = 0deg"), "{said:?}");
     assert!(said[1].contains("holds"), "{said:?}");
@@ -624,7 +624,7 @@ fn a_swept_claims_window_passes_the_start_of_a_whole_turn() {
         let e = gcs_core::program::elaborate(&crate::common::parse(&src).0);
         e.errors().map(|d| format!("{}: {}", d.code.as_str(), d.message)).collect::<Vec<_>>()
     };
-    let long = "claim over t in (290deg, 660deg) { distance(tip, ground) <= 15mm }";
+    let long = "claim every t in (290deg, 660deg): distance(tip, ground) <= 15mm";
     let e = refused(crank(long));
     assert!(e.len() == 1 && e[0].starts_with("E103") && e[0].contains("a turn at most"), "{e:?}");
     let e = refused(crank(&long.replace("660", "410")).replace("360deg)", "350deg)"));
@@ -642,13 +642,13 @@ fn a_swept_measurement_is_solved_at_each_sample_of_an_unknown() {
         o distance(25mm) tip\n  far distance(reach) tip\n}}\n\
         in std.front {{\n  o := point\n  fix((0, 0)) o\n}}\n\
         rod := Rod(o, reach: hint(20mm)) in std.front\n{claims}\n");
-    assert_eq!(judged(&arm("claim over rod.reach in (10mm, 40mm) { distance(rod.far, rod.tip) \
-                            <= 30mm }\n\
-                            claim over rod.reach in (10mm, 100mm) { distance(rod.far, rod.tip) \
-                            <= 90mm }")), [
-        "claim over rod.reach: distance(rod.far, rod.tip) <= 30mm — refuted at rod.reach = 40 mm, \
+    assert_eq!(judged(&arm("claim every rod.reach in (10mm, 40mm): distance(rod.far, rod.tip) \
+                            <= 30mm\n\
+                            claim every rod.reach in (10mm, 100mm): distance(rod.far, rod.tip) \
+                            <= 90mm")), [
+        "claim every rod.reach: distance(rod.far, rod.tip) <= 30mm — refuted at rod.reach = 40 mm, \
          read at 37 places and refined: distance(rod.far, rod.tip) = 40 mm",
-        "claim over rod.reach: distance(rod.far, rod.tip) <= 90mm — no answer at rod.reach = 47.5 \
+        "claim every rod.reach: distance(rod.far, rod.tip) <= 90mm — no answer at rod.reach = 47.5 \
          mm, read at 37 places and refined: solve failed: max iterations reached",
     ]);
 }
@@ -666,16 +666,16 @@ fn a_swept_claim_refuses_what_it_does_not_judge() {
         assert!(said.len() == 1 && said[0].starts_with(code) && said[0].contains(words),
                 "{claims}: {said:?}");
     };
-    refused("claim over t { ground parallel arm }", "E040", "`parallel` is neither");
-    refused("claim over t { claim ground parallel arm }", "E040", "`parallel` is neither");
-    refused("claim over t { low >= 1mm }", "E103", "stands outside a swept claim");
-    refused("claim over t { distance(tip, ground) >= 2 }", "E103", "cannot be compared");
-    refused("claim over t { distance(tip, nope) >= 2mm }", "E101", "`nope` names no geometry");
+    refused("claim every t: ground parallel arm", "E040", "`parallel` is neither");
+    refused("claim every t: claim ground parallel arm", "E040", "`parallel` is neither");
+    refused("claim every t: low >= 1mm", "E103", "stands outside a swept claim");
+    refused("claim every t: distance(tip, ground) >= 2", "E103", "cannot be compared");
+    refused("claim every t: distance(tip, nope) >= 2mm", "E101", "`nope` names no geometry");
     refused("spin := frame\nfix(ratio == 1, advance == 0mm) spin\n\
-             claim over spin in (0deg, 90deg) { distance(tip, ground) >= 2mm }",
+             claim every spin in (0deg, 90deg): distance(tip, ground) >= 2mm",
             "E040", "turns no geometry a claim measures");
     // a bound is a limit claimed, along a parameter alone
     refused("spin := frame\nfix(ratio == 1, advance == 0mm) spin\n\
-             claim over spin in (0deg, 90deg) { tip distance(>= 2mm) ground }",
+             claim every spin in (0deg, 90deg): tip distance(>= 2mm) ground",
             "E040", "`distance` is neither");
 }

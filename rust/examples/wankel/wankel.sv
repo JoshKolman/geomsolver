@@ -95,7 +95,7 @@ in std.top {
     // its centre on the far side of the rotor's, about R from it
     private pivot := point hint(at: hub, toward: apex, by: -1, turn: 60deg)
     flank := arc(center: pivot, start: tip, end: next.tip)
-    crown coincident flank
+    crown in flank
   }
   // the first apex on the line of centres, `clearance` in from the generating one
   hub horizontal tip[0]
@@ -104,6 +104,4 @@ in std.top {
 }
 arc_rotor := solid(std.solids.Prism(face(flank[0], flank[1], flank[2]), from: 0mm, to: W))
 arc_rotor_at := arc_rotor at(seen_from: counter) 0deg
-claim over spin seen_from counter in (0deg, 1080deg) {
-  arc_rotor_at clear(clearance / 2) housing
-}
+claim every spin in (0deg, 1080deg): arc_rotor_at clear(clearance / 2) housing

@@ -52,7 +52,7 @@ in std.front {
   private b3 := point hint((0, 2))
   blank_section := horizontal (bb := line(b0, b1)) -> vertical (bo := line(b1, b2)) ->
                   horizontal (bt := line(b2, b3)) -> (ba := line(b3, b0)) -> close
-  b0 coincident spindle
+  b0 in spindle
   std.origin midpoint ba
   b1 distance(wheel_pitch + addendum, side: right) spindle
   length(thickness) bo
@@ -60,7 +60,7 @@ in std.front {
 
   // The pin: a short cylinder on the pinion's radius, taller than the blank is thick.
   private pin_at := point hint((18, 0))
-  pin_at coincident pinion_radius
+  pin_at in pinion_radius
   hub distance(pin_throw) pin_at
   private q0 := point hint((18, -3))
   private q1 := point hint((19.5, -3))

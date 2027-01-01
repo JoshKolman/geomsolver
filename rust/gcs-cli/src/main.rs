@@ -1406,7 +1406,8 @@ fn check_model(s: &Source, opts: &Opts, places: &mut Places) -> (u8, Option<Json
                 // shown, and converted by nothing: it is already in the units of the drawing
                 println!("  {n} = {}", expr::reading(SpecKind::Scalar, v));
             }
-            for note in off_a_mesh(&sk, &e.map, std::slice::from_ref(q)) {
+            for note in off_a_mesh(&sk, &e.map, std::slice::from_ref(q)).into_iter()
+                .chain(report::past_ends(&sk, &e.map, q)) {
                 println!("  note: {note}");
             }
             // a body a file gives has no face a path names: each by what it is (#993 stage 3)

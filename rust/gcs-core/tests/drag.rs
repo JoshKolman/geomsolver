@@ -744,11 +744,11 @@ in std.front {
   fix((90, 0)) k3
   cam := spline(k0, k1, k2, k3)
   p := point hint((10, 1))
-  p coincident rail
+  p in rail
   q := point hint((10, 30))
-  q coincident ring
+  q in ring
   s := point hint((75, 1))
-  s coincident cam
+  s in cam
 }
 ";
     let (prog, perr, lerr) = gcs_core::library::parse_linked(text);

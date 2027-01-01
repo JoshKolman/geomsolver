@@ -715,13 +715,15 @@ Part of the [contract](../../CLAUDE.md) the code is held to. Read it when you to
   words are known by the text: those it defines or names in a `use (…)` (`relation_words`); units
   join their number's run; `expr`'s functions, constants and measures are `builtin`.
 - **The notation of sets is drawn as its signs, and written as its words** (#783 P2): `in` as ∈,
-  `not in` as ∉, `some` as ∃, and `every` as ∀ ([0.206], read in a claim).  Which runs are signs is the core's (`syntax::ligatures`, FFI
+  `not in` as ∉, `some` as ∃, and `every` as ∀ ([0.206]), over a set's points and over what runs
+  alike ([0.411], `every t: …`).  Which runs are signs is the core's (`syntax::ligatures`, FFI
   `gcs_program_ligatures`, `core/program.ts::ligatures`), **standing on the colouring's scan**: `in`
   is one where it stands between two operands and is tinted a word (`p in S`, `t in (a, b)`,
   `repeat e in S`, `p := point in P`), so the block `in P { … }`, a label `in:`, a name and a word
   in a comment are none; `not in` is one sign over both words; `some` and `every` one before the
-  name each binds and its `:` or `in`; `or` stays a word.  The document, the clipboard, undo and every message keep
-  the ASCII — there is no second spelling to parse.  The editor draws a sign over exactly its
+  name each binds, or runs along (`every leg.s: …`), and its `:` or `in`; `or` stays a word.  The
+  document, the clipboard, undo and every message keep the ASCII — there is no second
+  spelling to parse.  The editor draws a sign over exactly its
   words' characters (`CodeEditor.ligating`): the words stay in the copy with their ink made
   invisible (`-webkit-text-fill-color`) inside a `.ligature` box whose `::after` is the sign,
   absolutely placed and centred on them, so nothing moves and the caret, a selection and a click

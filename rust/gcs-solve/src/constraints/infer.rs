@@ -214,7 +214,7 @@ pub fn infer_entity(
                 [] => Err(format!(
                     "`{over}` is no formal here, and no contact holding {} owns a slot `{over}`: a \
                      rate runs over a formal its body is given its running number in, or over the \
-                     slot of the contact holding its point — `rate(p over t)` of `p coincident(t == \
+                     slot of the contact holding its point — `rate(p over t)` of `p in(t == \
                      …) g`, or of `p coincident(under: m, t == …) q`",
                     name(at)
                 )),

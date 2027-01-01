@@ -39,7 +39,7 @@ fn a_vector_held_whole_is_as_long_as_what_it_holds() {
 #[test]
 fn an_axis_has_a_direction_and_an_origin() {
     let e = read("use std\np := point\nfix((5, 0, 0)) p\nt := axis\n\
-                  fix(dir == (0, 0, 1), origin == (5, 0, 0)) t\np coincident t\n");
+                  fix(dir == (0, 0, 1), origin == (5, 0, 0)) t\np in t\n");
     assert_eq!(own(&e, ent(&e, "t")),
                [(0.0, true), (0.0, true), (1.0, true), (5.0, true), (0.0, true), (0.0, true)]);
     // one member of one, and a seed by its member key

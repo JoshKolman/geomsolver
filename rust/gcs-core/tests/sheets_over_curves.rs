@@ -60,7 +60,7 @@ const LEVEL: &str = "
 lv := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 1, 0)))
 lv.u parallel(sense: same) std.x
 lv.v parallel(sense: same) std.y
-lv.origin coincident(t == v) side.r0
+lv.origin in(t == v) side.r0
 ";
 
 /// The half: the sheet over the port sides, its curve at `v` closed by a chord.
@@ -95,7 +95,7 @@ side := spline(w0.c, w1.c, w2.c, w3.c)
 lv := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 1, 0)))
 lv.u parallel(sense: same) std.x
 lv.v parallel(sense: same) std.y
-lv.origin coincident(t == 0.4) side.r0
+lv.origin in(t == 0.4) side.r0
 in lv {{
   sec := side at 0.4
 }}", waters()));
@@ -142,10 +142,10 @@ in lv {{
   shut := line(q3, q0)
   f := face(sec, shut)
 }}
-q0 coincident(t == v) r0
-q1 coincident(t == v) r1
-q2 coincident(t == v) r2
-q3 coincident(t == v) r3
+q0 in(t == v) r0
+q1 in(t == v) r1
+q2 in(t == v) r2
+q3 in(t == v) r3
 hull := solid({{ p | some v: p in f at v }})
 ", waters()));
     let first = determined(&format!("{WATERS}side := spline(w0.c, w1.c, w2.c, w3.c)
@@ -230,7 +230,7 @@ side := spline(w0.c, w3.c)
 lv := plane(u: hint(dir: (1, 0, 0)), v: hint(dir: (0, 1, 0)))
 lv.u parallel(sense: same) std.x
 lv.v parallel(sense: same) std.y
-lv.origin coincident(t == 0.3) side.r0
+lv.origin in(t == 0.3) side.r0
 in lv {{
   sec := side at 0.3
 }}", waters()));
@@ -256,10 +256,10 @@ in lv {{
   shut := line(q3, q0)
   f := face(sec, shut)
 }}
-q0 coincident(t == v) r0
-q1 coincident(t == v) r1
-q2 coincident(t == v) r2
-q3 coincident(t == v) r3
+q0 in(t == v) r0
+q1 in(t == v) r1
+q2 in(t == v) r2
+q3 in(t == v) r3
 hull := solid({{ p | some v: p in f at v }})
 ", waters(), LEVEL.replace("side.r0", "r0")));
     let (a, b) = (volume(&sheet, "hull"), volume(&by_hand, "hull"));
@@ -454,7 +454,7 @@ fn a_component_draws_a_sheets_curve_in_a_plane_of_its_own() {
   lv := plane
   lv.u parallel(sense: same) std.x
   lv.v parallel(sense: same) std.y
-  lv.origin coincident(t == v) of.side.r0
+  lv.origin in(t == v) of.side.r0
   in lv {{
     sec := of.side at v
     shut := line(sec.k3, sec.k0)
@@ -535,7 +535,7 @@ fix(origin == (0mm, 0mm, 18mm)) lv
 in lv {
   water := skin at s
   p := fix(x == 40mm) point hint((40, 15))
-  p coincident water
+  p in water
 }
 ";
     let e = build(text);
@@ -559,7 +559,7 @@ fn a_sheets_curve_is_read_in_a_block_on_one_line() {
 lv := plane
 lv.u parallel(sense: same) std.x
 lv.v parallel(sense: same) std.y
-lv.origin coincident(t == 0.5) side.r0
+lv.origin in(t == 0.5) side.r0
 in lv {{ sec := side at 0.5 }}
 ", WATERS.replace("param v: Scalar over (0, 1)\n", ""), waters()));
     let z = 0.375 * (AT[1].0 + AT[2].0) + 0.125 * AT[3].0;
@@ -595,7 +595,7 @@ component Cup() {
   param v: Scalar over (0, 1)
   lv := plane
   lv aligned std.top
-  lv.origin coincident(t == v) skin.r0
+  lv.origin in(t == v) skin.r0
   in lv {
     sec := skin at v
     shut := line(sec.k3, sec.k0)

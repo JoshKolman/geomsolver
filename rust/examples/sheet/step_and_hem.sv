@@ -27,10 +27,10 @@ component Strip(inner: Length, outer: Length, angle: Angle, r: Length, down: Int
     b := point hint((20, 20))
     c := point hint((55, 0))
     d := point hint((55, 20))
-    a coincident front
-    b coincident back
-    c coincident front
-    d coincident back
+    a in front
+    b in back
+    c in front
+    d in back
     first := vertical line(a, b)
     second := vertical line(c, d)
     p1 distance(inner, along: u) a

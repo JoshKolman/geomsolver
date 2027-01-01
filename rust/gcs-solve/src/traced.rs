@@ -553,7 +553,7 @@ impl Body {
         let marched = stated && n_formals == 2;
         if rows.iter().chain(&rates.rows).any(misplaced)
             || (!marched && rates.init.iter().any(|r| r.kind.drawn())) {
-            return Err("a point on a curve the drawing has, `p coincident(t == u) k`, is Cauchy \
+            return Err("a point on a curve the drawing has, `p in(t == u) k`, is Cauchy \
                 data: it is read in `initially { … }` of a body marched over two formals".into());
         }
         if !(1..=MAX_FORMALS).contains(&n_formals) || n_formals + n_theta > n_outer {

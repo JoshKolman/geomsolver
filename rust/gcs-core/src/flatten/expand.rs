@@ -1739,12 +1739,7 @@ impl<'a> Walk<'a> {
         let bounded = within.map(|(key, cmp, lo, hi)| {
             let mut bounded = r2.clone();
             if let Some(w) = bounded.form.written_mut() {
-                let marker = Name { text: crate::syntax::WITHIN.into(), span: key.span };
-                w.args = vec![crate::syntax::OpArg::Dim(lo.0, lo.1),
-                              crate::syntax::OpArg::Bound { cmp, span: key.span, hi,
-                                                            grow: None },
-                              crate::syntax::OpArg::Named(marker,
-                                                          crate::syntax::Arg::Word(key.text))];
+                w.to_within(key, cmp, lo, hi);
             }
             bounded
         });
@@ -1821,11 +1816,13 @@ impl<'a> Walk<'a> {
         let k = w.args.iter().position(|a| matches!(a, crate::syntax::OpArg::Within { .. }))?;
         let crate::syntax::OpArg::Within { key, cmp, lo, hi } = w.args.remove(k) else { return None };
         if key.text != "t" || w.word.text != "coincident" {
-            let m = format!("an interval is of a contact's place, `p coincident(t in (0, 1)) \
+            let m = format!("an interval is of a contact's place, `p in(t in (0, 1)) \
                              line(m, n)`: `{}` is no contact's `t`", key.text);
             self.err(Code::E040, key.span, m);
             return None;
         }
+        // the contact, whose place the bound beside it says: of an arc, no other (#1922)
+        w.lowered = crate::syntax::Lowered::No;
         Some((key, cmp, lo, hi))
     }
 
@@ -1874,8 +1871,8 @@ impl<'a> Walk<'a> {
         if c.declared {
             let name = Name { text: crate::syntax::ref_text(&c.formal), span: c.formal.span };
             let refused = match c.claimed {
-                true => format!("a swept claim states its interval, `claim over {0} in (a, b) \
-                                 {{ … }}`, or runs over a `param {0}: Angle over (a, b)`",
+                true => format!("a swept claim states its interval, `claim every {0} in (a, \
+                                 b): …`, or runs over a `param {0}: Angle over (a, b)`",
                                 name.text),
                 false => format!("limits hold over a parameter the drawing declares, `param {}: \
                                   Angle over (a, b)`", name.text),
@@ -1913,9 +1910,8 @@ impl<'a> Walk<'a> {
             let Some(r2) = self.settle_relation(rel, vals, scope) else { continue };
             body.push((Stmt { kind: StmtKind::Relation(r2), ..inner.clone() }, None));
         }
-        // a bound over a declared parameter is the limit `over t { … }` states, claimed (§9.8)
-        let limits = c.seen_from.is_none()
-            && self.parameter(&crate::syntax::ref_text(&c2.formal), scope).is_some();
+        // a bound over a declared parameter is the limit `every t: …` states, claimed (§9.8)
+        let limits = self.parameter(&crate::syntax::ref_text(&c2.formal), scope).is_some();
         let over = limits.then(|| Box::new(c2.stretch()));
         let any = !body.is_empty();
         let mut rest = Vec::with_capacity(body.len());
@@ -1945,7 +1941,7 @@ impl<'a> Walk<'a> {
         self.emit(StmtKind::ClaimOver(c2), st, scope, path);
     }
 
-    /// **`over t { … }`, limits all along a parameter** (#74): each statement of the body walked
+    /// **`every t: …`, limits all along a parameter** (#74): each statement of the body walked
     /// where the block stands, as any relation is, and what it makes a limit over the stretch.
     /// Each MUST be a bound: an equation at every instant is no limit, and nothing is declared.
     fn walk_limits(
@@ -1958,12 +1954,6 @@ impl<'a> Walk<'a> {
     ) {
         let over = c.stretch();
         let name = crate::syntax::ref_text(&c.formal);
-        if let Some(g) = &c.seen_from {
-            self.once(Code::E040, g.span, format!(
-                "limits hold over a declared parameter, not a frame's roll: write `over {name} {{ \
-                 … }}`"));
-            return;
-        }
         for st in &c.body {
             let from = self.out.len();
             match &st.kind {
@@ -1978,9 +1968,9 @@ impl<'a> Walk<'a> {
             if made.is_empty() || !made.clone().all(|k| states(&self.out[k].0)) {
                 self.out.take_from(from);
                 self.once(Code::E040, st.span, format!(
-                    "`over {name} {{ … }}` holds limits, each a bound on a distance or an angle \
+                    "`every {name}: …` holds limits, each a bound on a distance or an angle \
                      (`m distance(>= 3mm) g`), which the drawing's free numbers move to meet; \
-                     this is none: `claim over {name} {{ … }}` judges what the drawing comes to"));
+                     this is none: `claim every {name}: …` judges what the drawing comes to"));
                 continue;
             }
             for k in made {
@@ -2612,7 +2602,7 @@ impl Walk<'_> {
             }
             let Some(w) = r.form.written() else { continue };
             let [rp, rq] = &w.ops[..] else { continue };
-            if w.word.text != "coincident" || !w.args.is_empty() {
+            if !w.contact() || !w.args.is_empty() {
                 continue;
             }
             // the point first: `P coincident p` puts the plane through the point, by a row

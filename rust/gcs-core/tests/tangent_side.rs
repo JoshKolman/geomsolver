@@ -13,7 +13,7 @@ fn belt(near: &str, far: &str) -> String {
     format!("unit mm\nuse std\nin std.front {{\n  o := point\n  c := point\n  fix((0, 0)) o\n  \
              fix((30, 0)) c\n  big := circle(center: o)\n  small := circle(center: c)\n  \
              radius(10mm) big\n  radius(4mm) small\n  p := point hint((1, -10))\n  \
-             q := point hint((30, -4))\n  p coincident big\n  q coincident small\n  \
+             q := point hint((30, -4))\n  p in big\n  q in small\n  \
              l := line(p, q)\n  l tangent({near}) big\n  l tangent({far}) small\n}}\n")
 }
 
@@ -58,7 +58,7 @@ fn it_is_the_orientation_a_drawing_wrote() {
 fn a_component_hands_its_side_on() {
     let src = "unit mm\nuse std\ncomponent Run(s: Side) {\n  in std.front {\n    o := point\n    \
                fix((0, 0)) o\n    k := circle(center: o)\n    radius(10mm) k\n    \
-               p := point hint((3, 9))\n    q := point\n    fix((30, 0)) q\n    p coincident k\n    \
+               p := point hint((3, 9))\n    q := point\n    fix((30, 0)) q\n    p in k\n    \
                l := line(p, q)\n    l tangent(at: p1, side: s) k\n  }\n}\n\
                a := Run(s: left)\nb := Run(s: right)\n";
     let (e, sk) = read_solved(src);

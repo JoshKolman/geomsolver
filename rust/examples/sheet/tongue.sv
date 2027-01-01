@@ -44,8 +44,8 @@ component Tongue(relief: Length, bent: Int = 1) {
     length(56mm) right
     a := point hint((-4, 1))
     b := point hint((-4, 31))
-    a coincident right
-    b coincident left
+    a in right
+    b in left
     fold := vertical line(a, b)
     p3 distance(2mm, along: u) a
   }
@@ -69,8 +69,8 @@ component Tapered(bent: Int = 1) {
     q offset(dx: 60mm, dy: 8mm) p
     a := point hint((30, -16))
     b := point hint((30, 18))
-    a coincident right
-    b coincident left
+    a in right
+    b in left
     fold := vertical line(a, b)
     p distance(30mm, along: u) a
   }

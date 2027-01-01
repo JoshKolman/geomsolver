@@ -59,7 +59,7 @@ impl Selection {
     }
 }
 
-/// A relation a datum is dropped with: `v0 coincident p`, `v0 distance(20) v1`.
+/// A relation a datum is dropped with: `p in v0`, `v0 distance(20) v1`.
 struct Said {
     a: String,
     word: &'static str,
@@ -87,7 +87,7 @@ fn said(a: impl Into<String>, word: &'static str, b: impl Into<String>) -> Said 
 /// | a point, a plane  | —                                    | its normal through the point     |
 /// | two planes        | —                                    | where they meet                  |
 ///
-/// A ray is a drawn line or an axis.  Every relation is an ordinary statement (`v0 coincident p`,
+/// A ray is a drawn line or an axis.  Every relation is an ordinary statement (`p in v0`,
 /// `t perpendicular v0`), its kind the elaborator's to read off the operands, so the datum is
 /// constrained further like anything else; the seeds are read off the drawing `sk`, so the first
 /// solve starts at the answer meant.  `current` is the plane being drawn on (`None` the page).
@@ -136,9 +136,9 @@ pub(super) fn set_off(sk: &Sketch) -> f64 {
     round_sig(crate::overview::axis_reach(sk) / 5.0, 1)
 }
 
-/// `p coincident x`, for each of the points: an axis through each.
+/// `p in x`, for each of the points: an axis or a plane through each.
 fn through(points: &[(String, [f64; 3])], x: &str) -> Vec<Said> {
-    points.iter().map(|(p, _)| said(p.clone(), "coincident", x)).collect()
+    points.iter().map(|(p, _)| said(p.clone(), "in", x)).collect()
 }
 
 /// The plane's row of `add_datum`'s table: its declaration, seeded with the frame the rule reads
@@ -181,7 +181,7 @@ fn plane_datum(sk: &Sketch, sel: &Selection, current: &crate::plane::Basis, name
             let f = Basis::explicit(a.dir, b.dir)
                 .or_else(|| Basis::explicit(a.dir, sub(b.at, a.at)))
                 .ok_or("the two lie along one line: they make no single plane")?;
-            let held = rays.iter().map(|r| said(r.name.clone(), "coincident", name));
+            let held = rays.iter().map(|r| said(r.name.clone(), "in", name));
             (Basis { o: a.at, ..f }, held.collect())
         }
         // parallel, and as far off as it is set: the offset stated, so it is sized at once
@@ -195,11 +195,9 @@ fn plane_datum(sk: &Sketch, sel: &Selection, current: &crate::plane::Basis, name
                          points, a point and a line or axis, two lines or axes, or a plane"
             .into()),
     };
-    // the points the plane passes through come first, as they are selected: the plane through
-    // each, a row, so it may lie on a point's own plane — `a coincident v0` would draw the point
-    // in it too (§6.7)
-    let mut all: Vec<Said> =
-        points.iter().map(|(p, _)| said(name, "coincident", p.clone())).collect();
+    // the points the plane passes through come first, as they are selected, each drawn in it too
+    // (§6.7)
+    let mut all = through(points, name);
     all.append(&mut rest);
     let seed = |d: [f64; 3]| vec![syntax::Kid::Hint(syntax::KidSeed { v: seed_round(d), axis: true,
         ..Default::default() })];
@@ -235,7 +233,7 @@ fn axis_datum(sk: &Sketch, sel: &Selection, current: &crate::plane::Basis, name:
         (0, 0, 1) => {
             let (p, b) = &planes[0];
             (b.normal(), b.o, vec![said(n.clone(), "perpendicular", p.clone()),
-                                   said(format!("{p}.origin"), "coincident", n.clone())])
+                                   said(format!("{p}.origin"), "in", n.clone())])
         }
         (0, 0, 2) => {
             let (a, b) = (&planes[0].1, &planes[1].1);
@@ -243,7 +241,7 @@ fn axis_datum(sk: &Sketch, sel: &Selection, current: &crate::plane::Basis, name:
                 "the two planes are parallel: they do not meet")?;
             let at = crate::csg::meet(a.normal(), a.along_normal(), b.normal(), b.along_normal(), d)
                 .ok_or("the two planes are parallel: they do not meet")?;
-            (d, at, planes.iter().map(|(p, _)| said(n.clone(), "coincident", p.clone())).collect())
+            (d, at, planes.iter().map(|(p, _)| said(n.clone(), "in", p.clone())).collect())
         }
         _ => return Err("an axis is dropped with nothing selected, or through a point, two points, \
                          along a line or an axis, square to a plane, a plane through a point, or \
@@ -265,8 +263,8 @@ fn axis_datum(sk: &Sketch, sel: &Selection, current: &crate::plane::Basis, name:
 ///
 /// ```text
 /// v1 := plane(u: hint(dir: …), v: hint(dir: …)) hint(origin: …)
-/// v1.origin coincident b0.near.surface
-/// v1 tangent(at: v1.origin) b0.near.surface
+/// v1.origin in boundary(b0.near.side)
+/// v1 tangent(at: v1.origin) boundary(b0.near.side)
 /// ```
 ///
 /// — so it follows the face wherever the solid's extents and profile take it, and keeps the

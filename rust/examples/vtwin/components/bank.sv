@@ -41,7 +41,7 @@ component Bank(pin: point, piv: point, z: Length) {
     crown := point hint(x: pin.x + L * cos(atan2(piv.y - pin.y, piv.x - pin.x)),
                      y: pin.y + L * sin(atan2(piv.y - pin.y, piv.x - pin.x)))
     rod := line(pin_z, crown)
-    piv_z coincident rod
+    piv_z in rod
     pin_z distance(L) crown
 
     // The piston's frame, pointing down from its crown to the pin.

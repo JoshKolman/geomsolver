@@ -83,6 +83,8 @@ either, and the third as one touching the bspline so. Two sheets swept straight 
 where they sweep one curve, however long each is (#1936, `one_sweep`): a spline's flank on its shaft
 and in its shorter hub, which were two nets, refused as coinciding to higher order (#717). Nothing is
 widened by it: the curves are compared as above, pole by pole, seen along the way they are swept.
+Two knots a rounding apart are one (`one_knot`): a profile drawn twice and solved twice has its poles
+and its knots to the last digit or so, and is one curve.
 
 ## Two solids with nothing in common share nothing deeper than is stated
 

@@ -62,6 +62,8 @@ mod on_chain;
 mod bound;
 mod members;
 mod lists;
+mod tools;
+mod bounded;
 mod given;
 pub(crate) mod said;
 
@@ -539,6 +541,9 @@ pub struct Expansion {
     /// **Every point of a curve, or some** (#74): each point a drawn curve's quantifier binds, by
     /// absolute key, whether it is `every`, and where its curve is written.
     pub ranging: BTreeMap<String, (bool, Span, crate::syntax::StmtId)>,
+    /// Each line whose piece a claim puts on a face (#1922), by absolute key, and
+    /// what the source calls the piece: `std.sets.Segment(a, b)`.
+    pub pieces: BTreeMap<String, String>,
     /// The solids a block runs over the faces of, whose faces were not given (#183 F4): the
     /// elaborator names them once it has built the solids, and expands again.
     pub face_repeats: BTreeSet<String>,
@@ -981,7 +986,7 @@ pub struct MeasuredClaim {
     pub cond: crate::expr::Cond,
     /// The numbers it reads by the names it reads them by, worked out where it stands.
     pub env: BTreeMap<String, crate::expr::Aff>,
-    /// The sweep it is judged over, where it stands in a `claim over` (#74): the elaborator's.
+    /// The sweep it is judged over, where it stands in a `claim every t:` (#74): the elaborator's.
     pub over: Option<crate::model::Sweep>,
 }
 
@@ -1206,6 +1211,10 @@ struct Walk<'a> {
     /// Each family's instance whose body says a sweep, or a part of one, by absolute name (#737,
     /// `said`): what it says as the scope of the call that made it names it, that scope beside it.
     said: BTreeMap<String, (said::Gathered, Scope)>,
+    /// The formals typed `face` and bound, by absolute name (`bounded`).
+    faced: BTreeSet<String>,
+    /// The names of those, as their families write them.
+    faced_names: BTreeSet<String>,
     /// A formal bound to an actual: one name for what another names.  Resolved transitively,
     /// after the walk.
     aliases: Vec<(String, Ref, Scope)>,
@@ -1459,6 +1468,9 @@ struct WordState {
     /// application's bound variables.  A ring's representative is judged by the argument as
     /// written (E021), and not again where a body reads the name (#226).
     arguments: BTreeSet<String>,
+    /// The statements a word's body places a point of its own by, claimed with the word's use until
+    /// what the point is in is known (`Walk::memberships`): each by its statement and its scope.
+    placing: BTreeSet<(crate::syntax::StmtId, String)>,
     /// The applications whose body declares something, by prefix: an operand read there may be
     /// built on rather than related, which a ring's instance may not do with its frame's datums
     /// (#566).
@@ -1502,6 +1514,8 @@ struct SetState<'a> {
     binders: BTreeMap<String, (String, String)>,
     /// Each point bound along a drawn curve — see `Expansion::ranging`.
     ranging: BTreeMap<String, (bool, Span, crate::syntax::StmtId)>,
+    /// Each line whose piece a claim puts on a face — see `Expansion::pieces`.
+    pieces: BTreeMap<String, String>,
     /// Each band of a recognised sheet at a probe (#645) — see `Expansion::sheets`.
     sheets: Vec<developable::SheetInfo>,
     shells: Vec<developable::EnclosedInfo>,
@@ -1510,6 +1524,9 @@ struct SetState<'a> {
     /// Those of `probes` a solid's set is read at: its own, and each a statement of that set reads
     /// another at (a `some`'s binder, a complement's point).  A claim's or a measurement's is none.
     of_solids: BTreeSet<String>,
+    /// Those a measurement in a solid's set reads another set at (`measured_sets`), and each point
+    /// that set reads another at in turn: what is in a closed curve there is in its face (`bounded`).
+    measured: BTreeSet<String>,
     /// See `SourceMap::made_of`.
     made_of: BTreeSet<String>,
     /// The last set `made_with` noted, and how much of its name it shared with what it was for.
@@ -1522,6 +1539,8 @@ struct SetState<'a> {
     broken: BTreeSet<String>,
     /// Whether the names of each set's body were judged (`Walk::set_names`).
     judged: bool,
+    /// How many of `made` a round has asked what their points are in (`Site::told`).
+    told: usize,
     /// How many errors were said, one said already counted again each time: whether a use of a
     /// set was refused is whether this grew.
     errors: usize,
@@ -1868,6 +1887,8 @@ impl<'a> Walk<'a> {
             solid_names: given_names,
             said: BTreeMap::new(),
             directions: BTreeSet::new(),
+            faced: BTreeSet::new(),
+            faced_names: BTreeSet::new(),
             aliases: Vec::new(),
             on_paths: BTreeSet::new(),
             listed: Vec::new(),
@@ -1923,17 +1944,20 @@ impl<'a> Walk<'a> {
                 probes: Probes::default(),
                 binders: BTreeMap::new(),
                 ranging: BTreeMap::new(),
+                pieces: BTreeMap::new(),
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(), said: BTreeSet::new(), broken: BTreeSet::new(),
                 errors: 0, refused: BTreeSet::new(),
                 swept: BTreeMap::new(), unmade: BTreeSet::new(),
                 judged: false,
+                told: 0,
                 cut: false,
                 within: Vec::new(),
                 using: None,
                 unplaced: BTreeSet::new(),
                 of_solids: BTreeSet::new(),
+                measured: BTreeSet::new(),
                 made_of: BTreeSet::new(),
                 noted: (String::new(), 0),
             },
@@ -2149,7 +2173,10 @@ impl<'a> Walk<'a> {
 
     /// `finish`, and the arguments found to be no group, set or number where one is taken.
     fn finish_found(mut self) -> (Expansion, Found) {
+        // a solid swept from a curve is swept from its face, before a block reads its faces
+        self.bounded_faces(None);
         self.expand_pending();
+        self.memberships(None);
         self.expand_fits();
         self.expand_sheets();
         // what each reading at an instant reads, once every name is known (#391 S2): a solid's
@@ -2157,11 +2184,20 @@ impl<'a> Walk<'a> {
         self.settle_readings();
         // a set's uses, once every set is known (§6.21) — a solid's faces among them — and a use
         // may hold a block over a chain
+        // (a set a body is made with is a solid first, [0.412])
+        self.tools();
+        self.bounded_faces(None);
         self.face_sets();
         self.expand_sets();
         // each development, its set known (#645)
         self.developments();
         self.expand_pending();
+        // and one a block over a chain, a set or a solid's faces stated
+        if self.tools() {
+            self.face_sets();
+            self.expand_sets();
+        }
+        self.bounded_faces(None);
         self.expand_fits();
         self.expand_sheets();
         self.listed_names();
@@ -2227,6 +2263,7 @@ impl<'a> Walk<'a> {
             refused: self.sets.refused,
             binders: self.sets.binders,
             ranging: self.sets.ranging,
+            pieces: self.sets.pieces,
             sheets: self.sets.sheets,
             shells: self.sets.shells,
             sets: self.sets.by,

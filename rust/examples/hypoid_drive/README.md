@@ -106,7 +106,7 @@ judges seventeen claims, about three minutes in all:
 - each shaft is 1 mm clear of the other member's blank, and the two shafts are 1 mm clear of each
   other;
 - each handle is 0.2 mm clear of its crank and its pin (0.3 mm by design);
-- each crank, turned with its shaft through a whole turn (`claim over gear_turn in (0deg,
+- each crank, turned with its shaft through a whole turn (`claim every gear_turn in (0deg,
   360deg)`), is 2 mm clear of the frame and of the other member.
 
 The cranks turn in slabs beyond their members, and the slabs are apart. Each crank's reach,
@@ -114,7 +114,7 @@ The cranks turn in slabs beyond their members, and the slabs are apart. Each cra
 turns clear of the table.
 
 The swept claims read solids of instances, `frame.body` and `pair.pinion_member.material`, and
-this design is what made them possible. Until it, a name inside `claim over … { … }` was not
+this design is what made them possible. Until it, a name inside such a claim was not
 resolved the way the same claim outside the block is (`flatten/resolve.rs`). The gate is
 `gcs-core/tests/solid_claim.rs`'s `a_claim_over_a_motion_reads_the_solids_of_instances`.
 `gcs-core/tests/hypoid_drive.rs` holds the drive: DOF 0, each part of its own built exactly, each

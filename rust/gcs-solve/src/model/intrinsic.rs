@@ -221,6 +221,9 @@ impl Sketch {
                 let on = |q: u32, plane: usize| Constraint::new(CKind::PointOnPlane,
                     vec![point(q), ent(EntRef::frame(plane))]);
                 let mut rows = Vec::new();
+                if self.one_plane(p as usize, t as usize) {
+                    return vec![Constraint::new(CKind::Coincident3, vec![point(p), point(t)])];
+                }
                 if let Some(plane) = self.plane_of(p as usize) {
                     rows.push(on(t, plane));
                     let (a, b) = (EntRef::point(p as usize), EntRef::point(t as usize));

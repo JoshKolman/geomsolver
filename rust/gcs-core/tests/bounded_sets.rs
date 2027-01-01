@@ -1,5 +1,5 @@
 //! **A bounded set** (§6.21, §9.6; #109): a condition in a set's body that adds no row bounds
-//! where on the set its point is — `{ p | p coincident c; ccw(b, a, p) }` is the arc of `c` on one
+//! where on the set its point is — `{ p | p in c; ccw(b, a, p) }` is the arc of `c` on one
 //! side of its chord.  A point or a tangency's contact on it takes the root the condition keeps,
 //! and where none does the solve says so: the condition is never dropped.
 use gcs_core::program::Elaborated;
@@ -12,7 +12,7 @@ use crate::common::{ent, read, refused, text::solved};
 fn quarter(view: &str) -> String {
     format!("unit mm\nuse std\nuse std.sets\nin {view} {{\n  o := point\n  a := point\n  \
              b := point\n  c := circle(center: o)\n}}\nfix((0, 0)) o\nfix((10, 0)) a\n\
-             fix((0, 10)) b\nradius(10mm) c\narc := {{ p | p coincident c; ccw(b, a, p) }}\n")
+             fix((0, 10)) b\nradius(10mm) c\narc := {{ p | p in c; ccw(b, a, p) }}\n")
 }
 
 fn at(e: &Elaborated, name: &str) -> (f64, f64) {
@@ -80,7 +80,7 @@ fn a_family_of_arcs() {
     let src = quarter("std.front");
     let src = src.split("arc :=").next().unwrap();
     let e = solved(&format!("{src}component Arc(c: circle, from: point, to: point) := \
-                             {{ p | p coincident c; ccw(to, from, p) }}\n\
+                             {{ p | p in c; ccw(to, from, p) }}\n\
                              short := Arc(c, from: a, to: b)\nlong := Arc(c, from: b, to: a)\n\
                              q := point in std.front hint((3, 3))\nq in short\n\
                              w := point in std.front hint((3, 3))\nw in long\n"));
@@ -96,7 +96,7 @@ fn a_turn_is_read_in_the_plane_its_points_are_drawn_in() {
                 fix((0, 0)) a\nfix((10, 0)) b\n";
     for (turn, sign) in [("a, b, p", 1.0), ("b, a, p", -1.0)] {
         let e = solved(&format!("{head}p := point hint((5, 1, 1))\np distance(10mm) a\n\
-                                 p distance(10mm) b\np coincident std.front\nccw({turn})\n"));
+                                 p distance(10mm) b\np in std.front\nccw({turn})\n"));
         let z = e.sketch.world_point(ent(&e, "p").i())[2];
         assert!((z - sign * 75f64.sqrt()).abs() < 1e-9, "{turn}: {z}");
     }
@@ -111,7 +111,7 @@ fn a_turn_is_read_in_the_plane_its_points_are_drawn_in() {
 /// any conjunction's outside is.  The turn was kept as written, so half the outside was lost.
 #[test]
 fn outside_a_cut_disc_is_no_one_root() {
-    let src = quarter("std.front").replace("p coincident c;", "p distance(<= 10mm) o;");
+    let src = quarter("std.front").replace("p in c;", "p distance(<= 10mm) o;");
     let src = format!("{src}q := point in std.front hint((-20, -20))\nq not in arc\n");
     refused(&src, "E040", "where any one fails", "not in");
 }

@@ -814,7 +814,7 @@ fn no_check_leaves_the_claims_about_solids_unjudged_and_says_so() {
     // "this builds" (#762)
     assert!(text.contains(CLAIM_LEFT), "{text}");
     assert!(text.contains("note: no solid was built"), "{text}");
-    assert!(!text.contains("sampling 37 poses") && !text.contains("claim over"), "{text}");
+    assert!(!text.contains("sampling 37 poses") && !text.contains("claim every"), "{text}");
     let out = run(&[path, "--no-check", "--json"]);
     assert_eq!(out.status.code(), Some(0));
     let json = gcs_core::json::parse(&String::from_utf8(out.stdout).unwrap()).unwrap();
@@ -865,7 +865,7 @@ fn no_diagnose_says_what_it_leaves_unjudged() {
         // the output that would carry the line judges it, and is refused
         (format!("{drawn}{off}"), &flat, 1, [0, 1]),
         // claimed, not stated, it is a claim, which no output reads
-        (format!("{drawn}claim every q in score: q in disc.far\n"), &["--no-diagnose"], 0, [1, 0]),
+        (format!("{drawn}claim score in disc.far\n"), &["--no-diagnose"], 0, [1, 0]),
         (format!("{drawn}{refuted}{off}"), &["--no-diagnose"], 0, [1, 1]),
         (drawn.to_string(), &["--no-diagnose"], 0, [0, 0]),
         (drawn.to_string(), &["--no-check", "--no-diagnose"], 0, [0, 0]),
@@ -910,7 +910,7 @@ fn a_claim_over_faces_is_judged_or_said_left_under_every_flag() {
     // solved off its seed: the faces are the solved drawing's, not the seeded one's
     let drawn = "unit mm\nuse std\nuse std.place (horizontal)\nuse std.solids\nin std.top {\n  o := point\n  \
         fix((0mm, 0mm)) o\n  p := point hint((3mm, 0mm))\n  l := line(o, p)\n  horizontal l\n  \
-        length(5mm) l\n  rim := circle(center: o) hint(r: 3mm)\n  p coincident rim\n}\n\
+        length(5mm) l\n  rim := circle(center: o) hint(r: 3mm)\n  p in rim\n}\n\
         part := solid(std.solids.Prism(face(rim), from: 0mm, to: 3mm))\n";
     let refuted = "claim every b in part.faces: radius(b) >= 9mm\n";
     let holds = "claim every b in part.faces: area(b) > 1mm^2\n";
@@ -978,9 +978,9 @@ fn a_claim_over_faces_is_judged_or_said_left_under_every_flag() {
 fn no_diagnose_drops_no_other_claim_in_silence() {
     let dir = std::env::temp_dir().join(format!("solventc-drawn-left-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let drawn = "unit mm\nuse std\nuse std.place (vertical, coords)\nin std.top {\n  p := point\n  \
+    let drawn = "unit mm\nuse std\nuse std.sets\nuse std.place (vertical, coords)\nin std.top {\n  p := point\n  \
         q := point\n  fix((0mm, 0mm)) p\n  fix((9mm, 0mm)) q\n  l := line(p, q)\n}\n";
-    let block = "claim {\n  m := point hint((4mm, 0mm)) in std.top\n  m coincident l\n  \
+    let block = "claim {\n  m := point hint((4mm, 0mm)) in std.top\n  m in l\n  \
         p distance(4mm) m\n}\n";
     let source = dir.join("drawn.sv");
     let path = source.to_str().unwrap();
@@ -991,7 +991,7 @@ fn no_diagnose_drops_no_other_claim_in_silence() {
     let many = DRAWN_LEFT.replace("1 claim ", "2 claims ").replace("it holds is", "they hold is");
     for (claims, one, two) in [
         ("claim vertical l\n".to_string(), 1, 0),
-        ("claim every r in l: r distance(<= 2mm) p\n".to_string(), 1, 0),
+        ("claim every r in std.sets.Segment(l.p1, l.p2): r distance(<= 2mm) p\n".to_string(), 1, 0),
         // a word of two rows, and a block of two, are a claim each
         ("claim q coords(du: 9mm, dv: 0mm) std.top\n".to_string(), 1, 0),
         (block.to_string(), 1, 0),
@@ -1054,7 +1054,7 @@ fn a_mark_off_its_face_fails_the_run_and_one_on_the_stock_is_said() {
     assert_eq!(out.status.code(), Some(1));
     assert!(text(&out.stderr).contains("`score` is stated to lie on `disc.far`"), "{}", text(&out.stderr));
     assert!(!step.exists());
-    let claimed = run(&[&written("claimed.sv", "30", "claim every q in score: q in disc.far")]);
+    let claimed = run(&[&written("claimed.sv", "30", "claim score in disc.far")]);
     assert_eq!(claimed.status.code(), Some(0));
     assert!(text(&claimed.stdout).contains("claim score in disc.far — refuted: "));
     let stock = written("stock.sv", "5", "score in disc.far\npart := solid(disc)\nin std.top {\n  \
@@ -2391,7 +2391,7 @@ component StarOutline(top: plane, s: StarSizes) {
       hub distance(s.waist / 2 + s.fillet_r) fillet_c
       line(fillet_c, tip_c) equal line(fillet_c, next.tip_c)
       ccw(hub, tip_c, fillet_c)
-      apex coincident(t == s.span / (s.span - 2 * s.tip_r)) line(hub, tip_c)
+      apex in(t == s.span / (s.span - 2 * s.tip_r)) line(hub, tip_c)
       p1 := point hint((tip_c.x, s.tip_r))
       p2 := point hint((fillet_c.x - 0.2 * s.fillet_r, fillet_c.y - 0.98 * s.fillet_r))
       p3 := point hint((fillet_c.x - 0.98 * s.fillet_r, fillet_c.y - 0.2 * s.fillet_r))

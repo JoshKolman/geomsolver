@@ -223,7 +223,7 @@ fn spins(square: &str) -> String {
 unit mm
 use std
 f spins(ratio) o := {{
-  o coincident f.axis
+  o in f.axis
   {square}
   fix(ratio == ratio, advance == 0mm) f
 }}
@@ -816,7 +816,7 @@ fn a_word_in_a_body_leaves_the_outer_use_its_operands() {
     assert_eq!(said(&e), ["c ties k", "c ties k"]);
     let e = read("use std\nup l := l.p1 level(u) l.p2\nin std.front {\n  o := fix((0, 0)) point\n}\n\
                   c := circle(center: o) hint(r: 20)\nradius(20) c\nS := { p |\n  \
-                  h := point in std.front hint((20, 0))\n  h coincident c\n  k := line(h, p)\n  up k\n  \
+                  h := point in std.front hint((20, 0))\n  h in c\n  k := line(h, p)\n  up k\n  \
                   p distance(5) h\n}\nq := point in std.front hint((20, 5))\nq in S\n");
     assert_eq!(e.map.word_of(e.sketch.user_constraints().last().unwrap().id).unwrap().word, "in");
 }

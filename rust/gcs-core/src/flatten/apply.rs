@@ -305,11 +305,11 @@ impl<'a> Walk<'a> {
             self.words.declaring.insert(prefix);
         }
         // — and a `fix` holding what it declares (§6.25, `std.measures`'s held axes)
+        let own = |o: &Ref| o.path.is_empty()
+            && made.iter().any(|m| m.rsplit('.').next() == Some(o.root.text.as_str()));
         let places = |r: &Relation| r.form.written().is_some_and(|w| {
             (w.word.text == "coincident" && w.rates.is_empty() || w.word.text == "fix")
-                && w.ops.first().is_some_and(|o| o.path.is_empty() && made.iter().any(|m| {
-                    m.rsplit('.').next() == Some(o.root.text.as_str())
-                }))
+                && w.ops.first().is_some_and(&own)
         });
         // the sets a statement came through (#212): the use's, then those an inner use stamped
         // — the first of them, which name a term (`regions::term_name`): every statement of a chain
@@ -382,7 +382,16 @@ impl<'a> Walk<'a> {
             }
             // — but in a claim's block (#460), where what the body makes is a witness and the
             // `coincident` placing it is the claim's like every other row
-            r.claim |= u.rel.claim && (u.rel.witness.is_some() || !places(r));
+            let claimed = u.rel.claim && (u.rel.witness.is_some() || !places(r));
+            // `foot in l`, what `l` is not known yet (#1922)
+            let untold = claimed && !r.claim && u.rel.witness.is_none() && r.form.written()
+                .is_some_and(|w| w.word.text == "inside"
+                    && w.lowered == crate::syntax::Lowered::Set
+                    && w.ops.first().is_some_and(&own));
+            if let (true, Some(id)) = (untold, sc.pred.written) {
+                self.words.placing.insert((id, sc.prefix().to_string()));
+            }
+            r.claim |= claimed;
             r.witness = r.witness.or(u.rel.witness);
             r.initially |= u.rel.initially;
             if placed == Some(i) {

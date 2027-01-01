@@ -74,7 +74,7 @@ fn a_value_is_read_in_any_dimension() {
         component Held(l: Line, x: Point, turned: Angle) {\n  f := frame\n  g := frame\n  f turns l\n  \
           g turns l\n  fix(value == turned) f\n  fix(value == 2 * f.value) g\n  G := x at g\n}\n\
         held := Held(up, x, turned: a.value)\n\
-        p := point hint((0, 0, 10))\np coincident up\np distance(s.value + 1mm) u0\n\
+        p := point hint((0, 0, 10))\np in up\np distance(s.value + 1mm) u0\n\
         B := x at b\n");
     near(at(&e, "B"), put(20., 0.), "through a named number");
     near(at(&e, "q"), [3., 1., 0.], "a word's argument");
@@ -136,7 +136,7 @@ fn a_value_read_over_a_parameter_is_followed() {
     let e = doc("param t: Angle over (0deg, 360deg)\na turns up\nfix(value == 2 * t) a\n\
         b turns up\nfix(value == -0.5 * a.value) b\n\
         s slides up\nfix(value == 5mm * (1 - cos(a.value))) s\n\
-        p := point hint((0, 0, 10))\np coincident up\np distance(10mm + s.value) u0\n\
+        p := point hint((0, 0, 10))\np in up\np distance(10mm + s.value) u0\n\
         B := x at b\nS := x at s\n\
         r := x at(under: s) 25deg\n");
     near(at(&e, "r"), put(0., 5. * (1. - 50f64.to_radians().cos())), "an instant of the drive");

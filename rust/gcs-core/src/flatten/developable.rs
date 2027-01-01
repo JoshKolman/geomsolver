@@ -95,7 +95,7 @@ pub(super) fn sheet_body(lit: &SetLit) -> Option<SheetBody> {
     let mut touches: Vec<(&str, &str, &Ref, Option<String>)> = Vec::new();
     for w in rest {
         match w.word.text.as_str() {
-            "coincident" if w.args.is_empty() && w.ops.len() == 2 => {
+            _ if w.contact() && w.args.is_empty() && w.ops.len() == 2 => {
                 let x = bare(&w.ops[0])?;
                 if ![m, n].contains(&x) || on.contains_key(x) || decls.contains_key(w.ops[1].root.text.as_str()) {
                     return None;
@@ -446,7 +446,7 @@ impl Walk<'_> {
         }
         let outer: Vec<&crate::syntax::Written> = site.lit().body.iter().filter_map(written).collect();
         let [w] = outer.as_slice() else { return None };
-        if w.word.text != "coincident" || w.ops.len() != 2 || bare(&w.ops[0]) != Some(q) {
+        if !w.contact() || w.ops.len() != 2 || bare(&w.ops[0]) != Some(q) {
             return None;
         }
         // the hoisted set its body is outside of, written in the same body and reading its names

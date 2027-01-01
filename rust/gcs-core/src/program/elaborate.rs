@@ -50,7 +50,7 @@ pub(super) struct Elab<'p> {
     /// The contacts with a spline whose place along it nothing wrote, each sought where the curve
     /// passed nearest its point as it was stated (`entities::sheet_seeds`).
     pub(super) sought: BTreeSet<u32>,
-    /// The sweep of each claim over measurements a `claim over` holds (#74), by its place in
+    /// The sweep of each claim over measurements a `claim every t: …` holds (#74), by its place in
     /// `Expansion::measured_claims`.
     pub(super) swept: Vec<(u32, crate::model::Sweep)>,
     /// The planar profiles whose tool waits for the rows (#70, `generated::late`).
@@ -638,6 +638,7 @@ fn geometry(cx: &mut Elab<'_>, flat: &Flat<'_>) -> Vec<Deferred> {
         // and what is read turned round of its kind (#1897)
         opposites::made(sk, res, map, kind, &flat.expansion.opposites);
     }
+    entities::stated_radii(sk, res, &flat.stating, &mut deferred);
     deferred
 }
 
@@ -671,6 +672,11 @@ fn memberships(
         ..Default::default()
     };
     cx.ranging = super::ranging::bound(&cx.res, &expansion.ranging);
+    for (key, said) in &expansion.pieces {
+        if let Some(&line) = cx.res.of.get(key) {
+            cx.map.set_of.insert(line, said.clone());
+        }
+    }
     // the points `some` binds ([0.212]), each with its quantifier and the set's point it reads
     let mut groups: BTreeMap<&str, usize> = BTreeMap::new();
     for (key, (group, owner)) in &expansion.binders {
@@ -1150,6 +1156,8 @@ fn place_planes(
     }
     // a point drawn in planes that never meet is on none of them at once (§6.7): judged of the
     // planes placed, and of the rest where the solve leaves them (`views::degenerate`)
+    // and tied as the planes stand, two of them as one among them (`Sketch::one_plane`)
+    cx.sk.hold_twins();
     planes::parallel_twins(&cx.sk, &cx.map, &placed, &mut cx.diags);
     // a ring's copies where their representatives' seeds put them, whatever a seed said of a copy
     cx.sk.settle_turns();

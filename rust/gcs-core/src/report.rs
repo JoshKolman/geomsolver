@@ -1287,7 +1287,7 @@ pub fn values_json<'v>(
 /// **A claim over measurements, judged after the solve** (#940): `claim length(post) <= 96" —
 /// holds: length(post) = 90 in`, what it says, whether it holds where the drawing solved to, and
 /// each measurement and value it reads; or why it has no answer there.  One judged over a sweep
-/// (#74) says where, and at how many places: `claim over t: distance(toe, ground) <= 2mm —
+/// (#74) says where, and at how many places: `claim every t: distance(toe, ground) <= 2mm —
 /// refuted at t = 90 deg, read at 166 places and refined: …`.
 pub fn measured_claim_text(units: crate::units::Units, c: &crate::program::MeasuredJudged)
     -> String
@@ -1305,7 +1305,7 @@ fn measured_as_drawn(units: crate::units::Units, c: &crate::program::MeasuredJud
     let (over, at) = c.swept.as_ref().map_or_else(Default::default, |s| {
         let at = value_text(units, &s.over, &s.at);
         let worst = if matches!(c.holds, Ok(true)) { ", its least room" } else { "" };
-        (format!("over {}{}: ", s.over, crate::follow::held_text(&s.held)),
+        (format!("every {}{}: ", s.over, crate::follow::held_text(&s.held)),
          (format!(" at {at}, read at {} places and refined", s.samples),
           format!(", read at {} places and refined{worst} at {at}", s.samples)))
     });
@@ -1725,6 +1725,42 @@ fn placed(sk: &Sketch, e: EntRef) -> Option<[f64; 3]> {
 /// (`public_path`).
 fn asked_by(n: &str, asked: &dyn Fn(&str) -> bool) -> bool {
     asked(n) || (n.contains('#') && asked(&crate::program::public_path(n)))
+}
+
+/// **How far past the ends of a line a point in it stands** ([0.413]): a line is the infinite line
+/// (`p in l`), and keeps the two points it is drawn between, so a point past them is said so where
+/// its place is asked for.  One line for each line `asked` is stated in and is off the piece of.
+pub fn past_ends(sk: &Sketch, map: &crate::program::SourceMap, asked: &str) -> Vec<String> {
+    use crate::{expr, space};
+    let called = |e: EntRef| map.names.get(&e).into_iter().flatten()
+        .any(|n| asked_by(n, &|x| x == asked));
+    let mut out = BTreeSet::new();
+    for c in &sk.constraints {
+        if c.claim || !matches!(c.kind, CKind::PointOnLine | CKind::PointOnLine3
+            | CKind::PointAlongLine | CKind::PointAlongLine3) {
+            continue;
+        }
+        let ents = c.entities();
+        let of = |k: EntKind| ents.iter().copied().find(|e| e.kind == k);
+        let (Some(p), Some(l)) = (of(EntKind::Point), of(EntKind::Line)) else { continue };
+        let Some(line) = map.name_of(l).filter(|_| called(p)) else { continue };
+        let [a, b] = sk.line_ends(l.i());
+        let at = |i: usize| sk.world_point(i);
+        let run = space::distance(at(a), at(b));
+        let t = space::dot(space::sub(at(p.i()), at(a)), space::sub(at(b), at(a))) / (run * run);
+        let (end, past) = if t < 0.0 { (a, -t * run) } else { (b, (t - 1.0) * run) };
+        // (an end, to the figures a length is read to, is in the piece; a line of no length has none)
+        if !(past > 1e-6 * run) {
+            continue;
+        }
+        let line = crate::program::public_path(line);
+        let end = map.name_of(EntRef::new(EntKind::Point, end))
+            .map_or_else(|| if t < 0.0 { "p1".into() } else { "p2".into() },
+                         |n| crate::program::public_path(n));
+        out.insert(format!("{asked} is {} past {end}, an end of `{line}`: it is in the line, and not \
+                            in the piece drawn", expr::reading(SpecKind::Length, past)));
+    }
+    out.into_iter().collect()
 }
 
 /// **What `asked` names, where the document names nothing there**: nothing, or — an index short of
@@ -3641,7 +3677,7 @@ pub fn claimed_bound_text(sk: &Sketch, id: u32) -> Option<String> {
     Some(format!("it reads {}", bound_read(sk, id, c.reading(sk).filter(|v| v.is_finite())?)))
 }
 
-/// **The limits claimed along a parameter** (`claim over t { … }`), a line each: held, the place it
+/// **The limits claimed along a parameter** (`claim every t: …`), a line each: held, the place it
 /// has least room at, or refuted, the place it fails by most at — read along the parameter as a
 /// stated limit is, and no proof.
 pub fn claims_over_texts(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> String) -> Vec<String> {
@@ -3660,7 +3696,7 @@ pub fn claims_over_texts(sk: &Sketch, d: &Diagnosis, said: &dyn Fn(u32) -> Strin
             (_, Some(w)) => format!("refuted at {}: it reads {}, {} past its edge", at(w.at),
                                     read(w.reading), read(-w.room)),
         };
-        as_drawn(sk, &format!("claim over {}{held}: {what} — {found}", l.over.name))
+        as_drawn(sk, &format!("claim every {}{held}: {what} — {found}", l.over.name))
     }).collect()
 }
 

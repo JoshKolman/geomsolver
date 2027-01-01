@@ -1,8 +1,8 @@
 //! **The signs an editor may draw the notation of sets as** (#783 P2): `in` as ∈, `not in` as ∉,
-//! `some` as ∃, and `every` as ∀ (P3).  The document stays ASCII — one spelling, parsed, diffed
-//! and typed on any keyboard — and these are runs of it an editor *draws* as one sign over exactly
-//! the characters they stand for, the ASCII still there beneath for the caret, the selection and
-//! the clipboard.
+//! `some` as ∃, and `every` as ∀ (P3), over a set's points and over what runs
+//! alike (#1924).  The document stays ASCII — one spelling, parsed, diffed and typed on any
+//! keyboard — and these are runs of it an editor *draws* as one sign over exactly the characters
+//! they stand for, the ASCII still there beneath for the caret, the selection and the clipboard.
 //!
 //! Which runs are signs is the core's answer and the colouring's own scan (`highlight::tints`),
 //! never a pattern a front end matches: a word in a comment is no token, and a word the text
@@ -13,7 +13,7 @@
 
 use super::highlight::{tints, Tint};
 use super::lexer::{lex, Tok};
-use super::words::word_at;
+use super::words::{runs_at, word_at};
 use super::{Span, MAX_TEXT};
 
 /// One sign, and the words it is drawn over.
@@ -73,11 +73,12 @@ pub fn ligatures(src: &str) -> Vec<(Ligature, Span)> {
             Some("in") if word(i) && i > 0 && ends(i - 1) && starts(i) => {
                 out.push((Ligature::In, t[i].1));
             }
-            // `some t: …`, `some t in (a, b): …`, `every q in a: …` — a quantifier, before the
-            // name it binds
+            // `some t: …`, `some t in (a, b): …`, `every q in a: …`, `every crank.theta in (a, b):
+            // …` — a quantifier, before the name it binds or what it runs over
             Some(w @ ("some" | "every")) if word_at(t, i + 1).is_some()
                 && (matches!(t.get(i + 2).map(|x| &x.0), Some(Tok::P(':')))
-                    || word_at(t, i + 2) == Some("in")) =>
+                    || word_at(t, i + 2) == Some("in"))
+                || runs_at(t, i).is_some() =>
             {
                 out.push((if w == "some" { Ligature::Some } else { Ligature::Every }, t[i].1));
             }

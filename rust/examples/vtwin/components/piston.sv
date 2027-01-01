@@ -89,22 +89,22 @@ component Piston(f: group) {
     cL distance(>= 0, along: u) sL
 
     // the eye about the pin, and the hole the pin's shank rides in
-    eye := circle(center: pin) hint(r: reye)
+    eye := circle(center: pin)
     radius(reye) eye
-    hole := circle(center: pin) hint(r: pinclr / 2)
+    hole := circle(center: pin)
     radius(pinclr / 2) hole
     // the rod's two flanks, from the skirt to the eye
     ra := point hint((ph, -rt / 2))
     rc := point hint((ph, rt / 2))
     rb := point hint((L - reye, 0mm))
     rd := point hint((L - reye, 0mm))
-    rb coincident eye
-    rd coincident eye
+    rb in eye
+    rd in eye
     fl parallel rod
     fr parallel rod
     fl := line(ra, rb)
     fr := line(rc, rd)
-    ra coincident skirt
+    ra in skirt
     ra distance(rt / 2, side: left) rod
     ra symmetry(rod) rc
     // the flanks meet the eye on the crown's side of the pin

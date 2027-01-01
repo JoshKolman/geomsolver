@@ -73,7 +73,7 @@ struct P<'a> {
     /// How many braced bodies are being read: a chain inside one may end mid-joint at the
     /// body's `}`, and a statement there ends at `}` as it would at a line break (issue #38).
     in_body: u32,
-    /// Inside a `claim over … { … }`, whose statements are claims with no `claim` before them.
+    /// Inside a `claim every t: …`, whose statements are claims with no `claim` before them.
     in_claims: bool,
     /// A body's trailing open joint, handed up from the chain that read it to the block whose
     /// body it ends.  A `component` or a trace block takes it too — to refuse it, since
@@ -105,6 +105,9 @@ struct P<'a> {
     /// gives what stands there, and hoisted there once the statement holding the call has
     /// `next_id` in hand (`statements::in_place_args`).
     in_place: Vec<usize>,
+    /// The sets written in place that a quantifier runs over, by where each starts: what reads it,
+    /// and how many tokens it is (`statements::head_in_place`).
+    heads: std::collections::BTreeMap<u32, (Ref, usize)>,
     /// How each relation word the notation of sets was lowered to was written, by where the word
     /// starts (#783, `syntax::notation`): a relation read from one is `Written::lowered`.
     lowered: std::collections::BTreeMap<u32, crate::syntax::Lowered>,
@@ -176,6 +179,7 @@ pub(crate) fn reference_at(text: &str, at: usize) -> Option<Ref> {
         hoisted: None,
         faces: None,
         in_place: Vec::new(),
+        heads: Default::default(),
         lowered: Default::default(),
         words: Default::default(),
         unsettled: Vec::new(),
@@ -277,6 +281,7 @@ fn parse_at(src: &str, base: usize, first_id: u32, limits: ParseLimits) -> (Prog
         hoisted: None,
         faces: None,
         in_place: Vec::new(),
+        heads: Default::default(),
         lowered: low.words,
     };
     let mut body: Vec<Stmt> = Vec::new();
