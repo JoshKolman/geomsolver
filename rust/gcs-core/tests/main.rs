@@ -479,6 +479,7 @@ mod turbine_blade;
 mod turn;
 mod turn_about_a_line;
 mod turned_sets;
+mod turning_edges;
 mod turns;
 mod turns_and_slides;
 mod twist_drill;
