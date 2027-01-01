@@ -132,6 +132,7 @@ mod drift;
 mod driven;
 mod drives;
 mod ease;
+mod edge_held;
 mod edit;
 mod edit_datums;
 mod edit_rounds;

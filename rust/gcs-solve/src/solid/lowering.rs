@@ -529,6 +529,11 @@ impl Section {
         match self { Section::Round(r) => r, Section::Flat { la, lb } => la.max(lb) }
     }
 
+    /// Its size, and whether it is a ball's (`BodyFaces::end_faces`).
+    fn sized(self) -> super::faces::SectionSize {
+        super::faces::SectionSize { size: self.size(), ball: matches!(self, Section::Round(_)) }
+    }
+
     /// The same section, its faces named the other way round.
     fn swapped(self) -> Section {
         match self { Section::Flat { la, lb } => Section::Flat { la: lb, lb: la }, s => s }

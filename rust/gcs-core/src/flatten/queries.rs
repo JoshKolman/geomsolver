@@ -386,7 +386,7 @@ impl PointsOf {
 /// `rest` without the member of a face it ends in (`.side`'s surface, `.smooth`, `.body`).
 fn parted(rest: &[String]) -> (&[String], Option<Member>) {
     match rest.split_last().and_then(|(l, p)| Some((p, Member::of(l)?))) {
-        Some((path, m)) if m != Member::Ends => (path, Some(m)),
+        Some((path, m)) if !m.of_edge() => (path, Some(m)),
         _ => (rest, None),
     }
 }

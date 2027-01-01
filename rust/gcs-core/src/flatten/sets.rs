@@ -876,6 +876,7 @@ impl<'a> Walk<'a> {
         // (a set, or a set's surface, `S.surface`), or the operand `S.ends`
         let mut sets: Vec<(String, Ref)> = Vec::new();
         let mut surfaces: BTreeMap<String, String> = BTreeMap::new();
+        let mut member = None;
         match &st.kind {
             StmtKind::Measured(m) => {
                 for r in m.lhs.measures().into_iter().chain(m.rhs.measures()).flat_map(|x| x.refs()) {
@@ -893,12 +894,15 @@ impl<'a> Walk<'a> {
             StmtKind::Relation(r) => {
                 let w = r.form.written()?;
                 let [_, s] = w.ops.as_slice() else { return None };
-                // `S.ends`: the member, where `S` is a set and declares no `ends` (below)
-                let ends = matches!(s.path.last(), Some(Seg::Field(f))
-                    if Member::of(&f.text) == Some(Member::Ends));
-                if !ends || w.side().is_none() {
+                // `S.ends`, `S.reach`: the member, where `S` is a set and declares no name so (below)
+                let m = match s.path.last() {
+                    Some(Seg::Field(f)) => Member::of(&f.text).filter(|m| m.of_edge()),
+                    _ => None,
+                };
+                if m.is_none() || w.side().is_none() {
                     return None;
                 }
+                member = m;
                 // a name declared as written is itself, whatever it is called
                 if self.look(alias).raw(s, sc).is_some_and(|(_, r)| r.is_empty()) {
                     return None;
@@ -972,7 +976,7 @@ impl<'a> Walk<'a> {
                     let local = named.values().next().expect("one set").clone();
                     // the member, read here once: the elaborator matches it, not the word (#188)
                     let at = w.ops[1].span;
-                    let path = vec![Seg::Member(Member::Ends)];
+                    let path = vec![Seg::Member(member.expect("an edge's member"))];
                     w.ops[1] = Ref { root: Name { text: local, span: at }, path, span: at };
                 }
             }

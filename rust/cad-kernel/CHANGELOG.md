@@ -19,6 +19,11 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   it took 38. What is built is the same, bit for bit. Holes that touch, overlap or cross an edge are cut
   one after another, as they were. Where a solid pinches, and where a loose edge lies on a flat face, is
   asked of the faces at a vertex or an edge and not of every face (#1916).
+- A fill where its face is lower than the ball touches it is rolled against the edge the face ends at,
+  over as much of the run as that is so, or all of it: a cylinder where the edge runs straight along the
+  other face, a torus where it is a rim about the faces' axis, a canal elsewhere. It was refused as larger
+  than the face can hold; and along a wall whose top slopes down to a short end it was built, cut off at
+  the plane of that top. `fillet::beyond_end` takes whether the section is a ball's (#1931).
 
 - `Brep::proved_bounds`: a box the whole boundary is proved to lie in, or none where that is not
   proved (a trace along which two surfaces all but touch, whose box is a measured one). What a

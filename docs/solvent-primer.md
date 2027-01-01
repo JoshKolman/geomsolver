@@ -3785,6 +3785,7 @@ They are written in Solvent (`rust/lib/std/rounds.sv`), from region bodies you c
 | `angle(a, b, at: p) <= 180deg` | at a convex edge (the material's angle there) |
 | `p in crease.ends` | stopped by the faces the edge ends on (none at a tangent seam the round goes on across; an edge in pieces, the nearest piece's) |
 | `meeting := { q \| q in boundary(a.side); q in boundary(b.side); q in crease.ends }` | where the surfaces meet, short of where the edge ends |
+| `wall := { q \| q in boundary(a.smooth); q in crease.reach }` | the surface of `a` no farther than `a` reaches beside the edge: short of a convex edge it ends at with nothing beyond, so `c distance(>= r) wall` is, past a low wall's top, the distance from that top edge |
 | `repeat a in A { others := { b \| b in B.faces; b != a }`, then `repeat b in others { … } }` | a copy per pair of faces that differ |
 | `{ c \| c in A.faces; c in B; c != a }` | the faces of `A` that are among `B`'s, and not `a` |
 | `{ b \| b in B.faces; b != a; b meets a }` | those that share an edge or a corner with `a` |
@@ -3798,7 +3799,7 @@ They are written in Solvent (`rust/lib/std/rounds.sv`), from region bodies you c
 | `when a meets b { … }` | E100: a `when` asks nothing of faces; name the set and `repeat` over it (0.316) |
 | `taken := solid(run)`, `taken cut A.body` | a solid of a set, cut from the body `A`'s faces are of |
 
-`.ends`, `.surface` and `.body` are members only past a set or a solid where nothing declared
+`.ends`, `.reach`, `.surface` and `.body` are members only past a set or a solid where nothing declared
 takes the name. A drawn point may not read a bare face (draw on `.surface`), though a drawn curve may
 (`score in block.near`, Sketching on a face), and a bound on
 measurements stands only in a region's body. In a region's own body,
