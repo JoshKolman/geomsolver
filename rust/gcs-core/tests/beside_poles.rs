@@ -4,7 +4,7 @@
 //! `cad-kernel`'s `pole_measures`.
 use std::f64::consts::PI;
 
-use crate::common::{at, read, solved};
+use crate::common::{read, solved};
 
 /// A ball of radius 8 cut by a slab whose edge stands `off` millimetres past its middle, drawn in the
 /// plane `view`, the far half kept, and `lines` after it.
@@ -72,13 +72,19 @@ fn a_halved_balls_report_gives_its_volume_and_area() {
     }
 }
 
-/// **A point held at its centre of mass stands three eighths of the radius from the cut.**
+/// **Its centre of mass is three eighths of the radius from the cut**, and `9/16` of what the cut stands
+/// past the middle nearer it, to first order: claimed of a point held there it is kept, and of one a hundredth of a millimetre off along the axis it is refuted.
 #[test]
 fn a_halved_balls_centre_of_mass_is_three_eighths_of_its_radius_out() {
-    for off in ["0.00000001mm", "0.00000015mm"] {
-        let mut e = read(&half(off, "std.top", "g := point hint((-2, 0, 0))\ng centerofmass half\n"));
-        e.sketch = solved(&e);
-        let g = at(&e, "g");
-        assert!((g[0] + 3.0).abs() < 1e-5 && g[1].abs() < 1e-5 && g[2].abs() < 1e-5, "{off}: {g:?}");
+    for (off, x) in [("0.00000001mm", "-2.999999994375"), ("0.00000015mm", "-2.999999915625")] {
+        for (x, kept) in [(x, true), ("-3.01", false)] {
+            let e = read(&half(off, "std.top", &format!("g := point hint(({x}, 0, 0))\n\
+                fix(({x}mm, 0mm, 0mm)) g\nclaim g centerofmass half\n")));
+            let said = gcs_core::report::measure_answers(&solved(&e), &e.measures);
+            assert_eq!(said.len(), 3, "{off}");
+            let all = said.iter().all(|a| a.text.ends_with("kept"));
+            let texts: Vec<&str> = said.iter().map(|a| a.text.as_str()).collect();
+            assert_eq!(all, kept, "{off}, {x}: {texts:?}");
+        }
     }
 }

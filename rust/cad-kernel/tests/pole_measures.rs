@@ -10,7 +10,7 @@ use cad_kernel::geom::{Frame,Rigid,Surface,V};
 use cad_kernel::nurbs::BSpline;
 use cad_kernel::props::{area,face_moments,moments,volume};
 use cad_kernel::topo::Brep;
-use cad_kernel::util::space::{cross,dot,unit};
+use cad_kernel::util::space::{cross,unit};
 use std::f64::consts::{PI,TAU};
 
 /// The half space `n · x ≥ d`, as far as a solid of `size` about the origin reaches.
