@@ -356,3 +356,32 @@ fn a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides() {
         }
     }
 }
+
+/// **An eye across a bar, flush with its sides**: its four roots rounded one after another, each run's end
+/// faces of one plane, the bar's side and the eye's ends over and under it, as the union leaves them.  The
+/// eye's lower rim lies in that plane, its circle coming round to the run over the bar, and holds no ball.
+/// Each fill is the bar's width times its section: what the ball of 3 about `(15, 8)` leaves between the eye, 14
+/// round, and the bar's top at 5, a quadrilateral less a sector of each.
+#[test]
+fn a_run_ends_on_every_piece_of_a_flush_side() {
+    let (eye,half,top,r) = (14_f64,8.,5.,3.);
+    let x = (eye*eye-top*top).sqrt();
+    let mut body = combined(&block([-40.,-half,-top],[40.,half,top]).unwrap(),
+        &prism(&disc([0.,-half,0.],[0.,1.,0.],eye),0.,2.*half).unwrap(),Op::Union,0.).unwrap();
+    let plain = volume(&body);
+    for at in [[x,0.,top],[-x,0.,top],[x,0.,-top],[-x,0.,-top]] {
+        body = named(body);
+        let tol = tolerance(body.size());
+        let round = roll(&body,at,r,tol).unwrap();
+        assert!(round.concave);
+        body = combined(&body,&round.piece,Op::Union,0.).unwrap();
+        body.check(10.*tol).unwrap();
+    }
+    // the ball's centre, and the section's corners: the root, the touch on the bar, the two centres
+    let c = [((eye+r).powi(2)-(top+r).powi(2)).sqrt(),top+r];
+    let corners = [[x,top],[c[0],top],c,[0.,0.]];
+    let quad = 0.5*(0..4).map(|i| { let (p,q) = (corners[i],corners[(i+1)%4]); p[0]*q[1]-q[0]*p[1] }).sum::<f64>();
+    let section = quad-0.5*r*r*(c[1]/(eye+r)).acos()-0.5*eye*eye*(c[1].atan2(c[0])-top.atan2(x));
+    let want = 4.*section*2.*half;
+    assert!((volume(&body)-plain-want).abs() < 1e-9*plain,"{} against {want}",volume(&body)-plain);
+}

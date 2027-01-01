@@ -1213,6 +1213,7 @@ and one ending within a hundredth of where the ball's touch reaches the lip.
 `edge_held::a_ball_swings_round_the_corner_its_edge_comes_down_about`,
 `edge_held::a_ball_rests_on_the_rim_under_a_holes_mouth_and_not_over_it`,
 `edge_held::a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides`,
+`edge_held::a_run_ends_on_every_piece_of_a_flush_side`,
 `edge_held::a_convex_edge_under_a_wall_too_low_all_along_is_refused_still`.
 
 **A concave run's ball rests against a convex edge its face ends at, over as much of the run as the
@@ -1251,6 +1252,11 @@ short end face stood its sloping top, which faces on past the end: taken for an 
 rolled against the plane of the side, off at the top's own plane, 1.936 where the ball leaves 1.374. A flat
 is cut off by it as it was, and so is a ball past an end that holds no whole section of it, a cylinder
 or a sphere narrower than the ball: a slot's side past its round end (`edge_held::a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides`).
+
+**A face on one surface with an end face holds no ball** (`seams_beside`): it is a piece more of that end, and
+its edge with the side lies along what cuts the run off. An eye across a bar, its ends flush with the bar's
+sides, has its lower rim there, whose circle read on past the bar comes round to the run over it
+(`edge_held::a_run_ends_on_every_piece_of_a_flush_side`).
 
 Refused, as too low: a flat (a chamfer's leg stands on its face); an edge at which the face beyond turns
 so little that the ball would rest on it; an edge that ends where the section has not cleared the run's
