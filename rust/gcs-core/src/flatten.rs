@@ -37,6 +37,7 @@ mod resolve;
 mod words;
 mod apply;
 mod sets;
+pub mod surfaces;
 mod set_kinds;
 mod set_names;
 mod set_rings;
@@ -531,6 +532,9 @@ pub struct Expansion {
     /// Those of `probes` a statement was refused at, said where it is written: what is read of
     /// one — a solid, a distance from its set — says nothing more (#1952).
     pub refused: BTreeSet<String>,
+    /// The surface each set states that a region solid's point was put in, by the probe and the set as
+    /// written there (#1954): what its refusal says the set with an inside by.
+    pub surfaces: BTreeMap<(String, String), surfaces::Told>,
     /// **Some points of sets** ([0.212]): each point a `some` binds, by absolute key (a probe,
     /// among `probes`), the statement binding it under the use it was applied by — the points
     /// one quantifier binds share it, so the elaborator reads them together — and the set's point
@@ -1504,6 +1508,8 @@ struct SetState<'a> {
     /// How many errors were said, one said already counted again each time: whether a use of a
     /// set was refused is whether this grew.
     errors: usize,
+    /// See `Expansion::surfaces`.
+    surfaces: BTreeMap<(String, String), surfaces::Told>,
     /// See `Expansion::refused`.
     refused: BTreeSet<String>,
     /// Each solid that is a sweep its set says, and that set.
@@ -1901,7 +1907,7 @@ impl<'a> Walk<'a> {
                 sheets: Vec::new(),
                 shells: Vec::new(),
                 by: BTreeMap::new(), said: BTreeSet::new(), broken: BTreeSet::new(),
-                errors: 0, refused: BTreeSet::new(),
+                errors: 0, surfaces: BTreeMap::new(), refused: BTreeSet::new(),
                 swept: BTreeMap::new(), unmade: BTreeSet::new(),
                 judged: false,
                 cut: false,
@@ -2196,6 +2202,7 @@ impl<'a> Walk<'a> {
             quiet: self.quiet,
             misplaced,
             probes: self.sets.probes,
+            surfaces: self.sets.surfaces,
             refused: self.sets.refused,
             binders: self.sets.binders,
             ranging: self.sets.ranging,

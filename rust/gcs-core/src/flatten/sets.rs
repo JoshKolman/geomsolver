@@ -116,6 +116,14 @@ fn bounds(st: &Stmt) -> bool {
     }
 }
 
+/// Whether a statement of a set's body relates anything: itself, or, a block, by one it repeats.
+fn relates(st: &Stmt) -> bool {
+    match &st.kind {
+        StmtKind::Block(b) => b.stmts().any(relates),
+        _ => matches!(st.kind, StmtKind::Relation(_) | StmtKind::Measured(_)),
+    }
+}
+
 /// Whether what a path reads past a set is its surface (`S.surface`).
 fn names_surface(rest: &[String]) -> bool {
     matches!(rest, [m] if Member::of(m) == Some(Member::Surface))
@@ -531,6 +539,7 @@ impl<'a> Walk<'a> {
                 }
                 // the notation of sets, read against what its operand is (#783)
                 if !self.notation(st, sc, alias) {
+                    self.refuse_at(&st.kind, sc, alias);
                     any = true;
                     continue;
                 }
@@ -614,6 +623,12 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// The point a solid's set is read at that `r` names, where it names one.
+    fn solids_point(&self, r: &Ref, sc: &Scope, alias: &BTreeMap<String, String>) -> Option<String> {
+        self.look(alias).raw(r, sc)
+            .filter(|(p, rest)| rest.is_empty() && self.sets.of_solids.contains(p)).map(|(p, _)| p)
+    }
+
     /// The points sets are read at that `k`, refused, is stated of (`Expansion::refused`).
     fn refuse_at(&mut self, k: &StmtKind, sc: &Scope, alias: &BTreeMap<String, String>) {
         let refs: Vec<&Ref> = match k {
@@ -676,9 +691,23 @@ impl<'a> Walk<'a> {
         // one written in place by its text, never the key it is hoisted under (#1935)
         let name = if abs.contains('#') { self.set_written(&w.ops[k]) } else { public_path(&abs) };
         let at = w.word.span;
+        // at a solid's point, in or out of one, the surface is refused as the kind it is (#1954,
+        // `regions::bounds_nothing`)
+        let solids = k == 1 && !region && self.solids_point(&w.ops[0], sc, alias).is_some();
+        if matches!(word.as_str(), "outside" | "coincident") && w.lowered.any() && solids
+            && w.sel("side").is_none()
+        {
+            let StmtKind::Relation(r) = &mut st.kind else { unreachable!("a set's use") };
+            let w = r.form.written_mut().expect("a set's use is written");
+            w.word.text = "coincident".to_string();
+            w.args.clear();
+            return true;
+        }
         let no_inside = format!("`{name}` has no inside, so nothing is outside it: a point not in \
             a region is `p not in R` — the ball `std.sets.Ball(c, r)`, not the sphere");
         match word.as_str() {
+            // a set that says nothing of its point is refused as that (`region_body`), and as no surface
+            "inside" if !region && solids && !self.sets.made[&abs].lit.body.iter().any(relates) => {}
             "inside" | "outside" if w.lowered.any() && k == 1 && !region && w.args.is_empty() => {
                 if word == "outside" {
                     self.once(Code::E040, at, no_inside);
@@ -887,7 +916,8 @@ impl<'a> Walk<'a> {
         let key = format!("{}{local}", sc.prefix());
         self.names.insert(key.clone());
         self.sets.probes.push(key.clone());
-        if self.sets.of_solids.contains(&point) {
+        let solids = self.sets.of_solids.contains(&point);
+        if solids {
             self.sets.of_solids.insert(key.clone());
         }
         let at = st.span;
@@ -897,14 +927,15 @@ impl<'a> Walk<'a> {
         let on = crate::syntax::Written {
             word: Name { text: "coincident".to_string(), span: at },
             fixity: Infix,
-            ops: vec![Ref::new(&local), Ref { span: at, ..s.clone() }],
+            ops: vec![Ref::new(&local), s.clone()],
             args: Vec::new(),
             span: at,
             rates: Vec::new(),
             lowered: crate::syntax::Lowered::No,
         };
         let mut usc = sc.clone();
-        usc.pred.held = true;
+        // (an equality there is a surface a solid is kept out of, refused as one it is kept within, #1954)
+        usc.pred.held |= !solids;
         usc.prefixes.insert(0, keys::outside_prefix(sc.prefix(), id));
         if !usc.prefixes.iter().any(|p| p.is_empty()) {
             usc.prefixes.push(String::new());
@@ -1173,10 +1204,16 @@ impl<'a> Walk<'a> {
         let equality = |st: &Stmt| {
             written_of(st).is_some_and(|w| w.dim().is_some() && w.bound().is_none())
         };
-        let probe = self.look(alias).raw(&w.ops[1 - k], su.u.scope)
-            .is_some_and(|(p, rest)| rest.is_empty() && self.sets.probes.contains(&p));
+        // — and a solid's point is put in one the same way (#1954), its equality refused as the
+        // surface it is (`regions::bounds_nothing`)
         let as_written = side == Some(Cmp::Le) && w.lowered == crate::syntax::Lowered::Set
-            && body.len() > 1 && body.iter().any(equality) && !probe;
+            && body.len() > 1 && body.iter().any(equality);
+        if side != Some(Cmp::Ge) && body.iter().any(equality) {
+            let probe = self.solids_point(&w.ops[1 - k], su.u.scope, alias);
+            if let (Some(p), Some(told)) = (probe, self.surface_told(abs)) {
+                self.sets.surfaces.insert((p, self.set_written(&w.ops[k])), told);
+            }
+        }
         // **inside or outside a set** (§9.6): its body with its one number a bound
         if let Some(side) = side.filter(|_| !as_written) {
             if let Err(m) = region_body(&mut body, &site.shape, side, word, at, &name) {

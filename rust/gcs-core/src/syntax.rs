@@ -42,6 +42,7 @@ use crate::model::EntKind;
 use crate::style::Classes;
 use crate::units::Quantity;
 pub(crate) use names::{build_rank, names_bound, slots, decl_head, ref_text, under_root};
+pub(crate) use print::{inst_val_text, instance_call_text};
 pub(crate) use print::{negated, solid_word, turned};
 pub(crate) use print::{decl_args, hint_clause, kid_seed_text, said, said_text, Said};
 
