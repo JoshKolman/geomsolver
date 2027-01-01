@@ -617,7 +617,7 @@ A `q` over a set that is a stretch of one curve between that curve's own ends (`
 ranges over that curve, and the set is what is said ([0.412]): the line its body draws is reported by
 the set as the author wrote it (`ranging::between_its_ends`), its bounds are `q`'s range and no rows, and it
 is not noted as undrawn.  A set whose own bounds cut its curve elsewhere is **E040**.
-**A block after it** ([0.409], #1924), `every q in path: { A; B }`, stated or claimed, is a quantifier
+**A block after it** ([0.410], #1924), `every q in path: { A; B }`, stated or claimed, is a quantifier
 of each statement in it (`notation::each`): the head is written again before each, so each is
 its own row, its own line of the report and its own statement to edit.  Containment takes
 one too (`claim every q in a: { q in b; q in c }`).  Not so a set's faces, whose conditions `and`

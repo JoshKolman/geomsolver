@@ -331,7 +331,7 @@ body, grouped by that index (`print::claim_blocks`), and refuses a block's state
 (`write_stmt_to`).  What the diagnosis does with one is solver.md's; `tests/claim_witness.rs` is the
 gate.
 
-**`every`, the one "for all"** (#1924, [0.409]): `every t: BODY` and `every t in (a, b): BODY` hold
+**`every`, the one "for all"** (#1924, [0.410]): `every t: BODY` and `every t in (a, b): BODY` hold
 all along something that runs, `every q in path: BODY` of every point of a set or a curve, and
 `claim` before any of them judges it and drives nothing.
 - **What it runs over is read off the head, by its marks alone**: a bare name, or one `in` an
@@ -346,7 +346,7 @@ all along something that runs, `every q in path: BODY` of every point of a set o
 - **The frame a claim's solids are seen from is not the quantifier's to say**: it is where each solid
   is placed, `at(seen_from: g)`, and the claim runs the roll as that solid reads it
   (`solids::claims::rolled`).  `seen_from` after the name is E001, saying so.
-- **`over` opens no statement**: `over t { … }` and `claim over t { … }`, the spellings through 0.408,
+- **`over` opens no statement**: `over t { … }` and `claim over t { … }`, the spellings through 0.409,
   are E001 naming `every` (`P::over_retired`), and their block is skipped.  `over` after what runs
   (`param t: Angle over (a, b)`, `trace(m over t)`, an envelope's) is another word's, and a thing named
   `over` is one still.
@@ -1333,7 +1333,7 @@ before ports 0.9 s to 0.4 s.
   the number, not that the number is seed-class** — so a **callout placement keeps its bare `at`**:
   inert, but nothing in the solve path writes one (`callout::drag`/`callout::reset` are a person
   acting).
-- **A radius nothing seeds, stated, starts there** ([0.408], #1925: `radius(E) c`;
+- **A radius nothing seeds, stated, starts there** ([0.409], #1925: `radius(E) c`;
   `entities::stated_radii`, held on `Deferred::Radius`).  Read once everything is built and **before
   any relation is settled**: a tangency's side and a place along a circle are read off the radius.
   `E` over the numbers known and the seeds its unknowns are declared with (`stated_length`); one over

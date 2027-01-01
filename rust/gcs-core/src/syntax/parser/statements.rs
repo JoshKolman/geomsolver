@@ -375,7 +375,7 @@ impl<'a> P<'a> {
         Some(StmtKind::ValueClaim(crate::syntax::ValueClaim { text, span }))
     }
 
-    /// Whether the `over` at `i` opens a block, as it did through 0.408: `over NAME {`, `over NAME
+    /// Whether the `over` at `i` opens a block, as it did through 0.409: `over NAME {`, `over NAME
     /// in (` or `over NAME seen_from`, and not a relation of something called `over`.
     fn opens_over(&self, i: usize) -> bool {
         let at = |k: usize| self.t.get(k).map(|(t, _)| t);
@@ -386,7 +386,7 @@ impl<'a> P<'a> {
             || (self.word_at(k) == Some("in") && matches!(at(k + 1), Some(Tok::P('('))))
     }
 
-    /// `over t { … }` and `claim over t { … }`, the spellings through 0.408 (#1924), refused naming
+    /// `over t { … }` and `claim over t { … }`, the spellings through 0.409 (#1924), refused naming
     /// `every`, their block passed over.
     fn over_retired(&mut self, claimed: bool) -> Option<StmtKind> {
         self.i += usize::from(claimed);

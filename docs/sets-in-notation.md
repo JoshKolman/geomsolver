@@ -517,7 +517,7 @@ so defined, against the built-in statement: the same `SolidDef::Body`, so the sa
   the claim the solid claims judge; `claim a inside b` is refused naming it, and `every` outside a
   claim is refused (a statement that every value of a running number, or every acceptable part,
   satisfies something waits on the tolerances). The editor draws it ∀. (Since: a bound of every point
-  of a curve, 0.350, and of every instant of a parameter, `every t: …`, 0.409.)
+  of a curve, 0.350, and of every instant of a parameter, `every t: …`, 0.410.)
 
 - **A thing named for a word is renamed where the file imports the word.** Two documents called a
   screw's frame `cut` (`solid_sweeps/square_thread.sv`, `stopped_screw.sv`) and cut with the word
