@@ -641,7 +641,7 @@ fn what_a_word_cannot_run_over_is_said_at_its_use() {
     let set = "is a set of points, and the word it is given to runs over faces or edges";
     for (define, given, what) in [
         ("ball := { a | a distance(<= 5mm) std.origin }\n", "ball", set),
-        ("off := { a | a not in part.block.r }\n", "off", set),
+        ("off := { a | a not in part.block.r.side }\n", "off", set),
         ("component S(f: face) := { p | p in f }\ns := S(part.block.r)\n", "s", set),
         ("", "std.origin", "has no faces nor edges, and the word it is given to runs over them"),
     ] {
