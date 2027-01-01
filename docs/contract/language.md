@@ -410,7 +410,9 @@ of its names (`listing`). A name and a round's cap lying on its
 face stay two things. Read where the faces are, in the layer the condition stands in, and again where the
 drawing solves (`flatten::FlushRead`): flush in one place and not in the other, the faces are read again at
 the solve, and E080 says so where that does not settle it. Gate:
-`flush_members::a_condition_over_a_face_of_two`, `flush_members::an_edge_of_two_names_is_rounded_once`.
+`flush_members::a_condition_over_a_face_of_two`, `flush_members::an_edge_of_two_names_is_rounded_once`. So where two members overlap and are flush on more than one side, the edge of
+the overlap's two flush faces lies between a face of each, and `A round(r) B` rounds it: a drawing that wants
+the crease alone names the faces that make it, or butts the members (`rounds/bracket.sv`'s foot).
 
 **Faces that meet ([0.187], #625).** `a meets b` (`Cond::Meets`, made by `parse_condition_in`
 only, refused by `expr::decide`) holds where two faces of one solid share an edge or a corner of
