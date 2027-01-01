@@ -1108,6 +1108,9 @@ it or across; the one across is never the nearest, its normal having crossed the
 nappe's centre of curvature is, on its way to `q`.  So it is the foot on the one generator, or, that
 foot past the apex, the apex.  A face whose radius comes to less than nothing anywhere in its box, so
 that it may reach both nappes, is refused as before.
+**A face held to one nappe is read on it wherever its patch is** (#1949, `BodyFaces::foot_parameters`): the
+patch's distance too, which over a wide tip was the other nappe's foot, off the patch, and so the
+nearest edge's (`grown_leaning::a_cones_face_is_as_far_as_its_own_nappe_is`).
 **The side faces are read by where the nearest point is an edge or a corner is the one all the faces
 there give together** (#1949, `BodyFaces::side_at`, `Reading::side`): `p inside B` reads every face of
 `B` by the nearest, and there each is as near.  Read by the first of them, a point of the block under

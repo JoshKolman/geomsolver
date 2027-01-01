@@ -465,7 +465,7 @@ impl BodyFaces {
         let reach: Vec<f64> = (0..n).map(|fi| self.loc.face_gap(fi, q) - tol).collect();
         let foot = |fi: usize| {
             let f = &b.faces()[fi];
-            let at = self.nappe_foot(fi, q).unwrap_or_else(|| f.surface.point(f.surface.inverse(q)));
+            let at = f.surface.point(self.foot_parameters(fi, q));
             (distance(q, at), at)
         };
         // a distance reached: the nearest box's face, or where its foot is off it, its edges'
@@ -717,28 +717,31 @@ impl BodyFaces {
         })
     }
 
-    /// **The point nearest `q` (millimetres) of the nappe face `fi` lies on** (#1933), where its
-    /// surface is a cone and the face is held to the one nappe (`one_nappe`); `None` of any other.
-    /// Every point of a surface its distance from `q` is least at, short of an edge, is a foot of
+    /// Where on face `fi`'s surface its point nearest `q` (millimetres) is, in its parameters: of a
+    /// cone held to one nappe, that nappe's (`nappe_foot`).
+    fn foot_parameters(&self, fi: usize, q: V) -> [f64; 2] {
+        self.nappe_foot(fi, q).unwrap_or_else(|| self.loc.b.faces()[fi].surface.inverse(q))
+    }
+
+    /// **The parameters of the point nearest `q` (millimetres) of the nappe face `fi` lies on**
+    /// (#1933), where its surface is a cone and the face is held to the one nappe (`one_nappe`);
+    /// `None` of any other.  Every point of a surface its distance from `q` is least at, short of an edge, is a foot of
     /// its normal, so lies on a generator in `q`'s own plane through the axis: the one on `q`'s side
     /// of it, or the one across. The one across is never the least, its normal from `q` crossing the
     /// axis first, where the nappe's centre of curvature is. So the nearest is the foot on the one
     /// generator where that stands on the nappe, and where it has run on past the axis the nappe's
     /// own end, its apex. `Surface::inverse` reads both nappes, and beside a tapered boss, past its
     /// apex's level, gives the other's.
-    fn nappe_foot(&self, fi: usize, q: V) -> Option<V> {
+    fn nappe_foot(&self, fi: usize, q: V) -> Option<[f64; 2]> {
         if !self.one_nappe(fi) {
             return None;
         }
-        if self.past_apex(fi, q).is_some() {
-            return crate::brep::ssi::cone_apex_of(&self.loc.b.faces()[fi].surface).map(|c| c.2);
-        }
-        let surface = &self.loc.b.faces()[fi].surface;
-        let crate::brep::geom::Surface::Cone(f, r, a) = *surface else { return None };
+        let crate::brep::geom::Surface::Cone(f, r, a) = self.loc.b.faces()[fi].surface else { return None };
         let [x, y, z] = f.local(q);
         let u = if x == 0.0 && y == 0.0 { 0.0 } else { y.datan2(x) };
         let (sa, ca) = a.dsin_cos();
-        Some(surface.point([u, (x.dhypot(y) - r) * sa + z * ca]))
+        let along = if self.past_apex(fi, q).is_some() { -r / sa } else { (x.dhypot(y) - r) * sa + z * ca };
+        Some([u, along])
     }
 
     /// The foot of `q` (millimetres) on face `fi`'s surface, and where it lies on the face: a
@@ -754,7 +757,7 @@ impl BodyFaces {
             }
         }
         let f = &self.loc.b.faces()[fi];
-        let uv = f.surface.inverse(q);
+        let uv = self.foot_parameters(fi, q);
         let foot = f.surface.point(uv);
         let mut place = self.loc.face_place(fi, foot);
         // a foot on the patch's rim that is no foot — its surface's parameters ending there, the

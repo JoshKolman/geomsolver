@@ -467,3 +467,25 @@ fn a_tapered_boss_is_shrunk_and_a_tapered_hole_grown_and_shrunk() {
         });
     }
 }
+
+/// **How far a cone's face is, read on its own nappe** (#1949): over the tip of a wide boss its
+/// wall's other nappe is the nearer, and no part of the boss.  The wall is a frustum's, whose
+/// nearest point is its generator's in the point's own plane.
+#[test]
+fn a_cones_face_is_as_far_as_its_own_nappe_is() {
+    let c = Tapered { apex: 30.0, up: -1.0, half: 40.0, span: [1.0, 11.0] };
+    let body = crate::body_sides::inside(&c.grown("union", -0.5)).body;
+    let walls: Vec<usize> = (0..body.brep().0.faces().len()).filter(|&f| body.cone(f).is_some()).collect();
+    assert!(!walls.is_empty());
+    let mut rng = Rng::new(1949);
+    for _ in 0..400 {
+        let (x, turn, h) = (rng.uniform(0.0, 14.0), rng.uniform(0.0, 2.0 * PI), rng.uniform(0.0, 8.0));
+        let p = [20.0 + x * turn.cos(), 10.0 + x * turn.sin(), c.apex + h];
+        // (the generator from the boss's top to the block's, at 1 and 10 under the apex)
+        let (w, t) = ([x - c.slope(), -h - 1.0], [9.0 * c.slope(), 9.0]);
+        let s = ((w[0] * t[0] + w[1] * t[1]) / (t[0] * t[0] + t[1] * t[1])).clamp(0.0, 1.0);
+        let want = (w[0] - s * t[0]).hypot(w[1] - s * t[1]);
+        let got = body.nearest_distance(&walls, p);
+        assert!((got - want).abs() <= 1e-9 * (1.0 + want), "{got} at {p:?}, not {want}");
+    }
+}
