@@ -927,11 +927,29 @@ placement carries inside the blank; CLI test readers zero the offset.
   One refused still, or with no such ball wider
   than the kernel's tolerance, decides nothing, and the claim is then read finer, its verdict saying
   why it was not decided exactly.  A contact is not certified, there being no room to prove
-  (`GeometricEvidence::touching`).  Nor is a depth said that is mostly what the facets stray: one they
-  refute is read so too, but of two a motion carries, which are asked at every pose.  Two flat solids, whose facets are their surfaces, are read by their facets,
-  to the rounding of placing them.  `clear(d)` of `d` over 0 is read as it was.  `contact_claims.rs`
+  (`GeometricEvidence::touching`).  Two flat solids, whose facets are their surfaces, are read by their facets,
+  to the rounding of placing them.  `clear(d)` of `d` over 0 is decided as it was.  `contact_claims.rs`
   is the gate: a plane, a cylinder, a cone, a ball's seat, a line, a point; a micrometre and a thousandth of one
   over and under; a press at its depth; a contact a solve makes.
+  **How deep two solids overlap is the diameter of the largest ball in both** (#1967): a ball `d` into
+  the seat its own size made, and a shaft `d` wider in radius than its bore, are `d` deep; a cone sunk
+  in its seat is as deep as the ball at its axis, `1.17` times as wide as the two stand past each
+  other.  **The facets' search bounds that ball far more loosely than the film is thick**
+  (`clear::overlap`: no cell of it is as thin), so the middle of its interval is no depth.  Where the
+  interval is off by more than a hundredth of its middle (`GeometricEvidence::loosely_deep`), a
+  clearance of any `d` the facets refute is read of the exact solids too, its verdict unmoved.  What
+  is then measured is a ball found in both and climbed to the widest near it (`contact::climbed`), and
+  **the interval's far end is proved** (`contact::no_wider`): the middle of a ball of radius `r` in
+  both stands in each shrunk by `r`, so where the kernel's common of the two so shrunk holds nothing
+  there is none, to `SHARED`.  Each is shrunk from some of its faces and not all: a middle another
+  face would have taken only widens what is proved, and the thin sides of a film are left out, which
+  a Boolean refuses.  Where the shrinking is refused (a spline's sheet), the far end is the
+  facets'.  Where the exact solids say nothing, and at the poses of a sweep, which ask no common of
+  the kernel for this, no figure is said: `measured only to the interval [-0.67, -0.0042]`.
+  `contact_claims.rs`'s `a_ball_sunk_into_its_seat_is_as_deep_as_it_is_sunk`,
+  `a_press_is_measured_as_deep_as_it_is`, `a_depth_known_only_to_an_interval_is_said_so`, and in the
+  slow tier `a_ball_is_as_deep_as_it_is_sunk_at_every_depth`,
+  `a_torus_is_as_deep_in_its_groove_as_it_is_pressed`.
   **A claim that holds is proved too, or says what is not** (#61, [0.349],
   `diagnose::certified_solids`; asked by `DiagnoseOptions::certify`, as a theorem's margin is,
   solver.md): `certified to X`, the two boundaries no nearer than was measured less `X` at a pose
