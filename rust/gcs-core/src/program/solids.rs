@@ -527,6 +527,13 @@ fn note(res: &mut Resolver, names: Vec<String>, diags: &[Diag], said: usize) {
 /// component's body reading a name outside it is a mistake of its own.
 pub(super) fn said_once(res: &Resolver, diags: &mut Vec<Diag>) {
     if res.refused.is_empty() {
+        // (a name for nothing a solid is of was said by the flattener, of no statement, and by the
+        // solid, alike, #1970: one statement in two instances is an error of each)
+        let flat: BTreeSet<(u32, u32, String)> = diags.iter()
+            .filter(|d| d.code == Code::E101 && d.stmt.is_none())
+            .map(|d| (d.span.lo, d.span.hi, d.message.clone())).collect();
+        diags.retain(|d| d.code != Code::E101 || d.stmt.is_none()
+            || !flat.contains(&(d.span.lo, d.span.hi, d.message.clone())));
         return;
     }
     let words = |name: &str| {

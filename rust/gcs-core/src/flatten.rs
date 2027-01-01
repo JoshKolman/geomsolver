@@ -61,6 +61,7 @@ mod framed;
 mod threads;
 mod on_chain;
 mod bound;
+mod asked;
 mod members;
 mod lists;
 mod tools;
@@ -1372,15 +1373,22 @@ struct Checks {
     void: BTreeSet<String>,
     /// Those this walk finds.
     voided: BTreeSet<String>,
-    /// The numeric formals (`s.w`) an earlier walk found given what is no number, each said at its
-    /// argument (#1854, `expand_faces`): the call's body is walked, for what else is wrong in it,
-    /// and what reads the formal is quiet as what reads a definition that did not work out is.
+    /// The formals (`s.w`) an earlier walk found given what is no number, or nothing drawn, each
+    /// said at its argument (#1854, `expand_faces`): the call's body is walked, for what else is
+    /// wrong in it, and what reads the formal is quiet as what reads a definition that did not work
+    /// out is.
     unread: BTreeSet<String>,
     /// Those this walk finds.
-    refused_numbers: BTreeSet<String>,
+    refused_formals: BTreeSet<String>,
     /// Those among them whose text is a number once an unknown of the drawing it reads is: what
     /// a curve over an instance holding the call reads as its column (`Walk::over_unread`).
     over_unknown: BTreeSet<String>,
+    /// The instances (`leg.`, the document `""`) an earlier walk left a relation out of, one of its
+    /// operands naming nothing (#1970, `expand_faces`): no curve is traced over one, which would be
+    /// told what is left free in it.
+    unstated: BTreeSet<String>,
+    /// Those this walk finds.
+    left_out: BTreeSet<String>,
     /// A `path` formal's alias key, where it was given and the formal's name: resolved with the
     /// rest (`resolve`) into `Expansion::kinds`.
     paths: Vec<(String, Span, String)>,
@@ -1465,6 +1473,8 @@ struct Rings {
 struct WordState {
     /// Each relation word reached, read once — see `expand_word`.
     kinds: BTreeMap<usize, Option<std::rc::Rc<BTreeMap<String, words::Param>>>>,
+    /// What each was found to be given wrong — see `misgiven`.
+    asked: asked::Asked,
     /// The relation words being applied, outermost first, each with where its outermost use is
     /// written: one reached again inside its own application is defined in terms of itself.
     applying: Vec<(usize, Span)>,
@@ -1766,16 +1776,19 @@ pub fn expand_faces(
     // made leaves another call an argument that names nothing
     // — and a number argument that is none likewise (#1854), read above the call and from outside
     // it by what the first walk had not yet found refused
-    let (mut void, mut unread) = (BTreeSet::new(), BTreeSet::new());
+    // — and a curve over an instance a relation was left out of likewise (#1970)
+    let (mut void, mut unread, mut unstated) = <(BTreeSet<_>, BTreeSet<_>, BTreeSet<_>)>::default();
     loop {
         let mut w = Walk::new(prog, units, None);
         w.checks.void = void.clone();
         w.checks.unread = unread.clone();
+        w.checks.unstated = unstated.clone();
         let (expansion, found) = expand_root(w, prog, unlowered, named);
-        let known = void.len() + unread.len();
+        let known = void.len() + unread.len() + unstated.len();
         void.extend(found.voided);
         unread.extend(found.unread);
-        if void.len() + unread.len() == known {
+        unstated.extend(found.unstated);
+        if void.len() + unread.len() + unstated.len() == known {
             return expansion;
         }
     }
@@ -1785,8 +1798,10 @@ pub fn expand_faces(
 struct Found {
     /// See `Checks::voided`.
     voided: BTreeSet<String>,
-    /// See `Checks::refused_numbers`.
+    /// See `Checks::refused_formals`.
     unread: BTreeSet<String>,
+    /// See `Checks::left_out`.
+    unstated: BTreeSet<String>,
 }
 
 /// The walk `w` of a program's root, and the arguments it found refused.
@@ -2240,7 +2255,8 @@ impl<'a> Walk<'a> {
             "nothing said of {:?}", self.checks.unworked);
         let found = Found {
             voided: std::mem::take(&mut self.checks.voided),
-            unread: std::mem::take(&mut self.checks.refused_numbers),
+            unread: std::mem::take(&mut self.checks.refused_formals),
+            unstated: std::mem::take(&mut self.checks.left_out),
         };
         (Expansion {
             private_names: std::rc::Rc::unwrap_or_clone(self.private_names),

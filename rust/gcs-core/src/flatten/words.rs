@@ -630,6 +630,8 @@ impl<'a> Walk<'a> {
         // what names something, whose number it would be taken off it
         let bare: BTreeMap<&str, String> = values.iter()
             .map(|(n, (t, _))| (n.as_str(), crate::expr::unhomed(t))).collect();
+        // whether something given is refused, which what the body makes of it does not repeat
+        let mut refused = false;
         for (name, (text, span)) in &values {
             let kind = kinds.get(name).copied().unwrap_or(Param::Number);
             let number = match kind {
@@ -654,7 +656,7 @@ impl<'a> Walk<'a> {
                     }
                     None => {
                         self.once(Code::E103, *span, format!("`{text}`: {e}"));
-                        return None;
+                        refused = true;
                     }
                 },
                 None if kind == Param::Word
@@ -672,10 +674,18 @@ impl<'a> Walk<'a> {
                             def.word.text
                         );
                         self.once(Code::E040, *span, m);
-                        return None;
+                        refused = true;
                     }
                 },
             }
+        }
+        // each number what the body reads it as, said of the one given and here (#1970)
+        let is = vals.iter().map(|(n, a)| (n.clone(), a.dim)).collect();
+        for (name, wants) in self.misgiven(k, &is).iter() {
+            if let (Err(why), (text, at)) = (is[name].require(*wants, name), &values[name]) {
+                self.once(Code::E103, *at, format!("`{}`: {why}", crate::expr::unhomed(text)));
+            }
+            refused = true;
         }
         // a declared parameter a text written in reads (`b offset(dx: 2mm, dy: lift) a`, `lift`
         // a part's formal over `t`) is the document's, carried in by the use: the body reads it
@@ -695,7 +705,8 @@ impl<'a> Walk<'a> {
                 carried.entry(n).or_insert(a);
             }
         }
-        let mut body = def.body.clone();
+        // (of one given what is refused, its operands alone are read, which may be wrong as well)
+        let mut body = if refused { Vec::new() } else { def.body.clone() };
         for st in body.iter_mut() {
             let StmtKind::Relation(r) = &mut st.kind else { continue };
             let Some(w) = r.form.written_mut() else { continue };
@@ -730,8 +741,10 @@ impl<'a> Walk<'a> {
             }
         }
         if let Err(m) = bound_through(&mut body, &bounds, &def.word.text) {
-            self.once(Code::E040, used.word.span, m);
-            return None;
+            if !refused {
+                self.once(Code::E040, used.word.span, m);
+                return None;
+            }
         }
         // each operand's interface, where the head types it ([0.217]); the numbers it declares,
         // read where the use is written and bound as the body's own under the operand's name

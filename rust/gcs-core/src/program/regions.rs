@@ -368,10 +368,16 @@ pub(super) fn term_number(a: &CArg, sk: &Sketch, kind: SpecKind) -> Option<crate
 }
 
 /// Whether the number `a` is one a slot `what` of `kind` takes: an area is no distance, whether a
-/// row states it or a set's body does.
+/// row states it or a set's body does, and a length and an angle added are nothing.
 pub(super) fn of_slot(a: &CArg, sk: &Sketch, kind: SpecKind, what: &str) -> Result<(), String> {
-    let (CArg::Expr(e), Some(read)) = (a, written_aff(a, sk)) else { return Ok(()) };
-    read.dim.require(kind.dim(), what).map_err(|m| format!("`{}`: {m}", expr::unhomed(&e.text)))
+    let CArg::Expr(e) = a else { return Ok(()) };
+    let Ok(parsed) = expr::parse_in(&e.text, sk.units) else { return Ok(()) };
+    match expr::eval_declared(&parsed.body, &sk.declared) {
+        Ok(read) => read.dim.require(kind.dim(), what),
+        // (a length and an angle that do not add, #1970: any other fault is the reader's to say)
+        Err(e) if e.fault == expr::Fault::Dimension => Err(e.message),
+        Err(_) => Ok(()),
+    }.map_err(|m| format!("`{}`: {m}", expr::unhomed(&e.text)))
 }
 
 /// A number as the kernels read it (an angle in radians) where it is one before `expr::evaluate`:

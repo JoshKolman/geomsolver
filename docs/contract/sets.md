@@ -109,19 +109,19 @@ and said by the functions that refuse a statement's (`program::wrong_kind`, `no_
 drawn in the body itself is read by its declaration there.  **What is unknown is held to nothing**: a
 face, a solid, a set and whatever else is evaluated, which a region's point reads as no statement does
 (`p distance(in: (0mm, 4mm), along: n) sec`), and what only a use makes.  A **defined word**'s operands
-are held only to being no number: what its body asks of them (`p near(d: 30deg) o`) is the use's to
-say.  Each set is read once, in the document's own resolve: the standard datums are resolved after it,
+are held only to being no number, and its numbers to what its body reads them as (`p near(d: 30deg)
+o`, #1970, `Walk::misgiven`), limits written in one refused as the set's own are.
+Each set is read once, in the document's own resolve: the standard datums are resolved after it,
 with none of what it declares.  Gate: `names::what_a_set_is_given_of_the_wrong_kind_is_said_used_or_not`,
 `names::a_set_given_what_it_asks_for_says_nothing`.
 
 **A family's call is held to what its body asks** (#1952, `Says::called`, `Says::asked`): a call
-making a set of the document's gives each formal that takes what is drawn something drawn, and
-where the family is the **library's** — whose body is read for no author (`Walk::written_set`) —
-each statement of that body is settled with the formal standing for what it was given: where one
-relates nothing of that kind it is E040 at the argument, in the formal's words, "`ring` is a
-circle, and `center` of `std.sets.Ball` is a point", and the set is broken.  A kind the body takes
-as well is taken, whatever the formal is declared: an axis for a `Cylinder`'s line, a `Ball` about
-a line.  So it is of a call in a set's body.  Nothing of such a call's own is made
+making a set of the document's gives each formal that takes what is drawn something drawn, and of
+the kind its body asks for, as any call does (#1970, `Walk::unsuited`, language.md): "`ring` is a
+circle, and `center` of `std.sets.Ball` is a point" is E040 at the argument, the library's family or
+an author's own, and the set is broken, its body read with that formal naming nothing.  A kind the
+body takes as well is taken, whatever the formal is declared: an axis for a `Cylinder`'s line, a
+`Ball` about a line.  So it is of a call in a set's body.  Nothing of such a call's own is made
 (`Walk::miscalled`), nor a solid swept over the set (`SetState::swept`), and a call given a
 **number** refused at its argument is a set as broken: what the body makes of it says no
 more.  Gate: `set_mistakes::a_family_is_given_what_its_body_asks_for`.
