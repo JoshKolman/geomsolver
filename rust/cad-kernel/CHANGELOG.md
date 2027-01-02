@@ -11,6 +11,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A solid cut by a plane that passes a hair beside a pole of a ball, a cone, a horn torus or an ellipsoid
   measures what it holds. Its volume, its faces' areas and their moments could be out by as much as twice,
   with nothing said: half a ball of radius 8 cut 1e-8 off its axis read a whole ball's volume (#1977).
+- Two cylinders, two cones or two toruses a hair off one axis, leaning, moved, or of radii or angles a hair
+  apart, meet in branches read off what parts them and proved, in a time that does not grow as they near,
+  down to where they are one surface. They were traced for up to twenty seconds and more, or refused (#1973).
 - `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
   names, for a tool closed by what no node has an end for: a prism between two half-spaces.
   **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).

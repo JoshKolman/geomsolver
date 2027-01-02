@@ -564,6 +564,10 @@ pub fn same_window(tol: Tol,far: f64) -> f64 { 2.*tol.length()+10.*part::PARALLE
 /// (`Located::solid_place`) — read as two planes, their meeting was laid across both at a grazing
 /// angle, and the complex could not order them round it (`faces … coincide along it`, `a piece …
 /// touches … along no face of either`). Any other pair, or an empty region, is `same`'s.
+///
+/// What a point moves by bounds how far the two are apart and is more than it: a cone opening by another
+/// angle has its apex far along its axis, its wall hardly moved. Two cylinders, cones or tori past the
+/// bound are read one on the other (`near_axis::within`, #1973), and one where that shows them as near.
 pub fn same_over(a: &Surface,b: &Surface,tol: f64,region: super::geom::Box3) -> bool {
     same_over_within(a,b,Tol::new(tol),region)
 }
@@ -589,7 +593,7 @@ pub(crate) fn same_over_within(a: &Surface,b: &Surface,tol: Tol,region: super::g
     // the foot on the line through `o` along `z` of the region's middle
     let centre: V = std::array::from_fn(|k| 0.5*(region.0[k]+region.1[k]));
     let foot = |o: V,z: V| add(o,scale(z,dot(sub(centre,o),z)));
-    match (a,b) {
+    let near = match (a,b) {
         (Surface::Plane(_),Surface::Plane(_)) => {
             // each corner read onto each plane, its height over the other
             let apart = |f: &Frame,g: &Frame| corners.iter().map(|&c| {
@@ -617,7 +621,9 @@ pub(crate) fn same_over_within(a: &Surface,b: &Surface,tol: Tol,region: super::g
         // a sphere has no axis: `same`'s reading (centres and radii) is already its reading over any
         // region; a swept curve's or a sheet's is `same`'s
         _ => false,
-    }
+    };
+    near || matches!((a,b),(Surface::Cylinder(..),Surface::Cylinder(..)) | (Surface::Cone(..),Surface::Cone(..)) | (Surface::Torus(..),Surface::Torus(..)))
+        && super::near_axis::within(a,b,tol,region)
 }
 
 /// **A sheet is the sheet of one net**: two nets of the same degrees, knots and weights whose poles

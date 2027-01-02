@@ -104,7 +104,8 @@ says of two solids that they are disjoint says it to this.
 a few tolerances is read as nothing by one reach and as something by the next, and a pair so read is
 refused; asked to a quarter of the tolerance, and at most twice more, it is something to every reach.
 What an empty one says is the same whichever answered, for a finer reading reads less as nothing. Only
-where every two faces near each other meet in closed form: one traced is refused as it was, and once. It is
+where every two faces near each other meet in closed form, or in branches proved (`near_axis`, #1973; beside
+those a plane's cut, short in the tracing, is traced again): any other traced is refused as it was, and once. It is
 for a caller that says of two solids what they share: a body's own steps have it by
 `combined_written`, and `combined` alone is asked once.
 
@@ -125,7 +126,7 @@ The circle is known and what it parts is thin: two balls a micrometre apart cros
 so between the circle and a rim near it lies a strip no point of which stands a tolerance off the other.
 - **A strip's side of the other solid is read off the way into it from that circle** (`side_of_meeting`),
   where no point inside it says: the two surfaces cross along the circle and nowhere in the strip. Only
-  from a meeting in closed form, and only where the two do not part by less than rounding tells.
+  from a meeting in closed form or proved (`near_axis`), and only where the two do not part by less than rounding tells.
 - **A rim lying within reach of the other sphere all round is still crossed by the circle**
   (`across_meeting`): between 8 tolerances and about 13 the two are two surfaces and the rim lies along
   the other, and the circle had no vertex where it left the face.
@@ -138,8 +139,8 @@ so between the circle and a rim near it lies a strip no point of which stands a 
 Not every offset is built. Over thirteen ways, three axes, nine differences of radius and twenty-six
 offsets, 18,252 pairs of a ball with its seat and with a ball, what they share is refused of some twenty, each by
 name and most at ten to a hundred and sixty tolerances; a written cut is refused of 192 and a written union
-of 101. Cylinders leaning a hair, and cones and toruses a hair off one axis, have no closed form to read and
-are traced: none of this is theirs.
+of 101. Cylinders leaning a hair, and cones and toruses a hair off one axis, have no closed form to read: they
+are met in branches proved (`near_axis`, in `intersection.md`), and have a strip's side from those.
 
 ## A tube all but tangent to another at a seam is on it
 
@@ -1032,6 +1033,34 @@ stops where it always does. Read in order under every meter, the spiroid's plug,
 that two nets lie apart (`separated_nets`), one for every two nets, and the crossings of an edge
 lying along a face with the face's own edges (`crossings_within`, `query::enclosed_within`): each
 reads its two alone, and they are laid in the order they were.
+
+## An edge of a face a hair off the other's crosses it where it does, not where it comes near
+
+**Gate:** `near_axis::leaning_cylinders_are_met_at_every_offset`,
+`near_axis::cones_a_hair_apart_are_met_at_every_offset`,
+`near_axis::toruses_a_hair_apart_are_met_at_every_offset`,
+`near_axis::a_torus_leaning_about_its_own_centre_is_met`.
+
+**Where two faces' surfaces are a hair off one another (`Shared::branches`, #1973), the tolerance is a way
+along the edge**: the two part by it over a millimetre and more. What is read within the tolerance elsewhere
+is read here by what crosses.
+
+- **An edge of the one is read against the other to a part of the tolerance** (`SHARP`), and its crossing is
+  its end only within a vertex's reach of it in space. Read to the tolerance a rim seven tolerances deep was
+  a touch half way between its two crossings.
+- **Where the edge runs flatter than that, it crosses where it crosses a branch** (`across_branch`): a torus
+  leaning about its own centre carries its equator along itself, 1e-11 off the other.
+- **Two edges crossing one branch beside one another cross it at one vertex** (`crossing_beside`), where each
+  passes within a vertex's reach of it and the branch runs along the edge between: two rods' seams.
+- **A branch is taken only through a crossing read for itself, or within a vertex's reach** (`struck`): the
+  reach two surfaces crossing at a small sine widen is, here, as long as the face.
+- **A span laid along a face's rim is cut where the other face's edge crosses it**, though that crossing was
+  read off the face (`dropped_on`): the span is taken for the rim it is beside. Left whole, a torus united
+  with its seat was closed and wrong.
+- **A strip between a branch and a rim has the side its way in from the branch says** (`side_of_meeting`):
+  the branch is proved, as a closed form's curve is. And **the ways in at a proved branch order the faces
+  round it** (`Complex::crossed`), no step in asked: a curve within the tolerance of both may stand a
+  millimetre along them from where they cross.
 
 ## An edge is read against a known meeting by one rule
 

@@ -1945,7 +1945,42 @@ between the loops at a neck, a cylinder's pieces not closing); and where `D` fal
 loop turning back: the lesser cutting into the other's side, or one neck closed by an axes' gap), or
 the axes lean under `SHALLOW`, traced.
 
-## Crossed cylinders leaning under SHALLOW are traced, but those of one radius with axes that cross
+## Two cylinders, cones or toruses a hair off one axis meet in branches proved, and not traced
+
+**Gate:** `near_axis::leaning_cylinders_are_met_at_every_offset`,
+`near_axis::cones_a_hair_apart_are_met_at_every_offset`,
+`near_axis::a_torus_moved_by_a_hair_is_met_at_every_offset`,
+`near_axis::toruses_a_hair_apart_are_met_at_every_offset`,
+`near_axis::a_torus_leaning_about_its_own_centre_is_met`.
+
+**Two surfaces of one kind whose normals nowhere part by `SHALLOW` are read one on the other**
+(#1973, `near_axis::meeting`): cylinders and cones together, and toruses, moved, leaning, and of radii or
+angles a hair apart. A trace has nothing to steer by there, for the two cross at the sine their offset is
+of their size. But what parts them is a polynomial: the one's implicit at the other's point of an angle
+and a height (two angles, on a torus), a few harmonics by a few powers. Its great terms are the two
+surfaces' own and cancel; they are taken from one another once, in intervals, and what is left is
+divided by its greatest coefficient. So the function read is of the order of one however near the two
+are, and one reading serves every offset and all three kinds.
+
+- **Its zeros are certified, not sampled**: a tree of cells over the two parameters, each shown to hold no
+  zero, or the function shown to run one way across it, by interval bounds. So every branch is found, and
+  each is a graph between the cells' sides it is followed by. It is fitted to a part of the tolerance.
+- **Where two branches cross, or all but do, they cross exactly.** Every critical point the function is
+  within the tolerance at is proved alone by Krawczyk's operator, and the function moved there by its own
+  value: no more than two tolerances anywhere. Two congruent surfaces' branches cross so at any offset.
+- **The two are one surface where what parts them is shown within a vertex's reach all over** (`ON_CURVE`,
+  `near_axis::within`, which `ssi::same_over` asks past its own bound): one reading begins where the other
+  ends. What a point moves by, `same_over`'s bound, is a cone's apex's way and not its wall's, and two cones
+  2 tolerances apart were two surfaces, and too near to meet.
+- **What is not proved is not answered**, and is traced as before: a cone whose apex is in or beside the
+  part read, and a torus whose tube all but closes its hole. A torus leaning about its own centre by 2.5e-8 of
+a radian, just past the reach, has its meeting moved by its frame's rounding farther than a vertex reaches,
+and some of its Booleans are refused there, by name.
+
+The meeting stays a trace to whoever asks its closed form (`Ssi::Traced`): its branches are kept beside it
+(`Shared::branches`), and the arrangement lays them with no seed and no march.
+
+## Crossed cylinders leaning under SHALLOW have no closed form, but those of one radius with axes that cross
 
 **Gate:** `crossed_cylinders::rods_of_one_radius_crossing_at_a_small_lean`,
 `crossed_cylinders::rods_of_one_radius_crossing_within_their_ends`,
@@ -1955,7 +1990,8 @@ the axes lean under `SHALLOW`, traced.
 of both surfaces down to a lean's sine of about `ε (r + s) / tol`, but two rods whose axes cross
 meet at the lean itself where the lesser's normal lies along the plane of both axes (`n_a · n_b = ±
 cos θ` there), so under `SHALLOW` the meeting is as ill-conditioned somewhere as `SHALLOW` bounds
-every meeting by, a trace's included.
+every meeting by, a trace's included. Leaning by that little all along, and near one axis, they are read one
+on the other (the rule above); else traced.
 
 **But of one radius with axes that cross, the meeting is the two ellipses at any lean** (#931): their
 planes are known by the axes alone, each square to the other. Off by `e`, in radius or between the
