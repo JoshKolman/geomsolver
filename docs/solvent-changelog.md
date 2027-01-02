@@ -4,6 +4,12 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
+**[0.415] Instances at two roots are two figures.** A root may be said of one instance from outside its
+component, by a bound or by `ccw`. Its solids were then drawn where another instance's stood, at the
+other root, and claims were judged of them there: two balls 8 mm into one another were `clear(1mm)`, with
+nothing said (#2018). Each instance's solids now stand on its own geometry. Instances at the same root are
+evaluated once, as before.
+
 **[0.414] A surface is no solid's set, and what a word is given is held to what it asks.** What the work
 on #1954 and #1966 to #1979 changes in the language.
 
