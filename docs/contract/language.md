@@ -1077,7 +1077,13 @@ points it carries stand (`Placed::carried`), so a part mated in its block is see
 **What places the planes is solved a part at a time** (#61, `views::solve_apart`), a part what the free numbers tie
 together, and what is left free is read of each alone: in one search a part whose statements
 disagree at the seeds stalled the rest, or sent another plane to its second answer
-(`a_plane_its_seeds_contradict_moves_no_other`). An axis nothing seeds, stated to run as another
+(`a_plane_its_seeds_contradict_moves_no_other`). **Each part is solved in an excerpt of the drawing**
+(#1986, `model::Excerpts`): its rows and everything they read, in the order the drawing holds them,
+so it comes to the same bits there as in the whole
+(`many_instances::an_excerpt_solves_as_the_drawing_it_is_of`), at the cost of the part and not of the
+drawing. What a solve reads of the whole stands in for it: two points for how wide it is, a carried
+row for an axis placed by another part's. A part reading what no excerpt holds (a curve, a solid, a
+motion, a bound) is solved in the whole drawing, as before. An axis nothing seeds, stated to run as another
 does, starts that way and not by its place among the axes (`entities::stated_directions`,
 `an_axis_starts_the_way_it_is_stated_to_run`); a plane's axes are solved with a normal that is
 stated (`a_plane_whose_normal_is_stated_starts_square_to_it`); a plane on an axis is placed with
@@ -1292,7 +1298,15 @@ by `elaborate` across its passes): each pass places a fresh drawing of the same 
 `place` reads only the sketch and writes only its numbers, so a place from an input already
 placed (the same numbers to the bit, statements and entities, `views::fingerprint`) writes the
 numbers it moved then — the drive's forty placings were twenty inputs, 6 s to 2.8 s, the drive
-before ports 0.9 s to 0.4 s.
+before ports 0.9 s to 0.4 s.  **And where the input has changed, a part of it that
+has not is not solved again** (#1986, `PlaceMemo::solved`): what an independent part comes to is kept
+by its excerpt, and one that held and starts within `solve::XTOL` of where it came to rest stays
+there.  A drawing placed again starts from where it was placed, so a part is solved from its seeds,
+at most once more from where it stands, and in no placing or round after, whatever moves beside it
+(`many_instances::a_plane_placed_is_not_placed_again_for_another_s_change`,
+`a_plane_placed_is_not_solved_again_in_each_round`).  How wide the drawing is, which every solve is
+scaled by, is no part of what a part is: one that held is kept until the drawing is `solve::RESIZE`
+times another size, as a system is, and may differ in its last bits from one solved again.
 
 - **A name is defined one way, `NAME := VALUE`** ([plan](../definitions-plan.md), Solvent §5,
   [0.29]).  `w := 100` is a value (`StmtKind::Param`), `c := circle(…)` a declaration, `t :=
@@ -1406,6 +1420,14 @@ before ports 0.9 s to 0.4 s.
   set of their names built per instance.  `tests/many_instances.rs` is the gate: the bytes
   elaborating four times the plates allocates are about four times as many, counted by the
   allocator it installs for the whole core suite (a per-thread tally beside `System`'s).
+  **And in the parts seated** (#1986, `seated_parts_elaborate_in_linear_work`, which counts the
+  numbers of the drawings its parts are placed in, `program::parts_solved`): nothing done once for a
+  part, a plane, an axis or a set looks through the whole drawing or the whole document.  What it
+  would look for is indexed as it is made — the rows each owner has and the axes a row places
+  (`caches::Owned`), the frames at a place (`caches::Standing`), a point's lift (`caches::Lifted`), the
+  solids declared (`Emitted::declares_solid`) — and what it would copy is shared (`Walk::typed`).
+  Not yet linear: a round of placing reads every plane, so parts seated each on the last cost a round
+  a link; and each group of parts held by nothing (`views::stood`) is tried in a copy of the drawing.
 - **The numbers in force are frames, read outward** (#405, `flatten::table::Vals`).  A body, a
   block's copy, a `when` that holds, a word's application and a number an application gives
   (`Application::give`) each add a frame of only the names they make over the table around them,

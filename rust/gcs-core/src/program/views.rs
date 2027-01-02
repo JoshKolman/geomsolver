@@ -6,8 +6,9 @@
 use crate::fmath::Det;
 use super::{Code, Diag, SourceMap};
 use crate::constraints::{CKind, Constraint, SpecKind};
-use crate::model::{EntKind, EntRef, Origin, Owner, Sketch};
+use crate::model::{EntKind, EntRef, Excerpt, Excerpts, Origin, Owner, Sketch};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
 
 /// Whether every one of `ps` is held.
 pub(super) fn held(sk: &Sketch, ps: &[u32]) -> bool {
@@ -361,7 +362,7 @@ pub(crate) fn place(sk: &mut Sketch, memo: &PlaceMemo, unseeded: &BTreeSet<usize
     // where every axis and plane is held already there is nothing to place, and nothing to
     // remember: `held` reads what is fixed, which placing never changes
     if Placed::held(sk).all() {
-        return place_planes(sk, unseeded);
+        return place_planes(sk, memo, unseeded);
     }
     // what was placed from these very statements and seeds before — an earlier pass of
     // `elaborate`, or this pass with nothing moved since — is placed as it was then
@@ -373,10 +374,11 @@ pub(crate) fn place(sk: &mut Sketch, memo: &PlaceMemo, unseeded: &BTreeSet<usize
         return done.placed.clone();
     }
     let before: Vec<u64> = sk.params.iter().map(|p| p.value.to_bits()).collect();
+    SOLVED.with(|n| n.set(PartsSolved { placings: n.get().placings + 1, ..n.get() }));
     // a stage of its own (#851): a round's solve and its diagnosis are of everything it places
     let planes = sk.frames.len();
     let placing = || crate::progress::Work::place(planes);
-    let placed = crate::progress::during(placing, || place_planes(sk, unseeded));
+    let placed = crate::progress::during(placing, || place_planes(sk, memo, unseeded));
     let moved = sk.params.iter().enumerate()
         .filter(|(q, p)| p.value.to_bits() != before[*q])
         .map(|(q, p)| (q, p.value))
@@ -393,6 +395,80 @@ pub(crate) fn place(sk: &mut Sketch, memo: &PlaceMemo, unseeded: &BTreeSet<usize
 #[derive(Default)]
 pub(crate) struct PlaceMemo {
     done: std::cell::RefCell<Vec<Placing>>,
+    /// By the hash of the part and its numbers (`of_part`), each with how wide the drawing was.
+    parts: std::cell::RefCell<BTreeMap<[u64; 2], Vec<(f64, Solved)>>>,
+    /// Where each that held came to rest, by the hash of the part and which its numbers are.
+    rests: std::cell::RefCell<BTreeMap<[u64; 2], Vec<Rest>>>,
+}
+
+/// Where a part that held came to rest: its numbers, those left free to move, and how wide the
+/// drawing was.
+struct Rest {
+    values: Vec<f64>,
+    moves: BTreeSet<u32>,
+    wide: f64,
+}
+
+/// What an independent part of the statements came to (`PlaceMemo::solved`): the numbers it
+/// moved, those left free to move, and whether its rows hold.
+#[derive(Clone)]
+struct Solved {
+    values: Vec<(u32, f64)>,
+    moves: BTreeSet<u32>,
+    holds: bool,
+}
+
+impl PlaceMemo {
+    /// **A part solved once for each input** (#1986): what an independent part of the statements
+    /// comes to is settled by its own rows and what they read, which an excerpt is the whole of,
+    /// so one solved before — in an earlier pass, or an earlier round of this one, since when
+    /// only other planes' statements or seeds have changed — is what it was then.  **And one that
+    /// starts where it came to rest stays there**: a drawing placed again starts from where it was
+    /// placed, and two poses nearer than `solve::XTOL` are one to a solve.  How wide the drawing
+    /// is the other planes change too, and a solve is judged by it: what held is kept in a drawing
+    /// as near in size as a solve is not judged again in (`solve::RESIZE`).  By the drawing's own
+    /// numbers.
+    fn solved(&self, alone: Excerpt) -> Solved {
+        use crate::solve::{RESIZE, XTOL};
+        let wide = alone.sk.extent();
+        let (key, which) = (of_part(&alone, true), of_part(&alone, false));
+        let Excerpt { mut sk, params, .. } = alone;
+        let as_wide = |was: f64| wide <= RESIZE * was && was <= RESIZE * wide;
+        let solved = || {
+            self.parts.borrow().get(&key).into_iter().flatten()
+                .find(|(was, done)| *was == wide || done.holds && as_wide(*was))
+                .map(|(_, done)| done.clone())
+        };
+        let resting = || {
+            let near = |p: &crate::model::Param, v: &f64| {
+                (p.value - v).abs() <= XTOL * v.abs().max(1.0)
+            };
+            self.rests.borrow().get(&which).into_iter().flatten()
+                .find(|r| {
+                    as_wide(r.wide) && sk.params.iter().zip(&r.values).all(|(p, v)| near(p, v))
+                })
+                .map(|r| Solved { values: Vec::new(), moves: r.moves.clone(), holds: true })
+        };
+        let done = solved().or_else(resting).unwrap_or_else(|| {
+            let before: Vec<u64> = sk.params.iter().map(|p| p.value.to_bits()).collect();
+            let (holds, moves) = solve_part(&mut sk);
+            let now: Vec<f64> = sk.params[..params.len()].iter().map(|p| p.value).collect();
+            let values = (0..).zip(&now).filter(|&(q, v)| v.to_bits() != before[q as usize])
+                .map(|(q, &v)| (q, v)).collect();
+            let done = Solved { values, moves, holds };
+            self.parts.borrow_mut().entry(key).or_default().push((wide, done.clone()));
+            if holds {
+                let rest = Rest { values: now, moves: done.moves.clone(), wide };
+                self.rests.borrow_mut().entry(which).or_default().push(rest);
+            }
+            done
+        });
+        Solved {
+            values: done.values.into_iter().map(|(q, v)| (params[q as usize], v)).collect(),
+            moves: done.moves.into_iter().map(|q| params[q as usize]).collect(),
+            holds: done.holds,
+        }
+    }
 }
 
 struct Placing {
@@ -406,36 +482,72 @@ struct Placing {
 /// as their debug text writes them, and the points nothing seeds — two independent 64-bit hashes,
 /// so two inputs that differ share neither.
 fn fingerprint(sk: &Sketch, unseeded: &BTreeSet<usize>) -> [u64; 2] {
-    struct Hash([u64; 2]);
-    impl Hash {
-        fn bytes(&mut self, bs: &[u8]) {
-            for &b in bs {
-                self.0[0] = (self.0[0] ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
-                self.0[1] = (self.0[1] ^ u64::from(b)).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
-            }
-        }
-    }
-    impl std::fmt::Write for Hash {
-        fn write_str(&mut self, s: &str) -> std::fmt::Result {
-            self.bytes(s.as_bytes());
-            Ok(())
-        }
-    }
-    let mut h = Hash([0xcbf2_9ce4_8422_2325, 0x84222325cbf29ce4]);
-    use std::fmt::Write;
-    // a parameter by what placing reads of it, its value and whether it is held, not its name
-    for p in &sk.params {
-        h.bytes(&p.value.to_bits().to_le_bytes());
-        h.bytes(&[u8::from(p.fixed)]);
-    }
+    let mut h = Hash::new();
+    h.numbers(&sk.params);
     let _ = write!(h, "{unseeded:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}", sk.points, sk.lines,
                    sk.axes,
                    sk.frames, sk.lifts, sk.turns, sk.mirrors, sk.rigid, sk.constraints);
     h.0
 }
 
+/// All an excerpt holds of the drawing (`Excerpts::of`), hashed as `fingerprint` hashes a drawing,
+/// how wide the rest of it is left out: with what its numbers are, or (not `valued`) with which of
+/// the drawing's they are and whether each is held.
+fn of_part(alone: &Excerpt, valued: bool) -> [u64; 2] {
+    let sk = &alone.sk;
+    let (params, points) = (&sk.params[..alone.params.len()], &sk.points[..alone.points]);
+    let mut h = Hash::new();
+    if valued {
+        h.numbers(params);
+    } else {
+        for (q, p) in alone.params.iter().zip(params) {
+            h.bytes(&q.to_le_bytes());
+            h.bytes(&[u8::from(p.fixed)]);
+        }
+    }
+    for p in params {
+        h.bytes(&p.scale.to_bits().to_le_bytes());
+    }
+    let _ = write!(h, "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}", sk.zero, points, sk.lines, sk.circles,
+                   sk.arcs, sk.axes, sk.frames, sk.lifts);
+    let _ = write!(h, "{:?}{:?}{:?}{:?}", sk.rigid, sk.twins, sk.orientations, sk.constraints);
+    h.0
+}
+
+/// Two independent 64-bit hashes of what is written to it.
+struct Hash([u64; 2]);
+
+impl Hash {
+    fn new() -> Hash {
+        Hash([0xcbf2_9ce4_8422_2325, 0x84222325cbf29ce4])
+    }
+
+    fn bytes(&mut self, bs: &[u8]) {
+        for &b in bs {
+            self.0[0] = (self.0[0] ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
+            self.0[1] =
+                (self.0[1] ^ u64::from(b)).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
+        }
+    }
+
+    /// Each parameter by what placing reads of it, its value and whether it is held, not its name.
+    fn numbers(&mut self, params: &[crate::model::Param]) {
+        for p in params {
+            self.bytes(&p.value.to_bits().to_le_bytes());
+            self.bytes(&[u8::from(p.fixed)]);
+        }
+    }
+}
+
+impl std::fmt::Write for Hash {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        self.bytes(s.as_bytes());
+        Ok(())
+    }
+}
+
 /// `place`, unsaid.
-fn place_planes(sk: &mut Sketch, unseeded: &BTreeSet<usize>) -> Vec<bool> {
+fn place_planes(sk: &mut Sketch, memo: &PlaceMemo, unseeded: &BTreeSet<usize>) -> Vec<bool> {
     align(sk, |_| true);
     // a plane's normal is read off its axes: placed with them, and turned to them once they are,
     // or solved with them where a statement reads it (`solve_taken`)
@@ -490,7 +602,7 @@ fn place_planes(sk: &mut Sketch, unseeded: &BTreeSet<usize>) -> Vec<bool> {
             .any(|r| taken.contains(&r.id) && drawn.unplaced(r, &placed).len() > 1);
         if tied && !alone.is_empty() {
             let stood = placed.count();
-            solve_taken(sk, &reads, &alone, &seeds, &mut placed);
+            solve_taken(sk, memo, &reads, &alone, &seeds, &mut placed);
             if placed.count() > stood {
                 continue;
             }
@@ -501,7 +613,7 @@ fn place_planes(sk: &mut Sketch, unseeded: &BTreeSet<usize>) -> Vec<bool> {
         let at = if tied {
             let now: Vec<Reads> =
                 reads.iter().filter(|r| !drawn.waits(r, &placed)).cloned().collect();
-            stood(sk, &now, &drawn, &along, &placed, &seeds, |_| true)
+            stood(sk, memo, &now, &drawn, &along, &placed, &seeds, |_| true)
         } else {
             BTreeMap::new()
         };
@@ -513,7 +625,7 @@ fn place_planes(sk: &mut Sketch, unseeded: &BTreeSet<usize>) -> Vec<bool> {
         if !at.is_empty() {
             relift(sk);
         }
-        solve_taken(sk, &reads, &taken, &from, &mut placed);
+        solve_taken(sk, memo, &reads, &taken, &from, &mut placed);
         if !at.is_empty() {
             // and an axis along a line runs as the line now does, its frame moved
             sk.seed_normals();
@@ -522,13 +634,13 @@ fn place_planes(sk: &mut Sketch, unseeded: &BTreeSet<usize>) -> Vec<bool> {
     }
     // a thing put on a point drawn in one nothing places waited for it, and stands with it
     let waited = |own: &[&Reads]| own.iter().any(|r| !taken.contains(&r.id));
-    let mut at = stood(sk, &reads, &drawn, &along, &placed, &seeds, waited);
+    let mut at = stood(sk, memo, &reads, &drawn, &along, &placed, &seeds, waited);
     // and so does one put on a point placed from a part, the point found between the two (#1955)
     let stations = Stations::of(sk, &placed, unseeded);
     if !stations.points.is_empty() {
         let (reads, drawn) = statements(sk, &stations);
         let through = |own: &[&Reads]| own.iter().any(|r| !r.stations.is_empty());
-        at.extend(stood(sk, &reads, &drawn, &along, &placed, &seeds, through));
+        at.extend(stood(sk, memo, &reads, &drawn, &along, &placed, &seeds, through));
     }
     for (q, v) in at {
         sk.params[q as usize].value = v;
@@ -1089,8 +1201,8 @@ fn own_frame(sk: &Sketch, p: usize) -> Option<usize> {
 /// takes by their statements; of a group that does not, or that the drawing places (`Drawn::by`),
 /// none.
 fn stood(
-    sk: &Sketch, reads: &[Reads], drawn: &Drawn, along: &[(usize, usize)], placed: &Placed,
-    seeds: &[f64], pick: impl Fn(&[&Reads]) -> bool,
+    sk: &Sketch, memo: &PlaceMemo, reads: &[Reads], drawn: &Drawn, along: &[(usize, usize)],
+    placed: &Placed, seeds: &[f64], pick: impl Fn(&[&Reads]) -> bool,
 ) -> BTreeMap<u32, f64> {
     let things = |r: &Reads| -> BTreeSet<EntRef> {
         drawn.puts(sk, r, placed).into_iter().flatten().collect()
@@ -1138,7 +1250,7 @@ fn stood(
             .map(|c| c.id).collect();
         for forked in [false, true] {
             let mut part = from.clone();
-            if outwards(&mut part, reads, &ids, drawn, along, placed, &seeds, forked)
+            if outwards(&mut part, memo, reads, &ids, drawn, along, placed, &seeds, forked)
                 && met(&part, &of_them)
             {
                 out.extend(put.iter().map(|&q| (q, part.params[q as usize].value)));
@@ -1215,8 +1327,16 @@ impl Put {
     /// ring whole where they say none.  A ring through points alone back to one part is that
     /// part's.
     fn standing(&self, puts: &[(bool, [BTreeSet<EntRef>; 2])]) -> Vec<BTreeSet<EntRef>> {
+        // the statements by one of what each reads, so a ring is asked of those that read one of it
+        // and not of every one (#1986)
+        let mut by: BTreeMap<EntRef, Vec<&[BTreeSet<EntRef>; 2]>> = BTreeMap::new();
+        for (_, sides) in puts.iter().filter(|(turns, _)| !turns) {
+            if let Some(&e) = sides.iter().flatten().next() {
+                by.entry(e).or_default().push(sides);
+            }
+        }
         self.last().into_iter().map(|ring| {
-            let within = puts.iter().filter(|(turns, _)| !turns).map(|(_, sides)| sides)
+            let within = ring.iter().filter_map(|e| by.get(e)).flatten().copied()
                 .filter(|sides| sides.iter().flatten().all(|e| ring.contains(e)));
             let stands = match &Put::read(within).last()[..] {
                 [one] => one.clone(),
@@ -1347,7 +1467,7 @@ fn numbers(sk: &Sketch, group: &BTreeSet<EntRef>, placed: &Placed) -> BTreeSet<u
 /// point more is said of than they (`Drawn::tied`) would stand by them where it is seeded.
 #[allow(clippy::too_many_arguments)]
 fn outwards(
-    sk: &mut Sketch, reads: &[Reads], ids: &BTreeSet<u32>, drawn: &Drawn,
+    sk: &mut Sketch, memo: &PlaceMemo, reads: &[Reads], ids: &BTreeSet<u32>, drawn: &Drawn,
     along: &[(usize, usize)], placed: &Placed, seeds: &[f64], mut forked: bool,
 ) -> bool {
     let mut at = placed.clone();
@@ -1364,7 +1484,7 @@ fn outwards(
                 .map(|r| r.id).collect();
             let before = at.count();
             if !alone.is_empty() {
-                solve_taken(sk, reads, &alone, seeds, &mut at);
+                solve_taken(sk, memo, reads, &alone, seeds, &mut at);
                 unmoved(sk, seeds);
             }
             // one placed from what stands, in part or whole, starts there
@@ -1378,7 +1498,7 @@ fn outwards(
         let (ids, points) = tied_points(&own, drawn, &at, |r| ready(r, &at));
         if !ids.is_empty() {
             let before = at.count();
-            solve_taken(sk, reads, &ids, seeds, &mut at);
+            solve_taken(sk, memo, reads, &ids, seeds, &mut at);
             unmoved(sk, seeds);
             unseeded.retain(|e| !points.contains(e));
             if at.count() > before {
@@ -1389,7 +1509,7 @@ fn outwards(
         let (ids, raised) = by_axis(&own, drawn, &at, |r| ready(r, &at));
         if !ids.is_empty() {
             let before = at.count();
-            solve_taken(sk, reads, &ids, seeds, &mut at);
+            solve_taken(sk, memo, reads, &ids, seeds, &mut at);
             unmoved(sk, seeds);
             if at.count() > before {
                 continue;
@@ -1415,7 +1535,7 @@ fn outwards(
             things.len() > 1 && things.is_subset(&stands)
         }).map(|r| r.id).collect();
         if !ring.is_empty() {
-            solve_taken(sk, reads, &ring, seeds, &mut at);
+            solve_taken(sk, memo, reads, &ring, seeds, &mut at);
             unmoved(sk, seeds);
         }
         // found together, they stand together
@@ -1522,7 +1642,8 @@ fn met(sk: &Sketch, ids: &BTreeSet<u32>) -> bool {
 /// statements leave no freedom.  Each round starts from the `seeds`, not from where the last one
 /// stopped, which for what it left free is chosen by its search.  Whether every statement holds.
 fn solve_taken(
-    sk: &mut Sketch, reads: &[Reads], taken: &BTreeSet<u32>, seeds: &[f64], placed: &mut Placed,
+    sk: &mut Sketch, memo: &PlaceMemo, reads: &[Reads], taken: &BTreeSet<u32>, seeds: &[f64],
+    placed: &mut Placed,
 ) -> bool {
     let stands = sk.placed_axes();
     let was = placed.axes.clone();
@@ -1561,17 +1682,16 @@ fn solve_taken(
         sk.frames[p].normal.is_some_and(|n| sk.axes[n as usize].d.iter().any(|q| free.contains(q)))
     }).map(|p| p as u32).collect();
     if !turned.is_empty() {
-        let mut alone = part_of(sk, &free, &read, taken, &BTreeSet::new());
-        solve_apart(&mut alone);
+        let alone = solve_rows(sk, memo, &free, &read, taken, &BTreeSet::new()).values;
         carry_axes(sk, &alone, &said(reads, taken), &turned, placed);
         for n in turned.iter().filter_map(|&p| sk.frames[p as usize].normal) {
             for q in sk.axes[n as usize].d {
-                sk.params[q as usize].value = alone.params[q as usize].value;
+                sk.params[q as usize].value = alone[q as usize];
             }
         }
         turn_over(sk, &free, placed);
     }
-    carry_by_axis(sk, reads, taken, &read, &free, placed);
+    carry_by_axis(sk, memo, reads, taken, &read, &free, placed);
     for &p in &turned {
         for k in [sk.frames[p as usize].u as usize, sk.frames[p as usize].v as usize] {
             if !placed.axes[k] {
@@ -1583,10 +1703,9 @@ fn solve_taken(
         }
     }
     let item = free;
-    let mut part = part_of(sk, &item, &read, taken, &turned);
-    let (under, holds) = solve_apart(&mut part);
+    let Rows { values, under, holds } = solve_rows(sk, memo, &item, &read, taken, &turned);
     for &q in &item {
-        sk.params[q as usize].value = part.params[q as usize].value;
+        sk.params[q as usize].value = values[q as usize];
     }
     turn_over(sk, &item, placed);
     // placed: what the statements taken leave no freedom, which is all a round reads of the
@@ -1626,27 +1745,37 @@ fn solve_taken(
     holds
 }
 
-/// `sk` with the statements `taken` alone and the numbers `free` to move, and the hidden points of
-/// the points `read` with them, which follow their planes; the planes `turned` keep the rows that
-/// tie their normal to their axes.
-fn part_of(
-    sk: &Sketch, free: &BTreeSet<u32>, read: &BTreeSet<usize>, taken: &BTreeSet<u32>,
-    turned: &BTreeSet<u32>,
-) -> Sketch {
-    let mut part = sk.clone();
+/// What `solve_rows` came to: every number of the drawing, those left free to move, and whether
+/// every part came out.
+struct Rows {
+    values: Vec<f64>,
+    under: BTreeSet<u32>,
+    holds: bool,
+}
+
+/// The statements `taken` of `sk` solved alone (`solve_apart`), the numbers `free` to move, and the
+/// hidden points of the points `read` with them, which follow their planes; the planes `turned` keep
+/// the rows that tie their normal to their axes.  `sk` is left as it was: it is read with these rows
+/// in place of its own, and no copy is made of it, which a drawing of many parts seated each on the
+/// last would pay for at every one (#1986).
+fn solve_rows(
+    sk: &mut Sketch, memo: &PlaceMemo, free: &BTreeSet<u32>, read: &BTreeSet<usize>,
+    taken: &BTreeSet<u32>, turned: &BTreeSet<u32>,
+) -> Rows {
     let mut free = free.clone();
     for l in &sk.lifts {
         if sk.lifted_off(l.point as usize) && read.contains(&(l.point as usize)) {
             free.extend(l.x);
         }
     }
-    for (i, q) in part.params.iter_mut().enumerate() {
+    let was: Vec<(f64, bool)> = sk.params.iter().map(|q| (q.value, q.fixed)).collect();
+    for (i, q) in sk.params.iter_mut().enumerate() {
         q.fixed = q.fixed || !free.contains(&(i as u32));
     }
     // an axis's own rows go with its own numbers: its unit row with a direction solved here,
     // its foot row with a place
     let any_free = |ps: &[u32; 3]| ps.iter().any(|q| free.contains(q));
-    part.keep_rows(|c| {
+    let rows = sk.kept_rows(|c| {
         taken.contains(&c.id)
             || match c.kind {
                 CKind::Perpendicular3 | CKind::PerpendicularAbout => {
@@ -1658,7 +1787,17 @@ fn part_of(
                 _ => false,
             }
     });
-    part
+    // (what the drawing remembers is of its own rows)
+    let own = std::mem::replace(&mut sk.constraints, rows);
+    let caches = std::mem::take(&mut sk.caches);
+    let (under, holds) = solve_apart(sk, memo);
+    sk.constraints = own;
+    sk.caches = caches;
+    let values = sk.params.iter().map(|q| q.value).collect();
+    for (q, (value, fixed)) in sk.params.iter_mut().zip(was) {
+        (q.value, q.fixed) = (value, fixed);
+    }
+    Rows { values, under, holds }
 }
 
 /// **The rows of `part` solved, each independent part of them alone** (#61): what the free numbers
@@ -1667,7 +1806,7 @@ fn part_of(
 /// space, whose basis mixes them, so a motion of one is read as held by another; and where either
 /// falls is the order of the rows.  The numbers left free to move, of every part, and whether every
 /// part came out.
-fn solve_apart(part: &mut Sketch) -> (BTreeSet<u32>, bool) {
+fn solve_apart(part: &mut Sketch, memo: &PlaceMemo) -> (BTreeSet<u32>, bool) {
     let mut holds = true;
     let mut under: BTreeSet<u32> =
         (0..part.params.len() as u32).filter(|&q| !part.params[q as usize].fixed).collect();
@@ -1676,34 +1815,121 @@ fn solve_apart(part: &mut Sketch) -> (BTreeSet<u32>, bool) {
         if c.carried { return BTreeSet::new() }
         crate::boundary::columns(part, c).into_iter().filter(|q| under.contains(q)).collect()
     }).collect();
-    let mut parts: Vec<BTreeSet<u32>> = Vec::new();
-    for cols in free.iter().filter(|cols| !cols.is_empty()) {
-        let (tied, apart): (Vec<_>, Vec<_>) =
-            parts.into_iter().partition(|p| !p.is_disjoint(cols));
-        parts = apart;
-        parts.push(tied.into_iter().flatten().chain(cols.iter().copied()).collect());
-    }
+    let parts = apart(&free);
     let rows = std::mem::take(&mut part.constraints);
     for q in &under {
         part.params[*q as usize].fixed = true;
     }
-    for own in &parts {
-        part.constraints = rows.iter().zip(&free)
-            .filter(|(c, cols)| c.carried || !cols.is_disjoint(own))
-            .map(|(c, _)| c.clone()).collect();
+    let mut from = Excerpts::new(part, &rows);
+    // the drawing one is solved in that no excerpt holds, as the last solved so left it
+    let mut whole: Option<Sketch> = None;
+    for (own, of) in &parts {
         for &q in own {
             part.params[q as usize].fixed = false;
         }
-        lean(part);
-        holds &= crate::solve::solve(part, crate::solve::SolveOpts::default()).success;
-        let moves: BTreeSet<u32> =
-            crate::diagnose::movable(part, crate::diagnose::NUMERIC_MAX).into_iter().collect();
+        let alone = from.as_ref().and_then(|from| from.of(part, &rows, of, own));
+        let moves = match (alone, &mut from) {
+            (Some(alone), Some(from)) => {
+                let done = memo.solved(alone);
+                holds &= done.holds;
+                from.write(part, &done.values);
+                done.moves
+            }
+            // one that reads what no excerpt holds is solved where it stands
+            _ => {
+                let whole = whole.get_or_insert_with(|| part.clone());
+                whole.params.clone_from(&part.params);
+                let mut of = of.iter().peekable();
+                whole.constraints = rows.iter().enumerate()
+                    .filter(|(i, c)| of.next_if(|k| *k == i).is_some() || c.carried)
+                    .map(|(_, c)| c.clone()).collect();
+                let done = solve_part(whole);
+                holds &= done.0;
+                for (q, found) in part.params.iter_mut().zip(&whole.params) {
+                    q.value = found.value;
+                }
+                for &q in own {
+                    part.params[q as usize].fixed = true;
+                }
+                from = Excerpts::new(part, &rows);
+                done.1
+            }
+        };
         for &q in own {
             part.params[q as usize].fixed = true;
+            if !moves.contains(&q) {
+                under.remove(&q);
+            }
         }
-        under.retain(|q| !own.contains(q) || moves.contains(q));
     }
     (under, holds)
+}
+
+/// The independent parts of rows that move these numbers, each by the numbers it moves and its
+/// rows: in the order of the last row of each.
+fn apart(free: &[BTreeSet<u32>]) -> Vec<(BTreeSet<u32>, Vec<usize>)> {
+    // each row led by the first its numbers tie it to
+    fn lead(led: &mut [usize], mut i: usize) -> usize {
+        while led[i] != i {
+            led[i] = led[led[i]];
+            i = led[i];
+        }
+        i
+    }
+    let mut led: Vec<usize> = (0..free.len()).collect();
+    let mut first: BTreeMap<u32, usize> = BTreeMap::new();
+    for (i, cols) in free.iter().enumerate() {
+        for &q in cols {
+            let at = *first.entry(q).or_insert(i);
+            let (a, b) = (lead(&mut led, at), lead(&mut led, i));
+            led[a.max(b)] = a.min(b);
+        }
+    }
+    let mut parts: BTreeMap<usize, (BTreeSet<u32>, Vec<usize>)> = BTreeMap::new();
+    for (i, cols) in free.iter().enumerate().filter(|(_, cols)| !cols.is_empty()) {
+        let part = parts.entry(lead(&mut led, i)).or_default();
+        part.0.extend(cols);
+        part.1.push(i);
+    }
+    let mut parts: Vec<_> = parts.into_values().collect();
+    parts.sort_by_key(|(_, rows)| rows.last().copied());
+    parts
+}
+
+/// The rows of `part` solved from where they lean (`lean`): whether they hold, and the numbers
+/// left free to move.
+fn solve_part(part: &mut Sketch) -> (bool, BTreeSet<u32>) {
+    SOLVED.with(|n| {
+        let was = n.get();
+        n.set(PartsSolved {
+            parts: was.parts + 1, numbers: was.numbers + part.params.len(), ..was
+        });
+    });
+    lean(part);
+    let holds = crate::solve::solve(part, crate::solve::SolveOpts::default()).success;
+    (holds, crate::diagnose::movable(part, crate::diagnose::NUMERIC_MAX).into_iter().collect())
+}
+
+thread_local! {
+    static SOLVED: std::cell::Cell<PartsSolved> =
+        const { std::cell::Cell::new(PartsSolved { placings: 0, parts: 0, numbers: 0 }) };
+}
+
+/// The independent parts solved to place planes (`parts_solved`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PartsSolved {
+    /// How many times the planes of a drawing were placed from an input they were not placed from
+    /// before (`PlaceMemo`).
+    pub placings: usize,
+    pub parts: usize,
+    /// How many numbers the drawings they were solved in have, together: what the solves cost.
+    pub numbers: usize,
+}
+
+/// What has been solved on this thread to place the planes of drawings (`solve_part`): what a test
+/// of how the work grows, and of what is solved again, counts.
+pub fn parts_solved() -> PartsSolved {
+    SOLVED.with(|n| n.get())
 }
 
 /// **An axis seeded square to what it is stated to run along leans toward it**, where that is held
@@ -1776,7 +2002,7 @@ fn said(reads: &[Reads], taken: &BTreeSet<u32>) -> BTreeSet<usize> {
 /// turned onto stood balanced between two ways off it, and which it took was the rounding's.  A
 /// normal turned right round says no least turn, and is `turn_over`'s.
 fn carry_axes(
-    sk: &mut Sketch, alone: &Sketch, said: &BTreeSet<usize>, turned: &BTreeSet<u32>,
+    sk: &mut Sketch, alone: &[f64], said: &BTreeSet<usize>, turned: &BTreeSet<u32>,
     placed: &Placed,
 ) {
     use crate::space::{cross, dot, normalised};
@@ -1788,10 +2014,11 @@ fn carry_axes(
             continue;
         }
         let d = |sk: &Sketch, r: usize| sk.axes[r].d.map(|q| sk.params[q as usize].value);
-        let Some(to) = normalised(d(alone, n as usize)) else { continue };
+        let found = |sk: &Sketch, r: usize| sk.axes[r].d.map(|q| alone[q as usize]);
+        let Some(to) = normalised(found(sk, n as usize)) else { continue };
         let carried = carry(sk, cross(d(sk, axes[0]), d(sk, axes[1])), to, &axes);
         let Some(&r) = axes.iter().find(|r| carried && said.contains(r)) else { continue };
-        let (from, onto) = (d(sk, r), d(alone, r));
+        let (from, onto) = (d(sk, r), found(sk, r));
         // by the turn about the normal from the one to the other, its sine and its cosine
         let sine = dot(to, cross(from, onto));
         let cosine = dot(from, onto) - dot(from, to) * dot(onto, to);
@@ -1806,8 +2033,8 @@ fn carry_axes(
 /// `carry_axes` carries one with its normal (#1937): which way that axis runs is found first, by
 /// what is said of it and without the row that holds the two square.
 fn carry_by_axis(
-    sk: &mut Sketch, reads: &[Reads], taken: &BTreeSet<u32>, read: &BTreeSet<usize>,
-    free: &BTreeSet<u32>, placed: &Placed,
+    sk: &mut Sketch, memo: &PlaceMemo, reads: &[Reads], taken: &BTreeSet<u32>,
+    read: &BTreeSet<usize>, free: &BTreeSet<u32>, placed: &Placed,
 ) {
     let said = said(reads, taken);
     let by: Vec<(usize, usize)> = sk.charted().into_iter().filter_map(|p| {
@@ -1824,10 +2051,9 @@ fn carry_by_axis(
     }
     let stated =
         reads.iter().filter(|r| r.stated && taken.contains(&r.id)).map(|r| r.id).collect();
-    let mut alone = part_of(sk, free, read, &stated, &BTreeSet::new());
-    solve_apart(&mut alone);
+    let alone = solve_rows(sk, memo, free, read, &stated, &BTreeSet::new()).values;
     for (r, other) in by {
-        let to = alone.axes[r].d.map(|q| alone.params[q as usize].value);
+        let to = sk.axes[r].d.map(|q| alone[q as usize]);
         carry(sk, sk.axes[r].d.map(|q| sk.params[q as usize].value), to, &[r, other]);
     }
 }

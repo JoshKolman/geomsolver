@@ -1272,8 +1272,9 @@ struct Walk<'a> {
     defined_groups: BTreeSet<String>,
     /// Every interface of the program, resolved once (`interfaces::shapes`).
     shapes: Vec<std::rc::Rc<interfaces::Shape>>,
-    /// The groups interfaces type (`Walk::typed`), by absolute key, to the interface's name.
-    typed: BTreeMap<String, String>,
+    /// The groups interfaces type (`Walk::typed`), by absolute key, to the interface's name: shared
+    /// with the scopes read over it, as `private_names` is, and never copied to read one (#1986).
+    typed: std::rc::Rc<BTreeMap<String, String>>,
     /// What a binding or a read asks that only every name known can answer — see `Checks`.
     checks: Checks,
     /// Blocks set aside until their chain is found — see `Aside`.
@@ -1888,7 +1889,7 @@ impl<'a> Walk<'a> {
             group_aliases: BTreeMap::new(),
             defined_groups: BTreeSet::new(),
             shapes: interfaces::shapes(prog),
-            typed: BTreeMap::new(),
+            typed: Default::default(),
             checks: Checks::default(),
             aside: Aside::default(),
             unknowns: BTreeMap::new(),

@@ -229,7 +229,7 @@ impl Walk<'_> {
                alias: &BTreeMap<String, String>, failed: &BTreeSet<String>,
                kinds: &OnceCell<BTreeMap<String, EntKind>>, f: impl FnOnce(&Says)) {
         let sc = Scope { access: self.private_names.clone(),
-                         typed: std::rc::Rc::new(self.typed.clone()), ..sc.clone() };
+                         typed: self.typed.clone(), ..sc.clone() };
         let vals = Vals::over(sc.vals.clone());
         f(&Says { walk: self, sc: &sc, own: &names, vals: &vals, lit, alias, kinds, failed,
                   rows: RefCell::default(), found: RefCell::default(), quiet: Cell::default(),
@@ -780,9 +780,11 @@ impl Says<'_, '_, '_> {
 
     /// Whether `root` is a name bound here to what is nothing: a call's argument.
     pub(super) fn through_nothing(&self, root: &str) -> bool {
-        self.sc.prefixes.iter().map(|p| format!("{p}{root}")).any(|key| {
-            !self.alias.contains_key(&key) && self.walk.aliases.iter().any(|(k, ..)| *k == key)
-        })
+        // (by the walk's index of its aliases, never a look through each, #1986)
+        self.walk.index_aliases();
+        let keys = self.walk.alias_keys.borrow();
+        self.sc.prefixes.iter().map(|p| format!("{p}{root}"))
+            .any(|key| !self.alias.contains_key(&key) && keys.1.contains_key(&key))
     }
 
     /// Whether `r` names nothing here, and nothing was said of it.

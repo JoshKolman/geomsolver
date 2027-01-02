@@ -1627,7 +1627,9 @@ impl<'a> Walk<'a> {
             .chain(prog.written.plain(scope.module).filter(|_| !scope.closed)
                 .map(|n| (n, Span::default())));
         for (text, within) in spelt {
-            if !calls.keys().any(|n| text.contains(n)) {
+            // (read only where one of its words is a call's name, each looked up, #1986)
+            let mut words = text.split(|c: char| !(c.is_alphanumeric() || c == '_'));
+            if !words.any(|w| calls.contains_key(w)) {
                 continue;
             }
             for u in crate::syntax::name_uses(text) {

@@ -29,10 +29,11 @@
 //! that reads anything the document places besides its frame (an entity it is handed) is not a
 //! function of its frame alone, and is left to the document's solve.
 use crate::boundary::{reduced, split, World};
-use crate::model::{EntKind, EntRef, Sketch};
+use crate::constraints::Constraint;
+use crate::model::{EntKind, EntRef, Excerpt, Excerpts, Sketch};
 use crate::program::Elaborated;
 use crate::solve::{solve, SolveOpts};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A part mated by what it made: its frame, that frame's numbers, its own, and the rows it is
 /// solved alone by.
@@ -69,6 +70,8 @@ fn mated(e: &Elaborated, drawn: &mut [(&crate::program::Instanced, usize)],
     world: &mut Option<World>) -> Vec<Mated> {
     let sk = &e.sketch;
     drawn.sort_by_key(|(i, _)| i.path.0.len());
+    let free: BTreeMap<&str, u32> =
+        sk.free_numbers().map(|(n, p)| (n.as_str(), p)).collect();
     let mut taken: Vec<&crate::program::Instanced> = Vec::new();
     let mut parts = Vec::new();
     'inst: for &(inst, f) in drawn.iter() {
@@ -83,16 +86,21 @@ fn mated(e: &Elaborated, drawn: &mut [(&crate::program::Instanced, usize)],
             continue;
         }
         let world: &World = world.get_or_insert_with(|| World::of(sk, &e.map));
-        let s = split(&e.map, sk, world, inst);
+        let s = split(sk, world, inst);
         // what it made, with the numbers its call left unknown (`mn`), which its rows find
         let mut own: BTreeSet<u32> = s.own.difference(&frame).copied().collect();
-        own.extend(sk.free_numbers().filter(|(k, _)| k.starts_with(&inst.prefix)).map(|(_, p)| p));
+        own.extend(free.range(inst.prefix.as_str()..)
+            .take_while(|(k, _)| k.starts_with(&inst.prefix)).map(|(_, &p)| p));
         let within = |p: &u32| own.contains(p) || frame.contains(p) || Some(*p) == sk.zero;
         let held = |p: &u32| sk.params[*p as usize].fixed
             && world.owner.get(p).is_none_or(|o| s.made.contains(o));
         let mut alone = s.kept.clone();
         let mut mates = 0;
-        for (c, cols) in sk.constraints.iter().zip(&world.cols).filter(|(c, _)| c.acts()) {
+        // (its rows and those that read what it made, and no other of the document's, #1986)
+        let rows: BTreeSet<usize> = s.kept.iter().map(|&id| world.index(id))
+            .chain(own.iter().flat_map(|&p| world.reading(p))).collect();
+        for (c, cols) in rows.into_iter().map(|k| (&sk.constraints[k], &world.cols[k]))
+            .filter(|(c, _)| c.acts()) {
             if s.kept.contains(&c.id) {
                 // its rows read what it made, its frame and what it holds of its own, and nothing
                 // the document places: it is a function of its frame alone
@@ -124,27 +132,40 @@ fn mated(e: &Elaborated, drawn: &mut [(&crate::program::Instanced, usize)],
 fn placed(sk: &Sketch, world: &World, parts: &[Mated]) -> Option<Vec<f64>> {
     let mut x = sk.get_x();
     // 1. each alone, its frame held where it stands
+    let mut excerpts = Apart::new(sk, parts);
     for part in parts {
-        let mut alone = reduced(sk, &part.alone, |p, fixed| fixed || !part.own.contains(&p));
+        // (by what it reads, and where it reads what no excerpt holds, in the whole document)
+        let excerpt = excerpts.as_mut().and_then(|from| from.of(part));
+        let (mut alone, at) = match excerpt {
+            Some(Excerpt { sk, params, .. }) => (sk, Some(params)),
+            None => (reduced(sk, &part.alone, |p, fixed| fixed || !part.own.contains(&p)), None),
+        };
+        // which of its numbers each of the part's own is
+        let here = |p: u32| match &at {
+            Some(params) => params.binary_search(&p).expect("its own numbers are its excerpt's"),
+            None => p as usize,
+        };
+        let its_own: BTreeSet<u32> = part.own.iter().map(|&p| here(p) as u32).collect();
         // and only its own stated orientations: another's seeds may break one, which the
         // document's solve crosses (`solve::steer`) and this one could not
-        let its = |p: usize| sk.point_all_params(p).iter().any(|q| part.own.contains(q));
-        alone.orientations.retain(|k, _| {
+        let kept: BTreeSet<String> = alone.orientations.keys().filter(|k| {
+            let its = |p: usize| alone.point_all_params(p).iter().any(|q| its_own.contains(q));
             crate::decompose::branch_key_points(k).is_some_and(|ps| ps.into_iter().any(its))
-        });
+        }).cloned().collect();
+        alone.orientations.retain(|k, _| kept.contains(k));
         // The isolated system includes the original seeds, held inputs and branch.
         // Keep its entire indexed sketch in the key, conservatively missing on a
-        // renumbering. Neither the placement nor the final assembly solve is cached.
+        // renumbering of it. Neither the placement nor the final assembly solve is cached.
         use crate::archive::Wire;
         let slot = crate::object::Slot::new(sk, "pose", |out| {
-            part.own.put(out)?;
+            its_own.put(out)?;
             alone.put(out)
         });
         let pose = match slot.as_ref().and_then(|s| s.load::<Vec<f64>>()) {
             Some(values) if values.len() == part.own.len() => values,
             _ => {
                 if !solve(&mut alone, SolveOpts::default()).settled() { return None }
-                let values: Vec<_> = part.own.iter().map(|&p| alone.params[p as usize].value).collect();
+                let values: Vec<_> = its_own.iter().map(|&p| alone.params[p as usize].value).collect();
                 if let Some(s) = slot { s.save(&values); }
                 values
             }
@@ -182,6 +203,49 @@ fn placed(sk: &Sketch, world: &World, parts: &[Mated]) -> Option<Vec<f64>> {
         }
     }
     solve(&mut placed, SolveOpts::default()).settled().then(|| placed.get_x())
+}
+
+/// The document each part is solved alone out of (`Excerpts`), every number of it held, and its rows:
+/// those some part is solved by and those that place an axis, each carried but for the part's.
+struct Apart {
+    held: Sketch,
+    free: Vec<bool>,
+    rows: Vec<Constraint>,
+    at: BTreeMap<u32, usize>,
+    from: Excerpts,
+}
+
+impl Apart {
+    fn new(sk: &Sketch, parts: &[Mated]) -> Option<Apart> {
+        let free = sk.params.iter().map(|p| !p.fixed).collect();
+        let mut held = sk.clone();
+        held.params.iter_mut().for_each(|p| p.fixed = true);
+        let mine: BTreeSet<u32> = parts.iter().flat_map(|p| p.alone.iter().copied()).collect();
+        // (which axes are placed is asked of the document as it is, as `Sketch::keep_rows` asks it)
+        let mut rows = sk.kept_rows(|c| mine.contains(&c.id));
+        rows.iter_mut().for_each(|c| c.carried = true);
+        let at = rows.iter().enumerate().filter(|(_, c)| mine.contains(&c.id))
+            .map(|(i, c)| (c.id, i)).collect();
+        let from = Excerpts::new(&held, &rows)?;
+        Some(Apart { held, free, rows, at, from })
+    }
+
+    /// `part` as a drawing of its own, its own numbers free.
+    fn of(&mut self, part: &Mated) -> Option<Excerpt> {
+        let own: Vec<usize> = part.alone.iter().filter_map(|id| self.at.get(id).copied())
+            .collect::<BTreeSet<usize>>().into_iter().collect();
+        let free = |q: &&u32| self.free[**q as usize];
+        for &q in part.own.iter().filter(free) {
+            self.held.params[q as usize].fixed = false;
+        }
+        own.iter().for_each(|&i| self.rows[i].carried = false);
+        let found = self.from.of(&self.held, &self.rows, &own, &part.own);
+        own.iter().for_each(|&i| self.rows[i].carried = true);
+        for &q in &part.own {
+            self.held.params[q as usize].fixed = true;
+        }
+        found
+    }
 }
 
 /// `part`'s places in space made rigid with its frame in `sk` (`Sketch::rigid`), and the rest of
