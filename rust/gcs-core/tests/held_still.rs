@@ -439,3 +439,42 @@ fn that_no_solid_was_built_is_said_without_lowering_a_round() {
     assert!(Rc::ptr_eq(&built, &found));
     assert_eq!(gcs_core::report::none_built_text(sk, false), None);
 }
+
+/// **A model read back from its object file is the one stored, to the last bit, and builds the
+/// same bodies** (#1980): its seeds, where it solves, and every face of its rounded part, though
+/// the drawing just elaborated carries the solids its passes built and the one read back none.  A
+/// pass solves the seated part a rounding from where the last one does, which is where its faces
+/// were read: the solve ends there.
+#[test]
+fn a_model_read_back_builds_the_bodies_the_first_run_did() {
+    use gcs_core::{brep, object};
+    let src = "unit mm\nuse std\nuse std.solids\nuse std.rounds (round)\nuse std.place (seats)\n\
+        component Part() {\n  in std.top {\n    plan := step(u: 40mm) (a := line) -> step(v: 30mm) (b := line) ->\n      \
+        step(u: 0mm) (c := line) -> step(v: 0mm) (d := line) -> close\n  }\n  \
+        body := solid(std.solids.Prism(face(plan), from: 0mm, to: 20mm))\n  body.a round(r: 4mm) body.b\n}\n\
+        at := fix((8mm, 726mm, -24mm)) point\npart := Part()\npart seats(turn: 0deg, up: std.y, east: std.x) at\n";
+    let (e, _) = read(src);
+    assert!(e.ok(), "{:?}", e.diags);
+    let bytes = object::compile(&e, None).unwrap();
+    let (back, _) = object::instantiate(&e.program, &bytes).unwrap();
+    assert!(object::compile(&back, None).unwrap() == bytes, "the model read back is the one stored");
+    let bits = |sk: &Sketch| sk.get_x().iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    let built = |sk: &Sketch| {
+        let say = brep::sweep::Say { stage: &|_: &str| {}, mark: &|_| {} };
+        let i = sk.solid_called("part.body").unwrap();
+        brep::swept::dump::write(&brep::export::exact(sk, i, None, None, &say).unwrap().solid).unwrap()
+    };
+    let [first, again] = [e.sketch.clone(), back.sketch.clone()].map(|mut sk| {
+        assert!(solve(&mut sk, SolveOpts::default()).settled());
+        (bits(&sk), built(&sk))
+    });
+    assert!(first.0 == again.0, "solved to the same bits");
+    assert!(first.1 == again.1, "the same body");
+    // and the solve ended where the faces were read, so what was built to name them is the drawing's
+    let mut sk = e.sketch.clone();
+    solve(&mut sk, SolveOpts::default());
+    let at = e.sketch.read_at.as_ref().expect("its faces were read");
+    for q in sk.frames.iter().flat_map(|f| f.o) {
+        assert_eq!(sk.params[q as usize].value.to_bits(), at[q as usize].to_bits());
+    }
+}

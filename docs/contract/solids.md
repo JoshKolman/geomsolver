@@ -234,7 +234,18 @@ placement carries inside the blank; CLI test readers zero the offset.
   not by its index, and found under any index (`Memo::get`), so what a pass draws before a solid
   moves nothing; two keys are one within the solve's step (`one_drawing`), a drawing solved again
   leaving a coordinate a rounding away; and a face family is told by the stepping it reads
-  (`family::boundary_reads`), not by every number of the drawing.  **A stepping stands where the
+  (`family::boundary_reads`), not by every number of the drawing.  **What an elaboration remembers
+  is read to the last bit** (#1980, `Caches::to_the_bit`): its keys are one only where every number
+  is, no build of its is moved to where a solid now stands, and its evaluations end with it
+  (`Caches::settled`), for a drawing just elaborated carries into the solve and the export what one
+  read back from an object file builds afresh, and a body built a rounding away was another STEP
+  file, or a round refused.  What a compiler session keeps across edits (`Incremental`) is read so
+  too, as its store's digests are.  **So that those bodies are the drawing's, a document solve ends
+  where they were read** (`Sketch::read_at`, `Sketch::stand_where_read`, `System::land_where_read`):
+  each free number the solve leaves within its step tolerance (`XTOL`) of where the elaboration
+  named the faces is put there, kept where the rows hold there too; the pose is stored with the
+  model, so one read back ends there as well
+  (`held_still::a_model_read_back_builds_the_bodies_the_first_run_did`).  **A stepping stands where the
   station starts otherwise and its solutions are the same** (`Stepping::stands`): one started where
   it stood, its turns — which way a triangle goes round, which a pass states of a start it has
   solved — each kept at every station the march solved

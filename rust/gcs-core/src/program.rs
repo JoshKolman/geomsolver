@@ -449,6 +449,8 @@ fn elaborate_calls(p: &Program, incremental: Option<std::rc::Rc<crate::solid::In
     // name its faces is the same body in the next pass, which only runs blocks over them
     let mut caches = crate::model::Caches::default();
     caches.incremental = incremental;
+    // and read to the last bit, as a drawing read back from an object file would build them (#1980)
+    caches.to_the_bit = true;
     let carried = std::cell::RefCell::new(caches);
     // **a block's count may measure the drawing** (#1056): read where a pass solved, and the
     // document elaborated again from the start with that many copies (`counted`)
@@ -458,6 +460,8 @@ fn elaborate_calls(p: &Program, incremental: Option<std::rc::Rc<crate::solid::In
                            corners.as_ref().unwrap_or(&BTreeMap::new()), &named,
                            renamed >= FACE_PASSES, pose.as_ref(), &placing, &carried) {
             Ok(mut e) => {
+                e.sketch.read_at = pose.as_ref().filter(|p| !p.is_empty())
+                    .map(|p| stood_at(&e.sketch, &e.map, p));
                 if corners.is_none() && e.ok() {
                     let put = rounds::placed(&e);
                     if !corners.insert(put).is_empty() {
@@ -604,6 +608,19 @@ fn stand(sk: &mut Sketch, map: &SourceMap, stood: &Stood) -> Vec<(u32, f64)> {
         }
     }
     was
+}
+
+/// Every parameter of `sk` as `stand` puts it.
+fn stood_at(sk: &Sketch, map: &SourceMap, stood: &Stood) -> Vec<f64> {
+    let mut x = sk.get_x();
+    for (key, values) in stood {
+        let Some(e) = map.ent_named(key) else { continue };
+        let own = sk.own_params(e);
+        if own.len() == values.len() {
+            for (q, &v) in own.into_iter().zip(values) { x[q as usize] = v; }
+        }
+    }
+    x
 }
 
 /// An angle a declaration is bounded by (`from:`, `to:`), in degrees: written as an angle,
