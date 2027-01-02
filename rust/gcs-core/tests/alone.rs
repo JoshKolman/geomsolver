@@ -96,10 +96,12 @@ fn a_component_nothing_draws_is_drawn_for_the_check() {
     let found = said(&src, &[]);
     let errors: Vec<&Diag> = found.iter().filter(|d| d.severity() == Severity::Error).collect();
     assert_eq!(errors.len(), 1, "{:?}", lines(&src, &found));
-    assert_eq!((errors[0].code, gcs_core::syntax::line_col(&src, errors[0].span.lo).0), (Code::E040, 12));
+    let line = gcs_core::syntax::line_col(&src, errors[0].span.lo).0;
+    assert_eq!((errors[0].code, line), (Code::E040, 12));
     // and a sound one says nothing
     let src = unit("arm.pin.tip");
-    assert!(said(&src, &[]).iter().all(|d| d.code == Code::W204), "{:?}", lines(&src, &said(&src, &[])));
+    let found = said(&src, &[]);
+    assert!(found.iter().all(|d| d.code == Code::W204), "{:?}", lines(&src, &found));
 }
 
 /// One of an imported file the importing drawing does not use is as unread, and its fault is at the
@@ -126,7 +128,8 @@ component Two() { b := Bad() }
 ";
     let said = lines(src, &said(src, &[]));
     // the name nothing has, and the relation that could not read it: each once
-    assert_eq!(said.iter().map(|l| &l[..7]).collect::<Vec<_>>(), ["E101 4:", "E040 4:"], "{said:?}");
+    let at: Vec<&str> = said.iter().map(|l| &l[..7]).collect();
+    assert_eq!(at, ["E101 4:", "E040 4:"], "{said:?}");
     assert!(said.iter().all(|l| !l.contains('#')), "{said:?}");
 }
 
@@ -211,7 +214,8 @@ preview {{
 ");
     let src = "use kit\np := point\n";
     let sound = kit("c");
-    assert!(said(src, &[("kit", &sound)]).is_empty(), "{:?}", lines(src, &said(src, &[("kit", &sound)])));
+    let found = said(src, &[("kit", &sound)]);
+    assert!(found.is_empty(), "{:?}", lines(src, &found));
     let broken = kit("c.nowhere");
     let said = lines(src, &said(src, &[("kit", &broken)]));
     assert!(said.iter().any(|l| l.starts_with("E") && l.contains(" 1: kit:2:")), "{said:?}");
@@ -241,7 +245,8 @@ component Torn() {
 /// A document that did not elaborate is read as text alone.
 #[test]
 fn a_refused_document_is_read_as_text() {
-    let src = "use std\ncomponent Bad() { p := point; p coincident q }\na := point\na coincident b\n";
+    let src = "use std\ncomponent Bad() { p := point; p coincident q }\n\
+               a := point\na coincident b\n";
     assert!(said(src, &[]).is_empty(), "{:?}", lines(src, &said(src, &[])));
 }
 

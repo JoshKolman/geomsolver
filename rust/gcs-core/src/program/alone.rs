@@ -102,7 +102,8 @@ const WAYS: [(bool, bool); 4] = [(false, false), (true, false), (false, true), (
 /// (`numbers`).
 fn undrawn(p: &Program, file: Option<&str>, drawn: &mut Drawn) -> Vec<Diag> {
     let key = |k: usize| {
-        (file.map(str::to_string), p.components[k].name.as_ref().map_or(String::new(), |n| n.text.clone()))
+        let name = p.components[k].name.as_ref().map_or(String::new(), |n| n.text.clone());
+        (file.map(str::to_string), name)
     };
     let own: Vec<usize> = (0..p.components.len()).filter(|&k| {
         let c = &p.components[k];
@@ -262,8 +263,8 @@ fn left_out(f: &Formal) -> bool {
     }
 }
 
-/// What a check gives the `i`th input, a number a call may leave an unknown: each its own, since two
-/// ends given one value are no extent.
+/// What a check gives the `i`th input, a number a call may leave an unknown: each its own, since
+/// two ends given one value are no extent.
 fn given(f: &Formal, i: usize) -> Option<String> {
     if f.default.is_some() {
         return None;
@@ -357,7 +358,8 @@ fn not_drawn(p: &Program, left: &[usize]) -> Diag {
         let must = if must.is_empty() { named(&|f| given(f, 0).is_some()) } else { must };
         let name = c.name.as_ref().map_or("", |n| n.text.as_str());
         match must.is_empty() {
-            true => format!("`{name}` (refused alone, in space and in a view for different reasons)"),
+            true => format!("`{name}` (refused alone, in space and in a view for different \
+                             reasons)"),
             false => format!("`{name}` (needs {})", must.join(", ")),
         }
     };
