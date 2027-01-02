@@ -1535,7 +1535,8 @@ before ports 0.9 s to 0.4 s.
   held to what it reads: a module is lexed by itself and its tokens moved to its base
   (`lexer::lex_at`), `source_at` seeks by base, and **nothing recurses along the imports**, whose
   chain may be as long as the guard lets it be and wasm's stack is 1 MiB (`Walk::module_params`
-  works a chain's numbers out over a list).  `tests/module_scale.rs` is the gate.
+  works a chain's numbers out over a list; functions calling one another are refused at the depth
+  an expression nests, `expr::MAX_DEPTH`, E103).  `tests/module_scale.rs` is the gate.
   **A text that is a STEP file is a given module** (#993 stage 2, `modules::is_step`: its first
   token, past an optional byte-order mark and whitespace, is `ISO-10303-21;` — one test, which
   a host asks too), and so is a text the host found by an exchange file's name whatever it holds
