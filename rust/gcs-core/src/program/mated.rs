@@ -72,12 +72,7 @@ fn mated(e: &Elaborated, drawn: &mut [(&crate::program::Instanced, usize)],
     drawn.sort_by_key(|(i, _)| i.path.0.len());
     let free: BTreeMap<&str, u32> =
         sk.free_numbers().map(|(n, p)| (n.as_str(), p)).collect();
-    let mut datums: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
-    for (g, c) in sk.frames.iter().enumerate().filter_map(|(g, f)| Some((g, f.chart.as_ref()?))) {
-        if let crate::model::Place::Of(f) = c.place {
-            datums.entry(f).or_default().push(g);
-        }
-    }
+    let datums = datums(sk);
     let mut taken: Vec<&crate::program::Instanced> = Vec::new();
     let mut parts = Vec::new();
     'inst: for &(inst, f) in drawn.iter() {
@@ -357,9 +352,22 @@ fn name(prefix: &str) -> &str {
     prefix.trim_end_matches('.')
 }
 
+/// The datums standing where each frame does (`Place::Of`), by that frame.
+pub(super) fn datums(sk: &Sketch) -> BTreeMap<u32, Vec<usize>> {
+    let mut out: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+    for (g, c) in sk.frames.iter().enumerate().filter_map(|(g, f)| Some((g, f.chart.as_ref()?))) {
+        if let crate::model::Place::Of(f) = c.place {
+            out.entry(f).or_default().push(g);
+        }
+    }
+    out
+}
+
 /// The numbers frame `f` stands by: its place and its axes', and those of the datums standing
 /// where it does (`Place::Of`, `datums` by the frame each is of), with their origins.
-fn frame_params(sk: &Sketch, f: usize, datums: &BTreeMap<u32, Vec<usize>>) -> BTreeSet<u32> {
+pub(super) fn frame_params(
+    sk: &Sketch, f: usize, datums: &BTreeMap<u32, Vec<usize>>,
+) -> BTreeSet<u32> {
     let mut out = BTreeSet::new();
     for g in std::iter::once(f).chain(datums.get(&(f as u32)).into_iter().flatten().copied()) {
         let Some(c) = &sk.frames[g].chart else { continue };

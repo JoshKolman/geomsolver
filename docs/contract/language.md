@@ -1166,11 +1166,34 @@ instance whose `std`
 nothing outside reads makes no frame and stands as before. One whose body reads no datum, nor any
 body it calls (`Walk::reads_datums`), is kept in `Datums::refused`: its `b.std.D` names nothing and
 `Lookup::missing` says **E111**, since it is placed by its arguments. A path past `std` naming no
-datum is left as written. `tests/frame_datums.rs` is the gate
+datum is left as written. **An instance nothing places stands where it stands alone, whatever reads
+it** (#1983, `program::standing`): a read of `b.std.D`, or of a port `b` hands out, is what may be a
+mate, and the path does not say whether it is one (`pin seats(…) skeleton.far.at.origin` places the
+pin). So once a pass has elaborated, each instance with a free frame of its own is asked two things:
+whether any statement outside it puts it, or what it made, on something else (`views::puts`; a
+`fix` counts), and, where the drawing solves, whether holding its frame costs the drawing exactly
+that frame's six freedoms, which a statement putting something held on it does not
+(`std.origin coincident b.std.origin`). One put nowhere and free of everything is elaborated again
+with no frame made for it (`Datums::unplaced`, read by `Walk::own_frame`): it stands in the frame
+around its call, its `b.std.D` that frame's datums or the world's (`Datums::standing`), mirrored
+where the instance is. It is read of the solved drawing and never by counting rows, which a mate
+with one parallel too many gets wrong; a drawing that does not solve is left as it is, and one with
+no such instance pays for no solve. Of two parts mated to each other the one put on nothing stands
+so, and holds the other; where each is put on the other, by its turn or from a point, neither is
+placed by nothing and both keep their freedoms. A point drawn in one that stands is a point of a
+plane that stands, and starts where it is seeded. Two that nothing places and something is put on both of both stand where
+that holds there; where it cannot, each keeps its freedoms and W126 names them and how to hold one
+(`standing::forked`). Each is asked where it would stand and not only where the solve brought it
+(`standing::meet`), where a point loosely placed from it and from another leaves it free to move; one
+that cannot be where it is drawn keeps its freedoms
+(`two_a_point_is_placed_from_stand_only_where_it_reaches_both`). `tests/standing.rs` is the gate
+(`a_skeleton_drawn_by_a_part_inside_it_stands_with_a_part_seated_on_it`). *Not settled*: a mirrored
+instance whose body holds a plane in world numbers through an inner instance is refused where it is
+read (E112), as it was. For the rest `tests/frame_datums.rs` is the gate
 (`an_instance_whose_std_nothing_outside_reads_stands_as_before`,
 `an_instances_datums_place_it_as_a_frame_written_around_it_does`,
 `a_mate_on_an_instances_datums_holds_it_wholly`,
-`an_unplaced_instance_reports_six_freedoms_under_its_own_name`,
+`an_instance_half_placed_reports_its_freedoms_under_its_own_name`,
 `two_instances_of_one_definition_are_placed_by_two_mates`,
 `an_instance_in_a_frame_with_a_joint_rides_it`,
 `an_instances_frame_starts_where_the_frame_around_its_call_stands`,

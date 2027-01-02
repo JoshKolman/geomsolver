@@ -318,7 +318,7 @@ fn stands_at(sk: &Sketch, p: usize) -> usize {
 }
 
 /// The points an entity stands on, its axes and planes apart.
-fn points(sk: &Sketch, e: EntRef, out: &mut Vec<usize>, depth: u32) {
+pub(super) fn points(sk: &Sketch, e: EntRef, out: &mut Vec<usize>, depth: u32) {
     match e.kind {
         EntKind::Point => out.push(e.i()),
         EntKind::Frame | EntKind::Axis => {}
@@ -970,7 +970,7 @@ type Side = (Vec<usize>, Vec<usize>, Vec<usize>);
 /// another, the second, which stands a turn or a step on from the first (`a angle(t, about: n) b`,
 /// `a distance(d, along: n) b`, and `level`, that step of none).  Told by what it says and never by
 /// the word it is said with, so `seats` and its three relations written out are read alike.
-fn puts(c: &Constraint) -> usize {
+pub(super) fn puts(c: &Constraint) -> usize {
     match c.kind {
         CKind::Angle | CKind::AngleAbout | CKind::PerpendicularAbout | CKind::Ordinate
         | CKind::Level => 1,
@@ -979,7 +979,7 @@ fn puts(c: &Constraint) -> usize {
 }
 
 /// What each axis stands for: a plane's `u`, `v` and normal are its plane, any other is its own.
-fn stand_for(sk: &Sketch) -> Vec<EntRef> {
+pub(super) fn stand_for(sk: &Sketch) -> Vec<EntRef> {
     let mut of: Vec<EntRef> = (0..sk.axes.len()).map(|k| EntRef::new(EntKind::Axis, k)).collect();
     for p in 0..sk.frames.len() {
         let Some(c) = sk.frames[p].chart.as_ref() else { continue };
@@ -1224,7 +1224,7 @@ fn statements(sk: &Sketch, stations: &Stations) -> (Vec<Reads>, Drawn) {
 
 /// Whether `c` is no statement about where things stand: what ties a hidden point to the point it
 /// lifts, an axis's own rows and a drag's.
-fn of_itself(c: &Constraint) -> bool {
+pub(super) fn of_itself(c: &Constraint) -> bool {
     matches!(c.kind, CKind::Lift | CKind::ChartLift | CKind::AxisUnit | CKind::AxisFoot
         | CKind::DragTarget | CKind::DragSeen)
 }
@@ -1240,7 +1240,7 @@ fn plain(c: &Constraint) -> bool {
 /// **The axes that stand by what is on them** (#1955): each of its own, no plane's, that a point in
 /// space nothing holds is said to be on, as one a point is raised along; with whether it is held
 /// where it runs.
-fn threaded(sk: &Sketch) -> BTreeMap<usize, bool> {
+pub(super) fn threaded(sk: &Sketch) -> BTreeMap<usize, bool> {
     let loose = |e: EntRef| {
         let mut pts = Vec::new();
         points(sk, e, &mut pts, 0);
@@ -1376,7 +1376,7 @@ impl Stations {
 /// The frame point `p` is drawn in, a plane or a spatial chart, read as the frame it stands for:
 /// a frame's standard datum (`Sketch::plane_at`) stands at its frame's own place, over its axes
 /// and normal, and is that frame — the first chart standing there (#764).
-fn frame_of(sk: &Sketch, p: usize) -> Option<usize> {
+pub(super) fn frame_of(sk: &Sketch, p: usize) -> Option<usize> {
     let pt = &sk.points[p];
     let o = sk.frames[pt.plane.or(pt.chart)? as usize].chart.as_ref()?.o;
     sk.frames.iter().position(|g| g.chart.as_ref().is_some_and(|c| c.o == o))

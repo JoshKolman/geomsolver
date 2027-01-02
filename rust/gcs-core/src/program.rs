@@ -44,6 +44,7 @@ pub use at_solve::{faces_read, judge_faces, FacesJudged};
 mod laid;
 mod counted;
 mod mated;
+mod standing;
 mod stations;
 mod beams;
 mod bends;
@@ -456,8 +457,12 @@ fn elaborate_calls(p: &Program, incremental: Option<std::rc::Rc<crate::solid::In
     // **a block's count may measure the drawing** (#1056): read where a pass solved, and the
     // document elaborated again from the start with that many copies (`counted`)
     let (mut unread, mut reread) = (0, 0);
+    // **an instance nothing places stands where it stands alone** (#1983): read where a pass
+    // solved, every statement there, and the document elaborated again from the start with no
+    // frame made for it (`standing`).  Each reading finds at least one more, and one found is final
+    let mut standing = BTreeSet::new();
     loop {
-        match elaborate_in(p, &refused, &crossed,
+        match elaborate_in(p, &refused, &standing, &crossed,
                            corners.as_ref().unwrap_or(&BTreeMap::new()), &named,
                            renamed >= FACE_PASSES, pose.as_ref(), &placing, &carried) {
             Ok(mut e) => {
@@ -488,6 +493,18 @@ fn elaborate_calls(p: &Program, incremental: Option<std::rc::Rc<crate::solid::In
                 }
                 if e.map.unfaced {
                     pose = Some(at_solve::stands(&e));
+                    continue;
+                }
+                // (a body that mirrors in the world's planes is refused only for standing in a frame)
+                let read = e.diags.iter()
+                    .all(|d| d.severity() != Severity::Error || d.code == Code::E112);
+                let unplaced = if read { standing::read(&e) } else { Default::default() };
+                if !unplaced.stand.is_empty() {
+                    standing.extend(unplaced.stand);
+                    (pose, again, renamed, corners) = (None, false, 0, None);
+                    refused.clear();
+                    crossed.clear();
+                    named.clear();
                     continue;
                 }
                 if !again {
@@ -529,6 +546,8 @@ fn elaborate_calls(p: &Program, incremental: Option<std::rc::Rc<crate::solid::In
                     let mut said = views::unheld(&e.sketch, &e.map, &at);
                     // and one turned either of two ways as near, by nothing said (#1976)
                     said.extend(views::unsaid(&placing, &e.sketch, &e.map, &at));
+                    // and parts nothing places, with one put on them that cannot be on all (#1983)
+                    said.extend(standing::forked(&unplaced, &e.map, &at));
                     crate::modules::localize(p, &mut said);
                     e.diags.extend(said);
                 }

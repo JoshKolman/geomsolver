@@ -2390,8 +2390,8 @@ in f {
 
 **An instance is a frame.** An instance stands in a frame, and its body's `std.*` name that
 frame's datums. From outside they are `b.std.x`, `b.std.y`, `b.std.z`, `b.std.front`, …,
-`b.std.origin`, the body's spellings, and once anything outside reads one the instance stands in a
-frame of its own: square (six freedoms, not a bare frame's seven), starting where the frame around
+`b.std.origin`, the body's spellings, and once a statement outside places it by one the instance
+stands in a frame of its own: square (six freedoms, not a bare frame's seven), starting where the frame around
 its call stands and riding it, placed by relations on those datums — a mate:
 
 ```sv part
@@ -2401,8 +2401,9 @@ cyl.std.y parallel pin.plane.normal
 cyl.std.x perpendicular rod          // its z runs up the rod: DOF 0
 ```
 
-Left unplaced, the diagnosis names `cyl.attitude` and `cyl.origin`. An instance whose datums
-nothing outside reads stands in the frame its call stands in: the innermost frame of the `in`
+Placed in part, the diagnosis names what is left, `cyl.attitude` or `cyl.origin`. An instance nothing
+places, whatever reads it, stands in the frame its call stands in (a part seated on a skeleton does
+not move the skeleton; a part put on two such that it cannot be on both of is W126, hold one): the innermost frame of the `in`
 blocks around the call or of an `in f` trailer on it, else its parent instance's, so at the root
 the world. A plane is no frame: `t := Tooth(…) in top` changes nothing `std` names inside it. In a
 frame `f`:

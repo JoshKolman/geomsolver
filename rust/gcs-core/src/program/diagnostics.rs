@@ -160,7 +160,8 @@ pub enum Code {
     W125,
     /// parts mated round a ring, each put on the next, and none of them held: nothing says which
     /// stands still (#1937); or a part its mates hold turned two ways as near, and nothing says which
-    /// (#1976)
+    /// (#1976); or instances nothing places, with something put on them that cannot be on all of
+    /// them where they stand (#1983)
     W126,
     /// The drift lint (#462, `program::drift`): advisory, asked for and never raised by
     /// elaboration.  The `W2xx` block is ours, as the `E1xx` one is.
