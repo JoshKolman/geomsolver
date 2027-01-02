@@ -841,6 +841,14 @@ set is on the surface, and past a rim on the rim, and never what is behind them
 what it was, bit for bit. `p in S.reach` of a solid's own point is that bound by itself.
 `edge_held` is the gate.
 
+**Where the edge runs out with the ball still held by a rim, the ball goes on over the face beyond the rim**
+(#1969; [rounds.md](rounds.md) has the rule). Which ends those are the kernel says (`BodyFaces::runs_out`, of the
+rolled ball itself), and four readings of `Fill`'s words follow from it, at that end alone: a ball that has gone
+over the rim is measured off the face beyond (`Rims::off`), and may stand behind the wall's own surface (`gone_over`);
+the face beyond ends the edge no more (`end_runs`, `Rims::of`), nor does the plane square to it there; and the
+faces' meeting on from the vertex counts as the edge's own (`Rest::out`), so `distance(p, crease) <= distance(p,
+meeting)` does not cut the round off square there. `rib_foot` and `sphere_rounds` are the gate.
+
 **The distance from a set** (#183 F2) and **where an edge ends** (F7): a set a measurement names,
 or `p inside S.ends`, gets a hidden point of its own (`sets::measured_sets`: key
 `{prefix}#{stmt}.m{k}`, a probe, `inner in S` applied under a prefix of its own so two
