@@ -334,7 +334,7 @@ fn exported_again(tag: &str, src: &str) -> bool {
 fn a_seated_rounded_part_is_one_file_on_every_run() { assert!(exported_again("seated", SEATED)); }
 
 /// This one's first run built a round of pieces read at two poses a rounding apart, and its second,
-/// of pieces read at one, refused it: two rounds that touch along their join, which the kernel
-/// does not build yet wherever the limb stands.  Each run says the same of it.
+/// of pieces read at one, refused it: two rounds tangent along their join, unioned where they are
+/// glued now.  It is built, and is one file on every run.
 #[test]
-fn a_round_along_a_round_is_one_answer_on_every_run() { exported_again("limb", LIMB); }
+fn a_round_along_a_round_is_one_answer_on_every_run() { assert!(exported_again("limb", LIMB)); }

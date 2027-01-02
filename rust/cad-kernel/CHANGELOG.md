@@ -8,6 +8,9 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `fillet::hands_on` says where along a straight run a ball leaves the run's own faces for those its crease
+  goes on along: where a run's prism and the crease's canal are cut and glued. Unioned, the two were met
+  along the circle they are tangent in, and refused or not by where the solid stood (#1980).
 - A solid cut by a plane that passes a hair beside a pole of a ball, a cone, a horn torus or an ellipsoid
   measures what it holds. Its volume, its faces' areas and their moments could be out by as much as twice,
   with nothing said: half a ball of radius 8 cut 1e-8 off its axis read a whole ball's volume (#1977).
