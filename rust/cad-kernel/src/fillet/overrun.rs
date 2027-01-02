@@ -71,9 +71,11 @@ pub(super) fn runs_on(b: &Brep,e: usize,ending: &[usize]) -> [bool;2] {
 
 /// The edges of the faces of each side, not on the run, across which the face goes on into a face
 /// of neither side nor of the run's ends (`ending`): across a tangent seam each edge alone, across
-/// sharp edges every edge between the two faces together.
+/// sharp edges every edge between the two faces together.  A face on one surface with an end's is a piece
+/// more of that end, its edge with the side lying along what cuts the run off: an eye's end flush with a
+/// bar's side, whose lower rim, its circle read on past the bar, comes round to the run over it.
 pub(super) fn seams_beside(b: &Brep,uses: &[Vec<(usize,usize,usize)>],sides_faces: &[Vec<usize>;2],chain: &[usize],
-    ending: &[usize]) -> Vec<Beside> {
+    ending: &[usize],tol: f64) -> Vec<Beside> {
     let mut out: Vec<Beside> = Vec::new();
     for k in 0..2 {
         for &f in &sides_faces[k] {
@@ -84,6 +86,7 @@ pub(super) fn seams_beside(b: &Brep,uses: &[Vec<(usize,usize,usize)>],sides_face
                 let g = if x.0 == f { y.0 } else { x.0 };
                 if g == f || sides_faces.iter().any(|s| s.contains(&g)) || ending.contains(&g) { continue }
                 if !matches!(b.edges()[e].curve,EdgeCurve::Curve(_)) { continue }
+                if ending.iter().any(|&x| one_surface(b,x,g,tol)) { continue }
                 let tangent = seam(b,e,f,g);
                 let e = LipEdge {e,into:g,on:runs_on(b,e,ending)};
                 match out.iter_mut().find(|x| !tangent && !x.tangent && (x.k,x.f,x.g) == (k,f,g)) {

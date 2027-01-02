@@ -11,6 +11,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A solid cut by a plane that passes a hair beside a pole of a ball, a cone, a horn torus or an ellipsoid
   measures what it holds. Its volume, its faces' areas and their moments could be out by as much as twice,
   with nothing said: half a ball of radius 8 cut 1e-8 off its axis read a whole ball's volume (#1977).
+- A ball sunk aslant into its own hollow by 16 to 90 tolerances has its seam and its pole: an edge that
+  crosses a surface beside an end where nothing else takes a vertex is cut at the crossing, however near. A
+  Boolean closes a loop ending within its tolerance of a pole along it. `Brep::check` refuses an edge whose
+  pcurve leaps a period of its surface, so a face closed round a pole its loop does not reach (#1978).
 - Two cylinders, two cones or two toruses a hair off one axis, leaning, moved, or of radii or angles a hair
   apart, meet in branches read off what parts them and proved, in a time that does not grow as they near,
   down to where they are one surface. They were traced for up to twenty seconds and more, or refused (#1973).
@@ -36,6 +40,13 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   beyond that edge, until nothing of it stands in front of the wall: a rib's end whose top's rounds come down to
   the floor, a wall sloping down to a low toe. Refused before, or cut off short. A chamfer's fill refused by a
   face too low for it says the longest leg that face holds (#1969).
+
+## [0.46.0] - 2027-01-01
+
+**Bodies shelled where their bores cross, fills held by the edge of a low wall, and lighter meshes.** The
+five of brep-bench's cases 0.45.2 refused, all shells, are built, and the meshes of its cases have 29% fewer
+triangles to the same sag.
+
 - `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
   names, for a tool closed by what no node has an end for: a prism between two half-spaces.
   **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).
@@ -43,10 +54,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   is read down to where they are one surface. Two of one centre were searched for a meeting to the search's
   limit and refused, and a strip thinner than the tolerance beside the circle was refused as touching along
   no face. `boolean::common`: what two solids share, asked finer where it is refused (#1956).
-- A ball sunk aslant into its own hollow by 16 to 90 tolerances has its seam and its pole: an edge that
-  crosses a surface beside an end where nothing else takes a vertex is cut at the crossing, however near. A Boolean closes a loop ending within its tolerance of a pole along it.
-  `Brep::check` refuses an edge whose pcurve leaps a period of its surface, so a face closed round a pole its
-  loop does not reach (#1978).
 - `bearing::bearing` measures what two faces share on a torus, on a wall a curve sweeps and on a spline's
   sheet, and proves two such faces apart where they are. Two not known to be one surface nor shown apart
   are refused, and why is said (#1956).
@@ -93,7 +100,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A face bent both ways (a round, a ball, a torus, a spline sheet) is meshed into fewer triangles, to
   the same sag: a disc's round into two fifths as many, a ball into three quarters. Its triangles are
   drawn out along its lesser curvature, and laid at the size the sag allows before any is refined. The
-  surface stands no further off the mesh than it did, and beside a ball's pole less far (#1907).
+  surface stands no further off the mesh than it did, and beside a ball's pole less far. How a face bends
+  is read where it is, so that a spring of many turns is meshed so too (#1907).
+- A facet facing against its surface is refined until it is gone. One could be left, and the mesh refused by
+  what counts them, where the point put beside it changed nothing of it.
 
 - The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
   far below the sag it is made to. The points crowded there, and written as an STL, in single precision,

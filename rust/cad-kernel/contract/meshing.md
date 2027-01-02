@@ -95,7 +95,7 @@ export refuses any.
 
 ## Refining a facet's turn is bounded by a budget, but a facet turned against its surface is refined past it
 
-**Gate:** in the solver's suite
+**Gate:** `edge_held::a_fill_held_by_a_holes_rim_is_meshed_facing_out`, and in the solver's suite
 `helical_mesh::a_helical_gear_chamfered_at_both_faces_meshes_facing_out`.
 
 **The refinement for a turn short of that is bounded by a budget, and a facet the export would count
@@ -107,6 +107,11 @@ over was reached, one a tooth, and which turned on the chamfers at its ends (#90
 A turn asks for points in the first half of the rounds alone (`TURNING`): beside a pole it can walk
 along a row of thin facets a point a round, and used up every round there was while a facet past the
 bar waited (#1907).
+
+**A facet the export refuses is looked at until it is gone**, as long as there are rounds. A sliver is given its
+point across its longest side, which may leave it as it was: not written since, it was taken for done, and
+a fill held by a hole's rim, its canal swinging fast about the rim's lowest point, kept one to five such
+facets at a third of the bars it was meshed to. Whether one was left turned on where the first points fell.
 
 ## No facet shorter than a tenth of the bar is refined for its turn alone
 
@@ -192,6 +197,7 @@ nothing over the whole face; there the mean speed over the box is taken.
 
 **Gate:** `round_facets::a_rounds_facets_are_near_the_fewest_its_sag_allows`,
 `round_facets::a_balls_facets_are_near_the_fewest_its_sag_allows`,
+`round_facets::a_springs_facets_are_near_the_fewest_its_sag_allows`,
 `round_facets::a_facet_beside_a_pole_is_within_its_bar_in_space`.
 
 **A face bent both ways is meshed near the fewest facets its sag allows** (#1907): within twice the
@@ -207,6 +213,14 @@ face with rulings has neither (it is cut only across them).
   triangles in those parameters, sized cell by cell by the bar and the curvature there. The
   refinement puts a point in a triangle's middle, three where one was, so from the boundary's own
   triangles it stops anywhere from the count needed to three times it.
+
+**How a face bends is read at a place, and not between the cells it is read in** (`mesh::Bends::read`,
+`mesh::second_form`): at each cell's middle, over a ten-thousandth of the face's box (`BEND`). Two
+cells' middles are a ninth of the face apart, and a spring of forty turns goes round more than four
+times between them: read so, it did not bend along itself at all, its facets were drawn out three
+times too long, and the mesh of brep-bench's `sweep/helical-pipe-forty-turns` held 5.8% less than the
+pipe. The step is taken forward and back and the lesser bend kept: a sheet's crease at the place
+itself, a knot line at a cell's middle, is a jump over any step.
 
 What the count is still over the fewest is needed. The lattice is laid a little finer than the bar
 asks (`SPACING`), since a facet over the bar is cut in three: laid at the bar's own size, a ball or a

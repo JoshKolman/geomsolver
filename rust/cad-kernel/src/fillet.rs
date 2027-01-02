@@ -1461,7 +1461,7 @@ fn roll_part_on(b: &Brep,at: V,r: f64,tol: f64,wedge: &[(V,V)],beside: bool,turn
     // **a contact run off its face across a tangent seam beside the run** (`overrun`, #1161 item 1):
     // read first on the spine rolled on the sides' own faces, no prism where it does
     let ending: Vec<usize> = ends.iter().flat_map(|e| e.faces.iter().copied()).collect();
-    let beside = overrun::going_over(b,overrun::seams_beside(b,&uses,&sides_faces,&chain,&ending),
+    let beside = overrun::going_over(b,overrun::seams_beside(b,&uses,&sides_faces,&chain,&ending,tol),
         &gone.iter().map(|(v,[f,g],_)| (*v,*f,*g)).collect::<Vec<_>>());
     let on_spine = |u: f64| { let c = spine.point(t0+span*u); (c,[toward(0,c),toward(1,c)]) };
     // (a stretch may run to an end where the run goes on tangent into the next, which takes on there)
@@ -3166,7 +3166,7 @@ fn revolved(b: &Brep,m: &Meeting,onto: &super::geom::Traced,o: V,z: V,r: f64,tol
         let turn = super::geom::Rigid::turn(o,z,TAU*u.clamp(0.,1.));
         (turn.point(c),e.map(|d| turn.vector(d)))
     };
-    let beside = overrun::seams_beside(b,uses,sides_faces,chain,&[]);
+    let beside = overrun::seams_beside(b,uses,sides_faces,chain,&[],tol);
     let other = |k: usize,c: V| toward(c)[k];
     let against = |ls: &[&overrun::Lip]| overrun::against(b,ls,[&onto.a,&onto.b],(c,e),n,r,true,&other);
     let held = |l: &overrun::Lip,u: f64| against(&[l]).map(|(c,e)| turned(c,e)(u));
