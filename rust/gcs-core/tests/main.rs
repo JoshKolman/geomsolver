@@ -273,6 +273,7 @@ mod minimize;
 mod mixed_vertices;
 mod mobile_linkages;
 mod modules;
+mod module_scale;
 mod module_search;
 mod motions;
 mod names;

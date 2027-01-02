@@ -1628,6 +1628,14 @@ times another size, as a system is, and may differ in its last bits from one sol
   std.rounds (round)` — comes from `library::resolve`, and what its body refuses is said at that
   `use`, which is the edit's own (`tests/edit_rounds.rs`).  E070 no module, E071 defined twice in
   one file.  `tests/modules.rs` is the gate (`the_standard_library_is_modules_under_std`).
+  **The guard on linking is on the text read, never on how many files it is in** (#1987): 64 MiB of
+  modules (`modules::MAX_LINKED`), each counted as 1 KiB at least (`LEAST_LINKED`, all a given
+  module counts for), so 65,536 modules at most; the one past it is E070, named.  So linking is
+  held to what it reads: a module is lexed by itself and its tokens moved to its base
+  (`lexer::lex_at`), `source_at` seeks by base, and **nothing recurses along the imports**, whose
+  chain may be as long as the guard lets it be and wasm's stack is 1 MiB (`Walk::module_params`
+  works a chain's numbers out over a list; functions calling one another are refused at the depth
+  an expression nests, `expr::MAX_DEPTH`, E103).  `tests/module_scale.rs` is the gate.
   **A text that is a STEP file is a given module** (#993 stage 2, `modules::is_step`: its first
   token, past an optional byte-order mark and whitespace, is `ISO-10303-21;` — one test, which
   a host asks too), and so is a text the host found by an exchange file's name whatever it holds
