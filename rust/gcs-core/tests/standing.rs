@@ -221,3 +221,33 @@ fn a_body_that_mirrors_in_the_worlds_planes_may_be_read() {
         "{two}s seats(turn: 0deg, up: std.z, east: std.x) p.std.origin\n")));
     assert!(e.diags.iter().any(|d| d.code == Code::E112), "{:?}", e.diags);
 }
+
+#[test]
+fn two_a_point_is_placed_from_stand_only_where_it_reaches_both() {
+    // where the drawing solves the two have come together, and there either may move every way: it
+    // is asked where they stand, 100 apart, which 95 does not reach and 105 does
+    let near_both = |far: u32| with(&format!("a := Post()\nb := Skeleton()\nst := point\n\
+        o := Post()\nst distance({far}mm) a.std.origin\nst distance(75mm) b.far.at.origin\n\
+        o.std.origin coincident st\n"));
+    let e = solved(&near_both(20));
+    assert!(forks(&e).len() == 1, "{:?}", e.diags);
+    let e = solved(&near_both(30));
+    assert!(forks(&e).is_empty(), "{:?}", e.diags);
+    assert!(near(at(&e, "b.far_.at.origin"), [0.0, 100.0, 0.0]));
+    // and so of one called in a frame of its own, which stands where the frame does
+    for (x, said) in [(0, 0), (80, 1)] {
+        let e = solved(&with(&format!("in (g := frame) {{\n  a := Post()\n}}\n\
+            fix(dir == (1, 0, 0)) g.u\nfix(dir == (0, 1, 0)) g.v\n\
+            fix(origin == ({x}, 0, 0)) g\nb := Skeleton()\nst := point\n\
+            st distance(30mm) a.std.origin\nst distance(75mm) b.far.at.origin\n")));
+        assert_eq!(forks(&e).len(), said, "{:?}", e.diags);
+    }
+    // one alone, and the other fixed, nothing reading its frame: it moves where it must, and
+    // stands where it need not
+    for (far, dof) in [(20, 7), (33, 1)] {
+        let mut e = solved(&with(&format!("a := Post()\nb := Post()\nst := point\n\
+            st distance({far}mm) a.std.origin\nst distance(5mm) b.r\n")));
+        assert!(forks(&e).is_empty(), "{:?}", e.diags);
+        assert_eq!(freedoms(&mut e).0, dof, "{far}");
+    }
+}

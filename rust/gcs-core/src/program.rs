@@ -539,9 +539,12 @@ fn elaborate_calls(p: &Program, incremental: Option<std::rc::Rc<crate::solid::In
                 }
                 // parts mated round a ring with none held: nothing says which stands still (#1937)
                 if e.ok() {
-                    let place = refused::Placing::new(p);
-                    let mut said = views::unheld(&e.sketch, &e.map, &place);
-                    said.extend(standing::forked(&unplaced, &e.map, &place));
+                    let at = refused::Placing::new(p);
+                    let mut said = views::unheld(&e.sketch, &e.map, &at);
+                    // and one turned either of two ways as near, by nothing said (#1976)
+                    said.extend(views::unsaid(&placing, &e.sketch, &e.map, &at));
+                    // and parts nothing places, with one put on them that cannot be on all (#1983)
+                    said.extend(standing::forked(&unplaced, &e.map, &at));
                     crate::modules::localize(p, &mut said);
                     e.diags.extend(said);
                 }

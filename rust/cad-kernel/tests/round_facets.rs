@@ -79,3 +79,30 @@ fn a_facet_beside_a_pole_is_within_its_bar_in_space() {
         assert!(worst < 1.01*bar,"at {bar}: {} of the bar",worst/bar);
     }
 }
+
+/// **A spring's facets are near the fewest too, and read its bend where it is**: a pipe of radius 1
+/// along a helix of radius 10, nine turns and forty. Between the cells a face is read in, a ninth of
+/// its box, the one goes round once, whose rates a cell apart are the same, and the other more than
+/// four times; its bend read so was nothing along the pipe, and its facets drawn out three times too
+/// long.
+#[test]
+fn a_springs_facets_are_near_the_fewest_its_sag_allows() {
+    let (r,radius,pitch,bar) = (1.,10.,5.,5e-3);
+    let tau = std::f64::consts::TAU;
+    let tangent = cad_kernel::util::space::unit([0.,tau*radius,pitch]);
+    for turns in [9.,40.] {
+        let spring = build::screwed(&build::disc([radius,0.,0.],tangent,r),[0.;3],[0.,0.,1.],turns*tau,turns*pitch).unwrap();
+        let m = mesh::mesh(&spring,bar,tau/64.).unwrap();
+        let count = m.of.iter().filter(|&&f| spring.faces()[f as usize].surface.kind() == "blend").count() as f64;
+        // as `fewest`, about the path: its curvature `c`, and round the pipe the angle off its normal
+        let (length,c) = (turns*(tau*radius).hypot(pitch),radius/(radius*radius+(pitch/tau).powi(2)));
+        let n = 2000;
+        let round: f64 = (0..n).map(|i| ((i as f64+0.5)*tau/n as f64).cos())
+            .map(|x| (c*x.abs()*r*(1.-r*c*x)).sqrt()*tau/n as f64).sum();
+        let least = length*round/(0.75*3_f64.sqrt()*2.*bar);
+        println!("{turns} turns: {count} facets, {:.2} of {least:.0}, sag {:e}, turned {}",count/least,m.sag,m.turned);
+        assert!(count < 2.*least,"{turns} turns: {count} facets, where {least:.0} would do");
+        assert!(m.sag <= bar && m.turned == 0,"{turns} turns: a sag of {}, {} turned",m.sag,m.turned);
+        assert_eq!(crate::brep::open_sides(&m),0,"{turns} turns");
+    }
+}

@@ -8,8 +8,9 @@
 //! 1. **no statement puts it anywhere**: none outside the instance puts it, or what it made, on
 //!    anything else (`views::puts`, #1937: of `a coincident b`, `a`), and no `fix` holds it;
 //! 2. **and nothing holds it where it is**: where the drawing solves, the frame may still move all
-//!    six ways, whatever follows it.  A statement that puts something held on it
-//!    (`std.origin coincident cyl.std.origin`) places it all the same.
+//!    six ways, whatever follows it, and the drawing solves with it where it would stand.  A
+//!    statement that puts something held on it (`std.origin coincident cyl.std.origin`) places it
+//!    all the same, and so does a point drawn too far from it for what is said of the two.
 //!
 //! One for which both hold stands in the frame around its call, as an instance nothing reads
 //! does: the document is elaborated again with no frame made for it (`Walk::own_frame`), its
@@ -77,7 +78,7 @@ pub(super) fn read(e: &Elaborated) -> Read {
         let frames: BTreeSet<u32> = loose.iter().map(|l| l.frame as u32).collect();
         let (outer, inner): (Vec<_>, Vec<_>) = loose.into_iter()
             .partition(|l| !sk.frames[l.frame].rides.iter().any(|g| frames.contains(g)));
-        let found = held(&sk, map, outer);
+        let found = held([&e.sketch, &sk], map, outer);
         out.forked.extend(found.forked);
         if !found.stand.is_empty() {
             out.stand = found.stand;
@@ -218,28 +219,48 @@ impl Part<'_> {
     }
 }
 
-/// Of `loose`, none of which stands in another, those that stand: with each held,
-/// nothing else loses a freedom.
-fn held(sk: &Sketch, map: &SourceMap, loose: Vec<Loose<'_>>) -> Read {
-    let mut groups: BTreeMap<Option<usize>, Vec<Loose<'_>>> = BTreeMap::new();
-    for l in loose {
-        let around = sk.frames[l.frame].rides.iter().rev().map(|&g| g as usize)
-            .find(|&g| sk.frames[g].chart.is_some());
-        groups.entry(around).or_default().push(l);
+/// Of `loose`, none of which stands in another, those that stand: with each held, nothing else
+/// loses a freedom where the drawing solves, `sk`.  But they stand where they are drawn and not
+/// where the solve brought them, so the drawing is asked there too, those tied together at once
+/// (`meet`): from its seeds `start`, where what nothing places is, or from where it solved.  One
+/// that does not do, by itself, is held elsewhere by what reads it, and keeps its freedoms.
+fn held([start, sk]: [&Sketch; 2], map: &SourceMap, loose: Vec<Loose<'_>>) -> Read {
+    let around: Vec<Option<usize>> = loose.iter().map(|l| {
+        sk.frames[l.frame].rides.iter().rev().map(|&g| g as usize)
+            .find(|&g| sk.frames[g].chart.is_some())
+    }).collect();
+    let mut groups: BTreeMap<Option<usize>, Vec<usize>> = BTreeMap::new();
+    for (k, &f) in around.iter().enumerate() {
+        groups.entry(f).or_default().push(k);
     }
-    let mut out = Read::default();
-    for (around, group) in groups {
-        let found = held_in(sk, map, around, &group);
-        out.stand.extend(found.stand);
-        out.forked.extend(found.forked);
+    let free: BTreeSet<usize> = groups.iter()
+        .flat_map(|(&f, group)| free_in(sk, map, f, &loose, group)).collect();
+    let (mut stand, mut forked) = (Vec::new(), Vec::new());
+    for tied in tied(sk, &loose) {
+        let free: Vec<usize> = tied.intersection(&free).copied().collect();
+        if free.is_empty() {
+            continue;
+        }
+        if [start, sk].into_iter().any(|sk| meet(sk, &around, &loose, &free)) {
+            stand.extend(free);
+        } else if free.len() > 1 {
+            forked.push(free);
+        }
     }
-    out
+    let name = |k: &usize| loose[*k].name.to_string();
+    Read {
+        stand: stand.iter().map(name).collect(),
+        forked: forked.iter().map(|ks| ks.iter().map(name).collect()).collect(),
+    }
 }
 
-/// `held`, of those standing in the frame `around`.  In a frame that moves, a part that stands is
-/// carried by it, so what is drawn there is asked with that frame held too, of an instance's own
-/// statements alone where it is an instance's.
-fn held_in(sk: &Sketch, map: &SourceMap, around: Option<usize>, group: &[Loose<'_>]) -> Read {
+/// Of `loose` at `group`, all in the frame `around`, those that held cost the drawing their own six
+/// freedoms and no other's.  In a frame that moves, a part that stands is carried by it, so what is
+/// drawn there is asked with that frame held too, of an instance's own statements alone where it is
+/// an instance's.
+fn free_in(
+    sk: &Sketch, map: &SourceMap, around: Option<usize>, loose: &[Loose<'_>], group: &[usize],
+) -> Vec<usize> {
     let mut whole = vec![sk.clone()];
     if let Some(f) = around.filter(|&f| !sk.plane_fixed(f)) {
         let mut inside = sk.clone();
@@ -255,49 +276,28 @@ fn held_in(sk: &Sketch, map: &SourceMap, around: Option<usize>, group: &[Loose<'
         whole.push(inside);
     }
     let before: Vec<usize> = whole.iter().map(|sk| freedoms(&mut sk.clone()).0).collect();
-    // whether these held cost the drawing their own six freedoms each and no other's
-    let free = |these: &[usize]| whole.iter().zip(&before).all(|(sk, before)| {
-        freedoms(&mut without(sk, group, these)).0 + 6 * these.len() == *before
-    });
-    let all: Vec<usize> = (0..group.len()).collect();
-    let (mut stand, mut forked) = (Vec::new(), Vec::new());
-    if free(&all) {
-        stand = all;
-    } else {
-        for tied in tied(&whole[0], group) {
-            let alone: Vec<usize> = tied.into_iter().filter(|&k| free(&[k])).collect();
-            match alone.len() {
-                0 => {}
-                1 => stand.extend(alone),
-                _ if free(&alone) || meet(whole.last().unwrap_or(sk), around, group, &alone) => {
-                    stand.extend(alone)
-                }
-                _ => forked.push(alone),
-            }
-        }
-    }
-    let name = |k: &usize| group[*k].name.to_string();
-    Read {
-        stand: stand.iter().map(name).collect(),
-        forked: forked.iter().map(|ks| ks.iter().map(name).collect()).collect(),
-    }
+    group.iter().copied().filter(|&k| whole.iter().zip(&before).all(|(sk, before)| {
+        freedoms(&mut without(sk, loose, &[k])).0 + 6 == *before
+    })).collect()
 }
 
-/// Whether what is put on those of `group` at `these` is on all of them where they stand: the
-/// drawing solves with each held where the frame `around` them, or the world, is.
-fn meet(sk: &Sketch, around: Option<usize>, group: &[Loose<'_>], these: &[usize]) -> bool {
+/// Whether what is put on those of `loose` at `these` is on all of them where they stand: the
+/// drawing solves with each held where the frame `around` it, or the world, is.
+fn meet(
+    sk: &Sketch, around: &[Option<usize>], loose: &[Loose<'_>], these: &[usize],
+) -> bool {
     let mut sk = sk.clone();
-    let (o, u, v) = match around {
-        Some(f) => {
-            let numbers = mated::frame_params(&sk, f);
-            hold(&mut sk, &numbers);
-            let b = sk.basis(f);
-            (b.o, b.u, b.v)
-        }
-        None => ([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-    };
     for &k in these {
-        let Some(c) = sk.frames[group[k].frame].chart.clone() else { return false };
+        let (o, u, v) = match around[k] {
+            Some(f) => {
+                let numbers = mated::frame_params(&sk, f);
+                hold(&mut sk, &numbers);
+                let b = sk.basis(f);
+                (b.o, b.u, b.v)
+            }
+            None => ([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        };
+        let Some(c) = sk.frames[loose[k].frame].chart.clone() else { return false };
         let (x, y) = (sk.axes[c.u as usize].d, sk.axes[c.v as usize].d);
         for (q, at) in c.o.into_iter().chain(x).chain(y).zip(o.into_iter().chain(u).chain(v)) {
             sk.params[q as usize].value = at;
@@ -327,9 +327,9 @@ fn tied(sk: &Sketch, group: &[Loose<'_>]) -> Vec<BTreeSet<usize>> {
         (c.id, all.iter().copied().filter(|&k| !group[k].numbers.is_disjoint(&ps)).collect())
     }).collect();
     let mut out: Vec<BTreeSet<usize>> = all.iter().map(|&k| BTreeSet::from([k])).collect();
-    for part in freedoms(&mut without(sk, group, &all)).1 {
-        let of: BTreeSet<usize> =
-            part.iter().filter_map(|c| reads.get(c)).flatten().copied().collect();
+    let parts = freedoms(&mut without(sk, group, &all)).1.into_iter()
+        .map(|part| part.iter().filter_map(|c| reads.get(c)).flatten().copied().collect());
+    for of in parts.chain(reads.values().cloned()).collect::<Vec<BTreeSet<usize>>>() {
         let (met, mut apart): (Vec<_>, Vec<_>) = out.into_iter().partition(|g| !g.is_disjoint(&of));
         if !met.is_empty() {
             apart.push(met.into_iter().flatten().collect());
