@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A Boolean that cuts a face beside a loose edge checks its pieces' areas only as near as the check needs
+  where their edges are traced, as it did along every other edge. 0.46.0 read those as near as a measure, and
+  took up to eight times as long over such a Boolean. What is built is the same (#1864).
+
 ## [0.46.0] - 2027-01-01
 
 **Bodies shelled where their bores cross, fills held by the edge of a low wall, and lighter meshes.** The
