@@ -1146,7 +1146,9 @@ t0 := Rung(l0, len: 50) in std.front
   `top := u.pcb_t + …` worked out from what that call gave it, in a definition
   (`shield_z := uno_z + shield.top`), a dimension or another call, written anywhere in the body;
   a path reaches through an instance the body writes (`st.base.top`). Those travel with an instance
-  passed on too: `Rail(post)` reads `post.top`. Write the formula once, in
+  passed on too: `Rail(post)` reads `post.top`. A group handed out in a group is read through
+  it: with `end := {at: at, bolts: bolts}`, `part.end.bolts.r` is `bolts.r`, whether `bolts` is
+  the body's, its file's, imported or a `group` formal. Write the formula once, in
   the component, and read it: a copy outside is a second formula to drift.
 - **Scope is closed.** A body sees only its formals and its own declarations: geometry and the
   document's unknowns must be passed in. Component definitions and built-in functions remain
