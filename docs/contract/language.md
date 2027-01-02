@@ -1581,9 +1581,9 @@ times another size, as a system is, and may differ in its last bits from one sol
   **W205** an `Int` formal read only by `when` conditions; **W206** a `group` formal handed on whole
   and never read through — save to an instance the level then relates (`b.od seats_in seat`): a
   bundle building a part from a catalogue row and joining it composes there (0.217,
-  `a_group_handed_to_an_instance_the_level_relates_is_composed`).  Asked of the **document's own text** (its components and root, not a
-  module it reads, which is linted as a document of its own), and never by `elaborate`: only
-  `solventc --lint` adds the warnings, which fail nothing.  `tests/drift.rs` holds each pattern to
+  `a_group_handed_to_an_instance_the_level_relates_is_composed`).  Asked of a **file's own text** (its components and root; a module it
+  reads is asked as a document of its own, by `program::lint`, below), and never by `elaborate`:
+  only `solventc --lint` adds the warnings, which fail nothing.  `tests/drift.rs` holds each pattern to
   one document that trips it and one that does not, and holds the corpus (`rust/examples`,
   `rust/lib`) to `ALLOWED`, a list that only shrinks, for the patterns in `GATED` (W202, W204,
   W206), each of which the language can say another way today: a component called for what it states
@@ -1595,6 +1595,30 @@ times another size, as a system is, and may differ in its last bits from one sol
   W201 stands 369 times in 87 documents, W203 waits on a word that may leave a number to the solve
   (`std.motion.Screw`'s pitch, a joint's ratio: a word's parameter left out is E040); W205 is a
   heuristic, since a flag chooses a model as often as a picture.
+- **The lint reads the files a document imports, and draws what nothing draws** (#1985;
+  `program::lint`, `program/alone.rs`).  A definition is read where an instance is made, so a file
+  of components nothing in it uses elaborates whatever their bodies say; `solventc --lint` is the
+  check that says so.  `tests/alone.rs` is the gate.
+  * *Each imported file is linted as a document of its own*: parsed again from the text in hand,
+    its modules relinked, its drift said and its components drawn.  The library's are not, and
+    which those are is the host's to say (the `library` argument: where `beside` found no file).  A
+    finding is at the `use`, `name:line:col` in front (`modules::localize`), and one already in
+    those words, of a file further in, keeps them, so a file two others import says it once.
+  * *A component no instance has been made of is drawn once*, where a call may leave its every
+    input out (`left_out`: a number, a default, a side, a `frame` formal).  A component another
+    calls is drawn by it.  What is drawn already, by the document or an importer, is not drawn
+    again, and an imported file's own drawing (its preview) is drawn only where a component of it
+    is left.
+  * *A fault is what every way of calling it says.*  The instance stands in space, then in
+    `std.front`, its numbers left out, then given (each its own value), until one way draws it;
+    what one refuses and another does not (a circle with no plane, a number that must be a value)
+    is the call's.  A fault stays an error of its own code, so `--lint` fails a file whose
+    components cannot be drawn: exit 1, as the assembly would.  One with every number it needs is
+    solved too: a solid of it refused is the same error as in a drawing, and rows not met are
+    **W209**, a warning.
+  * *What is not checked is said* (**N082**, one note a file, naming each component and what it
+    needs): a component that takes geometry, a count, a quantity or a group, or that no way draws
+    for reasons no two share.  W207 and W208 are asked of the document's own solved drawing alone.
 - **A solid said to be a part and used as a tool is said by the lint** (#1056; `program::cutters`,
   **W208**).  A part is what nothing else is made of (`model::objects`), so a leftover cutter is
   exported and a part that came to notch another is not; `construction` on a solid says it is

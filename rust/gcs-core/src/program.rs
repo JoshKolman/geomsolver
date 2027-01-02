@@ -3,6 +3,7 @@
 //! Build in registry order through model constructors, matching JSON parameter order.
 //! Evaluate expressions once after all declarations and constraints are built.
 
+mod alone;
 mod curves;
 mod cutters;
 mod developed;
@@ -63,6 +64,7 @@ pub use diagnostics::{Code, Diag, Severity};
 pub use refused::{refusal_cause, refusal_site, with_free, Free};
 pub use cutters::cutters;
 pub use views::{parts_solved, PartsSolved};
+pub use alone::lint;
 pub use drift::{drift, DRIFT};
 pub use scenarios::{Line, Stated};
 pub use measures::MeasureStated;
