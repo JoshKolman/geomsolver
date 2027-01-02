@@ -290,18 +290,14 @@ impl Steppings {
         Steppings(self.0.clone(), self.1.clone())
     }
 
-    /// What the next pass of an elaboration starts from, and what is left once it ends
-    /// (`Memo::carried`, `Memo::settled`).
+    /// What the next pass of an elaboration starts from (`Memo::carried`).  None is left once it
+    /// ends (`Caches::settled`).
     pub(crate) fn carried(self) -> Steppings {
         let held = self.0.borrow();
         let mut before: Vec<(String, Rc<Stepping>)> = held.values().cloned().collect();
         before.extend(self.1.iter().filter(|(k, _)| !held.values().any(|(now, _)| now == k)).cloned());
         drop(held);
         Steppings(self.0, Rc::new(before))
-    }
-
-    pub(crate) fn settled(self) -> Steppings {
-        Steppings(self.0, Default::default())
     }
 }
 

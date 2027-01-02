@@ -249,7 +249,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   station starts otherwise and its solutions are the same** (`Stepping::stands`): one started where
   it stood, its turns — which way a triangle goes round, which a pass states of a start it has
   solved — each kept at every station the march solved
-  (`held_still::a_family_is_not_stepped_again_for_a_turn_its_stations_keep`).  **A build makes only what its
+  (`held_still::a_family_is_not_stepped_again_for_a_turn_its_stations_keep`), to a solve's rounding
+  and no nearer: so an elaboration's passes share one and none outlives it (`Caches::settled`), or a
+  turbine blade was another STEP file read back (#1980:
+  `held_still::a_family_read_back_is_stepped_as_the_first_run_stepped_it`).  **A build makes only what its
   root is made of** (`exact::nodes`): walked down from it, stopping at each body made already —
   a deck with thirty rounds on it, rounded once more, rolled the thirty again.  An evaluation, a build, a
   recipe's walk, an export, a validation and a refusal open one, as do the loops over every solid (`solid_diagnostics`, the
