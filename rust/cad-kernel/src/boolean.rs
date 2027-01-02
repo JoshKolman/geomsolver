@@ -3934,7 +3934,8 @@ impl<'a> Arrangement<'a> {
         let started = crate::util::clock::Instant::now();
         // a sheet's or a face family's wall: no closed form says where a meeting may lie
         let shared = (lo.map(|x| x-pad),hi.map(|x| x+pad));
-        let discover = || super::meeting::continuation::discovery::interior(sa,sb,shared,tol.length());
+        let discover = || super::ssi::parallel_section_seeds(sa,sb,tol)
+            .or_else(|| super::meeting::continuation::discovery::interior(sa,sb,shared,tol.length()));
         let interior = if let (Surface::BSpline(_,na),Surface::BSpline(_,nb)) = (sa,sb) {
             // A surface pair shares its search box. Reuse the interior
             // proof, or a grid only when the sampled face is identical.

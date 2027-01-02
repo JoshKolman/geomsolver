@@ -148,9 +148,7 @@ fn an_ellipsoid_halved_beside_its_poles_measures_half_of_it() {
     out.right();
 }
 
-/// **A spline turned about its axis and halved beside it**: no kind of surface with a pole of its own
-/// name. (Cut from its far side the turned spline's common is empty at any offset, which is the cut's
-/// fault and no measure's: it is not asked here.)
+/// **A spline turned about its axis and halved beside it**: no kind of surface with a pole of its own name.
 #[test]
 fn a_turned_spline_halved_beside_its_poles_measures_its_half() {
     let side = BSpline::new(3,vec![0.,0.,0.,0.,1.,1.,1.,1.],vec![[0.,0.,-8.],[6.,0.,-8.],[6.,0.,8.],[0.,0.,8.]]).unwrap();
@@ -164,6 +162,45 @@ fn a_turned_spline_halved_beside_its_poles_measures_its_half() {
         out.hold(&|| format!("{d:e}, area"),round_area(&piece),a/2.,1e-5*a);
     }
     out.right();
+}
+
+/// Both sides of an off-axis cut through the spline revolution of #2021. The clipping curve
+/// can be closed inside both faces, so a trace started only at an edge misses it entirely.
+#[test]
+fn a_plane_beside_the_axis_parts_a_turned_spline() {
+    let side = BSpline::new(3,vec![0.,0.,0.,0.,1.,1.,1.,1.],vec![[0.,0.,-8.],[7.,0.,-5.],[6.,0.,4.],[0.,0.,8.]]).unwrap();
+    let loops = vec![vec![ProfileEdge::Spline(std::sync::Arc::new(side)),ProfileEdge::Line {a:[0.,0.,8.],b:[0.,0.,-8.]}]];
+    let egg = revolve(&Profile {names:vec![],origin:[0.;3],normal:[0.,-1.,0.],loops},[0.;3],[0.,0.,1.],TAU).unwrap();
+    // Integrate circular segments over axial height. The radius and dz/dt are the
+    // Bernstein polynomials of the authored meridian, evaluated apart from the B-rep.
+    let cap = |d: f64| {
+        let n = 1 << 16;
+        (0..n).map(|k| {
+            let t = (k as f64+0.5)/n as f64;
+            let s = 1.-t;
+            let r = 3.*s*t*(7.*s+6.*t);
+            let dz = 3.*(3.*s*s+18.*s*t+4.*t*t);
+            let x = d.clamp(-r,r);
+            (r*r*(x/r).acos()-x*(r*r-x*x).sqrt())*dz/n as f64
+        }).sum::<f64>()
+    };
+    let total = cap(-8.);
+    let bar = 1e-7*total;
+    assert!((volume(&egg)-total).abs() <= bar);
+    for n in [[1.,0.,0.],[0.,1.,0.],[0.6,0.8,0.]] {
+        for d in [-2.,-1.,-0.1,-0.001,-1e-6,1e-6,0.001,0.1,1.,2.] {
+            let tool = half(n,d,8.);
+            let want = cap(d);
+            let common = combined(&egg,&tool,Op::Common,0.).unwrap();
+            let cut = combined(&egg,&tool,Op::Cut,0.).unwrap();
+            for (piece,expect) in [(&common,want),(&cut,total-want)] {
+                piece.check(1e-6).unwrap();
+                let got = volume(piece);
+                assert!((got-expect).abs() <= bar,"{n:?}, {d:e}: volume {got}, expected {expect}");
+            }
+            assert!((volume(&common)+volume(&cut)-volume(&egg)).abs() <= bar);
+        }
+    }
 }
 
 /// **A cone cut beside its tip is its half less a slab**: the slab's volume `∫ A` of the hyperbolas'

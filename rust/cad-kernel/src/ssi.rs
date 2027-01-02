@@ -3296,6 +3296,46 @@ fn branches(m: &Branches,traced: &dyn Fn(Vec<V>,bool) -> Curve) -> Vec<Curve> {
     out
 }
 
+/// Seeds for the closed loops of a plane parallel to a spline revolution's axis (#2021).
+/// A parallel of signed radius `r(v)` crosses the plane at two angles exactly where
+/// `|r(v)| > |d|`, for `d` the plane's offset from the axis. The meridian's crossings of
+/// `r = ±d` bound each such stretch. Seed both sides at one interior parallel so the
+/// march also sees loops that never meet the face's seam.
+pub(crate) fn parallel_section_seeds(a: &Surface,b: &Surface,tol: Tol) -> Option<Vec<V>> {
+    let (pl,rf,c,surface) = match (a,b) {
+        (Surface::Plane(pl),Surface::Revolution(rf,c)) => (pl,rf,c,b),
+        (Surface::Revolution(rf,c),Surface::Plane(pl)) => (pl,rf,c,a),
+        _ => return None,
+    };
+    let Curve::BSpline(sp) = &**c else { return None };
+    let n = rf.dir_local(pl.z);
+    if n[2].abs() > part::PARALLEL { return None }
+    let d = dot(sub(pl.o,rf.o),pl.z)/n[0].dhypot(n[1]);
+    let span = sp.domain();
+    let mut stops = span.to_vec();
+    for level in [d,-d] {
+        let meridian_plane = Surface::Plane(Frame::new(add(rf.o,scale(rf.x,level)),rf.x,rf.z));
+        let super::query::Meets::At(roots) = super::query::curve_surface(c,span,&meridian_plane,tol.length()) else { return None };
+        stops.extend(roots.into_iter().map(|(v,_)| v));
+    }
+    stops.sort_by(f64::total_cmp);
+    let phase = n[1].datan2(n[0]);
+    let mut out = Vec::new();
+    for between in stops.windows(2) {
+        let v = 0.5*(between[0]+between[1]);
+        let [r,y,_] = rf.local(c.point(v));
+        if y.abs() > tol.root() { return None }
+        if r.abs() <= d.abs() { continue }
+        let swing = (d/r).dacos();
+        for u in [phase+swing,phase-swing] {
+            let p = surface.point([u,v]);
+            if (dot(sub(p,pl.o),pl.z)).abs() > tol.root() { return None }
+            out.push(p);
+        }
+    }
+    Some(out)
+}
+
 /// A central conic's arc over `span` of its parameter as one rational quadratic B-spline of `n`
 /// equal stretches: each its ends on the curve (`at`) and its middle pole the curve's point at its
 /// middle pushed out from the `centre` by `1 / w(h)`, weighed `w(h)` (`h` the stretch's half; an

@@ -57,6 +57,16 @@ searches one face for curves no edge reaches (cells proved clear by the signed d
 and second-order bounds, else beside a known curve, else seeded), refusing what it cannot resolve:
 an untraced meeting is never read as none (issue #58).
 
+## A plane beside a spline revolution's axis seeds its closed cuts from the meridian
+
+**Gate:** `pole_measures::a_plane_beside_the_axis_parts_a_turned_spline`.
+
+For a plane parallel to the axis, each parallel circle crosses the plane twice where its
+radius exceeds the offset from the axis. The meridian's intersections with those two
+signed radial levels locate the stretches where this holds. A seed on each side of an
+interior parallel lets the Boolean trace a loop that meets neither face's boundary
+(#2021). The gate checks both halves independently against integrated circular segments.
+
 ## A section carried by a slide or a screw is searched for meetings no edge reaches too
 
 **Gate:** `coil_through_rod::the_search_walks_a_coils_tube`,
