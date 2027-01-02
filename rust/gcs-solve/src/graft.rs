@@ -176,6 +176,8 @@ fn ledger(sk: &Sketch) {
         panels: _,                    // the source's alone, as a beam is (developables.md)
         meshed: _,                    // compiled with the rows the source alone carries
         meshed_at: _,
+        read_at: _,                   // where the elaboration of the other read its solids
+        stepped_from: _,              // and where it began to step its families
         rounds: _,                    // the elaborator's, derived and never saved
         rigid: _,                     // a seat's copy's alone (`program::mated`), never saved
         distributed: _,               // an export's copy's alone (`solid::distributed`)

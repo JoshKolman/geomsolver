@@ -226,6 +226,14 @@ impl Held {
 /// miss works out again, and where swept solids are meshed (`Sketch::field_meshing`), a setting.
 #[derive(Clone, Debug, Default)]
 pub struct Caches {
+    /// **Whether these are an elaboration's** (#1980): what one remembers is read only where the
+    /// drawing reads as it did to the last bit, and no build is moved to where a solid now
+    /// stands.  A drawing elaborated carries what its passes built into the solve and the export,
+    /// where one read back from an object file carries nothing, so an entry built a rounding away
+    /// would make the two export two bodies.  Off once the elaboration ends (`settled`), its
+    /// keys telling apart as they did: what a live drawing remembers of itself is read within
+    /// the solve's step.
+    pub to_the_bit: bool,
     /// Optional compiler session. The only entries carried across source edits.
     pub incremental: Option<Rc<crate::solid::Incremental>>,
     /// Each curve's polyline, remembered against everything it was computed from
@@ -596,7 +604,11 @@ impl Caches {
     pub fn settled(self, solids: &[super::SolidE]) -> Caches {
         Caches {
             exact: self.exact.settled(solids), faces: self.faces.settled(solids),
-            stepping: self.stepping.settled(), lowering: self.lowering.settled(solids),
+            lowering: self.lowering.settled(solids),
+            to_the_bit: false,
+            stepping: self.stepping.settled(),
+            // (keyed by shape, and read moved: a drawing read back has none of these)
+            solid: Default::default(), placed: Default::default(), exact_moved: Default::default(),
             ..self
         }
     }
@@ -610,6 +622,7 @@ impl Caches {
     /// for the drawing itself, not for a copy dropped once the stratum is read.
     pub fn shared(&self) -> Caches {
         Caches {
+            to_the_bit: self.to_the_bit,
             incremental: self.incremental.clone(),
             polyline: self.polyline.clone(),
             solid: self.solid.clone(),

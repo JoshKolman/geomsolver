@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- `fillet::hands_on` says where along a straight run a ball leaves the run's own faces for those its crease
+  goes on along: where a run's prism and the crease's canal are cut and glued. Unioned, the two were met
+  along the circle they are tangent in, and refused or not by where the solid stood (#1980).
+
 ## [0.46.1] - 2027-01-02
 
 **Booleans beside a traced edge as quick as in 0.45.2, and more near misses decided.** 0.46.0 took up to eight
