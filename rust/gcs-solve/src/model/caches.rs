@@ -70,6 +70,8 @@ pub struct Held {
     lowerings: RefCell<BTreeMap<usize, crate::solid::MemoKey>>,
     /// What each face family's boundary reads (`family::boundary_reads`), by solid.
     families: RefCell<BTreeMap<usize, Vec<f64>>>,
+    /// What each solid is made of as its instance stands it (`Sketch::stand_alike`), by solid.
+    stands: RefCell<BTreeMap<usize, Option<Rc<super::stands::Stands>>>>,
     /// Whether each solid can be built as far as it says itself (`solid::validate`, #534), by
     /// solid and the bits of the unit it was read at: the solids it is built on, or why not.
     #[allow(clippy::type_complexity)]
@@ -111,6 +113,7 @@ impl Drop for Holding<'_> {
             self.0.lowerings.borrow_mut().clear();
             self.0.families.borrow_mut().clear();
             self.0.sound.borrow_mut().clear();
+            self.0.stands.borrow_mut().clear();
             self.0.strata.borrow_mut().clear();
         }
     }
@@ -177,6 +180,12 @@ impl Held {
     /// What family `si`'s boundary reads: what is held, else `walk`'s.
     pub(crate) fn family(&self, si: usize, walk: impl FnOnce() -> Vec<f64>) -> Vec<f64> {
         self.of(&self.families, si, walk)
+    }
+
+    /// What solid `si` is made of as its instance stands it: what is held, else `walk`'s.
+    pub(super) fn stands(&self, si: usize, walk: impl FnOnce() -> Option<Rc<super::stands::Stands>>)
+        -> Option<Rc<super::stands::Stands>> {
+        self.of(&self.stands, si, walk)
     }
 
     /// What solid `si`'s own soundness at `unit` came to: what is held, else `read`'s.

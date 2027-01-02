@@ -279,6 +279,8 @@ impl Sketch {
     /// makes; a statement outside it may join one instance's solid to another of its own
     /// (`one.boss union one.body`), and then the two are two figures.  So are the bodies the solve
     /// reads to draw either instance (`sizing`): one changed draws every solid of its instance anew.
+    /// And so are two whose instances came to two roots, chosen for one of them from outside it: what
+    /// each is made of stands the same in its own instance's frame (`stand_alike`, #2018).
     pub fn alike(&self, i: usize, j: usize) -> bool {
         let binding = |k: usize| self.solids.get(k).and_then(|s| s.binding.as_ref());
         let (Some(a), Some(b)) = (binding(i), binding(j)) else { return false };
@@ -308,7 +310,7 @@ impl Sketch {
             }
             pending.extend(x.into_iter().flatten().zip(y.into_iter().flatten()));
         }
-        true
+        self.stand_alike(i, j)
     }
 
     /// The solids whose material the solve reads: what an equation the drawing is driven by measures,
