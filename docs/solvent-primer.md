@@ -2805,7 +2805,8 @@ words of `std.solids` (`rust/lib/std/solids.sv`) are sets written in the languag
   params`, as a revolution always was.
 - **Through.** Cut from a body (`pin cut body`), or kept in common with one, it is the prism
   through that body's material both ways, however the drawing moves it — what `through: body` was.
-  It is never anything's stock: alone it has no end (E080).
+  It is never anything's stock: alone it has no end (E080), but two that cross, kept in common, make a
+  body (0.414).
 - **Face names** are one rule, `std`'s words and a hand-written set alike: a section's sides by the
   edges they are swept from (`block.ab`); of two ordinates the greater bounds `near` and the lesser
   `far`; a turn short of a whole one is capped `start` where it begins and `end` where it ends.
