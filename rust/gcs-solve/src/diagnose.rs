@@ -599,6 +599,18 @@ pub fn movable(sk: &mut Sketch, numeric_max: usize) -> Vec<u32> {
     numeric.movable.unwrap_or_else(|| m.params(&m.dm.under_cols))
 }
 
+/// **How many freedoms the drawing has where it stands**, by its rank there as the diagnosis reads
+/// it (`Diagnosis::dof`), and the constraints of each part its numbers tie together: what is asked
+/// of an instance nothing places (`program::standing`), and nothing else the diagnosis reads.
+pub fn freedoms(sk: &mut Sketch) -> (usize, Vec<BTreeSet<u32>>) {
+    let mut sys = System::new(sk);
+    let m = Matched::of(&sys);
+    let gate = Gate::of(&DiagnoseOptions::default(), &sys).movable();
+    let rank = numeric::read(sk, &mut sys, &m, &gate, None, &mut Vec::new()).rank;
+    let parts = components(&m).into_iter().map(|c| c.constraints.into_iter().collect()).collect();
+    (m.n_cols - rank.unwrap_or(m.dm.rank), parts)
+}
+
 /// **Whether the drawing has a freedom its count does not** (#67): its rows' rank at the pose
 /// below their matching's, which is what every reading made of the constraint graph alone (a
 /// plan's rigid bodies) misses.  Not asked past `NUMERIC_MAX` free parameters.

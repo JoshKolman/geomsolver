@@ -362,6 +362,17 @@ impl Lookup<'_> {
         let frame = super::keys::instance_frame(&abs);
         let datum = rest.get(1).filter(|d| self.names.contains(&format!("std.{d}")));
         match datum {
+            // one nothing places stands where its call does (#1983): its datums are those its body
+            // reads, or their images
+            Some(d) if let Some((stands, at)) = self.standard.standing.get(&abs) => {
+                if self.standard.mirrored.contains(&format!("{abs}.")) {
+                    return Some((super::keys::image_datum(&format!("{abs}."), d), rest[2..].to_vec()));
+                }
+                match self.stood_in(stands, at) {
+                    Some(around) => Some(self.frame_datum(around, d, rest[2..].to_vec())),
+                    None => Some((format!("std.{d}"), rest[2..].to_vec())),
+                }
+            }
             // a mirrored instance's are its image's (#578)
             Some(d) if self.standard.frames.contains_key(&frame)
                 && self.standard.mirrored.contains(&format!("{abs}.")) => {

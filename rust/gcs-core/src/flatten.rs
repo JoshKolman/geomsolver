@@ -419,6 +419,11 @@ struct Datums {
     /// read as a frame (`framed::ports`).
     ported: BTreeSet<String>,
     refused: BTreeMap<String, String>,
+    /// **The instances nothing places** (#1983, `program::standing`), by absolute name, which stand
+    /// where they would with nothing reading them; and of those, each walked, where it stands and
+    /// the scope its call is in: its `b.std.D` is the datum its body reads there.
+    unplaced: BTreeSet<String>,
+    standing: BTreeMap<String, (Vec<InPlane>, Scope)>,
     /// **The mirrored instances** (#578), by prefix (`left.`): what a reference from outside
     /// reads under one is its image (`keys::image`), and its `b.std.D` its image's datums
     /// (`keys::image_datum`).
@@ -506,6 +511,9 @@ pub struct Expansion {
     pub beside: Vec<(String, [String; 2])>,
     /// Every image point `b := a mirrored(D)` made ([0.238]) — see `Reflected`.
     pub reflected: Vec<Reflected>,
+    /// The prefixes of the instances whose datums are read from outside and that stand in no frame
+    /// of their own, nothing placing them (#1983).
+    pub standing: BTreeSet<String>,
     /// Every axis and line the drawing reads turned round (#1897), `-std.x`, by the key it is read
     /// by (`keys::opposite`) — see `Opposite`.
     pub opposites: BTreeMap<String, Opposite>,
@@ -1713,7 +1721,7 @@ pub fn expand(prog: &Program, units: Units) -> Expansion {
 /// `expand`, with the sets named in `unlowered` walked as sets though their bodies are elements'
 /// — those the elaborator refused (`lowering::refused`).
 pub fn expand_with(prog: &Program, units: Units, unlowered: &BTreeSet<String>) -> Expansion {
-    expand_faces(prog, units, unlowered, &Named::default())
+    expand_faces(prog, units, unlowered, &BTreeSet::new(), &Named::default())
 }
 
 /// `expand_with`, each solid a block runs over the faces of given its faces (#183 F4), and the
@@ -1722,6 +1730,7 @@ pub fn expand_faces(
     prog: &Program,
     units: Units,
     unlowered: &BTreeSet<String>,
+    standing: &BTreeSet<String>,
     named: &Named,
 ) -> Expansion {
     // a call whose group or set argument is none is said at the argument, and its body, which
@@ -1735,6 +1744,7 @@ pub fn expand_faces(
         let mut w = Walk::new(prog, units, None);
         w.checks.void = void.clone();
         w.checks.unread = unread.clone();
+        w.standard.unplaced = standing.clone();
         let (expansion, found) = expand_root(w, prog, unlowered, named);
         let known = void.len() + unread.len();
         void.extend(found.voided);
@@ -2225,6 +2235,7 @@ impl<'a> Walk<'a> {
             carried_planes: self.carried_planes,
             beside: self.beside,
             reflected: self.reflected,
+            standing: self.standard.standing.keys().map(|n| format!("{n}.")).collect(),
             opposites: self.opposites,
             normals: self.normals,
             charts: self.charts,

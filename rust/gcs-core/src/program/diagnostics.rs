@@ -159,7 +159,8 @@ pub enum Code {
     /// `least L` where nothing moves `L` (§9.13): the rest of the drawing settles it
     W125,
     /// parts mated round a ring, each put on the next, and none of them held: nothing says which
-    /// stands still (#1937)
+    /// stands still (#1937).  Or instances nothing places, with something put on them that cannot be
+    /// on all of them where they stand (#1983)
     W126,
     /// The drift lint (#462, `program::drift`): advisory, asked for and never raised by
     /// elaboration.  The `W2xx` block is ours, as the `E1xx` one is.

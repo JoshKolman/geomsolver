@@ -256,7 +256,7 @@ fn name(prefix: &str) -> &str {
 
 /// The numbers frame `f` stands by: its place and its axes', and those of the datums standing
 /// where it does (`Place::Of`), with their origins.
-fn frame_params(sk: &Sketch, f: usize) -> BTreeSet<u32> {
+pub(super) fn frame_params(sk: &Sketch, f: usize) -> BTreeSet<u32> {
     let mut out = BTreeSet::new();
     for (g, fr) in sk.frames.iter().enumerate() {
         let Some(c) = &fr.chart else { continue };
