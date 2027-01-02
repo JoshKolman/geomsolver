@@ -117,7 +117,7 @@ fn a_sheet_parted_along_its_sweep_parts_a_block_as_it_does_whole() {
         v
     };
     for (lo,hi) in [(-20.,15.),(15.,-20.)] {
-        let net = swept(0.3,lo,hi);
+        let net = swept(0.3,0.,lo,hi);
         let [[a,b],_] = net.domain();
         let whole = volumes(&net,&[a,b],&[0.,1.]);
         assert_eq!(whole.len(),2);
