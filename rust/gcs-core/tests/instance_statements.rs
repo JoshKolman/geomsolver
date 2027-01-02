@@ -7,7 +7,7 @@ use gcs_core::brep::{export, props, step_read, sweep::Say};
 use gcs_core::model::{objects, Sketch};
 use gcs_core::solid::{ApproximationPolicy::Report, EvaluatedSolid};
 
-use crate::common::{counted, read_solved, solid_named};
+use crate::common::{at_path, counted, read_solved, solid_named};
 
 const USE: &str = "unit mm\nuse std\nuse std.solids (cut, union, common)\nuse std.rounds (round, chamfer)\n\
     use std.sets\nuse std.measures (volume)\n";
@@ -142,6 +142,9 @@ fn holds(text: &str, want: &[(&str, f64)]) -> Sketch {
     }
     sk
 }
+
+/// The solid called `n`.
+fn solid(sk: &Sketch, n: &str) -> usize { (0..sk.solids.len()).find(|&i| sk.solid_name(i) == n).unwrap() }
 
 /// Which solid each of `names` is placed from: its own where none.
 fn placed_from(sk: &Sketch, names: &[&str]) -> Vec<String> {
@@ -313,4 +316,83 @@ fn a_solid_drawn_by_a_measure_of_a_changed_body_is_its_own() {
     // measured from outside, an instance is drawn as it was
     let (_, sk) = read_solved(&format!("{sized}claim volume(>= 999mm^3) one.body\n"));
     assert_eq!(placed_from(&sk, &["two.body", "two.plate"]), ["one.body", "one.plate"]);
+}
+
+/// A point 50 from each of two 60 apart, on one side of them or the other, and what is drawn on it: a
+/// prism over the rectangle it is a corner of, a ball about it, what is made of the prism, and a
+/// plate that is not.
+fn rooted() -> String {
+    format!("{USE}use std.place (horizontal, vertical)\ncomponent Part() {{\nin std.front {{\n\
+        a := point hint((0, 0))\n fix((0, 0)) a\n b := point hint((60, 0))\n fix((60, 0)) b\n\
+        p := point hint((30, 20))\n p distance(50mm) a\n p distance(50mm) b\n\
+        c := point hint((30, 0))\n d := point hint((0, 20))\n\
+        ac := line(a, c)\n cp := line(c, p)\n pd := line(p, d)\n da := line(d, a)\n\
+        horizontal ac\n vertical cp\n horizontal pd\n vertical da\n{}}}\n\
+        body := solid(std.solids.Prism(face(ac, cp, pd, da), from: 0mm, to: 5mm))\n\
+        ball := solid(std.sets.Ball(p, r: 5mm))\n\
+        lid := solid(body)\n\
+        construction pin := solid(std.solids.Prism(face(t), from: -3mm, to: 20mm))\n\
+        plate := solid(std.solids.Prism(face(t), from: 10mm, to: 15mm))\n}}\n", square("t", 2.0))
+}
+
+/// **Two instances at two roots of their definition are two figures** (#2018): a root said of one
+/// instance from outside it is that one's alone, and its solids stand on its own geometry to every
+/// reader, whichever instance comes first.  What the root does not reach, and instances at the same
+/// root, are one evaluation still.
+#[test]
+fn instances_at_two_roots_are_two_figures() {
+    const PRISM: f64 = 6000.0;
+    let want = [("one.body", PRISM), ("two.body", PRISM), ("one.lid", PRISM), ("two.lid", PRISM),
+                ("one.plate", 80.0), ("two.plate", 80.0)];
+    let names = ["two.body", "two.lid", "two.ball", "two.plate"];
+    let other = |n: &str| format!("ccw({n}.b, {n}.a, {n}.p)\n");
+    for n in ["one", "two"] {
+        let sk = holds(&format!("{}{}{}", rooted(), two(), other(n)), &want);
+        assert_eq!(placed_from(&sk, &names), ["two.body", "two.lid", "two.ball", "one.plate"], "{n}");
+        // the two do stand apart: each ball is about its own instance's point
+        let (e, sk) = read_solved(&format!("{}{}{}", rooted(), two(), other(n)));
+        for k in ["one", "two"] {
+            let (ball, p) = (solid_named(&e, &format!("{k}.ball")), at_path(&e, &format!("{k}.p")).i());
+            let (at, c) = (place(&sk.evaluated_solid(ball, Report).unwrap()), sk.world_point(p));
+            assert!((0..3).all(|i| ((at[i] + at[i + 3]) / 2.0 - c[i]).abs() < 1e-2), "{k}: {at:?} about {c:?}");
+        }
+    }
+    for said in [String::new(), other("one") + &other("two")] {
+        let sk = holds(&format!("{}{}{said}", rooted(), two()), &want);
+        assert_eq!(placed_from(&sk, &names), ["one.body", "one.lid", "one.ball", "one.plate"]);
+    }
+}
+
+/// And a mirrored instance, whose image is its own body's, at the root its fellow is not at.
+#[test]
+fn a_mirrored_instance_at_another_root_is_its_own() {
+    for (first, n) in [("one", "one"), ("two", "one"), ("one", "two")] {
+        // the root is said of `n`, which is the one unmirrored
+        let call = |k: &str| if k == n { "Part()" } else { "Part() mirrored(side)" };
+        let second = if first == "one" { "two" } else { "one" };
+        let both = stood(&[(first, call(first)), (second, call(second))]);
+        // (a ball's own point is not reflected: E112)
+        let part = rooted().replace("ball := solid(std.sets.Ball(p, r: 5mm))\n", "");
+        let want = [("one.body", 6000.0), ("two.body", 6000.0)];
+        let sk = holds(&format!("{part}{both}ccw({n}.b, {n}.a, {n}.p)\n"), &want);
+        for k in ["one", "two"] {
+            let at = solid(&sk, &format!("{k}.body"));
+            match sk.bound(at) {
+                Some(b) => assert!(k != n && b.rep == at && b.mirror.is_some(), "{first}, {n}: {k}"),
+                None => assert_eq!(k, n, "{first}"),
+            }
+        }
+    }
+}
+
+/// **A claim is judged of the solid where its own instance stands** (#2018): a ball within the
+/// other root's is within it, and not clear of it.
+#[test]
+fn a_claim_reads_the_root_its_own_instance_came_to() {
+    let said = "ccw(two.b, two.a, two.p)\n\
+        m := solid(std.sets.Ball(two.p, r: 4mm))\n\
+        claim every q in m: q in two.ball\nclaim m clear(1mm) two.ball\n";
+    let (_, sk) = read_solved(&format!("{}{}{said}", rooted(), two()));
+    let held: Vec<Option<bool>> = gcs_core::diagnose::judge_solids(&sk).iter().map(|v| v.holds()).collect();
+    assert_eq!(held, [Some(true), Some(false)]);
 }

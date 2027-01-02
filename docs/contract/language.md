@@ -1301,7 +1301,7 @@ without walking the body (`flatten/members.rs`): over the call's numbers and its
 included, an argument that does not work out refused here and said by `bind`), the constants of
 the component's file (the root's worked out so far, where the call is the root's and its
 component the root's), and the body's own numbers it reads in turn, which hide those
-constants.  **A group's member that names a group is that group** ([0.415], #1984), from outside
+constants.  **A group's member that names a group is that group** ([0.416], #1984), from outside
 as in the body, and so is a name for one: a path is read through the longest beginning of it
 whose text is a name alone (`members::through`, `end.bolts.r` of `end := {bolts: bolts}` as
 `bolts.r`), which is the body's, its file's (any name the body does not make), or past a `group`

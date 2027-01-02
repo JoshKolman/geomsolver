@@ -27,6 +27,7 @@ mod topology;
 mod attitude;
 mod turns;
 mod bindings;
+mod stands;
 mod duals;
 mod set_uses;
 mod rates;

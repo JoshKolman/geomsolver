@@ -384,7 +384,15 @@ placement carries inside the blank; CLI test readers zero the offset.
   colour is its binding's still.  Gate: `tests/instance_statements.rs`
   (`a_boss_joined_to_one_instance_is_not_the_others`,
   `every_statement_changes_the_instance_it_is_said_of`,
-  `a_solid_drawn_by_a_measure_of_a_changed_body_is_its_own`).  To the exact export a
+  `a_solid_drawn_by_a_measure_of_a_changed_body_is_its_own`).  **And only where the two came to one
+  root** (#2018, `Sketch::stand_alike`, `model/stands.rs`): a bound or a `ccw` outside the component may
+  choose the root of one instance, which changes no word of what its solids are made of, so what each
+  is made of is compared too — every point, direction, size and ordinate it reaches, in the frame of
+  its own instance (`binding_pose`), the two walks of one definition meeting the same things in the
+  same order, within `stands::ALIKE` of the largest coordinate they were worked from.  It is asked of
+  each solid and not of the instance, so what the root does not reach is one evaluation still.  Gate:
+  `instances_at_two_roots_are_two_figures`, `a_mirrored_instance_at_another_root_is_its_own`,
+  `a_claim_reads_the_root_its_own_instance_came_to`.  To the exact export a
   swept body is not its own: a closed instance's whose motions are the instance's own is its binding's first
   unmirrored solid's build placed, built once a drawing and tolerance (`Sketch::bound_where`,
   `Caches::swept_exact`, `brep::export::exact`;

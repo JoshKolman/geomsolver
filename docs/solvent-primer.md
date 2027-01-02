@@ -1312,7 +1312,9 @@ stands in — its formals numbers (or groups of numbers), each given a constant,
 that frame or one of its datums — is **closed**, and its definition and arguments are its
 **binding**: what it makes is that binding read in its frame. Two closed instances of one binding
 are one figure placed twice, and `solventc` evaluates their solids once and places each by its
-frame. A definition given entities (`Crank(o, datum, …)`) is its own binding, as before. To make
+frame. Where the definition leaves two roots and a statement outside chooses another for one instance
+(`ccw(left.a, left.b, left.p)`), that one is a figure of its own (0.415). A definition given entities
+(`Crank(o, datum, …)`) is its own binding, as before. To make
 a part a pattern places, draw it about its own `std.origin` and give it numbers (1.7's ring, 1.12's
 frames):
 
