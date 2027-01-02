@@ -8,6 +8,12 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+## [0.46.0] - 2027-01-01
+
+**Bodies shelled where their bores cross, fills held by the edge of a low wall, and lighter meshes.** The
+five of brep-bench's cases 0.45.2 refused, all shells, are built, and the meshes of its cases have 29% fewer
+triangles to the same sag.
+
 - `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
   names, for a tool closed by what no node has an end for: a prism between two half-spaces.
   **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).
@@ -61,7 +67,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - A face bent both ways (a round, a ball, a torus, a spline sheet) is meshed into fewer triangles, to
   the same sag: a disc's round into two fifths as many, a ball into three quarters. Its triangles are
   drawn out along its lesser curvature, and laid at the size the sag allows before any is refined. The
-  surface stands no further off the mesh than it did, and beside a ball's pole less far (#1907).
+  surface stands no further off the mesh than it did, and beside a ball's pole less far. How a face bends
+  is read where it is, so that a spring of many turns is meshed so too (#1907).
+- A facet facing against its surface is refined until it is gone. One could be left, and the mesh refused by
+  what counts them, where the point put beside it changed nothing of it.
 
 - The mesh of a face that folds back on itself for a few micrometres is no longer refined into the fold
   far below the sag it is made to. The points crowded there, and written as an STL, in single precision,
