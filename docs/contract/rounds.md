@@ -599,7 +599,9 @@ without the rounds, as on a body standing on it. Built into the blank before the
 an edge the blank has not, cut down to nothing, and no one was told; such a run is refused by name now
 (`recipe::run_rolled`). A round of the blank's own edges is the blank's, cut with it. The page builds such
 a body whole, not by its sectors. Gate: `flush_cutters.rs`.
-**A chamfer whose leg is longer than the radius a face bends by along the edge is not built**: the flat has
+**A round or a chamfer larger than the radius a face bends by along the edge is not built**, in any order
+of a cutter's members: a ball jumps from one contact to another there, which no fit is halved into
+(`nurbs::JUMP`, #1979; `flush_cutters::a_round_larger_than_the_flanks_bend_is_refused_in_every_order`), and a flat has
 a crease along the evolute, which one net follows only by halving (a tooth space's flank starts at a
 radius of 0.15, and a chamfer of 0.3 misses by 7.3e-6 at the fit's most places, where 0.1 is within 3e-8).
 **Two pieces meeting at a seam end in one plane, the crease's own** (#1874, `BodyFaces::run_cuts`): a

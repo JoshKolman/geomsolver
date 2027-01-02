@@ -117,6 +117,30 @@ fn a_chamfer_by_either_name_is_the_same_in_either_order() {
     }
 }
 
+/// **So is a round**: a ball of 0.1 along the space's floor, which the flanks beside it bend no tighter than.
+#[test]
+fn a_round_by_either_name_is_the_same_in_either_order() {
+    let want = built("p in long", "body.space.long.tip round(r: 0.1mm) body.rod.far");
+    for (of, by) in [("p in long; p in deep", "deep"), ("p in deep; p in long", "long")] {
+        let b = built(of, &format!("body.space.{by}.tip round(r: 0.1mm) body.rod.far"));
+        close(props::volume(&b), props::volume(&want));
+        assert_eq!(b.faces().len(), want.faces().len());
+    }
+}
+
+/// **A ball of 0.3 is larger than the radius the flank bends by at its foot**, and jumps there: no exact round
+/// is made of it, by one member or by two.  It was fitted across the jump in some orders, in a file refused.
+#[test]
+fn a_round_larger_than_the_flanks_bend_is_refused_in_every_order() {
+    for (of, by) in [("p in long", "long"), ("p in long; p in deep", "deep"), ("p in deep; p in long", "long")] {
+        let (e, _) = cut(of, &format!("body.space.{by}.tip round(r: 0.3mm) body.rod.far"));
+        let say = gcs_core::brep::sweep::Say { stage: &|_: &str| {}, mark: &|_| {} };
+        let why = gcs_core::brep::export::exact(&e.sketch, fixtures::solid(&e, "body"), None, None, &say)
+            .err().map(|r| format!("{r:?}")).unwrap_or_default();
+        assert!(why.contains("misses its fit by"), "{of}: {why}");
+    }
+}
+
 /// **A set and a distance reach the face by either name.**
 #[test]
 fn a_set_and_a_distance_take_either_name() {
