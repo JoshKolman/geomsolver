@@ -127,9 +127,9 @@ component One() { b := Bad() }
 component Two() { b := Bad() }
 ";
     let said = lines(src, &said(src, &[]));
-    // the name nothing has, and the relation that could not read it: each once
+    // the name nothing has, at the argument and nowhere else (#1970)
     let at: Vec<&str> = said.iter().map(|l| &l[..7]).collect();
-    assert_eq!(at, ["E101 4:", "E040 4:"], "{said:?}");
+    assert_eq!(at, ["E101 4:"], "{said:?}");
     assert!(said.iter().all(|l| !l.contains('#')), "{said:?}");
 }
 
