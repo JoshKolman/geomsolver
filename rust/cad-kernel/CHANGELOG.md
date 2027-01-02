@@ -8,6 +8,8 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+## [0.46.1] - 2027-01-02
+
 **Booleans beside a traced edge as quick as in 0.45.2, and more near misses decided.** 0.46.0 took up to eight
 times as long over a face cut beside a loose edge. Solids cut a hair beside a pole are measured right, and
 surfaces a hair from one another, or from an edge, meet where they were refused.
