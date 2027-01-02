@@ -106,6 +106,27 @@ fn a_chain_of_thousands_of_imports_is_read_to_its_end() {
     });
 }
 
+/// A function calling the next module's, down the chain, is refused where it nests too deep and
+/// not followed to the chain's end; a short one is worked out.
+#[test]
+fn a_chain_of_functions_is_refused_before_the_stack_is_out() {
+    fn read(last: usize) -> gcs_core::program::Elaborated {
+        let of = move |i: usize| Some(match i == last {
+            true => "unit mm\ncomponent f(x: Length) := x\n".to_string(),
+            false => format!("unit mm\nuse p.m{0}\ncomponent f(x: Length) := p.m{0}.f(x)\n", i + 1),
+        });
+        let (p, diags) = linked(&drawing("use p.m1\n", "p.m1.f(3mm)"), &mut shelf(of));
+        assert!(diags.is_empty(), "{diags:?}");
+        elaborate(&p)
+    }
+    on_a_small_stack(|| {
+        assert!(read(8).ok());
+        let e = read(MANY);
+        assert!(e.diags.iter().any(|d| d.code == Code::E103 && d.message.contains("functions deep")),
+                "{:?}", e.diags.iter().take(3).collect::<Vec<_>>());
+    });
+}
+
 /// A chain that comes back to its start ends where it began, each module linked once.
 #[test]
 fn a_cycle_of_thousands_of_imports_ends() {
