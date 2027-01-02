@@ -238,15 +238,14 @@ fn unordered(k: i64) -> f64 {
     f64::from_bits((k ^ (((k >> 63) as u64) >> 1) as i64) as u64)
 }
 
-/// What a number worked out from others comes to (`Sketch::settle_derivation`).
-fn worked_out(sk: &Sketch, d: &Derivation) -> f64 {
-    d.terms.iter().fold(0.0, |v, &(b, w)| v + w * sk.params[b as usize].value) + d.plus
+/// Whether a row reads the whole drawing, which no excerpt says.
+fn whole(c: &Constraint) -> bool {
+    c.bound.is_some() || c.over.is_some() || c.ranged.is_some()
 }
 
 impl Excerpts {
     /// Of `sk`, whose rows are `rows`; `None` where its rows read it in a way no excerpt says.
     pub fn new(sk: &Sketch, rows: &[Constraint]) -> Option<Excerpts> {
-        let whole = |c: &Constraint| c.bound.is_some() || c.over.is_some() || c.ranged.is_some();
         if rows.iter().any(whole) {
             return None;
         }
@@ -325,7 +324,7 @@ impl Excerpts {
             }
         }
         let unsettled: BTreeSet<u32> = derived.values()
-            .filter(|d| worked_out(sk, d).to_bits() != sk.params[d.param as usize].value.to_bits())
+            .filter(|d| sk.worked_out(d).to_bits() != sk.params[d.param as usize].value.to_bits())
             .map(|d| d.param).collect();
         let mut copies: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         for (c, r) in sk.turns.iter().map(|t| (t.copy, t.rep))
@@ -425,7 +424,6 @@ impl Excerpts {
         &self, sk: &Sketch, own: &[usize], with: &[EntRef], loose: impl Fn(usize) -> bool,
     ) -> Option<Excerpt> {
         let owned = &self.scenery.as_ref()?.owned;
-        let whole = |c: &Constraint| c.bound.is_some() || c.over.is_some() || c.ranged.is_some();
         let rows = &sk.constraints;
         if own.iter().any(|&i| whole(&rows[i]) || rows[i].carried) {
             return None;
@@ -452,22 +450,13 @@ impl Excerpts {
         turns: BTreeSet<usize>,
     ) -> Option<Excerpt> {
         let scene = self.scenery.is_some();
-        let [points, lines, circles, arcs, axes, frames] = [
+        let of: BTreeMap<EntKind, Vec<u32>> = [
             EntKind::Point, EntKind::Line, EntKind::Circle, EntKind::Arc, EntKind::Axis,
             EntKind::Frame,
-        ].map(|k| held.list(k));
+        ].into_iter().map(|k| (k, held.list(k))).collect();
         let params: Vec<u32> = held.params.iter().copied().collect();
         let map = |e: EntRef| -> Option<EntRef> {
-            let of = match e.kind {
-                EntKind::Point => &points,
-                EntKind::Line => &lines,
-                EntKind::Circle => &circles,
-                EntKind::Arc => &arcs,
-                EntKind::Axis => &axes,
-                EntKind::Frame => &frames,
-                _ => return None,
-            };
-            place(of, e.idx).map(|i| EntRef::new(e.kind, i as usize))
+            place(of.get(&e.kind)?, e.idx).map(|i| EntRef::new(e.kind, i as usize))
         };
         let at = |kind: EntKind, i: u32| map(EntRef::new(kind, i as usize)).map(|e| e.idx);
         let number = |q: u32| place(&params, q);
@@ -485,29 +474,29 @@ impl Excerpts {
             Param { value: p.value, fixed: p.fixed, name: String::new(), scale: p.scale }
         }).collect();
         out.zero = sk.zero.and_then(number);
-        for &i in &points {
+        for &i in &of[&EntKind::Point] {
             let p = &sk.points[i as usize];
-            let frame = |f: Option<u32>| f.map(|f| at(EntKind::Frame, f));
+            let frame = |f: Option<u32>| f.and_then(|f| at(EntKind::Frame, f));
             out.points.push(PointE {
                 x: number(p.x)?, y: number(p.y)?,
                 z: match p.z { Some(z) => Some(number(z)?), None => None },
-                plane: frame(p.plane).flatten(), chart: frame(p.chart).flatten(),
+                plane: frame(p.plane), chart: frame(p.chart),
             });
         }
-        for &i in &lines {
+        for &i in &of[&EntKind::Line] {
             let l = &sk.lines[i as usize];
             out.lines.push(LineE {
                 p1: at(EntKind::Point, l.p1)?, p2: at(EntKind::Point, l.p2)?, class: class(),
             });
         }
-        for &i in &circles {
+        for &i in &of[&EntKind::Circle] {
             let c = &sk.circles[i as usize];
             out.circles.push(CircleE {
                 center: at(EntKind::Point, c.center)?, radius: number(c.radius)?, class: class(),
                 round: round(&c.round)?,
             });
         }
-        for &i in &arcs {
+        for &i in &of[&EntKind::Arc] {
             let a = &sk.arcs[i as usize];
             let [center, start, end] = [a.center, a.start, a.end].map(|p| at(EntKind::Point, p));
             out.arcs.push(ArcE {
@@ -515,11 +504,11 @@ impl Excerpts {
                 class: class(), round: round(&a.round)?,
             });
         }
-        for &i in &axes {
+        for &i in &of[&EntKind::Axis] {
             let a = &sk.axes[i as usize];
             out.axes.push(AxisE { d: three(a.d)?, a: three(a.a)?, class: class() });
         }
-        for &i in &frames {
+        for &i in &of[&EntKind::Frame] {
             // what a frame rides on and what it is held along is stated by rows, not read by one
             let f = &sk.frames[i as usize];
             let mut here = match &f.chart {
@@ -558,17 +547,16 @@ impl Excerpts {
                 .collect::<Option<Vec<_>>>()?;
             out.rigid.push(Derivation { param: number(d.param)?, terms, plus: d.plus });
         }
+        let to = |p: usize| at(EntKind::Point, p as u32).map(|p| p as usize);
         for (&p, ts) in turns.iter().flat_map(|&k| self.orientations[k].1)
             .filter_map(|p| sk.twins.get_key_value(self.twin.get(&p)?))
         {
-            let to = |p: usize| at(EntKind::Point, p as u32).map(|p| p as usize);
             let ts = ts.iter().map(|&t| to(t)).collect::<Option<Vec<_>>>()?;
             out.twins.insert(to(p)?, ts);
         }
         let mut keys: Vec<String> = Vec::new();
         for &k in &turns {
             let (key, t) = &self.orientations[k];
-            let to = |p: usize| at(EntKind::Point, p as u32).map(|p| p as usize);
             let key_here = crate::decompose::branch_key([to(t[0])?, to(t[1])?, to(t[2])?]);
             out.orientations.insert(key_here.clone(), sk.orientations[key]);
             keys.push(key_here);
@@ -579,7 +567,7 @@ impl Excerpts {
         }
         // its rows, and among them, where it is first said, that an axis's place is read
         let mut kept: BTreeSet<usize> = own.iter().copied().collect();
-        kept.extend(axes.iter().filter_map(|k| self.placing.get(k)));
+        kept.extend(of[&EntKind::Axis].iter().filter_map(|k| self.placing.get(k)));
         let mut ids: Vec<u32> = kept.iter().map(|&i| rows[i].id).collect();
         ids.sort_unstable();
         for &i in &kept {
@@ -617,7 +605,7 @@ impl Excerpts {
             out.constraints.push(row);
         }
         // and after them that the place of one is read by its copies' alone
-        for k in self.read_by_copies(sk, rows, own, &axes) {
+        for k in self.read_by_copies(sk, rows, own, &of[&EntKind::Axis]) {
             let r = Arg::Ent(EntRef::axis(at(EntKind::Axis, k)? as usize));
             let mut row = Constraint::new(CKind::AxisCoincident, vec![r.clone(), r]);
             row.carried = true;
@@ -646,11 +634,7 @@ impl Excerpts {
                 out.points.push(PointE { x: n, y: n + 1, z: None, plane: None, chart: None });
             }
         }
-        let n = points.len();
-        let of = [
-            (EntKind::Point, points), (EntKind::Line, lines), (EntKind::Circle, circles),
-            (EntKind::Arc, arcs), (EntKind::Axis, axes), (EntKind::Frame, frames),
-        ].into_iter().collect();
+        let n = of[&EntKind::Point].len();
         Some(Excerpt { sk: out, params, points: n, of, ids })
     }
 
@@ -698,7 +682,7 @@ impl Excerpts {
         let mut follow = std::mem::take(&mut self.unsettled);
         follow.extend(wrote.iter().filter_map(|q| self.follows.get(q)).flatten());
         for q in follow {
-            let v = worked_out(sk, &self.derived[&q]);
+            let v = sk.worked_out(&self.derived[&q]);
             if sk.params[q as usize].value.to_bits() != v.to_bits() {
                 self.put(sk, q, v);
                 wrote.push(q);

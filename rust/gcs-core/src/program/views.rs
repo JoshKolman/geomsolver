@@ -150,12 +150,16 @@ pub(crate) fn instance_frames(sk: &mut Sketch, res: &super::resolve::Resolver) {
         res.of.iter().filter(|(key, e)| owned(key, e)).map(|(_, e)| e.i()).collect();
     own.sort_unstable();
     for f in own {
-        let around = sk.frames[f].rides.iter().rev().map(|&g| g as usize)
-            .find(|&g| sk.frames[g].chart.is_some());
-        if let Some(g) = around {
+        if let Some(g) = around(sk, f) {
             sk.seed_at_frame(f, g);
         }
     }
+}
+
+/// The innermost frame with axes that frame `f` rides: where an instance's own frame starts, and
+/// where it stands if nothing places it (`standing`).
+pub(super) fn around(sk: &Sketch, f: usize) -> Option<usize> {
+    sk.frames[f].rides.iter().rev().map(|&g| g as usize).find(|&g| sk.frames[g].chart.is_some())
 }
 
 /// Each plane's axes stood through its origin again, the first plane over an axis taking it, as
@@ -1420,7 +1424,8 @@ fn stood(
     let placed: &Placed = was;
     let seated = drawn.seated(sk, reads.iter().copied(), placed).into_iter()
         .map(|sides| sides.into_iter().flatten().collect());
-    let groups = tied_together(things.iter().cloned().chain(seated));
+    let tied: Vec<BTreeSet<EntRef>> = things.iter().cloned().chain(seated).collect();
+    let groups: Vec<BTreeSet<EntRef>> = joined(&tied).into_iter().map(|(group, _)| group).collect();
     let by: BTreeSet<EntRef> = drawn.by.iter().map(|&e| outermost(sk, e, placed)).collect();
     // the statements of each group, and the frames that ride on its things
     let of: BTreeMap<EntRef, usize> =
@@ -1470,11 +1475,9 @@ fn stood(
         let of_them: BTreeSet<u32> = own.iter().map(|r| &sk.constraints[stage.rows[&r.id]])
             .filter(|c| c.params(sk).iter().any(|q| put.contains(q) || lifted.contains(q)))
             .map(|c| c.id).collect();
-        let scene = stage.scene(own, &riding[g], drawn, along, placed, &seeds);
-        let (scene, here) = match scene {
-            Some((scene, sk)) => (scene, sk),
-            None => stage.whole(own, drawn, along, placed, &seeds),
-        };
+        let scene = stage.scene(own, &riding[g], drawn, along, placed, &seeds)
+            .unwrap_or_else(|| stage.whole(own, drawn, along, placed, &seeds));
+        let here = scene.of.as_ref().map_or(&stage.sk, |cut| &cut.sk);
         let of_them = of_them.into_iter().filter_map(|id| scene.row(id)).collect();
         for order in [Order::Outwards, Order::Forked, Order::Together] {
             let mut part = here.clone();
@@ -1491,30 +1494,26 @@ fn stood(
     out
 }
 
-/// The sets `of` joined where they share something, each group where the last that made it came.
-fn tied_together(of: impl Iterator<Item = BTreeSet<EntRef>>) -> Vec<BTreeSet<EntRef>> {
-    let of: Vec<BTreeSet<EntRef>> = of.filter(|t| !t.is_empty()).collect();
-    let mut led: Vec<usize> = (0..of.len()).collect();
-    let mut first: BTreeMap<EntRef, usize> = BTreeMap::new();
-    for (i, e) in of.iter().enumerate().flat_map(|(i, t)| t.iter().map(move |&e| (i, e))) {
-        let at = *first.entry(e).or_insert(i);
-        let (a, b) = (lead(&mut led, at), lead(&mut led, i));
-        led[a.min(b)] = a.max(b);
+/// The sets joined where they share something, each with the places of those it came of: in the
+/// order of the last of them, and one of nothing in none.
+pub(super) fn joined<T: Ord + Copy>(sets: &[BTreeSet<T>]) -> Vec<(BTreeSet<T>, Vec<usize>)> {
+    // each led by the last it is joined to
+    let mut led = crate::graph::UnionFind::new(sets.len());
+    let mut first: BTreeMap<T, usize> = BTreeMap::new();
+    for (i, set) in sets.iter().enumerate() {
+        for &e in set {
+            let at = *first.entry(e).or_insert(i);
+            let (a, b) = (led.find(at), led.find(i));
+            led.union(a.max(b), a.min(b));
+        }
     }
-    let mut groups: BTreeMap<usize, BTreeSet<EntRef>> = BTreeMap::new();
-    for (i, things) in of.into_iter().enumerate() {
-        groups.entry(lead(&mut led, i)).or_default().extend(things);
+    let mut groups: BTreeMap<usize, (BTreeSet<T>, Vec<usize>)> = BTreeMap::new();
+    for (i, set) in sets.iter().enumerate().filter(|(_, set)| !set.is_empty()) {
+        let group = groups.entry(led.find(i)).or_default();
+        group.0.extend(set);
+        group.1.push(i);
     }
     groups.into_values().collect()
-}
-
-/// The one that leads the set `i` is joined to (`led`), each found put nearer to it.
-fn lead(led: &mut [usize], mut i: usize) -> usize {
-    while led[i] != i {
-        led[i] = led[led[i]];
-        i = led[i];
-    }
-    i
 }
 
 /// **A group of things tied together, as `outwards` reads it**: the statements said of them and all
@@ -1572,7 +1571,7 @@ impl Stage {
     fn scene(
         &self, own: &[&Reads], riding: &[usize], drawn: &Drawn, along: &[(usize, usize)],
         placed: &Placed, seeds: &[f64],
-    ) -> Option<(Scene, Sketch)> {
+    ) -> Option<Scene> {
         let rows: Vec<usize> = own.iter().map(|r| self.rows[&r.id]).collect();
         let with: Vec<EntRef> = riding.iter().map(|&p| EntRef::frame(p)).collect();
         let cut = self.from.as_ref()?.scene(&self.sk, &rows, &with, |k| !placed.axes[k])?;
@@ -1586,22 +1585,21 @@ impl Stage {
             return None;
         }
         let rest = self.sizes.iter().find(|(_, q)| cut.number(*q).is_none()).map_or(0.0, |s| s.0);
-        let sk = cut.sk.clone();
-        Some((Scene {
+        Some(Scene {
             reads, drawn: drawn.here(&cut), along, placed: placed.here(&cut, rest),
             seeds: seeds_here(seeds, &cut), of: Some(cut),
-        }, sk))
+        })
     }
 
     /// The same, the drawing itself the part.
     fn whole(
         &self, own: &[&Reads], drawn: &Drawn, along: &[(usize, usize)], placed: &Placed,
         seeds: &[f64],
-    ) -> (Scene, Sketch) {
-        (Scene {
+    ) -> Scene {
+        Scene {
             of: None, reads: own.iter().map(|&r| r.clone()).collect(), drawn: drawn.clone(),
             along: along.to_vec(), placed: placed.clone(), seeds: seeds.to_vec(),
-        }, self.sk.clone())
+        }
     }
 }
 
@@ -1826,8 +1824,7 @@ fn numbers(sk: &Sketch, group: &BTreeSet<EntRef>, riding: &[usize]) -> BTreeSet<
     for &p in riding {
         let c = &sk.frames[p];
         out.extend(c.o);
-        out.extend([Some(c.u), Some(c.v), c.normal].into_iter().flatten()
-            .flat_map(|k| axis(k as usize)));
+        out.extend(c.axes().flat_map(|k| axis(k as usize)));
     }
     out
 }
@@ -2116,22 +2113,8 @@ fn solve_here(
     let mut read: BTreeSet<usize> = BTreeSet::new();
     for r in reads.iter().filter(|r| taken.contains(&r.id)) {
         read.extend(&r.pts);
-        for &k in &r.axes {
-            if !placed.axes[k] {
-                free.extend(sk.axes[k].d);
-            }
-            // where an axis stands follows what is solved here whatever placed its direction
-            // (a line it is held along, say): a plane's axes pass through its origin
-            if stands[k] && placed.threaded.get(&k) != Some(&true) {
-                free.extend(sk.axes[k].a);
-            }
-        }
-        for &p in r.stations.iter().filter(|&&p| !placed.points[p]) {
-            free.extend(sk.entity_params(EntRef::point(p)));
-        }
-        for &p in r.planes.iter().filter(|&&p| !placed.planes[p]) {
-            free.extend(sk.frames[p].o);
-        }
+        free.extend(freed(sk, r, &stands).into_iter().filter(|(gate, _)| gate.open(placed))
+            .map(|(_, q)| q));
     }
     for &q in &free {
         let p = &mut sk.params[q as usize];
@@ -2244,7 +2227,8 @@ struct Scenes {
     over: BTreeMap<usize, Vec<usize>>,
     standing: BTreeMap<u32, Vec<usize>>,
     saying: BTreeMap<usize, Vec<usize>>,
-    from: std::cell::OnceCell<Option<Excerpts>>,
+    /// The drawing to take scenes of, once read (`Scenes::read`), and whether it has any.
+    from: Option<Option<Excerpts>>,
     rows: BTreeMap<u32, usize>,
 }
 
@@ -2271,30 +2255,41 @@ impl Gate {
     }
 }
 
-/// The numbers each of `reads` may move, as `solve_here` frees them, and with an axis those of
-/// every frame over it, which turns with it.
+/// The numbers statement `r` is solved for, each where its gate is open (`solve_here`), `stands`
+/// the axes whose place the drawing says (`Sketch::placed_axes`).
+fn freed(sk: &Sketch, r: &Reads, stands: &[bool]) -> Vec<(Gate, u32)> {
+    let mut out: Vec<(Gate, u32)> = Vec::new();
+    for &k in &r.axes {
+        out.extend(sk.axes[k].d.map(|q| (Gate::Axis(k), q)));
+        // where an axis stands follows what is solved whatever placed its direction (a line it is
+        // held along, say): a plane's axes pass through its origin
+        if stands[k] {
+            out.extend(sk.axes[k].a.map(|q| (Gate::Runs(k), q)));
+        }
+    }
+    for &p in &r.stations {
+        out.extend(sk.entity_params(EntRef::point(p)).into_iter().map(|q| (Gate::Point(p), q)));
+    }
+    for &p in &r.planes {
+        out.extend(sk.frames[p].o.map(|q| (Gate::Plane(p), q)));
+    }
+    out
+}
+
+/// The numbers each of `reads` may move: those it is solved for (`freed`), and with an axis those
+/// of every frame over it, which turns with it.
 fn moves(
     sk: &Sketch, reads: &[Reads], over: &BTreeMap<usize, Vec<usize>>,
 ) -> Vec<Vec<(Gate, u32)>> {
     let stands = sk.placed_axes();
-    let derived: BTreeMap<u32, Vec<u32>> = sk.derived().into_iter()
-        .map(|d| (d.param, d.terms.iter().map(|t| t.0).collect())).collect();
+    let derived = sk.derived_from();
     reads.iter().map(|r| {
-        let mut out: Vec<(Gate, u32)> = Vec::new();
+        let mut out = freed(sk, r, &stands);
         for &k in &r.axes {
             let with = over.get(&k).into_iter().flatten()
                 .filter_map(|&p| sk.frames[p].chart.as_ref())
                 .flat_map(|c| c.axes()).map(|k| k as usize);
-            out.extend(std::iter::once(k).chain(with).flat_map(|a| sk.axes[a].d)
-                .map(|q| (Gate::Axis(k), q)));
-            if stands[k] {
-                out.extend(sk.axes[k].a.map(|q| (Gate::Runs(k), q)));
-            }
-        }
-        out.extend(r.planes.iter()
-            .flat_map(|&p| sk.frames[p].o.map(|q| (Gate::Plane(p), q))));
-        for &p in &r.stations {
-            out.extend(sk.entity_params(EntRef::point(p)).into_iter().map(|q| (Gate::Point(p), q)));
+            out.extend(with.flat_map(|a| sk.axes[a].d).map(|q| (Gate::Axis(k), q)));
         }
         for l in r.pts.iter().filter(|&&p| sk.lifted_off(p)).filter_map(|&p| sk.lift_of(p)) {
             out.extend(sk.lifts[l].x.map(|q| (Gate::Always, q)));
@@ -2314,9 +2309,9 @@ impl Scenes {
     const SHARE: usize = 4;
 
     fn of(sk: &Sketch, there: There, reads: &[Reads]) -> Scenes {
-        let (mut axes, mut over, mut standing) =
-            (BTreeMap::<u32, Vec<usize>>::new(), BTreeMap::<usize, Vec<usize>>::new(),
-             BTreeMap::<u32, Vec<usize>>::new());
+        let over = super::entities::frames_on(sk);
+        let (mut axes, mut standing) =
+            (BTreeMap::<u32, Vec<usize>>::new(), BTreeMap::<u32, Vec<usize>>::new());
         for (k, r) in sk.axes.iter().enumerate() {
             for q in r.d.into_iter().chain(r.a) {
                 axes.entry(q).or_default().push(k);
@@ -2324,9 +2319,6 @@ impl Scenes {
         }
         for (p, c) in sk.frames.iter().enumerate().filter_map(|(p, f)| Some((p, f.chart.as_ref()?)))
         {
-            for k in c.axes() {
-                over.entry(k as usize).or_default().push(p);
-            }
             for q in c.o {
                 standing.entry(q).or_default().push(p);
             }
@@ -2349,7 +2341,7 @@ impl Scenes {
         }
         Scenes {
             there, at: reads.iter().enumerate().map(|(i, r)| (r.id, i)).collect(), saying,
-            from: std::cell::OnceCell::new(), rows: BTreeMap::new(), moves, moving,
+            from: None, rows: BTreeMap::new(), moves, moving,
             tried: BTreeMap::new(), normals: Normals::of(sk), axes, over, standing,
         }
     }
@@ -2414,11 +2406,12 @@ impl Scenes {
 
     /// The drawing read as it stands, for what is solved in scenes of it next.
     fn read(&mut self, sk: &Sketch) {
-        if self.from.get().is_none() {
-            self.rows = sk.constraints.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
-            let _ = self.from.set(Excerpts::scenes(sk));
-        } else if let Some(Some(from)) = self.from.get_mut() {
-            from.sync(sk);
+        match &mut self.from {
+            None => {
+                self.rows = sk.constraints.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+                self.from = Some(Excerpts::scenes(sk));
+            }
+            Some(from) => from.iter_mut().for_each(|from| from.sync(sk)),
         }
     }
 
@@ -2457,7 +2450,7 @@ impl Scenes {
         if !self.worth(reads, taken) {
             return None;
         }
-        let from = self.from.get()?.as_ref()?;
+        let from = self.from.as_ref()?.as_ref()?;
         let rows: Vec<usize> =
             taken.iter().filter_map(|id| self.rows.get(id)).copied().collect();
         let cut = from.scene(sk, &rows, &[], |k| !placed.axes[k])?;
@@ -2471,7 +2464,7 @@ impl Scenes {
         if here.asked {
             return None;
         }
-        let from = self.from.get_mut()?.as_mut()?;
+        let from = self.from.as_mut()?.as_mut()?;
         for (&q, p) in cut.params.iter().zip(&part.params) {
             if sk.params[q as usize].value.to_bits() != p.value.to_bits() {
                 from.set(sk, q, p.value);
@@ -2566,7 +2559,8 @@ fn solve_apart(
         if c.carried { return BTreeSet::new() }
         crate::boundary::columns(part, c).into_iter().filter(|q| under.contains(q)).collect()
     }).collect();
-    let parts = apart(&free);
+    // the independent parts of the rows, each by the numbers it moves and its rows
+    let parts = joined(&free);
     let rows = std::mem::take(&mut part.constraints);
     let directions: BTreeSet<u32> = part.axes.iter().flat_map(|r| r.d).collect();
     let of_parts: BTreeSet<u32> = part.frames.iter().filter_map(|f| f.chart.as_ref())
@@ -2622,30 +2616,6 @@ fn solve_apart(
         }
     }
     under
-}
-
-/// The independent parts of rows that move these numbers, each by the numbers it moves and its
-/// rows: in the order of the last row of each.
-fn apart(free: &[BTreeSet<u32>]) -> Vec<(BTreeSet<u32>, Vec<usize>)> {
-    // each row led by the first its numbers tie it to
-    let mut led: Vec<usize> = (0..free.len()).collect();
-    let mut first: BTreeMap<u32, usize> = BTreeMap::new();
-    for (i, cols) in free.iter().enumerate() {
-        for &q in cols {
-            let at = *first.entry(q).or_insert(i);
-            let (a, b) = (lead(&mut led, at), lead(&mut led, i));
-            led[a.max(b)] = a.min(b);
-        }
-    }
-    let mut parts: BTreeMap<usize, (BTreeSet<u32>, Vec<usize>)> = BTreeMap::new();
-    for (i, cols) in free.iter().enumerate().filter(|(_, cols)| !cols.is_empty()) {
-        let part = parts.entry(lead(&mut led, i)).or_default();
-        part.0.extend(cols);
-        part.1.push(i);
-    }
-    let mut parts: Vec<_> = parts.into_values().collect();
-    parts.sort_by_key(|(_, rows)| rows.last().copied());
-    parts
 }
 
 /// The rows of `part` solved from where they lean (`lean`): whether they hold, and the numbers

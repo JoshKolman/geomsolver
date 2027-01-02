@@ -1281,7 +1281,7 @@ fn stands(sk: &Sketch, x: usize) -> Stands {
 }
 
 /// The frames each axis is one of, `u`, `v` or normal, in order.
-fn frames_on(sk: &Sketch) -> BTreeMap<usize, Vec<usize>> {
+pub(super) fn frames_on(sk: &Sketch) -> BTreeMap<usize, Vec<usize>> {
     let mut of: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (g, c) in sk.frames.iter().enumerate().filter_map(|(g, f)| Some((g, f.chart.as_ref()?))) {
         for a in c.axes().collect::<BTreeSet<u32>>() {

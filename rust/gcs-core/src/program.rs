@@ -623,28 +623,23 @@ fn own_values(sk: &Sketch, e: EntRef) -> Vec<f64> {
 /// the parameters written, each with the number it had.  An entity no key names — one only this
 /// pass made — keeps its own.
 fn stand(sk: &mut Sketch, map: &SourceMap, stood: &Stood) -> Vec<(u32, f64)> {
-    let mut was = Vec::new();
-    for (key, values) in stood {
-        let Some(e) = map.ent_named(key) else { continue };
-        let own = sk.own_params(e);
-        if own.len() == values.len() {
-            for (q, &v) in own.into_iter().zip(values) {
-                was.push((q, std::mem::replace(&mut sk.params[q as usize].value, v)));
-            }
-        }
-    }
-    was
+    stood_values(sk, map, stood).into_iter()
+        .map(|(q, v)| (q, std::mem::replace(&mut sk.params[q as usize].value, v))).collect()
+}
+
+/// What `stand` writes: each parameter and its number, in order.
+fn stood_values(sk: &Sketch, map: &SourceMap, stood: &Stood) -> Vec<(u32, f64)> {
+    stood.iter().filter_map(|(key, values)| {
+        let own = sk.own_params(map.ent_named(key)?);
+        (own.len() == values.len()).then(|| own.into_iter().zip(values.iter().copied()))
+    }).flatten().collect()
 }
 
 /// Every parameter of `sk` as `stand` puts it.
 fn stood_at(sk: &Sketch, map: &SourceMap, stood: &Stood) -> Vec<f64> {
     let mut x = sk.get_x();
-    for (key, values) in stood {
-        let Some(e) = map.ent_named(key) else { continue };
-        let own = sk.own_params(e);
-        if own.len() == values.len() {
-            for (q, &v) in own.into_iter().zip(values) { x[q as usize] = v; }
-        }
+    for (q, v) in stood_values(sk, map, stood) {
+        x[q as usize] = v;
     }
     x
 }

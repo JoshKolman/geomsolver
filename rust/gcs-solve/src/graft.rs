@@ -115,7 +115,9 @@ impl Renumbering {
 /// **Every field of a sketch, and what the walk does with it**, named with no `..`: a field
 /// added to `Sketch` stops the build here until it is decided — carried by a step of the
 /// walk, minted again by the destination, or left behind and said so.  It reads nothing; the
-/// steps it names do the work.  (`next_cid` is the crate's to see for this.)
+/// steps it names do the work.  A field a solve reads is an excerpt's to carry too, or to answer
+/// `None` for (`model::Excerpts`), which takes the rest as a sketch's defaults.  (`next_cid` is the
+/// crate's to see for this.)
 fn ledger(sk: &Sketch) {
     let Sketch {
         // carried, each by the step of the walk named

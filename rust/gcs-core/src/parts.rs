@@ -78,14 +78,14 @@ fn instances<'e>(e: &'e Elaborated, sk: &Sketch) -> Option<(World, Vec<Read<'e>>
     drawn.peek()?;
     let world = World::of(sk, &e.map);
     let by_id: BTreeMap<u32, &Constraint> = sk.constraints.iter().map(|c| (c.id, c)).collect();
-    let zero = sk.zero;
+    let (zero, rows_in) = (sk.zero, sk.rows_by());
     // what each named number is called, the last of its names where it has several
     let names: BTreeMap<u32, &String> = sk.free_vars.iter().map(|(k, &p)| (p, k)).collect();
     let read = drawn.map(|inst| {
         let comp = &prog.components[inst.comp];
         let s = split(sk, &world, inst);
         let rows: BTreeSet<u32> = s.kept.iter().copied()
-            .filter(|id| by_id.get(id).is_some_and(|c| c.acts() && c.rows_in(sk) > 0))
+            .filter(|id| by_id.get(id).is_some_and(|c| c.acts() && rows_in(c) > 0))
             .collect();
         let formals: BTreeSet<String> =
             comp.formals.iter().map(|f| format!("{}{}", inst.prefix, f.name.text)).collect();

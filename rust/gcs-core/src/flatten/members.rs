@@ -287,12 +287,11 @@ impl Walk<'_> {
             .filter(|(_, (t, _))| is_reference(t)).map(|(n, (t, _))| (n, t.trim().to_string()))
             .collect();
         loop {
-            let (found, rest): (Vec<_>, Vec<_>) = left.into_iter()
-                .map(|(n, t)| { let of = within(&named, &t); (n, t, of) })
-                .partition(|(_, _, of)| of.is_some());
-            left = rest.into_iter().map(|(n, t, _)| (n, t)).collect();
+            let found: Vec<(String, String)> = left.iter()
+                .filter_map(|(n, t)| Some((n.clone(), within(&named, t)?))).collect();
             if found.is_empty() { break; }
-            named.extend(found.into_iter().filter_map(|(n, _, of)| Some((n, of?))));
+            left.retain(|(_, t)| within(&named, t).is_none());
+            named.extend(found);
         }
         // what of the group a path reads, past the group itself
         let read = |path: &str| within(&named, path).filter(|r| !r.is_empty());

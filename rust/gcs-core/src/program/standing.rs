@@ -23,9 +23,9 @@
 //! there (`meet`).  If it cannot be, as a part seated on two turned apart, which of them stands is
 //! not said, and neither is held: each keeps its freedoms, and they are warned of
 //! (`forked`, W126).
-use super::{counted, mated, views, Code, Diag, Elaborated, SourceMap};
+use super::{counted, mated, views, Code, Diag, Elaborated, Instanced, SourceMap};
 use crate::constraints::Constraint;
-use crate::diagnose::freedoms;
+use crate::diagnose;
 use crate::model::{EntKind, EntRef, Sketch};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -110,11 +110,12 @@ fn loose<'a>(sk: &Sketch, map: &'a SourceMap) -> Vec<Loose<'a>> {
         of
     });
     let (stand_for, threaded) = (views::stand_for(sk), views::threaded(sk));
+    let instances = instances(map);
     let stated: Vec<&Constraint> = sk.constraints.iter()
         .filter(|c| c.acts() && !c.is_intrinsic() && !views::of_itself(c)).collect();
     out.retain(|l| {
         let part = Part { sk, keys: &keys, stand_for: &stand_for, name: l.name, frame: l.frame };
-        let own = map.instances.iter().find(|i| i.prefix.strip_suffix('.') == Some(l.name));
+        let own = instances.get(l.name);
         !stated.iter().any(|c| {
             // what its own body says of it is its drawing
             let within = own.is_some_and(|i| map.site_of_constraint(c.id)
@@ -226,26 +227,24 @@ impl Part<'_> {
 /// (`meet`): from its seeds `start`, where what nothing places is, or from where it solved.  One
 /// that does not do, by itself, is held elsewhere by what reads it, and keeps its freedoms.
 fn held([start, sk]: [&Sketch; 2], map: &SourceMap, loose: Vec<Loose<'_>>) -> Read {
-    let around: Vec<Option<usize>> = loose.iter().map(|l| {
-        sk.frames[l.frame].rides.iter().rev().map(|&g| g as usize)
-            .find(|&g| sk.frames[g].chart.is_some())
-    }).collect();
-    let mut groups: BTreeMap<Option<usize>, Vec<usize>> = BTreeMap::new();
-    for (k, &f) in around.iter().enumerate() {
-        groups.entry(f).or_default().push(k);
-    }
-    let free: BTreeSet<usize> = groups.iter()
-        .flat_map(|(&f, group)| free_in(sk, map, f, &loose, group)).collect();
+    let around: Vec<Option<usize>> = loose.iter().map(|l| views::around(sk, l.frame)).collect();
+    let free = free(sk, map, &around, &loose);
+    let tied: Vec<Vec<usize>> = tied(sk, &loose).into_iter()
+        .map(|tied| tied.intersection(&free).copied().collect::<Vec<usize>>())
+        .filter(|tied| !tied.is_empty()).collect();
     let (mut stand, mut forked) = (Vec::new(), Vec::new());
-    for tied in tied(sk, &loose) {
-        let free: Vec<usize> = tied.intersection(&free).copied().collect();
-        if free.is_empty() {
-            continue;
-        }
-        if [start, sk].into_iter().any(|sk| meet(sk, &around, &loose, &free)) {
-            stand.extend(free);
-        } else if free.len() > 1 {
-            forked.push(free);
+    // no group has to do with another, so they are asked all at once, and by halves only where
+    // that does not do: a solve for each was the square of the drawing (#1986)
+    let mut asked = vec![&tied[..]];
+    while let Some(groups) = asked.pop().filter(|groups| !groups.is_empty()) {
+        let these = groups.concat();
+        if [start, sk].into_iter().any(|sk| meet(sk, &around, &loose, &these)) {
+            stand.extend(these);
+        } else if groups.len() > 1 {
+            let (first, rest) = groups.split_at(groups.len() / 2);
+            asked.extend([rest, first]);
+        } else if these.len() > 1 {
+            forked.push(these);
         }
     }
     let name = |k: &usize| loose[*k].name.to_string();
@@ -255,31 +254,42 @@ fn held([start, sk]: [&Sketch; 2], map: &SourceMap, loose: Vec<Loose<'_>>) -> Re
     }
 }
 
-/// Of `loose` at `group`, all in the frame `around`, those that held cost the drawing their own six
+/// Those of `loose`, each in the frame `around` it, that held cost the drawing their own six
 /// freedoms and no other's.  In a frame that moves, a part that stands is carried by it, so what is
 /// drawn there is asked with that frame held too, of an instance's own statements alone where it is
 /// an instance's.
-fn free_in(
-    sk: &Sketch, map: &SourceMap, around: Option<usize>, loose: &[Loose<'_>], group: &[usize],
-) -> Vec<usize> {
-    let mut whole = vec![sk.clone()];
-    if let Some(f) = around.filter(|&f| !sk.plane_fixed(f)) {
+fn free(
+    sk: &Sketch, map: &SourceMap, around: &[Option<usize>], loose: &[Loose<'_>],
+) -> BTreeSet<usize> {
+    let all_six = |sk: &mut Sketch, these: Vec<usize>| -> Vec<usize> {
+        let numbers: Vec<&BTreeSet<u32>> = these.iter().map(|&k| &loose[k].numbers).collect();
+        let ways = diagnose::ways(sk, &numbers);
+        these.into_iter().zip(ways).filter(|&(_, n)| n == 6).map(|(k, _)| k).collect()
+    };
+    let mut groups: BTreeMap<Option<usize>, Vec<usize>> = BTreeMap::new();
+    for k in all_six(&mut sk.clone(), (0..loose.len()).collect()) {
+        groups.entry(around[k]).or_default().push(k);
+    }
+    let datums = mated::datums(sk);
+    let instances = instances(map);
+    let owners: BTreeMap<usize, &str> = map.keys().filter(|(_, e)| e.kind == EntKind::Frame)
+        .filter_map(|(k, e)| Some((e.i(), crate::flatten::frame_instance(k)?))).collect();
+    groups.into_iter().flat_map(|(around, group)| {
+        let Some(f) = around.filter(|&f| !sk.plane_fixed(f)) else { return group };
         let mut inside = sk.clone();
-        hold(&mut inside, &mated::frame_params(sk, f, &mated::datums(sk)));
-        let owner = map.keys().filter(|&(_, e)| e == EntRef::frame(f))
-            .find_map(|(k, _)| crate::flatten::frame_instance(k))
-            .and_then(|n| map.instances.iter().find(|i| i.prefix.strip_suffix('.') == Some(n)));
-        if let Some(owner) = owner {
+        hold(&mut inside, &mated::frame_params(sk, f, &datums));
+        if let Some(owner) = owners.get(&f).and_then(|n| instances.get(n)) {
             inside.constraints.retain(|c| {
                 map.site_of_constraint(c.id).is_none_or(|s| owner.contains(&s.path))
             });
         }
-        whole.push(inside);
-    }
-    let before: Vec<usize> = whole.iter().map(|sk| freedoms(&mut sk.clone()).0).collect();
-    group.iter().copied().filter(|&k| whole.iter().zip(&before).all(|(sk, before)| {
-        freedoms(&mut without(sk, loose, &[k])).0 + 6 == *before
-    })).collect()
+        all_six(&mut inside, group)
+    }).collect()
+}
+
+/// The document's instances by absolute name.
+fn instances(map: &SourceMap) -> BTreeMap<&str, &Instanced> {
+    map.instances.iter().filter_map(|i| Some((i.prefix.strip_suffix('.')?, i))).collect()
 }
 
 /// Whether what is put on those of `loose` at `these` is on all of them where they stand: the
@@ -308,35 +318,27 @@ fn meet(
     crate::solve::solve(&mut sk, crate::solve::SolveOpts::default()).settled()
 }
 
-/// `sk` with the frames of `group` at `these` held.
-fn without(sk: &Sketch, group: &[Loose<'_>], these: &[usize]) -> Sketch {
-    let mut sk = sk.clone();
-    these.iter().for_each(|&k| hold(&mut sk, &group[k].numbers));
-    sk
-}
-
 /// `group` by what ties them together besides themselves: those one part of the drawing reads with
 /// every one of them held, and those another reads with one of these.
 fn tied(sk: &Sketch, group: &[Loose<'_>]) -> Vec<BTreeSet<usize>> {
-    let all: Vec<usize> = (0..group.len()).collect();
-    let derived: BTreeMap<u32, Vec<u32>> = sk.derived().iter()
-        .map(|d| (d.param, d.terms.iter().map(|t| t.0).collect())).collect();
-    let reads: BTreeMap<u32, BTreeSet<usize>> = sk.constraints.iter().map(|c| {
-        let ps: BTreeSet<u32> = c.params(sk).into_iter()
-            .flat_map(|q| derived.get(&q).cloned().unwrap_or_default().into_iter().chain([q]))
-            .collect();
-        (c.id, all.iter().copied().filter(|&k| !group[k].numbers.is_disjoint(&ps)).collect())
-    }).collect();
-    let mut out: Vec<BTreeSet<usize>> = all.iter().map(|&k| BTreeSet::from([k])).collect();
-    let parts = freedoms(&mut without(sk, group, &all)).1.into_iter()
-        .map(|part| part.iter().filter_map(|c| reads.get(c)).flatten().copied().collect());
-    for of in parts.chain(reads.values().cloned()).collect::<Vec<BTreeSet<usize>>>() {
-        let (met, mut apart): (Vec<_>, Vec<_>) = out.into_iter().partition(|g| !g.is_disjoint(&of));
-        if !met.is_empty() {
-            apart.push(met.into_iter().flatten().collect());
-        }
-        out = apart;
+    let mut whose: BTreeMap<u32, BTreeSet<usize>> = BTreeMap::new();
+    for (k, l) in group.iter().enumerate() {
+        l.numbers.iter().for_each(|&q| { whose.entry(q).or_default().insert(k); });
     }
+    let derived = sk.derived_from();
+    let reads: BTreeMap<u32, BTreeSet<usize>> = sk.constraints.iter().map(|c| {
+        let of = c.params(sk).into_iter()
+            .flat_map(|q| derived.get(&q).into_iter().flatten().copied().chain([q]));
+        (c.id, of.filter_map(|q| whose.get(&q)).flatten().copied().collect())
+    }).collect();
+    let mut still = sk.clone();
+    group.iter().for_each(|l| hold(&mut still, &l.numbers));
+    let parts = diagnose::tied(&still).into_iter()
+        .map(|part| part.iter().filter_map(|c| reads.get(c)).flatten().copied().collect());
+    let each = (0..group.len()).map(|k| BTreeSet::from([k]));
+    let sets: Vec<BTreeSet<usize>> = each.chain(parts).chain(reads.values().cloned()).collect();
+    let mut out: Vec<BTreeSet<usize>> =
+        views::joined(&sets).into_iter().map(|(tied, _)| tied).collect();
     out.sort();
     out
 }

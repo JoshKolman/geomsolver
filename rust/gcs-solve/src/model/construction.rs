@@ -301,16 +301,16 @@ impl Sketch {
 
     /// Whether axis `i`'s place is the drawing's to say (`placed_axes`).
     pub fn axis_placed(&self, i: usize) -> bool {
-        // (one a row places, by what is remembered of the rows; a copy's or its representative's
-        // is asked of the whole drawing, #1986)
-        let related = self.turns.iter().map(|t| (t.copy, t.rep))
-            .chain(self.mirrors.iter().map(|m| (m.copy, m.rep)))
-            .any(|(c, _)| c.kind == EntKind::Axis);
-        if related {
-            return self.placed_axes()[i];
-        }
-        let placed = self.axes[i].a.iter().any(|&q| self.params[q as usize].fixed)
+        // (one a row places, by what is remembered of the rows; one a copy stands by may be placed
+        // by its copy's, which is asked of the whole drawing, #1986)
+        let mut placed = self.axes[i].a.iter().any(|&q| self.params[q as usize].fixed)
             || self.caches.owned.borrow_mut().places(&self.constraints, i);
+        let copied = || self.turns.iter().map(|t| (t.copy, t.rep))
+            .chain(self.mirrors.iter().map(|m| (m.copy, m.rep)))
+            .any(|(c, r)| c.kind == EntKind::Axis && r.i() == i);
+        if !placed && copied() {
+            placed = self.placed_axes()[i];
+        }
         debug_assert!(self.constraints.len() > super::intrinsic::CHECKED
             || placed == self.placed_axes()[i]);
         placed
@@ -1076,6 +1076,16 @@ impl Sketch {
             Some(carried) => { c.carried = carried; true }
             None => false,
         });
+    }
+
+    /// **Exactly the rows `ids` kept, in that order**: the one bulk edit of a drawing's statements
+    /// that may put them in another.  Where each stands is read again (`Owned`, which knows a row
+    /// taken out and not two exchanged).
+    pub fn order_rows(&mut self, ids: &[u32]) {
+        let mut by_id: BTreeMap<u32, Constraint> =
+            self.constraints.drain(..).map(|c| (c.id, c)).collect();
+        self.constraints.extend(ids.iter().filter_map(|id| by_id.remove(id)));
+        *self.caches.owned.get_mut() = Default::default();
     }
 
     /// The rows `keep_rows` would leave, this drawing left as it is.

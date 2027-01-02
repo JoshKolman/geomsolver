@@ -1423,6 +1423,18 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
     Ok(Rolled {piece,chain,spine,contacts,concave,r,reach,trims})
 }
 
+/// Where the centre of a ball of `r` on both faces of `m` runs: where the two it is `r` off meet.
+fn spine_of(m: &Meeting,r: f64,tol: f64) -> Option<super::super::geom::Traced> {
+    let [Some(Offset::Surface(oa)),Some(Offset::Surface(ob))] = [0,1].map(|k| m.surfaces[k].parallel(m.sides[k]*r,tol))
+        else { return None };
+    Some(super::super::geom::Traced::new(oa,ob,Vec::new(),false))
+}
+
+/// The way from a centre `c` of the ball on `onto` (`spine_of`) to its contact on side `k`.
+fn toward(m: &Meeting,onto: &super::super::geom::Traced,k: usize,c: V) -> V {
+    scale(unit([&onto.a,&onto.b][k].gradient(c)),-m.sides[k])
+}
+
 /// **Whether the ball rolled along the run of `m` goes on across a seam**, and the smooth crease it
 /// goes on along (`roll_part` asks it before it reads the run's ends, then `roll_on`): an end of
 /// the run where a side goes on tangent into another face, the ball's contact there crossing the
@@ -1430,10 +1442,8 @@ fn rolled_along(b: &Brep,m: &Meeting,crease: Crease,r: f64,tol: f64) -> Result<R
 /// end on a face beyond both (`apart::beyond`), and its crease
 /// (`crease`) coming to nothing or cut off by a face at each end, or closing round a loop.
 pub(super) fn carried(b: &Brep,m: &Meeting,r: f64,tol: f64) -> Option<Crease> {
-    let [Some(Offset::Surface(oa)),Some(Offset::Surface(ob))] = [0,1].map(|k| m.surfaces[k].parallel(m.sides[k]*r,tol))
-        else { return None };
-    let onto = super::super::geom::Traced::new(oa,ob,Vec::new(),false);
-    let toward = |k: usize,c: V| scale(unit([&onto.a,&onto.b][k].gradient(c)),-m.sides[k]);
+    let onto = spine_of(m,r,tol)?;
+    let toward = |k: usize,c: V| toward(m,&onto,k,c);
     let sides: Vec<usize> = m.sides_faces.iter().flatten().copied().collect();
     let misaligned = m.stops.iter().any(|&v| {
         let p = b.vertices()[v as usize].p;
@@ -1515,10 +1525,8 @@ pub fn hands_on(b: &Brep,at: V,v: u32,r: f64,tol: f64) -> Option<V> {
     let sign = if edge.v[0].raw() == v { 1. } else { -1. };
     let (way,long) = (scale(unit(line.tangent(edge.t[0])),sign),distance(line.point(edge.t[0]),line.point(edge.t[1])));
     if m.surfaces.iter().any(|s| match s { Surface::Plane(_) => false,Surface::Cylinder(f,_) => dot(f.z,way).abs() < 1.-1e-9,_ => true }) { return None }
-    let [Some(Offset::Surface(oa)),Some(Offset::Surface(ob))] = [0,1].map(|k| m.surfaces[k].parallel(m.sides[k]*r,tol))
-        else { return None };
-    let onto = super::super::geom::Traced::new(oa,ob,Vec::new(),false);
-    let toward = |k: usize,c: V| scale(unit([&onto.a,&onto.b][k].gradient(c)),-m.sides[k]);
+    let onto = spine_of(&m,r,tol)?;
+    let toward = |k: usize,c: V| toward(&m,&onto,k,c);
     let n = [0,1].map(|k| scale(toward(k,p),-1.));
     if tangent(n[0],n[1]) { return None }
     let c = onto.project(across(p,n,r));

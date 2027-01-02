@@ -333,8 +333,7 @@ impl Steppings {
     /// Where each march an elaboration left was begun, in the order they are looked through
     /// (`Sketch::stepped_from`).
     pub fn started(&self) -> Vec<SteppedFrom> {
-        self.1.iter().filter_map(|(_, s)| Some(SteppedFrom { reads: s.reads, ..s.home.as_ref()?.from.clone() }))
-            .collect()
+        self.1.iter().filter_map(|(_, s)| Some(s.home.as_ref()?.from.clone())).collect()
     }
 
     /// What the next pass of an elaboration starts from (`Memo::carried`).
@@ -394,8 +393,11 @@ fn stepping(sk: &Sketch, si: usize, unit: f64) -> Result<Rc<Stepping>, String> {
         sk.caches.stepping.0.borrow_mut().insert(slot, (key, s.clone()));
         return Ok(s);
     }
-    let stepped = |key: &str, parts, home| {
+    let stepped = |key: &str, parts, mut home: Option<Home>| {
         let reads = crate::archive::digest_bytes(key.as_bytes());
+        if let Some(home) = &mut home {
+            home.from.reads = reads;
+        }
         let family = super::Incremental::kept(sk, "march", reads, || march(def, unit, parts)).map(Rc::new);
         Rc::new(Stepping { family, walls: Default::default(), home, id: next_id(), reads })
     };
@@ -458,6 +460,7 @@ fn home_of(def: &SolidDef, unit: f64, parts: &mut [LegPart]) -> Option<Home> {
     put(ps, &came);
     let (orientations, branches) = (ps.orientations.clone(), ps.branches.clone());
     reads.map(|reads| Home {
+        // (what the stepping read is its own to say: `stepping`)
         from: SteppedFrom { home: crate::archive::digest_bytes(reads.as_bytes()), reads: 0, x: came,
                             scales: whole, orientations, branches },
         reads, x, turns })

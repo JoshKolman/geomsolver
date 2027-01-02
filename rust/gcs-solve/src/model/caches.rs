@@ -449,7 +449,8 @@ impl Lifted {
 /// stood on an axis asks.  Rows are added at the end, each under an id of its own, and whose a row is
 /// never changes; so while the last row read still stands where it did, what was read of those before
 /// it stands, and those added since are read as it is asked.  One taken out moves it, and the rows
-/// are read again, as they are once one is restated (`Sketch::restate`).
+/// are read again, as they are once one is restated (`Sketch::restate`) or they are put in another
+/// order (`Sketch::order_rows`, and never on the field: an exchange before the last goes unseen).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Owned {
     /// How many of the rows are read, and the id of the last.

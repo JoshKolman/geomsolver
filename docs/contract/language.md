@@ -1186,7 +1186,11 @@ that holds there; where it cannot, each keeps its freedoms and W126 names them a
 (`standing::forked`). Each is asked where it would stand and not only where the solve brought it
 (`standing::meet`), where a point loosely placed from it and from another leaves it free to move; one
 that cannot be where it is drawn keeps its freedoms
-(`two_a_point_is_placed_from_stand_only_where_it_reaches_both`). `tests/standing.rs` is the gate
+(`two_a_point_is_placed_from_stand_only_where_it_reaches_both`). They are asked together and not
+one by one (#1986): the motions of each connected part are read once for every instance in it
+(`diagnose::ways`), and the groups nothing ties to one another are stood in one solve, by halves
+only where that fails, so what is asked is linear in the instances
+(`groups_held_by_nothing_elaborate_in_linear_work`). `tests/standing.rs` is the gate
 (`a_skeleton_drawn_by_a_part_inside_it_stands_with_a_part_seated_on_it`). *Not settled*: a mirrored
 instance whose body holds a plane in world numbers through an inner instance is refused where it is
 read (E112), as it was. For the rest `tests/frame_datums.rs` is the gate

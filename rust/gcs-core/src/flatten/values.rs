@@ -1728,13 +1728,11 @@ impl<'a> Walk<'a> {
         let k = self.prog.resolve_component(&inst.component.text, of.scope.module).ok()?;
         let comp = &self.prog.components[k];
         let offer = self.offers(comp, &parts[1..], 0)?;
-        let given = match offer.past {
-            Some(p) => Some(given_by(comp, inst, &p)?),
-            None => None,
-        };
-        if let Some(Given::Named(to)) = given {
-            return self.instance_read(of, &to, span, handed, depth + 1, defined, out)
-                .then(|| alias(to));
+        if let Some(past) = &offer.past {
+            if let Given::Named(to) = given_by(comp, inst, past)? {
+                return self.instance_read(of, &to, span, handed, depth + 1, defined, out)
+                    .then(|| alias(to));
+            }
         }
         // one a call gives is the instance's to carry, and over what runs (`lift: r * cos(t)`)
         // it has no one value: no mistake of the argument
