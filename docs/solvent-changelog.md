@@ -4,11 +4,54 @@ What each draft of the [specification](../solvent-spec.md) changed, newest first
 mark in the specification points at the entry here that introduced or amended the rule. Entries
 keep the spellings of their day.
 
-**[0.414] Instances at two roots are two figures.** A root may be said of one instance from outside its
+**[0.415] Instances at two roots are two figures.** A root may be said of one instance from outside its
 component, by a bound or by `ccw`. Its solids were then drawn where another instance's stood, at the
 other root, and claims were judged of them there: two balls 8 mm into one another were `clear(1mm)`, with
 nothing said (#2018). Each instance's solids now stand on its own geometry. Instances at the same root are
 evaluated once, as before.
+
+**[0.414] A surface is no solid's set, and what a word is given is held to what it asks.** What the work
+on #1954 and #1966 to #1979 changes in the language.
+
+`solid(std.sets.Sphere(c, r: 5mm))` is E040, as `solid({ q | q in … })` of it was; write `std.sets.Ball`. So
+is a solid of any set that states a surface, a user's own among them, and of a boundary. **A drawing that
+made a solid of a sphere changes that word, and one that put a point on it writes `q in boundary(ball)`.**
+This takes back what 0.62 gave (#1954).
+
+A call of a component and a use of a word are judged at what they are given, used or not: a path past what
+is drawn, a number for an entity, a kind the body relates nothing of, a number of another dimension. Each
+is said once, at the argument, where it was said in the word's own body, several times over, or not at all.
+A relation with an operand that names nothing is not stated (#1970).
+
+A body made of a tool with no end is refused whatever the tool cuts; it was built to an arbitrary length
+(#1966). A solid whose material has no end, a half-space, the outside of a ball or a union of such, may cut a
+body or be kept in `common` with one, by itself or by a copy. Two prisms through everything that cross, kept
+in common, end each other; two that run one way are refused (#1968).
+
+A round goes on over the face beyond where its own edge runs out with its ball still held (#1969). A rib's
+end whose rounded top comes down to the floor, and a vane's side over a low toe, are built; **a leaning rib's
+end that was cut short changes, by what its ball leaves**. A chamfer over a face too low for it is refused as
+before, and told which leg would fit.
+
+A condition on the faces of a body a sweep has cut is read as on any other: `a meets b`, `area(a)`, how a
+face lies. They were taken to hold, or never read (#1974). A face a sweep's tool of several members cuts is
+called by either member's name, and a round or a chamfer of one, which took nothing and said nothing, is
+laid on the body the sweep has cut, or says why it takes nothing, W120 (#1979).
+
+A part its mates leave a freedom stands in one place whatever order they are written in: it is turned by the
+least turn that meets them all. Where two turns are as near and nothing tells them apart, W126 says that one
+was taken (#1976).
+
+Families each over the next are read as far as a chain of sets is; only a family within itself is held to 32.
+Sets may be left out of one another 64 deep (#1971). The depth two solids share, which `clear` and
+`--interference` report, is read off the exact solids where their facets know it loosely, and where only an
+interval is known the report says so (#1967). The distance from a body is signed at an edge by its faces at
+the nearest point, so an edge that turns from convex to concave along it, a mitred elbow given by a file, is
+read on the right side all along (#1975).
+
+An edge a hole makes in a body whose set has one member, `body := solid({ q | q in block })`, `hole cut body`,
+takes a round or a chamfer; it took none, with W120. A set of faces that is refused is said once, where a set
+read at `some q in` it said so again.
 
 **[0.413] One word for membership: `p in X`, `X` anything a point is in.** A point was `coincident`
 with a line, a circle, an arc, a curve, an axis or a plane and `in` a set, a face or a solid, so a
