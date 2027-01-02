@@ -98,7 +98,7 @@ fn field_of(sk: &Sketch, name: &str, terms: &[RegionTerm], bounded: bool,
                 if t.cmp != Cmp::In && never(of, &sets, t.cmp) {
                     return Ok(crate::solid::field::RegionField::empty());
                 }
-                let m = measured(sk, of, &sets, read)?;
+                let m = measured(sk, of, &sets, section_size(sk, terms), read)?;
                 // a sum of distances, each from a point, with no number below nothing, is within
                 // the ball about each point whose distance alone reaches the bound
                 if t.cmp == Cmp::Le && of.iter().all(|&(_, c)| c > 0.0) {
@@ -537,7 +537,7 @@ fn ent_measure(sk: &Sketch, e: crate::model::EntRef) -> Result<crate::solid::fie
 /// numbers' sizes so it is one-Lipschitz as every term of the field is: each the distance from a
 /// point, a line produced or an axis, or a plane.
 fn measured(sk: &Sketch, of: &[(crate::model::Target, f64)], sets: &[Option<Result<Set, String>>],
-            read: &mut crate::solid::faces::Read)
+            reach: Option<crate::solid::faces::SectionSize>, read: &mut crate::solid::faces::Read)
     -> Result<crate::solid::field::region::Measure, String> {
     use crate::model::Target;
     use crate::solid::field::region::{Measure, Signed};
@@ -567,7 +567,7 @@ fn measured(sk: &Sketch, of: &[(crate::model::Target, f64)], sets: &[Option<Resu
                 _ => continue,
             };
             if let (Some(Ok(edge)), Some(Ok(meeting))) = (&edge, &sets[j]) {
-                rest[j] = crate::solid::conditions::Rest::of(sk, e, m, edge, meeting, read)
+                rest[j] = crate::solid::conditions::Rest::of(sk, e, m, edge, meeting, reach, read)
                     .map(std::sync::Arc::new);
             }
         }

@@ -2355,9 +2355,31 @@ impl BodyFaces {
         -> Vec<(Vec<u32>, Vec<(EndBy, f64)>)> {
         let plain = es.iter().all(|&e| self.carried(e));
         self.runs(es).into_iter().map(|run| {
+            let out = self.runs_out(&run, reach);
+            let ended = |by: &EndBy| !out.iter().any(|&(v, _, [_, g])| match *by {
+                EndBy::Face(c) => c == g,
+                EndBy::Square { at, .. } => at == v,
+            });
             let sides = self.end_faces_as(&run, faces, plain, reach).into_iter()
-                .map(|(c, sign, _)| (c, sign)).collect();
+                .map(|(c, sign, _)| (c, sign)).filter(|(by, _)| ended(by)).collect();
             (run, sides)
+        }).collect()
+    }
+
+    /// **The ends of run `run` its ball goes on past** (#1969): where a fill's own edge runs out while the
+    /// edge a wall ends at still holds the ball (of `reach`), as the kernel reads it
+    /// (`brep::fillet::runs_out`) — each such end, the wall, and the face beyond its edge, which holds the
+    /// ball from there on and ends the run no more.  None for a flat, a round of a convex edge, or where no
+    /// section is given.
+    pub fn runs_out(&self, run: &[u32], reach: Option<SectionSize>) -> Vec<(V, u32, [usize; 2])> {
+        let Some(SectionSize { size, ball: true }) = reach else { return Vec::new() };
+        if size <= 0.0 || !run.iter().all(|&e| self.convex(e) == Some(false)) {
+            return Vec::new();
+        }
+        let edges: Vec<usize> = run.iter().map(|&e| e as usize).collect();
+        self.run_ends(run).into_iter().filter_map(|(v, _, vid)| {
+            let tol = self.tolerance() * self.mm;
+            crate::brep::fillet::runs_out(&self.loc.b, &self.bounding, &edges, vid, size * self.mm, tol).map(|out| (v, vid, out))
         }).collect()
     }
 

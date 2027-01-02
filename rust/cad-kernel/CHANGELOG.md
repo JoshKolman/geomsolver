@@ -8,6 +8,10 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 
 ## Unreleased
 
+- A fill whose own edge runs out while the edge its wall ends at still holds the ball goes on over the face
+  beyond that edge, until nothing of it stands in front of the wall: a rib's end whose top's rounds come down to
+  the floor, a wall sloping down to a low toe. Refused before, or cut off short. A chamfer's fill refused by a
+  face too low for it says the longest leg that face holds (#1969).
 - `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
   names, for a tool closed by what no node has an end for: a prism between two half-spaces.
   **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).
