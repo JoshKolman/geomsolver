@@ -1214,7 +1214,7 @@ copies `{actual}.…`). No solver state; member units survive substitution; miss
 errors. **And so are the numbers its body defines** ([0.189]): `shield.top`, `uno.jack_y`,
 `b.dims.inner`, and through an instance the body writes, `st.base.top`.  `Walk::params` reads
 each statement's text (`syntax::name_uses`) for a path whose head is an instance the body
-writes, and the longest prefix past it that names a number of its component (`members::offers`:
+writes, and where the path past it names a number of its component (`Walk::offers`:
 a numeric formal, a `name :=` or `param` with a value, a group's number — a `when`'s are its
 own — or one of a nested instance's) becomes a definition of the body (`Def::call`,
 `instance_reads`), worked out with the others in dependency order: it waits for what its call
@@ -1226,7 +1226,18 @@ without walking the body (`flatten/members.rs`): over the call's numbers and its
 included, an argument that does not work out refused here and said by `bind`), the constants of
 the component's file (the root's worked out so far, where the call is the root's and its
 component the root's), and the body's own numbers it reads in turn, which hide those
-constants.  A number that does not work out — one over an unknown not affine, one reading what
+constants.  **A group's member that names a group is that group** ([0.414], #1984), from outside
+as in the body, and so is a name for one: a path is read through the longest beginning of it
+whose text is a name alone (`members::through`, `end.bolts.r` of `end := {bolts: bolts}` as
+`bolts.r`), which is the body's, its file's (any name the body does not make), or past a `group`
+formal (`Offer::past`) — then what the call gives there (`given_by`), read by the body writing
+the call in its turn, so `Walk::instance_read` makes `part.end.bolts.r` an alias of `bolts.r`
+and reads no number twice.  The same rule reads a group of the calling body's with an
+instance's as a member (`e := {bolts: part.end.bolts}`) and what a port handed on carries
+(`group_reads`).  One that turns out to be no number is left to what reads it, E101; one read
+through itself is E041.  `tests/group_values.rs` is the gate
+(`a_port_hands_on_a_group_that_exists`, `a_group_is_read_through_however_many_names`,
+`a_group_named_in_a_group_lacks_what_it_lacks`).  A number that does not work out — one over an unknown not affine, one reading what
 the body cannot reach — is E103 where it is read, naming the component and why; the body says
 its own fault where it is walked.  **One read through a group the instance is handed on
 as** ([0.281], #1056) is a definition of the body writing the calls too: `Walk::handed_reads` asks
