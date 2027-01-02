@@ -238,6 +238,7 @@ fn placed(src: &str) -> (usize, program::PartsSolved) {
         placings: now.placings - was.placings,
         parts: now.parts - was.parts,
         numbers: now.numbers - was.numbers,
+        read: now.read - was.read,
     };
     (bytes, solved)
 }
@@ -256,6 +257,86 @@ fn seated_parts_elaborate_in_linear_work() {
                           ({many:?}, {few:?})");
     let ratio = large as f64 / small as f64;
     assert!(ratio < 5.0, "200 pins allocate {ratio:.1}× what 50 do ({large} bytes, {small})");
+}
+
+/// `n` pins seated each on the end of another, `on` giving which, or none for one seated on a
+/// point that is held.  One `free` is seated on nothing.
+fn stacked(n: usize, on: impl Fn(usize) -> Option<usize>, free: impl Fn(usize) -> bool) -> String {
+    let mut out = String::from("\
+unit mm
+use std
+use std.solids
+use std.place (seats)
+component Pin() {
+  end := fix((0mm, 0mm, 20mm)) point
+  body := solid(std.solids.Tube(std.z, at: std.origin, r: 5mm, from: 0mm, to: 20mm))
+}
+at := fix((0mm, 0mm, 0mm)) point
+");
+    for i in 0..n {
+        writeln!(out, "pin{i} := Pin()").unwrap();
+        match on(i) {
+            _ if free(i) => {}
+            Some(k) => writeln!(out, "pin{i} seats(turn: 0deg, up: pin{k}.std.z, \
+                                      east: pin{k}.std.x) pin{k}.end").unwrap(),
+            None => writeln!(out, "pin{i} seats(turn: 0deg, up: std.z, east: std.x) at").unwrap(),
+        }
+    }
+    out
+}
+
+/// Where each of `n` pins' ends stands in the drawing `src` solves to, and that it solves.
+fn ends(src: &str, n: usize) -> Vec<[f64; 3]> {
+    let (p, errors, linked) = library::parse_linked(src);
+    assert!(errors.is_empty() && linked.is_empty(), "{errors:?} {linked:?}");
+    let mut e = program::elaborate(&p);
+    assert!(e.ok(), "{:?}", e.diags);
+    let r = solve(&mut e.sketch, SolveOpts::default());
+    assert!(r.success, "{r:?}");
+    (0..n).map(|i| {
+        let end = e.map.ent_named(&format!("pin{i}.end")).expect("drawn");
+        e.sketch.world_point(end.i())
+    }).collect()
+}
+
+/// `many` beside `few`, a quarter as much: the work of placing it, each part solved, the numbers
+/// of the drawings they were read and solved in, and the bytes allocated, all about four times.
+fn four_times(what: &str, few: &str, many: &str) {
+    let ((small, few), (large, many)) = (placed(few), placed(many));
+    for (of, a, b, most) in [
+        ("parts solved", few.parts, many.parts, 4.5),
+        ("numbers solved in", few.numbers, many.numbers, 4.5),
+        ("numbers read", few.read, many.read, 4.5), ("bytes", small, large, 5.5),
+    ] {
+        let ratio = b as f64 / a as f64;
+        assert!(ratio < most, "{what}: {ratio:.1}× the {of} ({b}, {a})");
+    }
+}
+
+/// **Parts seated each on the last are placed in work linear in how many** (#1986): each is found in
+/// a round of its own, and what a round reads is what the one before it placed something of, where
+/// it read every part and solved again each that still waited.
+#[test]
+fn parts_seated_each_on_the_last_elaborate_in_linear_work() {
+    let chain = |n: usize| stacked(n, |i| i.checked_sub(1), |_| false);
+    four_times("a hundred links beside 25", &chain(25), &chain(100));
+    for (i, end) in ends(&chain(40), 40).into_iter().enumerate() {
+        let at = [0.0, 0.0, 20.0 * (i + 1) as f64];
+        assert!(gcs_core::space::norm(gcs_core::space::sub(end, at)) < 1e-6, "pin{i} at {end:?}");
+    }
+}
+
+/// **And so are those held by nothing** (#1986, `views::stood`): each group is tried in a drawing of
+/// itself, where each was in a copy of the whole.  The first of each stands where it is drawn, and
+/// the other on its end.
+#[test]
+fn groups_held_by_nothing_elaborate_in_linear_work() {
+    let pairs = |n: usize| stacked(2 * n, |i| i.checked_sub(1), |i| i % 2 == 0);
+    four_times("a hundred pairs beside 25", &pairs(25), &pairs(100));
+    for (i, pair) in ends(&pairs(20), 40).chunks(2).enumerate() {
+        let apart = gcs_core::space::norm(gcs_core::space::sub(pair[1], pair[0]));
+        assert!((apart - 20.0).abs() < 1e-6, "pair {i} at {pair:?}");
+    }
 }
 
 /// **A part solved in an excerpt comes to the bits it comes to in the whole drawing** (#1986,

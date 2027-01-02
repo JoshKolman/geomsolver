@@ -269,8 +269,6 @@ fn mixed<T>(worked: Result<T, crate::expr::ExprError>) -> Option<String> {
 struct Tables {
     /// Every declaration's kind (`Walk::declared_kinds`).
     kinds: OnceCell<BTreeMap<String, EntKind>>,
-    /// Every name a call or a use bound, whatever became of it (`Walk::aliases`).
-    bound: OnceCell<BTreeSet<String>>,
 }
 
 /// One set's body read (`Walk::set_names`, `Walk::set_reads`).

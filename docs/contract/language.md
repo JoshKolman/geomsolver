@@ -1489,8 +1489,22 @@ times another size, as a system is, and may differ in its last bits from one sol
   would look for is indexed as it is made — the rows each owner has and the axes a row places
   (`caches::Owned`), the frames at a place (`caches::Standing`), a point's lift (`caches::Lifted`), the
   solids declared (`Emitted::declares_solid`) — and what it would copy is shared (`Walk::typed`).
-  Not yet linear: a round of placing reads every plane, so parts seated each on the last cost a round
-  a link; and each group of parts held by nothing (`views::stood`) is tried in a copy of the drawing.
+  **Nor does a round of placing** (`views::Scenes`): the statements it takes are solved in the
+  independent parts they are, each in a *scene* — the part of the drawing its statements say something
+  of, with the frames over each axis not placed and what each frame rides on, is a datum of and is
+  held along (`Excerpts::scene`) — and what is said of one thing alone is solved again only where
+  something it reads, or is tied to, has been placed since (`Scenes::fresh`), so a part waiting for
+  the one it is seated on waits for nothing.  Each group held by nothing (`views::stood`) is tried
+  in a scene of its own (`views::Stage`) and not in a copy of the drawing.  A statement no scene
+  can say (one that reads a curve, a solid or a number of the document's own), and a part turned one
+  of two ways as near, which statements not taken may settle, are solved in the drawing itself, all
+  such at once.  How a part's directions are weighed is by the size of the whole drawing (#1976), which
+  another part changes: one that starts where it came to rest takes no step, so it is solved again
+  only where that size is no longer near (`solve::RESIZE`).
+  `parts_seated_each_on_the_last_elaborate_in_linear_work` and
+  `groups_held_by_nothing_elaborate_in_linear_work` are the gates.  What is left that grows faster
+  is a look and no solve: a round goes once down the statements that still wait and the flags of the
+  axes and planes, and each axis built asks how wide the drawing is (`Sketch::bbox`).
 - **The numbers in force are frames, read outward** (#405, `flatten::table::Vals`).  A body, a
   block's copy, a `when` that holds, a word's application and a number an application gives
   (`Application::give`) each add a frame of only the names they make over the table around them,

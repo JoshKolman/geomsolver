@@ -542,7 +542,8 @@ impl Sketch {
         }
     }
 
-    fn seed_normal(&mut self, pi: usize) {
+    /// `seed_normals` of one frame.
+    pub fn seed_normal(&mut self, pi: usize) {
         let Some(n) = self.frames[pi].chart.as_ref().and_then(|c| c.normal).map(|n| n as usize) else {
             return;
         };

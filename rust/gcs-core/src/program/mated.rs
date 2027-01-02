@@ -72,6 +72,12 @@ fn mated(e: &Elaborated, drawn: &mut [(&crate::program::Instanced, usize)],
     drawn.sort_by_key(|(i, _)| i.path.0.len());
     let free: BTreeMap<&str, u32> =
         sk.free_numbers().map(|(n, p)| (n.as_str(), p)).collect();
+    let mut datums: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+    for (g, c) in sk.frames.iter().enumerate().filter_map(|(g, f)| Some((g, f.chart.as_ref()?))) {
+        if let crate::model::Place::Of(f) = c.place {
+            datums.entry(f).or_default().push(g);
+        }
+    }
     let mut taken: Vec<&crate::program::Instanced> = Vec::new();
     let mut parts = Vec::new();
     'inst: for &(inst, f) in drawn.iter() {
@@ -81,7 +87,7 @@ fn mated(e: &Elaborated, drawn: &mut [(&crate::program::Instanced, usize)],
         if !sk.frames[f].chart.as_ref().is_some_and(|c| c.square) {
             continue;
         }
-        let frame = frame_params(sk, f);
+        let frame = frame_params(sk, f, &datums);
         if frame.iter().all(|&p| sk.params[p as usize].fixed) {
             continue;
         }
@@ -181,14 +187,23 @@ fn placed(sk: &Sketch, world: &World, parts: &[Mated]) -> Option<Vec<f64>> {
     let lift = |c: &crate::constraints::Constraint| {
         matches!(c.kind, crate::constraints::CKind::Lift | crate::constraints::CKind::ChartLift)
     };
+    // (the parts whose own each row is, so no part is asked of another's, #1986)
+    let mut whose: BTreeMap<u32, Vec<&Mated>> = BTreeMap::new();
+    for part in parts {
+        for &id in &part.alone {
+            whose.entry(id).or_default().push(part);
+        }
+    }
     let kept: BTreeSet<u32> = sk.constraints.iter().zip(&world.cols)
-        .filter(|(c, cols)| lift(c) || parts.iter().all(|part| !part.alone.contains(&c.id)
-            || cols.iter().all(|p| part.frame.contains(p) || Some(*p) == sk.zero)))
+        .filter(|(c, cols)| lift(c) || whose.get(&c.id).into_iter().flatten().all(|part| {
+            cols.iter().all(|p| part.frame.contains(p) || Some(*p) == sk.zero)
+        }))
         .map(|(c, _)| c.id)
         .collect();
     framed.keep_rows(|c| kept.contains(&c.id));
+    let mut places = Places::of(&framed);
     for part in parts {
-        carry(&mut framed, part)?;
+        carry(&mut framed, &mut places, part)?;
     }
     if !solve(&mut framed, SolveOpts::default()).settled() {
         return None;
@@ -198,10 +213,9 @@ fn placed(sk: &Sketch, world: &World, parts: &[Mated]) -> Option<Vec<f64>> {
     // world's axes chart is found again
     let mut placed = sk.clone();
     placed.set_x(&framed.get_x()[..sk.params.len()]);
-    for part in parts {
-        for p in coordinates(sk, &part.own) {
-            placed.params[p as usize].fixed = true;
-        }
+    let coordinates = coordinates(sk);
+    for &p in parts.iter().flat_map(|part| &part.own).filter(|p| coordinates.contains(p)) {
+        placed.params[p as usize].fixed = true;
     }
     solve(&mut placed, SolveOpts::default()).settled().then(|| placed.get_x())
 }
@@ -254,11 +268,10 @@ impl Apart {
 /// plane's place and each axis's direction and foot a fixed combination of the frame's place and
 /// its axes' directions (its normal minted where the drawing has none), standing where it does.
 /// `None` where the frame is itself derived or its axes are degenerate.
-fn carry(sk: &mut Sketch, part: &Mated) -> Option<()> {
+fn carry(sk: &mut Sketch, places: &mut Places, part: &Mated) -> Option<()> {
     use crate::model::Derivation;
     use crate::space::{cross, dot, sub};
-    let derived = sk.derived_mask();
-    let is_derived = |q: u32| derived.get(q as usize).copied().unwrap_or(false);
+    let is_derived = |q: u32| places.derived.contains(&q);
     if part.frame.iter().any(|&q| is_derived(q)) {
         return None;
     }
@@ -275,13 +288,14 @@ fn carry(sk: &mut Sketch, part: &Mated) -> Option<()> {
     }
     let inv = [cross(e0[1], e0[2]), cross(e0[2], e0[0]), cross(e0[0], e0[1])];
     let mut rigid = Vec::new();
-    // a point's lift follows its own row, so a bound read of it can be crossed (`solve::steer`)
-    let mut made: BTreeSet<u32> = sk.lifts.iter().flat_map(|l| l.x).collect();
-    let mut add = |sk: &Sketch, qs: [u32; 3], point: bool| {
+    let mut made: BTreeSet<u32> = BTreeSet::new();
+    let its: BTreeSet<usize> =
+        part.own.iter().filter_map(|q| places.at.get(q)).flatten().copied().collect();
+    for (qs, point) in its.into_iter().map(|i| places.all[i]) {
         let fit =
             |q: &u32| part.own.contains(q) && !sk.params[*q as usize].fixed && !is_derived(*q);
         if !qs.iter().all(fit) {
-            return;
+            continue;
         }
         let w = qs.map(|q| val(sk, q));
         let w = if point { sub(w, o0) } else { w };
@@ -292,26 +306,50 @@ fn carry(sk: &mut Sketch, part: &Mated) -> Option<()> {
             rigid.push(Derivation { param: qs[i], terms, plus: 0.0 });
         }
         made.extend(qs);
+    }
+    // a point's lift follows its own row, so a bound read of it can be crossed (`solve::steer`)
+    let free = |q: &&u32| {
+        !made.contains(q) && !places.lifted.contains(q) && !is_derived(**q)
     };
-    for p in &sk.points {
-        if let Some(z) = p.z.filter(|_| p.plane.is_none() && p.chart.is_none()) {
-            add(sk, [p.x, p.y, z], true);
-        }
-    }
-    for f in sk.frames.iter().filter_map(|f| f.chart.as_ref()) {
-        add(sk, f.o, true);
-    }
-    for (a, placed) in sk.axes.iter().zip(sk.placed_axes()) {
-        add(sk, a.d, false);
-        if placed {
-            add(sk, a.a, true);
-        }
-    }
-    for &q in part.own.iter().filter(|q| !made.contains(q) && !is_derived(**q)) {
+    for &q in part.own.iter().filter(free) {
         sk.params[q as usize].fixed = true;
     }
+    places.derived.extend(rigid.iter().map(|d| d.param));
     sk.rigid.extend(rigid);
     Some(())
+}
+
+/// **What a drawing holds in space that a frame may carry**, read once for every part (`carry`,
+/// #1986): each point in space, each plane's place and each axis's direction and, where it has
+/// one, foot, in turn — whether it is a place — with those each number is one of; the numbers of
+/// its hidden points, and those worked out from others.
+struct Places {
+    all: Vec<([u32; 3], bool)>,
+    at: BTreeMap<u32, Vec<usize>>,
+    lifted: BTreeSet<u32>,
+    derived: BTreeSet<u32>,
+}
+
+impl Places {
+    fn of(sk: &Sketch) -> Places {
+        let mut all: Vec<([u32; 3], bool)> = Vec::new();
+        for p in sk.points.iter().filter(|p| p.plane.is_none() && p.chart.is_none()) {
+            all.extend(p.z.map(|z| ([p.x, p.y, z], true)));
+        }
+        all.extend(sk.frames.iter().filter_map(|f| f.chart.as_ref()).map(|f| (f.o, true)));
+        for (a, placed) in sk.axes.iter().zip(sk.placed_axes()) {
+            all.push((a.d, false));
+            all.extend(placed.then_some((a.a, true)));
+        }
+        let mut at: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+        for (i, q) in all.iter().enumerate().flat_map(|(i, (qs, _))| qs.map(|q| (i, q))) {
+            at.entry(q).or_default().push(i);
+        }
+        Places {
+            all, at, lifted: sk.lifts.iter().flat_map(|l| l.x).collect(),
+            derived: sk.derived().into_iter().map(|d| d.param).collect(),
+        }
+    }
 }
 
 /// An instance's name from its prefix: `pair` of `pair.`.
@@ -320,14 +358,11 @@ fn name(prefix: &str) -> &str {
 }
 
 /// The numbers frame `f` stands by: its place and its axes', and those of the datums standing
-/// where it does (`Place::Of`), with their origins.
-fn frame_params(sk: &Sketch, f: usize) -> BTreeSet<u32> {
+/// where it does (`Place::Of`, `datums` by the frame each is of), with their origins.
+fn frame_params(sk: &Sketch, f: usize, datums: &BTreeMap<u32, Vec<usize>>) -> BTreeSet<u32> {
     let mut out = BTreeSet::new();
-    for (g, fr) in sk.frames.iter().enumerate() {
-        let Some(c) = &fr.chart else { continue };
-        if g != f && !matches!(c.place, crate::model::Place::Of(h) if h as usize == f) {
-            continue;
-        }
+    for g in std::iter::once(f).chain(datums.get(&(f as u32)).into_iter().flatten().copied()) {
+        let Some(c) = &sk.frames[g].chart else { continue };
         out.extend(sk.own_params(EntRef::frame(g)));
         out.extend(c.o);
         out.extend(sk.point_all_params(c.origin as usize));
@@ -338,11 +373,11 @@ fn frame_params(sk: &Sketch, f: usize) -> BTreeSet<u32> {
     out
 }
 
-/// Of `own`, the numbers a rigid motion of the frame they are drawn in leaves as they are: a
+/// The numbers a rigid motion of the frame they are drawn in leaves as they are: a
 /// point's coordinates in the plane or the frame it is drawn in, a radius, a number of the
 /// drawing's, a contact's place along what it is on, a joint's rate and advance.  Its places in
 /// space — an axis, a plane's place, a point in space, a point's lift — are not among them.
-fn coordinates(sk: &Sketch, own: &BTreeSet<u32>) -> Vec<u32> {
+fn coordinates(sk: &Sketch) -> BTreeSet<u32> {
     let mut out: BTreeSet<u32> = BTreeSet::new();
     for (i, p) in sk.points.iter().enumerate() {
         if p.plane.is_some() || p.chart.is_some() {
@@ -356,6 +391,5 @@ fn coordinates(sk: &Sketch, own: &BTreeSet<u32>) -> Vec<u32> {
     for j in sk.frames.iter().filter_map(|f| f.joint.as_ref()) {
         out.extend([j.ratio, j.advance]);
     }
-    out.retain(|p| own.contains(p));
-    out.into_iter().collect()
+    out
 }
