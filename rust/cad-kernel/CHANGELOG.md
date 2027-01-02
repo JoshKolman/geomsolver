@@ -25,9 +25,6 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
   class of sweep and no longer refused as no pocketed stock (#1979).
 - A rolled run or a flat cut down to nothing is refused by name, and no longer handed back as an empty
   piece (#1979).
-- A round whose ball jumps from one place of contact to another is refused, its miss told. The fit halved
-  the stretch the jump is in till its ends were one number, read no miss there, and gave a face with
-  hundreds of knots at one place, whose STEP file is refused (#1979).
 - A flat along a fitted sheet is fitted in a quarter of the time or less: each of its points is read
   once (#1979).
 - A touch of two surfaces a hair past the edge one of them ends at is read over the one whose edge it is. A
