@@ -2055,22 +2055,15 @@ pub(crate) fn fit_refined_from<T>(ts: Vec<f64>,most: usize,tol: f64,mut fit: imp
     refined_after(ts,first,most,tol,fit)
 }
 
-/// How near two sites over `[0, 1]` may stand and the stretch between them still be halved: what misses
-/// over less is no curve but a jump, as a ball's own where it leaves one place of contact for another.
-/// Halved on, its two sides' sites ended as one number and the miss between them read as none: a round
-/// was fitted across a step of 0.22 mm, by 376 knots at one place, and its file refused (#1979).
-const JUMP: f64 = 1e-12;
-
 /// `fit_refined_from` from a fit through the sites `ts` already read (`first`: what was fitted and
-/// how far it misses between each two). Given up, its worst miss told, where it misses at a jump (`JUMP`).
+/// how far it misses between each two).
 pub(crate) fn refined_after<T>(mut ts: Vec<f64>,first: (T,Vec<f64>),most: usize,tol: f64,mut fit: impl FnMut(&[f64]) -> Option<(T,Vec<f64>)>)
     -> Option<(T,Vec<f64>,f64)> {
     let mut read = Some(first);
     loop {
         let (out,misses) = match read.take() { Some(x) => x,None => fit(&ts)? };
         let worst = misses.iter().copied().fold(0.,f64::max);
-        let jumps = || ts.windows(2).zip(&misses).any(|(w,&miss)| miss > tol && w[1]-w[0] < JUMP);
-        if !(worst > tol) || ts.len() > most || jumps() { return Some((out,ts,worst)) }
+        if !(worst > tol) || ts.len() > most { return Some((out,ts,worst)) }
         let mut next = vec![ts[0]];
         for (w,&miss) in ts.windows(2).zip(&misses) {
             if miss > tol { next.push(0.5*(w[0]+w[1])); }
