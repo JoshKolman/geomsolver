@@ -327,7 +327,8 @@ impl Sketch {
         // where its rows stand: nothing moves while they are matched
         let mut have = self.caches.owned.borrow_mut().of(&self.constraints, owner);
         debug_assert!(self.constraints.len() > CHECKED || have == (0..self.constraints.len())
-            .filter(|&i| self.constraints[i].origin == Origin::Intrinsic(owner)).collect::<Vec<_>>());
+            .filter(|&i| self.constraints[i].origin == Origin::Intrinsic(owner))
+            .collect::<Vec<_>>());
         have.retain(|&i| self.constraints[i].along.is_none());
         let mut kept = vec![false; have.len()];
         let mut fresh = Vec::new();

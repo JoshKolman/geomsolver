@@ -165,7 +165,8 @@ fn placed(sk: &Sketch, world: &World, parts: &[Mated]) -> Option<Vec<f64>> {
             Some(values) if values.len() == part.own.len() => values,
             _ => {
                 if !solve(&mut alone, SolveOpts::default()).settled() { return None }
-                let values: Vec<_> = its_own.iter().map(|&p| alone.params[p as usize].value).collect();
+                let values: Vec<_> =
+                    its_own.iter().map(|&p| alone.params[p as usize].value).collect();
                 if let Some(s) = slot { s.save(&values); }
                 values
             }
@@ -205,8 +206,8 @@ fn placed(sk: &Sketch, world: &World, parts: &[Mated]) -> Option<Vec<f64>> {
     solve(&mut placed, SolveOpts::default()).settled().then(|| placed.get_x())
 }
 
-/// The document each part is solved alone out of (`Excerpts`), every number of it held, and its rows:
-/// those some part is solved by and those that place an axis, each carried but for the part's.
+/// The document each part is solved alone out of (`Excerpts`), every number of it held, and its
+/// rows: those some part is solved by and those that place an axis, each carried but for the part's.
 struct Apart {
     held: Sketch,
     free: Vec<bool>,

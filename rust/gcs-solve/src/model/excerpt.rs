@@ -209,8 +209,8 @@ impl Excerpts {
         let gauged = sk.circles.iter().map(|c| &c.round).chain(sk.arcs.iter().map(|a| &a.round))
             .any(|r| r.as_ref().is_some_and(|r| r.normal.is_some()));
         let mut all = Excerpts {
-            placing, derived, unsettled, follows, copies, spread, points, twin, orientations: Vec::new(),
-            oriented: BTreeMap::new(), broken: BTreeSet::new(), gauged,
+            placing, derived, unsettled, follows, copies, spread, points, twin,
+            orientations: Vec::new(), oriented: BTreeMap::new(), broken: BTreeSet::new(), gauged,
         };
         for key in sk.orientations.keys() {
             // (one naming no points is read by nothing)
