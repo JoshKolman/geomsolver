@@ -103,7 +103,7 @@ pub const XTOL: f64 = 1e-12;
 
 /// How many times larger or smaller than the extent a system was compiled at a failed solve's
 /// pose must be for it to be compiled again at that size (`System::resized`).
-pub(crate) const RESIZE: f64 = 4.0;
+pub const RESIZE: f64 = 4.0;
 
 /// How many times a solve that ends on a root of the constants it was compiled with, and no
 /// root of the drawing's, is solved on from there (`System::solve_unsteered`).

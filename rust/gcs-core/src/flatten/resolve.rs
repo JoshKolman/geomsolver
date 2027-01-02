@@ -1797,8 +1797,7 @@ impl<'a> Walk<'a> {
 
     /// Whether the walk declared a solid by this absolute name.
     pub(super) fn solid_named(&self, abs: &str) -> bool {
-        self.out.iter().any(|(st, _, _)| matches!(&st.kind,
-            StmtKind::Decl(d) if d.kind == crate::model::EntKind::Solid && d.name.key().text == abs))
+        self.out.declares_solid(abs)
     }
 
     /// The faces a path names, by the rule a region's reading of them is (`FacePath::matches`):
@@ -2287,7 +2286,7 @@ impl<'a> Walk<'a> {
     /// Turn every reference into the absolute name of what it denotes.
     pub(super) fn resolve(&mut self) -> (Vec<crate::ir::Statement>, BTreeMap<String, String>) {
         let access = self.private_names.clone();
-        let typed = std::rc::Rc::new(self.typed.clone());
+        let typed = self.typed.clone();
         let scopes = self.out.iter_mut().map(|(_, _, sc)| sc);
         for sc in scopes.chain(self.aliases.iter_mut().map(|(_, _, sc)| sc)) {
             sc.access = access.clone();

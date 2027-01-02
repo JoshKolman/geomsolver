@@ -62,6 +62,7 @@ pub(crate) use diagnostics::through;
 pub use diagnostics::{Code, Diag, Severity};
 pub use refused::{refusal_cause, refusal_site, with_free, Free};
 pub use cutters::cutters;
+pub use views::{parts_solved, PartsSolved};
 pub use drift::{drift, DRIFT};
 pub use scenarios::{Line, Stated};
 pub use measures::MeasureStated;
