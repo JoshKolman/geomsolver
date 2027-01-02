@@ -482,6 +482,25 @@ fn a_ball_rests_on_the_rim_under_a_holes_mouth_and_not_over_it() {
     assert!(why.contains("larger than `face"),"{why}");
 }
 
+/// **The fill under a hole's mouth is meshed facing out**, whatever the bar: the ball swings fast about the
+/// rim's lowest point as its touch nears the mouth's middle, and the facets there are thin in space where they
+/// are not in the canal's parameters.
+#[test]
+fn a_fill_held_by_a_holes_rim_is_meshed_facing_out() {
+    let rib = combined(&block([0.,-20.,-5.],[60.,20.,0.]).unwrap(),&block([10.,-4.,0.],[50.,4.,5.]).unwrap(),Op::Union,0.).unwrap();
+    let bore = prism(&disc([20.,-10.,1.],[0.,1.,0.],0.5),0.,20.).unwrap();
+    let body = named(combined(&rib,&bore,Op::Cut,0.).unwrap());
+    for (r,y) in [(0.8,4.),(0.95,-4.),(0.95,4.)] {
+        let round = roll(&body,[30.,y,0.],r,tolerance(body.size())).unwrap();
+        let after = combined(&body,&round.piece,Op::Union,0.).unwrap();
+        for bar in [1e-2,9.996e-3,9.99e-3,9e-3,8e-3,5e-3] {
+            let m = cad_kernel::mesh::mesh(&after,bar,0.2).unwrap();
+            assert_eq!(m.turned,0,"a ball of {r} at y = {y}, meshed to {bar}");
+            assert!(m.sag <= bar,"{} past {bar}",m.sag);
+        }
+    }
+}
+
 /// A foot cut in three by two slots, each run ending on a slot's round end and the slot's straight side
 /// past it: the ball is cut off by both, as it was, and by the round end alone would roll on for ever, no
 /// section of it within the slot.  What is built is sound.
@@ -500,6 +519,35 @@ fn a_run_ending_on_a_slots_round_end_is_cut_off_by_its_sides() {
             if let Ok(x) = round { combined(&body,&x.piece,Op::Union,0.).unwrap().check(1e-5).unwrap(); }
         }
     }
+}
+
+/// **An eye across a bar, flush with its sides**: its four roots rounded one after another, each run's end
+/// faces of one plane, the bar's side and the eye's ends over and under it, as the union leaves them.  The
+/// eye's lower rim lies in that plane, its circle coming round to the run over the bar, and holds no ball.
+/// Each fill is the bar's width times its section: what the ball of 3 about `(15, 8)` leaves between the eye, 14
+/// round, and the bar's top at 5, a quadrilateral less a sector of each.
+#[test]
+fn a_run_ends_on_every_piece_of_a_flush_side() {
+    let (eye,half,top,r) = (14_f64,8.,5.,3.);
+    let x = (eye*eye-top*top).sqrt();
+    let mut body = combined(&block([-40.,-half,-top],[40.,half,top]).unwrap(),
+        &prism(&disc([0.,-half,0.],[0.,1.,0.],eye),0.,2.*half).unwrap(),Op::Union,0.).unwrap();
+    let plain = volume(&body);
+    for at in [[x,0.,top],[-x,0.,top],[x,0.,-top],[-x,0.,-top]] {
+        body = named(body);
+        let tol = tolerance(body.size());
+        let round = roll(&body,at,r,tol).unwrap();
+        assert!(round.concave);
+        body = combined(&body,&round.piece,Op::Union,0.).unwrap();
+        body.check(10.*tol).unwrap();
+    }
+    // the ball's centre, and the section's corners: the root, the touch on the bar, the two centres
+    let c = [((eye+r).powi(2)-(top+r).powi(2)).sqrt(),top+r];
+    let corners = [[x,top],[c[0],top],c,[0.,0.]];
+    let quad = 0.5*(0..4).map(|i| { let (p,q) = (corners[i],corners[(i+1)%4]); p[0]*q[1]-q[0]*p[1] }).sum::<f64>();
+    let section = quad-0.5*r*r*(c[1]/(eye+r)).acos()-0.5*eye*eye*(c[1].atan2(c[0])-top.atan2(x));
+    let want = 4.*section*2.*half;
+    assert!((volume(&body)-plain-want).abs() < 1e-9*plain,"{} against {want}",volume(&body)-plain);
 }
 
 /// **A ledge before a taller wall**: held by the ledge's edge, the ball's centre stands `out(h)` off it and
