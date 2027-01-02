@@ -158,6 +158,7 @@ fn build(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,toleran
 fn own(sk: &Sketch,body: usize,admitted: Option<&admission::Admission>,tolerance: Option<Tolerance>,say: &Say)
     -> Result<Exact,ExportRefusal> {
     if !cad::swept_operands(sk,body).is_empty() { return compose(sk,body,tolerance,say) }
+    if rounds_the_cut(sk,body) { return on_the_cut(sk,body,tolerance,say) }
     // a sweep under a driven joint is its joint's over the law's reach (#684 L), and a cut of a
     // union's sweep a cut of each member's (#684 C): built from the copy of the drawing that writes
     // it so, and held to the drawing's own field as a swept body (where every member's sweep is a
@@ -377,29 +378,68 @@ fn combine(sk: &Sketch,body: usize,part: &mut dyn FnMut(usize,Option<cad::Over>)
         return Ok((Brep::default(),Some(format!("`{}` holds nowhere",sk.solid_said(*o as usize)))))
     }
     let [on,cut,on_late,cut_late] = crate::solid::faces::stratum(sk,body,held(on),held(through));
-    // the body the late terms read, once the rest have made it: each is built against it, a rolled
-    // round's ball or flat along its edges, and the runs of one statement as one, as a static body's
-    // recipe has them (#904) — a crease round a tooth space chamfered whole is one flat, not one a face
-    let own = |v: &[u32]| v.iter().map(|&o| (o,Vec::new())).collect::<Vec<_>>();
-    let [on_late,cut_late] = [on_late,cut_late].map(|v| cad::lumped(sk,body,v));
-    let mut made: Option<std::sync::Arc<Brep>> = None;
-    for (operands,op,word,late) in [(own(&on),Op::Union,"union",false),(own(&cut),Op::Cut,"cut",false),(own(bound),Op::Common,"common",false),
-        (on_late,Op::Union,"union",true),(cut_late,Op::Cut,"cut",true)] {
-        for (o,members) in &operands {
-            let o = *o;
-            if late && made.is_none() { made = Some(std::sync::Arc::new(built.clone())) }
-            let operand = part(o as usize,made.as_ref().map(|made| cad::Over {of:body,made,members}))?;
-            let name = sk.solid_name(o as usize);
-            // an end all but flush with a face of the body is on it, as the recipe's body has it (#836)
-            built = super::boolean::combined_written(&built,None,&operand,op,0.).map(|(b,_)| b)
-                .map_err(|e| ExportRefusal::at(Stage::Fuse,format!("`{}`: {word} `{name}`: {e}",sk.solid_name(body))))?;
-            // the statement that left nothing, named as the document writes it (#617)
-            if built.faces().is_empty() {
-                return Ok((built,Some(format!("`{name} {word} {}` leaves no material",sk.solid_name(body)))))
-            }
+    for (operands,op,word) in [(&on,Op::Union,"union"),(&cut,Op::Cut,"cut"),(bound,Op::Common,"common")] {
+        for &o in operands {
+            let operand = part(o as usize,None)?;
+            if let Some(why) = applied(sk,body,&mut built,(o,&operand),op,word)? { return Ok((built,Some(why))) }
+        }
+    }
+    late(sk,body,built,[on_late,cut_late],part)
+}
+
+/// **Body `body`'s late terms on what its other terms made**, `built` (`combine`, `on_the_cut`): what
+/// reads the body's faces, fills then cuts, each built against `built` — a rolled round's ball or flat
+/// along its edges — and the runs of one statement as one, as a static body's recipe has them (#904): a
+/// crease round a tooth space chamfered whole is one flat, not one a face.
+fn late(sk: &Sketch,body: usize,mut built: Brep,sets: [Vec<u32>;2],part: &mut dyn FnMut(usize,Option<cad::Over>) -> Result<Brep,ExportRefusal>)
+    -> Result<(Brep,Option<String>),ExportRefusal> {
+    let sets = sets.map(|v| cad::lumped(sk,body,v));
+    if sets.iter().all(Vec::is_empty) { return Ok((built,None)) }
+    let made = std::sync::Arc::new(built.clone());
+    for (operands,(op,word)) in sets.iter().zip([(Op::Union,"union"),(Op::Cut,"cut")]) {
+        for (o,members) in operands {
+            let operand = part(*o as usize,Some(cad::Over {of:body,made:&made,members}))?;
+            if let Some(why) = applied(sk,body,&mut built,(*o,&operand),op,word)? { return Ok((built,Some(why))) }
         }
     }
     Ok((built,None))
+}
+
+/// Operand `o`, built, put to `built` by `op` (`word` in a refusal); the statement that left nothing,
+/// where one did, named as the document writes it (#617).
+fn applied(sk: &Sketch,body: usize,built: &mut Brep,(o,operand): (u32,&Brep),op: Op,word: &str) -> Result<Option<String>,ExportRefusal> {
+    let name = sk.solid_name(o as usize);
+    // an end all but flush with a face of the body is on it, as the recipe's body has it (#836)
+    *built = super::boolean::combined_written(built,None,operand,op,0.).map(|(b,_)| b)
+        .map_err(|e| ExportRefusal::at(Stage::Fuse,format!("`{}`: {word} `{name}`: {e}",sk.solid_name(body))))?;
+    Ok(built.faces().is_empty().then(|| format!("`{name} {word} {}` leaves no material",sk.solid_name(body))))
+}
+
+/// **Whether a round or a chamfer of body `body` reads a face a sweep cut in it makes** (#1979): that
+/// edge is none of the blank's, so the term acts on the body the sweeps have cut (`on_the_cut`).  Built
+/// with the blank, it was a run along an edge the blank has not, cut down to nothing, and nothing said so.
+/// A term over the blank's own faces is the blank's, cut with it.
+fn rounds_the_cut(sk: &Sketch,body: usize) -> bool {
+    let crate::model::SolidDef::Body {on,through,..} = &sk.solids[body].def else { return false };
+    let steps = crate::solid::faces::sweep_steps(sk,body);
+    if steps.is_empty() { return false }
+    let [_,_,on,cut] = crate::solid::faces::stratum(sk,body,on.iter().copied(),through.iter().copied());
+    on.iter().chain(&cut).any(|&o| crate::solid::faces::reads_operand(sk,o as usize,body,&steps))
+}
+
+/// **Body `body` cut by its sweeps, then rounded** (#1979, `rounds_the_cut`): the body as the terms that
+/// do not read its faces make it, built as any swept body is, and its late terms on that, as a body
+/// standing on it has them (`combine`, #904 C9).
+fn on_the_cut(sk: &Sketch,body: usize,tolerance: Option<Tolerance>,say: &Say) -> Result<Exact,ExportRefusal> {
+    let crate::model::SolidDef::Body {on,through,..} = &sk.solids[body].def else { unreachable!("a body cut by a sweep") };
+    let cut = crate::solid::faces::BodyFaces::stratum_of(sk,body,|from| Ok(exact(from,body,None,tolerance,say))).at(Stage::Blank)??;
+    let held = |all: &[u32]| all.iter().copied().filter(|&o| !crate::solid::region::nowhere(sk,o as usize)).collect::<Vec<u32>>();
+    let [_,_,on_late,cut_late] = crate::solid::faces::stratum(sk,body,held(on),held(through));
+    let (solid,emptied) = late(sk,body,cut.solid,[on_late,cut_late],&mut |o,over| built_static(sk,body,o,over))?;
+    (say.stage)(&format!("`{}` rounded where its sweeps cut it: {:.6} mm³, {} faces",sk.solid_name(body),super::props::volume(&solid),
+        solid.faces().len()));
+    (say.mark)(Stage::Fuse);
+    Ok(Exact {solid,pattern:None,indexed:None,swept:true,held:tolerance,emptied,blanks:cut.blanks})
 }
 
 /// Body `body` of swept material refused where a sweep is cut from it directly (`combine`).
@@ -1353,6 +1393,8 @@ impl Build {
             let parts = swept.into_iter().map(|o| Build::new(sk,o,true)).collect::<Result<Vec<_>,_>>()?;
             return Ok(build(body,State::Parts,none(),moved,parts))
         }
+        // one rounded where its sweeps cut it: its rounds are on no blank, and it is built whole (#1979)
+        if rounds_the_cut(sk,body) { return Ok(build(asked,State::Static,none(),None,Vec::new())) }
         // a sweep under a driven joint is its joint's over the law's range (#684 L), and a cut of a
         // union's sweep a cut of each member's (#684 C): the stages read the copy of the drawing
         // that writes it so, and where every member's sweep is a ball's tube the body is static

@@ -464,7 +464,11 @@ only two faces of different members, which alone can lie flush, need it.  Any ot
 `FaceState::asked`), `Layered::named` builds the body where the drawing solves, and the set is read
 again on what was built, as on any body.  One build answers every set, claim and file
 (`brep::export::made`), held to the 10 µm a file is ([generating.md](generating.md)).  A body that does
-not build is refused once, E103 at the condition, which it names, with the kernel's reason.  Gate:
+not build is refused once, E103 at the condition, which it names, with the kernel's reason.  A face the
+build has under no name of its own (#1979) is refused so too, once it is so where the drawing solves
+(`Asked::nameless`): a tool that does not roll yet at the seeds cuts one surface there.  And a set read at
+a point of faces that wait, or were refused (`some q in ends`), says nothing of having none
+(`Walk::sets.refused`).  Gate:
 `swept_conditions::a_set_reads_each_condition`,
 `swept_conditions::a_chamfer_takes_a_set_chosen_by_a_condition`,
 `swept_conditions::a_body_is_built_once_and_only_where_it_is_asked_of`,

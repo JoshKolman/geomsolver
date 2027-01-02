@@ -14,6 +14,22 @@ Write each change under **Unreleased** as it lands. `scripts/release-cad-kernel.
 - Two cylinders, two cones or two toruses a hair off one axis, leaning, moved, or of radii or angles a hair
   apart, meet in branches read off what parts them and proved, in a time that does not grow as they near,
   down to where they are one surface. They were traced for up to twenty seconds and more, or refused (#1973).
+- What a sweep cuts answers to every name of the tool's face that cuts it, in whichever order the tool's
+  members were combined, and a tool of members flush over a part of a side is read as the one prism it is,
+  its sheet parted where one of them ends. The first member's name alone was kept, and some orders were
+  cut without names (#1979).
+- A wall swept straight to several lengths is met wherever one of them is. A sheet parted along its sweep
+  left the part a plane crossed whole, where the plane stood past the first length's end, and the split was
+  refused (#1979).
+- A tool written as a stock cut by a pocket whose boundary has none, a prism cut short, is asked of every
+  class of sweep and no longer refused as no pocketed stock (#1979).
+- A rolled run or a flat cut down to nothing is refused by name, and no longer handed back as an empty
+  piece (#1979).
+- A round whose ball jumps from one place of contact to another is refused, its miss told. The fit halved
+  the stretch the jump is in till its ends were one number, read no miss there, and gave a face with
+  hundreds of knots at one place, whose STEP file is refused (#1979).
+- A flat along a fitted sheet is fitted in a quarter of the time or less: each of its points is read
+  once (#1979).
 - `recipe::Use::reach`: a box that ends a `through`, a `half` or an `endless` node beside the nodes it
   names, for a tool closed by what no node has an end for: a prism between two half-spaces.
   **Breaking**: a `Use` has one more field, `None` for what it said before (#1953).

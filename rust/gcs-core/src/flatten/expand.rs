@@ -3403,6 +3403,16 @@ impl<'w, 'a> Asked<'w, 'a> {
                  the drawing stands, seeded or solved{why}", crate::program::public_path(solid))
     }
 
+    /// Why face `face` of the faces `read` in layer `layer` is told of by nothing: the boundary has it under
+    /// no name of its own (#1979).  As of a boundary the seeds do not build (`unnamed`), it is read again
+    /// where the drawing solves and said only if it is so there: a tool that does not roll yet where the
+    /// drawing is seeded cuts one surface, and its own sides where it does.
+    fn nameless(&self, read: &crate::solid::faces::Layered, layer: usize, face: &str) -> Option<String> {
+        let of = read.faces(layer).unnamed(face)?;
+        self.unread.set(true);
+        Some(crate::solid::faces::nameless(of))
+    }
+
     /// **Whether what is asked of `solid`'s boundary waits for it to be built** (#1974): it is a body a
     /// sweep cuts, which naming its faces left unbuilt (`Unread::Swept`).  A set's condition asks for
     /// it, and is asked again once it is (`ask_faces`, `Expansion::faces_asked`); a claim's is judged
@@ -3567,8 +3577,15 @@ impl super::values::Names for Asked<'_, '_> {
                 read(super::FaceRead::Fixed(false));
                 return Some(Ok(false));
             }
-            // a word of the library over a body a sweep cuts that is not built: its faces are taken
-            // to meet, and a round of two that do not takes nothing
+            // a word of the library over a body a sweep cuts that no condition has asked to be built
+            // (#1974): its faces are taken to meet, and a round of two that do not takes nothing —
+            // which do is read off the boundary the rounds are built on, to say of a statement over
+            // them that it selects no edge (W120, #1979)
+            Err(crate::solid::faces::Unread::Swept) => {
+                read(super::FaceRead::Taken { solid: solid.to_string(), faces: [ra.to_string(), rb.to_string()],
+                    layer: listed.layers.layer(self.scope.prefix(), &[pa, pb]) });
+                return Some(Ok(true));
+            }
             _ => {
                 read(super::FaceRead::Fixed(true));
                 return Some(Ok(true));
@@ -3577,6 +3594,12 @@ impl super::values::Names for Asked<'_, '_> {
         // in the layer the block's use reads the body in (#879): a round's own faces meet
         // where it reads them, whatever a round standing over it has since made of their edge
         let layer = listed.layers.layer(self.scope.prefix(), &[pa, pb]);
+        // (a round of a face the boundary has under no name of its own says so itself, W120)
+        if !self.library {
+            if let Some(why) = [ra, rb].into_iter().find_map(|f| self.nameless(layered, layer, f)) {
+                return Some(Err(why));
+            }
+        }
         let met = layered.meets(layer).meets(ra, rb);
         let faces = [ra.to_string(), rb.to_string()];
         if !met {
@@ -3607,6 +3630,7 @@ impl super::values::Names for Asked<'_, '_> {
             Err(_) => return Some(Err(self.unnamed(solid))),
         };
         let layer = listed.layers.layer(self.scope.prefix(), &[path]);
+        if let Some(why) = self.nameless(layered, layer, rest) { return Some(Err(why)) }
         let held = layered.lays(layer).holds(rest, along, d)?;
         if let Ok(held) = held {
             self.reads.borrow_mut().push(super::FaceRead::Along(super::AlongRead {
@@ -3637,6 +3661,7 @@ impl super::values::Names for Asked<'_, '_> {
             Err(_) => return Some(Err(self.unnamed(solid))),
         };
         let layer = listed.layers.layer(self.scope.prefix(), &[path]);
+        if let Some(why) = self.nameless(layered, layer, rest) { return Some(Err(why)) }
         let held = layered.faces(layer).through(rest, p)?;
         if let Ok(held) = held {
             self.reads.borrow_mut().push(super::FaceRead::Through(super::ThroughRead {
@@ -3676,6 +3701,8 @@ impl super::values::Names for Asked<'_, '_> {
         let held = super::MeasuredRead::decide(cond, &|m, name| {
             let at = faces.iter().find(|f| f.name == name).ok_or("no face")?;
             let layered = self.walk.faces.given.get(&at.solid).and_then(|g| g.read.as_ref().ok());
+            // (one without a name of its own is read again where the drawing solves)
+            layered.and_then(|l| self.nameless(l, at.layer, &at.face));
             layered.and_then(|l| l.faces(at.layer).measures(&at.face, m)).ok_or("no face")?
                 .map_err(|why| format!("`{}` is of the face `{name}`, and {why}",
                                        m.text(&[name.to_string()])))

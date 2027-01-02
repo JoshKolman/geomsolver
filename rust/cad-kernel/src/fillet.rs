@@ -3696,19 +3696,32 @@ fn flat_run(b: &Brep,at: V,legs: [f64;2],on_a: Option<V>,tol: f64,sheets: Option
     // the flat's sum of distances, nothing on it, and its gradient
     let sum = |q: V| sides[0]*surfaces[0].implicit(q)/legs[1]+sides[1]*surfaces[1].implicit(q)/legs[0]-1.;
     let grad = |q: V| add(scale(surfaces[0].gradient(q),sides[0]/legs[1]),scale(surfaces[1].gradient(q),sides[1]/legs[0]));
+    // (a place read once, each round of a fit's refining asking again for every site it has: #1979)
+    let placed = std::cell::RefCell::new(std::collections::BTreeMap::<[u64;2],V>::new());
     let flat = |u: f64,v: f64| -> V {
         let (_,t,[pa,pb]) = frame_at(u);
         if v <= 0. { return pa }
         if v >= 1. { return pb }
+        let key = [u.to_bits(),v.to_bits()];
+        if let Some(&q) = placed.borrow().get(&key) { return q }
         let across = unit(cross(t,sub(pb,pa)));
         let mut q = crate::util::space::lerp(pa,pb,v);
+        let mut last = f64::INFINITY;
         for _ in 0..32 {
-            let (f,g) = (sum(q),dot(grad(q),across));
+            // (each face's distance and its gradient off one foot)
+            let [(da,ga),(db,gb)] = [surfaces[0].side(q),surfaces[1].side(q)];
+            let f = sides[0]*da/legs[1]+sides[1]*db/legs[0]-1.;
+            let g = dot(add(scale(ga,sides[0]/legs[1]),scale(gb,sides[1]/legs[0])),across);
             if g.abs() < 1e-300 { break }
             let step = f/g;
             q = sub(q,scale(across,step));
-            if step.abs() <= 1e-15*(1.+norm(q)) { break }
+            // (settled: what a distance read by a foot's search is good to, a step that shrinks no
+            // further is its rounding)
+            let size = 1.+norm(q);
+            if step.abs() <= 1e-15*size || step.abs() <= 1e-13*size && step.abs() >= 0.5*last { break }
+            last = step.abs();
         }
+        placed.borrow_mut().insert(key,q);
         q
     };
     // the flat no wider than each face: its leg on each face stays off the face's other edges

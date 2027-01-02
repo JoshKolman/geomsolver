@@ -728,7 +728,11 @@ placement carries inside the blank; CLI test readers zero the offset.
     commons`.  With no union they commute with the set's own members, so nothing is set apart.
   - **A round, a chamfer, and whatever else reads the body's faces**: read the body as the set and the
     statements make it, and act after them, fills then cuts (`faces::stratum`).  A round's fill is a
-    union that is no reason to set the set apart.
+    union that is no reason to set the set apart.  The set itself is no layer of theirs
+    (`faces::layer_bodies`), nor is one of a single member, `{ q | q in block }`, which a statement leaves
+    as a stock with no term of its own: a round of `hole`'s edge, `hole cut body`, was looked for in the
+    block with no hole, and took nothing (W120).  Gate:
+    `dead_rounds::a_cut_bodys_edge_is_rounded_whatever_its_set_is_written_as`.
   - **A tool through everything**: a member of the set is ended by the set's other members and never
     goes through the boss; one a statement cuts with is ended by both.  One that is a member may not
     be in `union` with the body too: E041, as where a statement cuts with it.

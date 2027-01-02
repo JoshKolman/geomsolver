@@ -395,6 +395,39 @@ fn one_sweep(m: &super::nurbs::Net,n: &super::nurbs::Net,tol: Tol) -> bool {
     same_curve(&spline(a),&spline(b),tol,&|p| sub(p,scale(z,dot(p,z))))
 }
 
+/// **The one wall `members` are lengths of** (`one_sweep`): the straight-swept sheet `rep`, one of them,
+/// carried on along its sweep as far as any of them reaches, so a meeting of the wall, asked of `rep`
+/// for them all, is found wherever one of them has it (#1979: a plane past the first length's end, met
+/// by another, was found to meet neither). `None` where `rep` reaches as far itself, or is no such sheet.
+pub(crate) fn whole_wall(rep: &Surface,members: &[&Surface]) -> Option<Surface> {
+    let Surface::BSpline(frame,net) = rep else { return None };
+    let k = if net.dv == 1 && net.poles[0].len() == 2 { 1 } else if net.du == 1 && net.poles.len() == 2 { 0 } else { return None };
+    let step = sub(if k == 1 { net.poles[0][1] } else { net.poles[1][0] },net.poles[0][0]);
+    let long = norm(step);
+    if !(long > 0.) { return None }
+    let z = scale(step,1./long);
+    swept_profile(net,z)?;
+    let span = |n: &super::nurbs::Net| n.poles.iter().flatten().map(|&p| dot(p,z)).fold([f64::INFINITY,f64::NEG_INFINITY],|s,h| [s[0].min(h),s[1].max(h)]);
+    let own = span(net);
+    let all = members.iter().filter_map(|m| match m { Surface::BSpline(_,n) => Some(span(n)),_ => None })
+        .fold(own,|s,t| [s[0].min(t[0]),s[1].max(t[1])]);
+    let [[a,b],[c,d]] = net.domain();
+    let pace = if k == 1 { d-c } else { b-a }/long;
+    let mut out = (**net).clone();
+    // (the profile's own rise along the sweep added, so each of its points reaches as far)
+    let rise = own[1]-own[0]-long;
+    for (high,by) in [(false,own[0]-all[0]),(true,all[1]-own[1])] {
+        if by > part::ROUNDED*(1.+long) { out = out.extended(k,high,(by+rise)*pace)? }
+    }
+    // (one span still, its ends' poles: what a plane's cut of it is read by, `plane_sheet`)
+    let (x,y) = (out.domain(),&out.poles);
+    let (out_u,out_v) = ([x[0][0],x[0][0],x[0][1],x[0][1]],[x[1][0],x[1][0],x[1][1],x[1][1]]);
+    let out = if k == 1 {
+        super::nurbs::Net::of(net.du,1,net.uknots.clone(),out_v.to_vec(),y.iter().map(|r| vec![r[0],r[r.len()-1]]).collect(),None)
+    } else { super::nurbs::Net::of(1,net.dv,out_u.to_vec(),net.vknots.clone(),vec![y[0].clone(),y[y.len()-1].clone()],None) };
+    (out.domain() != net.domain()).then(|| Surface::BSpline(*frame,std::sync::Arc::new(out)))
+}
+
 /// Whether two knots are one, a rounding apart.
 fn one_knot(p: f64,q: f64) -> bool { (p-q).abs() <= part::ROUNDED*(1.+p.abs()) }
 

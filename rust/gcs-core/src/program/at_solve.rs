@@ -245,10 +245,16 @@ impl Edges<'_> {
                 .or_insert_with(|| (Layers::of(sk, e.i()), face_paths(sk, e.i())));
             let mut worst = Meeting::Apart;
             let mut eaten = BTreeSet::new();
+            let mut nameless = None;
             for (faces, layer) in pairs {
                 let read = self.listed.entry((e.i(), layer))
                     .or_insert_with(|| layers.listed(sk, paths, layer));
                 let read = read.as_ref()?;
+                // (faces the boundary has under no name of their own: no round of them is made, #1979)
+                if let Some(of) = faces.iter().find_map(|f| read.unnamed(f)) {
+                    nameless.get_or_insert_with(|| of.to_string());
+                    continue;
+                }
                 eaten.extend(faces.into_iter().filter(|f| read.eaten(f)));
                 match read.meeting(faces[0], faces[1])? {
                     Meeting::Edge => return None,
@@ -258,6 +264,10 @@ impl Edges<'_> {
             // a block every face of which the body took in says so before anything else
             let gone = [a, b].into_iter()
                 .find(|blk| blk.1.iter().all(|f| eaten.contains(f.as_str())));
+            if let Some(of) = nameless {
+                return Some(format!("{between} that can be told: the faces `{solid}.{}` makes there \
+                    carry no name of their own, so nothing is made over them", public_path(&of)));
+            }
             match (gone, worst) {
                 (Some(blk), _) => format!("none of `{}`'s faces is left on `{solid}`'s \
                     boundary, the body's other terms having taken them in", public_path(&blk.0)),
@@ -513,6 +523,7 @@ fn along(sk: &Sketch, map: &SourceMap, read: &Read) -> Vec<Diag> {
             Ok(broke) => broke.is_none(),
             Err(_) => r.held(),
         },
+        FaceRead::Taken { .. } => true,
         FaceRead::Fixed(held) => *held,
     };
     let turned = map.along.iter().flat_map(|w| {
@@ -587,7 +598,7 @@ fn said<'r>(r: &'r FaceRead, sk: &Sketch, map: &'r SourceMap, read: &Read)
                  solves"
             ))
         }
-        FaceRead::Fixed(_) => return None,
+        FaceRead::Taken { .. } | FaceRead::Fixed(_) => return None,
     })
 }
 

@@ -2389,13 +2389,13 @@ impl<'a> Walk<'a> {
             let look = self.look(&alias);
             let arguments = &self.words.arguments;
             let (sets, solids, failed) = (&sets, &solids, &failed);
-            let unresolved = std::cell::Cell::new(false);
+            let (unresolved, probed) = (std::cell::Cell::new(false), Default::default());
             hit.set(false);
             let known = Known {
                 look, sets, solids, failed, said: &self.sets.said, broken: &self.sets.broken,
                 arguments, unresolved: &unresolved, normals: &normals, charts: &charts,
                 joints: &joints, quiet: &quiet, materials: &materials, unmade: &unmade,
-                hit: &hit, probed: None, faces: &faces, turned: &turned,
+                hit: &hit, probed: Some(&probed), faces: &faces, turned: &turned,
             };
             bad.extend(shadowed(&st, &sc, look, &directions));
             let along = undirected_along(&st, &sc, look);
@@ -2469,6 +2469,12 @@ impl<'a> Walk<'a> {
                     true => self.sets.errors += 1,
                     false => self.diagnostic(diag),
                 }
+            }
+            // a set read at a point whose statement is not made says nothing of having none: why is
+            // said, or its set of faces waits to be made (`some q in ends`, #1974)
+            if (unresolved.get() || hit.get()) && !matches!(st.kind, StmtKind::Decl(_)) {
+                let read: BTreeSet<String> = probed.into_inner();
+                self.sets.refused.extend(read.into_iter().filter(|p| self.sets.probes.contains(p)));
             }
             // a relation reading what was said to name nothing is not stated: stated, it would
             // say so again.  What its number is, is the word's to say whatever it relates, and that
