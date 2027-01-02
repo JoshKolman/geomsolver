@@ -249,9 +249,10 @@ placement carries inside the blank; CLI test readers zero the offset.
   station starts otherwise and its solutions are the same** (`Stepping::stands`): one started where
   it stood, its turns — which way a triangle goes round, which a pass states of a start it has
   solved — each kept at every station the march solved
-  (`held_still::a_family_is_not_stepped_again_for_a_turn_its_stations_keep`), to a solve's rounding
-  and no nearer: so an elaboration's passes share one and none outlives it (`Caches::settled`), or a
-  turbine blade was another STEP file read back (#1980:
+  (`held_still::a_family_is_not_stepped_again_for_a_turn_its_stations_keep`).  It is the drawing's own only
+  to a solve's rounding, so where each march an elaboration leaves was begun is stored with the model
+  (`Sketch::stepped_from`), and one read back begins it there again, to the same bits, as its walls begin
+  (`stepped_walls`): a turbine blade was another STEP file read back (#1980:
   `held_still::a_family_read_back_is_stepped_as_the_first_run_stepped_it`).  **A build makes only what its
   root is made of** (`exact::nodes`): walked down from it, stopping at each body made already —
   a deck with thirty rounds on it, rounded once more, rolled the thirty again.  An evaluation, a build, a
@@ -1691,7 +1692,7 @@ placement carries inside the blank; CLI test readers zero the offset.
   entities, nor the family's own index, which moves as a pass draws more solids before it — so a drawing moved where the stations do not reach, as an elaboration's next pass
   draws it, steps the family and its exact walls (`family::walls`, read once of a stepping) again
   nowhere — nor does the drawing solved, where the station stands, solved at home, where it stood
-  stepped before (`family::home`, to 1e-9: every station goes on from that one; a chain's later
+  stepped before (`family::home_of`, to 1e-9: every station goes on from that one; a chain's later
   legs and a station stating a rate are read as they are drawn).  Each station after the first
   solves only what the running number reaches (`follow::Still`, [parameters.md](parameters.md));
   gate `family_rounds::a_family_is_stepped_again_only_where_its_stations_move`): the

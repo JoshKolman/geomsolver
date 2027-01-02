@@ -487,9 +487,7 @@ impl Caches {
             exact: self.exact.settled(solids), faces: self.faces.settled(solids),
             lowering: self.lowering.settled(solids),
             to_the_bit: false,
-            // (a march begun from where an earlier pass's station started, which stands for the
-            // drawing's own to a solve's rounding and no nearer: `Stepping::stands`)
-            stepping: Default::default(),
+            stepping: self.stepping.settled(),
             // (keyed by shape, and read moved: a drawing read back has none of these)
             solid: Default::default(), placed: Default::default(), exact_moved: Default::default(),
             ..self

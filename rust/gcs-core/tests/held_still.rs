@@ -487,14 +487,12 @@ fn a_model_read_back_builds_the_bodies_the_first_run_did() {
 }
 
 /// **And so of a face family** (#1980): a march a pass began from where its stations started stands
-/// for the drawing's own to a solve's rounding and no nearer, so none outlives the elaboration, and
-/// the first run steps the turbine blade's airfoil from where the drawing stands, as one read back
-/// does: the fillet at its foot is one to the bit.  (Without its cooling holes, which cut it after.)
+/// for the drawing's own to a solve's rounding, and the turbine blade read back, which has no march,
+/// begins it there again: the fillet at the airfoil's foot is one to the bit.  (Without the cooling
+/// holes, which cut it after.)
 #[test]
 fn a_family_read_back_is_stepped_as_the_first_run_stepped_it() {
     let blade = include_str!("../../examples/turbine_blade.sv");
     let (src, _) = blade.split_once("// ---- the cooling holes, drilled").expect("the holes come last");
-    let e = read_back_builds_the_same(src, "blade");
-    let airfoil = e.sketch.solid_called("airfoil").unwrap();
-    assert!(e.sketch.caches.stepping.of(airfoil).is_empty(), "an earlier pass's march is kept");
+    read_back_builds_the_same(src, "blade");
 }

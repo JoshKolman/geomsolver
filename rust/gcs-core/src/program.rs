@@ -538,6 +538,7 @@ fn elaborate_calls(p: &Program, incremental: Option<std::rc::Rc<crate::solid::In
                     e.diags.extend(faults);
                 }
                 e.sketch.caches = std::mem::take(&mut e.sketch.caches).settled(&e.sketch.solids);
+                e.sketch.stepped_from = e.sketch.caches.stepping.started();
                 return e;
             }
             Err(Again::Refused(more)) => refused.extend(more),
